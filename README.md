@@ -6,10 +6,11 @@ Environnement local de production de motion design piloté par plusieurs agents 
 
 - **Runtime Windows (`MotionStudio.exe`, Rust)** : daemon léger en arrière-plan (sans console en production), icône dans la zone de notification Windows, API HTTP + WebSocket/SSE sur `127.0.0.1:PORT`, base SQLite (SQLx), monitoring système Windows, gestionnaire de jobs et supervision des processus via Windows Job Objects.
 - **Portail Web (`portail/`)** : React 19 + React Router DOM + Three.js + GSAP + Motion + Lottie + Lucide + Tailwind CSS v4, servi localement par `MotionStudio.exe` sur `http://127.0.0.1:4789/`.
-- **Synthèse Vocale Multilingue (TTS)** : choix explicite **Mode Local** (10+ langues, offline Windows SAPI, zéro clé API) ou **API Externe** (OpenAI `gpt-4o-mini-tts` / ElevenLabs Multilingue v2), exposé dans l'API Rust (`/api/tts/*`), le MCP (`list_voices`, `generate_voiceover`) et le Portail (`/voice`).
+- **Synthèse Vocale Multilingue (TTS)** : 3 niveaux au choix — **Edge Neural (Gratuit, 40+ langues, voix humaines `msedge-tts`)**, **Mode Local Offline** (fallback Windows SAPI, zéro clé API) ou **API Externe** (OpenAI `gpt-4o-mini-tts` / ElevenLabs Multilingue v2), exposé dans l'API Rust (`/api/tts/*`), le MCP (`list_voices`, `generate_voiceover`) et le Portail (`/voice`).
+- **SDK `@motion-studio/artistique` (`packages/artistique/`)** : compositions vidéo déclaratives compilées avec **Tailwind CSS v4** (offline), icônes **Lucide SVG**, chorégraphie **GSAP** automatique, voix-off neurale par scène et **moteur de rendu chunked avec cache SHA-256** (`scripts/render-artistique.mjs`) capable de produire des vidéos de 2 minutes jusqu'à 1h+ à RAM constante.
 - **Creative & Render Worker (`apps/render-worker`, Node.js)** : lancé à la demande par Rust, exécute Remotion (+ adaptateur optionnel HyperFrames) avec accès complet à GSAP, Motion, Three.js, Lottie, Lucide et Tailwind CSS v4.
-- **Serveur MCP (`apps/mcp-server`, TypeScript)** : outils compacts groupés par domaine, Resources à la demande, Prompts guidés et validation Zod.
-- **Skills (`skills/`)** : 12 Skills spécialisés à chargement progressif + registre `skills/registry.json`.
+- **Serveur MCP (`apps/mcp-server`, TypeScript)** : outils compacts groupés par domaine (dont `render_artistique_video`), Resources à la demande, Prompts guidés et validation Zod.
+- **Skills (`skills/`)** : 13 Skills spécialisés à chargement progressif (incluant `artistique-sdk`) + registre `skills/registry.json`.
 
 ## Structure du Monorepo
 

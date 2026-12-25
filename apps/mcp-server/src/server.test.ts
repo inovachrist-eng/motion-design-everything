@@ -16,11 +16,13 @@ describe('Motion Studio MCP Server helpers', () => {
     expect(out).toBe('{"id":"1","ok":true}');
   });
 
-  it('loads the 12-skill registry and resolves individual skills on demand', () => {
+  it('loads the skill registry and resolves individual skills on demand', () => {
     const reg = loadSkillRegistry();
-    expect(reg.skills).toHaveLength(12);
+    expect(reg.skills.length).toBeGreaterThanOrEqual(13);
     const { entry, content } = loadSkillContent('motion-studio-workflow');
     expect(entry.name).toBe('motion-studio-workflow');
     expect(content).toContain('motion-studio-workflow');
+    const art = loadSkillContent('artistique-sdk');
+    expect(art.entry.name).toBe('artistique-sdk');
   });
 });

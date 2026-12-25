@@ -69,3 +69,8 @@
 ## Phase 9 — Qualité, CI/CD & Release Windows
 - [x] **P9-01** GitHub Actions CI complet (`verify_rust`, `verify_dashboard`, `verify_mcp`, `smoke_runtime_windows`) + `Docs Drift Check` + `CHANGELOG.md` + `CONTRIBUTING.md`.
 - [x] **P9-02** Workflow `.github/workflows/release-windows.yml` (packaging `MotionStudio-windows-x64.zip` + `SHA256SUMS.txt`). Tag `v0.1.0` en attente de validation utilisateur (Règle 10).
+
+## Phase 10 — V3 Upgrade (Voix Neurale Humaine & SDK `@motion-studio/artistique`)
+- [x] **V3-01** Synthèse vocale neurale humaine (`msedge-tts`, 40+ langues gratuites) + fallback offline + API externe OpenAI/ElevenLabs + refonte UI `/voice`.
+- [x] **V3-02** SDK `@motion-studio/artistique` (`packages/artistique/`) : Tailwind CSS v4 offline, icônes Lucide SVG, GSAP auto, thèmes `light-editorial` (`#FFFFFF`) et `dark-studio`.
+- [x] **V3-03** Moteur de rendu chunked SHA-256 (`scripts/render-artistique.mjs`) pour vidéos longues (2 min → 1h+) + outil MCP `render_artistique_video` + skill `artistique-sdk`.

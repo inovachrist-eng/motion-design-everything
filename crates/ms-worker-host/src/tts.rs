@@ -4,104 +4,118 @@ use tokio::process::Command;
 
 pub fn list_voices(mode_filter: Option<&str>, lang_filter: Option<&str>) -> Vec<TtsVoice> {
     let all = vec![
-        // Local Neural / Offline Voices (10+ languages)
         v(
             "fr-FR-HenriNeural",
-            "Henri (Français)",
+            "Henri — Français (Neural Humain)",
             "fr-FR",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "fr-FR-DeniseNeural",
-            "Denise (Français)",
+            "Denise — Français (Neural Humain)",
             "fr-FR",
             "female",
-            "local-neural",
+            "edge-neural",
+            TtsMode::Local,
+        ),
+        v(
+            "fr-CA-SylvieNeural",
+            "Sylvie — Français CA (Neural)",
+            "fr-CA",
+            "female",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "en-US-AndrewNeural",
-            "Andrew (English US)",
+            "Andrew — English US (Neural)",
             "en-US",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "en-US-EmmaNeural",
-            "Emma (English US)",
+            "Emma — English US (Neural)",
             "en-US",
             "female",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "es-ES-AlvaroNeural",
-            "Alvaro (Español)",
+            "Alvaro — Español (Neural)",
             "es-ES",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "de-DE-ConradNeural",
-            "Conrad (Deutsch)",
+            "Conrad — Deutsch (Neural)",
             "de-DE",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "it-IT-DiegoNeural",
-            "Diego (Italiano)",
+            "Diego — Italiano (Neural)",
             "it-IT",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "pt-BR-AntonioNeural",
-            "Antonio (Português)",
+            "Antonio — Português (Neural)",
             "pt-BR",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "ar-SA-HamedNeural",
-            "Hamed (العربية)",
+            "Hamed — العربية (Neural)",
             "ar-SA",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "ja-JP-KeitaNeural",
-            "Keita (日本語)",
+            "Keita — 日本語 (Neural)",
             "ja-JP",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "zh-CN-YunxiNeural",
-            "Yunxi (中文)",
+            "Yunxi — 中文 (Neural)",
             "zh-CN",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
         v(
             "nl-NL-MaartenNeural",
-            "Maarten (Nederlands)",
+            "Maarten — Nederlands (Neural)",
             "nl-NL",
             "male",
-            "local-neural",
+            "edge-neural",
             TtsMode::Local,
         ),
-        // External API Voices (OpenAI / ElevenLabs)
+        v(
+            "sapi-offline",
+            "Voix Système Offline (100% Hors-ligne)",
+            "fr-FR",
+            "neutral",
+            "local-offline",
+            TtsMode::Local,
+        ),
         v(
             "alloy",
             "OpenAI Alloy (Multilingue)",
@@ -175,9 +189,10 @@ pub async fn synthesize_tts(
         TtsMode::External => "alloy".into(),
     });
     let provider = input.provider.unwrap_or_else(|| match mode {
-        TtsMode::Local => "local-neural".into(),
+        TtsMode::Local => "edge-neural".into(),
         TtsMode::External => "openai".into(),
     });
+    let rate = input.rate.unwrap_or_else(|| "+4%".into());
 
     let audio_dir = data_dir.join("audio");
     std::fs::create_dir_all(&audio_dir)
@@ -200,6 +215,8 @@ pub async fn synthesize_tts(
         .arg(&lang)
         .arg("--voice")
         .arg(&voice)
+        .arg("--rate")
+        .arg(&rate)
         .arg("--provider")
         .arg(&provider)
         .arg("--out")
@@ -247,9 +264,9 @@ mod tests {
     #[test]
     fn lists_multilingual_local_and_external_voices() {
         let all = list_voices(None, None);
-        assert!(all.len() >= 14);
+        assert!(all.len() >= 16);
         let fr = list_voices(Some("local"), Some("fr"));
-        assert_eq!(fr.len(), 2);
+        assert!(fr.len() >= 3);
         let ext = list_voices(Some("external"), None);
         assert!(ext.len() >= 4);
     }

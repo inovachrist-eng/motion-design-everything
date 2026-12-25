@@ -12,6 +12,9 @@ function arg(name, fallback = '') {
 const text = arg('text');
 const out = arg('out');
 const lang = arg('lang', 'fr-FR');
+const voice = arg('voice', 'fr-FR-HenriNeural');
+const rate = arg('rate', '+4%');
+const provider = arg('provider', 'edge-neural');
 
 if (!text || !out) {
   console.error('Missing --text or --out');
@@ -19,10 +22,29 @@ if (!text || !out) {
 }
 
 fs.mkdirSync(path.dirname(out), { recursive: true });
-const tmpWav = path.join(os.tmpdir(), `ms_tts_${Date.now()}.wav`);
 
-// Local Windows SAPI offline synthesizer -> FFmpeg MP3 (zero API key, 100% local)
-if (process.platform === 'win32') {
+async function synthesizeEdgeNeural() {
+  const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+  const { audioStream } = tts.toStream(text, { rate });
+  const chunks = [];
+  await new Promise((resolve, reject) => {
+    audioStream.on('data', (c) => chunks.push(c));
+    audioStream.on('end', resolve);
+    audioStream.on('error', reject);
+  });
+  const buf = Buffer.concat(chunks);
+  if (buf.length < 512) throw new Error('Empty Edge Neural audio stream');
+  fs.writeFileSync(out, buf);
+  console.log('TTS_EDGE_NEURAL_OK:', out, buf.length, 'bytes');
+}
+
+function synthesizeWindowsOffline() {
+  if (process.platform !== 'win32') {
+    throw new Error('Offline SAPI fallback only available on Windows');
+  }
+  const tmpWav = path.join(os.tmpdir(), `ms_tts_${Date.now()}.wav`);
   const safeText = text.replace(/'/g, "''");
   const langPrefix = lang.split('-')[0].toLowerCase();
   const psScript = `
@@ -39,8 +61,16 @@ $synth.Dispose()
     stdio: 'pipe',
   });
   fs.rmSync(tmpWav, { force: true });
-  console.log('TTS_LOCAL_OK:', out);
+  console.log('TTS_LOCAL_OFFLINE_OK:', out);
+}
+
+if (provider === 'local-offline') {
+  synthesizeWindowsOffline();
 } else {
-  console.error('Local Windows SAPI TTS is only available on Windows; use external API mode on Linux/macOS.');
-  process.exit(1);
+  try {
+    await synthesizeEdgeNeural();
+  } catch (err) {
+    console.error('Edge Neural failed, falling back to offline SAPI:', err?.message || err);
+    synthesizeWindowsOffline();
+  }
 }

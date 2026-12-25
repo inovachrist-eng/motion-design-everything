@@ -13,5 +13,8 @@
     "dev:dashboard": "npm --workspace=@motion-studio/dashboard run dev",
     "build:dashboard": "npm --workspace=@motion-studio/dashboard run build",
     "lint:dashboard": "npm --workspace=@motion-studio/dashboard run lint"
+  },
+  "dependencies": {
+    "msedge-tts": "^2.1.1"
   }
 }

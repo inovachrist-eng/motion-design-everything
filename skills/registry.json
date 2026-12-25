@@ -12,6 +12,7 @@
     { "name": "performance-optimization", "status": "active", "version": "0.1.0", "path": "skills/performance-optimization/SKILL.md" },
     { "name": "token-efficiency", "status": "active", "version": "0.1.0", "path": "skills/token-efficiency/SKILL.md" },
     { "name": "motion-studio-workflow", "status": "active", "version": "0.1.0", "path": "skills/motion-studio-workflow/SKILL.md" },
-    { "name": "documentation-maintenance", "status": "active", "version": "0.1.0", "path": "skills/documentation-maintenance/SKILL.md" }
+    { "name": "documentation-maintenance", "status": "active", "version": "0.1.0", "path": "skills/documentation-maintenance/SKILL.md" },
+    { "name": "artistique-sdk", "status": "active", "version": "0.1.0", "path": "skills/artistique-sdk/SKILL.md" }
   ]
 }

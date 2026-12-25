@@ -328,6 +328,33 @@ export function createMotionStudioMcpServer(): McpServer {
     },
   );
 
+  server.tool(
+    'render_artistique_video',
+    'Render a declarative @motion-studio/artistique JSON spec (Tailwind CSS v4 + Lucide icons + Edge Neural TTS + SHA-256 chunked scene cache for 2-min to 1h+ videos).',
+    {
+      spec_path: z.string().min(1),
+      output_path: z.string().min(1),
+      beat_path: z.string().optional(),
+      preview_dir: z.string().optional(),
+    },
+    async ({ spec_path, output_path, beat_path, preview_dir }) => {
+      const args = [
+        '--experimental-strip-types',
+        'D:/CODAGE/motion_dising/scripts/render-artistique.mjs',
+        '--spec',
+        spec_path,
+        '--out',
+        output_path,
+      ];
+      if (beat_path) args.push('--beat', beat_path);
+      if (preview_dir) args.push('--preview-dir', preview_dir);
+      const { stdout } = await execFileAsync('node', args, { timeout: 600_000 });
+      const lines = stdout.trim().split(/\r?\n/);
+      const lastLine = lines[lines.length - 1] || '{}';
+      return { content: [{ type: 'text', text: lastLine }] };
+    },
+  );
+
   // --- Progressive Skills ---
   server.tool(
     'compare_performance',

@@ -116,6 +116,7 @@ export const api = {
     text: string;
     lang: string;
     voice: string;
+    rate?: string;
     mode: 'local' | 'external';
     provider: string;
     api_key?: string;

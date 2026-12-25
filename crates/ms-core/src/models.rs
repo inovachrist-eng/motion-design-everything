@@ -416,6 +416,7 @@ pub struct SynthesizeTtsInput {
     pub text: String,
     pub lang: Option<String>,
     pub voice: Option<String>,
+    pub rate: Option<String>,
     pub mode: Option<TtsMode>,
     pub provider: Option<String>,
     pub api_key: Option<String>,

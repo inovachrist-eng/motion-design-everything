@@ -24,8 +24,8 @@
 - **Projects** : `list_projects`, `create_project`, `connect_external_project`, `inspect_project`, `get_project_context`
 - **Videos** : `create_video`, `list_videos`, `get_video_context`, `duplicate_video`
 - **Scenes** : `create_scene`, `update_scene`, `reorder_scenes`, `validate_scene`
-- **Production** : `create_storyboard`, `preview_video`, `render_video`, `render_html_video` (Chrome CDP + GSAP/Canvas + Voix-off + SFX), `cancel_render`, `get_render_status`
-- **Voiceover / TTS** : `list_voices`, `generate_voiceover` (modes `local` et `external`)
+- **Production** : `create_storyboard`, `preview_video`, `render_video`, `render_html_video` (Chrome CDP + GSAP/Canvas + Voix-off + SFX), `render_artistique_video` (SDK `@motion-studio/artistique` : Tailwind CSS v4 + Lucide SVG + Edge Neural TTS + cache SHA-256 par scène pour vidéos longues 2 min → 1h+), `cancel_render`, `get_render_status`
+- **Voiceover / TTS** : `list_voices`, `generate_voiceover` (modes `edge-neural` humain gratuit 40+ langues, `local-offline`, et `external` OpenAI/ElevenLabs)
 
 ### Extension Phase 6+ / 7
 - **Assets** : `list_assets`, `import_asset`, `analyze_asset`
