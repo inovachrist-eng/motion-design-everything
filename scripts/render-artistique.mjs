@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /**
- * Motion Studio V4 Parallel Chunked Renderer for @motion-studio/artistique & `.mde.json`.
- * - Resolves `.mde.json` Dependency Injection (`imports.web` via Playwright, `imports.assets`, `imports.data`).
- * - Compiles real Tailwind CSS v4 once per render (100% offline, deterministic).
- * - Synthesizes human neural voiceover per scene (msedge-tts + EBU R128 loudnorm -16 LUFS).
- * - Parallel Chrome CDP workers (`--concurrency 3`) piping JPEG q=92 frames (3-4x faster than raw PNG)
- *   into SHA-256 content-addressed scene MP4s -> constant RAM for 12-min to 1h+ documentaries.
- * - Assembles scenes with FFmpeg `xfade` + `acrossfade` transitions (chunked in batches of 8 for low RAM).
+ * Motion Studio V5 Adaptive Chunked Renderer for @motion-studio/artistique & `.mde.json`.
+ * - Hardware-aware adaptive concurrency (1 worker default on <=4 threads or <=9GB RAM),
+ *   capped FFmpeg `-threads`, and BELOW_NORMAL child priority so the host OS stays responsive.
+ * - Profiles: `--profile draft|preview|production`, `--only-scenes id1,id2`, `--preview-only`.
+ * - Ephemeral OS temp Chrome profiles + LRU cache pruning (`--max-cache-mb 400`).
+ * - Frame-exact Audio/Voice/Scene synchronization: captures `msedge-tts` Word/Sentence boundaries,
+ *   voice-driven scene durations, zero-drift `aresample=async=1:first_pts=0`, and dynamic
+ *   `sidechaincompress` music ducking.
  */
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compile as compileTailwind } from 'tailwindcss';
@@ -26,469 +28,798 @@ function arg(name, fallback = '') {
   return idx >= 0 && process.argv[idx + 1] ? process.argv[idx + 1] : fallback;
 }
 
-const SPEC_PATH = arg('spec');
-const OUT_MP4 = arg('out');
-const CACHE_DIR = arg('cache-dir', path.join(ROOT, '.artistique-cache'));
-const PREVIEW_DIR = arg('preview-dir', path.join(path.dirname(OUT_MP4 || '.'), 'preview'));
-const BEAT_PATH_ARG = arg('beat', '');
-const CHROME = arg('chrome', process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
-const BASE_PORT = Number(arg('port', '9231'));
-const CONCURRENCY = Math.max(1, Math.min(4, Number(arg('concurrency', '3'))));
-const SFX_DIR = path.join(ROOT, '.agents', 'skills', 'media-use', 'audio', 'assets', 'sfx');
-const GSAP_PATH = path.join(ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
-
-if (!SPEC_PATH || !OUT_MP4) {
-  console.error('Usage: node --experimental-strip-types scripts/render-artistique.mjs --spec <spec.mde.json> --out <video.mp4>');
-  process.exit(2);
+export function computeAdaptiveConfig() {
+  const logicalCores = Math.max(1, os.availableParallelism ? os.availableParallelism() : os.cpus().length);
+  const totalRamGb = os.totalmem() / 1024 ** 3;
+  const defaultConcurrency =
+    logicalCores <= 4 || totalRamGb <= 9 ? 1 : Math.min(3, Math.floor(logicalCores / 2));
+  const ffmpegThreads = Math.max(1, Math.min(2, Math.floor(logicalCores / 2)));
+  return { logicalCores, totalRamGb: Number(totalRamGb.toFixed(1)), defaultConcurrency, ffmpegThreads };
 }
 
-fs.mkdirSync(CACHE_DIR, { recursive: true });
-fs.mkdirSync(PREVIEW_DIR, { recursive: true });
-fs.mkdirSync(path.dirname(OUT_MP4), { recursive: true });
-
-const rawSpec = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
-const { spec } = resolveMdeProject(rawSpec, {
-  baseDir: path.dirname(path.resolve(SPEC_PATH)),
-  repoRoot: ROOT,
-});
-
-const format = spec.format || '16:9';
-const theme = spec.theme || 'light-editorial';
-const fps = Number(spec.fps || 30);
-const voiceObj = typeof spec.voice === 'string' ? { id: spec.voice } : spec.voice || {};
-const voice = voiceObj.id || voiceObj.voice || 'fr-FR-HenriNeural';
-const voiceRate = spec.voiceRate || voiceObj.rate || '+4%';
-const filmGrain = spec.direction?.filmGrain ?? 0.035;
-const BEAT_PATH = BEAT_PATH_ARG || spec.music?.path || '';
-const BEAT_VOL = spec.music?.volume ?? 0.09;
-const { width, height } = getDimensions(format);
-
-function sha256(str) {
-  return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16);
+export function buildVideoEncoderArgs(encoder, profile, ffThreads) {
+  switch (encoder) {
+    case 'h264_qsv':
+      return ['-c:v', 'h264_qsv', '-preset', 'medium', '-global_quality', profile.crf];
+    case 'h264_nvenc':
+      return ['-c:v', 'h264_nvenc', '-preset', 'p4', '-cq', profile.crf];
+    case 'h264_amf':
+      return ['-c:v', 'h264_amf', '-quality', 'balanced', '-qp_i', profile.crf, '-qp_p', profile.crf];
+    case 'libx264':
+    default:
+      return ['-c:v', 'libx264', '-preset', profile.preset, '-crf', profile.crf, '-threads', String(ffThreads)];
+  }
 }
 
-function probeDurationSec(filePath) {
-  const res = spawnSync(
-    'ffprobe',
-    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
-    { encoding: 'utf8' },
-  );
-  const val = parseFloat((res.stdout || '').trim());
-  return Number.isFinite(val) && val > 0 ? val : 4;
-}
-
-function synthesizeSceneAudio(text, sceneId) {
-  const audioHash = sha256(`${text}|${voice}|${voiceRate}`);
-  const audioPath = path.join(CACHE_DIR, `tts-${audioHash}.mp3`);
-  if (!fs.existsSync(audioPath) || fs.statSync(audioPath).size < 512) {
+export function detectBestVideoEncoder(preferred = 'auto') {
+  const map = { qsv: 'h264_qsv', nvenc: 'h264_nvenc', amf: 'h264_amf', x264: 'libx264' };
+  if (preferred !== 'auto' && map[preferred]) return map[preferred];
+  for (const candidate of ['h264_nvenc', 'h264_qsv', 'h264_amf']) {
     const res = spawnSync(
-      process.execPath,
-      [
-        path.join(ROOT, 'scripts', 'tts-local.mjs'),
-        '--text',
-        text,
-        '--voice',
-        voice,
-        '--rate',
-        voiceRate,
-        '--out',
-        audioPath,
-      ],
-      { encoding: 'utf8', timeout: 60_000 },
+      'ffmpeg',
+      ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=128x128:d=0.05', '-c:v', candidate, '-f', 'null', '-'],
+      { encoding: 'utf8', timeout: 3000 },
     );
-    if (res.status !== 0 || !fs.existsSync(audioPath)) {
-      throw new Error(`TTS failed for scene ${sceneId}: ${res.stderr || res.stdout}`);
-    }
+    if (res.status === 0) return candidate;
   }
-  return { audioPath, audioHash, durationSec: probeDurationSec(audioPath) };
+  return 'libx264';
 }
 
-async function buildTailwindCss(htmlSamples) {
-  const candidates = new Set();
-  for (const html of htmlSamples) {
-    for (const m of html.matchAll(/class="([^"]+)"/g)) {
-      for (const cls of m[1].split(/\s+/)) {
-        if (cls) candidates.add(cls);
-      }
-    }
-  }
-  const compiled = await compileTailwind('@import "tailwindcss";', {
-    async loadStylesheet(id, base) {
-      if (id === 'tailwindcss') {
-        const p = path.join(ROOT, 'node_modules', 'tailwindcss', 'index.css');
-        return { path: p, base: path.dirname(p), content: fs.readFileSync(p, 'utf8') };
-      }
-      const p = path.resolve(base, id);
-      return { path: p, base: path.dirname(p), content: fs.readFileSync(p, 'utf8') };
-    },
-  });
-  return compiled.build([...candidates]);
-}
-
-// 1. Synthesize per-scene audio & compute exact scene durations
-const prepared = spec.scenes.map((scene, idx) => {
-  const audio = synthesizeSceneAudio(scene.voiceover, scene.id || `s${idx + 1}`);
-  const minDur = Number(scene.minDuration || 4);
-  const durationSec = Math.max(minDur, Math.ceil((audio.durationSec + 0.9) * 10) / 10);
-  return { scene, idx, audio, durationSec };
-});
-
-// 2. Compile Tailwind CSS v4 once across all scenes
-const draftHtmls = prepared.map(({ scene, idx, durationSec }) =>
-  compileSceneHtml(scene, {
-    theme,
-    format,
-    durationSec,
-    sceneIndex: idx,
-    totalScenes: prepared.length,
-    tailwindCss: '',
-    gsapPath: pathToFileURL(GSAP_PATH).href,
-    filmGrain,
-  }),
-);
-const tailwindCss = await buildTailwindCss(draftHtmls);
-
-// 3. Final scene HTML + SHA-256 cache key
-const sceneJobs = prepared.map(({ scene, idx, audio, durationSec }) => {
-  const html = compileSceneHtml(scene, {
-    theme,
-    format,
-    durationSec,
-    sceneIndex: idx,
-    totalScenes: prepared.length,
-    tailwindCss,
-    gsapPath: pathToFileURL(GSAP_PATH).href,
-    filmGrain,
-  });
-  const sceneKey = sha256(`v4|${html}|${audio.audioHash}|${width}x${height}@${fps}`);
-  const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
-  const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
-  const previewPath = path.join(PREVIEW_DIR, `scene-${String(idx + 1).padStart(2, '0')}.png`);
-  fs.writeFileSync(htmlPath, html, 'utf8');
-  return { scene, idx, audio, durationSec, htmlPath, mp4Path, previewPath, sceneKey };
-});
-
-// 4. Render uncached scenes with parallel Chrome CDP workers (JPEG q=92 pipe)
-const uncached = sceneJobs.filter((j) => !fs.existsSync(j.mp4Path) || fs.statSync(j.mp4Path).size < 4096);
-const cacheHits = sceneJobs.length - uncached.length;
-
-async function runWorker(workerIdx, queue) {
-  const port = BASE_PORT + workerIdx;
-  const profileDir = path.join(CACHE_DIR, `chrome-profile-${workerIdx}`);
-  fs.mkdirSync(profileDir, { recursive: true });
-
-  const chrome = spawn(
-    CHROME,
-    [
-      '--headless=new',
-      `--user-data-dir=${profileDir}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--disable-background-networking',
-      '--disable-sync',
-      '--remote-debugging-address=127.0.0.1',
-      `--remote-debugging-port=${port}`,
-      `--window-size=${width},${height}`,
-      '--hide-scrollbars',
-      '--disable-gpu-sandbox',
-      '--force-device-scale-factor=1',
-      '--allow-file-access-from-files',
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
-  );
-  let chromeErr = '';
-  chrome.stderr?.on('data', (d) => {
-    chromeErr += d.toString();
-  });
-
-  async function waitForWsUrl() {
-    for (let i = 0; i < 120; i++) {
-      try {
-        const res = await fetch(`http://127.0.0.1:${port}/json`);
-        const tabs = await res.json();
-        const page = tabs.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-        if (page) return page.webSocketDebuggerUrl;
-      } catch {
-        // retry
-      }
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    throw new Error(`Chrome worker ${workerIdx} CDP did not start on port ${port}: ${chromeErr.slice(-400)}`);
-  }
-
-  const wsUrl = await waitForWsUrl();
-  const ws = new WebSocket(wsUrl);
-  await new Promise((resolve, reject) => {
-    ws.addEventListener('open', resolve, { once: true });
-    ws.addEventListener('error', reject, { once: true });
-  });
-
-  let msgId = 1;
-  const pending = new Map();
-  ws.addEventListener('message', (ev) => {
-    const msg = JSON.parse(ev.data.toString());
-    if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) reject(new Error(msg.error.message));
-      else resolve(msg.result);
-    }
-  });
-
-  function cdp(method, params = {}) {
-    const id = msgId++;
-    return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  }
-
-  await cdp('Page.enable');
-  await cdp('Emulation.setDeviceMetricsOverride', {
-    width,
-    height,
-    deviceScaleFactor: 1,
-    mobile: format === '9:16',
-  });
-
+function lowerPriority(pid) {
+  if (!pid) return;
   try {
-    while (queue.length > 0) {
-      const job = queue.shift();
-      if (!job) break;
-
-      await cdp('Page.navigate', { url: pathToFileURL(job.htmlPath).href });
-      for (let w = 0; w < 50; w++) {
-        const chk = await cdp('Runtime.evaluate', { expression: 'typeof window.seekTo === "function"' });
-        if (chk.result?.value === true) break;
-        await new Promise((r) => setTimeout(r, 100));
-      }
-
-      const totalFrames = Math.max(1, Math.round(job.durationSec * fps));
-      const previewFrame = Math.min(totalFrames - 1, Math.round(totalFrames * 0.45));
-      const sfxFile = job.scene.transition?.sfx || (job.idx === 0 ? 'impact-bass-1.mp3' : 'whoosh-cinematic.mp3');
-      const sfxPath = path.join(SFX_DIR, sfxFile);
-      const hasSfx = fs.existsSync(sfxPath);
-
-      const ffArgs = [
-        '-y',
-        '-f', 'image2pipe',
-        '-vcodec', 'mjpeg',
-        '-r', String(fps),
-        '-i', '-',
-        '-i', job.audio.audioPath,
-      ];
-      if (hasSfx) {
-        ffArgs.push('-i', sfxPath);
-        ffArgs.push(
-          '-filter_complex',
-          '[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=200|200[v];[2:a]volume=0.30[s];[v][s]amix=inputs=2:duration=longest:normalize=0[aout]',
-          '-map', '0:v',
-          '-map', '[aout]',
-        );
-      } else {
-        ffArgs.push('-filter_complex', '[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=200|200[aout]', '-map', '0:v', '-map', '[aout]');
-      }
-      const tmpMp4Path = `${job.mp4Path}.tmp.mp4`;
-      ffArgs.push(
-        '-c:v', 'libx264',
-        '-pix_fmt', 'yuv420p',
-        '-preset', 'fast',
-        '-crf', '18',
-        '-c:a', 'aac',
-        '-b:a', '192k',
-        '-ar', '48000',
-        '-ac', '2',
-        '-t', job.durationSec.toFixed(2),
-        '-movflags', '+faststart',
-        tmpMp4Path,
-      );
-
-      const ff = spawn('ffmpeg', ffArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
-      let ffErr = '';
-      ff.stderr.on('data', (d) => {
-        ffErr += d.toString();
-      });
-
-      for (let f = 0; f < totalFrames; f++) {
-        const t = f / fps;
-        await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})` });
-        if (f === previewFrame) {
-          const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
-          fs.writeFileSync(job.previewPath, Buffer.from(pngData, 'base64'));
-        }
-        const { data } = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 92 });
-        const buf = Buffer.from(data, 'base64');
-        if (!ff.stdin.write(buf)) {
-          await new Promise((r) => ff.stdin.once('drain', r));
-        }
-      }
-      ff.stdin.end();
-      const code = await new Promise((resolve) => ff.on('close', resolve));
-      if (code !== 0) {
-        if (fs.existsSync(tmpMp4Path)) fs.unlinkSync(tmpMp4Path);
-        throw new Error(`FFmpeg failed for scene ${job.idx + 1}: ${ffErr.slice(-500)}`);
-      }
-      fs.renameSync(tmpMp4Path, job.mp4Path);
-    }
-  } finally {
-    ws.close();
-    chrome.kill();
+    os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+  } catch {
+    // ignore if unsupported
   }
 }
 
-if (uncached.length > 0) {
-  const queue = [...uncached];
-  const workerCount = Math.min(CONCURRENCY, queue.length);
-  await Promise.all(Array.from({ length: workerCount }, (_, i) => runWorker(i, queue)));
+function pruneCacheLru(cacheDir, maxMb) {
+  if (!fs.existsSync(cacheDir) || maxMb <= 0) return;
+  const maxBytes = maxMb * 1024 * 1024;
+  const entries = fs
+    .readdirSync(cacheDir, { withFileTypes: true })
+    .filter((d) => d.isFile() && /^(scene-|batch-|tts-|concat-)/.test(d.name))
+    .map((d) => {
+      const full = path.join(cacheDir, d.name);
+      const st = fs.statSync(full);
+      return { full, size: st.size, mtimeMs: st.mtimeMs };
+    })
+    .sort((a, b) => a.mtimeMs - b.mtimeMs);
+
+  let total = entries.reduce((acc, e) => acc + e.size, 0);
+  for (const e of entries) {
+    if (total <= maxBytes) break;
+    try {
+      fs.unlinkSync(e.full);
+      total -= e.size;
+    } catch {
+      // ignore
+    }
+  }
 }
 
-// 5. Merge scenes in batches of 8 with FFmpeg xfade + acrossfade transitions, then concat batches
-const XFADE_MAP = {
-  dissolve: 'dissolve',
-  fadeblack: 'fadeblack',
-  smoothleft: 'smoothleft',
-  smoothright: 'smoothright',
-  wipeleft: 'wipeleft',
-  circleopen: 'circleopen',
-  zoomin: 'zoomin',
+const PROFILES = {
+  draft: { scale: 0.6667, fps: 24, preset: 'ultrafast', crf: '26', jpegQuality: 82 },
+  preview: { scale: 0.6667, fps: 30, preset: 'veryfast', crf: '23', jpegQuality: 88 },
+  production: { scale: 1.0, fps: 30, preset: 'fast', crf: '18', jpegQuality: 92 },
 };
 
-function mergeBatchWithXfade(batchJobs, outBatchPath) {
-  if (batchJobs.length === 1) {
-    fs.copyFileSync(batchJobs[0].mp4Path, outBatchPath);
-    return;
-  }
-  const args = ['-y'];
-  for (const j of batchJobs) {
-    args.push('-i', j.mp4Path);
-  }
-  const filters = [];
-  for (let i = 0; i < batchJobs.length; i++) {
-    filters.push(`[${i}:v]settb=AVTB,fps=${fps}[nv${i}]`);
-  }
-  let offset = probeDurationSec(batchJobs[0].mp4Path);
-  let prevV = 'nv0';
-  let prevA = '0:a';
-
-  for (let i = 1; i < batchJobs.length; i++) {
-    const tr = batchJobs[i].scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.45 };
-    const trName = XFADE_MAP[tr.type] || 'dissolve';
-    const trDur = Math.min(0.8, Math.max(0.2, Number(tr.duration ?? 0.45)));
-    const xfadeOffset = Math.max(0.1, offset - trDur);
-    const outV = i === batchJobs.length - 1 ? 'vout' : `v${i}`;
-    const outA = i === batchJobs.length - 1 ? 'aout' : `a${i}`;
-    filters.push(`[${prevV}][nv${i}]xfade=transition=${trName}:duration=${trDur.toFixed(2)}:offset=${xfadeOffset.toFixed(3)}[${outV}]`);
-    filters.push(`[${prevA}][${i}:a]acrossfade=d=${trDur.toFixed(2)}:c1=tri:c2=tri[${outA}]`);
-    prevV = outV;
-    prevA = outA;
-    offset = xfadeOffset + probeDurationSec(batchJobs[i].mp4Path);
-  }
-
-  args.push(
-    '-filter_complex', filters.join(';'),
-    '-map', '[vout]',
-    '-map', '[aout]',
-    '-c:v', 'libx264',
-    '-pix_fmt', 'yuv420p',
-    '-preset', 'fast',
-    '-crf', '18',
-    '-c:a', 'aac',
-    '-b:a', '192k',
-    '-ar', '48000',
-    '-ac', '2',
-    '-movflags', '+faststart',
-    outBatchPath,
+async function main() {
+  const SPEC_PATH = arg('spec');
+  const OUT_MP4 = arg('out');
+  const PROFILE_NAME = arg('profile', 'production');
+  const profile = PROFILES[PROFILE_NAME] || PROFILES.production;
+  const PREVIEW_ONLY = process.argv.includes('--preview-only');
+  const ONLY_SCENES_RAW = arg('only-scenes', '');
+  const ONLY_SCENES = ONLY_SCENES_RAW
+    ? new Set(ONLY_SCENES_RAW.split(',').map((s) => s.trim()).filter(Boolean))
+    : null;
+  const CACHE_DIR = arg('cache-dir', path.join(ROOT, '.artistique-cache'));
+  const MAX_CACHE_MB = Number(arg('max-cache-mb', '400'));
+  const PREVIEW_DIR = arg(
+    'preview-dir',
+    path.join(path.dirname(OUT_MP4 || SPEC_PATH || '.'), 'preview'),
   );
-  const res = spawnSync('ffmpeg', args, { encoding: 'utf8' });
-  if (res.status !== 0) {
-    // Graceful fallback: fast lossless concat (each scene already has smooth GSAP entry/exit fades)
-    const fbList = `${outBatchPath}.txt`;
-    fs.writeFileSync(
-      fbList,
-      batchJobs.map((j) => `file '${j.mp4Path.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
-      'utf8',
+  const BEAT_PATH_ARG = arg('beat', '');
+  const CHROME = arg(
+    'chrome',
+    process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  );
+  const BASE_PORT = Number(arg('port', '9231'));
+  const adaptive = computeAdaptiveConfig();
+  const CONCURRENCY = Math.max(
+    1,
+    Math.min(4, Number(arg('concurrency', String(adaptive.defaultConcurrency)))),
+  );
+  const FF_THREADS = String(adaptive.ffmpegThreads);
+  const VIDEO_ENCODER = detectBestVideoEncoder(arg('encoder', 'auto'));
+  const GPU_TIER = arg('gpu-tier', adaptive.logicalCores <= 4 || adaptive.totalRamGb <= 9 ? 'low' : 'balanced');
+  const SFX_DIR = path.join(ROOT, '.agents', 'skills', 'media-use', 'audio', 'assets', 'sfx');
+  const GSAP_PATH = path.join(ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
+
+  if (!SPEC_PATH || (!OUT_MP4 && !PREVIEW_ONLY)) {
+    console.error(
+      'Usage: node --experimental-strip-types scripts/render-artistique.mjs --spec <spec.mde.json> --out <video.mp4> [--profile draft|preview|production] [--preview-only] [--only-scenes id1,id2]',
     );
-    const fb = spawnSync(
-      'ffmpeg',
-      ['-y', '-f', 'concat', '-safe', '0', '-i', fbList, '-c', 'copy', '-movflags', '+faststart', outBatchPath],
+    process.exit(2);
+  }
+
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
+  fs.mkdirSync(PREVIEW_DIR, { recursive: true });
+  if (OUT_MP4) fs.mkdirSync(path.dirname(OUT_MP4), { recursive: true });
+
+  pruneCacheLru(CACHE_DIR, MAX_CACHE_MB);
+
+  const rawSpec = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
+  const { spec } = resolveMdeProject(rawSpec, {
+    baseDir: path.dirname(path.resolve(SPEC_PATH)),
+    repoRoot: ROOT,
+  });
+
+  const format = spec.format || '16:9';
+  const theme = spec.theme || 'light-editorial';
+  const fps = PROFILE_NAME === 'production' ? Number(spec.fps || profile.fps) : profile.fps;
+  const syncMode = spec.direction?.syncMode || (spec.$schema === 'mde/v5' ? 'voice' : 'fixed');
+  const captionsEnabled = spec.direction?.captions !== false;
+  const voiceObj = typeof spec.voice === 'string' ? { id: spec.voice } : spec.voice || {};
+  const voice = voiceObj.id || voiceObj.voice || 'fr-FR-HenriNeural';
+  const voiceRate = spec.voiceRate || voiceObj.rate || '+4%';
+  const BEAT_PATH = BEAT_PATH_ARG || spec.music?.path || '';
+  const BEAT_VOL = spec.music?.volume ?? 0.11;
+
+  const baseDims = getDimensions(format);
+  const even = (n) => (n % 2 === 0 ? n : n + 1);
+  const width = even(Math.round(baseDims.width * profile.scale));
+  const height = even(Math.round(baseDims.height * profile.scale));
+
+  const VOICE_LEAD_IN = 0.35;
+  const VOICE_TAIL = 0.55;
+
+  function sha256(str) {
+    return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16);
+  }
+
+  function probeDurationSec(filePath) {
+    const res = spawnSync(
+      'ffprobe',
+      ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
       { encoding: 'utf8' },
     );
-    if (fb.status !== 0) {
-      throw new Error(`FFmpeg batch concat fallback failed: ${fb.stderr?.slice(-600)}`);
+    const val = parseFloat((res.stdout || '').trim());
+    return Number.isFinite(val) && val > 0 ? val : 4;
+  }
+
+  function synthesizeSceneAudio(text, sceneId) {
+    const audioHash = sha256(`v5|${text}|${voice}|${voiceRate}`);
+    const audioPath = path.join(CACHE_DIR, `tts-${audioHash}.mp3`);
+    const timingPath = path.join(CACHE_DIR, `tts-${audioHash}.timing.json`);
+    if (!fs.existsSync(audioPath) || fs.statSync(audioPath).size < 512 || !fs.existsSync(timingPath)) {
+      const res = spawnSync(
+        process.execPath,
+        [
+          path.join(ROOT, 'scripts', 'tts-local.mjs'),
+          '--text',
+          text,
+          '--voice',
+          voice,
+          '--rate',
+          voiceRate,
+          '--out',
+          audioPath,
+          '--timing-out',
+          timingPath,
+        ],
+        { encoding: 'utf8', timeout: 60_000 },
+      );
+      if (res.status !== 0 || !fs.existsSync(audioPath)) {
+        throw new Error(`TTS failed for scene ${sceneId}: ${res.stderr || res.stdout}`);
+      }
+    }
+    const durationSec = probeDurationSec(audioPath);
+    let timing = { durationSec, sentences: [], words: [] };
+    if (fs.existsSync(timingPath)) {
+      try {
+        timing = JSON.parse(fs.readFileSync(timingPath, 'utf8'));
+      } catch {
+        // fallback empty timing
+      }
+    }
+    // Offset cues by VOICE_LEAD_IN so captions & visual beats align with adelay
+    const shiftedTiming = {
+      durationSec,
+      sentences: (timing.sentences || []).map((s) => ({
+        text: s.text,
+        startSec: Number((s.startSec + VOICE_LEAD_IN).toFixed(3)),
+        endSec: Number((s.endSec + VOICE_LEAD_IN).toFixed(3)),
+      })),
+      words: (timing.words || []).map((w) => ({
+        text: w.text,
+        startSec: Number((w.startSec + VOICE_LEAD_IN).toFixed(3)),
+        endSec: Number((w.endSec + VOICE_LEAD_IN).toFixed(3)),
+      })),
+    };
+    return { audioPath, audioHash, durationSec, timing: shiftedTiming };
+  }
+
+  async function buildTailwindCss(htmlSamples) {
+    const candidates = new Set();
+    for (const html of htmlSamples) {
+      for (const m of html.matchAll(/class="([^"]+)"/g)) {
+        for (const cls of m[1].split(/\s+/)) {
+          if (cls) candidates.add(cls);
+        }
+      }
+    }
+    const compiled = await compileTailwind('@import "tailwindcss";', {
+      async loadStylesheet(id, base) {
+        if (id === 'tailwindcss') {
+          const p = path.join(ROOT, 'node_modules', 'tailwindcss', 'index.css');
+          return { path: p, base: path.dirname(p), content: fs.readFileSync(p, 'utf8') };
+        }
+        const p = path.resolve(base, id);
+        return { path: p, base: path.dirname(p), content: fs.readFileSync(p, 'utf8') };
+      },
+    });
+    return compiled.build([...candidates]);
+  }
+
+  const activeScenes = spec.scenes
+    .map((scene, idx) => ({ scene, idx }))
+    .filter(({ scene }) => !ONLY_SCENES || ONLY_SCENES.has(scene.id));
+
+  // 1. Synthesize per-scene audio & compute exact frame-aligned durations
+  const prepared = activeScenes.map(({ scene, idx }) => {
+    const audio = synthesizeSceneAudio(scene.voiceover, scene.id || `s${idx + 1}`);
+    const voiceTarget = audio.durationSec + VOICE_LEAD_IN + VOICE_TAIL;
+    const rawDur =
+      syncMode === 'voice'
+        ? Math.max(3.0, voiceTarget)
+        : Math.max(Number(scene.minDuration || 4), voiceTarget);
+    const totalFrames = Math.max(1, Math.ceil(rawDur * fps));
+    const exactDurationSec = totalFrames / fps;
+    return { scene, idx, audio, totalFrames, exactDurationSec };
+  });
+
+  // 2. Compile Tailwind CSS v4 once across all active scenes
+  const draftHtmls = prepared.map(({ scene, idx, audio, exactDurationSec }) =>
+    compileSceneHtml(scene, {
+      theme,
+      format,
+      durationSec: exactDurationSec,
+      sceneIndex: idx,
+      totalScenes: spec.scenes.length,
+      tailwindCss: '',
+      gsapPath: pathToFileURL(GSAP_PATH).href,
+      timing: audio.timing,
+      captions: captionsEnabled,
+      useXfade: true,
+    }),
+  );
+  const tailwindCss = await buildTailwindCss(draftHtmls);
+
+  // 3. Final scene HTML + SHA-256 cache key
+  const sceneJobs = prepared.map(({ scene, idx, audio, totalFrames, exactDurationSec }) => {
+    const html = compileSceneHtml(scene, {
+      theme,
+      format,
+      durationSec: exactDurationSec,
+      sceneIndex: idx,
+      totalScenes: spec.scenes.length,
+      tailwindCss,
+      gsapPath: pathToFileURL(GSAP_PATH).href,
+      timing: audio.timing,
+      captions: captionsEnabled,
+      useXfade: true,
+    });
+    const sceneKey = sha256(`v5|${PROFILE_NAME}|${html}|${audio.audioHash}|${width}x${height}@${fps}`);
+    const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
+    const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
+    const previewPath = path.join(PREVIEW_DIR, `scene-${String(idx + 1).padStart(2, '0')}.png`);
+    fs.writeFileSync(htmlPath, html, 'utf8');
+    return { scene, idx, audio, totalFrames, exactDurationSec, htmlPath, mp4Path, previewPath, sceneKey };
+  });
+
+  const uncached = PREVIEW_ONLY
+    ? sceneJobs
+    : sceneJobs.filter((j) => !fs.existsSync(j.mp4Path) || fs.statSync(j.mp4Path).size < 4096);
+  const cacheHits = PREVIEW_ONLY ? 0 : sceneJobs.length - uncached.length;
+
+  async function runWorker(workerIdx, queue) {
+    const port = BASE_PORT + workerIdx;
+    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), `ms-chrome-${workerIdx}-`));
+
+    const chrome = spawn(
+      CHROME,
+      [
+        '--headless=new',
+        `--user-data-dir=${profileDir}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--disable-background-networking',
+        '--disable-sync',
+        '--disable-dev-shm-usage',
+        '--js-flags=--max-old-space-size=512',
+        '--remote-debugging-address=127.0.0.1',
+        `--remote-debugging-port=${port}`,
+        `--window-size=${width},${height}`,
+        '--hide-scrollbars',
+        '--disable-gpu-sandbox',
+        '--force-device-scale-factor=1',
+        '--allow-file-access-from-files',
+        'about:blank',
+      ],
+      { stdio: ['ignore', 'ignore', 'pipe'] },
+    );
+    lowerPriority(chrome.pid);
+    let chromeErr = '';
+    chrome.stderr?.on('data', (d) => {
+      chromeErr += d.toString();
+    });
+
+    async function waitForWsUrl() {
+      for (let i = 0; i < 120; i++) {
+        try {
+          const res = await fetch(`http://127.0.0.1:${port}/json`);
+          const tabs = await res.json();
+          const page = tabs.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+          if (page) return page.webSocketDebuggerUrl;
+        } catch {
+          // retry
+        }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      throw new Error(`Chrome worker ${workerIdx} CDP did not start on port ${port}: ${chromeErr.slice(-400)}`);
+    }
+
+    const wsUrl = await waitForWsUrl();
+    const ws = new WebSocket(wsUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    });
+
+    let msgId = 1;
+    const pending = new Map();
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(ev.data.toString());
+      if (msg.id && pending.has(msg.id)) {
+        const { resolve, reject } = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      }
+    });
+
+    function cdp(method, params = {}) {
+      const id = msgId++;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
+    }
+
+    await cdp('Page.enable');
+    await cdp('Emulation.setDeviceMetricsOverride', {
+      width: baseDims.width,
+      height: baseDims.height,
+      deviceScaleFactor: profile.scale,
+      mobile: format === '9:16',
+    });
+
+    try {
+      while (queue.length > 0) {
+        const job = queue.shift();
+        if (!job) break;
+
+        await cdp('Page.navigate', { url: pathToFileURL(job.htmlPath).href });
+        for (let w = 0; w < 50; w++) {
+          const chk = await cdp('Runtime.evaluate', { expression: 'typeof window.seekTo === "function"' });
+          if (chk.result?.value === true) break;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+
+        const previewTime = Math.min(job.exactDurationSec - 0.5, job.exactDurationSec * 0.45);
+        if (PREVIEW_ONLY) {
+          await cdp('Runtime.evaluate', { expression: `window.seekTo(${Math.max(0.5, previewTime).toFixed(4)})` });
+          const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(job.previewPath, Buffer.from(pngData, 'base64'));
+          continue;
+        }
+
+        const previewFrame = Math.min(job.totalFrames - 1, Math.round(job.totalFrames * 0.45));
+        const sfxFile = job.scene.transition?.sfx || (job.idx === 0 ? 'impact-bass-1.mp3' : 'whoosh-cinematic.mp3');
+        const sfxPath = path.join(SFX_DIR, sfxFile);
+        const hasSfx = fs.existsSync(sfxPath);
+        const delayMs = Math.round(VOICE_LEAD_IN * 1000);
+        const durStr = job.exactDurationSec.toFixed(4);
+
+        const ffArgs = [
+          '-y',
+          '-threads', FF_THREADS,
+          '-f', 'image2pipe',
+          '-vcodec', 'mjpeg',
+          '-r', String(fps),
+          '-i', '-',
+          '-i', job.audio.audioPath,
+        ];
+        if (hasSfx) {
+          ffArgs.push('-i', sfxPath);
+          ffArgs.push(
+            '-filter_complex',
+            `[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${delayMs}|${delayMs},apad=whole_dur=${durStr}[v];` +
+              `[2:a]volume=0.20,apad=whole_dur=${durStr}[s];` +
+              `[v][s]amix=inputs=2:duration=first:normalize=0,atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`,
+            '-map', '0:v',
+            '-map', '[aout]',
+          );
+        } else {
+          ffArgs.push(
+            '-filter_complex',
+            `[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${delayMs}|${delayMs},apad=whole_dur=${durStr},atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`,
+            '-map', '0:v',
+            '-map', '[aout]',
+          );
+        }
+        const tmpMp4Path = `${job.mp4Path}.tmp.mp4`;
+        ffArgs.push(
+          ...buildVideoEncoderArgs(VIDEO_ENCODER, profile, FF_THREADS),
+          '-pix_fmt', 'yuv420p',
+          '-c:a', 'aac',
+          '-b:a', '192k',
+          '-ar', '48000',
+          '-ac', '2',
+          '-t', durStr,
+          '-movflags', '+faststart',
+          tmpMp4Path,
+        );
+
+        const ff = spawn('ffmpeg', ffArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
+        lowerPriority(ff.pid);
+        let ffErr = '';
+        ff.stderr.on('data', (d) => {
+          ffErr += d.toString();
+        });
+
+        for (let f = 0; f < job.totalFrames; f++) {
+          const t = f / fps;
+          await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})` });
+          if (f === previewFrame) {
+            const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
+            fs.writeFileSync(job.previewPath, Buffer.from(pngData, 'base64'));
+          }
+          const { data } = await cdp('Page.captureScreenshot', {
+            format: 'jpeg',
+            quality: profile.jpegQuality,
+            optimizeForSpeed: true,
+          });
+          const buf = Buffer.from(data, 'base64');
+          if (!ff.stdin.write(buf)) {
+            await new Promise((r) => ff.stdin.once('drain', r));
+          }
+        }
+        ff.stdin.end();
+        const code = await new Promise((resolve) => ff.on('close', resolve));
+        if (code !== 0) {
+          if (fs.existsSync(tmpMp4Path)) fs.unlinkSync(tmpMp4Path);
+          throw new Error(`FFmpeg failed for scene ${job.idx + 1}: ${ffErr.slice(-500)}`);
+        }
+        fs.renameSync(tmpMp4Path, job.mp4Path);
+      }
+    } finally {
+      ws.close();
+      chrome.kill();
+      try {
+        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
+      } catch {
+        // Windows may hold Chrome lock briefly; OS temp will clean up
+      }
     }
   }
-}
 
-const batchPaths = [];
-const BATCH_SIZE = 8;
-for (let i = 0; i < sceneJobs.length; i += BATCH_SIZE) {
-  const slice = sceneJobs.slice(i, i + BATCH_SIZE);
-  const batchHash = sha256(slice.map((j) => j.sceneKey).join('|'));
-  const batchOut = path.join(CACHE_DIR, `batch-${batchHash}.mp4`);
-  if (!fs.existsSync(batchOut) || fs.statSync(batchOut).size < 4096) {
-    mergeBatchWithXfade(slice, batchOut);
+  if (uncached.length > 0) {
+    const queue = [...uncached];
+    const workerCount = Math.min(CONCURRENCY, queue.length);
+    await Promise.all(Array.from({ length: workerCount }, (_, i) => runWorker(i, queue)));
   }
-  batchPaths.push(batchOut);
-}
 
-const concatListPath = path.join(CACHE_DIR, `concat-${sha256(OUT_MP4)}.txt`);
-fs.writeFileSync(
-  concatListPath,
-  batchPaths.map((p) => `file '${p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
-  'utf8',
-);
+  if (PREVIEW_ONLY) {
+    console.log(
+      JSON.stringify({
+        ok: true,
+        previewOnly: true,
+        profile: PROFILE_NAME,
+        format,
+        theme,
+        voice,
+        sceneCount: sceneJobs.length,
+        concurrency: CONCURRENCY,
+        ffmpegThreads: Number(FF_THREADS),
+        previews: sceneJobs.map((j) => j.previewPath),
+      }),
+    );
+    return;
+  }
 
-if (BEAT_PATH && fs.existsSync(BEAT_PATH)) {
-  const res = spawnSync(
-    'ffmpeg',
-    [
-      '-y',
-      '-f', 'concat',
-      '-safe', '0',
-      '-i', concatListPath,
-      '-stream_loop', '-1',
-      '-i', BEAT_PATH,
-      '-filter_complex',
-      `[1:a]volume=${BEAT_VOL}[beat];[0:a][beat]amix=inputs=2:duration=first:normalize=0[aout]`,
-      '-map', '0:v',
+  // 5. Merge scenes with Transitions v2 (surgical segment-only xfade when possible, fallback batch xfade)
+  const XFADE_MAP = {
+    dissolve: 'dissolve',
+    fadeblack: 'fadeblack',
+    smoothleft: 'smoothleft',
+    smoothright: 'smoothright',
+    wipeleft: 'wipeleft',
+    circleopen: 'circleopen',
+    zoomin: 'zoomin',
+    'whip-pan-left': 'slideleft',
+    'whip-pan-right': 'slideright',
+    'zoom-punch': 'zoomin',
+    'split-curtain': 'horzopen',
+    'glitch-cut': 'pixelize',
+    'luma-matte': 'radial',
+  };
+
+  function trySurgicalTransitionMerge(jobs, outPath) {
+    if (jobs.length <= 1) {
+      if (jobs.length === 1) fs.copyFileSync(jobs[0].mp4Path, outPath);
+      return true;
+    }
+    const trList = jobs.slice(1).map((j) => {
+      const tr = j.scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 };
+      return {
+        name: XFADE_MAP[tr.type] || 'dissolve',
+        dur: Math.min(0.6, Math.max(0.2, Number(tr.duration ?? 0.4))),
+      };
+    });
+    // Ensure every scene is long enough to safely slice bodies + overlap windows
+    for (let i = 0; i < jobs.length; i++) {
+      const needIn = i > 0 ? trList[i - 1].dur : 0;
+      const needOut = i < jobs.length - 1 ? trList[i].dur : 0;
+      if (jobs[i].exactDurationSec < needIn + needOut + 1.0) return false;
+    }
+
+    const parts = [];
+    const tmpFiles = [];
+    const tag = sha256(jobs.map((j) => j.sceneKey).join('|'));
+
+    try {
+      for (let i = 0; i < jobs.length; i++) {
+        const job = jobs[i];
+        const inCut = i > 0 ? trList[i - 1].dur : 0;
+        const outCut = i < jobs.length - 1 ? trList[i].dur : 0;
+        const bodyDur = job.exactDurationSec - inCut - outCut;
+
+        // 1) Lossless stream-copy of the middle body (zero re-encoding!)
+        const bodyPath = path.join(CACHE_DIR, `surg-body-${tag}-${i}.mp4`);
+        const bodyRes = spawnSync(
+          'ffmpeg',
+          [
+            '-y', '-threads', FF_THREADS,
+            '-ss', inCut.toFixed(4),
+            '-i', job.mp4Path,
+            '-t', bodyDur.toFixed(4),
+            '-c', 'copy',
+            '-avoid_negative_ts', 'make_zero',
+            bodyPath,
+          ],
+          { encoding: 'utf8' },
+        );
+        if (bodyRes.status !== 0) return false;
+        parts.push(bodyPath);
+        tmpFiles.push(bodyPath);
+
+        // 2) Surgical re-encode ONLY of the tiny 2*trDur overlap window around the cut
+        if (i < jobs.length - 1) {
+          const nextJob = jobs[i + 1];
+          const tr = trList[i];
+          const tailStart = Math.max(0, job.exactDurationSec - tr.dur);
+          const trPath = path.join(CACHE_DIR, `surg-tr-${tag}-${i}.mp4`);
+          const trRes = spawnSync(
+            'ffmpeg',
+            [
+              '-y', '-threads', FF_THREADS,
+              '-ss', tailStart.toFixed(4), '-t', tr.dur.toFixed(4), '-i', job.mp4Path,
+              '-ss', '0', '-t', tr.dur.toFixed(4), '-i', nextJob.mp4Path,
+              '-filter_complex',
+              `[0:v]settb=AVTB,fps=${fps}[v0];[1:v]settb=AVTB,fps=${fps}[v1];` +
+                `[v0][v1]xfade=transition=${tr.name}:duration=${tr.dur.toFixed(2)}:offset=0[vout];` +
+                `[0:a]aresample=async=1:first_pts=0[a0];[1:a]aresample=async=1:first_pts=0[a1];` +
+                `[a0][a1]acrossfade=d=${tr.dur.toFixed(2)}:c1=tri:c2=tri[aout]`,
+              '-map', '[vout]', '-map', '[aout]',
+              '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', profile.preset, '-crf', profile.crf,
+              '-threads', FF_THREADS,
+              '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+              trPath,
+            ],
+            { encoding: 'utf8' },
+          );
+          if (trRes.status !== 0) return false;
+          parts.push(trPath);
+          tmpFiles.push(trPath);
+        }
+      }
+
+      const listPath = path.join(CACHE_DIR, `surg-list-${tag}.txt`);
+      fs.writeFileSync(
+        listPath,
+        parts.map((p) => `file '${p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
+        'utf8',
+      );
+      tmpFiles.push(listPath);
+      const cat = spawnSync(
+        'ffmpeg',
+        ['-y', '-threads', FF_THREADS, '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart', outPath],
+        { encoding: 'utf8' },
+      );
+      return cat.status === 0;
+    } finally {
+      for (const f of tmpFiles) {
+        try {
+          if (fs.existsSync(f)) fs.unlinkSync(f);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  function mergeBatchWithXfade(batchJobs, outBatchPath) {
+    if (batchJobs.length === 1) {
+      fs.copyFileSync(batchJobs[0].mp4Path, outBatchPath);
+      return;
+    }
+    const args = ['-y', '-threads', FF_THREADS];
+    for (const j of batchJobs) {
+      args.push('-i', j.mp4Path);
+    }
+    const filters = [];
+    for (let i = 0; i < batchJobs.length; i++) {
+      filters.push(`[${i}:v]settb=AVTB,fps=${fps}[nv${i}]`);
+      filters.push(`[${i}:a]aresample=async=1:first_pts=0[na${i}]`);
+    }
+    let offset = batchJobs[0].exactDurationSec;
+    let prevV = 'nv0';
+    let prevA = 'na0';
+
+    for (let i = 1; i < batchJobs.length; i++) {
+      const tr =
+        batchJobs[i].scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 };
+      const trName = XFADE_MAP[tr.type] || 'dissolve';
+      const trDur = Math.min(0.6, Math.max(0.2, Number(tr.duration ?? 0.4)));
+      const xfadeOffset = Math.max(0.1, offset - trDur);
+      const outV = i === batchJobs.length - 1 ? 'vout' : `v${i}`;
+      const outA = i === batchJobs.length - 1 ? 'aout' : `a${i}`;
+      filters.push(
+        `[${prevV}][nv${i}]xfade=transition=${trName}:duration=${trDur.toFixed(2)}:offset=${xfadeOffset.toFixed(4)}[${outV}]`,
+      );
+      filters.push(`[${prevA}][na${i}]acrossfade=d=${trDur.toFixed(2)}:c1=tri:c2=tri[${outA}]`);
+      prevV = outV;
+      prevA = outA;
+      offset = xfadeOffset + batchJobs[i].exactDurationSec;
+    }
+
+    args.push(
+      '-filter_complex', filters.join(';'),
+      '-map', '[vout]',
       '-map', '[aout]',
-      '-c:v', 'copy',
+      '-c:v', 'libx264',
+      '-pix_fmt', 'yuv420p',
+      '-preset', profile.preset,
+      '-crf', profile.crf,
+      '-threads', FF_THREADS,
       '-c:a', 'aac',
       '-b:a', '192k',
+      '-ar', '48000',
+      '-ac', '2',
       '-movflags', '+faststart',
-      OUT_MP4,
-    ],
-    { encoding: 'utf8' },
-  );
-  if (res.status !== 0) {
-    throw new Error(`FFmpeg final concat+beat failed: ${res.stderr?.slice(-600)}`);
+      outBatchPath,
+    );
+    const res = spawnSync('ffmpeg', args, { encoding: 'utf8' });
+    if (res.status !== 0) {
+      const fbList = `${outBatchPath}.txt`;
+      fs.writeFileSync(
+        fbList,
+        batchJobs.map((j) => `file '${j.mp4Path.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
+        'utf8',
+      );
+      const fb = spawnSync(
+        'ffmpeg',
+        ['-y', '-threads', FF_THREADS, '-f', 'concat', '-safe', '0', '-i', fbList, '-c', 'copy', '-movflags', '+faststart', outBatchPath],
+        { encoding: 'utf8' },
+      );
+      if (fb.status !== 0) {
+        throw new Error(`FFmpeg batch concat fallback failed: ${fb.stderr?.slice(-600)}`);
+      }
+    }
   }
-} else {
-  const res = spawnSync(
-    'ffmpeg',
-    ['-y', '-f', 'concat', '-safe', '0', '-i', concatListPath, '-c', 'copy', '-movflags', '+faststart', OUT_MP4],
-    { encoding: 'utf8' },
-  );
-  if (res.status !== 0) {
-    throw new Error(`FFmpeg final concat failed: ${res.stderr?.slice(-600)}`);
+
+  const batchPaths = [];
+  const BATCH_SIZE = 6;
+  for (let i = 0; i < sceneJobs.length; i += BATCH_SIZE) {
+    const slice = sceneJobs.slice(i, i + BATCH_SIZE);
+    const batchHash = sha256(`v2|${PROFILE_NAME}|${slice.map((j) => j.sceneKey).join('|')}`);
+    const batchOut = path.join(CACHE_DIR, `batch-${batchHash}.mp4`);
+    if (!fs.existsSync(batchOut) || fs.statSync(batchOut).size < 4096) {
+      if (!trySurgicalTransitionMerge(slice, batchOut)) {
+        mergeBatchWithXfade(slice, batchOut);
+      }
+    }
+    batchPaths.push(batchOut);
   }
+
+  const concatListPath = path.join(CACHE_DIR, `concat-${sha256(OUT_MP4)}.txt`);
+  fs.writeFileSync(
+    concatListPath,
+    batchPaths.map((p) => `file '${p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
+    'utf8',
+  );
+
+  if (BEAT_PATH && fs.existsSync(BEAT_PATH)) {
+    const res = spawnSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-threads', FF_THREADS,
+        '-f', 'concat',
+        '-safe', '0',
+        '-i', concatListPath,
+        '-stream_loop', '-1',
+        '-i', BEAT_PATH,
+        '-filter_complex',
+        `[0:a]asplit=2[voice_main][voice_sc];` +
+          `[1:a]volume=${BEAT_VOL},afade=t=in:st=0:d=1.5[beat_in];` +
+          `[beat_in][voice_sc]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=350[beat_duck];` +
+          `[voice_main][beat_duck]amix=inputs=2:duration=first:normalize=0[aout]`,
+        '-map', '0:v',
+        '-map', '[aout]',
+        '-c:v', 'copy',
+        '-c:a', 'aac',
+        '-b:a', '192k',
+        '-movflags', '+faststart',
+        OUT_MP4,
+      ],
+      { encoding: 'utf8' },
+    );
+    if (res.status !== 0) {
+      throw new Error(`FFmpeg final concat+ducked-beat failed: ${res.stderr?.slice(-600)}`);
+    }
+  } else {
+    const res = spawnSync(
+      'ffmpeg',
+      ['-y', '-threads', FF_THREADS, '-f', 'concat', '-safe', '0', '-i', concatListPath, '-c', 'copy', '-movflags', '+faststart', OUT_MP4],
+      { encoding: 'utf8' },
+    );
+    if (res.status !== 0) {
+      throw new Error(`FFmpeg final concat failed: ${res.stderr?.slice(-600)}`);
+    }
+  }
+
+  const totalDurationSec = Number(probeDurationSec(OUT_MP4).toFixed(2));
+  console.log(
+    JSON.stringify({
+      ok: true,
+      outPath: OUT_MP4,
+      profile: PROFILE_NAME,
+      format,
+      theme,
+      voice,
+      syncMode,
+      totalDurationSec,
+      sceneCount: sceneJobs.length,
+      cacheHits,
+      renderedScenes: uncached.length,
+      concurrency: CONCURRENCY,
+      ffmpegThreads: Number(FF_THREADS),
+      videoEncoder: VIDEO_ENCODER,
+      gpuTier: GPU_TIER,
+      previews: sceneJobs.map((j) => j.previewPath),
+    }),
+  );
 }
 
-const totalDurationSec = Number(probeDurationSec(OUT_MP4).toFixed(2));
-console.log(
-  JSON.stringify({
-    ok: true,
-    outPath: OUT_MP4,
-    format,
-    theme,
-    voice,
-    totalDurationSec,
-    sceneCount: sceneJobs.length,
-    cacheHits,
-    renderedScenes: uncached.length,
-    concurrency: CONCURRENCY,
-    previews: sceneJobs.map((j) => j.previewPath),
-  }),
-);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err?.message || err);
+    process.exit(1);
+  });
+}

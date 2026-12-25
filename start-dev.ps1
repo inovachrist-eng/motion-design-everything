@@ -42,7 +42,7 @@ $Services = @(
         Key     = 'runtime'
         Name    = 'Motion Studio Runtime (Rust API)'
         Dir     = $RootDir
-        Command = 'cargo run -p ms-runtime -- --headless'
+        Command = 'cargo run -j 2 -p ms-runtime -- --headless'
         Port    = 4789
         Url     = 'http://127.0.0.1:4789/api/health'
     }

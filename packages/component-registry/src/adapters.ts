@@ -1,4 +1,4 @@
-import type { BrandAdapterTokens } from './types';
+import type { BrandAdapterTokens } from './types.ts';
 
 /**
  * Maps a project's BrandKit onto isolated CSS custom properties so a shared

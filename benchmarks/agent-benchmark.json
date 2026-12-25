@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "description": "Motion Studio Standardized Agent Benchmark Suite",
+  "metrics": ["successRate", "validationErrors", "mcpCalls", "tokensUsed", "durationSec", "visualScore"],
+  "tasks": [
+    { "id": "bench-01", "name": "Cinematic Introduction", "category": "storytelling", "maxMcpCalls": 6, "maxValidationErrors": 0 },
+    { "id": "bench-02", "name": "Five Key Statistics Showcase", "category": "data", "maxMcpCalls": 6, "maxValidationErrors": 0 },
+    { "id": "bench-03", "name": "Historical Timeline", "category": "storytelling", "maxMcpCalls": 8, "maxValidationErrors": 0 },
+    { "id": "bench-04", "name": "Animated Bar & Line Chart", "category": "data", "maxMcpCalls": 6, "maxValidationErrors": 0 },
+    { "id": "bench-05", "name": "Live Website 3D Browser Tour", "category": "web-capture", "maxMcpCalls": 8, "maxValidationErrors": 0 },
+    { "id": "bench-06", "name": "Before/After Code Evolution Diff", "category": "code", "maxMcpCalls": 6, "maxValidationErrors": 0 },
+    { "id": "bench-07", "name": "Free-Form Scene Graph with Video BG & CameraRig", "category": "composition", "maxMcpCalls": 10, "maxValidationErrors": 0 },
+    { "id": "bench-08", "name": "Voiceover-Synced Narration & Captions", "category": "audio", "maxMcpCalls": 8, "maxValidationErrors": 0 },
+    { "id": "bench-09", "name": "Single-Element Patch in 24-Scene Project", "category": "editing", "maxMcpCalls": 4, "maxValidationErrors": 0 },
+    { "id": "bench-10", "name": "Detect & Auto-Fix Off-Screen Text via QA Loop", "category": "qa", "maxMcpCalls": 6, "maxValidationErrors": 0 }
+  ]
+}

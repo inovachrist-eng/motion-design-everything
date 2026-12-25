@@ -131,7 +131,7 @@ impl RenderManager {
                 info!(job_id = %job.id, scene = %scene.name, hash = %scene_hash, "Scene cache HIT");
             } else {
                 info!(job_id = %job.id, scene = %scene.name, hash = %scene_hash, "Scene cache MISS - rendering");
-                render_scene_ffmpeg(
+                let used_artistique = try_render_scene_artistique(
                     scene,
                     video.fps,
                     scaled_w,
@@ -141,6 +141,18 @@ impl RenderManager {
                     &mut cancel_rx,
                 )
                 .await?;
+                if !used_artistique {
+                    render_scene_ffmpeg(
+                        scene,
+                        video.fps,
+                        scaled_w,
+                        scaled_h,
+                        profile,
+                        &seg_path,
+                        &mut cancel_rx,
+                    )
+                    .await?;
+                }
             }
 
             segment_paths.push(seg_path);
@@ -236,6 +248,98 @@ fn template_color(template_id: &str) -> &'static str {
         "outro-cta" => "0x1E3A8A",
         _ => "0x0F172A",
     }
+}
+
+async fn try_render_scene_artistique(
+    scene: &Scene,
+    fps: i64,
+    width: i64,
+    height: i64,
+    profile: RenderProfile,
+    output: &Path,
+    cancel_rx: &mut watch::Receiver<bool>,
+) -> Result<bool, String> {
+    let script = PathBuf::from("scripts").join("render-artistique.mjs");
+    if !script.exists() {
+        return Ok(false);
+    }
+    let cfg: serde_json::Value =
+        serde_json::from_str(&scene.config_json).unwrap_or_else(|_| serde_json::json!({}));
+    let wants_artistique = cfg.get("voiceover").is_some()
+        || cfg
+            .get("renderer")
+            .and_then(|v| v.as_str())
+            .map(|r| r == "artistique")
+            .unwrap_or(false);
+    if !wants_artistique {
+        return Ok(false);
+    }
+
+    let format = if height > width { "9:16" } else { "16:9" };
+    let mut scene_obj = cfg.as_object().cloned().unwrap_or_default();
+    scene_obj
+        .entry("id".to_string())
+        .or_insert_with(|| serde_json::Value::String(scene.id.clone()));
+    scene_obj
+        .entry("title".to_string())
+        .or_insert_with(|| serde_json::Value::String(scene.name.clone()));
+    scene_obj
+        .entry("voiceover".to_string())
+        .or_insert_with(|| serde_json::Value::String(scene.name.clone()));
+
+    let spec = serde_json::json!({
+        "$schema": "mde/v5",
+        "id": format!("rust-bridge-{}", scene.id),
+        "direction": {
+            "format": format,
+            "fps": fps,
+            "syncMode": "voice",
+            "captions": true
+        },
+        "scenes": [serde_json::Value::Object(scene_obj)]
+    });
+
+    let tmp_spec = output.with_extension("mde.json");
+    std::fs::write(
+        &tmp_spec,
+        serde_json::to_string_pretty(&spec).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| format!("write temp mde spec: {e}"))?;
+
+    let prof = match profile {
+        RenderProfile::Draft => "draft",
+        RenderProfile::Preview => "preview",
+        RenderProfile::Production | RenderProfile::HighQuality => "production",
+    };
+
+    let mut child = Command::new("node")
+        .arg("--experimental-strip-types")
+        .arg(&script)
+        .arg("--spec")
+        .arg(&tmp_spec)
+        .arg("--out")
+        .arg(output)
+        .arg("--profile")
+        .arg(prof)
+        .arg("--concurrency")
+        .arg("1")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("spawn node artistique renderer: {e}"))?;
+
+    let result = tokio::select! {
+        res = child.wait() => {
+            let status = res.map_err(|e| format!("wait artistique renderer: {e}"))?;
+            Ok(status.success() && output.exists())
+        }
+        _ = cancel_rx.changed() => {
+            let _ = child.kill().await;
+            Err("cancelled".into())
+        }
+    };
+    let _ = std::fs::remove_file(&tmp_spec);
+    result
 }
 
 async fn render_scene_ffmpeg(

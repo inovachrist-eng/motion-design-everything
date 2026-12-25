@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { compileSceneHtml, getDimensions, renderLucideIcon, resolveMdeProject } from './index.ts';
+import {
+  compileSceneHtml,
+  formatFrenchTypography,
+  getDimensions,
+  highlightCodeLine,
+  patchMdeScene,
+  renderLucideIcon,
+  resolveMdeProject,
+  runStaticQa,
+} from './index.ts';
+import { assertSafePublicUrl, isPrivateIp } from '../../../scripts/capture-web.mjs';
 
 describe('@motion-studio/artistique V4 (.mde.json)', () => {
   it('renders crisp Lucide SVG icons and supports 16:9 / 9:16 dimensions', () => {
@@ -103,5 +113,70 @@ describe('@motion-studio/artistique V4 (.mde.json)', () => {
     expect(resolved.spec.format).toBe('16:9');
     expect(resolved.spec.scenes[0].browserUrl).toBe('https://tailwindcss.com/');
     expect(resolved.spec.scenes[0].browserScroll).toBe(true);
+  });
+
+  it('eliminates per-frame SVG feTurbulence, fixes French orphan punctuation, and highlights code', () => {
+    expect(formatFrenchTypography('Est-ce vrai ?')).toBe('Est-ce vrai&nbsp;?');
+    expect(highlightCodeLine('@import "tailwindcss";')).toContain('text-fuchsia-400');
+
+    const html = compileSceneHtml(
+      {
+        id: 's-perf',
+        layout: 'cinema-title',
+        title: 'Pourquoi le CSS était faux ?',
+        voiceover: 'Test narration.',
+      },
+      {
+        theme: 'light-editorial',
+        format: '16:9',
+        durationSec: 6,
+        sceneIndex: 0,
+        totalScenes: 1,
+        tailwindCss: '',
+        gsapPath: 'gsap.min.js',
+        timing: {
+          durationSec: 5,
+          sentences: [{ text: 'Test narration.', startSec: 0.35, endSec: 5.35 }],
+          words: [],
+        },
+        captions: true,
+        useXfade: true,
+      },
+    );
+    expect(html).not.toContain('feTurbulence');
+    expect(html).toContain('text-wrap:balance');
+    expect(html).toContain('faux&nbsp;?');
+    expect(html).toContain('id="art-caption"');
+  });
+
+  it('supports partial scene patching and static QA detection', () => {
+    const spec = {
+      $schema: 'mde/v5',
+      scenes: [
+        { id: 's1', title: 'Intro', voiceover: 'Courte phrase.', minDuration: 25 },
+        { id: 's2', title: 'Suite', voiceover: 'Autre phrase.', mediaRef: 'web.missing' },
+      ],
+    };
+    const patched = patchMdeScene(spec, 's1', { title: 'Intro V2' });
+    expect(patched.changedFields).toEqual(['title']);
+    expect(patched.spec.scenes[0].title).toBe('Intro V2');
+
+    const qa = runStaticQa(spec);
+    expect(qa.ok).toBe(false);
+    expect(qa.issues.some((i) => i.code === 'DEAD_SILENCE_RISK')).toBe(true);
+    expect(qa.issues.some((i) => i.code === 'UNRESOLVED_WEB_REF')).toBe(true);
+  });
+
+  it('blocks private IPs and local schemes in capture-web SSRF guard', async () => {
+    expect(isPrivateIp('127.0.0.1')).toBe(true);
+    expect(isPrivateIp('169.254.169.254')).toBe(true);
+    expect(isPrivateIp('192.168.1.10')).toBe(true);
+    expect(isPrivateIp('::1')).toBe(true);
+    expect(isPrivateIp('8.8.8.8')).toBe(false);
+
+    await expect(assertSafePublicUrl('http://127.0.0.1:4789/api/health')).rejects.toThrow(/SSRF blocked/);
+    await expect(assertSafePublicUrl('http://localhost:3000')).rejects.toThrow(/SSRF blocked/);
+    await expect(assertSafePublicUrl('file:///C:/Windows/win.ini')).rejects.toThrow(/SSRF blocked/);
+    await expect(assertSafePublicUrl('http://169.254.169.254/latest/meta-data/')).rejects.toThrow(/SSRF blocked/);
   });
 });

@@ -1,3 +1,20 @@
+import type { SceneBackgroundSpec } from './backgrounds.ts';
+import type { CameraRigSpec } from './camera.ts';
+import type { SceneComposition } from './scene-graph.ts';
+import type { SceneAudioSpec, TimelineSpec } from './timeline.ts';
+
+export interface TimedCue {
+  text: string;
+  startSec: number;
+  endSec: number;
+}
+
+export interface SceneTimingMetadata {
+  durationSec: number;
+  sentences: TimedCue[];
+  words: TimedCue[];
+}
+
 export type ArtistiqueTheme = 'light-editorial' | 'dark-studio';
 export type ArtistiqueMood =
   | 'light-editorial'
@@ -29,7 +46,13 @@ export type TransitionType =
   | 'smoothright'
   | 'wipeleft'
   | 'circleopen'
-  | 'zoomin';
+  | 'zoomin'
+  | 'whip-pan-left'
+  | 'whip-pan-right'
+  | 'zoom-punch'
+  | 'split-curtain'
+  | 'glitch-cut'
+  | 'luma-matte';
 
 export interface ArtistiqueFeatureItem {
   icon: string;
@@ -103,6 +126,13 @@ export interface ArtistiqueSceneSpec {
   imagePath?: string;
   browserUrl?: string;
   browserScroll?: boolean;
+  browserWaypoints?: number[];
+  subtitleStyle?: 'editorial' | 'minimal' | 'off';
+  background?: SceneBackgroundSpec;
+  camera?: CameraRigSpec;
+  composition?: SceneComposition;
+  timeline?: TimelineSpec;
+  audio?: SceneAudioSpec;
   features?: ArtistiqueFeatureItem[];
   stats?: ArtistiqueStatItem[];
   code?: { filename: string; badge?: string; lines: string[] };
@@ -142,6 +172,8 @@ export interface MdeDirection {
   mood?: ArtistiqueMood;
   fps?: number;
   filmGrain?: number;
+  syncMode?: 'voice' | 'fixed';
+  captions?: boolean;
   voice?: string | { voice?: string; id?: string; lang?: string; rate?: string; provider?: string };
   voiceRate?: string;
   defaultTransition?: ArtistiqueTransitionSpec;
@@ -149,10 +181,12 @@ export interface MdeDirection {
 }
 
 /**
- * Unified V3 (ArtistiqueVideoSpec) & V4 (MdeProjectSpec / .mde.json) contract.
+ * Unified V3/V4/V5 (.mde.json) contract.
  */
 export interface ArtistiqueVideoSpec {
   $schema?: string;
+  schemaVersion?: string;
+  revision?: number;
   id?: string;
   title?: string;
   format?: ArtistiqueFormat;

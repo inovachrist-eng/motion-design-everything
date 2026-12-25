@@ -80,3 +80,9 @@
 - [x] **V4-02** Moteur média léger (`packages/media-engine`, `scripts/capture-web.mjs` via `playwright-core`, `scripts/search-stock-media.mjs`) + outils MCP `capture_webpage`, `search_stock_media`, `render_mde_project`.
 - [x] **V4-03** Moteur de rendu parallèle (`--concurrency 3`, pipe JPEG q=92, audio EBU R128 `-16 LUFS`, transitions FFmpeg `xfade` + `acrossfade`) + skill `documentary-director`.
 - [x] **V4-04** Pilote documentaire Tailwind CSS (`productions/tailwind-documentary/tailwind-doc.mde.json`) produit via MCP avec captures Playwright réelles (`tailwindcss.com`, `mapper.isinova.site`).
+
+
+## MDE v5 Agent-First & Optimisations Matérielles
+- [x] Steps 1 à 10 du Master Plan (`docs/architecture/master-step-plan.md`) implémentés et vérifiés (30+ tests Vitest, Rust `ms-worker-host` + `ms-api` validés).
+- [x] Auto-détection encodeur matériel (`h264_qsv`/`h264_nvenc`/`h264_amf`/`libx264`), cap capture web `2400px`, `optimizeForSpeed: true`.
+- [x] Suivi détaillé maintenu dans `checklist.md`.

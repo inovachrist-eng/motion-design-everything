@@ -44,3 +44,9 @@ Toutes les bibliothèques installées dans `apps/dashboard` trouvent leur place 
   - **Vert opérationnel** (`#10B981` / `#22C55E`) : état sain, progression active, rendus réussis, gains de performance.
   - Sémantique stricte : ambre (attente/avertissement), rouge (erreur/régression).
 - **Règles héritées de `vision-frontend`** : rayons stricts (`0`, `6px`, `12px`, `full`), bordures `1px` avant ombres, glassmorphisme limité aux surfaces flottantes (jamais 2 couches, fallback opaque), icônes `lucide-react` uniquement, loaders gris neutres, charts Recharts alimentés exclusivement par des données réelles, accessibilité WCAG 2.2 AA.
+
+
+## 5. Évolution MDE v5 & Unification Rust ↔ Artistique
+- `crates/ms-worker-host/src/lib.rs` délègue désormais les scènes Artistique (`voiceover` / `renderer: "artistique"`) à `scripts/render-artistique.mjs` (avec fallback `lavfi`).
+- `crates/ms-api/src/lib.rs` valide l'en-tête `Host` (anti-DNS-rebinding) et `X-Motion-Studio-Token` lorsque `MOTION_STUDIO_SESSION_TOKEN` est défini.
+- Documentation détaillée : `docs/architecture/mde-engine.md`, `docs/architecture/master-step-plan.md`, `docs/architecture/transitions-plan.md`.

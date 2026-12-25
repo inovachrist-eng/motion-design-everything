@@ -55,3 +55,6 @@ logs/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Ephemeral v2 visual previews
+productions/*/preview-v2/

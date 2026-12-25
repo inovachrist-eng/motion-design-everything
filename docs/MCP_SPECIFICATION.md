@@ -39,3 +39,9 @@
 - Contrôle strict des chemins via l'allowlist de `ms-core`.
 - Timeouts configurables par outil + support d'annulation (`AbortSignal` → `cancel_render`).
 - Journalisation structurée de chaque appel MCP (outil, durée, taille réponse, succès/erreur) dans `agent_sessions`.
+
+
+## Extensions MDE v5 Agent-First
+- **Découverte & Composants** : `discover_components` (`detail: compact|standard|full`), `get_component_spec`, Resource `motion://registry/components` et `motion://capabilities/artistique`.
+- **Édition différentielle & Transactionnelle** : `validate_mde`, `patch_mde_scene`, `patch_mde_element`, `update_mde_timeline`, `apply_patch` (`expected_revision` + `REVISION_CONFLICT`), `rollback_mde_revision`.
+- **Qualité & Rendu Asynchrone** : `preview_mde_scenes`, `inspect_mde_visual` (Niveau 3 DOM), `audit_mp4_output` (Niveau 4 FFprobe), `render_mde_project` (async), `get_mde_render_status`, `cancel_mde_render`.

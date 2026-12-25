@@ -32,3 +32,9 @@ sha2 = "0.10"
 hex = "0.4"
 tray-icon = "0.19"
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

@@ -1,13 +1,116 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { promisify } from 'node:util';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-
-const execFileAsync = promisify(execFile);
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import {
+  applyTransactionalPatch,
+  patchMdeScene,
+  patchSceneElement,
+  runStaticQa,
+  upsertKeyframe,
+  moveTrack,
+} from '../../../packages/artistique/src/index.ts';
+import {
+  getComponent,
+  listComponents,
+  searchComponentsByIntent,
+} from '../../../packages/component-registry/src/index.ts';
+import { validateMdeSpec } from '../../../packages/shared-schemas/src/index.ts';
 import { apiRequest, compactJson, paginate } from './client.ts';
 import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
+
+const execFileAsync = promisify(execFile);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
+const SCRIPTS_DIR = path.join(REPO_ROOT, 'scripts');
+
+interface AsyncMdeJob {
+  job_id: string;
+  status: 'running' | 'completed' | 'failed' | 'cancelled';
+  spec_path: string;
+  output_path: string;
+  profile: string;
+  started_at: string;
+  finished_at?: string;
+  result?: unknown;
+  error?: string;
+  child?: ChildProcess;
+}
+
+const mdeJobs = new Map<string, AsyncMdeJob>();
+
+function startAsyncMdeRender(opts: {
+  spec_path: string;
+  output_path: string;
+  profile?: string;
+  beat_path?: string;
+  preview_dir?: string;
+  concurrency?: number;
+  only_scenes?: string;
+}): AsyncMdeJob {
+  const jobId = `mde-${crypto.randomBytes(6).toString('hex')}`;
+  const profile = opts.profile ?? 'draft';
+  const args = [
+    '--experimental-strip-types',
+    path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
+    '--spec',
+    opts.spec_path,
+    '--out',
+    opts.output_path,
+    '--profile',
+    profile,
+  ];
+  if (opts.concurrency) args.push('--concurrency', String(opts.concurrency));
+  if (opts.beat_path) args.push('--beat', opts.beat_path);
+  if (opts.preview_dir) args.push('--preview-dir', opts.preview_dir);
+  if (opts.only_scenes) args.push('--only-scenes', opts.only_scenes);
+
+  const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const job: AsyncMdeJob = {
+    job_id: jobId,
+    status: 'running',
+    spec_path: opts.spec_path,
+    output_path: opts.output_path,
+    profile,
+    started_at: new Date().toISOString(),
+    child,
+  };
+  mdeJobs.set(jobId, job);
+
+  let stdout = '';
+  let stderr = '';
+  child.stdout?.on('data', (d) => {
+    stdout += d.toString();
+  });
+  child.stderr?.on('data', (d) => {
+    stderr += d.toString();
+  });
+  child.on('close', (code) => {
+    job.finished_at = new Date().toISOString();
+    job.child = undefined;
+    if (job.status === 'cancelled') return;
+    if (code === 0) {
+      job.status = 'completed';
+      const last = stdout.trim().split(/\r?\n/).pop() || '{}';
+      try {
+        job.result = JSON.parse(last);
+      } catch {
+        job.result = { raw: last };
+      }
+    } else {
+      job.status = 'failed';
+      job.error = (stderr || stdout || `exit code ${code}`).slice(-600);
+    }
+  });
+
+  return job;
+}
 
 export function createMotionStudioMcpServer(): McpServer {
   const server = new McpServer({
@@ -300,7 +403,7 @@ export function createMotionStudioMcpServer(): McpServer {
     },
     async ({ html_path, output_path, voice_path, beat_path, duration_secs }) => {
       const args = [
-        'D:/CODAGE/motion_dising/scripts/render-chromium-mp4.mjs',
+        path.join(SCRIPTS_DIR, 'render-chromium-mp4.mjs'),
         '--html',
         html_path,
         '--out',
@@ -310,7 +413,7 @@ export function createMotionStudioMcpServer(): McpServer {
       ];
       if (voice_path) args.push('--voice', voice_path);
       if (beat_path) args.push('--beat', beat_path);
-      await execFileAsync('node', args, { timeout: 240_000 });
+      await execFileAsync(process.execPath, args, { timeout: 240_000 });
       return {
         content: [
           {
@@ -329,68 +432,156 @@ export function createMotionStudioMcpServer(): McpServer {
   );
 
   server.tool(
-    'render_artistique_video',
-    'Render a declarative @motion-studio/artistique JSON or .mde.json spec (Tailwind CSS v4 + 3D transforms + Lucide icons + Edge Neural TTS + SHA-256 chunked scene cache for 2-min to 1h+ videos).',
-    {
-      spec_path: z.string().min(1),
-      output_path: z.string().min(1),
-      beat_path: z.string().optional(),
-      preview_dir: z.string().optional(),
-      concurrency: z.number().int().min(1).max(4).optional(),
+    'validate_mde',
+    'Validate an .mde.json file against the strict MDE v4/v5 Zod schema and run static QA (dead silence, missing refs, duplicate IDs).',
+    { mde_path: z.string().min(1) },
+    async ({ mde_path }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const schemaRes = validateMdeSpec(raw);
+      if (!schemaRes.ok) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, schema_errors: schemaRes.errors }) }] };
+      }
+      const qa = runStaticQa(schemaRes.data as never, path.dirname(path.resolve(mde_path)));
+      return { content: [{ type: 'text', text: compactJson({ ok: qa.ok, score: qa.score, issues: qa.issues }) }] };
     },
-    async ({ spec_path, output_path, beat_path, preview_dir, concurrency }) => {
+  );
+
+  server.tool(
+    'patch_mde_scene',
+    'Apply a partial JSON patch to a single scene in an .mde.json file without rewriting the whole project.',
+    {
+      mde_path: z.string().min(1),
+      scene_id: z.string().min(1),
+      patch: z.record(z.string(), z.unknown()),
+    },
+    async ({ mde_path, scene_id, patch }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const res = patchMdeScene(raw, scene_id, patch);
+      const schemaRes = validateMdeSpec(res.spec);
+      if (!schemaRes.ok) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, schema_errors: schemaRes.errors }) }] };
+      }
+      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({ ok: true, scene_id: res.sceneId, changed_fields: res.changedFields }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'preview_mde_scenes',
+    'Fast preview-only PNG capture for one or more scenes in an .mde.json file (skips MP4 encoding).',
+    {
+      mde_path: z.string().min(1),
+      only_scenes: z.string().optional(),
+      preview_dir: z.string().optional(),
+    },
+    async ({ mde_path, only_scenes, preview_dir }) => {
       const args = [
         '--experimental-strip-types',
-        'D:/CODAGE/motion_dising/scripts/render-artistique.mjs',
+        path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
         '--spec',
-        spec_path,
-        '--out',
-        output_path,
-        '--concurrency',
-        String(concurrency ?? 3),
+        mde_path,
+        '--preview-only',
+        '--profile',
+        'draft',
       ];
-      if (beat_path) args.push('--beat', beat_path);
+      if (only_scenes) args.push('--only-scenes', only_scenes);
       if (preview_dir) args.push('--preview-dir', preview_dir);
-      const { stdout } = await execFileAsync('node', args, { timeout: 900_000 });
-      const lines = stdout.trim().split(/\r?\n/);
-      const lastLine = lines[lines.length - 1] || '{}';
-      return { content: [{ type: 'text', text: lastLine }] };
+      const { stdout } = await execFileAsync(process.execPath, args, { timeout: 180_000 });
+      return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
     },
   );
 
   server.tool(
     'render_mde_project',
-    'Resolve Dependency Injection (.mde.json) including Playwright web captures and render a cinematic documentary/ad video with parallel Chrome CDP workers and FFmpeg xfade transitions.',
+    'Start a non-blocking async render of an .mde.json project (returns job_id immediately; poll with get_mde_render_status).',
     {
       mde_path: z.string().min(1),
       output_path: z.string().min(1),
+      profile: z.enum(['draft', 'preview', 'production']).optional(),
       beat_path: z.string().optional(),
       preview_dir: z.string().optional(),
       concurrency: z.number().int().min(1).max(4).optional(),
+      only_scenes: z.string().optional(),
     },
-    async ({ mde_path, output_path, beat_path, preview_dir, concurrency }) => {
-      const args = [
-        '--experimental-strip-types',
-        'D:/CODAGE/motion_dising/scripts/render-artistique.mjs',
-        '--spec',
-        mde_path,
-        '--out',
+    async ({ mde_path, output_path, profile, beat_path, preview_dir, concurrency, only_scenes }) => {
+      const job = startAsyncMdeRender({
+        spec_path: mde_path,
         output_path,
-        '--concurrency',
-        String(concurrency ?? 3),
-      ];
-      if (beat_path) args.push('--beat', beat_path);
-      if (preview_dir) args.push('--preview-dir', preview_dir);
-      const { stdout } = await execFileAsync('node', args, { timeout: 900_000 });
-      const lines = stdout.trim().split(/\r?\n/);
-      const lastLine = lines[lines.length - 1] || '{}';
-      return { content: [{ type: 'text', text: lastLine }] };
+        profile,
+        beat_path,
+        preview_dir,
+        concurrency,
+        only_scenes,
+      });
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              job_id: job.job_id,
+              status: job.status,
+              profile: job.profile,
+              output_path: job.output_path,
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'get_mde_render_status',
+    'Check status and result of an async render_mde_project job.',
+    { job_id: z.string().min(1) },
+    async ({ job_id }) => {
+      const job = mdeJobs.get(job_id);
+      if (!job) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, error: `Unknown job_id: ${job_id}` }) }] };
+      }
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              job_id: job.job_id,
+              status: job.status,
+              profile: job.profile,
+              started_at: job.started_at,
+              finished_at: job.finished_at,
+              result: job.result,
+              error: job.error,
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'cancel_mde_render',
+    'Cancel a running async render_mde_project job.',
+    { job_id: z.string().min(1) },
+    async ({ job_id }) => {
+      const job = mdeJobs.get(job_id);
+      if (!job || !job.child) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, cancelled: false }) }] };
+      }
+      job.status = 'cancelled';
+      job.child.kill();
+      return { content: [{ type: 'text', text: compactJson({ ok: true, job_id, cancelled: true }) }] };
     },
   );
 
   server.tool(
     'capture_webpage',
-    'Navigate and capture a real live website (full-page or viewport) using Playwright-Core for 3D browser-tour scenes.',
+    'Navigate and capture a real public website (SSRF-protected) using Playwright-Core for 3D browser-tour scenes.',
     {
       url: z.string().url(),
       full_page: z.boolean().optional(),
@@ -400,7 +591,7 @@ export function createMotionStudioMcpServer(): McpServer {
     },
     async ({ url, full_page, color_scheme, width, height }) => {
       const args = [
-        'D:/CODAGE/motion_dising/scripts/capture-web.mjs',
+        path.join(SCRIPTS_DIR, 'capture-web.mjs'),
         '--url',
         url,
         '--width',
@@ -411,7 +602,7 @@ export function createMotionStudioMcpServer(): McpServer {
         color_scheme ?? 'light',
       ];
       if (full_page ?? true) args.push('--full-page');
-      const { stdout } = await execFileAsync('node', args, { timeout: 60_000 });
+      const { stdout } = await execFileAsync(process.execPath, args, { timeout: 60_000 });
       return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
     },
   );
@@ -425,13 +616,13 @@ export function createMotionStudioMcpServer(): McpServer {
     },
     async ({ query, limit }) => {
       const args = [
-        'D:/CODAGE/motion_dising/scripts/search-stock-media.mjs',
+        path.join(SCRIPTS_DIR, 'search-stock-media.mjs'),
         '--query',
         query,
         '--limit',
         String(limit ?? 3),
       ];
-      const { stdout } = await execFileAsync('node', args, { timeout: 45_000 });
+      const { stdout } = await execFileAsync(process.execPath, args, { timeout: 45_000 });
       return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
     },
   );
@@ -490,9 +681,229 @@ export function createMotionStudioMcpServer(): McpServer {
     },
   );
 
+  server.tool(
+    'discover_components',
+    'Discover MDE components by intent or capability from the intelligent Component Registry (supports compact/standard/full detail).',
+    {
+      query: z.string().optional(),
+      capability: z.string().optional(),
+      detail: z.enum(['compact', 'standard', 'full']).optional(),
+    },
+    async ({ query, capability, detail }) => {
+      const mode = detail ?? 'compact';
+      const matches = searchComponentsByIntent(query, capability).map((c) => {
+        if (mode === 'full') return c;
+        if (mode === 'standard') {
+          return {
+            id: c.id,
+            version: c.version,
+            name: c.name,
+            family: c.family,
+            description: c.description,
+            capabilities: c.capabilities,
+            properties: Object.keys(c.properties),
+          };
+        }
+        return { id: c.id, name: c.name, family: c.family, capabilities: c.capabilities };
+      });
+      return { content: [{ type: 'text', text: compactJson(matches) }] };
+    },
+  );
+
+  const mdeRevisionHistory = new Map<string, Array<{ revision: number; content: string }>>();
+
+  server.tool(
+    'apply_patch',
+    'Apply transactional differential patch operations to an .mde.json file with expectedRevision conflict protection and rollback history.',
+    {
+      mde_path: z.string().min(1),
+      expected_revision: z.number().int().min(0),
+      operations: z.array(
+        z.object({
+          op: z.enum(['add', 'update', 'remove']),
+          sceneId: z.string().min(1),
+          elementId: z.string().optional(),
+          element: z.record(z.string(), z.unknown()).optional(),
+          patch: z.record(z.string(), z.unknown()).optional(),
+        }),
+      ),
+    },
+    async ({ mde_path, expected_revision, operations }) => {
+      const rawText = fs.readFileSync(mde_path, 'utf8');
+      const raw = JSON.parse(rawText);
+      const res = applyTransactionalPatch(raw, {
+        expectedRevision: expected_revision,
+        operations: operations as never,
+      });
+      const schemaRes = validateMdeSpec(res.spec);
+      if (!schemaRes.ok) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, schema_errors: schemaRes.errors }) }] };
+      }
+      const hist = mdeRevisionHistory.get(mde_path) || [];
+      hist.push({ revision: res.revisionBefore, content: rawText });
+      mdeRevisionHistory.set(mde_path, hist.slice(-20));
+      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ok: true,
+              revision_before: res.revisionBefore,
+              revision_after: res.revisionAfter,
+              applied_count: res.appliedCount,
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'rollback_mde_revision',
+    'Rollback an .mde.json file to its previous recorded revision.',
+    { mde_path: z.string().min(1) },
+    async ({ mde_path }) => {
+      const hist = mdeRevisionHistory.get(mde_path);
+      if (!hist || hist.length === 0) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, error: 'No rollback history for this file.' }) }] };
+      }
+      const prev = hist.pop()!;
+      fs.writeFileSync(mde_path, prev.content, 'utf8');
+      return { content: [{ type: 'text', text: compactJson({ ok: true, restored_revision: prev.revision }) }] };
+    },
+  );
+
+  server.tool(
+    'get_component_spec',
+    'Get full properties, defaults, constraints, animations, and examples for one MDE component.',
+    { component_id: z.string().min(1) },
+    async ({ component_id }) => {
+      const desc = getComponent(component_id);
+      if (!desc) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, error: `Component not found: ${component_id}` }) }] };
+      }
+      return { content: [{ type: 'text', text: compactJson(desc) }] };
+    },
+  );
+
+  server.tool(
+    'patch_mde_element',
+    'Modify a single Scene Graph element inside scene.composition.elements without rebuilding the whole scene.',
+    {
+      mde_path: z.string().min(1),
+      scene_id: z.string().min(1),
+      element_id: z.string().min(1),
+      patch: z.record(z.string(), z.unknown()),
+    },
+    async ({ mde_path, scene_id, element_id, patch }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const res = patchSceneElement(raw, scene_id, element_id, patch);
+      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
+      return { content: [{ type: 'text', text: compactJson({ ok: true, scene_id, element_id }) }] };
+    },
+  );
+
+  server.tool(
+    'update_mde_timeline',
+    'Upsert a keyframe or shift a track in a scene timeline deterministically.',
+    {
+      mde_path: z.string().min(1),
+      scene_id: z.string().min(1),
+      target: z.string().min(1),
+      delta_sec: z.number().optional(),
+      property: z.enum(['opacity', 'x', 'y', 'scale', 'rotate', 'rotateX', 'rotateY', 'widthPct']).optional(),
+      keyframe: z
+        .object({
+          time: z.number().min(0),
+          value: z.number(),
+          easing: z.enum(['linear', 'easeIn', 'easeOut', 'easeInOut', 'backOut']).optional(),
+        })
+        .optional(),
+    },
+    async ({ mde_path, scene_id, target, delta_sec, property, keyframe }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const scene = raw.scenes?.find((s: { id: string }) => s.id === scene_id);
+      if (!scene) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, error: `Scene not found: ${scene_id}` }) }] };
+      }
+      let tl = scene.timeline || { duration: 8, fps: 30, tracks: [] };
+      if (delta_sec !== undefined) tl = moveTrack(tl, target, delta_sec);
+      if (property && keyframe) tl = upsertKeyframe(tl, target, property, keyframe);
+      scene.timeline = tl;
+      fs.writeFileSync(mde_path, JSON.stringify(raw, null, 2), 'utf8');
+      return { content: [{ type: 'text', text: compactJson({ ok: true, scene_id, target, tracks: tl.tracks.length }) }] };
+    },
+  );
+
+  server.tool(
+    'inspect_mde_visual',
+    'Quality Engine Level 3: inspect a compiled scene HTML in headless Chromium for clipped elements, text overflow, broken images, or blank frames.',
+    {
+      html_path: z.string().min(1),
+      width: z.number().int().min(320).max(3840).optional(),
+      height: z.number().int().min(240).max(2160).optional(),
+      duration_sec: z.number().positive().optional(),
+    },
+    async ({ html_path, width, height, duration_sec }) => {
+      const args = [
+        path.join(SCRIPTS_DIR, 'inspect-dom.mjs'),
+        '--html',
+        html_path,
+        '--width',
+        String(width ?? 1920),
+        '--height',
+        String(height ?? 1080),
+        '--duration',
+        String(duration_sec ?? 8),
+      ];
+      const { stdout } = await execFileAsync(process.execPath, args, { timeout: 60_000 });
+      return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
+    },
+  );
+
+  server.tool(
+    'audit_mp4_output',
+    'Quality Engine Level 4: audit a final MP4 file via ffprobe (codecs, resolution, FPS, audio presence, A/V drift).',
+    { mp4_path: z.string().min(1) },
+    async ({ mp4_path }) => {
+      const { stdout } = await execFileAsync(
+        process.execPath,
+        [path.join(SCRIPTS_DIR, 'audit-mp4.mjs'), '--mp4', mp4_path],
+        { timeout: 30_000 },
+      );
+      return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
+    },
+  );
+
   // --- On-demand Resources ---
   server.resource('skills-registry', 'motion://skills/registry', async (uri) => ({
     contents: [{ uri: uri.href, mimeType: 'application/json', text: compactJson(loadSkillRegistry()) }],
+  }));
+
+  server.resource('component-registry', 'motion://registry/components', async (uri) => ({
+    contents: [{ uri: uri.href, mimeType: 'application/json', text: compactJson(listComponents()) }],
+  }));
+
+  server.resource('artistique-capabilities', 'motion://capabilities/artistique', async (uri) => ({
+    contents: [
+      {
+        uri: uri.href,
+        mimeType: 'application/json',
+        text: compactJson({
+          schemaVersions: ['mde/v4', 'mde/v5'],
+          formats: ['16:9', '9:16'],
+          moods: ['light-editorial', 'dark-studio', 'nostalgia-warm', 'oxide-rust', 'midnight-blue'],
+          layouts: [
+            'hero', 'features', 'stats', 'code', 'cta', 'cinema-title',
+            'browser-tour', 'split-story', 'code-evolution', 'data-chart',
+            'collage-nostalgia', 'quote-cinema', 'custom-tailwind',
+          ],
+          profiles: ['draft', 'preview', 'production'],
+          syncModes: ['voice', 'fixed'],
+        }),
+      },
+    ],
   }));
 
   // --- Guided Prompts ---
@@ -507,6 +918,23 @@ export function createMotionStudioMcpServer(): McpServer {
           content: {
             type: 'text',
             text: `Produce a motion design video for project ${project_id}: 1) Call get_skill("motion-studio-workflow"), 2) create_video, 3) add 2-4 scenes via create_scene, 4) render_video(profile="draft"), 5) poll get_render_status until completed.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.prompt(
+    'create-mde-documentary',
+    'Guided workflow to author, validate, preview, and render an MDE v5 voice-synced video.',
+    { topic: z.string().min(1), mde_path: z.string().min(1) },
+    ({ topic, mde_path }) => ({
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: `Create an MDE v5 video about "${topic}" at ${mde_path}: 1) Use $schema="mde/v5" with direction.syncMode="voice" and captions=true, 2) Call validate_mde, 3) Call preview_mde_scenes to visually inspect PNGs, 4) Patch any scene via patch_mde_scene, 5) Call render_mde_project(profile="draft") and poll get_mde_render_status.`,
           },
         },
       ],

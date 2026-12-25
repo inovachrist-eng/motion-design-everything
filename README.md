@@ -58,3 +58,9 @@ Point d'entrée principal pour le contexte et l'avancement :
 - [Observabilité & Monitoring](docs/OBSERVABILITY.md)
 - [Stratégie documentaire](docs/DOCUMENTATION_STRATEGY.md)
 - [Roadmap](docs/ROADMAP.md) & [Plan d'implémentation](docs/IMPLEMENTATION_PLAN.md)
+
+
+## MDE v5 Agent-First Engine & Hardware Optimization (2026-12)
+- **Scene Graph & Frame Timeline** : `packages/artistique/src/{scene-graph,timeline,camera,constraints,backgrounds,sdk}.ts` (composition libre, `CameraRig` 2D/3D, `Constraints Engine`, backgrounds animés + séquences temps réel, SDK 3 niveaux + `defineComponent()`).
+- **Performance universelle** : auto-détection encodeur matériel (`h264_qsv`, `h264_nvenc`, `h264_amf`, fallback `libx264`), concurrence adaptative CPU/RAM, priorité `BELOW_NORMAL`, encodage chirurgical des transitions (`trySurgicalTransitionMerge`), cap textures web `2400px`, `optimizeForSpeed: true`.
+- **Qualité, Sécurité & MCP** : schémas Zod MDE v4/v5 (`packages/shared-schemas`), QA 4 niveaux (`qa.ts`, `inspect-dom.mjs`, `audit-mp4.mjs`), protection SSRF (`capture-web.mjs`), `apply_patch` transactionnel avec rollback, bridge Rust `ms-worker-host` ↔ Artistique et garde `Host`/token dans `ms-api`. Voir `docs/architecture/mde-engine.md` et `docs/architecture/master-step-plan.md`.

@@ -113,6 +113,41 @@ async fn request_id_middleware(req: Request, next: Next) -> Response {
 }
 
 async fn local_origin_guard(req: Request, next: Next) -> Response {
+    if let Some(host) = req.headers().get(header::HOST) {
+        if let Ok(host_str) = host.to_str() {
+            let host_only = host_str.split(':').next().unwrap_or("");
+            if host_only != "127.0.0.1" && host_only != "localhost" {
+                tracing::warn!(host = %host_str, "Blocked non-local Host header (anti-DNS-rebinding)");
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(serde_json::json!({
+                        "code": "FORBIDDEN_HOST",
+                        "message": "non-local Host header blocked"
+                    })),
+                )
+                    .into_response();
+            }
+        }
+    }
+    if let Ok(expected_token) = std::env::var("MOTION_STUDIO_SESSION_TOKEN") {
+        if !expected_token.is_empty() {
+            let provided = req
+                .headers()
+                .get("x-motion-studio-token")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            if provided != expected_token {
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    Json(serde_json::json!({
+                        "code": "UNAUTHORIZED_TOKEN",
+                        "message": "missing or invalid X-Motion-Studio-Token"
+                    })),
+                )
+                    .into_response();
+            }
+        }
+    }
     if let Some(origin) = req.headers().get(header::ORIGIN) {
         if let Ok(origin_str) = origin.to_str() {
             let allowed = origin_str.starts_with("http://127.0.0.1")

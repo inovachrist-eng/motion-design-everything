@@ -2,21 +2,30 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
 
 function arg(name, fallback) {
   const idx = process.argv.indexOf(`--${name}`);
   return idx >= 0 && process.argv[idx + 1] ? process.argv[idx + 1] : fallback;
 }
 
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const HTML_PATH = arg('html', 'D:\\CODAGE\\mapper\\motion\\v2-tiktok.html');
+const CHROME = arg('chrome', process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+const HTML_PATH = arg('html', '');
+const OUT_MP4 = arg('out', '');
+const PREVIEW_DIR = arg('preview-dir', OUT_MP4 ? path.join(path.dirname(OUT_MP4), 'preview') : path.join(ROOT, 'tmp', 'preview'));
+const VOICE_MP3 = arg('voice', '');
+const BEAT_WAV = arg('beat', '');
+const SFX_DIR = path.join(ROOT, '.agents', 'skills', 'media-use', 'audio', 'assets', 'sfx');
+
+if (!HTML_PATH || !OUT_MP4) {
+  console.error('Usage: node scripts/render-chromium-mp4.mjs --html <file.html> --out <video.mp4> [--voice <voice.mp3>] [--beat <beat.wav>] [--duration 18]');
+  process.exit(2);
+}
 const HTML_URL = pathToFileURL(HTML_PATH).href;
-const OUT_MP4 = arg('out', 'D:\\CODAGE\\mapper\\motion\\mapper-tiktok-v2.mp4');
-const PREVIEW_DIR = arg('preview-dir', 'D:\\CODAGE\\mapper\\motion\\preview');
-const VOICE_MP3 = arg('voice', 'D:\\CODAGE\\mapper\\motion\\assets\\mapper-voice-fr.mp3');
-const BEAT_WAV = arg('beat', 'D:\\CODAGE\\mapper\\motion\\assets\\mapper-beat.wav');
-const SFX_DIR = 'D:\\CODAGE\\motion_dising\\.agents\\skills\\media-use\\audio\\assets\\sfx';
 
 const WIDTH = 1080;
 const HEIGHT = 1920;

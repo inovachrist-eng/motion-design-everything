@@ -11,11 +11,16 @@ export interface ResolvedMdeContext {
   resolvedAudio: Record<string, string>;
 }
 
-function safeResolveLocal(baseDir: string, relOrAbs: string): string {
+function safeResolveLocal(baseDir: string, relOrAbs: string, repoRoot?: string): string {
   const full = path.isAbsolute(relOrAbs) ? path.normalize(relOrAbs) : path.resolve(baseDir, relOrAbs);
   if (relOrAbs.includes('..') && !path.isAbsolute(relOrAbs)) {
-    const rel = path.relative(baseDir, full);
-    if (rel.startsWith('..') && !full.includes('motion_dising') && !full.includes('mapper')) {
+    const allowedRoots = [path.resolve(baseDir)];
+    if (repoRoot) allowedRoots.push(path.resolve(repoRoot));
+    const isInside = allowedRoots.some((root) => {
+      const rel = path.relative(root, full);
+      return !rel.startsWith('..') && !path.isAbsolute(rel);
+    });
+    if (!isInside) {
       throw new Error(`Unsafe relative path blocked by DI resolver: ${relOrAbs}`);
     }
   }
@@ -45,17 +50,17 @@ export function resolveMdeProject(
 
   // 1. Resolve local assets
   for (const [key, item] of Object.entries(imports.assets || {})) {
-    resolvedAssets[key] = safeResolveLocal(opts.baseDir, item.src);
+    resolvedAssets[key] = safeResolveLocal(opts.baseDir, item.src, opts.repoRoot);
   }
 
   // 2. Resolve audio tracks
   for (const [key, src] of Object.entries(imports.audio || {})) {
-    resolvedAudio[key] = safeResolveLocal(opts.baseDir, src);
+    resolvedAudio[key] = safeResolveLocal(opts.baseDir, src, opts.repoRoot);
   }
 
   // 3. Resolve JSON data imports
   for (const [key, src] of Object.entries(imports.data || {})) {
-    const filePath = safeResolveLocal(opts.baseDir, src);
+    const filePath = safeResolveLocal(opts.baseDir, src, opts.repoRoot);
     if (fs.existsSync(filePath)) {
       resolvedData[key] = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     }
@@ -128,6 +133,19 @@ export function resolveMdeProject(
           const p = resolveRef(item.mediaRef);
           if (p) item.imagePath = p;
         }
+      }
+    }
+    if (scene.background && typeof scene.background === 'object') {
+      if (scene.background.type === 'sequence') {
+        for (const item of scene.background.items) {
+          if (item.mediaRef && !item.src) {
+            const p = resolveRef(item.mediaRef);
+            if (p) item.src = p;
+          }
+        }
+      } else if (scene.background.mediaRef && !scene.background.src) {
+        const p = resolveRef(scene.background.mediaRef);
+        if (p) scene.background.src = p;
       }
     }
   }

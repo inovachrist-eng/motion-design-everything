@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compactJson, paginate } from './client.ts';
+import { createMotionStudioMcpServer } from './index.ts';
 import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
 
 describe('Motion Studio MCP Server helpers', () => {
@@ -26,5 +29,12 @@ describe('Motion Studio MCP Server helpers', () => {
     expect(art.entry.name).toBe('artistique-sdk');
     const doc = loadSkillContent('documentary-director');
     expect(doc.entry.name).toBe('documentary-director');
+  });
+
+  it('instantiates MCP server without hardcoded Windows paths', () => {
+    const server = createMotionStudioMcpServer();
+    expect(server).toBeDefined();
+    const src = fs.readFileSync(path.resolve(process.cwd(), 'apps/mcp-server/src/index.ts'), 'utf8');
+    expect(src).not.toContain('D:/CODAGE/');
   });
 });
