@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Activity,
-  Cpu,
+  Bot,
+  Clapperboard,
+  Film,
   FolderKanban,
-  HardDrive,
   History,
   Layers,
+  Play,
   Plus,
   RefreshCw,
   Trash2,
@@ -19,13 +21,25 @@ import {
   type LiveMetricsSnapshot,
   type Project,
   type ProjectHistoryEntry,
+  type RenderArtifact,
+  type RenderJob,
+  type RenderProfile,
+  type Scene,
+  type Video,
   type Workspace,
 } from './lib/api';
 
-type Section = 'overview' | 'workspaces' | 'projects' | 'monitoring';
+type Section = 'studio' | 'videos' | 'agents' | 'monitoring';
+
+const SCENE_TEMPLATES = [
+  { id: 'hero-title', label: 'Hero Title (GSAP)' },
+  { id: 'feature-showcase', label: 'Feature Showcase (Motion)' },
+  { id: 'metrics-pulse', label: 'Metrics Pulse (Lottie)' },
+  { id: 'outro-cta', label: 'Outro CTA 3D (Three.js)' },
+] as const;
 
 export default function App() {
-  const [section, setSection] = useState<Section>('overview');
+  const [section, setSection] = useState<Section>('studio');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [metrics, setMetrics] = useState<LiveMetricsSnapshot | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
@@ -36,8 +50,16 @@ export default function App() {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [history, setHistory] = useState<ProjectHistoryEntry[]>([]);
 
+  const [videos, setVideos] = useState<Video[]>([]);
+  const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [renders, setRenders] = useState<RenderArtifact[]>([]);
+  const [activeJob, setActiveJob] = useState<RenderJob | null>(null);
+  const [renderProfile, setRenderProfile] = useState<RenderProfile>('draft');
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [wsModalOpen, setWsModalOpen] = useState(false);
   const [wsName, setWsName] = useState('');
@@ -46,6 +68,9 @@ export default function App() {
   const [projModalOpen, setProjModalOpen] = useState(false);
   const [projName, setProjName] = useState('');
   const [projDesc, setProjDesc] = useState('');
+
+  const [videoModalOpen, setVideoModalOpen] = useState(false);
+  const [videoTitle, setVideoTitle] = useState('');
 
   const loadAll = useCallback(async () => {
     try {
@@ -63,7 +88,11 @@ export default function App() {
       setProjects(projs);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur de connexion au runtime Rust');
+      setError(
+        err instanceof Error
+          ? `Connexion au runtime Rust impossible (${err.message}). Vérifiez que MotionStudio.exe tourne sur 127.0.0.1:4789.`
+          : 'Connexion au runtime Rust impossible.',
+      );
     } finally {
       setLoading(false);
     }
@@ -86,7 +115,11 @@ export default function App() {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : 'Erreur de connexion au runtime Rust');
+        setError(
+          err instanceof Error
+            ? `Connexion au runtime Rust impossible (${err.message}). Lancez .\\start-dev.ps1 ou MotionStudio.exe.`
+            : 'Connexion au runtime Rust impossible.',
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -105,16 +138,39 @@ export default function App() {
     api
       .listProjects(selectedWsId)
       .then(setProjects)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Erreur chargement projets'));
+      .catch((err) => setError(err instanceof Error ? err.message : 'Échec du chargement des projets.'));
   }, [selectedWsId]);
 
   const handleSelectProject = async (proj: Project) => {
     setSelectedProject(proj);
+    setSelectedVideo(null);
+    setScenes([]);
+    setRenders([]);
     try {
-      const entries = await api.projectHistory(proj.id);
+      const [entries, vids] = await Promise.all([
+        api.projectHistory(proj.id),
+        api.listVideos(proj.id),
+      ]);
       setHistory(entries);
+      setVideos(vids);
+      if (vids[0]) {
+        await handleSelectVideo(vids[0]);
+      }
     } catch {
       setHistory([]);
+      setVideos([]);
+    }
+  };
+
+  const handleSelectVideo = async (vid: Video) => {
+    setSelectedVideo(vid);
+    try {
+      const [sc, rd] = await Promise.all([api.listScenes(vid.id), api.listRenders(vid.id)]);
+      setScenes(sc);
+      setRenders(rd);
+    } catch {
+      setScenes([]);
+      setRenders([]);
     }
   };
 
@@ -128,21 +184,24 @@ export default function App() {
       setWsName('');
       setWsRoot('');
       setWsModalOpen(false);
+      setNotice(`Workspace « ${created.name} » créé.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur création workspace');
+      setError(err instanceof Error ? err.message : 'Impossible de créer le workspace.');
     }
   };
 
-  const handleDeleteWorkspace = async (id: string) => {
+  const handleDeleteWorkspace = async (ws: Workspace) => {
     try {
-      await api.deleteWorkspace(id);
-      setWorkspaces((prev) => prev.filter((w) => w.id !== id));
-      if (selectedWsId === id) {
+      await api.deleteWorkspace(ws.id);
+      setWorkspaces((prev) => prev.filter((w) => w.id !== ws.id));
+      if (selectedWsId === ws.id) {
         setSelectedWsId('');
         setProjects([]);
+        setSelectedProject(null);
       }
+      setNotice(`Workspace « ${ws.name} » supprimé.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur suppression workspace');
+      setError(err instanceof Error ? err.message : 'Impossible de supprimer le workspace.');
     }
   };
 
@@ -155,28 +214,85 @@ export default function App() {
       setProjName('');
       setProjDesc('');
       setProjModalOpen(false);
+      setNotice(`Projet « ${created.name} » créé.`);
+      await handleSelectProject(created);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur création projet');
+      setError(err instanceof Error ? err.message : 'Impossible de créer le projet.');
     }
   };
 
-  const handleDeleteProject = async (id: string) => {
+  const handleDeleteProject = async (proj: Project) => {
     try {
-      await api.deleteProject(id);
-      setProjects((prev) => prev.filter((p) => p.id !== id));
-      if (selectedProject?.id === id) {
+      await api.deleteProject(proj.id);
+      setProjects((prev) => prev.filter((p) => p.id !== proj.id));
+      if (selectedProject?.id === proj.id) {
         setSelectedProject(null);
         setHistory([]);
+        setVideos([]);
       }
+      setNotice(`Projet « ${proj.name} » supprimé.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur suppression projet');
+      setError(err instanceof Error ? err.message : 'Impossible de supprimer le projet.');
+    }
+  };
+
+  const handleCreateVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProject || !videoTitle.trim()) return;
+    try {
+      const created = await api.createVideo(selectedProject.id, videoTitle.trim());
+      setVideos((prev) => [created, ...prev]);
+      setVideoTitle('');
+      setVideoModalOpen(false);
+      await handleSelectVideo(created);
+      setNotice(`Vidéo « ${created.title} » créée.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible de créer la vidéo.');
+    }
+  };
+
+  const handleAddScene = async (templateId: string, label: string) => {
+    if (!selectedVideo) return;
+    try {
+      const created = await api.createScene(selectedVideo.id, label, templateId, 60);
+      setScenes((prev) => [...prev, created]);
+      setNotice(`Scène « ${label} » ajoutée (60 frames).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible d’ajouter la scène.');
+    }
+  };
+
+  const handleLaunchRender = async () => {
+    if (!selectedVideo) return;
+    try {
+      const job = await api.startRender(selectedVideo.id, renderProfile);
+      setActiveJob(job);
+      setNotice(`Rendu ${renderProfile} lancé (version immuable en cours).`);
+      const poll = window.setInterval(async () => {
+        try {
+          const updated = await api.getJob(job.id);
+          setActiveJob(updated);
+          if (updated.status === 'completed' || updated.status === 'failed' || updated.status === 'cancelled') {
+            window.clearInterval(poll);
+            if (updated.status === 'completed') {
+              const updatedRenders = await api.listRenders(selectedVideo.id);
+              setRenders(updatedRenders);
+              setNotice('Rendu MP4 terminé et archivé.');
+            }
+          }
+        } catch {
+          window.clearInterval(poll);
+        }
+      }, 600);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible de lancer le rendu.');
     }
   };
 
   const navItems: { id: Section; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'Vue globale', icon: <Layers className="h-4 w-4" aria-hidden="true" /> },
-    { id: 'workspaces', label: 'Workspaces', icon: <FolderKanban className="h-4 w-4" aria-hidden="true" /> },
-    { id: 'projects', label: 'Projets', icon: <HardDrive className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'studio', label: 'Studio & Projets', icon: <Layers className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'videos', label: 'Vidéos & Rendus', icon: <Clapperboard className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'agents', label: 'Agents IA & MCP', icon: <Bot className="h-4 w-4" aria-hidden="true" /> },
     { id: 'monitoring', label: 'Monitoring', icon: <Activity className="h-4 w-4" aria-hidden="true" /> },
   ];
 
@@ -189,7 +305,7 @@ export default function App() {
             <span className="h-2 w-2 rounded-full bg-[#10B981]" />
           </div>
           <span className="text-sm font-semibold tracking-tight">Motion Studio</span>
-          <span className="ml-auto rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-[#9CA3AF]">
+          <span className="ml-auto rounded-full border border-white/10 px-2 py-0.5 font-mono text-[10px] text-[#9CA3AF]">
             v{health?.version ?? '0.1.0'}
           </span>
         </div>
@@ -222,7 +338,7 @@ export default function App() {
               <span
                 className={`h-2 w-2 rounded-full ${wsConnected ? 'bg-[#10B981]' : 'bg-[#6B7280]'}`}
               />
-              {wsConnected ? 'Live' : 'Hors ligne'}
+              {wsConnected ? 'Connecté' : 'Hors ligne'}
             </span>
           </div>
           <div className="mt-1 font-mono text-[11px] text-[#6B7280]">
@@ -234,33 +350,37 @@ export default function App() {
       {/* Main Content */}
       <div className="flex flex-1 flex-col">
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-white/8 bg-[#090A0D]/90 px-6 backdrop-blur-md">
-          <h1 className="text-sm font-medium text-[#F3F4F6]">
-            {navItems.find((n) => n.id === section)?.label}
-          </h1>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
+            <h1 className="text-sm font-semibold text-[#F3F4F6]">
+              {navItems.find((n) => n.id === section)?.label}
+            </h1>
             {metrics && (
-              <div className="hidden items-center gap-4 rounded-full border border-white/10 bg-[#111318] px-3 py-1 font-mono text-xs text-[#9CA3AF] sm:flex">
+              <div className="hidden items-center gap-3 rounded-full border border-white/10 bg-[#111318] px-3 py-1 font-mono text-[11px] text-[#9CA3AF] tabular-nums md:flex">
                 <span>CPU {metrics.cpu_global_pct.toFixed(1)}%</span>
+                <span className="text-white/20">|</span>
                 <span>RAM {metrics.ram_used_mb}/{metrics.ram_total_mb} Mo</span>
+                <span className="text-white/20">|</span>
                 <span className="text-[#10B981]">Studio {metrics.process_ram_mb} Mo</span>
+                <span className="text-white/20">|</span>
+                <span>API {metrics.avg_api_latency_ms.toFixed(1)} ms</span>
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => void loadAll()}
-              className="flex h-9 items-center gap-1.5 rounded-[6px] border border-white/16 bg-[#111318] px-3 text-xs text-[#F3F4F6] hover:bg-[#181B22]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Actualiser
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={() => void loadAll()}
+            className="flex h-9 items-center gap-1.5 rounded-[6px] border border-white/16 bg-[#111318] px-3 text-xs text-[#F3F4F6] hover:bg-[#181B22]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Actualiser
+          </button>
         </header>
 
-        <main className="flex-1 p-6">
+        <main className="flex-1 space-y-6 p-6">
           {error && (
             <div
               role="alert"
-              className="mb-4 flex items-center justify-between rounded-[12px] border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+              className="flex items-center justify-between rounded-[12px] border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
             >
               <span>{error}</span>
               <button type="button" onClick={() => setError(null)} aria-label="Fermer l'alerte">
@@ -269,218 +389,320 @@ export default function App() {
             </div>
           )}
 
-          {/* Metrics Strip */}
-          <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {loading && !metrics ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  role="status"
-                  className="h-24 rounded-[12px] border border-white/8 bg-[#111318] p-4"
-                >
-                  <div className="h-3 w-24 rounded bg-[#262A34]" />
-                  <div className="mt-4 h-6 w-16 rounded bg-[#262A34]" />
+          {notice && (
+            <div
+              role="status"
+              className="flex items-center justify-between rounded-[12px] border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-2.5 text-xs text-[#D1FAE5]"
+            >
+              <span>{notice}</span>
+              <button type="button" onClick={() => setNotice(null)} aria-label="Fermer la notification">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          {section === 'agents' ? (
+            <section className="max-w-3xl space-y-4 rounded-[12px] border border-white/8 bg-[#111318] p-5">
+              <h2 className="text-sm font-semibold">Connexion des Agents IA (MCP stdio)</h2>
+              <p className="text-xs leading-relaxed text-[#9CA3AF]">
+                Motion Studio expose 15 outils MCP compacts, des Resources à la demande et 12 Skills
+                progressifs afin de piloter la production vidéo avec un minimum de tokens.
+              </p>
+              <pre className="overflow-x-auto rounded-[6px] border border-white/8 bg-[#1E1E1E] p-3 font-mono text-xs text-[#E5E7EB]">
+{`{
+  "mcpServers": {
+    "motion-studio": {
+      "command": "node",
+      "args": ["--experimental-strip-types", "apps/mcp-server/src/index.ts"],
+      "env": { "MOTION_STUDIO_API_URL": "http://127.0.0.1:4789" }
+    }
+  }
+}`}
+              </pre>
+            </section>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              {/* Workspaces */}
+              <motion.section
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16 }}
+                className="rounded-[12px] border border-white/8 bg-[#111318] p-4"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FolderKanban className="h-4 w-4 text-[#9CA3AF]" aria-hidden="true" />
+                    <h2 className="text-sm font-semibold">Workspaces ({workspaces.length})</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWsModalOpen(true)}
+                    className="flex h-8 items-center gap-1 rounded-[6px] bg-[#3B82F6] px-2.5 text-xs font-medium text-white hover:bg-[#2563EB]"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Créer
+                  </button>
                 </div>
-              ))
-            ) : (
-              <>
-                <MetricCard
-                  label="CPU Système"
-                  value={`${(metrics?.cpu_global_pct ?? 0).toFixed(1)} %`}
-                  sub={`${metrics?.active_processes ?? 0} processus actifs`}
-                  icon={<Cpu className="h-4 w-4" aria-hidden="true" />}
-                />
-                <MetricCard
-                  label="RAM Système"
-                  value={`${metrics?.ram_used_mb ?? 0} Mo`}
-                  sub={`sur ${metrics?.ram_total_mb ?? 0} Mo (${metrics?.ram_available_mb ?? 0} Mo libres)`}
-                  icon={<HardDrive className="h-4 w-4" aria-hidden="true" />}
-                />
-                <MetricCard
-                  label="MotionStudio.exe"
-                  value={`${metrics?.process_ram_mb ?? 0} Mo`}
-                  sub={`Uptime ${metrics?.uptime_secs ?? 0}s`}
-                  accent="green"
-                  icon={<Activity className="h-4 w-4" aria-hidden="true" />}
-                />
-                <MetricCard
-                  label="API Locale"
-                  value={`${metrics?.api_requests ?? 0} req`}
-                  sub={`Latence moy. ${(metrics?.avg_api_latency_ms ?? 0).toFixed(2)} ms`}
-                  icon={<Layers className="h-4 w-4" aria-hidden="true" />}
-                />
-              </>
-            )}
-          </section>
+                {loading && workspaces.length === 0 ? (
+                  <div role="status" className="space-y-2">
+                    <div className="h-12 rounded-[6px] bg-[#262A34]" />
+                    <div className="h-12 rounded-[6px] bg-[#262A34]" />
+                  </div>
+                ) : workspaces.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-[#9CA3AF]">
+                    Aucun workspace pour le moment. Cliquez sur « Créer » pour organiser vos projets.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {workspaces.map((ws) => {
+                      const selected = ws.id === selectedWsId;
+                      return (
+                        <li
+                          key={ws.id}
+                          className={`flex items-center justify-between rounded-[6px] border px-3 py-2 text-sm ${
+                            selected
+                              ? 'border-[#3B82F6]/50 bg-[#3B82F6]/10'
+                              : 'border-white/8 bg-[#181B22]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSelectedWsId(ws.id)}
+                            className="flex-1 text-left"
+                          >
+                            <div className="font-medium">{ws.name}</div>
+                            <div className="font-mono text-[11px] text-[#9CA3AF]">{ws.slug}</div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteWorkspace(ws)}
+                            aria-label={`Supprimer le workspace ${ws.name}`}
+                            className="rounded-[6px] p-1.5 text-[#9CA3AF] hover:bg-white/10 hover:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </motion.section>
 
-          {/* Workspaces & Projects Grid */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            {/* Workspaces Column */}
-            <motion.section
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18 }}
-              className="rounded-[12px] border border-white/8 bg-[#111318] p-4"
-            >
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold">Workspaces ({workspaces.length})</h2>
-                <button
-                  type="button"
-                  onClick={() => setWsModalOpen(true)}
-                  className="flex h-8 items-center gap-1 rounded-[6px] bg-[#3B82F6] px-2.5 text-xs font-medium text-white hover:bg-[#2563EB]"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Nouveau
-                </button>
-              </div>
-              {workspaces.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#9CA3AF]">
-                  Aucun workspace. Créez-en un pour démarrer.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {workspaces.map((ws) => {
-                    const selected = ws.id === selectedWsId;
-                    return (
-                      <li
-                        key={ws.id}
-                        className={`flex items-center justify-between rounded-[6px] border px-3 py-2 text-sm ${
-                          selected
-                            ? 'border-[#3B82F6]/50 bg-[#3B82F6]/10'
-                            : 'border-white/8 bg-[#181B22]'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedWsId(ws.id)}
-                          className="flex-1 text-left"
+              {/* Projects */}
+              <motion.section
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16, delay: 0.03 }}
+                className="rounded-[12px] border border-white/8 bg-[#111318] p-4"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold">Projets ({projects.length})</h2>
+                  <button
+                    type="button"
+                    disabled={!selectedWsId}
+                    onClick={() => setProjModalOpen(true)}
+                    className="flex h-8 items-center gap-1 rounded-[6px] bg-[#3B82F6] px-2.5 text-xs font-medium text-white hover:bg-[#2563EB] disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Créer
+                  </button>
+                </div>
+                {projects.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-[#9CA3AF]">
+                    {selectedWsId
+                      ? 'Aucun projet dans ce workspace.'
+                      : 'Sélectionnez un workspace à gauche pour afficher ses projets.'}
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {projects.map((proj) => {
+                      const active = selectedProject?.id === proj.id;
+                      return (
+                        <li
+                          key={proj.id}
+                          className={`flex items-center justify-between rounded-[6px] border px-3 py-2 text-sm ${
+                            active
+                              ? 'border-[#3B82F6]/50 bg-[#3B82F6]/10'
+                              : 'border-white/8 bg-[#181B22]'
+                          }`}
                         >
-                          <div className="font-medium">{ws.name}</div>
-                          <div className="font-mono text-[11px] text-[#9CA3AF]">{ws.slug}</div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteWorkspace(ws.id)}
-                          aria-label={`Supprimer ${ws.name}`}
-                          className="rounded-[6px] p-1.5 text-[#9CA3AF] hover:bg-white/10 hover:text-red-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </motion.section>
+                          <button
+                            type="button"
+                            onClick={() => void handleSelectProject(proj)}
+                            className="flex-1 text-left"
+                          >
+                            <div className="font-medium">{proj.name}</div>
+                            <div className="text-xs text-[#9CA3AF]">
+                              {proj.description || 'Aucune description'}
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteProject(proj)}
+                            aria-label={`Supprimer le projet ${proj.name}`}
+                            className="rounded-[6px] p-1.5 text-[#9CA3AF] hover:bg-white/10 hover:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </motion.section>
 
-            {/* Projects Column */}
-            <motion.section
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18, delay: 0.04 }}
-              className="rounded-[12px] border border-white/8 bg-[#111318] p-4"
-            >
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold">Projets ({projects.length})</h2>
-                <button
-                  type="button"
-                  disabled={!selectedWsId}
-                  onClick={() => setProjModalOpen(true)}
-                  className="flex h-8 items-center gap-1 rounded-[6px] bg-[#3B82F6] px-2.5 text-xs font-medium text-white hover:bg-[#2563EB] disabled:opacity-40"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Nouveau
-                </button>
-              </div>
-              {projects.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#9CA3AF]">
-                  {selectedWsId
-                    ? 'Aucun projet dans ce workspace.'
-                    : 'Sélectionnez ou créez un workspace.'}
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {projects.map((proj) => {
-                    const active = selectedProject?.id === proj.id;
-                    return (
-                      <li
-                        key={proj.id}
-                        className={`flex items-center justify-between rounded-[6px] border px-3 py-2 text-sm ${
-                          active
-                            ? 'border-[#3B82F6]/50 bg-[#3B82F6]/10'
-                            : 'border-white/8 bg-[#181B22]'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => void handleSelectProject(proj)}
-                          className="flex-1 text-left"
-                        >
-                          <div className="font-medium">{proj.name}</div>
-                          <div className="text-xs text-[#9CA3AF]">
-                            {proj.description || 'Sans description'}
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteProject(proj.id)}
-                          aria-label={`Supprimer ${proj.name}`}
-                          className="rounded-[6px] p-1.5 text-[#9CA3AF] hover:bg-white/10 hover:text-red-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </motion.section>
+              {/* Videos, Scenes & Renders */}
+              <motion.section
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16, delay: 0.06 }}
+                className="rounded-[12px] border border-white/8 bg-[#111318] p-4"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Film className="h-4 w-4 text-[#9CA3AF]" aria-hidden="true" />
+                    <h2 className="text-sm font-semibold">
+                      Vidéos {selectedProject ? `— ${selectedProject.name}` : ''}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!selectedProject}
+                    onClick={() => setVideoModalOpen(true)}
+                    className="flex h-8 items-center gap-1 rounded-[6px] bg-[#3B82F6] px-2.5 text-xs font-medium text-white hover:bg-[#2563EB] disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Vidéo
+                  </button>
+                </div>
 
-            {/* History / Inspector Column */}
-            <motion.section
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18, delay: 0.08 }}
-              className="rounded-[12px] border border-white/8 bg-[#111318] p-4"
-            >
-              <div className="mb-3 flex items-center gap-2">
-                <History className="h-4 w-4" aria-hidden="true" />
-                <h2 className="text-sm font-semibold">
-                  Historique {selectedProject ? `— ${selectedProject.name}` : ''}
-                </h2>
-              </div>
-              {!selectedProject ? (
-                <p className="py-8 text-center text-xs text-[#9CA3AF]">
-                  Sélectionnez un projet pour inspecter son historique SQLite.
-                </p>
-              ) : history.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#9CA3AF]">Aucun événement enregistré.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {history.map((h) => (
-                    <li
-                      key={h.id}
-                      className="rounded-[6px] border border-white/8 bg-[#181B22] p-2.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-[#10B981]">{h.action}</span>
-                        <span className="font-mono text-[10px] text-[#9CA3AF]">
-                          {new Date(h.created_at).toLocaleTimeString()}
-                        </span>
+                {!selectedProject ? (
+                  <p className="py-8 text-center text-xs text-[#9CA3AF]">
+                    Sélectionnez un projet pour gérer ses vidéos, scènes et rendus MP4.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {videos.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-[#9CA3AF]">
+                        Aucune vidéo. Créez votre première composition.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {videos.map((v) => (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => void handleSelectVideo(v)}
+                            className={`rounded-[6px] border px-2.5 py-1 text-xs ${
+                              selectedVideo?.id === v.id
+                                ? 'border-[#3B82F6] bg-[#3B82F6]/15 text-white'
+                                : 'border-white/10 bg-[#181B22] text-[#9CA3AF]'
+                            }`}
+                          >
+                            {v.title}
+                          </button>
+                        ))}
                       </div>
-                      <div className="mt-1 font-mono text-[11px] text-[#9CA3AF]">{h.diff_json}</div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </motion.section>
-          </div>
+                    )}
+
+                    {selectedVideo && (
+                      <div className="space-y-3 border-t border-white/8 pt-3">
+                        <div className="flex items-center justify-between text-xs text-[#9CA3AF]">
+                          <span>Scènes ({scenes.length})</span>
+                          <span className="font-mono">
+                            {selectedVideo.width}×{selectedVideo.height} · {selectedVideo.fps} FPS
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {SCENE_TEMPLATES.map((tpl) => (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              onClick={() => void handleAddScene(tpl.id, tpl.label)}
+                              className="rounded-[6px] border border-white/10 bg-[#181B22] px-2 py-1 text-[11px] text-[#E5E7EB] hover:border-[#3B82F6]/50"
+                            >
+                              + {tpl.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-1">
+                          <select
+                            aria-label="Profil de rendu"
+                            value={renderProfile}
+                            onChange={(e) => setRenderProfile(e.target.value as RenderProfile)}
+                            className="h-9 rounded-[6px] border border-white/16 bg-[#090A0D] px-2 text-xs text-[#F3F4F6]"
+                          >
+                            <option value="draft">Brouillon (0.5x)</option>
+                            <option value="preview">Aperçu (0.75x)</option>
+                            <option value="production">Production (1x)</option>
+                            <option value="high_quality">Haute qualité</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => void handleLaunchRender()}
+                            className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-[#10B981] px-3 text-xs font-medium text-[#090A0D] hover:bg-[#059669]"
+                          >
+                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                            Lancer le rendu MP4
+                          </button>
+                        </div>
+
+                        {activeJob && (
+                          <div className="rounded-[6px] border border-white/10 bg-[#181B22] p-2.5 text-xs tabular-nums">
+                            <div className="flex justify-between">
+                              <span>Job {activeJob.status}</span>
+                              <span className="font-mono text-[#10B981]">{activeJob.progress_pct}%</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {renders.length > 0 && (
+                          <div className="space-y-1.5 pt-1">
+                            <div className="text-xs text-[#9CA3AF]">Rendus immuables ({renders.length})</div>
+                            {renders.slice(0, 4).map((r) => (
+                              <div
+                                key={r.id}
+                                className="flex items-center justify-between rounded-[6px] border border-white/8 bg-[#181B22] px-2.5 py-1.5 font-mono text-[11px] tabular-nums"
+                              >
+                                <span className="text-[#10B981]">{r.profile}</span>
+                                <span>{(r.size_bytes / 1024).toFixed(1)} Ko</span>
+                                <span className="text-[#9CA3AF]">{r.duration_ms} ms</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {history.length > 0 && (
+                      <div className="border-t border-white/8 pt-3">
+                        <div className="mb-1.5 flex items-center gap-1.5 text-xs text-[#9CA3AF]">
+                          <History className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Dernières actions ({history.length})</span>
+                        </div>
+                        <ul className="space-y-1">
+                          {history.slice(0, 3).map((h) => (
+                            <li key={h.id} className="flex justify-between text-[11px] text-[#9CA3AF]">
+                              <span className="text-[#F3F4F6]">{h.action}</span>
+                              <span className="font-mono">
+                                {new Date(h.created_at).toLocaleTimeString()}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </motion.section>
+            </div>
+          )}
         </main>
       </div>
 
-      {/* Modal Create Workspace */}
       {wsModalOpen && (
-        <Modal title="Nouveau Workspace" onClose={() => setWsModalOpen(false)}>
+        <Modal title="Créer un workspace" onClose={() => setWsModalOpen(false)}>
           <form onSubmit={handleCreateWorkspace} className="flex flex-col">
             <div className="space-y-3 p-4">
               <div>
@@ -498,7 +720,7 @@ export default function App() {
               </div>
               <div>
                 <label className="mb-1 block text-xs text-[#9CA3AF]" htmlFor="ws-root">
-                  Dossier racine (optionnel)
+                  Dossier racine autorisé (optionnel)
                 </label>
                 <input
                   id="ws-root"
@@ -521,16 +743,15 @@ export default function App() {
                 type="submit"
                 className="h-9 rounded-[6px] bg-[#3B82F6] px-3 text-xs font-medium text-white hover:bg-[#2563EB]"
               >
-                Créer
+                Créer le workspace
               </button>
             </div>
           </form>
         </Modal>
       )}
 
-      {/* Modal Create Project */}
       {projModalOpen && (
-        <Modal title="Nouveau Projet" onClose={() => setProjModalOpen(false)}>
+        <Modal title="Créer un projet" onClose={() => setProjModalOpen(false)}>
           <form onSubmit={handleCreateProject} className="flex flex-col">
             <div className="space-y-3 p-4">
               <div>
@@ -548,7 +769,7 @@ export default function App() {
               </div>
               <div>
                 <label className="mb-1 block text-xs text-[#9CA3AF]" htmlFor="proj-desc">
-                  Description
+                  Description (optionnelle)
                 </label>
                 <input
                   id="proj-desc"
@@ -571,43 +792,49 @@ export default function App() {
                 type="submit"
                 className="h-9 rounded-[6px] bg-[#3B82F6] px-3 text-xs font-medium text-white hover:bg-[#2563EB]"
               >
-                Créer
+                Créer le projet
               </button>
             </div>
           </form>
         </Modal>
       )}
-    </div>
-  );
-}
 
-function MetricCard({
-  label,
-  value,
-  sub,
-  icon,
-  accent,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-  icon: React.ReactNode;
-  accent?: 'green';
-}) {
-  return (
-    <div className="rounded-[12px] border border-white/8 bg-[#111318] p-4">
-      <div className="flex items-center justify-between text-xs text-[#9CA3AF]">
-        <span>{label}</span>
-        {icon}
-      </div>
-      <div
-        className={`mt-2 font-mono text-2xl font-semibold ${
-          accent === 'green' ? 'text-[#10B981]' : 'text-[#F3F4F6]'
-        }`}
-      >
-        {value}
-      </div>
-      <div className="mt-1 text-xs text-[#9CA3AF]">{sub}</div>
+      {videoModalOpen && (
+        <Modal title="Nouvelle vidéo" onClose={() => setVideoModalOpen(false)}>
+          <form onSubmit={handleCreateVideo} className="flex flex-col">
+            <div className="space-y-3 p-4">
+              <div>
+                <label className="mb-1 block text-xs text-[#9CA3AF]" htmlFor="video-title">
+                  Titre de la vidéo
+                </label>
+                <input
+                  id="video-title"
+                  required
+                  value={videoTitle}
+                  onChange={(e) => setVideoTitle(e.target.value)}
+                  className="h-10 w-full rounded-[6px] border border-white/16 bg-[#090A0D] px-3 text-sm text-[#F3F4F6]"
+                  placeholder="ex. Teaser Produit 30s"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-white/8 px-4 py-3">
+              <button
+                type="button"
+                onClick={() => setVideoModalOpen(false)}
+                className="h-9 rounded-[6px] border border-white/16 px-3 text-xs text-[#F3F4F6]"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                className="h-9 rounded-[6px] bg-[#3B82F6] px-3 text-xs font-medium text-white hover:bg-[#2563EB]"
+              >
+                Créer la vidéo
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -621,6 +848,14 @@ function Modal({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
@@ -633,7 +868,7 @@ function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label="Fermer la fenêtre"
             className="rounded-[6px] p-1 text-[#9CA3AF] hover:bg-white/10"
           >
             <X className="h-4 w-4" />

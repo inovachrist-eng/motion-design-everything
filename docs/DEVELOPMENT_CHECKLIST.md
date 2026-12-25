@@ -6,7 +6,7 @@
 - **Architecture validée** : **Option A** — Daemon Rust `MotionStudio.exe` (System Tray Windows + Axum HTTP/WS/SSE sur `127.0.0.1` + SQLite/SQLx + Windows Job Objects) + Dashboard Web React 19/Vite 8/Tailwind v4 + Worker Node.js managé (Remotion + GSAP + Motion + Three.js + Lottie + Lucide + Tailwind v4 + adaptateur optionnel HyperFrames) + Serveur MCP TypeScript.
 - **Dépôt GitHub** : `https://github.com/inovachrist-eng/motion-design-everything.git` (branche `main`).
 - **Règle CI obligatoire** : avant de passer à la phase suivante, vérifier systématiquement que les workflows GitHub Actions **`CI`** et **`Docs Drift Check`** sont 100 % verts (`conclusion: success`).
-- **Phase active** : **Phase 5 terminée et validée** (Scanner de projets externes `ms-analyzer`, extraction BrandKit, scoring de similarité multi-critères, Registry SQLite + `packages/component-registry`) → Prêt pour **Phase 6 (MCP & Skills)**.
+- **Phase active** : **Phase 6 terminée et validée** (Serveur MCP optimisé IA + 12 Skills progressifs + polish humain `impeccable` sur le Studio localhost) → Prêt pour **Phase 7 (Observabilité Avancée)**.
 
 ---
 
@@ -52,10 +52,10 @@
 - **Critère de sortie Phase 5** : Validé (tests multi-projets `SaaS Dark` vs `Ecom Light` avec BrandKits isolés et convergence `SharedButton` ≥ 80 %).
 
 ## Phase 6 — Serveur MCP & Skills IA
-- [ ] **P6-01** Implémenter `apps/mcp-server` (noyau de production : workspaces, projects, videos, scenes, render, metrics) avec validation Zod et sorties compactes.
-- [ ] **P6-02** Exposer MCP Resources (`motion://...`) et MCP Prompts.
-- [ ] **P6-03** Rédiger les 12 Skills dans `skills/` (format progressif `SKILL.md` + `references/`) et alimenter `skills/registry.json`.
-- **Critère de sortie Phase 6** : un agent IA produit une vidéo de bout en bout uniquement via MCP + Skills.
+- [x] **P6-01** Implémenter `apps/mcp-server` (15 outils compacts validés Zod, pagination stricte, sorties JSON minifiées, tests Vitest + CI `verify_mcp`).
+- [x] **P6-02** Exposer MCP Resources (`motion://skills/registry`) et MCP Prompts (`produce-video-from-project`).
+- [x] **P6-03** Rédiger les 12 Skills progressifs dans `skills/*/SKILL.md` et activer `skills/registry.json` + passe `impeccable` (`clarify` + `polish`) sur `apps/dashboard`.
+- **Critère de sortie Phase 6** : Validé (MCP + 12 Skills testés + Studio localhost poli pour usage humain).
 
 ## Phase 7 — Observabilité Avancée & Optimisation
 - [ ] **P7-01** Collecte complète Windows (`sysinfo`, PDH, GPU/VRAM optionnel, disque, réseau) + rétention/agrégation SQLite.

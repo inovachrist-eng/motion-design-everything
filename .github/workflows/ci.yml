@@ -67,6 +67,29 @@ jobs:
         working-directory: apps/dashboard
         run: npm run build
 
+  verify_mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install MCP dependencies
+        working-directory: apps/mcp-server
+        run: npm install
+
+      - name: Typecheck MCP server
+        working-directory: apps/mcp-server
+        run: npm run typecheck
+
+      - name: Run MCP unit tests
+        working-directory: apps/mcp-server
+        run: npm test
+
   smoke_runtime_windows:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -102,6 +125,7 @@ jobs:
     needs:
       - verify_rust
       - verify_dashboard
+      - verify_mcp
       - smoke_runtime_windows
     steps:
       - run: echo "Motion Studio CI checks passed."

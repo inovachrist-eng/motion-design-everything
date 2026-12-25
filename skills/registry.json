@@ -1,17 +1,17 @@
 {
   "version": "0.1.0",
   "skills": [
-    { "name": "motion-art-direction", "status": "planned", "version": "0.1.0", "path": "skills/motion-art-direction/SKILL.md" },
-    { "name": "project-analysis", "status": "planned", "version": "0.1.0", "path": "skills/project-analysis/SKILL.md" },
-    { "name": "storyboard-architect", "status": "planned", "version": "0.1.0", "path": "skills/storyboard-architect/SKILL.md" },
-    { "name": "remotion-engineering", "status": "planned", "version": "0.1.0", "path": "skills/remotion-engineering/SKILL.md" },
-    { "name": "motion-animation", "status": "planned", "version": "0.1.0", "path": "skills/motion-animation/SKILL.md" },
-    { "name": "three-dimensional-motion", "status": "planned", "version": "0.1.0", "path": "skills/three-dimensional-motion/SKILL.md" },
-    { "name": "component-intelligence", "status": "planned", "version": "0.1.0", "path": "skills/component-intelligence/SKILL.md" },
-    { "name": "video-quality-control", "status": "planned", "version": "0.1.0", "path": "skills/video-quality-control/SKILL.md" },
-    { "name": "performance-optimization", "status": "planned", "version": "0.1.0", "path": "skills/performance-optimization/SKILL.md" },
-    { "name": "token-efficiency", "status": "planned", "version": "0.1.0", "path": "skills/token-efficiency/SKILL.md" },
-    { "name": "motion-studio-workflow", "status": "planned", "version": "0.1.0", "path": "skills/motion-studio-workflow/SKILL.md" },
-    { "name": "documentation-maintenance", "status": "planned", "version": "0.1.0", "path": "skills/documentation-maintenance/SKILL.md" }
+    { "name": "motion-art-direction", "status": "active", "version": "0.1.0", "path": "skills/motion-art-direction/SKILL.md" },
+    { "name": "project-analysis", "status": "active", "version": "0.1.0", "path": "skills/project-analysis/SKILL.md" },
+    { "name": "storyboard-architect", "status": "active", "version": "0.1.0", "path": "skills/storyboard-architect/SKILL.md" },
+    { "name": "remotion-engineering", "status": "active", "version": "0.1.0", "path": "skills/remotion-engineering/SKILL.md" },
+    { "name": "motion-animation", "status": "active", "version": "0.1.0", "path": "skills/motion-animation/SKILL.md" },
+    { "name": "three-dimensional-motion", "status": "active", "version": "0.1.0", "path": "skills/three-dimensional-motion/SKILL.md" },
+    { "name": "component-intelligence", "status": "active", "version": "0.1.0", "path": "skills/component-intelligence/SKILL.md" },
+    { "name": "video-quality-control", "status": "active", "version": "0.1.0", "path": "skills/video-quality-control/SKILL.md" },
+    { "name": "performance-optimization", "status": "active", "version": "0.1.0", "path": "skills/performance-optimization/SKILL.md" },
+    { "name": "token-efficiency", "status": "active", "version": "0.1.0", "path": "skills/token-efficiency/SKILL.md" },
+    { "name": "motion-studio-workflow", "status": "active", "version": "0.1.0", "path": "skills/motion-studio-workflow/SKILL.md" },
+    { "name": "documentation-maintenance", "status": "active", "version": "0.1.0", "path": "skills/documentation-maintenance/SKILL.md" }
   ]
 }
