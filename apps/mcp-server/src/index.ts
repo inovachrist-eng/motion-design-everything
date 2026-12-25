@@ -1,8 +1,9 @@
+import { pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { apiRequest, compactJson, paginate } from './client.js';
-import { loadSkillContent, loadSkillRegistry } from './skills-loader.js';
+import { apiRequest, compactJson, paginate } from './client.ts';
+import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
 
 export function createMotionStudioMcpServer(): McpServer {
   const server = new McpServer({
@@ -318,7 +319,7 @@ export function createMotionStudioMcpServer(): McpServer {
   return server;
 }
 
-if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const server = createMotionStudioMcpServer();
   const transport = new StdioServerTransport();
   server.connect(transport).catch((err) => {

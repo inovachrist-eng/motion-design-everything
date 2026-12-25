@@ -2,7 +2,7 @@
 
 ## 1. Choix Technique
 - Implémenté dans `apps/mcp-server` avec le SDK officiel TypeScript (`@modelcontextprotocol/sdk`).
-- Transports supportés : `stdio` (prioritaire pour les agents locaux) et Streamable HTTP local.
+- Transports supportés : `stdio` (prioritaire pour les agents locaux, exécutable directement sous Node 24 via `--experimental-strip-types` avec `pathToFileURL` Windows) et Streamable HTTP local.
 - Validation stricte des entrées via `packages/shared-schemas` (Zod).
 - Client fin de `ms-api` (`http://127.0.0.1:PORT`) : aucune logique métier dupliquée.
 

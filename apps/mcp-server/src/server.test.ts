@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compactJson, paginate } from './client.js';
-import { loadSkillContent, loadSkillRegistry } from './skills-loader.js';
+import { compactJson, paginate } from './client.ts';
+import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
 
 describe('Motion Studio MCP Server helpers', () => {
   it('paginates lists with strict bounds', () => {
