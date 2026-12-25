@@ -52,4 +52,4 @@
   - `validate_mde_strict` : validation pré-rendu bloquante (`DUPLICATE_SCENE_TITLE`, `DUPLICATE_VOICEOVER`, `META_PROMPT_LEAK`, `ORPHAN_IMPORT`, `LONG_SCENE_MISSING_CUES` > 6 s, `OFF_TOKEN_COLOR`, `VISUAL_MONOTONY`).
   - `render_contact_sheet` : génère 1 PNG par scène (`--preview-only`) pour inspection visuelle obligatoire avant rendu 1080p.
   - `extract_video_audio` : extrait l'audio 48 kHz + analyse des pauses vocales d'une vidéo de référence.
-  - `search_icons` : recherche dans la bibliothèque d'icônes 3 niveaux (`simple-icons`, `lucide`, cache Iconify).
+  - `search_icons` : recherche dans la bibliothèque d'icônes 3 niveaux (`simple-icons`, `lucide`, cache Iconify). `shiki` et `simple-icons` sont déclarés dans `apps/mcp-server/package.json` pour le typecheck/test CI isolé.
