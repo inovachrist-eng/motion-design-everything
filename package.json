@@ -1,0 +1,14 @@
+{
+  "name": "motion-studio-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:dashboard": "npm --workspace=@motion-studio/dashboard run dev",
+    "build:dashboard": "npm --workspace=@motion-studio/dashboard run build",
+    "lint:dashboard": "npm --workspace=@motion-studio/dashboard run lint"
+  }
+}

@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ms-core",
+    "crates/ms-db",
+    "crates/ms-metrics",
+    "crates/ms-analyzer",
+    "crates/ms-worker-host",
+    "crates/ms-api",
+    "crates/ms-runtime",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"

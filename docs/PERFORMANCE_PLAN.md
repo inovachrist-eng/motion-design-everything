@@ -1,0 +1,25 @@
+# Plan de Performance & Optimisation — Motion Studio
+
+## 1. Discipline : Mesurer Avant d'Optimiser
+Toute optimisation suit le cycle : **Baseline mesurée → Modification → Nouvelle mesure → Rapport de diff**. Aucune optimisation risquée n'est appliquée sans test et possibilité de rollback.
+
+## 2. Profils de Rendu Vidéo
+
+| Profil | Résolution / Scale | FPS | Codec / CRF | Usage |
+|---|---|---|---|---|
+| `draft` | 0.5x (ex. 960×540) | 24 / 30 | H.264 rapide (`ultrafast`, CRF 28) | Itération agent IA & validation rapide |
+| `preview` | 0.75x (ex. 1280×720) | 30 | H.264 (`veryfast`, CRF 23) | Revue visuelle humaine |
+| `production` | 1.0x (1920×1080) | 30 / 60 | H.264 (`medium`, CRF 18) | Livraison standard |
+| `high_quality` | 1.0x / 4K | 60 | H.264 / ProRes (`slow`, CRF 14) | Master final |
+
+## 3. Optimisations de Rendu Vérifiées
+- **Cache par scène (hash)** : `sha256(scene_config + assets_hashes + brandkit_hash + profile)`. Les scènes inchangées ne sont pas re-rendues ; Rust pilote FFmpeg pour concaténer sans ré-encodage (`-c copy`) quand les paramètres de flux correspondent.
+- **Concurrence adaptative** : `ms-worker-host` calcule `concurrency` Remotion selon la RAM libre et les cœurs CPU mesurés par `ms-metrics`.
+- **Cache d'assets & polices** : pré-indexation par SHA-256 côté Rust pour éviter les rechargements multiples dans Chromium.
+- **Reprise & Annulation** : découpage en segments `frameRange` pour les vidéos longues + arrêt instantané via Windows Job Objects.
+
+## 4. Optimisation des Tokens IA
+- Résumés compacts pré-calculés (< 300 tokens par projet/vidéo).
+- Fingerprints SHA-256 pour n'analyser que les fichiers modifiés.
+- Pagination stricte sur tous les endpoints et outils MCP.
+- Chargement des Skills à la demande via `skills/registry.json`.

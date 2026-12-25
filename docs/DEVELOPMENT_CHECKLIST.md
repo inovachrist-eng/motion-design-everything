@@ -1,0 +1,69 @@
+# Motion Studio — Checklist Vivante de Développement
+
+> **Rôle de ce fichier** : source de vérité unique du contexte d'avancement. À relire au début de chaque session et à mettre à jour à la fin de chaque étape validée.
+
+## Contexte Actuel
+- **Architecture validée** : **Option A** — Daemon Rust `MotionStudio.exe` (System Tray Windows + Axum HTTP/WS/SSE sur `127.0.0.1` + SQLite/SQLx + Windows Job Objects) + Dashboard Web React 19/Vite 8/Tailwind v4 + Worker Node.js managé (Remotion + GSAP + Motion + Three.js + Lottie + Lucide + Tailwind v4 + adaptateur optionnel HyperFrames) + Serveur MCP TypeScript.
+- **Dépôt GitHub** : `https://github.com/inovachrist-eng/motion-design-everything.git` (branche `main`).
+- **Phase active** : Fin de Phase 1 & 2 (Documentation + Structure Monorepo) → Prêt pour **Phase 3 (Socle Technique)**.
+
+---
+
+## Phase 0 — Audit Complet
+- [x] **P0-01** Audit du dépôt local et du dépôt GitHub (`isEmpty: true`, pas de `.git` local).
+- [x] **P0-02** Audit de la chaîne d'outils Windows (`rustc 1.100.1`, `node v24.13.0`, `npm 11.10.0`, `ffmpeg 9.1`, `gh`).
+- [x] **P0-03** Audit complet du skill `D:\CODAGE\mapper\.agent\skills\vision-frontend` (7 fichiers).
+- [x] **P0-04** Étude comparative Option A (Daemon Rust + Web App) vs Option B (Tauri 2) → **Option A validée**.
+- [x] **P0-05** Cartographie hybride Rust ↔ Node.js préservant toutes les bibliothèques frontend (`gsap`, `@gsap/react`, `motion`, `three`, `lottie-react`, `lucide-react`, `tailwindcss`, `hyperframes`).
+
+## Phase 1 & 2 — Conception, Planification & Structure Monorepo
+- [x] **P1-01** Rédiger `docs/ARCHITECTURE.md` (Option A, pont Rust ↔ Node.js, Design System Bleu/Vert/Noir).
+- [x] **P1-02** Rédiger `docs/DATA_MODEL.md` (schéma SQLite, versions immuables, métriques).
+- [x] **P1-03** Rédiger `docs/MCP_SPECIFICATION.md` (outils compacts, resources, prompts, sécurité).
+- [x] **P1-04** Rédiger `docs/SKILLS_SPECIFICATION.md` (12 skills progressifs + registre).
+- [x] **P1-05** Rédiger `docs/PERFORMANCE_PLAN.md` et `docs/OBSERVABILITY.md`.
+- [x] **P2-01** Rédiger `docs/DOCUMENTATION_STRATEGY.md`, `docs/doc-map.json`, `docs/ROADMAP.md`, `docs/IMPLEMENTATION_PLAN.md`.
+- [x] **P2-02** Mettre en place le Monorepo (Cargo workspace `crates/*` + npm workspaces `apps/*`, `packages/*` + migration `frontend/` → `apps/dashboard/`).
+- [x] **P2-03** Vérifier `cargo check --workspace` et `npm run build` dans `apps/dashboard`.
+- [x] **P2-04** Premier commit atomique et push sur `origin/main`.
+
+## Phase 3 — Socle Technique (`MotionStudio.exe` + API + SQLite)
+- [ ] **P3-01** Implémenter `ms-core` (types domaine, config, validation chemins, allowlist, erreurs).
+- [ ] **P3-02** Implémenter `ms-db` (SQLite + SQLx + migrations initiales Workspaces, Projects, BrandKits, Assets, ProjectHistory).
+- [ ] **P3-03** Implémenter `ms-api` (Axum sur `127.0.0.1:PORT`, token local, protection Origin/CSRF, CRUD Workspaces/Projects/Assets, WebSocket d'état, service statique `apps/dashboard/dist`).
+- [ ] **P3-04** Implémenter `ms-runtime` (`MotionStudio.exe`, System Tray Windows, sans console en release, ouverture navigateur, arrêt propre, logs structurés `tracing`).
+- [ ] **P3-05** Première instrumentation `ms-metrics` (CPU/RAM du runtime + temps de réponse API).
+- [ ] **P3-06** Connecter `apps/dashboard` à l'API Rust (layout Bleu/Vert/Noir + gestion Workspaces & Projects).
+- **Critère de sortie Phase 3** : `MotionStudio.exe` démarre en < 500 ms, ouvre le Dashboard, persiste Workspaces/Projects en SQLite et s'arrête proprement.
+
+## Phase 4 — Moteur Vidéo (Remotion + Worker Node.js + FFmpeg)
+- [ ] **P4-01** Implémenter `ms-worker-host` (lancement worker Node.js à la demande, IPC JSON-RPC, Windows Job Objects, annulation/reprise).
+- [ ] **P4-02** Implémenter `packages/video-engine` (Remotion + wrappers déterministes GSAP, Three.js, Lottie, Lucide, Tailwind v4, BrandKitProvider).
+- [ ] **P4-03** Implémenter `packages/scene-library` (scènes de base, transitions, templates) + `apps/render-worker` (profils `draft`, `preview`, `production`, `high_quality`).
+- [ ] **P4-04** Implémenter cache par hash de scène + concaténation FFmpeg pilotée par Rust + versions immuables (`working` / `snapshot` / `render` / `job`).
+- **Critère de sortie Phase 4** : produire 2 MP4 distincts dans 2 projets indépendants sans jamais écraser un rendu précédent.
+
+## Phase 5 — Intelligence des Composants
+- [ ] **P5-01** Implémenter `ms-analyzer` (scan rapide arborescence, `package.json`, tokens CSS/Tailwind, assets, fingerprints SHA-256).
+- [ ] **P5-02** Extracteur AST React/TS + scoring de similarité multi-critères (seuils ≥ 80 % / 55–79 % / < 55 %).
+- [ ] **P5-03** Générateur de composants normalisés + adaptateurs + `packages/component-registry`.
+- **Critère de sortie Phase 5** : réutiliser 1 composant normalisé entre 2 projets différents sans casser leurs identités visuelles.
+
+## Phase 6 — Serveur MCP & Skills IA
+- [ ] **P6-01** Implémenter `apps/mcp-server` (noyau de production : workspaces, projects, videos, scenes, render, metrics) avec validation Zod et sorties compactes.
+- [ ] **P6-02** Exposer MCP Resources (`motion://...`) et MCP Prompts.
+- [ ] **P6-03** Rédiger les 12 Skills dans `skills/` (format progressif `SKILL.md` + `references/`) et alimenter `skills/registry.json`.
+- **Critère de sortie Phase 6** : un agent IA produit une vidéo de bout en bout uniquement via MCP + Skills.
+
+## Phase 7 — Observabilité Avancée & Optimisation
+- [ ] **P7-01** Collecte complète Windows (`sysinfo`, PDH, GPU/VRAM optionnel, disque, réseau) + rétention/agrégation SQLite.
+- [ ] **P7-02** Comparateur de performances (V1 vs V2, avant/après) et moteur de recommandations justifiées.
+- **Critère de sortie Phase 7** : détecter une régression RAM/durée mesurable et produire une recommandation actionnable.
+
+## Phase 8 — Dashboard Complet (15 écrans)
+- [ ] **P8-01** Implémenter les 15 écrans (Dashboard, Workspaces, Projets, Vidéos, Storyboard, Prévisualisation, Scènes, Composants, Assets, Versions, Centre des rendus, Monitoring, Analyse perfs, Agents/Skills, Paramètres runtime).
+- [ ] **P8-02** Audit interne `vision-frontend` adapté ≥ 90/100 (WCAG 2.2 AA, responsive ≥ 360px).
+
+## Phase 9 — Qualité, CI/CD & Release Windows
+- [ ] **P9-01** GitHub Actions CI (Rust `fmt`/`clippy`/`test`, Dashboard `tsc`/`eslint`/`build`, MCP tests, profil vidéo dédié, détection dérive doc).
+- [ ] **P9-02** Build release `MotionStudio.exe`, vérification d'intégrité, notes de version et tag `v0.1.0`.

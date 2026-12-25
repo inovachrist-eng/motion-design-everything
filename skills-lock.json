@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "hyperframes": {
+      "commit": "e81d4badb8409622ec07813e5b61fc379ccef813",
+      "computedHash": "ac5144208f694e46528476880e40092ae8505215484a7032874b0a519067c035",
+      "skillPath": "skills/hyperframes/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "hyperframes-docs": {
+      "commit": "e81d4badb8409622ec07813e5b61fc379ccef813",
+      "computedHash": "ffe9368dc4f7e39e68e857a6171aed9a9683b3c05fa5348f3dc32ff172d6715c",
+      "skillPath": "docs/skill.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "media-use": {
+      "commit": "e81d4badb8409622ec07813e5b61fc379ccef813",
+      "computedHash": "8525a6f61c90cc9d664698221348e2fbdf74dfc158f6c51bf4cc05a2326f2731",
+      "skillPath": "skills/media-use/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "reverse-any-video": {
+      "commit": "e81d4badb8409622ec07813e5b61fc379ccef813",
+      "computedHash": "731a6f58d42bccd0dbc5c44e4f33d14447a012a1bf0d33f642b9d4805e5e3f9f",
+      "skillPath": "skills/reverse-any-video/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

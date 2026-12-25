@@ -1,0 +1,39 @@
+# Spécification du Serveur MCP — Motion Studio
+
+## 1. Choix Technique
+- Implémenté dans `apps/mcp-server` avec le SDK officiel TypeScript (`@modelcontextprotocol/sdk`).
+- Transports supportés : `stdio` (prioritaire pour les agents locaux) et Streamable HTTP local.
+- Validation stricte des entrées via `packages/shared-schemas` (Zod).
+- Client fin de `ms-api` (`http://127.0.0.1:PORT`) : aucune logique métier dupliquée.
+
+## 2. Règles d'Optimisation des Tokens
+- **Réponses compactes** : toutes les listes retournent uniquement `(id, name, status, updated_at)` avec pagination (`limit` défaut = 20, max = 100).
+- **Identifiants de référence** : jamais de dump complet de scènes, logs ou arborescences dans une réponse d'outil.
+- **Resources à la demande** :
+  - `motion://workspace/{id}/summary`
+  - `motion://project/{id}/summary`
+  - `motion://video/{id}/storyboard`
+  - `motion://registry/components/index`
+  - `motion://skills/registry`
+- **Prompts guidés** : `produce-video`, `analyze-external-project`, `diagnose-render-regression`.
+
+## 3. Catalogue des Outils par Domaine (Déploiement Progressif)
+
+### Noyau Phase 6 (prioritaire — workflow de production complet)
+- **Workspace** : `list_workspaces`, `get_workspace`, `create_workspace`
+- **Projects** : `list_projects`, `create_project`, `connect_external_project`, `inspect_project`, `get_project_context`
+- **Videos** : `create_video`, `list_videos`, `get_video_context`, `duplicate_video`
+- **Scenes** : `create_scene`, `update_scene`, `reorder_scenes`, `validate_scene`
+- **Production** : `create_storyboard`, `preview_video`, `render_video`, `cancel_render`, `get_render_status`
+
+### Extension Phase 6+ / 7
+- **Assets** : `list_assets`, `import_asset`, `analyze_asset`
+- **Components** : `search_components`, `analyze_component_similarity`, `propose_component`, `generate_component`, `validate_component`
+- **History** : `list_versions`, `compare_versions`, `list_renders`, `get_render_artifact`
+- **Monitoring** : `get_system_metrics`, `get_project_metrics`, `compare_performance`, `generate_optimization_report`
+- **Skills** : `list_skills`, `get_skill`, `validate_skill`
+
+## 4. Sécurité, Permissions & Résilience
+- Contrôle strict des chemins via l'allowlist de `ms-core`.
+- Timeouts configurables par outil + support d'annulation (`AbortSignal` → `cancel_render`).
+- Journalisation structurée de chaque appel MCP (outil, durée, taille réponse, succès/erreur) dans `agent_sessions`.

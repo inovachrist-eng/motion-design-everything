@@ -1,0 +1,50 @@
+# Motion Studio
+
+Environnement local de production de motion design piloté par plusieurs agents IA, combinant la **légèreté et la sûreté de Rust** (`MotionStudio.exe`) avec la **polyvalence créative de Node.js / React** (Remotion, GSAP, Motion, Three.js, Lottie, Lucide, Tailwind CSS v4).
+
+## Architecture retenue (Option A)
+
+- **Runtime Windows (`MotionStudio.exe`, Rust)** : daemon léger en arrière-plan (sans console en production), icône dans la zone de notification Windows, API HTTP + WebSocket/SSE sur `127.0.0.1:PORT`, base SQLite (SQLx), monitoring système Windows, gestionnaire de jobs et supervision des processus via Windows Job Objects.
+- **Dashboard Web (`apps/dashboard`)** : React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + Motion + Lucide + Recharts, servi localement par Rust. Design System Bleu / Vert / Noir inspiré de la discipline `vision-frontend`.
+- **Creative & Render Worker (`apps/render-worker`, Node.js)** : lancé à la demande par Rust, exécute Remotion (+ adaptateur optionnel HyperFrames) avec accès complet à GSAP, Motion, Three.js, Lottie, Lucide et Tailwind CSS v4.
+- **Serveur MCP (`apps/mcp-server`, TypeScript)** : outils compacts groupés par domaine, Resources à la demande, Prompts guidés et validation Zod.
+- **Skills (`skills/`)** : 12 Skills spécialisés à chargement progressif + registre `skills/registry.json`.
+
+## Structure du Monorepo
+
+```text
+motion-design-everything/
+├── Cargo.toml                  # Workspace Rust
+├── package.json                # Workspace npm
+├── crates/                     # Runtime, API, SQLite, Metrics, Analyzer, Worker Host
+├── apps/
+│   ├── dashboard/              # Interface web locale (React + Vite + Tailwind v4)
+│   ├── render-worker/          # Worker Node.js (Remotion / HyperFrames)
+│   └── mcp-server/             # Serveur MCP pour agents IA
+├── packages/
+│   ├── shared-schemas/         # Contrats Zod / JSON partagés
+│   ├── video-engine/           # Runtime Remotion commun (GSAP, Three.js, Lottie)
+│   ├── scene-library/          # Scènes, transitions et animations réutilisables
+│   └── component-registry/     # Composants normalisés + adaptateurs inter-projets
+├── skills/                     # 12 Skills Motion Studio + registry.json
+└── docs/                       # Spécifications, architecture et checklist vivante
+```
+
+## Prérequis locaux
+
+- Rust / Cargo (`1.100+`)
+- Node.js (`22+` / `24+`) et `npm`
+- FFmpeg dans le `PATH`
+
+## Documentation & Suivi
+
+Point d'entrée principal pour le contexte et l'avancement :
+- [Checklist de développement](docs/DEVELOPMENT_CHECKLIST.md)
+- [Architecture globale](docs/ARCHITECTURE.md)
+- [Modèle de données](docs/DATA_MODEL.md)
+- [Spécification MCP](docs/MCP_SPECIFICATION.md)
+- [Spécification Skills](docs/SKILLS_SPECIFICATION.md)
+- [Plan de performance](docs/PERFORMANCE_PLAN.md)
+- [Observabilité & Monitoring](docs/OBSERVABILITY.md)
+- [Stratégie documentaire](docs/DOCUMENTATION_STRATEGY.md)
+- [Roadmap](docs/ROADMAP.md) & [Plan d'implémentation](docs/IMPLEMENTATION_PLAN.md)

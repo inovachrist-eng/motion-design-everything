@@ -1,0 +1,9 @@
+[package]
+name = "ms-api"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ms-core = { path = "../ms-core" }
+ms-db = { path = "../ms-db" }
+ms-metrics = { path = "../ms-metrics" }

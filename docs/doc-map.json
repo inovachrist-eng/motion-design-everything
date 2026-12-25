@@ -1,0 +1,37 @@
+{
+  "version": "1.0.0",
+  "mappings": [
+    {
+      "codePaths": ["crates/ms-runtime/**", "crates/ms-worker-host/**"],
+      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/OBSERVABILITY.md"]
+    },
+    {
+      "codePaths": ["crates/ms-api/**", "crates/ms-core/**"],
+      "docs": ["docs/ARCHITECTURE.md", "docs/MCP_SPECIFICATION.md"]
+    },
+    {
+      "codePaths": ["crates/ms-db/**"],
+      "docs": ["docs/DATA_MODEL.md"]
+    },
+    {
+      "codePaths": ["crates/ms-metrics/**"],
+      "docs": ["docs/OBSERVABILITY.md", "docs/PERFORMANCE_PLAN.md"]
+    },
+    {
+      "codePaths": ["apps/dashboard/**"],
+      "docs": ["README.md", "docs/ARCHITECTURE.md"]
+    },
+    {
+      "codePaths": ["apps/render-worker/**", "packages/video-engine/**", "packages/scene-library/**"],
+      "docs": ["docs/ARCHITECTURE.md", "docs/PERFORMANCE_PLAN.md"]
+    },
+    {
+      "codePaths": ["apps/mcp-server/**", "packages/shared-schemas/**"],
+      "docs": ["docs/MCP_SPECIFICATION.md"]
+    },
+    {
+      "codePaths": ["skills/**"],
+      "docs": ["docs/SKILLS_SPECIFICATION.md"]
+    }
+  ]
+}

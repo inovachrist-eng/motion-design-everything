@@ -1,0 +1,13 @@
+[package]
+name = "ms-runtime"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "MotionStudio"
+path = "src/main.rs"
+
+[dependencies]
+ms-api = { path = "../ms-api" }
+ms-core = { path = "../ms-core" }
+ms-worker-host = { path = "../ms-worker-host" }
