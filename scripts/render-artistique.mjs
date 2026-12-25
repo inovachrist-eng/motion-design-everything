@@ -290,6 +290,7 @@ async function runWorker(workerIdx, queue) {
       } else {
         ffArgs.push('-filter_complex', '[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=200|200[aout]', '-map', '0:v', '-map', '[aout]');
       }
+      const tmpMp4Path = `${job.mp4Path}.tmp.mp4`;
       ffArgs.push(
         '-c:v', 'libx264',
         '-pix_fmt', 'yuv420p',
@@ -301,7 +302,7 @@ async function runWorker(workerIdx, queue) {
         '-ac', '2',
         '-t', job.durationSec.toFixed(2),
         '-movflags', '+faststart',
-        job.mp4Path,
+        tmpMp4Path,
       );
 
       const ff = spawn('ffmpeg', ffArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
@@ -326,8 +327,10 @@ async function runWorker(workerIdx, queue) {
       ff.stdin.end();
       const code = await new Promise((resolve) => ff.on('close', resolve));
       if (code !== 0) {
+        if (fs.existsSync(tmpMp4Path)) fs.unlinkSync(tmpMp4Path);
         throw new Error(`FFmpeg failed for scene ${job.idx + 1}: ${ffErr.slice(-500)}`);
       }
+      fs.renameSync(tmpMp4Path, job.mp4Path);
     }
   } finally {
     ws.close();
@@ -362,8 +365,11 @@ function mergeBatchWithXfade(batchJobs, outBatchPath) {
     args.push('-i', j.mp4Path);
   }
   const filters = [];
+  for (let i = 0; i < batchJobs.length; i++) {
+    filters.push(`[${i}:v]settb=AVTB,fps=${fps}[nv${i}]`);
+  }
   let offset = probeDurationSec(batchJobs[0].mp4Path);
-  let prevV = '0:v';
+  let prevV = 'nv0';
   let prevA = '0:a';
 
   for (let i = 1; i < batchJobs.length; i++) {
@@ -373,7 +379,7 @@ function mergeBatchWithXfade(batchJobs, outBatchPath) {
     const xfadeOffset = Math.max(0.1, offset - trDur);
     const outV = i === batchJobs.length - 1 ? 'vout' : `v${i}`;
     const outA = i === batchJobs.length - 1 ? 'aout' : `a${i}`;
-    filters.push(`[${prevV}][${i}:v]xfade=transition=${trName}:duration=${trDur.toFixed(2)}:offset=${xfadeOffset.toFixed(3)}[${outV}]`);
+    filters.push(`[${prevV}][nv${i}]xfade=transition=${trName}:duration=${trDur.toFixed(2)}:offset=${xfadeOffset.toFixed(3)}[${outV}]`);
     filters.push(`[${prevA}][${i}:a]acrossfade=d=${trDur.toFixed(2)}:c1=tri:c2=tri[${outA}]`);
     prevV = outV;
     prevA = outA;
@@ -397,7 +403,21 @@ function mergeBatchWithXfade(batchJobs, outBatchPath) {
   );
   const res = spawnSync('ffmpeg', args, { encoding: 'utf8' });
   if (res.status !== 0) {
-    throw new Error(`FFmpeg xfade batch failed: ${res.stderr?.slice(-600)}`);
+    // Graceful fallback: fast lossless concat (each scene already has smooth GSAP entry/exit fades)
+    const fbList = `${outBatchPath}.txt`;
+    fs.writeFileSync(
+      fbList,
+      batchJobs.map((j) => `file '${j.mp4Path.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
+      'utf8',
+    );
+    const fb = spawnSync(
+      'ffmpeg',
+      ['-y', '-f', 'concat', '-safe', '0', '-i', fbList, '-c', 'copy', '-movflags', '+faststart', outBatchPath],
+      { encoding: 'utf8' },
+    );
+    if (fb.status !== 0) {
+      throw new Error(`FFmpeg batch concat fallback failed: ${fb.stderr?.slice(-600)}`);
+    }
   }
 }
 
