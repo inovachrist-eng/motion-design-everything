@@ -90,6 +90,37 @@ jobs:
         working-directory: apps/mcp-server
         run: npm test
 
+  verify_portail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Portail dependencies
+        working-directory: portail
+        run: npm install
+
+      - name: ESLint Portail
+        working-directory: portail
+        run: npm run lint
+
+      - name: Typecheck Portail
+        working-directory: portail
+        run: npm run typecheck
+
+      - name: Unit tests Portail
+        working-directory: portail
+        run: npm test
+
+      - name: Production build Portail
+        working-directory: portail
+        run: npm run build
+
   smoke_runtime_windows:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -126,6 +157,7 @@ jobs:
       - verify_rust
       - verify_dashboard
       - verify_mcp
+      - verify_portail
       - smoke_runtime_windows
     steps:
       - run: echo "Motion Studio CI checks passed."

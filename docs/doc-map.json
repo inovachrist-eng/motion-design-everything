@@ -28,8 +28,8 @@
       "docs": ["docs/OBSERVABILITY.md", "docs/PERFORMANCE_PLAN.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },
     {
-      "name": "Dashboard Frontend",
-      "codePrefixes": ["apps/dashboard/src/"],
+      "name": "Dashboard & Portail Frontend",
+      "codePrefixes": ["apps/dashboard/src/", "portail/src/"],
       "severity": "recommended",
       "docs": ["README.md", "apps/dashboard/README.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },

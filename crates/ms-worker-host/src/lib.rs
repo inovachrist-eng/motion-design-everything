@@ -1,5 +1,7 @@
 //! Process supervisor for Node.js render workers and FFmpeg pipelines.
 
+pub mod tts;
+
 use ms_core::{new_id, RenderJob, RenderProfile, Scene, Video, VideoVersion};
 use ms_db::Database;
 use sha2::{Digest, Sha256};
@@ -23,6 +25,10 @@ impl RenderManager {
             data_dir,
             active_jobs: Arc::new(Mutex::new(HashMap::new())),
         }
+    }
+
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
     }
 
     pub fn cancel_job(&self, job_id: &str) -> bool {

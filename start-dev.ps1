@@ -48,11 +48,11 @@ $Services = @(
     }
     [PSCustomObject]@{
         Key     = 'dashboard'
-        Name    = 'Motion Studio Dashboard (Vite)'
-        Dir     = Join-Path $RootDir 'apps\dashboard'
+        Name    = 'Motion Studio Portail (Vite)'
+        Dir     = Join-Path $RootDir 'portail'
         Command = 'npm run dev'
-        Port    = 5173
-        Url     = 'http://127.0.0.1:5173'
+        Port    = 4790
+        Url     = 'http://127.0.0.1:4790'
     }
 )
 

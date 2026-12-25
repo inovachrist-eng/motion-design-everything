@@ -384,3 +384,51 @@ pub struct VideoComparisonPayload {
     pub comparison: RenderComparisonReport,
     pub recommendations: Vec<OptimizationRecommendation>,
 }
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TtsMode {
+    Local,
+    External,
+}
+
+impl TtsMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::External => "external",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TtsVoice {
+    pub id: String,
+    pub name: String,
+    pub lang: String,
+    pub gender: String,
+    pub provider: String,
+    pub mode: TtsMode,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SynthesizeTtsInput {
+    pub text: String,
+    pub lang: Option<String>,
+    pub voice: Option<String>,
+    pub mode: Option<TtsMode>,
+    pub provider: Option<String>,
+    pub api_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SynthesizeTtsOutput {
+    pub id: String,
+    pub filename: String,
+    pub output_path: String,
+    pub url: String,
+    pub size_bytes: i64,
+    pub mode: String,
+    pub provider: String,
+    pub voice: String,
+}

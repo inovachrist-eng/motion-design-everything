@@ -5,7 +5,8 @@ Environnement local de production de motion design piloté par plusieurs agents 
 ## Architecture retenue (Option A)
 
 - **Runtime Windows (`MotionStudio.exe`, Rust)** : daemon léger en arrière-plan (sans console en production), icône dans la zone de notification Windows, API HTTP + WebSocket/SSE sur `127.0.0.1:PORT`, base SQLite (SQLx), monitoring système Windows, gestionnaire de jobs et supervision des processus via Windows Job Objects.
-- **Dashboard Web (`apps/dashboard`)** : React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + Motion + Lucide + Recharts, servi localement par Rust. Design System Bleu / Vert / Noir inspiré de la discipline `vision-frontend`.
+- **Portail Web (`portail/`)** : React 19 + React Router DOM + Three.js + GSAP + Motion + Lottie + Lucide + Tailwind CSS v4, servi localement par `MotionStudio.exe` sur `http://127.0.0.1:4789/`.
+- **Synthèse Vocale Multilingue (TTS)** : choix explicite **Mode Local** (10+ langues, offline Windows SAPI, zéro clé API) ou **API Externe** (OpenAI `gpt-4o-mini-tts` / ElevenLabs Multilingue v2), exposé dans l'API Rust (`/api/tts/*`), le MCP (`list_voices`, `generate_voiceover`) et le Portail (`/voice`).
 - **Creative & Render Worker (`apps/render-worker`, Node.js)** : lancé à la demande par Rust, exécute Remotion (+ adaptateur optionnel HyperFrames) avec accès complet à GSAP, Motion, Three.js, Lottie, Lucide et Tailwind CSS v4.
 - **Serveur MCP (`apps/mcp-server`, TypeScript)** : outils compacts groupés par domaine, Resources à la demande, Prompts guidés et validation Zod.
 - **Skills (`skills/`)** : 12 Skills spécialisés à chargement progressif + registre `skills/registry.json`.

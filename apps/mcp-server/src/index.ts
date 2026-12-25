@@ -239,6 +239,51 @@ export function createMotionStudioMcpServer(): McpServer {
     },
   );
 
+  // --- Voiceover / TTS (Local & External) ---
+  server.tool(
+    'list_voices',
+    'List available multilingual TTS voices (local neural/offline or external OpenAI/ElevenLabs).',
+    {
+      mode: z.enum(['local', 'external']).optional(),
+      lang: z.string().optional(),
+    },
+    async ({ mode, lang }) => {
+      const params = new URLSearchParams();
+      if (mode) params.set('mode', mode);
+      if (lang) params.set('lang', lang);
+      const qs = params.toString() ? `?${params.toString()}` : '';
+      const voices = await apiRequest<
+        Array<{ id: string; name: string; lang: string; provider: string; mode: string }>
+      >(`/api/tts/voices${qs}`);
+      return { content: [{ type: 'text', text: compactJson(voices) }] };
+    },
+  );
+
+  server.tool(
+    'generate_voiceover',
+    'Synthesize a multilingual voiceover MP3 using local or external API mode.',
+    {
+      text: z.string().min(1),
+      lang: z.string().optional(),
+      voice: z.string().optional(),
+      mode: z.enum(['local', 'external']).optional(),
+      provider: z.string().optional(),
+    },
+    async ({ text, lang, voice, mode, provider }) => {
+      const res = await apiRequest<{
+        id: string;
+        output_path: string;
+        url: string;
+        size_bytes: number;
+        mode: string;
+      }>('/api/tts/synthesize', {
+        method: 'POST',
+        body: JSON.stringify({ text, lang, voice, mode, provider }),
+      });
+      return { content: [{ type: 'text', text: compactJson(res) }] };
+    },
+  );
+
   // --- Progressive Skills ---
   server.tool(
     'compare_performance',

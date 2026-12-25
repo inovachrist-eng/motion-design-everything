@@ -10,8 +10,8 @@ use axum::{Json, Router};
 use ms_core::{
     new_id, CompareProjectsInput, ConnectExternalProjectInput, CoreError, CreateProjectInput,
     CreateSceneInput, CreateVideoInput, CreateWorkspaceInput, HealthResponse,
-    RegisterSharedComponentInput, RenderProfile, StartRenderInput, UpdateProjectInput,
-    UpdateSceneInput, VideoComparisonPayload, APP_NAME, APP_VERSION,
+    RegisterSharedComponentInput, RenderProfile, StartRenderInput, SynthesizeTtsInput,
+    UpdateProjectInput, UpdateSceneInput, VideoComparisonPayload, APP_NAME, APP_VERSION,
 };
 use ms_db::Database;
 use ms_metrics::MetricsCollector;
@@ -77,6 +77,9 @@ pub fn build_router(state: AppState) -> Router {
             "/components/registry",
             get(search_component_registry).post(register_component),
         )
+        .route("/tts/voices", get(list_tts_voices))
+        .route("/tts/synthesize", post(synthesize_tts_handler))
+        .route("/audio/{filename}", get(serve_audio_file))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             metrics_middleware,
@@ -542,6 +545,44 @@ async fn register_component(
 ) -> Result<impl IntoResponse, ApiError> {
     let created = state.db.register_shared_component(input).await?;
     Ok((StatusCode::CREATED, Json(created)))
+}
+
+#[derive(Deserialize)]
+struct VoicesQuery {
+    mode: Option<String>,
+    lang: Option<String>,
+}
+
+async fn list_tts_voices(Query(q): Query<VoicesQuery>) -> impl IntoResponse {
+    Json(ms_worker_host::tts::list_voices(
+        q.mode.as_deref(),
+        q.lang.as_deref(),
+    ))
+}
+
+async fn synthesize_tts_handler(
+    State(state): State<AppState>,
+    Json(input): Json<SynthesizeTtsInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let data_dir = state.render_manager.data_dir();
+    let out = ms_worker_host::tts::synthesize_tts(data_dir, input).await?;
+    Ok((StatusCode::CREATED, Json(out)))
+}
+
+async fn serve_audio_file(
+    State(state): State<AppState>,
+    Path(filename): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    if filename.contains("..") || filename.contains('/') || filename.contains('\\') {
+        return Err(CoreError::PathTraversal(filename).into());
+    }
+    let full = state
+        .render_manager
+        .data_dir()
+        .join("audio")
+        .join(&filename);
+    let bytes = std::fs::read(&full).map_err(|_| CoreError::NotFound(filename))?;
+    Ok(([(header::CONTENT_TYPE, "audio/mpeg")], bytes))
 }
 
 #[cfg(test)]

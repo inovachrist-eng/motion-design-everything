@@ -58,6 +58,7 @@ fn parse_args() -> CliArgs {
 
 fn resolve_dashboard_dist() -> Option<PathBuf> {
     let candidates = [
+        PathBuf::from("portail/dist"),
         PathBuf::from("apps/dashboard/dist"),
         PathBuf::from("dashboard/dist"),
     ];

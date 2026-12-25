@@ -3,10 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "workspaces": [
+    "portail",
     "apps/*",
     "packages/*"
   ],
   "scripts": {
+    "dev:portail": "npm --workspace=@motion-studio/portail run dev",
+    "build:portail": "npm --workspace=@motion-studio/portail run build",
     "dev:dashboard": "npm --workspace=@motion-studio/dashboard run dev",
     "build:dashboard": "npm --workspace=@motion-studio/dashboard run build",
     "lint:dashboard": "npm --workspace=@motion-studio/dashboard run lint"
