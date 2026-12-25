@@ -330,14 +330,15 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'render_artistique_video',
-    'Render a declarative @motion-studio/artistique JSON spec (Tailwind CSS v4 + Lucide icons + Edge Neural TTS + SHA-256 chunked scene cache for 2-min to 1h+ videos).',
+    'Render a declarative @motion-studio/artistique JSON or .mde.json spec (Tailwind CSS v4 + 3D transforms + Lucide icons + Edge Neural TTS + SHA-256 chunked scene cache for 2-min to 1h+ videos).',
     {
       spec_path: z.string().min(1),
       output_path: z.string().min(1),
       beat_path: z.string().optional(),
       preview_dir: z.string().optional(),
+      concurrency: z.number().int().min(1).max(4).optional(),
     },
-    async ({ spec_path, output_path, beat_path, preview_dir }) => {
+    async ({ spec_path, output_path, beat_path, preview_dir, concurrency }) => {
       const args = [
         '--experimental-strip-types',
         'D:/CODAGE/motion_dising/scripts/render-artistique.mjs',
@@ -345,13 +346,93 @@ export function createMotionStudioMcpServer(): McpServer {
         spec_path,
         '--out',
         output_path,
+        '--concurrency',
+        String(concurrency ?? 3),
       ];
       if (beat_path) args.push('--beat', beat_path);
       if (preview_dir) args.push('--preview-dir', preview_dir);
-      const { stdout } = await execFileAsync('node', args, { timeout: 600_000 });
+      const { stdout } = await execFileAsync('node', args, { timeout: 900_000 });
       const lines = stdout.trim().split(/\r?\n/);
       const lastLine = lines[lines.length - 1] || '{}';
       return { content: [{ type: 'text', text: lastLine }] };
+    },
+  );
+
+  server.tool(
+    'render_mde_project',
+    'Resolve Dependency Injection (.mde.json) including Playwright web captures and render a cinematic documentary/ad video with parallel Chrome CDP workers and FFmpeg xfade transitions.',
+    {
+      mde_path: z.string().min(1),
+      output_path: z.string().min(1),
+      beat_path: z.string().optional(),
+      preview_dir: z.string().optional(),
+      concurrency: z.number().int().min(1).max(4).optional(),
+    },
+    async ({ mde_path, output_path, beat_path, preview_dir, concurrency }) => {
+      const args = [
+        '--experimental-strip-types',
+        'D:/CODAGE/motion_dising/scripts/render-artistique.mjs',
+        '--spec',
+        mde_path,
+        '--out',
+        output_path,
+        '--concurrency',
+        String(concurrency ?? 3),
+      ];
+      if (beat_path) args.push('--beat', beat_path);
+      if (preview_dir) args.push('--preview-dir', preview_dir);
+      const { stdout } = await execFileAsync('node', args, { timeout: 900_000 });
+      const lines = stdout.trim().split(/\r?\n/);
+      const lastLine = lines[lines.length - 1] || '{}';
+      return { content: [{ type: 'text', text: lastLine }] };
+    },
+  );
+
+  server.tool(
+    'capture_webpage',
+    'Navigate and capture a real live website (full-page or viewport) using Playwright-Core for 3D browser-tour scenes.',
+    {
+      url: z.string().url(),
+      full_page: z.boolean().optional(),
+      color_scheme: z.enum(['light', 'dark']).optional(),
+      width: z.number().int().min(360).max(2560).optional(),
+      height: z.number().int().min(360).max(2560).optional(),
+    },
+    async ({ url, full_page, color_scheme, width, height }) => {
+      const args = [
+        'D:/CODAGE/motion_dising/scripts/capture-web.mjs',
+        '--url',
+        url,
+        '--width',
+        String(width ?? 1440),
+        '--height',
+        String(height ?? 900),
+        '--color-scheme',
+        color_scheme ?? 'light',
+      ];
+      if (full_page ?? true) args.push('--full-page');
+      const { stdout } = await execFileAsync('node', args, { timeout: 60_000 });
+      return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
+    },
+  );
+
+  server.tool(
+    'search_stock_media',
+    'Search and locally cache high-resolution stock images from Wikimedia Commons (zero API key required).',
+    {
+      query: z.string().min(2),
+      limit: z.number().int().min(1).max(8).optional(),
+    },
+    async ({ query, limit }) => {
+      const args = [
+        'D:/CODAGE/motion_dising/scripts/search-stock-media.mjs',
+        '--query',
+        query,
+        '--limit',
+        String(limit ?? 3),
+      ];
+      const { stdout } = await execFileAsync('node', args, { timeout: 45_000 });
+      return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
     },
   );
 

@@ -30,4 +30,5 @@ skills/
 | 10 | `token-efficiency` | Gestion du contexte, chargement sélectif, réponses compactes, réutilisation |
 | 11 | `motion-studio-workflow` | Cycle de vie complet des productions via MCP, versions immuables, erreurs |
 | 12 | `documentation-maintenance` | Maintien README/Changelog/Docs, détection de dérive code ↔ doc |
-| 13 | `artistique-sdk` | Compositions déclaratives `@motion-studio/artistique` (Tailwind CSS v4, Lucide SVG, GSAP auto, Edge Neural TTS, rendu chunked 1h+) |
+| 13 | `artistique-sdk` | Compositions déclaratives `@motion-studio/artistique` V4 (`.mde.json`, DI, Tailwind CSS v4 3D, Lucide SVG, GSAP, Edge Neural TTS, `xfade`) |
+| 14 | `documentary-director` | Réalisation documentaire & haute rétention (structure en 6 actes, règle anti-monotonie, captures Playwright, moods d'époque) |

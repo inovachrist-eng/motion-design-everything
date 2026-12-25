@@ -1,0 +1,476 @@
+{
+  "$schema": "mde/v4",
+  "id": "tailwind-css-documentary-12min",
+  "title": "Tailwind CSS — L'Histoire d'une Hérésie Devenue Standard",
+  "imports": {
+    "web": {
+      "tailwindHome": {
+        "url": "https://tailwindcss.com/",
+        "width": 1440,
+        "height": 900,
+        "fullPage": true,
+        "colorScheme": "light"
+      },
+      "mapperLive": {
+        "url": "https://mapper.isinova.site/",
+        "width": 1440,
+        "height": 900,
+        "fullPage": true,
+        "colorScheme": "light"
+      }
+    },
+    "data": {
+      "adoption": "./data/adoption-chart.json",
+      "oxideBench": "./data/oxide-bench.json"
+    }
+  },
+  "direction": {
+    "format": "16:9",
+    "theme": "light-editorial",
+    "fps": 30,
+    "filmGrain": 0.035,
+    "voice": { "id": "fr-FR-HenriNeural", "rate": "+2%" },
+    "defaultTransition": { "type": "dissolve", "duration": 0.45 }
+  },
+  "scenes": [
+    {
+      "id": "a1-s01-hook",
+      "act": "ACTE I • NOSTALGIE",
+      "layout": "cinema-title",
+      "mood": "nostalgia-warm",
+      "badge": { "icon": "sparkles", "text": "DOCUMENTAIRE • L'HISTOIRE DU DESIGN WEB" },
+      "title": "Et si tout ce qu'on nous avait appris sur le CSS était faux ?",
+      "highlight": "était faux",
+      "subtitle": "Pendant vingt ans, une règle sacrée a gouverné le web. Puis, un soir d'Halloween 2017, un développeur a osé la briser.",
+      "voiceover": "Fermez les yeux un instant et souvenez-vous de vos premiers sites web. Ces fichiers CSS de cinq mille lignes que personne n'osait jamais supprimer, de peur de casser le bouton de paiement sur une page oubliée. Pendant vingt ans, une règle sacrée a gouverné l'industrie du web : séparer strictement le HTML et le CSS. Puis, un soir d'Halloween deux mille dix-sept, un développeur a publié une expérience que tout le monde a qualifiée d'hérésie. Voici l'histoire complète de Tailwind CSS.",
+      "minDuration": 24,
+      "transition": { "type": "fadeblack", "duration": 0.6 }
+    },
+    {
+      "id": "a1-s02-eras",
+      "act": "ACTE I • NOSTALGIE",
+      "layout": "collage-nostalgia",
+      "mood": "nostalgia-warm",
+      "badge": { "icon": "clock", "text": "1996 — 2016 • VINGT ANS D'ERRANCE" },
+      "title": "Trois époques qui ont façonné notre mémoire de développeurs",
+      "highlight": "mémoire",
+      "subtitle": "Avant les utilitaires, chaque génération a tenté de dompter la cascade CSS avec ses propres armes.",
+      "collage": [
+        { "year": "2002", "title": "Tableaux & Spacer GIF", "subtitle": "Des mises en page imbriquées dans des balises table impossibles à maintenir." },
+        { "year": "2011", "title": "L'ère Bootstrap", "subtitle": "Productivité immédiate, mais soudain, tous les sites d'internet se ressemblaient." },
+        { "year": "2014", "title": "BEM & Sass", "subtitle": "Des noms de classes à rallonge pour survivre à la cascade globale." }
+      ],
+      "voiceover": "Pour comprendre pourquoi Tailwind a provoqué un tel séisme, il faut revenir en arrière. Au début des années deux mille, on construisait des interfaces avec des tableaux HTML et des images transparentes. En deux mille onze, Bootstrap a libéré les développeurs avec ses grilles et ses boutons prêts à l'emploi, mais avec un effet secondaire devenu célèbre : tous les sites du web se ressemblaient. Alors on s'est tourné vers Sass et la méthodologie BEM, avec des noms de classes interminables censés protéger nos styles globaux.",
+      "minDuration": 26,
+      "transition": { "type": "smoothleft", "duration": 0.5 }
+    },
+    {
+      "id": "a1-s03-cascade-pain",
+      "act": "ACTE I • NOSTALGIE",
+      "layout": "features",
+      "mood": "nostalgia-warm",
+      "badge": { "icon": "layers", "text": "LE PIÈGE DE LA CASCADE" },
+      "title": "Pourquoi les feuilles CSS grossissaient à l'infini",
+      "highlight": "à l'infini",
+      "subtitle": "En CSS traditionnel, ajouter une règle est facile. En supprimer une devient un acte de courage.",
+      "features": [
+        { "icon": "database", "label": "Styles append-only", "detail": "On ajoutait toujours en bas du fichier sans jamais oser effacer l'ancien code." },
+        { "icon": "code", "label": "Guerre de spécificité", "detail": "Les !important s'empilaient pour forcer un bouton à changer de couleur." },
+        { "icon": "clock", "label": "Nommage épuisant", "detail": "Inventer card-wrapper-inner-header-v2 pour chaque bloc de l'interface." },
+        { "icon": "shield", "label": "Effets de bord invisibles", "detail": "Modifier une marge sur la page d'accueil cassait le tableau de bord." }
+      ],
+      "voiceover": "Le véritable problème n'était pas le langage CSS lui-même, mais son architecture globale. Dans les grands projets, les feuilles de style devenaient des fichiers en ajout seul. Personne ne savait quelles classes étaient encore utilisées. On empilait les points d'exclamation important, on passait des heures à inventer des noms de classes sémantiques, et la moindre retouche pouvait casser une page à l'autre bout de l'application.",
+      "minDuration": 24,
+      "transition": { "type": "dissolve", "duration": 0.45 }
+    },
+    {
+      "id": "a1-s04-bem-code",
+      "act": "ACTE I • NOSTALGIE",
+      "layout": "code-evolution",
+      "mood": "nostalgia-warm",
+      "badge": { "icon": "code", "text": "ARCHIVES DU CODE • 2015" },
+      "title": "L'illusion de la séparation des préoccupations",
+      "highlight": "L'illusion",
+      "subtitle": "On croyait séparer le fond de la forme, mais le CSS dépendait déjà totalement de la structure HTML.",
+      "codeDiff": {
+        "beforeLabel": "card.scss (Approche BEM)",
+        "beforeLines": [
+          ".author-bio-card__header-wrapper {",
+          "  display: flex;",
+          "  align-items: center;",
+          "  padding: 24px;",
+          "  border-radius: 12px;",
+          "}"
+        ],
+        "afterLabel": "Réalité cachée",
+        "afterLines": [
+          "/* Si le HTML change, ce CSS casse. */",
+          "/* Le HTML et le CSS sont déjà couplés ! */",
+          "/* On ne fait que déplacer le problème */",
+          "/* dans deux fichiers séparés. */"
+        ]
+      },
+      "voiceover": "Voici le moment où la fissure est apparue. Regardez cette classe BEM classique. On nous répétait que le CSS devait rester sémantique et indépendant du HTML. Pourtant, si vous changiez la structure de votre composant HTML, le CSS cassait immédiatement. En réalité, le HTML et le CSS n'étaient pas séparés : ils étaient simplement écartelés entre deux fichiers différents.",
+      "minDuration": 24,
+      "transition": { "type": "wipeleft", "duration": 0.5 }
+    },
+    {
+      "id": "a2-s05-halloween",
+      "act": "ACTE II • L'HÉRÉSIE",
+      "layout": "cinema-title",
+      "mood": "dark-studio",
+      "badge": { "icon": "sparkles", "text": "31 OCTOBRE 2017 • LA NUIT D'HALLOWEEN" },
+      "title": "Adam Wathan publie Tailwind CSS v0.1",
+      "highlight": "Tailwind CSS v0.1",
+      "subtitle": "Né d'un projet personnel appelé KiteTail, un fichier de classes utilitaires va déclencher la plus grande controverse du frontend.",
+      "voiceover": "Trente-et-un octobre deux mille dix-sept. Alors que le monde célèbre Halloween, le développeur canadien Adam Wathan publie la version zéro point un de Tailwind CSS. À l'origine, il ne voulait même pas créer un framework : il extrayait simplement les classes utilitaires qu'il réutilisait dans son projet KiteTail, inspiré par Tachyons et son essai devenu culte sur la séparation des préoccupations.",
+      "minDuration": 24,
+      "transition": { "type": "fadeblack", "duration": 0.6 }
+    },
+    {
+      "id": "a2-s06-quote",
+      "act": "ACTE II • L'HÉRÉSIE",
+      "layout": "quote-cinema",
+      "mood": "dark-studio",
+      "badge": { "icon": "sparkles", "text": "L'ESSAI FONDATEUR • AOÛT 2017" },
+      "title": "Citation fondatrice",
+      "quote": {
+        "text": "Plus un composant est réutilisable, plus vos styles utilitaires deviennent votre véritable langage de design.",
+        "author": "Adam Wathan",
+        "role": "Créateur de Tailwind CSS — CSS Utility Classes & Separation of Concerns",
+        "year": "2017"
+      },
+      "voiceover": "Dans son essai fondateur d'août deux mille dix-sept, Adam Wathan renverse le dogme. Au lieu d'écrire du CSS qui dépend du HTML, il propose d'écrire des composants HTML ou React qui consomment des primitives CSS immuables. Au début, la réaction d'internet est explosive. Sur Twitter et Hacker News, les critiques pleuvent : on accuse Tailwind de ramener les styles inline des années quatre-vingt-dix.",
+      "minDuration": 25,
+      "transition": { "type": "dissolve", "duration": 0.45 }
+    },
+    {
+      "id": "a2-s07-inline-myth",
+      "act": "ACTE II • L'HÉRÉSIE",
+      "layout": "code-evolution",
+      "mood": "light-editorial",
+      "badge": { "icon": "shield", "text": "LE GRAND MALENTENDU" },
+      "title": "Non, Tailwind n'est pas du style inline",
+      "highlight": "pas du style inline",
+      "subtitle": "Les styles inline n'ont ni système de contraintes, ni états hover, ni responsive design.",
+      "codeDiff": {
+        "beforeLabel": "Style inline (Anarchie totale)",
+        "beforeLines": [
+          "<button style=\"",
+          "  padding: 11px 19px;",
+          "  background: #2461e8;",
+          "  /* Pas de :hover ! */",
+          "  /* Pas de @media ! */",
+          "\">Valider</button>"
+        ],
+        "afterLabel": "Tailwind CSS (Design System)",
+        "afterLines": [
+          "<button class=\"",
+          "  px-5 py-2.5 rounded-xl",
+          "  bg-blue-600 hover:bg-blue-700",
+          "  md:px-6 transition-all",
+          "  focus:ring-2 focus:ring-blue-500",
+          "\">Valider</button>"
+        ]
+      },
+      "voiceover": "Pourtant, comparer Tailwind aux styles inline reposait sur un malentendu profond. Un attribut style en HTML autorise n'importe quelle valeur magique au pixel près, ne gère ni le survol, ni le focus, ni les media queries. Tailwind, lui, impose une échelle harmonieuse de couleurs, d'espacements et de typographies, tout en donnant accès au responsive et aux pseudo-classes directement dans le balisage.",
+      "minDuration": 25,
+      "transition": { "type": "smoothleft", "duration": 0.5 }
+    },
+    {
+      "id": "a2-s08-team",
+      "act": "ACTE II • L'HÉRÉSIE",
+      "layout": "stats",
+      "mood": "light-editorial",
+      "badge": { "icon": "award", "text": "2018 — 2019 • L'ÉQUIPE FONDATRICE" },
+      "title": "De l'expérience solo à un produit pensé comme une œuvre",
+      "highlight": "une œuvre",
+      "subtitle": "En s'associant à Steve Schoger, Jonathan Reinink et David Hemphill, Tailwind adopte une exigence esthétique rare.",
+      "stats": [
+        { "icon": "sparkles", "value": "2017", "label": "Première release v0.1", "accent": "blue" },
+        { "icon": "award", "value": "2019", "label": "Sortie stable v1.0", "accent": "emerald" },
+        { "icon": "layers", "value": "Refactoring UI", "label": "Le livre culte associé", "accent": "blue" },
+        { "icon": "rocket", "value": "100%", "label": "Open-source MIT", "accent": "emerald" }
+      ],
+      "voiceover": "En deux mille dix-huit, un élément décisif change le destin du projet : Adam Wathan s'associe au designer Steve Schoger, co-auteur du livre culte Refactoring UI, ainsi qu'à Jonathan Reinink et David Hemphill. Ensemble, ils ne livrent pas seulement des classes CSS : ils encodent des années de savoir-faire en design graphique directement dans les valeurs par défaut du framework.",
+      "minDuration": 24,
+      "transition": { "type": "dissolve", "duration": 0.45 }
+    },
+    {
+      "id": "a3-s09-v1-v2",
+      "act": "ACTE III • RÉVOLUTION",
+      "layout": "cinema-title",
+      "mood": "midnight-blue",
+      "badge": { "icon": "rocket", "text": "2019 — 2020 • TAILWIND V1 & V2" },
+      "title": "L'effet déclic : essayer cinq minutes, ne plus jamais revenir",
+      "highlight": "ne plus jamais revenir",
+      "subtitle": "Le 13 mai 2019 sort Tailwind v1.0, suivi le 18 novembre 2020 par v2.0 et le mode sombre natif.",
+      "voiceover": "Le treize mai deux mille dix-neuf, Tailwind version un point zéro marque le passage à la maturité. Puis, le dix-huit novembre deux mille vingt, la version deux introduit le mode sombre natif avec le préfixe dark, une nouvelle palette étendue et des anneaux de focus élégants. Un phénomène psychologique étonnant se produit : ceux qui critiquaient Tailwind finissaient par le tester un week-end, et ne revenaient jamais en arrière.",
+      "minDuration": 25,
+      "transition": { "type": "fadeblack", "duration": 0.55 }
+    },
+    {
+      "id": "a3-s10-brain",
+      "act": "ACTE III • RÉVOLUTION",
+      "layout": "features",
+      "mood": "light-editorial",
+      "badge": { "icon": "cpu", "text": "PSYCHOLOGIE COGNITIVE DU DÉVELOPPEUR" },
+      "title": "Pourquoi le cerveau humain adore l'approche Utility-First",
+      "highlight": "cerveau humain",
+      "subtitle": "Réduire la charge mentale entre l'intention visuelle et le code produit un état de flow immédiat.",
+      "features": [
+        { "icon": "zap", "label": "Zéro changement de contexte", "detail": "Le style vit exactement là où le composant est lu et modifié." },
+        { "icon": "shield", "label": "Confiance locale totale", "detail": "Supprimer un composant supprime automatiquement tout son CSS." },
+        { "icon": "layers", "label": "Contraintes créatives", "detail": "Choisir entre p-4 et p-6 libère de la paralysie des pixels arbitraires." },
+        { "icon": "check", "label": "PurgeCSS en production", "detail": "Des bundles CSS finaux souvent inférieurs à dix kilo-octets compressés." }
+      ],
+      "voiceover": "Pourquoi cet engouement ? La réponse tient à la charge cognitive. Avec Tailwind, votre cerveau n'a plus besoin de jongler entre deux onglets, d'inventer des noms abstraits ou de deviner quelle règle globale l'emporte. Vous éditez un composant, vous voyez immédiatement son apparence, et si vous le supprimez, son style disparaît avec lui. Avec PurgeCSS, le fichier final en production pèse souvent moins de dix kilo-octets.",
+      "minDuration": 25,
+      "transition": { "type": "smoothleft", "duration": 0.5 }
+    },
+    {
+      "id": "a3-s11-adoption-chart",
+      "act": "ACTE III • RÉVOLUTION",
+      "layout": "data-chart",
+      "mood": "light-editorial",
+      "badge": { "icon": "activity", "text": "TRAJECTOIRE HISTORIQUE" },
+      "title": "Une courbe d'adoption sans précédent dans l'histoire du CSS",
+      "highlight": "sans précédent",
+      "subtitle": "De quelques milliers d'enthousiastes en 2018 à des dizaines de millions de téléchargements chaque mois.",
+      "chartRef": "data.adoption",
+      "voiceover": "Les chiffres racontent le basculement mieux que n'importe quel discours. Regardez cette courbe d'adoption sur npm. Entre deux mille dix-neuf et deux mille vingt-cinq, Tailwind passe d'un outil de niche à la fondation par défaut de millions d'applications React, Next.js, Vue, Svelte et Laravel à travers le monde.",
+      "minDuration": 22,
+      "transition": { "type": "dissolve", "duration": 0.45 }
+    },
+    {
+      "id": "a4-s12-jit-breakthrough",
+      "act": "ACTE IV • L'ÈRE JIT & V3",
+      "layout": "cinema-title",
+      "mood": "midnight-blue",
+      "badge": { "icon": "zap", "text": "AVRIL & DÉCEMBRE 2021 • LA RÉVOLUTION JIT" },
+      "title": "Just-In-Time : compiler uniquement ce que vous écrivez",
+      "highlight": "Just-In-Time",
+      "subtitle": "Le 5 avril 2021, Tailwind v2.1 dévoile le moteur JIT. Le 9 décembre 2021, Tailwind v3.0 en fait le cœur du système.",
+      "voiceover": "Mais en deux mille vingt, Tailwind souffrait encore d'une faiblesse : en développement, il générait des méga-octets de classes à l'avance, ce qui ralentissait les navigateurs. Le cinq avril deux mille vingt-et-un, Tailwind Labs renverse la table avec le compilateur Just-In-Time, devenu le moteur par défaut de Tailwind version trois le neuf décembre deux mille vingt-et-un. Désormais, chaque classe est générée à la volée, en quelques millisecondes.",
+      "minDuration": 25,
+      "transition": { "type": "fadeblack", "duration": 0.55 }
+    },
+    {
+      "id": "a4-s13-arbitrary-code",
+      "act": "ACTE IV • L'ÈRE JIT & V3",
+      "layout": "code",
+      "mood": "dark-studio",
+      "badge": { "icon": "terminal", "text": "VALEURS ARBITRAIRES & VARIANTES" },
+      "title": "La liberté totale sans jamais quitter son fichier",
+      "highlight": "liberté totale",
+      "subtitle": "Crochets arbitraires, grilles complexes, animations et variantes empilables : le JIT débloque l'impossible.",
+      "code": {
+        "filename": "HeroCard.tsx",
+        "badge": "TAILWIND V3 JIT",
+        "lines": [
+          "<article className=\"",
+          "  group relative rounded-[28px] bg-[#0B0E14]/90",
+          "  grid grid-cols-[1fr_minmax(280px,36%)] gap-8",
+          "  hover:-translate-y-1 hover:shadow-[0_24px_80px_rgba(37,99,235,0.28)]",
+          "  transition-all duration-300",
+          "\">"
+        ]
+      },
+      "voiceover": "Grâce au moteur Just-In-Time, les développeurs obtiennent une liberté inédite : les valeurs arbitraires entre crochets. Besoin d'une grille CSS sur mesure, d'une ombre précise ou d'une couleur exacte ? Plus besoin d'ouvrir un fichier de configuration. Le compilateur analyse votre balisage instantanément et fabrique la règle exacte.",
+      "minDuration": 23,
+      "transition": { "type": "wipeleft", "duration": 0.5 }
+    },
+    {
+      "id": "a4-s14-ecosystem",
+      "act": "ACTE IV • L'ÈRE JIT & V3",
+      "layout": "features",
+      "mood": "light-editorial",
+      "badge": { "icon": "globe", "text": "L'ÉCOSYSTÈME QUI A TOUT ACCÉLÉRÉ" },
+      "title": "Quand Tailwind devient la lingua franca des composants",
+      "highlight": "lingua franca",
+      "subtitle": "Une nouvelle génération de bibliothèques headless et copier-coller explose grâce à Tailwind.",
+      "features": [
+        { "icon": "layers", "label": "shadcn/ui & Radix", "detail": "Des composants accessibles que vous possédez directement dans votre code." },
+        { "icon": "sparkles", "label": "Headless UI & Tailwind UI", "detail": "Des primitives sans style imposé, prêtes pour votre identité visuelle." },
+        { "icon": "code", "label": "Fini les surcharges CSS", "detail": "Plus besoin de lutter contre les thèmes figés de bibliothèques tierces." },
+        { "icon": "rocket", "label": "Portabilité totale", "detail": "Un bloc Tailwind copié fonctionne à l'identique dans React, Vue ou Astro." }
+      ],
+      "voiceover": "Avec la version trois, un écosystème entier éclot autour de Tailwind. Headless UI, Radix et surtout shadcn/ui bouleversent la façon dont on partage des interfaces. Au lieu d'installer des bibliothèques opaques impossibles à personnaliser, on partage du code propre, accessible et entièrement stylé avec Tailwind. Un composant devient enfin portable d'un projet à l'autre.",
+      "minDuration": 24,
+      "transition": { "type": "smoothleft", "duration": 0.5 }
+    },
+    {
+      "id": "a4-s15-browser-tailwind",
+      "act": "ACTE IV • L'ÈRE JIT & V3",
+      "layout": "browser-tour",
+      "mood": "light-editorial",
+      "badge": { "icon": "globe", "text": "EXPLORATION EN DIRECT • TAILWINDCSS.COM" },
+      "title": "Une vitrine vivante de ce que le design moderne permet",
+      "highlight": "design moderne",
+      "subtitle": "Capturé en temps réel par Playwright : typographie millimétrée, micro-détails et architecture visuelle chirurgicale.",
+      "mediaRef": "web.tailwindHome",
+      "voiceover": "Regardez le site officiel de Tailwind CSS, capturé en direct dans notre moteur. Chaque espace, chaque bordure subtile, chaque contraste démontre que l'approche utilitaire ne limite pas la créativité : elle permet au contraire d'atteindre un niveau de finition éditoriale qui demandait autrefois des équipes entières.",
+      "minDuration": 23,
+      "transition": { "type": "dissolve", "duration": 0.45 }
+    },
+    {
+      "id": "a4-s16-browser-mapper",
+      "act": "ACTE IV • L'ÈRE JIT & V3",
+      "layout": "browser-tour",
+      "mood": "light-editorial",
+      "badge": { "icon": "server", "text": "PREUVE CONCRÈTE • MAPPER.ISINOVA.SITE" },
+      "title": "Des produits réels propulsés par la même grammaire",
+      "highlight": "produits réels",
+      "subtitle": "Exemple réel capturé en direct : Mapper utilise Tailwind pour marier clarté technique et identité propre.",
+      "mediaRef": "web.mapperLive",
+      "voiceover": "Et cette grammaire ne sert pas qu'aux sites vitrines. Voici Mapper, une plateforme backend dynamique réelle, capturée en direct. L'interface reste sobre, technique, lisible et immédiatement reconnaissable, sans jamais ressembler à un modèle générique. C'est la promesse tenue de Tailwind : la vitesse d'un framework, avec la liberté d'un design sur mesure.",
+      "minDuration": 24,
+      "transition": { "type": "fadeblack", "duration": 0.55 }
+    },
+    {
+      "id": "a5-s17-oxide-intro",
+      "act": "ACTE V • L'ÈRE RUST / OXIDE",
+      "layout": "cinema-title",
+      "mood": "oxide-rust",
+      "badge": { "icon": "cpu", "text": "22 JANVIER 2025 • TAILWIND CSS V4.0" },
+      "title": "Oxide : la réécriture complète en Rust",
+      "highlight": "en Rust",
+      "subtitle": "Plus rapide, plus simple, CSS-first : Tailwind v4 jette les anciennes lourdeurs pour embrasser la plateforme web moderne.",
+      "voiceover": "Vingt-deux janvier deux mille vingt-cinq. Tailwind CSS franchit le plus grand cap technique de son histoire avec la version quatre point zéro. Sous le capot, le cœur du moteur a été entièrement réécrit en Rust autour du projet Oxide et de Lightning CSS. Ce n'est pas une simple mise à jour : c'est une renaissance architecturale.",
+      "minDuration": 24,
+      "transition": { "type": "circleopen", "duration": 0.55 }
+    },
+    {
+      "id": "a5-s18-oxide-bench",
+      "act": "ACTE V • L'ÈRE RUST / OXIDE",
+      "layout": "data-chart",
+      "mood": "oxide-rust",
+      "badge": { "icon": "zap", "text": "BENCHMARKS OXIDE (RUST)" },
+      "title": "Des builds complets jusqu'à 5x plus rapides, des rebuilds en microsecondes",
+      "highlight": "en microsecondes",
+      "subtitle": "Le parallélisme natif de Rust supprime toute latence perceptible lors de la sauvegarde.",
+      "chartRef": "data.oxideBench",
+      "voiceover": "Les benchmarks parlent d'eux-mêmes. Un build complet qui prenait près de quatre cents millisecondes en version trois tombe autour de cent millisecondes avec Oxide. Et sur les reconstructions incrémentales pendant que vous codez, le gain dépasse un facteur cent : vos styles se mettent à jour en quelques microsecondes, plus vite qu'un battement de paupière.",
+      "minDuration": 24,
+      "transition": { "type": "smoothleft", "duration": 0.5 }
+    },
+    {
+      "id": "a5-s19-css-first",
+      "act": "ACTE V • L'ÈRE RUST / OXIDE",
+      "layout": "code-evolution",
+      "mood": "oxide-rust",
+      "badge": { "icon": "code", "text": "ADIEU TAILWIND.CONFIG.JS" },
+      "title": "Configuration CSS-First avec @theme et détection automatique",
+      "highlight": "@theme",
+      "subtitle": "Une seule ligne @import \"tailwindcss\" suffit. Vos tokens deviennent nativement des variables CSS.",
+      "codeDiff": {
+        "beforeLabel": "tailwind.config.js (v3)",
+        "beforeLines": [
+          "module.exports = {",
+          "  content: ['./src/**/*.{ts,tsx}'],",
+          "  theme: {",
+          "    extend: { colors: { brand: '#2563EB' } }",
+          "  }",
+          "};"
+        ],
+        "afterLabel": "app.css (Tailwind v4 CSS-First)",
+        "afterLines": [
+          "@import \"tailwindcss\";",
+          "",
+          "@theme {",
+          "  --color-brand: #2563EB;",
+          "  --font-display: 'Inter', sans-serif;",
+          "}"
+        ]
+      },
+      "voiceover": "Mais la vraie magie de la version quatre n'est pas seulement la vitesse : c'est la simplicité retrouvée. Fini le fichier tailwind point config point js et les chemins glob à maintenir manuellement. Une seule directive import tailwindcss suffit. Vos tokens de design se déclarent directement en CSS avec at-theme, et sont exposés automatiquement comme variables CSS natives partout dans votre application.",
+      "minDuration": 25,
+      "transition": { "type": "dissolve", "duration": 0.45 }
+    },
+    {
+      "id": "a5-s20-modern-css",
+      "act": "ACTE V • L'ÈRE RUST / OXIDE",
+      "layout": "features",
+      "mood": "oxide-rust",
+      "badge": { "icon": "sparkles", "text": "LA PLATEFORME WEB DE 2025+" },
+      "title": "OKLCH, Container Queries et 3D Transforms natifs",
+      "highlight": "3D Transforms",
+      "subtitle": "Tailwind v4 embrasse les standards modernes du navigateur : couleurs P3, @container, @starting-style et espace 3D.",
+      "features": [
+        { "icon": "sparkles", "label": "Palette OKLCH & P3", "detail": "Des couleurs plus vives et perceptuellement uniformes sur écrans modernes." },
+        { "icon": "layers", "label": "Container Queries natives", "detail": "Des composants qui s'adaptent à leur conteneur, sans plugin externe." },
+        { "icon": "cpu", "label": "Transformations 3D natives", "detail": "perspective, transform-3d, rotate-x et translate-z prêts pour le motion design." },
+        { "icon": "zap", "label": "Plugin Vite officiel", "detail": "@tailwindcss/vite s'intègre directement au bundler sans friction." }
+      ],
+      "voiceover": "Tailwind quatre embrasse pleinement le CSS moderne. Les couleurs passent en espace OKLCH pour un rendu plus riche sur les écrans P3. Les Container Queries sont intégrées nativement sans aucun plugin. Et les transformations 3D natives — perspective, rotate-x, rotate-y, transform-3d — ouvrent la porte à des interfaces et des animations dignes d'un studio de motion design, comme celles que vous regardez en ce moment même.",
+      "minDuration": 26,
+      "transition": { "type": "fadeblack", "duration": 0.55 }
+    },
+    {
+      "id": "a6-s21-ai-language",
+      "act": "ACTE VI • L'AVENIR & L'IA",
+      "layout": "cinema-title",
+      "mood": "midnight-blue",
+      "badge": { "icon": "bot", "text": "L'ÈRE DES AGENTS IA" },
+      "title": "Pourquoi Tailwind est devenu le langage natif de l'IA",
+      "highlight": "langage natif de l'IA",
+      "subtitle": "Colocalisation, vocabulaire fini, zéro effet de bord : exactement ce dont un modèle de langage a besoin pour concevoir juste.",
+      "voiceover": "Arrivons à notre époque. Si l'on observe l'essor fulgurant des agents IA capables de générer des interfaces et même des vidéos, un constat s'impose : Tailwind CSS est devenu leur langue maternelle. Pourquoi ? Parce qu'un modèle d'intelligence artificielle raisonne bien mieux quand le style et la structure vivent au même endroit, dans un vocabulaire fini, prévisible et sans effets de bord cachés.",
+      "minDuration": 25,
+      "transition": { "type": "dissolve", "duration": 0.45 }
+    },
+    {
+      "id": "a6-s22-motion-studio",
+      "act": "ACTE VI • L'AVENIR & L'IA",
+      "layout": "stats",
+      "mood": "light-editorial",
+      "badge": { "icon": "rocket", "text": "DE LA PAGE WEB AU CINÉMA" },
+      "title": "Ce documentaire lui-même est compilé avec Tailwind CSS v4",
+      "highlight": "Tailwind CSS v4",
+      "subtitle": "Motion Studio et le SDK @motion-studio/artistique compilent des specs .mde.json en scènes 3D, graphiques et vidéos HD.",
+      "stats": [
+        { "icon": "cpu", "value": "v4.3", "label": "Compilé offline par Rust/Oxide", "accent": "blue" },
+        { "icon": "layers", "value": "3D", "label": "Transforms & GSAP Camera", "accent": "emerald" },
+        { "icon": "globe", "value": "Live", "label": "Captures Playwright réelles", "accent": "blue" },
+        { "icon": "award", "value": "100%", "label": "Déclaratif .mde.json", "accent": "emerald" }
+      ],
+      "voiceover": "La preuve la plus concrète se trouve devant vos yeux. Chaque titre, chaque carte, chaque graphique animé et chaque fenêtre navigateur 3D de ce documentaire a été compilé hors-ligne grâce à Tailwind CSS version quatre, piloté par le SDK Artistique de Motion Studio. Une technologie née pour styler des boutons web sert aujourd'hui à réaliser des documentaires entiers.",
+      "minDuration": 24,
+      "transition": { "type": "smoothleft", "duration": 0.5 }
+    },
+    {
+      "id": "a6-s23-lessons",
+      "act": "ACTE VI • L'AVENIR & L'IA",
+      "layout": "quote-cinema",
+      "mood": "nostalgia-warm",
+      "badge": { "icon": "award", "text": "LA LEÇON D'UNE DÉCENNIE" },
+      "title": "Ce que l'histoire de Tailwind nous apprend",
+      "quote": {
+        "text": "Les meilleures révolutions techniques commencent presque toujours par une idée qui paraît hérétique au premier regard.",
+        "author": "Histoire du Web Moderne",
+        "role": "De la cascade globale à l'architecture atomique",
+        "year": "2017 — 2026"
+      },
+      "voiceover": "Ce que l'histoire de Tailwind CSS nous enseigne dépasse largement le cadre du CSS. Elle nous rappelle que les conventions les plus établies méritent d'être questionnées lorsque la réalité du terrain change. En osant remettre en cause vingt ans d'habitudes, une petite équipe a redonné aux développeurs le plaisir de construire des interfaces rapides, cohérentes et durables.",
+      "minDuration": 24,
+      "transition": { "type": "fadeblack", "duration": 0.6 }
+    },
+    {
+      "id": "a6-s24-outro",
+      "act": "ACTE VI • L'AVENIR & L'IA",
+      "layout": "cta",
+      "mood": "light-editorial",
+      "badge": { "icon": "sparkles", "text": "FIN DU DOCUMENTAIRE • MOTION STUDIO V4" },
+      "title": "Construisez le web de demain avec Tailwind CSS v4",
+      "highlight": "Tailwind CSS v4",
+      "subtitle": "Un moteur Rust, une grammaire universelle, et désormais un outil créatif pour le web comme pour le motion design.",
+      "cta": {
+        "command": "npm install tailwindcss @tailwindcss/vite",
+        "note": "Produit avec Motion Studio V4 (.mde.json) • github.com/inovachrist-eng/motion-design-everything"
+      },
+      "voiceover": "Des tableaux HTML des années deux mille jusqu'au moteur Rust Oxide d'aujourd'hui, le chemin parcouru est immense. Que vous construisiez votre prochaine application web ou que vous réalisiez un documentaire avec Motion Studio, une chose est sûre : l'histoire de Tailwind CSS ne fait que commencer. Merci d'avoir regardé.",
+      "minDuration": 22,
+      "transition": { "type": "fadeblack", "duration": 0.6 }
+    }
+  ]
+}

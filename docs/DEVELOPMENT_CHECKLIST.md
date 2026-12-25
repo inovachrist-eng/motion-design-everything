@@ -74,3 +74,9 @@
 - [x] **V3-01** Synthèse vocale neurale humaine (`msedge-tts`, 40+ langues gratuites) + fallback offline + API externe OpenAI/ElevenLabs + refonte UI `/voice`.
 - [x] **V3-02** SDK `@motion-studio/artistique` (`packages/artistique/`) : Tailwind CSS v4 offline, icônes Lucide SVG, GSAP auto, thèmes `light-editorial` (`#FFFFFF`) et `dark-studio`.
 - [x] **V3-03** Moteur de rendu chunked SHA-256 (`scripts/render-artistique.mjs`) pour vidéos longues (2 min → 1h+) + outil MCP `render_artistique_video` + skill `artistique-sdk`.
+
+## Phase 11 — V4 Cinematic Documentary Engine (`.mde.json` + Playwright + 3D Tailwind v4)
+- [x] **V4-01** Format `.mde.json` avec Injection de Dépendances sécurisée (`packages/artistique/src/resolver.ts`), 8 layouts documentaires 3D Tailwind v4 (`browser-tour`, `code-evolution`, `data-chart`, `cinema-title`, `collage-nostalgia`, `quote-cinema`).
+- [x] **V4-02** Moteur média léger (`packages/media-engine`, `scripts/capture-web.mjs` via `playwright-core`, `scripts/search-stock-media.mjs`) + outils MCP `capture_webpage`, `search_stock_media`, `render_mde_project`.
+- [x] **V4-03** Moteur de rendu parallèle (`--concurrency 3`, pipe JPEG q=92, audio EBU R128 `-16 LUFS`, transitions FFmpeg `xfade` + `acrossfade`) + skill `documentary-director`.
+- [x] **V4-04** Pilote documentaire Tailwind CSS (`productions/tailwind-documentary/tailwind-doc.mde.json`) produit via MCP avec captures Playwright réelles (`tailwindcss.com`, `mapper.isinova.site`).

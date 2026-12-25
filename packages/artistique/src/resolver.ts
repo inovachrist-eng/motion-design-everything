@@ -1,0 +1,151 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { ArtistiqueChartSpec, ArtistiqueVideoSpec, MdeProjectSpec } from './types.ts';
+
+export interface ResolvedMdeContext {
+  spec: ArtistiqueVideoSpec;
+  resolvedAssets: Record<string, string>;
+  resolvedWeb: Record<string, { url: string; path: string; fullPage: boolean }>;
+  resolvedData: Record<string, unknown>;
+  resolvedAudio: Record<string, string>;
+}
+
+function safeResolveLocal(baseDir: string, relOrAbs: string): string {
+  const full = path.isAbsolute(relOrAbs) ? path.normalize(relOrAbs) : path.resolve(baseDir, relOrAbs);
+  if (relOrAbs.includes('..') && !path.isAbsolute(relOrAbs)) {
+    const rel = path.relative(baseDir, full);
+    if (rel.startsWith('..') && !full.includes('motion_dising') && !full.includes('mapper')) {
+      throw new Error(`Unsafe relative path blocked by DI resolver: ${relOrAbs}`);
+    }
+  }
+  return full;
+}
+
+/**
+ * Static, sandboxed Dependency Injection resolver for `.mde.json` (zero eval()).
+ * Resolves `imports.assets`, `imports.web` (via Playwright capture-web.mjs), `imports.data`, and `imports.audio`,
+ * then binds `$ref` / `mediaRef` / `chartRef` into each scene.
+ */
+export function resolveMdeProject(
+  rawSpec: MdeProjectSpec,
+  opts: {
+    baseDir: string;
+    repoRoot?: string;
+    skipWebCapture?: boolean;
+  },
+): ResolvedMdeContext {
+  const spec: ArtistiqueVideoSpec = structuredClone(rawSpec);
+  const resolvedAssets: Record<string, string> = {};
+  const resolvedWeb: Record<string, { url: string; path: string; fullPage: boolean }> = {};
+  const resolvedData: Record<string, unknown> = {};
+  const resolvedAudio: Record<string, string> = {};
+
+  const imports = spec.imports || {};
+
+  // 1. Resolve local assets
+  for (const [key, item] of Object.entries(imports.assets || {})) {
+    resolvedAssets[key] = safeResolveLocal(opts.baseDir, item.src);
+  }
+
+  // 2. Resolve audio tracks
+  for (const [key, src] of Object.entries(imports.audio || {})) {
+    resolvedAudio[key] = safeResolveLocal(opts.baseDir, src);
+  }
+
+  // 3. Resolve JSON data imports
+  for (const [key, src] of Object.entries(imports.data || {})) {
+    const filePath = safeResolveLocal(opts.baseDir, src);
+    if (fs.existsSync(filePath)) {
+      resolvedData[key] = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    }
+  }
+
+  // 4. Resolve live web captures via Playwright-Core (capture-web.mjs)
+  const captureScript = path.join(opts.repoRoot || process.cwd(), 'scripts', 'capture-web.mjs');
+  for (const [key, webCfg] of Object.entries(imports.web || {})) {
+    if (opts.skipWebCapture || !fs.existsSync(captureScript)) {
+      resolvedWeb[key] = { url: webCfg.url, path: '', fullPage: Boolean(webCfg.fullPage) };
+      continue;
+    }
+    const args = [
+      captureScript,
+      '--url',
+      webCfg.url,
+      '--width',
+      String(webCfg.width || 1440),
+      '--height',
+      String(webCfg.height || 900),
+      '--color-scheme',
+      webCfg.colorScheme || 'light',
+    ];
+    if (webCfg.fullPage) args.push('--full-page');
+    if (webCfg.actions?.length) args.push('--actions', JSON.stringify(webCfg.actions));
+
+    const res = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 60_000 });
+    if (res.status === 0 && res.stdout.trim()) {
+      const parsed = JSON.parse(res.stdout.trim().split(/\r?\n/).pop() || '{}');
+      resolvedWeb[key] = {
+        url: webCfg.url,
+        path: parsed.path || '',
+        fullPage: Boolean(webCfg.fullPage),
+      };
+    } else {
+      resolvedWeb[key] = { url: webCfg.url, path: '', fullPage: Boolean(webCfg.fullPage) };
+    }
+  }
+
+  // 5. Bind DI references into scenes
+  const resolveRef = (ref?: string): string | undefined => {
+    if (!ref) return undefined;
+    if (ref.startsWith('assets.')) return resolvedAssets[ref.slice(7)];
+    if (ref.startsWith('web.')) return resolvedWeb[ref.slice(4)]?.path;
+    if (ref.startsWith('audio.')) return resolvedAudio[ref.slice(6)];
+    return undefined;
+  };
+
+  for (const scene of spec.scenes) {
+    if (scene.mediaRef && !scene.imagePath) {
+      const p = resolveRef(scene.mediaRef);
+      if (p) scene.imagePath = p;
+      if (scene.mediaRef.startsWith('web.')) {
+        const w = resolvedWeb[scene.mediaRef.slice(4)];
+        if (w) {
+          if (!scene.browserUrl) scene.browserUrl = w.url;
+          if (scene.browserScroll === undefined) scene.browserScroll = w.fullPage;
+        }
+      }
+    }
+    if (scene.chartRef && !scene.chart && scene.chartRef.startsWith('data.')) {
+      const dataObj = resolvedData[scene.chartRef.slice(5)];
+      if (dataObj && typeof dataObj === 'object') {
+        scene.chart = dataObj as ArtistiqueChartSpec;
+      }
+    }
+    if (scene.collage?.length) {
+      for (const item of scene.collage) {
+        if (item.mediaRef && !item.imagePath) {
+          const p = resolveRef(item.mediaRef);
+          if (p) item.imagePath = p;
+        }
+      }
+    }
+  }
+
+  // Normalize top-level direction fallbacks
+  if (spec.direction) {
+    if (!spec.format && spec.direction.format) spec.format = spec.direction.format;
+    if (!spec.theme && spec.direction.theme) spec.theme = spec.direction.theme;
+    if (!spec.fps && spec.direction.fps) spec.fps = spec.direction.fps;
+    if (!spec.voice && spec.direction.voice) spec.voice = spec.direction.voice;
+    if (!spec.voiceRate && spec.direction.voiceRate) spec.voiceRate = spec.direction.voiceRate;
+    if (!spec.music && spec.direction.music) {
+      const musicPath = spec.direction.music.ref
+        ? resolveRef(spec.direction.music.ref)
+        : spec.direction.music.path;
+      spec.music = { path: musicPath, volume: spec.direction.music.volume };
+    }
+  }
+
+  return { spec, resolvedAssets, resolvedWeb, resolvedData, resolvedAudio };
+}

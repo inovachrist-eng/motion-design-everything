@@ -24,7 +24,8 @@
 - **Projects** : `list_projects`, `create_project`, `connect_external_project`, `inspect_project`, `get_project_context`
 - **Videos** : `create_video`, `list_videos`, `get_video_context`, `duplicate_video`
 - **Scenes** : `create_scene`, `update_scene`, `reorder_scenes`, `validate_scene`
-- **Production** : `create_storyboard`, `preview_video`, `render_video`, `render_html_video` (Chrome CDP + GSAP/Canvas + Voix-off + SFX), `render_artistique_video` (SDK `@motion-studio/artistique` : Tailwind CSS v4 + Lucide SVG + Edge Neural TTS + cache SHA-256 par scène pour vidéos longues 2 min → 1h+), `cancel_render`, `get_render_status`
+- **Production** : `create_storyboard`, `preview_video`, `render_video`, `render_html_video`, `render_artistique_video`, `render_mde_project` (format `.mde.json` V4 avec DI, Playwright web captures, 3D Tailwind v4, transitions FFmpeg `xfade` et rendu parallèle `--concurrency 3`), `cancel_render`, `get_render_status`
+- **Web & Media Explorer** : `capture_webpage` (Playwright-Core sur Chrome système, captures full-page pour `browser-tour` 3D), `search_stock_media` (Wikimedia Commons HD sans clé API)
 - **Voiceover / TTS** : `list_voices`, `generate_voiceover` (modes `edge-neural` humain gratuit 40+ langues, `local-offline`, et `external` OpenAI/ElevenLabs)
 
 ### Extension Phase 6+ / 7

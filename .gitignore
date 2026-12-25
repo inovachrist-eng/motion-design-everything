@@ -32,6 +32,11 @@ data/
 renders/
 tmp/
 .artistique-cache/
+.media-cache/
+productions/**/*.mp4
+productions/**/*.wav
+productions/**/*.mp3
+productions/**/preview/
 
 # Logs
 *.log

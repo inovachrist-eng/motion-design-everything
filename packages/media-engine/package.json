@@ -1,0 +1,7 @@
+{
+  "name": "@motion-studio/media-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight Playwright-Core web capture & stock media engine for Motion Studio V4 (.mde.json)"
+}
