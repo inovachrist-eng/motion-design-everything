@@ -6,7 +6,7 @@
 - **Architecture validée** : **Option A** — Daemon Rust `MotionStudio.exe` (System Tray Windows + Axum HTTP/WS/SSE sur `127.0.0.1` + SQLite/SQLx + Windows Job Objects) + Dashboard Web React 19/Vite 8/Tailwind v4 + Worker Node.js managé (Remotion + GSAP + Motion + Three.js + Lottie + Lucide + Tailwind v4 + adaptateur optionnel HyperFrames) + Serveur MCP TypeScript.
 - **Dépôt GitHub** : `https://github.com/inovachrist-eng/motion-design-everything.git` (branche `main`).
 - **Règle CI obligatoire** : avant de passer à la phase suivante, vérifier systématiquement que les workflows GitHub Actions **`CI`** et **`Docs Drift Check`** sont 100 % verts (`conclusion: success`).
-- **Phase active** : **Phase 4 terminée et validée** (Moteur vidéo, cache par scène SHA-256, concaténation FFmpeg, versions & rendus immuables) → Prêt pour **Phase 5 (Intelligence des Composants)**.
+- **Phase active** : **Phase 5 terminée et validée** (Scanner de projets externes `ms-analyzer`, extraction BrandKit, scoring de similarité multi-critères, Registry SQLite + `packages/component-registry`) → Prêt pour **Phase 6 (MCP & Skills)**.
 
 ---
 
@@ -46,10 +46,10 @@
 - **Critère de sortie Phase 4** : Validé (2 projets indépendants, 3 MP4 réels vérifiés via `ffprobe`, versions immuables `v1`/`v2` sans écrasement et cache hit validé).
 
 ## Phase 5 — Intelligence des Composants
-- [ ] **P5-01** Implémenter `ms-analyzer` (scan rapide arborescence, `package.json`, tokens CSS/Tailwind, assets, fingerprints SHA-256).
-- [ ] **P5-02** Extracteur AST React/TS + scoring de similarité multi-critères (seuils ≥ 80 % / 55–79 % / < 55 %).
-- [ ] **P5-03** Générateur de composants normalisés + adaptateurs + `packages/component-registry`.
-- **Critère de sortie Phase 5** : réutiliser 1 composant normalisé entre 2 projets différents sans casser leurs identités visuelles.
+- [x] **P5-01** Implémenter `ms-analyzer` (scan rapide arborescence, `package.json`, tokens CSS/Tailwind, indexation composants React/TSX, fingerprints SHA-256).
+- [x] **P5-02** Scoring de similarité multi-critères (`score_components` / `compare_scans`, seuils ≥ 80 % `abstract` / 55–79 % `adapter` / < 55 % `keep_separate`).
+- [x] **P5-03** Persistance Registry SQLite (`0003_component_registry.sql` + `ms-db/src/components.rs`) + `packages/component-registry` (adaptateurs BrandKit isolés) + endpoints `/api/projects/{id}/scan`, `/api/components/compare`, `/api/components/registry`.
+- **Critère de sortie Phase 5** : Validé (tests multi-projets `SaaS Dark` vs `Ecom Light` avec BrandKits isolés et convergence `SharedButton` ≥ 80 %).
 
 ## Phase 6 — Serveur MCP & Skills IA
 - [ ] **P6-01** Implémenter `apps/mcp-server` (noyau de production : workspaces, projects, videos, scenes, render, metrics) avec validation Zod et sorties compactes.

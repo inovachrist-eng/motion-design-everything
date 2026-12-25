@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 axum.workspace = true
+ms-analyzer = { path = "../ms-analyzer" }
 ms-core = { path = "../ms-core" }
 ms-db = { path = "../ms-db" }
 ms-metrics = { path = "../ms-metrics" }

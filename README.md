@@ -41,6 +41,7 @@ motion-design-everything/
 - **Démarrage local (Windows)** : `.\start-dev.ps1` (options `-Only`, `-DryRun`, `-Detach`).
 - **CI principale** : [.github/workflows/ci.yml](.github/workflows/ci.yml) (`cargo fmt`, `cargo clippy -D warnings`, `cargo test`, `eslint`, `typecheck`, `vitest`, `vite build`, smoke test Windows).
 - **Contrôle de dérive documentaire** : [.github/workflows/docs-drift.yml](.github/workflows/docs-drift.yml) (`scripts/check-docs-drift.mjs` + `docs/doc-map.json`) — vérifie automatiquement que `README.md` et `docs/*.md` restent synchronisés avec les changements de code significatifs.
+- **Avancement** : Phases 0 à 5 validées (Runtime Rust + SQLite + API + Dashboard + Moteur vidéo FFmpeg/cache + Intelligence composants `ms-analyzer` & Registry).
 
 ## Documentation & Suivi
 

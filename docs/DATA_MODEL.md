@@ -9,7 +9,7 @@
   3. `renders` (artefact MP4/WebM immuable lié à une `video_version`),
   4. `jobs` (exécution asynchrone traçable avec statut, progression, erreurs).
 - Aucun ancien rendu n'est jamais écrasé silencieusement.
-- Mode SQLite `WAL` + `foreign_keys = ON` + migrations SQLx versionnées dans `crates/ms-db/migrations/`.
+- Mode SQLite `WAL` + `foreign_keys = ON` + migrations SQLx versionnées dans `crates/ms-db/migrations/` (`0001_init.sql`, `0002_video_engine.sql`, `0003_component_registry.sql`).
 
 ## 2. Hiérarchie Métier & Tables Principales
 

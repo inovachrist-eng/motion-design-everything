@@ -1403,12 +1403,20 @@ dependencies = [
 [[package]]
 name = "ms-analyzer"
 version = "0.1.0"
+dependencies = [
+ "hex",
+ "ms-core",
+ "serde",
+ "serde_json",
+ "sha2",
+]
 
 [[package]]
 name = "ms-api"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "ms-analyzer",
  "ms-core",
  "ms-db",
  "ms-metrics",

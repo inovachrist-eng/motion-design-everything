@@ -8,8 +8,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use ms_core::{
-    new_id, CoreError, CreateProjectInput, CreateSceneInput, CreateVideoInput,
-    CreateWorkspaceInput, HealthResponse, RenderProfile, StartRenderInput, UpdateProjectInput,
+    new_id, CompareProjectsInput, ConnectExternalProjectInput, CoreError, CreateProjectInput,
+    CreateSceneInput, CreateVideoInput, CreateWorkspaceInput, HealthResponse,
+    RegisterSharedComponentInput, RenderProfile, StartRenderInput, UpdateProjectInput,
     UpdateSceneInput, APP_NAME, APP_VERSION,
 };
 use ms_db::Database;
@@ -67,6 +68,12 @@ pub fn build_router(state: AppState) -> Router {
         .route("/videos/{video_id}/renders", get(list_renders))
         .route("/jobs/{id}", get(get_job))
         .route("/jobs/{id}/cancel", post(cancel_job))
+        .route("/projects/{project_id}/scan", post(scan_external_project))
+        .route("/components/compare", post(compare_external_projects))
+        .route(
+            "/components/registry",
+            get(search_component_registry).post(register_component),
+        )
         .layer(middleware::from_fn_with_state(
             state.clone(),
             metrics_middleware,
@@ -433,6 +440,50 @@ async fn list_renders(
     Path(video_id): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
     Ok(Json(state.db.list_renders(&video_id).await?))
+}
+
+async fn scan_external_project(
+    State(state): State<AppState>,
+    Path(project_id): Path<String>,
+    Json(input): Json<ConnectExternalProjectInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let scan = ms_analyzer::scan_project(std::path::Path::new(&input.local_path))?;
+    state.db.save_external_scan(&project_id, &scan).await?;
+    Ok(Json(scan))
+}
+
+async fn compare_external_projects(
+    Json(input): Json<CompareProjectsInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let scan_a = ms_analyzer::scan_project(std::path::Path::new(&input.project_a_path))?;
+    let scan_b = ms_analyzer::scan_project(std::path::Path::new(&input.project_b_path))?;
+    let reports = ms_analyzer::compare_scans(&scan_a, &scan_b);
+    Ok(Json(reports))
+}
+
+#[derive(Deserialize)]
+struct RegistryQuery {
+    q: Option<String>,
+    category: Option<String>,
+}
+
+async fn search_component_registry(
+    State(state): State<AppState>,
+    Query(query): Query<RegistryQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    let items = state
+        .db
+        .search_shared_components(query.q.as_deref(), query.category.as_deref())
+        .await?;
+    Ok(Json(items))
+}
+
+async fn register_component(
+    State(state): State<AppState>,
+    Json(input): Json<RegisterSharedComponentInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let created = state.db.register_shared_component(input).await?;
+    Ok((StatusCode::CREATED, Json(created)))
 }
 
 #[cfg(test)]

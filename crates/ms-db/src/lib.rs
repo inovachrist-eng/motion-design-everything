@@ -1,5 +1,6 @@
 //! SQLite storage layer and versioned migrations for Motion Studio.
 
+mod components;
 mod video;
 
 use ms_core::{

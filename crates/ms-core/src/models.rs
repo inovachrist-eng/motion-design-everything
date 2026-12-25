@@ -242,3 +242,100 @@ pub struct RenderArtifact {
     pub sha256: String,
     pub created_at: String,
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ExtractedBrandTokens {
+    pub colors: Vec<String>,
+    pub fonts: Vec<String>,
+    pub radii: Vec<String>,
+    pub css_vars: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiscoveredComponent {
+    pub name: String,
+    pub file_path: String,
+    pub category: String,
+    pub props: Vec<String>,
+    pub jsx_tags: Vec<String>,
+    pub imports: Vec<String>,
+    pub has_tailwind_classes: bool,
+    pub line_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExternalProjectScan {
+    pub local_path: String,
+    pub framework: String,
+    pub dependencies: Vec<String>,
+    pub component_count: usize,
+    pub components: Vec<DiscoveredComponent>,
+    pub brand_tokens: ExtractedBrandTokens,
+    pub tree_fingerprint: String,
+    pub scanned_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimilarityBreakdown {
+    pub jsx_structure: u8,
+    pub props_overlap: u8,
+    pub category_match: u8,
+    pub styling_match: u8,
+    pub imports_overlap: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComponentSimilarityReport {
+    pub component_a: String,
+    pub component_b: String,
+    pub score: u8,
+    pub decision: String,
+    pub breakdown: SimilarityBreakdown,
+    pub shared_props: Vec<String>,
+    pub suggested_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SharedComponentRecord {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub category: String,
+    pub props_schema_json: String,
+    pub dependencies_json: String,
+    pub confidence_score: i64,
+    pub source_projects_json: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComponentAdapterRecord {
+    pub id: String,
+    pub component_id: String,
+    pub project_id: String,
+    pub adapter_path: String,
+    pub token_mapping_json: String,
+    pub status: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ConnectExternalProjectInput {
+    pub local_path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CompareProjectsInput {
+    pub project_a_path: String,
+    pub project_b_path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RegisterSharedComponentInput {
+    pub name: String,
+    pub category: String,
+    pub props: Vec<String>,
+    pub dependencies: Vec<String>,
+    pub confidence_score: i64,
+    pub source_projects: Vec<String>,
+}
