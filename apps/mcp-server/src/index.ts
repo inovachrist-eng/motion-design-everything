@@ -10,6 +10,8 @@ import { z } from 'zod';
 import {
   applyTransactionalPatch,
   discoverLayouts,
+  getStylePack,
+  listStylePacks,
   patchMdeScene,
   patchSceneElement,
   runStaticQa,
@@ -867,14 +869,12 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'audit_mp4_output',
-    'Quality Engine Level 4: audit a final MP4 file via ffprobe (codecs, resolution, FPS, audio presence, A/V drift).',
-    { mp4_path: z.string().min(1) },
-    async ({ mp4_path }) => {
-      const { stdout } = await execFileAsync(
-        process.execPath,
-        [path.join(SCRIPTS_DIR, 'audit-mp4.mjs'), '--mp4', mp4_path],
-        { timeout: 30_000 },
-      );
+    'Quality Engine Level 4: audit a final MP4 file via ffprobe (codecs, resolution, FPS, audio presence, A/V drift). Set deep=true for FFmpeg silencedetect, ebur128 LUFS, and freezedetect.',
+    { mp4_path: z.string().min(1), deep: z.boolean().optional() },
+    async ({ mp4_path, deep }) => {
+      const args = [path.join(SCRIPTS_DIR, 'audit-mp4.mjs'), '--mp4', mp4_path];
+      if (deep) args.push('--deep');
+      const { stdout } = await execFileAsync(process.execPath, args, { timeout: deep ? 120_000 : 30_000 });
       return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
     },
   );
@@ -925,46 +925,75 @@ export function createMotionStudioMcpServer(): McpServer {
   );
 
   server.tool(
+    'list_style_packs',
+    'List curated WCAG-verified MDE Style Packs (tokens.mde.json presets) available for init_video_vision.',
+    {},
+    async () => ({
+      content: [{ type: 'text', text: compactJson(listStylePacks()) }],
+    }),
+  );
+
+  server.tool(
     'init_video_vision',
-    'Create a 3-file DI project scaffold (vision.mde.json + tokens.mde.json + empty storyboard.mde.json) tailored to the brief.',
+    'Create a 3-file DI project scaffold (vision.mde.json + tokens.mde.json + empty storyboard.mde.json) tailored to the brief. Optional style_pack seeds tokens.mde.json.',
     {
       project_dir: z.string().min(1),
       title: z.string().min(1),
       mode: z.enum(['documentary', 'keynote', 'product-demo', 'kinetic-editorial']).optional(),
+      style_pack: z.string().optional(),
       accent: z.string().optional(),
       canvas: z.string().optional(),
       surface_dark: z.string().optional(),
       font_display: z.string().optional(),
       font_body: z.string().optional(),
     },
-    async ({ project_dir, title, mode, accent, canvas, surface_dark, font_display, font_body }) => {
+    async ({ project_dir, title, mode, style_pack, accent, canvas, surface_dark, font_display, font_body }) => {
       fs.mkdirSync(path.join(project_dir, 'chapters'), { recursive: true });
+      const pack = style_pack ? getStylePack(style_pack) : undefined;
+      const baseColors = pack?.colors ?? {
+        canvas: '#F5F5F6',
+        surface: '#FFFFFF',
+        surfaceDark: '#0A0A0B',
+        ink: '#0A0A0B',
+        inkMuted: '#5C5C62',
+        inkOnDark: '#F5F5F6',
+        accent: '#2563EB',
+        success: '#229A52',
+        warning: '#D99B26',
+        danger: '#DC2626',
+        connector: '#A1A1AA',
+      };
+      const baseTypo = pack?.typography ?? {
+        display: 'Bricolage Grotesque',
+        body: 'Plus Jakarta Sans',
+        mono: 'JetBrains Mono',
+        source: 'google' as const,
+      };
+      const baseMotion = pack?.motion ?? {
+        enterEase: 'power3.out',
+        panEase: 'power2.inOut',
+        defaultTransition: { type: 'dissolve' as const, duration: 0.45 },
+      };
       const tokens = {
         name: `${title} Tokens`,
+        stylePack: pack?.id,
         colors: {
-          canvas: canvas || '#F5F5F6',
-          surface: '#FFFFFF',
-          surfaceDark: surface_dark || '#0A0A0B',
-          ink: '#0A0A0B',
-          inkMuted: '#5C5C62',
-          inkOnDark: '#F5F5F6',
-          accent: accent || '#2563EB',
-          success: '#229A52',
-          warning: '#D99B26',
-          danger: '#DC2626',
-          connector: '#A1A1AA',
+          ...baseColors,
+          canvas: canvas || baseColors.canvas,
+          surfaceDark: surface_dark || baseColors.surfaceDark,
+          accent: accent || baseColors.accent,
         },
         typography: {
-          display: font_display || 'Bricolage Grotesque',
-          body: font_body || 'Plus Jakarta Sans',
-          mono: 'JetBrains Mono',
-          source: 'google',
+          ...baseTypo,
+          display: font_display || baseTypo.display,
+          body: font_body || baseTypo.body,
         },
-        motion: { enterEase: 'power3.out', panEase: 'power2.inOut', defaultTransition: { type: 'dissolve', duration: 0.45 } },
-        safeZone: { top: 64, right: 96, bottom: 64, left: 96 },
+        motion: baseMotion,
+        safeZone: pack?.safeZone ?? { top: 64, right: 96, bottom: 64, left: 96 },
       };
       const vision = {
         mode: mode || 'documentary',
+        stylePack: pack?.id,
         tokensRef: './tokens.mde.json',
         acts: [],
       };
@@ -974,13 +1003,21 @@ export function createMotionStudioMcpServer(): McpServer {
         title,
         visionRef: './vision.mde.json',
         tokensRef: './tokens.mde.json',
-        direction: { format: '16:9', theme: 'mapper-editorial', fps: 30, syncMode: 'voice', captions: false, hideFooter: true, sfx: true },
+        direction: {
+          format: '16:9',
+          theme: pack?.theme || 'mapper-editorial',
+          fps: 30,
+          syncMode: 'voice',
+          captions: false,
+          hideFooter: true,
+          sfx: true,
+        },
         scenes: [],
       };
       fs.writeFileSync(path.join(project_dir, 'tokens.mde.json'), JSON.stringify(tokens, null, 2));
       fs.writeFileSync(path.join(project_dir, 'vision.mde.json'), JSON.stringify(vision, null, 2));
       fs.writeFileSync(path.join(project_dir, 'storyboard.mde.json'), JSON.stringify(storyboard, null, 2));
-      return { content: [{ type: 'text', text: compactJson({ ok: true, project_dir }) }] };
+      return { content: [{ type: 'text', text: compactJson({ ok: true, project_dir, style_pack: pack?.id ?? null }) }] };
     },
   );
 
@@ -1053,7 +1090,98 @@ export function createMotionStudioMcpServer(): McpServer {
     },
   );
 
+  server.tool(
+    'build_contact_sheet',
+    'Stitch scene preview PNGs into a single contact-sheet.png grid using pure FFmpeg (zero Python deps).',
+    {
+      preview_dir: z.string().min(1),
+      output_path: z.string().min(1),
+      cols: z.number().int().min(1).max(8).optional(),
+    },
+    async ({ preview_dir, output_path, cols }) => {
+      const args = [
+        path.join(SCRIPTS_DIR, 'contact-sheet.mjs'),
+        '--dir', preview_dir,
+        '--out', output_path,
+        '--cols', String(cols ?? 4),
+      ];
+      const { stdout } = await execFileAsync(process.execPath, args, { timeout: 60_000 });
+      return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
+    },
+  );
+
+  server.tool(
+    'refine_mde_scene',
+    'Fast single-scene iteration loop: patch one scene, validate strictly, re-capture only that scene PNG (--only-scenes), and rebuild contact-sheet.png.',
+    {
+      mde_path: z.string().min(1),
+      scene_id: z.string().min(1),
+      patch: z.record(z.string(), z.unknown()),
+      preview_dir: z.string().min(1),
+      contact_sheet_out: z.string().optional(),
+      cols: z.number().int().min(1).max(8).optional(),
+    },
+    async ({ mde_path, scene_id, patch, preview_dir, contact_sheet_out, cols }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const res = patchMdeScene(raw, scene_id, patch);
+      const strict = validateMdeStrict(res.spec);
+      if (!strict.ok) {
+        return { content: [{ type: 'text', text: compactJson({ ok: false, scene_id, report: strict }) }] };
+      }
+      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
+      await execFileAsync(
+        process.execPath,
+        [
+          '--experimental-strip-types',
+          path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
+          '--spec', mde_path,
+          '--out', path.join(preview_dir, 'unused.mp4'),
+          '--profile', 'draft',
+          '--preview-only',
+          '--only-scenes', scene_id,
+          '--preview-dir', preview_dir,
+        ],
+        { timeout: 120_000 },
+      );
+      const sheetOut = contact_sheet_out || path.join(path.dirname(preview_dir), 'contact-sheet.png');
+      const { stdout } = await execFileAsync(
+        process.execPath,
+        [
+          path.join(SCRIPTS_DIR, 'contact-sheet.mjs'),
+          '--dir', preview_dir,
+          '--out', sheetOut,
+          '--cols', String(cols ?? 4),
+        ],
+        { timeout: 60_000 },
+      );
+      let sheet: unknown = { outPath: sheetOut };
+      try {
+        sheet = JSON.parse(stdout.trim().split(/\r?\n/).pop() || '{}');
+      } catch {
+        // keep fallback
+      }
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({ ok: true, scene_id, changed_fields: res.changedFields, contact_sheet: sheet }),
+          },
+        ],
+      };
+    },
+  );
+
   // --- On-demand Resources ---
+  server.resource('style-packs', 'motion://style-packs', async (uri) => ({
+    contents: [{ uri: uri.href, mimeType: 'application/json', text: compactJson(listStylePacks()) }],
+  }));
+
+  server.resource('llms-txt', 'motion://llms.txt', async (uri) => {
+    const llmsPath = path.join(REPO_ROOT, 'llms.txt');
+    const text = fs.existsSync(llmsPath) ? fs.readFileSync(llmsPath, 'utf8') : 'llms.txt not found';
+    return { contents: [{ uri: uri.href, mimeType: 'text/plain', text }] };
+  });
+
   server.resource('skills-registry', 'motion://skills/registry', async (uri) => ({
     contents: [{ uri: uri.href, mimeType: 'application/json', text: compactJson(loadSkillRegistry()) }],
   }));

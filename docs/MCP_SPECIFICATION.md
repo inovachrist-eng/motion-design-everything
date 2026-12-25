@@ -51,5 +51,10 @@
   - `upsert_chapter` : écrit un chapitre modulaire dans `chapters/`, fusionne dans `storyboard.mde.json` et exécute immédiatement `validate_mde_strict`.
   - `validate_mde_strict` : validation pré-rendu bloquante (`DUPLICATE_SCENE_TITLE`, `DUPLICATE_VOICEOVER`, `META_PROMPT_LEAK`, `ORPHAN_IMPORT`, `LONG_SCENE_MISSING_CUES` > 6 s, `OFF_TOKEN_COLOR`, `VISUAL_MONOTONY`).
   - `render_contact_sheet` : génère 1 PNG par scène (`--preview-only`) pour inspection visuelle obligatoire avant rendu 1080p.
+  - `build_contact_sheet` : assemble les PNG de preview en une grille unique `contact-sheet.png` via FFmpeg pur (`scripts/contact-sheet.mjs`, zéro dépendance Python).
+  - `refine_mde_scene` : boucle rapide 1 scène (patch + `validate_mde_strict` + re-capture `--only-scenes` + régénération de `contact-sheet.png`).
+  - `list_style_packs` + ressource `motion://style-packs` : expose 6 Style Packs (`mapper-tech`, `editorial-paper`, `dark-studio-3d`, `product-keynote`, `warm-documentary`, `oxide-terminal`) utilisables via `init_video_vision(style_pack=...)`.
+  - `audit_mp4_output(deep=true)` : exécute en pur FFmpeg `silencedetect`, `ebur128` (LUFS) et `freezedetect`.
+  - Resource `motion://llms.txt` : expose l'index rapide `llms.txt` (< 50 lignes) pour l'onboarding instantané des agents IA.
   - `extract_video_audio` : extrait l'audio 48 kHz + analyse des pauses vocales d'une vidéo de référence.
   - `search_icons` : recherche dans la bibliothèque d'icônes 3 niveaux (`simple-icons`, `lucide`, cache Iconify). `shiki` et `simple-icons` sont déclarés dans `apps/mcp-server/package.json` pour le typecheck/test CI isolé.

@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /**
  * Quality Engine Level 4 — Final MP4 Output Audit (ffprobe stream & A/V sync verification).
+ * With `--deep`, runs pure FFmpeg checks (zero extra dependencies):
+ *   - silencedetect (dead silence gaps >= 2.5s)
+ *   - ebur128 (integrated loudness LUFS + true peak)
+ *   - freezedetect (static frozen sequences >= 6.5s at 2fps)
  */
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -53,10 +57,67 @@ export function parseFfprobeAudit(probeJson) {
   };
 }
 
+export function parseSilenceDetect(stderr, minGapSec = 2.5) {
+  const gaps = [];
+  const warnings = [];
+  const re = /silence_duration:\s*([0-9.]+)/g;
+  let m;
+  while ((m = re.exec(stderr || '')) !== null) {
+    const dur = parseFloat(m[1]);
+    if (Number.isFinite(dur) && dur >= minGapSec) {
+      gaps.push(Number(dur.toFixed(2)));
+    }
+  }
+  if (gaps.length > 0) {
+    warnings.push({
+      code: 'DEAD_SILENCE_DETECTED',
+      message: `Detected ${gaps.length} silence gap(s) >= ${minGapSec}s (max=${Math.max(...gaps)}s).`,
+    });
+  }
+  return { silenceGaps: gaps, warnings };
+}
+
+export function parseEbur128(stderr) {
+  const warnings = [];
+  const text = stderr || '';
+  const iMatch = [...text.matchAll(/\bI:\s*(-?[0-9.]+)\s*LUFS/g)].pop();
+  const pMatch = [...text.matchAll(/\bPeak:\s*(-?[0-9.]+)\s*dBFS/g)].pop();
+  const loudnessLufs = iMatch ? Number(parseFloat(iMatch[1]).toFixed(1)) : null;
+  const truePeakDb = pMatch ? Number(parseFloat(pMatch[1]).toFixed(1)) : null;
+  if (loudnessLufs !== null && (loudnessLufs < -24 || loudnessLufs > -9)) {
+    warnings.push({
+      code: 'AUDIO_LOUDNESS_OUT_OF_RANGE',
+      message: `Integrated loudness ${loudnessLufs} LUFS is outside [-24, -9] LUFS.`,
+    });
+  }
+  return { loudnessLufs, truePeakDb, warnings };
+}
+
+export function parseFreezeDetect(stderr, minFreezeSec = 6.5) {
+  const gaps = [];
+  const warnings = [];
+  const re = /freeze_duration:\s*([0-9.]+)/g;
+  let m;
+  while ((m = re.exec(stderr || '')) !== null) {
+    const dur = parseFloat(m[1]);
+    if (Number.isFinite(dur) && dur >= minFreezeSec) {
+      gaps.push(Number(dur.toFixed(2)));
+    }
+  }
+  if (gaps.length > 0) {
+    warnings.push({
+      code: 'STATIC_FREEZE_DETECTED',
+      message: `Detected ${gaps.length} static frozen sequence(s) >= ${minFreezeSec}s (max=${Math.max(...gaps)}s).`,
+    });
+  }
+  return { freezeGaps: gaps, warnings };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const mp4 = arg('mp4');
+  const deep = process.argv.includes('--deep');
   if (!mp4) {
-    console.error('Usage: node scripts/audit-mp4.mjs --mp4 <video.mp4>');
+    console.error('Usage: node scripts/audit-mp4.mjs --mp4 <video.mp4> [--deep]');
     process.exit(2);
   }
   const res = spawnSync(
@@ -69,5 +130,46 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   }
   const report = parseFfprobeAudit(JSON.parse(res.stdout));
+
+  if (deep) {
+    const audioPass = spawnSync(
+      'ffmpeg',
+      [
+        '-hide_banner',
+        '-i', mp4,
+        '-vn',
+        '-af', 'silencedetect=noise=-38dB:d=2.5,ebur128=peak=true',
+        '-f', 'null',
+        '-',
+      ],
+      { encoding: 'utf8', timeout: 60_000 },
+    );
+    const audioErr = `${audioPass.stderr || ''}\n${audioPass.stdout || ''}`;
+    const silence = parseSilenceDetect(audioErr, 2.5);
+    const ebur = parseEbur128(audioErr);
+
+    const videoPass = spawnSync(
+      'ffmpeg',
+      [
+        '-hide_banner',
+        '-i', mp4,
+        '-an',
+        '-vf', 'fps=2,freezedetect=n=0.003:d=6.5',
+        '-f', 'null',
+        '-',
+      ],
+      { encoding: 'utf8', timeout: 60_000 },
+    );
+    const videoErr = `${videoPass.stderr || ''}\n${videoPass.stdout || ''}`;
+    const freeze = parseFreezeDetect(videoErr, 6.5);
+
+    report.deep = true;
+    report.loudnessLufs = ebur.loudnessLufs;
+    report.truePeakDb = ebur.truePeakDb;
+    report.silenceGaps = silence.silenceGaps;
+    report.freezeGaps = freeze.freezeGaps;
+    report.warnings = [...silence.warnings, ...ebur.warnings, ...freeze.warnings];
+  }
+
   console.log(JSON.stringify(report));
 }

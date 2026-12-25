@@ -1,4 +1,5 @@
 import { isBrandIcon, renderBrandShowcaseIcon, renderSmartIcon } from './brand-icons.ts';
+import { computeAnchoredOrtho } from './diagrams.ts';
 import type { ArtistiqueSceneSpec } from './types.ts';
 
 function esc(s: unknown): string {
@@ -85,7 +86,7 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
         </div>
         <div class="grid grid-cols-12 items-center gap-0">
           <div class="col-span-4">
-            <div class="art-card card-dark p-8 flex items-center gap-5">
+            <div data-tree-root="0" class="art-card card-dark p-8 flex items-center gap-5">
               ${renderIconSmart(root.icon, 56)}
               <div>
                 <div class="text-3xl font-extrabold text-[#F5F2EB]">${esc(root.label)}</div>
@@ -94,10 +95,10 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
             </div>
           </div>
           <div class="col-span-3">
-            <svg viewBox="0 0 260 400" preserveAspectRatio="none" class="w-full h-[380px] overflow-visible">
+            <svg viewBox="0 0 260 400" preserveAspectRatio="none" class="art-tree-svg w-full h-[380px] overflow-visible">
               ${ys
                 .map(
-                  (y) => `<path class="art-ortho-wire" d="M 0 200 L 125 200 L 125 ${y} L 260 ${y}" fill="none" stroke="#A8A29E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`,
+                  (y, i) => `<path class="art-ortho-wire" data-ortho-branch="${i}" d="${computeAnchoredOrtho({ x: 0, y: 200 }, { x: 260, y })}" fill="none" stroke="#A8A29E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`,
                 )
                 .join('')}
             </svg>
@@ -105,7 +106,7 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
           <div class="col-span-5 flex flex-col gap-5">
             ${branches
               .map(
-                (b) => `<div class="art-card card-light p-6 flex items-center gap-5 ${b.accent ? 'border-2 border-[#E85D22]' : ''}">
+                (b, i) => `<div data-tree-branch="${i}" class="art-card card-light p-6 flex items-center gap-5 ${b.accent ? 'border-2 border-[#E85D22]' : ''}">
                   ${renderIconSmart(b.icon, 42)}
                   <div>
                     <div class="text-2xl font-bold text-[#141413]">${esc(b.label)}</div>

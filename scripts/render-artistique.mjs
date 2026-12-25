@@ -1046,21 +1046,37 @@ async function main() {
         throw new Error(`FFmpeg final concat+ducked-beat failed: ${res.stderr?.slice(-600)}`);
       }
     } else {
+      const rawConcatPath = path.join(CACHE_DIR, `concat-raw-${sha256(OUT_MP4)}.mp4`);
+      const catRes = spawnSync(
+        'ffmpeg',
+        ['-y', '-threads', FF_THREADS, '-f', 'concat', '-safe', '0', '-i', concatListPath, '-c', 'copy', rawConcatPath],
+        { encoding: 'utf8' },
+      );
+      if (catRes.status !== 0) {
+        throw new Error(`FFmpeg final concat failed: ${catRes.stderr?.slice(-600)}`);
+      }
+      const vDur = probeDurationSec(rawConcatPath).toFixed(4);
       const res = spawnSync(
         'ffmpeg',
         [
           '-y', '-threads', FF_THREADS,
-          '-f', 'concat', '-safe', '0', '-i', concatListPath,
+          '-i', rawConcatPath,
           '-c:v', 'copy',
-          '-af', 'aresample=async=1:first_pts=0',
+          '-af', `aresample=async=1:first_pts=0,apad=whole_dur=${vDur},atrim=0:${vDur}`,
           '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+          '-t', vDur,
           '-movflags', '+faststart',
           OUT_MP4,
         ],
         { encoding: 'utf8' },
       );
+      try {
+        if (fs.existsSync(rawConcatPath)) fs.unlinkSync(rawConcatPath);
+      } catch {
+        // ignore cleanup error
+      }
       if (res.status !== 0) {
-        throw new Error(`FFmpeg final concat failed: ${res.stderr?.slice(-600)}`);
+        throw new Error(`FFmpeg final audio-tail align failed: ${res.stderr?.slice(-600)}`);
       }
     }
   }

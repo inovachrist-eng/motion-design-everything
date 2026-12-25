@@ -223,6 +223,21 @@ export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport 
       });
     }
 
+    // 6b. Non-blocking text density warning (> 4.5 words/sec)
+    if (normVo && dur > 0) {
+      const wordCount = normVo.split(' ').filter(Boolean).length;
+      const wps = wordCount / dur;
+      if (wps > 4.5) {
+        issues.push({
+          severity: 'warn',
+          code: 'TEXT_DENSITY_HIGH',
+          sceneId: scene.id,
+          message: `Scene "${scene.id}" narration density is ${wps.toFixed(1)} words/s (${wordCount} words in ${dur}s, > 4.5).`,
+          suggestion: 'Tighten the spoken line or extend durationSec so viewers can read and absorb visuals comfortably.',
+        });
+      }
+    }
+
     // 7. Required layout payload
     const missing = checkLayoutPayload(scene);
     if (missing) {

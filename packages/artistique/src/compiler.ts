@@ -15,6 +15,7 @@ import {
 } from './diagrams.ts';
 import { compileCompositionHtml } from './scene-graph.ts';
 import { getLayout } from './layout-registry.ts';
+import { buildPhysicsRuntimeJs } from './physics.ts';
 import { renderCodeSurfaceShell } from './shiki.ts';
 import { highlightCodeLine } from './syntax.ts';
 import type {
@@ -626,6 +627,12 @@ export function compileSceneHtml(
   const artCanvas = opts.palette?.canvas || (isMapper ? '#F5F5F6' : '#FAF7F2');
   const artInk = opts.palette?.ink || (isMapper ? '#0A0A0B' : '#141413');
   const artMuted = opts.palette?.muted || (isMapper ? '#5C5C62' : '#57534E');
+  const physicsRuntimeJs = buildPhysicsRuntimeJs({
+    verb: scene.motionVerb,
+    accentHex: artAccent,
+    canvasHex: artCanvas,
+    durationSec: opts.durationSec,
+  });
   const fDisp = opts.fonts?.display || (isMapper ? 'Bricolage Grotesque' : 'Plus Jakarta Sans');
   const fBody = opts.fonts?.body || (isMapper ? 'Plus Jakarta Sans' : 'Inter');
   const fMono = opts.fonts?.mono || 'JetBrains Mono';
@@ -784,6 +791,7 @@ export function compileSceneHtml(
     ${bgRuntimeJs}
     ${diagramRuntimeJs}
     ${archetypeRuntimeJs}
+    ${physicsRuntimeJs}
     ${regRuntime}
 
     if (document.querySelectorAll('.art-voxel').length > 0) {
@@ -795,6 +803,7 @@ export function compileSceneHtml(
       updateBackground(t);
       updateDiagrams(t);
       updateArchetypes(t);
+      updateMotionVerb(t);
       ${hasSpatial3D ? 'if (typeof updateSpatial3D === "function") updateSpatial3D(t);' : ''}
       updateCaption(t);
     };

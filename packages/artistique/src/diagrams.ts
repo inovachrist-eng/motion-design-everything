@@ -44,6 +44,23 @@ export interface ComparisonArenaSpec {
   }>;
 }
 
+export interface AnchorPoint {
+  x: number;
+  y: number;
+}
+
+export function computeAnchoredBezier(from: AnchorPoint, to: AnchorPoint): string {
+  const dx = to.x - from.x;
+  const c1x = (from.x + dx * 0.46).toFixed(1);
+  const c2x = (from.x + dx * 0.54).toFixed(1);
+  return `M ${from.x.toFixed(1)} ${from.y.toFixed(1)} C ${c1x} ${from.y.toFixed(1)}, ${c2x} ${to.y.toFixed(1)}, ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+}
+
+export function computeAnchoredOrtho(from: AnchorPoint, to: AnchorPoint): string {
+  const midX = ((from.x + to.x) * 0.5).toFixed(1);
+  return `M ${from.x.toFixed(1)} ${from.y.toFixed(1)} L ${midX} ${from.y.toFixed(1)} L ${midX} ${to.y.toFixed(1)} L ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+}
+
 export function renderFlowDiagramHtml(
   spec: FlowDiagramSpec,
   opts: { accentHex: string; targetCodeHtml?: string },
@@ -54,9 +71,9 @@ export function renderFlowDiagramHtml(
     .map((_, i) => {
       const yStart = Math.round(((i + 0.5) / srcCount) * 340);
       const yEnd = 170;
-      const d = `M 0 ${yStart} C 110 ${yStart}, 130 ${yEnd}, 240 ${yEnd}`;
-      return `<path d="${d}" fill="none" stroke="#A8A29E" stroke-width="2" stroke-linecap="round" opacity="0.35" />
-      <path id="art-wire-${i}" class="art-wire" d="${d}" fill="none" stroke="${opts.accentHex}" stroke-width="3.5" stroke-linecap="round" />
+      const d = computeAnchoredBezier({ x: 0, y: yStart }, { x: 240, y: yEnd });
+      return `<path data-anchor-from="source-${i}" data-anchor-to="target-0" d="${d}" fill="none" stroke="#A8A29E" stroke-width="2" stroke-linecap="round" opacity="0.35" />
+      <path id="art-wire-${i}" class="art-wire" data-anchor-from="source-${i}" data-anchor-to="target-0" d="${d}" fill="none" stroke="${opts.accentHex}" stroke-width="3.5" stroke-linecap="round" />
       <circle class="art-packet" data-wire="art-wire-${i}" data-offset="${(i * 0.28).toFixed(2)}" r="6" fill="${opts.accentHex}" />`;
     })
     .join('');
@@ -65,7 +82,7 @@ export function renderFlowDiagramHtml(
     <div class="col-span-4 flex flex-col gap-5">
       ${sources
         .map(
-          (n) => `<div class="art-card flex items-center gap-4 px-6 py-5 rounded-[14px] bg-[#FFFFFF] border border-[#141413]/8 shadow-[0_10px_30px_rgba(20,18,15,0.06)]">
+          (n, i) => `<div data-flow-source="${i}" class="art-card flex items-center gap-4 px-6 py-5 rounded-[14px] bg-[#FFFFFF] border border-[#141413]/8 shadow-[0_10px_30px_rgba(20,18,15,0.06)]">
             ${n.icon ? `<div class="shrink-0 flex items-center justify-center">${isBrandIcon(n.icon) ? renderBrandShowcaseIcon(n.icon, { size: 44 }) : renderSmartIcon(n.icon, { size: 28, color: opts.accentHex })}</div>` : ''}
             <div>
               <div class="font-mono text-2xl font-bold text-[#141413]">${esc(n.label)}</div>
@@ -76,11 +93,11 @@ export function renderFlowDiagramHtml(
         .join('')}
     </div>
     <div class="col-span-3 flex flex-col items-center justify-center relative">
-      <svg viewBox="0 0 240 340" preserveAspectRatio="none" class="w-full h-[340px] overflow-visible">${paths}</svg>
+      <svg viewBox="0 0 240 340" preserveAspectRatio="none" class="art-flow-svg w-full h-[340px] overflow-visible">${paths}</svg>
       ${spec.edgeLabel ? `<div class="art-item -mt-10 px-4 py-1.5 rounded-full bg-white border border-black/10 shadow-sm font-mono text-sm font-bold" style="color:${opts.accentHex}">${esc(spec.edgeLabel)}</div>` : ''}
     </div>
     <div class="col-span-5">
-      <div class="art-card rounded-3xl bg-[#141416] text-white p-7 shadow-2xl border border-white/15">
+      <div data-flow-target="0" class="art-card rounded-3xl bg-[#141416] text-white p-7 shadow-2xl border border-white/15">
         <div class="flex items-center justify-between pb-4 mb-4 border-b border-white/10">
           <div class="flex items-center gap-3">
             ${spec.target.icon ? renderSmartIcon(spec.target.icon, { size: 28 }) : ''}
@@ -174,7 +191,57 @@ export function renderComparisonArenaHtml(spec: ComparisonArenaSpec, accentHex: 
 export function buildDiagramRuntimeJs(durationSec: number): string {
   return `
 const diagDur = ${Math.max(0.5, durationSec).toFixed(4)};
+let anchorsSynced = false;
+function syncAnchoredConnectors() {
+  if (anchorsSynced) return;
+  const flowSvg = document.querySelector('.art-flow-svg');
+  if (flowSvg && typeof flowSvg.getBoundingClientRect === 'function') {
+    const sRect = flowSvg.getBoundingClientRect();
+    const targetEl = document.querySelector('[data-flow-target="0"]');
+    if (sRect.width > 0 && sRect.height > 0 && targetEl) {
+      const tRect = targetEl.getBoundingClientRect();
+      const tx = ((tRect.left - sRect.left) / sRect.width) * 240;
+      const ty = ((tRect.top + tRect.height * 0.5 - sRect.top) / sRect.height) * 340;
+      flowSvg.querySelectorAll('[data-anchor-from]').forEach((pathEl) => {
+        const key = pathEl.getAttribute('data-anchor-from') || '';
+        const idx = key.replace('source-', '');
+        const srcEl = document.querySelector('[data-flow-source="' + idx + '"]');
+        if (!srcEl) return;
+        const r = srcEl.getBoundingClientRect();
+        const fx = ((r.right - sRect.left) / sRect.width) * 240;
+        const fy = ((r.top + r.height * 0.5 - sRect.top) / sRect.height) * 340;
+        const dx = tx - fx;
+        const d = 'M ' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ' C ' + (fx + dx * 0.46).toFixed(1) + ' ' + fy.toFixed(1) + ', ' + (fx + dx * 0.54).toFixed(1) + ' ' + ty.toFixed(1) + ', ' + tx.toFixed(1) + ' ' + ty.toFixed(1);
+        pathEl.setAttribute('d', d);
+      });
+      anchorsSynced = true;
+    }
+  }
+  const treeSvg = document.querySelector('.art-tree-svg');
+  if (treeSvg && typeof treeSvg.getBoundingClientRect === 'function') {
+    const sRect = treeSvg.getBoundingClientRect();
+    const rootEl = document.querySelector('[data-tree-root="0"]');
+    if (sRect.width > 0 && sRect.height > 0 && rootEl) {
+      const rRect = rootEl.getBoundingClientRect();
+      const fx = ((rRect.right - sRect.left) / sRect.width) * 260;
+      const fy = ((rRect.top + rRect.height * 0.5 - sRect.top) / sRect.height) * 400;
+      treeSvg.querySelectorAll('[data-ortho-branch]').forEach((pathEl) => {
+        const idx = pathEl.getAttribute('data-ortho-branch') || '';
+        const brEl = document.querySelector('[data-tree-branch="' + idx + '"]');
+        if (!brEl) return;
+        const bRect = brEl.getBoundingClientRect();
+        const tx = ((bRect.left - sRect.left) / sRect.width) * 260;
+        const ty = ((bRect.top + bRect.height * 0.5 - sRect.top) / sRect.height) * 400;
+        const mx = ((fx + tx) * 0.5).toFixed(1);
+        const d = 'M ' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ' L ' + mx + ' ' + fy.toFixed(1) + ' L ' + mx + ' ' + ty.toFixed(1) + ' L ' + tx.toFixed(1) + ' ' + ty.toFixed(1);
+        pathEl.setAttribute('d', d);
+      });
+      anchorsSynced = true;
+    }
+  }
+}
 function updateDiagrams(t) {
+  syncAnchoredConnectors();
   // 1) Animated SVG flow wires & traveling data packets (dynamic length, no orphan dots!)
   const drawProg = Math.min(1, Math.max(0, (t - 0.2) / 0.7));
   document.querySelectorAll('.art-wire').forEach((w) => {

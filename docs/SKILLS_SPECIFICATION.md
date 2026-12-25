@@ -32,3 +32,18 @@ skills/
 | 12 | `documentation-maintenance` | Maintien README/Changelog/Docs, détection de dérive code ↔ doc |
 | 13 | `artistique-sdk` | Compositions déclaratives `@motion-studio/artistique` V4 (`.mde.json`, DI, Tailwind CSS v4 3D, Lucide SVG, GSAP, Edge Neural TTS, `xfade`) |
 | 14 | `documentary-director` | Réalisation documentaire & haute rétention (structure en 6 actes, règle anti-monotonie, captures Playwright, moods d'époque) |
+
+## 3. Hub Modulaire MDE v5 (`skills/mde/` & `llms.txt`)
+Inspiré de `hyperframes` (références progressives) et `givemotion` (`llms.txt` racine < 50 lignes), `skills/mde/` fournit un point d'entrée léger sans remplacer les 14 skills historiques :
+- **`llms.txt`** (racine du dépôt, exposé aussi via `motion://llms.txt`).
+- **`skills/mde/SKILL.md`** + `skills/mde/references/{architecture,schema-reference,layouts-and-mcp,rendering-and-qa}.md`.
+- **5 sous-skills enregistrées dans `skills/registry.json`** :
+
+| # | Nom du Skill | Chemin | Responsabilité |
+|---|---|---|---|
+| 15 | `mde` | `skills/mde/SKILL.md` | Hub de routage progressif MDE v5 |
+| 16 | `mde-composition` | `skills/mde/composition/SKILL.md` | 3-file DI, safe zones, contraste, variété visuelle |
+| 17 | `mde-animation` | `skills/mde/animation/SKILL.md` | `solveSpring`, `mixOklabHex`, `seededNoise`, 10 `MOTION_VERBS`, `cues[]` |
+| 18 | `mde-vector-design` | `skills/mde/vector-design/SKILL.md` | `simple-icons` sans boîte, `lucide`, SVG, Shiki |
+| 19 | `mde-storytelling` | `skills/mde/storytelling/SKILL.md` | Rythme 3–8s, narration unique, densité `<= 4.5 mots/s` |
+| 20 | `mde-quality-control` | `skills/mde/quality-control/SKILL.md` | `validate_mde_strict`, `contact-sheet.png`, `audit_mp4_output` |

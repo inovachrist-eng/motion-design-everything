@@ -1,0 +1,31 @@
+# Motion Design Everything (MDE v5)
+
+> Declarative, AI-first motion design & video production engine (TypeScript + Node 24 + Chrome CDP + FFmpeg).
+
+## Quick Workflow (MCP-First)
+1. Scaffold 3-file DI project: `init_video_vision` (optional `style_pack` from `list_style_packs` / `motion://style-packs`)
+2. Discover layouts & icons: `discover_layouts`, `discover_components`, `search_icons`
+3. Write modular chapters: `upsert_chapter` (runs blocking `validate_mde_strict`)
+4. Inspect & refine fast: `render_contact_sheet` → `build_contact_sheet` → `refine_mde_scene`
+5. Render async MP4: `render_mde_project(profile="production")` → `get_mde_render_status`
+6. Audit final MP4: `audit_mp4_output(deep=true)` (`silencedetect`, `ebur128`, `freezedetect`)
+
+## Key Resources & Skills
+- Skill hub: `skills/mde/SKILL.md` (progressive routing to `references/` & 5 sub-skills)
+- Registry: `skills/registry.json` (`motion://skills/registry`)
+- Capabilities: `motion://capabilities/artistique`
+- Component Registry: `motion://registry/components`
+- This index: `motion://llms.txt`
+
+## Sub-Skills
+- `mde-composition`: 3-file DI, safe zones, spatial hierarchy, visual worlds
+- `mde-animation`: `solveSpring`, `mixOklabHex`, `seededNoise`, timeline keyframes, cues
+- `mde-vector-design`: `simple-icons` (unboxed), `lucide`, SVG `stroke-dashoffset`, Shiki code
+- `mde-storytelling`: acts, pacing (3–8s beats), audio-first narration, zero placeholders
+- `mde-quality-control`: `validate_mde_strict`, `TEXT_DENSITY_HIGH`, `contact-sheet`, `audit-mp4`
+
+## Non-Negotiable Rules
+- Never recycle template slides or leak prompt instructions into on-screen text.
+- Subtitles are opt-in (`direction.captions: false` by default).
+- Never edit engine `.ts` files to customize a single video's colors, fonts, or content.
+- Validate & inspect `contact-sheet.png` before any full 1080p render.

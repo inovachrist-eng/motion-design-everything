@@ -90,12 +90,25 @@ export interface SceneBeatEvent {
   sfx?: string;
 }
 
+export type MotionVerb =
+  | 'reveal'
+  | 'spring-pop'
+  | 'drift'
+  | 'focus'
+  | 'snap'
+  | 'trace'
+  | 'orbit'
+  | 'counter'
+  | 'glide'
+  | 'hold';
+
 export interface SceneCueEvent {
   atSec: number;
   atWord?: string;
   reveal?: string | number;
   focus?: number;
   action?: 'reveal' | 'focus' | 'strike' | 'stamp' | 'pan';
+  motionVerb?: MotionVerb;
   sfx?: string;
 }
 
@@ -204,6 +217,7 @@ export interface ArtistiqueSceneSpec {
   layoutZone?: 'center' | 'left-anchor' | 'top-left' | 'split-asymmetric';
   beats?: SceneBeatEvent[];
   cues?: SceneCueEvent[];
+  motionVerb?: MotionVerb;
   archetypeData?: Record<string, unknown>;
   flowDiagram?: FlowDiagramSpec;
   cycleLoop?: CycleLoopSpec;

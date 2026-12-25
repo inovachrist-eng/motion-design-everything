@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "skills": [
     { "name": "motion-art-direction", "status": "active", "version": "0.1.0", "path": "skills/motion-art-direction/SKILL.md" },
     { "name": "project-analysis", "status": "active", "version": "0.1.0", "path": "skills/project-analysis/SKILL.md" },
@@ -14,6 +14,12 @@
     { "name": "motion-studio-workflow", "status": "active", "version": "0.1.0", "path": "skills/motion-studio-workflow/SKILL.md" },
     { "name": "documentation-maintenance", "status": "active", "version": "0.1.0", "path": "skills/documentation-maintenance/SKILL.md" },
     { "name": "artistique-sdk", "status": "active", "version": "0.2.0", "path": "skills/artistique-sdk/SKILL.md" },
-    { "name": "documentary-director", "status": "active", "version": "0.1.0", "path": "skills/documentary-director/SKILL.md" }
+    { "name": "documentary-director", "status": "active", "version": "0.1.0", "path": "skills/documentary-director/SKILL.md" },
+    { "name": "mde", "status": "active", "version": "1.0.0", "path": "skills/mde/SKILL.md" },
+    { "name": "mde-composition", "status": "active", "version": "1.0.0", "path": "skills/mde/composition/SKILL.md" },
+    { "name": "mde-animation", "status": "active", "version": "1.0.0", "path": "skills/mde/animation/SKILL.md" },
+    { "name": "mde-vector-design", "status": "active", "version": "1.0.0", "path": "skills/mde/vector-design/SKILL.md" },
+    { "name": "mde-storytelling", "status": "active", "version": "1.0.0", "path": "skills/mde/storytelling/SKILL.md" },
+    { "name": "mde-quality-control", "status": "active", "version": "1.0.0", "path": "skills/mde/quality-control/SKILL.md" }
   ]
 }
