@@ -1,5 +1,9 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+
+const execFileAsync = promisify(execFile);
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { apiRequest, compactJson, paginate } from './client.ts';
@@ -281,6 +285,46 @@ export function createMotionStudioMcpServer(): McpServer {
         body: JSON.stringify({ text, lang, voice, mode, provider }),
       });
       return { content: [{ type: 'text', text: compactJson(res) }] };
+    },
+  );
+
+  server.tool(
+    'render_html_video',
+    'Render a 1080x1920 HTML/GSAP/Canvas composition via headless Chrome CDP + FFmpeg with voiceover, beat, and SFX.',
+    {
+      html_path: z.string().min(1),
+      output_path: z.string().min(1),
+      voice_path: z.string().optional(),
+      beat_path: z.string().optional(),
+      duration_secs: z.number().int().min(3).max(120).optional(),
+    },
+    async ({ html_path, output_path, voice_path, beat_path, duration_secs }) => {
+      const args = [
+        'D:/CODAGE/motion_dising/scripts/render-chromium-mp4.mjs',
+        '--html',
+        html_path,
+        '--out',
+        output_path,
+        '--duration',
+        String(duration_secs ?? 18),
+      ];
+      if (voice_path) args.push('--voice', voice_path);
+      if (beat_path) args.push('--beat', beat_path);
+      await execFileAsync('node', args, { timeout: 240_000 });
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              output_path,
+              duration_secs: duration_secs ?? 18,
+              width: 1080,
+              height: 1920,
+              fps: 30,
+            }),
+          },
+        ],
+      };
     },
   );
 
