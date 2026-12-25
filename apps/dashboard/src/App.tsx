@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Activity,
+  Blocks,
   Bot,
-  Clapperboard,
+  Check,
+  Copy,
   Film,
   FolderKanban,
   History,
@@ -11,25 +13,30 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
 import {
   api,
   connectMetricsSocket,
+  type ComponentSimilarityReport,
   type HealthResponse,
   type LiveMetricsSnapshot,
+  type MetricHistoryPoint,
+  type OptimizationRecommendation,
   type Project,
   type ProjectHistoryEntry,
   type RenderArtifact,
   type RenderJob,
   type RenderProfile,
   type Scene,
+  type SharedComponentRecord,
   type Video,
   type Workspace,
 } from './lib/api';
 
-type Section = 'studio' | 'videos' | 'agents' | 'monitoring';
+type Section = 'studio' | 'components' | 'monitoring' | 'agents';
 
 const SCENE_TEMPLATES = [
   { id: 'hero-title', label: 'Hero Title (GSAP)' },
@@ -71,6 +78,15 @@ export default function App() {
 
   const [videoModalOpen, setVideoModalOpen] = useState(false);
   const [videoTitle, setVideoTitle] = useState('');
+
+  const [metricHistory, setMetricHistory] = useState<MetricHistoryPoint[]>([]);
+  const [recommendations, setRecommendations] = useState<OptimizationRecommendation[]>([]);
+  const [components, setComponents] = useState<SharedComponentRecord[]>([]);
+  const [compQuery, setCompQuery] = useState('');
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
+  const [compareResults, setCompareResults] = useState<ComponentSimilarityReport[]>([]);
+  const [copiedMcp, setCopiedMcp] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -289,11 +305,42 @@ export default function App() {
     }
   };
 
+  const handleSearchComponents = async () => {
+    try {
+      const items = await api.searchComponents(compQuery.trim() || undefined);
+      setComponents(items);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible de charger le registre.');
+    }
+  };
+
+  const handleCompareProjects = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!compareA.trim() || !compareB.trim()) return;
+    try {
+      const res = await api.compareExternalProjects(compareA.trim(), compareB.trim());
+      setCompareResults(res);
+      setNotice(`${res.length} paire(s) de composants analysée(s).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Échec de la comparaison de projets.');
+    }
+  };
+
+  const handleLoadMonitoring = async () => {
+    try {
+      const [hist, recs] = await Promise.all([api.metricsHistory(25), api.listRecommendations()]);
+      setMetricHistory(hist);
+      setRecommendations(recs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible de charger les métriques.');
+    }
+  };
+
   const navItems: { id: Section; label: string; icon: React.ReactNode }[] = [
     { id: 'studio', label: 'Studio & Projets', icon: <Layers className="h-4 w-4" aria-hidden="true" /> },
-    { id: 'videos', label: 'Vidéos & Rendus', icon: <Clapperboard className="h-4 w-4" aria-hidden="true" /> },
-    { id: 'agents', label: 'Agents IA & MCP', icon: <Bot className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'components', label: 'Composants', icon: <Blocks className="h-4 w-4" aria-hidden="true" /> },
     { id: 'monitoring', label: 'Monitoring', icon: <Activity className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'agents', label: 'Agents IA & MCP', icon: <Bot className="h-4 w-4" aria-hidden="true" /> },
   ];
 
   return (
@@ -403,9 +450,36 @@ export default function App() {
 
           {section === 'agents' ? (
             <section className="max-w-3xl space-y-4 rounded-[12px] border border-white/8 bg-[#111318] p-5">
-              <h2 className="text-sm font-semibold">Connexion des Agents IA (MCP stdio)</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Connexion des Agents IA (MCP stdio)</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const snippet = JSON.stringify(
+                      {
+                        mcpServers: {
+                          'motion-studio': {
+                            command: 'node',
+                            args: ['--experimental-strip-types', 'apps/mcp-server/src/index.ts'],
+                            env: { MOTION_STUDIO_API_URL: 'http://127.0.0.1:4789' },
+                          },
+                        },
+                      },
+                      null,
+                      2,
+                    );
+                    void navigator.clipboard?.writeText(snippet);
+                    setCopiedMcp(true);
+                    window.setTimeout(() => setCopiedMcp(false), 2000);
+                  }}
+                  className="flex h-8 items-center gap-1.5 rounded-[6px] border border-white/16 bg-[#181B22] px-2.5 text-xs text-[#F3F4F6] hover:bg-white/10"
+                >
+                  {copiedMcp ? <Check className="h-3.5 w-3.5 text-[#10B981]" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedMcp ? 'Copié' : 'Copier JSON'}
+                </button>
+              </div>
               <p className="text-xs leading-relaxed text-[#9CA3AF]">
-                Motion Studio expose 15 outils MCP compacts, des Resources à la demande et 12 Skills
+                Motion Studio expose 17 outils MCP compacts, des Resources à la demande et 12 Skills
                 progressifs afin de piloter la production vidéo avec un minimum de tokens.
               </p>
               <pre className="overflow-x-auto rounded-[6px] border border-white/8 bg-[#1E1E1E] p-3 font-mono text-xs text-[#E5E7EB]">
@@ -420,6 +494,145 @@ export default function App() {
 }`}
               </pre>
             </section>
+          ) : section === 'components' ? (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <section className="space-y-4 rounded-[12px] border border-white/8 bg-[#111318] p-5">
+                <h2 className="text-sm font-semibold">Registre de Composants Partagés</h2>
+                <div className="flex gap-2">
+                  <input
+                    value={compQuery}
+                    onChange={(e) => setCompQuery(e.target.value)}
+                    placeholder="Rechercher un composant (ex. button, hero)..."
+                    className="h-9 flex-1 rounded-[6px] border border-white/16 bg-[#090A0D] px-3 text-xs text-[#F3F4F6]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleSearchComponents()}
+                    className="flex h-9 items-center gap-1.5 rounded-[6px] bg-[#3B82F6] px-3 text-xs font-medium text-white hover:bg-[#2563EB]"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                    Rechercher
+                  </button>
+                </div>
+                {components.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[#9CA3AF]">
+                    Aucun composant chargé. Lancez une recherche pour consulter le registre SQLite.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {components.map((c) => (
+                      <li key={c.id} className="flex items-center justify-between rounded-[6px] border border-white/8 bg-[#181B22] px-3 py-2 text-xs">
+                        <div>
+                          <div className="font-medium text-[#F3F4F6]">{c.name}</div>
+                          <div className="font-mono text-[11px] text-[#9CA3AF]">{c.category} · v{c.version}</div>
+                        </div>
+                        <span className="rounded-full bg-[#10B981]/15 px-2 py-0.5 font-mono text-[11px] text-[#10B981]">
+                          {c.confidence_score}%
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="space-y-4 rounded-[12px] border border-white/8 bg-[#111318] p-5">
+                <h2 className="text-sm font-semibold">Comparer deux projets externes</h2>
+                <form onSubmit={handleCompareProjects} className="space-y-2.5">
+                  <input
+                    value={compareA}
+                    onChange={(e) => setCompareA(e.target.value)}
+                    placeholder="Chemin Projet A (ex. D:/CODAGE/projet-a)"
+                    className="h-9 w-full rounded-[6px] border border-white/16 bg-[#090A0D] px-3 font-mono text-xs text-[#F3F4F6]"
+                  />
+                  <input
+                    value={compareB}
+                    onChange={(e) => setCompareB(e.target.value)}
+                    placeholder="Chemin Projet B (ex. D:/CODAGE/projet-b)"
+                    className="h-9 w-full rounded-[6px] border border-white/16 bg-[#090A0D] px-3 font-mono text-xs text-[#F3F4F6]"
+                  />
+                  <button
+                    type="submit"
+                    className="h-9 w-full rounded-[6px] bg-[#3B82F6] text-xs font-medium text-white hover:bg-[#2563EB]"
+                  >
+                    Analyser la convergence
+                  </button>
+                </form>
+                {compareResults.length > 0 && (
+                  <ul className="space-y-2 pt-2">
+                    {compareResults.slice(0, 6).map((r, i) => (
+                      <li key={i} className="flex items-center justify-between rounded-[6px] border border-white/8 bg-[#181B22] px-3 py-2 text-xs">
+                        <span>{r.component_a} ↔ {r.component_b}</span>
+                        <span className="font-mono text-[#10B981]">{r.score}% ({r.decision})</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          ) : section === 'monitoring' ? (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <section className="space-y-3 rounded-[12px] border border-white/8 bg-[#111318] p-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold">Historique Ring Buffer (Temps réel)</h2>
+                  <button
+                    type="button"
+                    onClick={() => void handleLoadMonitoring()}
+                    className="h-8 rounded-[6px] border border-white/16 bg-[#181B22] px-2.5 text-xs text-[#F3F4F6] hover:bg-white/10"
+                  >
+                    Charger l&apos;historique
+                  </button>
+                </div>
+                {metricHistory.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[#9CA3AF]">
+                    Cliquez sur « Charger l&apos;historique » pour inspecter les points collectés par Rust.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left font-mono text-xs tabular-nums">
+                      <thead className="border-b border-white/10 text-[#9CA3AF]">
+                        <tr>
+                          <th className="py-1.5">Heure</th>
+                          <th className="py-1.5">CPU</th>
+                          <th className="py-1.5">RAM</th>
+                          <th className="py-1.5">Studio</th>
+                          <th className="py-1.5">API</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {metricHistory.slice(-10).reverse().map((pt, idx) => (
+                          <tr key={idx}>
+                            <td className="py-1.5 text-[#9CA3AF]">{new Date(pt.ts).toLocaleTimeString()}</td>
+                            <td className="py-1.5">{pt.cpu_pct.toFixed(1)}%</td>
+                            <td className="py-1.5">{pt.ram_mb} Mo</td>
+                            <td className="py-1.5 text-[#10B981]">{pt.process_ram_mb} Mo</td>
+                            <td className="py-1.5">{pt.api_latency_ms.toFixed(2)} ms</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-3 rounded-[12px] border border-white/8 bg-[#111318] p-5">
+                <h2 className="text-sm font-semibold">Recommandations d&apos;Optimisation ({recommendations.length})</h2>
+                {recommendations.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[#9CA3AF]">
+                    Aucune régression détectée pour le moment.
+                  </p>
+                ) : (
+                  <ul className="space-y-2.5">
+                    {recommendations.map((rec) => (
+                      <li key={rec.id} className="rounded-[6px] border border-white/10 bg-[#181B22] p-3 text-xs">
+                        <div className="font-medium text-[#F3F4F6]">{rec.problem}</div>
+                        <div className="mt-1 text-[#9CA3AF]">{rec.proposed_solution}</div>
+                        <div className="mt-1 font-mono text-[11px] text-[#10B981]">Gain estimé : {rec.estimated_gain}</div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               {/* Workspaces */}

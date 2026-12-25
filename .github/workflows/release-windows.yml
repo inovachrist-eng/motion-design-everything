@@ -1,0 +1,54 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build_release_windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+
+      - name: Build Dashboard (dist)
+        working-directory: apps/dashboard
+        run: |
+          npm ci
+          npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build MotionStudio.exe (release)
+        run: cargo build --release -p ms-runtime
+
+      - name: Package Windows release archive & SHA256SUMS
+        shell: pwsh
+        run: |
+          $out = "dist-release\MotionStudio-windows-x64"
+          New-Item -ItemType Directory -Force "$out\dashboard" | Out-Null
+          Copy-Item "target\release\MotionStudio.exe" "$out\"
+          Copy-Item -Recurse "apps\dashboard\dist" "$out\dashboard\dist"
+          Copy-Item "README.md", "CHANGELOG.md" "$out\"
+          Compress-Archive -Path "$out\*" -DestinationPath "dist-release\MotionStudio-windows-x64.zip" -Force
+          $hash = (Get-FileHash "dist-release\MotionStudio-windows-x64.zip" -Algorithm SHA256).Hash
+          "$hash  MotionStudio-windows-x64.zip" | Out-File -Encoding ascii "dist-release\SHA256SUMS.txt"
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotionStudio-windows-x64
+          path: |
+            dist-release/MotionStudio-windows-x64.zip
+            dist-release/SHA256SUMS.txt
+          retention-days: 30

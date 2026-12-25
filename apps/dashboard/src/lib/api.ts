@@ -104,6 +104,47 @@ export interface RenderArtifact {
   created_at: string;
 }
 
+export interface MetricHistoryPoint {
+  ts: string;
+  cpu_pct: number;
+  ram_mb: number;
+  process_ram_mb: number;
+  api_latency_ms: number;
+}
+
+export interface OptimizationRecommendation {
+  id: string;
+  project_id: string;
+  video_id: string;
+  severity: string;
+  problem: string;
+  probable_cause: string;
+  proposed_solution: string;
+  estimated_gain: string;
+  regression_risk: string;
+  status: string;
+  created_at: string;
+}
+
+export interface SharedComponentRecord {
+  id: string;
+  name: string;
+  version: string;
+  category: string;
+  props_schema_json: string;
+  confidence_score: number;
+  created_at: string;
+}
+
+export interface ComponentSimilarityReport {
+  component_a: string;
+  component_b: string;
+  score: number;
+  decision: string;
+  suggested_name: string;
+  shared_props: string[];
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
@@ -165,6 +206,24 @@ export const api = {
   getJob: (jobId: string) => request<RenderJob>(`/api/jobs/${encodeURIComponent(jobId)}`),
   listRenders: (videoId: string) =>
     request<RenderArtifact[]>(`/api/videos/${encodeURIComponent(videoId)}/renders`),
+  metricsHistory: (limit = 30) =>
+    request<MetricHistoryPoint[]>(`/api/metrics/history?limit=${limit}`),
+  listRecommendations: (projectId?: string) => {
+    const q = projectId ? `?project_id=${encodeURIComponent(projectId)}` : '';
+    return request<OptimizationRecommendation[]>(`/api/recommendations${q}`);
+  },
+  searchComponents: (q?: string, category?: string) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (category) params.set('category', category);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return request<SharedComponentRecord[]>(`/api/components/registry${qs}`);
+  },
+  compareExternalProjects: (project_a_path: string, project_b_path: string) =>
+    request<ComponentSimilarityReport[]>('/api/components/compare', {
+      method: 'POST',
+      body: JSON.stringify({ project_a_path, project_b_path }),
+    }),
 };
 
 export function connectMetricsSocket(
