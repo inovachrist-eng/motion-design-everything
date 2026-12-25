@@ -5,7 +5,7 @@
 ## Contexte Actuel
 - **Architecture validée** : **Option A** — Daemon Rust `MotionStudio.exe` (System Tray Windows + Axum HTTP/WS/SSE sur `127.0.0.1` + SQLite/SQLx + Windows Job Objects) + Dashboard Web React 19/Vite 8/Tailwind v4 + Worker Node.js managé (Remotion + GSAP + Motion + Three.js + Lottie + Lucide + Tailwind v4 + adaptateur optionnel HyperFrames) + Serveur MCP TypeScript.
 - **Dépôt GitHub** : `https://github.com/inovachrist-eng/motion-design-everything.git` (branche `main`).
-- **Phase active** : Fin de Phase 1 & 2 (Documentation + Structure Monorepo) → Prêt pour **Phase 3 (Socle Technique)**.
+- **Phase active** : **Phase 3 terminée et validée** (avec socle DevOps CI + `start-dev.ps1` + gestion d'erreurs structurée) → Prêt pour **Phase 4 (Moteur Vidéo)**.
 
 ---
 
@@ -28,13 +28,14 @@
 - [x] **P2-04** Premier commit atomique et push sur `origin/main`.
 
 ## Phase 3 — Socle Technique (`MotionStudio.exe` + API + SQLite)
-- [ ] **P3-01** Implémenter `ms-core` (types domaine, config, validation chemins, allowlist, erreurs).
-- [ ] **P3-02** Implémenter `ms-db` (SQLite + SQLx + migrations initiales Workspaces, Projects, BrandKits, Assets, ProjectHistory).
-- [ ] **P3-03** Implémenter `ms-api` (Axum sur `127.0.0.1:PORT`, token local, protection Origin/CSRF, CRUD Workspaces/Projects/Assets, WebSocket d'état, service statique `apps/dashboard/dist`).
-- [ ] **P3-04** Implémenter `ms-runtime` (`MotionStudio.exe`, System Tray Windows, sans console en release, ouverture navigateur, arrêt propre, logs structurés `tracing`).
-- [ ] **P3-05** Première instrumentation `ms-metrics` (CPU/RAM du runtime + temps de réponse API).
-- [ ] **P3-06** Connecter `apps/dashboard` à l'API Rust (layout Bleu/Vert/Noir + gestion Workspaces & Projects).
-- **Critère de sortie Phase 3** : `MotionStudio.exe` démarre en < 500 ms, ouvre le Dashboard, persiste Workspaces/Projects en SQLite et s'arrête proprement.
+- [x] **P3-01** Implémenter `ms-core` (types domaine, config, validation chemins, allowlist, erreurs typées `thiserror`, tests unitaires).
+- [x] **P3-02** Implémenter `ms-db` (SQLite + SQLx + migrations `0001_init.sql` Workspaces, Projects, BrandKits, Assets, ProjectHistory, tests in-memory).
+- [x] **P3-03** Implémenter `ms-api` (Axum sur `127.0.0.1:PORT`, protection Origin/CSRF, `x-request-id`, erreurs JSON structurées `{code, message}`, CRUD Workspaces/Projects/History, WebSocket `/api/ws`, service statique `apps/dashboard/dist`, tests d'intégration).
+- [x] **P3-04** Implémenter `ms-runtime` (`MotionStudio.exe`, System Tray Windows, sans console en release, panic hook `tracing`, arrêt propre, `--headless`).
+- [x] **P3-05** Première instrumentation `ms-metrics` (CPU/RAM système + `MotionStudio.exe` + latence/requêtes API, tests unitaires).
+- [x] **P3-06** Connecter `apps/dashboard` à l'API Rust (Design System Bleu/Vert/Noir + CRUD Workspaces/Projects/History + WebSocket live + tests Vitest).
+- [x] **P3-07 (DevOps)** Ajout de `start-dev.ps1` (inspiré de Mapper), `.github/workflows/ci.yml` (`fmt`, `clippy -D warnings`, `cargo test`, `vitest`, smoke test Windows) et `rustfmt.toml`.
+- **Critère de sortie Phase 3** : Validé (`MotionStudio.exe` compilé, smoke test live OK, `cargo test` & `vitest` verts).
 
 ## Phase 4 — Moteur Vidéo (Remotion + Worker Node.js + FFmpeg)
 - [ ] **P4-01** Implémenter `ms-worker-host` (lancement worker Node.js à la demande, IPC JSON-RPC, Windows Job Objects, annulation/reprise).

@@ -1,5 +1,354 @@
 //! Local HTTP/WebSocket/SSE API bound to 127.0.0.1.
 
-pub fn bind_address() -> String {
-    format!("{}:{}", ms_core::DEFAULT_BIND_HOST, ms_core::DEFAULT_PORT)
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Path, Query, Request, State};
+use axum::http::{header, HeaderName, HeaderValue, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use ms_core::{
+    new_id, CoreError, CreateProjectInput, CreateWorkspaceInput, HealthResponse,
+    UpdateProjectInput, APP_NAME, APP_VERSION,
+};
+use ms_db::Database;
+use ms_metrics::MetricsCollector;
+use serde::Deserialize;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tower_http::services::{ServeDir, ServeFile};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: Database,
+    pub metrics: Arc<MetricsCollector>,
+    pub started_at: Instant,
+    pub bind_addr: String,
+    pub dashboard_dist: Option<PathBuf>,
+}
+
+pub fn build_router(state: AppState) -> Router {
+    let api_routes = Router::new()
+        .route("/health", get(health))
+        .route("/metrics/live", get(metrics_live))
+        .route("/ws", get(ws_handler))
+        .route("/workspaces", get(list_workspaces).post(create_workspace))
+        .route(
+            "/workspaces/{id}",
+            get(get_workspace).delete(delete_workspace),
+        )
+        .route("/projects", get(list_projects).post(create_project))
+        .route(
+            "/projects/{id}",
+            get(get_project)
+                .patch(update_project)
+                .delete(delete_project),
+        )
+        .route("/projects/{id}/history", get(list_project_history))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            metrics_middleware,
+        ));
+
+    let mut router = Router::new()
+        .nest("/api", api_routes)
+        .layer(middleware::from_fn(local_origin_guard))
+        .layer(middleware::from_fn(request_id_middleware))
+        .with_state(state.clone());
+
+    if let Some(dist_dir) = state.dashboard_dist {
+        if dist_dir.exists() {
+            let index = dist_dir.join("index.html");
+            let serve = ServeDir::new(dist_dir).not_found_service(ServeFile::new(index));
+            router = router.fallback_service(serve);
+        }
+    }
+
+    router
+}
+
+async fn request_id_middleware(req: Request, next: Next) -> Response {
+    let req_id = new_id();
+    let mut res = next.run(req).await;
+    if let Ok(val) = HeaderValue::from_str(&req_id) {
+        res.headers_mut()
+            .insert(HeaderName::from_static("x-request-id"), val);
+    }
+    res
+}
+
+async fn local_origin_guard(req: Request, next: Next) -> Response {
+    if let Some(origin) = req.headers().get(header::ORIGIN) {
+        if let Ok(origin_str) = origin.to_str() {
+            let allowed = origin_str.starts_with("http://127.0.0.1")
+                || origin_str.starts_with("http://localhost");
+            if !allowed {
+                tracing::warn!(origin = %origin_str, "Blocked cross-site origin request");
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(serde_json::json!({
+                        "code": "FORBIDDEN_ORIGIN",
+                        "message": "cross-site origin blocked"
+                    })),
+                )
+                    .into_response();
+            }
+        }
+    }
+    next.run(req).await
+}
+
+async fn metrics_middleware(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    let start = Instant::now();
+    let res = next.run(req).await;
+    let elapsed_us = start.elapsed().as_micros() as u64;
+    let is_error = res.status().is_client_error() || res.status().is_server_error();
+    state.metrics.record_api_request(elapsed_us, is_error);
+    res
+}
+
+struct ApiError(CoreError);
+
+impl From<CoreError> for ApiError {
+    fn from(value: CoreError) -> Self {
+        Self(value)
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let (status, code) = match &self.0 {
+            CoreError::Validation(_) => (StatusCode::BAD_REQUEST, "VALIDATION_ERROR"),
+            CoreError::PathNotAllowed(_) | CoreError::PathTraversal(_) => {
+                (StatusCode::FORBIDDEN, "FORBIDDEN_PATH")
+            }
+            CoreError::NotFound(_) => (StatusCode::NOT_FOUND, "NOT_FOUND"),
+            CoreError::Conflict(_) => (StatusCode::CONFLICT, "CONFLICT"),
+            CoreError::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR"),
+        };
+        let message = self.0.to_string();
+        if status.is_server_error() {
+            tracing::error!(code = code, error = %message, "API internal error");
+        } else {
+            tracing::warn!(code = code, error = %message, "API client error");
+        }
+        (
+            status,
+            Json(serde_json::json!({
+                "code": code,
+                "message": message
+            })),
+        )
+            .into_response()
+    }
+}
+
+async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
+    let db_ok = state.db.health_check().await;
+    Json(HealthResponse {
+        status: if db_ok {
+            "ok".into()
+        } else {
+            "degraded".into()
+        },
+        app: APP_NAME.into(),
+        version: APP_VERSION.into(),
+        bind_addr: state.bind_addr,
+        uptime_secs: state.started_at.elapsed().as_secs(),
+        db_ok,
+    })
+}
+
+async fn metrics_live(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.metrics.snapshot())
+}
+
+async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_ws(socket, state))
+}
+
+async fn handle_ws(mut socket: WebSocket, state: AppState) {
+    let mut interval = tokio::time::interval(Duration::from_secs(2));
+    loop {
+        tokio::select! {
+            _ = interval.tick() => {
+                let snap = state.metrics.snapshot();
+                if let Ok(payload) = serde_json::to_string(&serde_json::json!({
+                    "type": "metrics",
+                    "data": snap
+                })) {
+                    if socket.send(Message::Text(payload.into())).await.is_err() {
+                        break;
+                    }
+                }
+            }
+            msg = socket.recv() => {
+                match msg {
+                    Some(Ok(Message::Close(_))) | None => break,
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+async fn list_workspaces(State(state): State<AppState>) -> Result<impl IntoResponse, ApiError> {
+    let items = state.db.list_workspaces().await?;
+    Ok(Json(items))
+}
+
+async fn get_workspace(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    let item = state.db.get_workspace(&id).await?;
+    Ok(Json(item))
+}
+
+async fn create_workspace(
+    State(state): State<AppState>,
+    Json(input): Json<CreateWorkspaceInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let created = state.db.create_workspace(input).await?;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+async fn delete_workspace(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    state.db.delete_workspace(&id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct ProjectQuery {
+    workspace_id: Option<String>,
+}
+
+async fn list_projects(
+    State(state): State<AppState>,
+    Query(q): Query<ProjectQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    let items = state.db.list_projects(q.workspace_id.as_deref()).await?;
+    Ok(Json(items))
+}
+
+async fn get_project(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    let item = state.db.get_project(&id).await?;
+    Ok(Json(item))
+}
+
+async fn create_project(
+    State(state): State<AppState>,
+    Json(input): Json<CreateProjectInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let created = state.db.create_project(input).await?;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+async fn update_project(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(input): Json<UpdateProjectInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let updated = state.db.update_project(&id, input).await?;
+    Ok(Json(updated))
+}
+
+async fn delete_project(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    state.db.delete_project(&id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_project_history(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    let entries = state.db.list_project_history(&id, 50).await?;
+    Ok(Json(entries))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Method;
+    use tower::ServiceExt;
+
+    async fn test_router() -> Router {
+        let db = Database::connect_in_memory().await.unwrap();
+        let state = AppState {
+            db,
+            metrics: Arc::new(MetricsCollector::new()),
+            started_at: Instant::now(),
+            bind_addr: "127.0.0.1:4789".into(),
+            dashboard_dist: None,
+        };
+        build_router(state)
+    }
+
+    #[tokio::test]
+    async fn health_and_workspace_project_crud_work() {
+        let app = test_router().await;
+
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/health")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert!(res.headers().contains_key("x-request-id"));
+
+        let missing = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/projects/does-not-exist")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+        assert!(missing.headers().contains_key("x-request-id"));
+
+        let ws_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/workspaces")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"name":"Client Alpha"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ws_res.status(), StatusCode::CREATED);
+
+        let evil_res = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/health")
+                    .header(header::ORIGIN, "https://evil.example")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(evil_res.status(), StatusCode::FORBIDDEN);
+    }
 }

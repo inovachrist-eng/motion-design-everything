@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches: ['*']
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify_rust:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Unit & integration tests
+        run: cargo test --workspace
+
+  verify_dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/dashboard
+        run: npm ci
+
+      - name: ESLint
+        working-directory: apps/dashboard
+        run: npm run lint
+
+      - name: Typecheck
+        working-directory: apps/dashboard
+        run: npm run typecheck
+
+      - name: Unit tests
+        working-directory: apps/dashboard
+        run: npm test
+
+      - name: Production build
+        working-directory: apps/dashboard
+        run: npm run build
+
+  smoke_runtime_windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    needs:
+      - verify_rust
+      - verify_dashboard
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build MotionStudio.exe
+        run: cargo build -p ms-runtime
+
+      - name: Smoke test headless runtime
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath "target/debug/MotionStudio.exe" -ArgumentList "--headless","--port","4799","--data-dir","tmp/ci-smoke" -PassThru
+          try {
+            Start-Sleep -Seconds 2
+            $h = Invoke-RestMethod -Uri "http://127.0.0.1:4799/api/health"
+            if (-not $h.db_ok) { throw "DB health check failed" }
+            $m = Invoke-RestMethod -Uri "http://127.0.0.1:4799/api/metrics/live"
+            if ($m.ram_total_mb -le 0) { throw "Invalid RAM metric" }
+          } finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          }
+
+  finally:
+    runs-on: ubuntu-latest
+    needs:
+      - verify_rust
+      - verify_dashboard
+      - smoke_runtime_windows
+    steps:
+      - run: echo "Motion Studio CI checks passed."
