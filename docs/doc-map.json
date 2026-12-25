@@ -1,37 +1,55 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "largeDiffLineThreshold": 150,
+  "ignorePatterns": ["\\.css$", "\\.test\\.[jt]sx?$", "\\.spec\\.[jt]sx?$", "\\.snap$"],
   "mappings": [
     {
-      "codePaths": ["crates/ms-runtime/**", "crates/ms-worker-host/**"],
-      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/OBSERVABILITY.md"]
+      "name": "Rust Runtime & Worker Host",
+      "codePrefixes": ["crates/ms-runtime/", "crates/ms-worker-host/"],
+      "severity": "mandatory",
+      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/OBSERVABILITY.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },
     {
-      "codePaths": ["crates/ms-api/**", "crates/ms-core/**"],
-      "docs": ["docs/ARCHITECTURE.md", "docs/MCP_SPECIFICATION.md"]
+      "name": "Local API & Core Contracts",
+      "codePrefixes": ["crates/ms-api/", "crates/ms-core/"],
+      "severity": "mandatory",
+      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/MCP_SPECIFICATION.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },
     {
-      "codePaths": ["crates/ms-db/**"],
-      "docs": ["docs/DATA_MODEL.md"]
+      "name": "SQLite Schema & Migrations",
+      "codePrefixes": ["crates/ms-db/migrations/"],
+      "severity": "mandatory",
+      "docs": ["docs/DATA_MODEL.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },
     {
-      "codePaths": ["crates/ms-metrics/**"],
-      "docs": ["docs/OBSERVABILITY.md", "docs/PERFORMANCE_PLAN.md"]
+      "name": "Windows Metrics & Observability",
+      "codePrefixes": ["crates/ms-metrics/"],
+      "severity": "recommended",
+      "docs": ["docs/OBSERVABILITY.md", "docs/PERFORMANCE_PLAN.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },
     {
-      "codePaths": ["apps/dashboard/**"],
-      "docs": ["README.md", "docs/ARCHITECTURE.md"]
+      "name": "Dashboard Frontend",
+      "codePrefixes": ["apps/dashboard/src/"],
+      "severity": "recommended",
+      "docs": ["README.md", "apps/dashboard/README.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },
     {
-      "codePaths": ["apps/render-worker/**", "packages/video-engine/**", "packages/scene-library/**"],
-      "docs": ["docs/ARCHITECTURE.md", "docs/PERFORMANCE_PLAN.md"]
+      "name": "Video Engine & Scene Library",
+      "codePrefixes": ["apps/render-worker/", "packages/video-engine/", "packages/scene-library/"],
+      "severity": "mandatory",
+      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/PERFORMANCE_PLAN.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },
     {
-      "codePaths": ["apps/mcp-server/**", "packages/shared-schemas/**"],
-      "docs": ["docs/MCP_SPECIFICATION.md"]
+      "name": "MCP Server & Shared Schemas",
+      "codePrefixes": ["apps/mcp-server/", "packages/shared-schemas/"],
+      "severity": "mandatory",
+      "docs": ["README.md", "docs/MCP_SPECIFICATION.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     },
     {
-      "codePaths": ["skills/**"],
-      "docs": ["docs/SKILLS_SPECIFICATION.md"]
+      "name": "AI Agent Skills",
+      "codePrefixes": ["skills/"],
+      "severity": "mandatory",
+      "docs": ["docs/SKILLS_SPECIFICATION.md", "README.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     }
   ]
 }

@@ -1,0 +1,44 @@
+name: Docs Drift Check
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches: ['*']
+
+concurrency:
+  group: docs-drift-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check_docs_drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run docs-drift self-test
+        run: node scripts/check-docs-drift.mjs --self-test
+
+      - name: Analyze Git diff for required README / docs updates
+        id: drift
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+            if [ "$BASE" = "0000000000000000000000000000000000000000" ] || [ -z "$BASE" ]; then
+              BASE="HEAD~1"
+            fi
+          fi
+          node scripts/check-docs-drift.mjs --base "$BASE" --head "$HEAD"

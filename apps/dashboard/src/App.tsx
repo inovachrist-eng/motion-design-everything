@@ -48,8 +48,6 @@ export default function App() {
   const [projDesc, setProjDesc] = useState('');
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
     try {
       const [h, m, ws] = await Promise.all([
         api.health(),
@@ -63,6 +61,7 @@ export default function App() {
       setSelectedWsId(activeWs);
       const projs = await api.listProjects(activeWs || undefined);
       setProjects(projs);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur de connexion au runtime Rust');
     } finally {
@@ -71,8 +70,31 @@ export default function App() {
   }, [selectedWsId]);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    let active = true;
+    Promise.all([api.health(), api.metricsLive(), api.listWorkspaces()])
+      .then(async ([h, m, ws]) => {
+        if (!active) return;
+        setHealth(h);
+        setMetrics(m);
+        setWorkspaces(ws);
+        const firstWs = ws[0]?.id || '';
+        setSelectedWsId((prev) => prev || firstWs);
+        const projs = await api.listProjects(firstWs || undefined);
+        if (!active) return;
+        setProjects(projs);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Erreur de connexion au runtime Rust');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     return connectMetricsSocket(setMetrics, setWsConnected);

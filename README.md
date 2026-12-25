@@ -36,6 +36,12 @@ motion-design-everything/
 - Node.js (`22+` / `24+`) et `npm`
 - FFmpeg dans le `PATH`
 
+## Lancement rapide & CI
+
+- **Démarrage local (Windows)** : `.\start-dev.ps1` (options `-Only`, `-DryRun`, `-Detach`).
+- **CI principale** : [.github/workflows/ci.yml](.github/workflows/ci.yml) (`cargo fmt`, `cargo clippy -D warnings`, `cargo test`, `eslint`, `typecheck`, `vitest`, `vite build`, smoke test Windows).
+- **Contrôle de dérive documentaire** : [.github/workflows/docs-drift.yml](.github/workflows/docs-drift.yml) (`scripts/check-docs-drift.mjs` + `docs/doc-map.json`) — vérifie automatiquement que `README.md` et `docs/*.md` restent synchronisés avec les changements de code significatifs.
+
 ## Documentation & Suivi
 
 Point d'entrée principal pour le contexte et l'avancement :

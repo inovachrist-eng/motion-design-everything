@@ -5,6 +5,7 @@
 ## Contexte Actuel
 - **Architecture validée** : **Option A** — Daemon Rust `MotionStudio.exe` (System Tray Windows + Axum HTTP/WS/SSE sur `127.0.0.1` + SQLite/SQLx + Windows Job Objects) + Dashboard Web React 19/Vite 8/Tailwind v4 + Worker Node.js managé (Remotion + GSAP + Motion + Three.js + Lottie + Lucide + Tailwind v4 + adaptateur optionnel HyperFrames) + Serveur MCP TypeScript.
 - **Dépôt GitHub** : `https://github.com/inovachrist-eng/motion-design-everything.git` (branche `main`).
+- **Règle CI obligatoire** : avant de passer à la phase suivante, vérifier systématiquement que les workflows GitHub Actions **`CI`** et **`Docs Drift Check`** sont 100 % verts (`conclusion: success`).
 - **Phase active** : **Phase 4 terminée et validée** (Moteur vidéo, cache par scène SHA-256, concaténation FFmpeg, versions & rendus immuables) → Prêt pour **Phase 5 (Intelligence des Composants)**.
 
 ---
