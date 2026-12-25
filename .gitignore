@@ -58,3 +58,5 @@ Desktop.ini
 
 # Ephemeral v2 visual previews
 productions/*/preview-v2/
+productions/*/preview-v3/
+productions/*/*-v3.mp4

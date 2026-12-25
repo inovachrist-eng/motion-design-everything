@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compactJson, paginate } from './client.ts';
 import { createMotionStudioMcpServer } from './index.ts';
@@ -34,7 +34,7 @@ describe('Motion Studio MCP Server helpers', () => {
   it('instantiates MCP server without hardcoded Windows paths', () => {
     const server = createMotionStudioMcpServer();
     expect(server).toBeDefined();
-    const src = fs.readFileSync(path.resolve(process.cwd(), 'apps/mcp-server/src/index.ts'), 'utf8');
+    const src = fs.readFileSync(fileURLToPath(new URL('./index.ts', import.meta.url)), 'utf8');
     expect(src).not.toContain('D:/CODAGE/');
   });
 });
