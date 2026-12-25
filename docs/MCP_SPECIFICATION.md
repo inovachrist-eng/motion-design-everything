@@ -45,3 +45,11 @@
 - **Découverte & Composants** : `discover_components` (`detail: compact|standard|full`), `get_component_spec`, Resource `motion://registry/components` et `motion://capabilities/artistique`.
 - **Édition différentielle & Transactionnelle** : `validate_mde`, `patch_mde_scene`, `patch_mde_element`, `update_mde_timeline`, `apply_patch` (`expected_revision` + `REVISION_CONFLICT`), `rollback_mde_revision`.
 - **Qualité & Rendu Asynchrone** : `preview_mde_scenes`, `inspect_mde_visual` (Niveau 3 DOM), `audit_mp4_output` (Niveau 4 FFprobe), `render_mde_project` (async), `get_mde_render_status`, `cancel_mde_render`.
+- **Pipeline MCP-First MDE v5 (3-file DI, LayoutRegistry, Validation bloquante)** :
+  - `init_video_vision` : crée le scaffold 3 fichiers (`vision.mde.json` + `tokens.mde.json` + `storyboard.mde.json`) adapté au brief (zéro édition `.ts`).
+  - `discover_layouts` : interroge le `LayoutRegistry` par intention ou famille (`editorial-2d`, `cinema-media`, `spatial-3d`, `code-terminal`, `data-viz`, `web-capture`).
+  - `upsert_chapter` : écrit un chapitre modulaire dans `chapters/`, fusionne dans `storyboard.mde.json` et exécute immédiatement `validate_mde_strict`.
+  - `validate_mde_strict` : validation pré-rendu bloquante (`DUPLICATE_SCENE_TITLE`, `DUPLICATE_VOICEOVER`, `META_PROMPT_LEAK`, `ORPHAN_IMPORT`, `LONG_SCENE_MISSING_CUES` > 6 s, `OFF_TOKEN_COLOR`, `VISUAL_MONOTONY`).
+  - `render_contact_sheet` : génère 1 PNG par scène (`--preview-only`) pour inspection visuelle obligatoire avant rendu 1080p.
+  - `extract_video_audio` : extrait l'audio 48 kHz + analyse des pauses vocales d'une vidéo de référence.
+  - `search_icons` : recherche dans la bibliothèque d'icônes 3 niveaux (`simple-icons`, `lucide`, cache Iconify).

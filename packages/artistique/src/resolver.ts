@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveExternalTokensAndVision } from './contracts.ts';
 import type { ArtistiqueChartSpec, ArtistiqueVideoSpec, MdeProjectSpec } from './types.ts';
 
 export interface ResolvedMdeContext {
@@ -40,7 +41,8 @@ export function resolveMdeProject(
     skipWebCapture?: boolean;
   },
 ): ResolvedMdeContext {
-  const spec: ArtistiqueVideoSpec = structuredClone(rawSpec);
+  const { spec: hydratedSpec } = resolveExternalTokensAndVision(rawSpec, opts.baseDir);
+  const spec: ArtistiqueVideoSpec = structuredClone(hydratedSpec);
   const resolvedAssets: Record<string, string> = {};
   const resolvedWeb: Record<string, { url: string; path: string; fullPage: boolean }> = {};
   const resolvedData: Record<string, unknown> = {};

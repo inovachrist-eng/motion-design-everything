@@ -60,3 +60,6 @@ Desktop.ini
 productions/*/preview-v2/
 productions/*/preview-v3/
 productions/*/*-v3.mp4
+
+# Local AI training & self-improvement lab
+entrainement/

@@ -1,5 +1,11 @@
 import type { SceneBackgroundSpec } from './backgrounds.ts';
 import type { CameraRigSpec } from './camera.ts';
+import type {
+  ComparisonArenaSpec,
+  CycleLoopSpec,
+  FlowDiagramSpec,
+  TimelineRailSpec,
+} from './diagrams.ts';
 import type { SceneComposition } from './scene-graph.ts';
 import type { SceneAudioSpec, TimelineSpec } from './timeline.ts';
 
@@ -15,10 +21,11 @@ export interface SceneTimingMetadata {
   words: TimedCue[];
 }
 
-export type ArtistiqueTheme = 'light-editorial' | 'dark-studio';
+export type ArtistiqueTheme = 'light-editorial' | 'dark-studio' | 'mapper-editorial';
 export type ArtistiqueMood =
   | 'light-editorial'
   | 'dark-studio'
+  | 'mapper-editorial'
   | 'nostalgia-warm'
   | 'oxide-rust'
   | 'midnight-blue';
@@ -37,7 +44,68 @@ export type ArtistiqueLayout =
   | 'data-chart'
   | 'collage-nostalgia'
   | 'quote-cinema'
+  | 'flow-diagram'
+  | 'cycle-loop'
+  | 'timeline-rail'
+  | 'comparison-arena'
+  | 'chapter-card'
+  | 'punchline'
+  | 'decomposition-tree'
+  | 'before-after'
+  | 'strikethrough-stamp'
+  | 'editorial-data'
+  | 'comparison-matrix'
+  | 'isometric-voxel'
+  | 'spatial-3d'
+  | 'migration-grid'
+  | 'hybrid-tool-cards'
+  | 'inline-char-diff'
+  | 'latency-brace'
   | 'custom-tailwind';
+
+export interface FontConfigSpec {
+  display?: string;
+  body?: string;
+  mono?: string;
+  weights?: number[];
+  source?: 'google' | 'system';
+}
+
+export interface PaletteOverrideSpec {
+  canvas?: string;
+  cardLight?: string;
+  cardDark?: string;
+  accent?: string;
+  ink?: string;
+  muted?: string;
+  danger?: string;
+  success?: string;
+  amber?: string;
+}
+
+export interface SceneBeatEvent {
+  atSec: number;
+  action: 'reveal' | 'focus' | 'strike' | 'stamp' | 'pan';
+  target?: string;
+  sfx?: string;
+}
+
+export interface SceneCueEvent {
+  atSec: number;
+  atWord?: string;
+  reveal?: string | number;
+  focus?: number;
+  action?: 'reveal' | 'focus' | 'strike' | 'stamp' | 'pan';
+  sfx?: string;
+}
+
+export type CameraMoveDirection =
+  | 'pan-up'
+  | 'pan-down'
+  | 'pan-left'
+  | 'pan-right'
+  | 'zoom-in'
+  | 'zoom-out';
 
 export type TransitionType =
   | 'dissolve'
@@ -130,6 +198,17 @@ export interface ArtistiqueSceneSpec {
   subtitleStyle?: 'editorial' | 'minimal' | 'off';
   background?: SceneBackgroundSpec;
   camera?: CameraRigSpec;
+  cameraMove?: CameraMoveDirection;
+  durationSec?: number;
+  sourceTag?: string;
+  layoutZone?: 'center' | 'left-anchor' | 'top-left' | 'split-asymmetric';
+  beats?: SceneBeatEvent[];
+  cues?: SceneCueEvent[];
+  archetypeData?: Record<string, unknown>;
+  flowDiagram?: FlowDiagramSpec;
+  cycleLoop?: CycleLoopSpec;
+  timelineRail?: TimelineRailSpec;
+  comparisonArena?: ComparisonArenaSpec;
   composition?: SceneComposition;
   timeline?: TimelineSpec;
   audio?: SceneAudioSpec;
@@ -174,6 +253,13 @@ export interface MdeDirection {
   filmGrain?: number;
   syncMode?: 'voice' | 'fixed';
   captions?: boolean;
+  hideFooter?: boolean;
+  sfx?: boolean;
+  fonts?: FontConfigSpec;
+  palette?: PaletteOverrideSpec;
+  safeZone?: { top: number; right: number; bottom: number; left: number };
+  motion?: { enterEase?: string; panEase?: string };
+  audioTrack?: string;
   voice?: string | { voice?: string; id?: string; lang?: string; rate?: string; provider?: string };
   voiceRate?: string;
   defaultTransition?: ArtistiqueTransitionSpec;
@@ -187,6 +273,8 @@ export interface ArtistiqueVideoSpec {
   $schema?: string;
   schemaVersion?: string;
   revision?: number;
+  tokensRef?: string;
+  visionRef?: string;
   id?: string;
   title?: string;
   format?: ArtistiqueFormat;

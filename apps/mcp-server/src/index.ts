@@ -9,11 +9,14 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import {
   applyTransactionalPatch,
+  discoverLayouts,
   patchMdeScene,
   patchSceneElement,
   runStaticQa,
+  searchAvailableIcons,
   upsertKeyframe,
   moveTrack,
+  validateMdeStrict,
 } from '../../../packages/artistique/src/index.ts';
 import {
   getComponent,
@@ -876,6 +879,180 @@ export function createMotionStudioMcpServer(): McpServer {
     },
   );
 
+  server.tool(
+    'extract_video_audio',
+    'Extract clean 48kHz stereo audio and speech pause timestamps from a reference video for audio-driven recreation.',
+    {
+      video_path: z.string().min(1),
+      output_audio_path: z.string().min(1),
+      start_sec: z.number().min(0).optional(),
+      duration_sec: z.number().positive().optional(),
+    },
+    async ({ video_path, output_audio_path, start_sec, duration_sec }) => {
+      const args = [
+        path.join(SCRIPTS_DIR, 'extract-audio.mjs'),
+        '--video',
+        video_path,
+        '--out',
+        output_audio_path,
+      ];
+      if (start_sec !== undefined) args.push('--start', String(start_sec));
+      if (duration_sec !== undefined) args.push('--duration', String(duration_sec));
+      const { stdout } = await execFileAsync(process.execPath, args, { timeout: 60_000 });
+      return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
+    },
+  );
+
+  server.tool(
+    'search_icons',
+    'Search official brand/framework/language SVG logos (simple-icons) and UI icons (lucide) before authoring scenes.',
+    { query: z.string().min(1), limit: z.number().int().min(1).max(30).optional() },
+    async ({ query, limit }) => {
+      const items = searchAvailableIcons(query, limit ?? 12);
+      return { content: [{ type: 'text', text: compactJson(items) }] };
+    },
+  );
+
+  server.tool(
+    'validate_mde_strict',
+    'Blocking pre-render QA validator: rejects duplicate titles/voiceovers, meta-prompt leaks, off-token electric blues, orphan imports, missing cues on >6s scenes, and incomplete layout payloads.',
+    { mde_path: z.string().min(1) },
+    async ({ mde_path }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const report = validateMdeStrict(raw);
+      return { content: [{ type: 'text', text: compactJson(report) }] };
+    },
+  );
+
+  server.tool(
+    'init_video_vision',
+    'Create a 3-file DI project scaffold (vision.mde.json + tokens.mde.json + empty storyboard.mde.json) tailored to the brief.',
+    {
+      project_dir: z.string().min(1),
+      title: z.string().min(1),
+      mode: z.enum(['documentary', 'keynote', 'product-demo', 'kinetic-editorial']).optional(),
+      accent: z.string().optional(),
+      canvas: z.string().optional(),
+      surface_dark: z.string().optional(),
+      font_display: z.string().optional(),
+      font_body: z.string().optional(),
+    },
+    async ({ project_dir, title, mode, accent, canvas, surface_dark, font_display, font_body }) => {
+      fs.mkdirSync(path.join(project_dir, 'chapters'), { recursive: true });
+      const tokens = {
+        name: `${title} Tokens`,
+        colors: {
+          canvas: canvas || '#F5F5F6',
+          surface: '#FFFFFF',
+          surfaceDark: surface_dark || '#0A0A0B',
+          ink: '#0A0A0B',
+          inkMuted: '#5C5C62',
+          inkOnDark: '#F5F5F6',
+          accent: accent || '#2563EB',
+          success: '#229A52',
+          warning: '#D99B26',
+          danger: '#DC2626',
+          connector: '#A1A1AA',
+        },
+        typography: {
+          display: font_display || 'Bricolage Grotesque',
+          body: font_body || 'Plus Jakarta Sans',
+          mono: 'JetBrains Mono',
+          source: 'google',
+        },
+        motion: { enterEase: 'power3.out', panEase: 'power2.inOut', defaultTransition: { type: 'dissolve', duration: 0.45 } },
+        safeZone: { top: 64, right: 96, bottom: 64, left: 96 },
+      };
+      const vision = {
+        mode: mode || 'documentary',
+        tokensRef: './tokens.mde.json',
+        acts: [],
+      };
+      const storyboard = {
+        $schema: 'mde/v5',
+        schemaVersion: '5.0.0',
+        title,
+        visionRef: './vision.mde.json',
+        tokensRef: './tokens.mde.json',
+        direction: { format: '16:9', theme: 'mapper-editorial', fps: 30, syncMode: 'voice', captions: false, hideFooter: true, sfx: true },
+        scenes: [],
+      };
+      fs.writeFileSync(path.join(project_dir, 'tokens.mde.json'), JSON.stringify(tokens, null, 2));
+      fs.writeFileSync(path.join(project_dir, 'vision.mde.json'), JSON.stringify(vision, null, 2));
+      fs.writeFileSync(path.join(project_dir, 'storyboard.mde.json'), JSON.stringify(storyboard, null, 2));
+      return { content: [{ type: 'text', text: compactJson({ ok: true, project_dir }) }] };
+    },
+  );
+
+  server.tool(
+    'discover_layouts',
+    'Query the dynamic LayoutRegistry by intent or family (editorial-2d, cinema-media, spatial-3d, code-terminal, data-viz, web-capture).',
+    {
+      intent: z.string().optional(),
+      family: z.enum(['editorial-2d', 'cinema-media', 'spatial-3d', 'code-terminal', 'data-viz', 'web-capture']).optional(),
+    },
+    async ({ intent, family }) => {
+      const items = discoverLayouts(intent, family).map((l) => ({
+        id: l.id,
+        family: l.family,
+        intentTags: l.intentTags,
+        description: l.description,
+        requiredFields: l.requiredFields,
+        example: l.example,
+      }));
+      return { content: [{ type: 'text', text: compactJson(items) }] };
+    },
+  );
+
+  server.tool(
+    'upsert_chapter',
+    'Write a modular chapter JSON inside <project_dir>/chapters/, merge into storyboard.mde.json, and run blocking validateMdeStrict.',
+    {
+      project_dir: z.string().min(1),
+      chapter_id: z.string().min(1),
+      scenes: z.array(z.record(z.string(), z.unknown())).min(1),
+    },
+    async ({ project_dir, chapter_id, scenes }) => {
+      const chapDir = path.join(project_dir, 'chapters');
+      fs.mkdirSync(chapDir, { recursive: true });
+      fs.writeFileSync(path.join(chapDir, `${chapter_id}.json`), JSON.stringify(scenes, null, 2));
+      const files = fs.readdirSync(chapDir).filter((f) => f.endsWith('.json')).sort();
+      const allScenes = files.flatMap((f) => JSON.parse(fs.readFileSync(path.join(chapDir, f), 'utf8')));
+      const sbPath = path.join(project_dir, 'storyboard.mde.json');
+      const sb = fs.existsSync(sbPath) ? JSON.parse(fs.readFileSync(sbPath, 'utf8')) : { $schema: 'mde/v5', scenes: [] };
+      sb.scenes = allScenes;
+      fs.writeFileSync(sbPath, JSON.stringify(sb, null, 2));
+      const report = validateMdeStrict(sb);
+      return { content: [{ type: 'text', text: compactJson({ ok: report.ok, chapter_id, totalScenes: allScenes.length, report }) }] };
+    },
+  );
+
+  server.tool(
+    'render_contact_sheet',
+    'Generate 1 preview PNG per scene (--preview-only) for mandatory visual inspection before launching a full 1080p render.',
+    {
+      spec_path: z.string().min(1),
+      preview_dir: z.string().min(1),
+      profile: z.enum(['draft', 'preview', 'production']).optional(),
+    },
+    async ({ spec_path, preview_dir, profile }) => {
+      const { stdout } = await execFileAsync(
+        process.execPath,
+        [
+          '--experimental-strip-types',
+          path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
+          '--spec', spec_path,
+          '--out', path.join(preview_dir, 'unused.mp4'),
+          '--profile', profile || 'production',
+          '--preview-only',
+          '--preview-dir', preview_dir,
+        ],
+        { timeout: 180_000 },
+      );
+      return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
+    },
+  );
+
   // --- On-demand Resources ---
   server.resource('skills-registry', 'motion://skills/registry', async (uri) => ({
     contents: [{ uri: uri.href, mimeType: 'application/json', text: compactJson(loadSkillRegistry()) }],
@@ -934,7 +1111,7 @@ export function createMotionStudioMcpServer(): McpServer {
           role: 'user',
           content: {
             type: 'text',
-            text: `Create an MDE v5 video about "${topic}" at ${mde_path}: 1) Use $schema="mde/v5" with direction.syncMode="voice" and captions=true, 2) Call validate_mde, 3) Call preview_mde_scenes to visually inspect PNGs, 4) Patch any scene via patch_mde_scene, 5) Call render_mde_project(profile="draft") and poll get_mde_render_status.`,
+            text: `Create an MDE v5 video about "${topic}" at ${mde_path}: 1) First call get_skill("motion-art-direction") and apply impeccable WCAG AA/AAA design rules (contrast >= 4.5:1, scrim >= 0.60 over photos, 60-30-10 color hierarchy, captions=false unless user explicitly requests subtitles), 2) Use $schema="mde/v5" with direction.syncMode="voice", 3) Call validate_mde, 4) Call preview_mde_scenes to visually inspect PNGs, 5) Patch any scene via patch_mde_scene or apply_patch, 6) Call render_mde_project(profile="production") and poll get_mde_render_status.`,
           },
         },
       ],

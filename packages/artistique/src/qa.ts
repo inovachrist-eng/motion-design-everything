@@ -93,6 +93,21 @@ export function runStaticQa(spec: MdeProjectSpec, baseDir?: string): QaReport {
       });
     }
 
+    if (scene.background && typeof scene.background === 'object') {
+      const layers = scene.background.type === 'sequence' ? scene.background.items : [scene.background];
+      for (const layer of layers) {
+        if ((layer.type === 'image-kenburns' || layer.type === 'video') && layer.scrim !== undefined && layer.scrim < 0.55) {
+          issues.push({
+            severity: 'warn',
+            sceneId: scene.id,
+            code: 'LOW_CONTRAST_SCRIM',
+            message: `Background ${layer.type} has scrim=${layer.scrim} (< 0.55), risking low WCAG text contrast.`,
+            suggestion: 'Increase background scrim to >= 0.60 for crisp foreground legibility.',
+          });
+        }
+      }
+    }
+
     if (scene.layout === 'browser-tour' && !scene.mediaRef && !scene.imagePath) {
       issues.push({
         severity: 'warn',
@@ -100,6 +115,32 @@ export function runStaticQa(spec: MdeProjectSpec, baseDir?: string): QaReport {
         code: 'MISSING_BROWSER_MEDIA',
         message: 'browser-tour layout has no mediaRef or imagePath.',
         suggestion: 'Bind a web capture via mediaRef: "web.<key>".',
+      });
+    }
+
+    if ((scene.minDuration ?? 0) > 10 && (!scene.beats || scene.beats.length === 0) && scene.layout !== 'browser-tour') {
+      issues.push({
+        severity: 'warn',
+        sceneId: scene.id,
+        code: 'SCENE_TOO_LONG_WITHOUT_BEATS',
+        message: `Scene "${scene.id}" lasts ${scene.minDuration}s (>10s) with no intra-scene beats[].`,
+        suggestion: 'Split into 3-8s scenes or add intra-scene beats[] so a visual event occurs every 3-5s.',
+      });
+    }
+
+    const codeLines = [
+      ...(scene.code?.lines || []),
+      ...(scene.codeDiff?.beforeLines || []),
+      ...(scene.codeDiff?.afterLines || []),
+    ];
+    const longestLine = codeLines.reduce((m, l) => Math.max(m, l.length), 0);
+    if (longestLine > 78) {
+      issues.push({
+        severity: 'warn',
+        sceneId: scene.id,
+        code: 'CODE_LINE_TOO_LONG',
+        message: `Code line reaches ${longestLine} chars (>78) in scene "${scene.id}".`,
+        suggestion: 'Keep code lines <= 78 chars or rely on CodeSurface auto-wrap/auto-fit.',
       });
     }
 
@@ -195,6 +236,18 @@ export function runStaticQa(spec: MdeProjectSpec, baseDir?: string): QaReport {
           suggestion: 'Check relative path from the .mde.json directory.',
         });
       }
+    }
+  }
+
+  if (spec.scenes.length >= 4) {
+    const kpiCount = spec.scenes.filter((s) => s.layout === 'stats' || s.layout === 'features').length;
+    if (kpiCount / spec.scenes.length > 0.4) {
+      issues.push({
+        severity: 'warn',
+        code: 'TOO_MANY_STATIC_KPI_SCENES',
+        message: `${kpiCount}/${spec.scenes.length} scenes use static stats/features cards (> 40%).`,
+        suggestion: 'Replace repetitive KPI cards with living diagrams: flow-diagram, cycle-loop, timeline-rail, comparison-arena, or code-evolution.',
+      });
     }
   }
 

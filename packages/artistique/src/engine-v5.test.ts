@@ -138,9 +138,20 @@ describe('MDE v5 Agent-First Composition Engine (Scenarios 1, 2, 4, 5, 6)', () =
   });
 
   it('Scenario 6: translates legacy MDE v4 layout project to Scene Graph without breaking compatibility', () => {
-    const p = path.resolve(process.cwd(), 'productions/tailwind-documentary/tailwind-doc.mde.json');
-    const raw = JSON.parse(fs.readFileSync(p, 'utf8')) as MdeProjectSpec;
-    const sg = layoutToSceneGraph(raw.scenes[0], { width: 1920, height: 1080 });
+    const legacySpec: MdeProjectSpec = {
+      $schema: 'mde/v4',
+      title: 'Legacy CSS Documentary',
+      scenes: [
+        {
+          id: 's01-hook',
+          layout: 'cinema-title',
+          title: 'L’histoire du CSS moderne',
+          subtitle: 'Des feuilles globales aux design tokens.',
+          voiceover: 'Souvenez-vous des fichiers CSS de cinq mille lignes.',
+        },
+      ],
+    };
+    const sg = layoutToSceneGraph(legacySpec.scenes[0], { width: 1920, height: 1080 });
     expect(sg.elements.some((e) => e.type === 'text' && e.content?.includes('CSS'))).toBe(true);
     expect(sg.width).toBe(1920);
   });

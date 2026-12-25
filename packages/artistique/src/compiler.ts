@@ -1,13 +1,29 @@
 import { pathToFileURL } from 'node:url';
+import {
+  buildArchetypeRuntimeJs,
+  EDITORIAL_TECH_CSS,
+  renderArchetypeHtml,
+} from './archetypes.ts';
 import { buildBackgroundRuntimeJs, renderDynamicBackgroundHtml } from './backgrounds.ts';
-import { renderLucideIcon } from './icons.ts';
+import { renderSmartIcon } from './brand-icons.ts';
+import {
+  buildDiagramRuntimeJs,
+  renderComparisonArenaHtml,
+  renderCycleLoopHtml,
+  renderFlowDiagramHtml,
+  renderTimelineRailHtml,
+} from './diagrams.ts';
 import { compileCompositionHtml } from './scene-graph.ts';
+import { getLayout } from './layout-registry.ts';
+import { renderCodeSurfaceShell } from './shiki.ts';
 import { highlightCodeLine } from './syntax.ts';
 import type {
   ArtistiqueFormat,
   ArtistiqueMood,
   ArtistiqueSceneSpec,
   ArtistiqueTheme,
+  FontConfigSpec,
+  PaletteOverrideSpec,
   SceneTimingMetadata,
 } from './types.ts';
 
@@ -76,68 +92,84 @@ function getMoodPalette(mood: ArtistiqueMood): MoodPalette {
       };
     case 'oxide-rust':
       return {
-        bg: 'bg-[#090B12]',
+        bg: 'bg-[#080B12]',
         text: 'text-[#F8FAFC]',
-        muted: 'text-[#94A3B8]',
-        card: 'bg-[#111624]/95 border border-[#38BDF8]/20 shadow-[0_20px_50px_rgba(0,0,0,0.55)]',
-        badge: 'bg-[#0F172A] border border-[#38BDF8]/30 text-[#7DD3FC]',
-        iconBox: 'bg-[#0EA5E9]/15 text-[#38BDF8] border border-[#38BDF8]/30',
+        muted: 'text-[#CBD5E1]',
+        card: 'bg-[#0F172A]/95 border border-[#38BDF8]/25 shadow-[0_20px_50px_rgba(0,0,0,0.55)]',
+        badge: 'bg-[#0F172A] border border-[#38BDF8]/35 text-[#7DD3FC]',
+        iconBox: 'bg-[#0EA5E9]/18 text-[#38BDF8] border border-[#38BDF8]/35',
         accentText: 'text-[#38BDF8]',
         accentHex: '#38BDF8',
         stageGradient:
           'radial-gradient(680px circle at 90% 10%, rgba(14,165,233,0.18), transparent 65%), radial-gradient(580px circle at 10% 90%, rgba(249,115,22,0.12), transparent 68%)',
-        progressTrack: 'bg-white/10',
+        progressTrack: 'bg-white/12',
         progressFill: 'bg-[#38BDF8]',
-        captionBg: 'bg-[#0B1120]/90 text-[#F8FAFC] border border-[#38BDF8]/25',
+        captionBg: 'bg-[#0B1120]/92 text-[#F8FAFC] border border-[#38BDF8]/25',
       };
     case 'midnight-blue':
       return {
         bg: 'bg-[#060914]',
         text: 'text-white',
-        muted: 'text-[#94A3B8]',
-        card: 'bg-[#0F1629]/90 border border-[#3B82F6]/20 shadow-[0_20px_50px_rgba(0,0,0,0.55)]',
-        badge: 'bg-[#111B33] border border-[#3B82F6]/30 text-[#93C5FD]',
-        iconBox: 'bg-[#2563EB]/20 text-[#60A5FA] border border-[#3B82F6]/30',
+        muted: 'text-[#CBD5E1]',
+        card: 'bg-[#0F172A]/94 border border-[#3B82F6]/25 shadow-[0_20px_50px_rgba(0,0,0,0.55)]',
+        badge: 'bg-[#111B33] border border-[#3B82F6]/35 text-[#93C5FD]',
+        iconBox: 'bg-[#2563EB]/20 text-[#60A5FA] border border-[#3B82F6]/35',
         accentText: 'text-[#60A5FA]',
         accentHex: '#60A5FA',
         stageGradient:
           'radial-gradient(660px circle at 90% 10%, rgba(37,99,235,0.20), transparent 65%), radial-gradient(560px circle at 10% 90%, rgba(16,185,129,0.13), transparent 68%)',
-        progressTrack: 'bg-white/10',
+        progressTrack: 'bg-white/12',
         progressFill: 'bg-[#3B82F6]',
-        captionBg: 'bg-[#0B1224]/90 text-white border border-[#3B82F6]/25',
+        captionBg: 'bg-[#0B1224]/92 text-white border border-[#3B82F6]/25',
       };
     case 'dark-studio':
       return {
-        bg: 'bg-[#05060A]',
+        bg: 'bg-[#07090F]',
         text: 'text-white',
-        muted: 'text-[#9CA3AF]',
-        card: 'bg-[#11141E]/90 border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.5)]',
-        badge: 'bg-[#11141E] border border-white/15 text-[#E5E7EB]',
-        iconBox: 'bg-[#3B82F6]/15 text-[#60A5FA] border border-[#3B82F6]/30',
-        accentText: 'text-[#3B82F6]',
-        accentHex: '#3B82F6',
+        muted: 'text-[#CBD5E1]',
+        card: 'bg-[#111827]/94 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.55)]',
+        badge: 'bg-[#111827] border border-white/20 text-[#F1F5F9]',
+        iconBox: 'bg-[#3B82F6]/18 text-[#60A5FA] border border-[#3B82F6]/35',
+        accentText: 'text-[#60A5FA]',
+        accentHex: '#60A5FA',
         stageGradient:
           'radial-gradient(640px circle at 90% 10%, rgba(37,99,235,0.18), transparent 65%), radial-gradient(560px circle at 10% 90%, rgba(16,185,129,0.12), transparent 68%)',
-        progressTrack: 'bg-white/10',
+        progressTrack: 'bg-white/12',
+        progressFill: 'bg-[#3B82F6]',
+        captionBg: 'bg-[#111827]/92 text-white border border-white/15',
+      };
+    case 'mapper-editorial':
+      return {
+        bg: 'bg-[#F5F5F6]',
+        text: 'text-[#0A0A0B]',
+        muted: 'text-[#5C5C62]',
+        card: 'bg-[#FFFFFF] border border-[#0A0A0B]/10 shadow-[0_10px_30px_rgba(10,10,11,0.06)]',
+        badge: 'bg-[#FFFFFF] border border-[#0A0A0B]/12 text-[#0A0A0B]',
+        iconBox: 'bg-[#2563EB]/10 text-[#2563EB] border border-[#2563EB]/25',
+        accentText: 'text-[#2563EB]',
+        accentHex: '#2563EB',
+        stageGradient:
+          'radial-gradient(640px circle at 92% 8%, rgba(37,99,235,0.08), transparent 66%), radial-gradient(560px circle at 8% 92%, rgba(10,10,11,0.04), transparent 66%)',
+        progressTrack: 'bg-[#0A0A0B]/10',
         progressFill: 'bg-[#2563EB]',
-        captionBg: 'bg-[#11141E]/90 text-white border border-white/15',
+        captionBg: 'bg-[#0A0A0B]/92 text-[#F5F5F6] border border-white/10',
       };
     case 'light-editorial':
     default:
       return {
-        bg: 'bg-white',
-        text: 'text-[#0A0A0B]',
-        muted: 'text-[#52525B]',
-        card: 'bg-[#F8FAFC] border border-black/10 shadow-[0_16px_40px_rgba(10,10,11,0.06)]',
-        badge: 'bg-[#F4F4F5] border border-black/10 text-[#0A0A0B]',
-        iconBox: 'bg-[#2563EB]/10 text-[#2563EB] border border-[#2563EB]/20',
-        accentText: 'text-[#2563EB]',
-        accentHex: '#2563EB',
+        bg: 'bg-[#FAF7F2]',
+        text: 'text-[#141413]',
+        muted: 'text-[#57534E]',
+        card: 'bg-[#FFFFFF] border border-[#141413]/8 shadow-[0_10px_30px_rgba(20,18,15,0.06)]',
+        badge: 'bg-[#FFFFFF] border border-[#141413]/12 text-[#141413]',
+        iconBox: 'bg-[#E85D22]/10 text-[#E85D22] border border-[#E85D22]/25',
+        accentText: 'text-[#E85D22]',
+        accentHex: '#E85D22',
         stageGradient:
-          'radial-gradient(640px circle at 92% 8%, rgba(37,99,235,0.11), transparent 66%), radial-gradient(560px circle at 8% 92%, rgba(16,185,129,0.10), transparent 66%)',
-        progressTrack: 'bg-black/10',
-        progressFill: 'bg-[#2563EB]',
-        captionBg: 'bg-[#0A0A0B]/88 text-white border border-white/10',
+          'radial-gradient(640px circle at 92% 8%, rgba(232,93,34,0.08), transparent 66%), radial-gradient(560px circle at 8% 92%, rgba(217,155,38,0.06), transparent 66%)',
+        progressTrack: 'bg-[#141413]/10',
+        progressFill: 'bg-[#E85D22]',
+        captionBg: 'bg-[#1A1918]/92 text-[#F5F2EB] border border-white/10',
       };
   }
 }
@@ -248,6 +280,12 @@ export function compileSceneHtml(
     timing?: SceneTimingMetadata;
     captions?: boolean;
     useXfade?: boolean;
+    hideFooter?: boolean;
+    fonts?: FontConfigSpec;
+    palette?: PaletteOverrideSpec;
+    safeZone?: { top: number; right: number; bottom: number; left: number };
+    motion?: { enterEase?: string; panEase?: string };
+    shikiMap?: Record<string, string>;
   },
 ): string {
   const { width, height } = getDimensions(opts.format);
@@ -283,7 +321,7 @@ export function compileSceneHtml(
 
   const badgeHtml = scene.badge
     ? `<div class="art-item inline-flex items-center gap-3 px-5 py-2 rounded-full text-lg font-semibold tracking-wide ${p.badge}">
-         <span>${renderLucideIcon(scene.badge.icon, 22, p.accentHex)}</span>
+         <span>${renderSmartIcon(scene.badge.icon, { size: 22, color: p.accentHex })}</span>
          <span>${esc(scene.badge.text)}</span>
        </div>`
     : '';
@@ -294,7 +332,7 @@ export function compileSceneHtml(
            .map(
              (f) => `<div class="art-card flex items-start gap-4 p-6 rounded-2xl ${p.card}">
                <div class="shrink-0 flex items-center justify-center w-14 h-14 rounded-xl ${p.iconBox}">
-                 ${renderLucideIcon(f.icon, 28, p.accentHex)}
+                 ${renderSmartIcon(f.icon, { size: 28, color: p.accentHex })}
                </div>
                <div>
                  <div class="text-2xl font-bold leading-snug">${formatFrenchTypography(f.label)}</div>
@@ -319,7 +357,7 @@ export function compileSceneHtml(
                      ? p.accentText
                      : p.text;
              return `<div class="art-card p-6 rounded-2xl ${p.card}">
-               <div class="mb-4 ${color}">${renderLucideIcon(st.icon, 32, 'currentColor')}</div>
+               <div class="mb-4 ${color}">${renderSmartIcon(st.icon, { size: 32, color: 'currentColor' })}</div>
                <div class="text-5xl font-extrabold tracking-tight ${color}">${esc(st.value)}</div>
                <div class="mt-2 text-lg font-medium ${p.muted}">${formatFrenchTypography(st.label)}</div>
              </div>`;
@@ -328,52 +366,58 @@ export function compileSceneHtml(
        </div>`
     : '';
 
+  const shikiCode = opts.shikiMap?.[`${scene.id}:code`];
+  const shikiBefore = opts.shikiMap?.[`${scene.id}:before`];
+  const shikiAfter = opts.shikiMap?.[`${scene.id}:after`];
+  const shikiFlow = opts.shikiMap?.[`${scene.id}:flow`];
+
   const codeHtml = scene.code
-    ? `<div class="art-card mt-7 rounded-2xl bg-[#0D1117] border border-white/15 p-7 text-left shadow-2xl">
-         <div class="flex items-center justify-between pb-4 mb-4 border-b border-white/10">
-           <div class="flex items-center gap-2.5 text-lg font-mono text-[#9CA3AF]">
-             ${renderLucideIcon('terminal', 20, '#38BDF8')}
-             <span>${esc(scene.code.filename)}</span>
-           </div>
-           ${
-             scene.code.badge
-               ? `<span class="px-3 py-1 rounded-full text-sm font-mono font-bold bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/30">${esc(scene.code.badge)}</span>`
-               : ''
-           }
-         </div>
-         <div class="font-mono text-xl leading-relaxed text-[#E5E7EB]">
-           ${renderCodeLines(scene.code.lines)}
-         </div>
-       </div>`
+    ? `<div class="mt-7 text-left">${renderCodeSurfaceShell(
+        shikiCode || renderCodeLines(scene.code.lines),
+        {
+          filename: scene.code.filename,
+          badge: scene.code.badge,
+          badgeVariant: 'success',
+          iconHtml: renderSmartIcon(
+            scene.code.filename.endsWith('.rs')
+              ? 'rust'
+              : scene.code.filename.endsWith('.php')
+                ? 'php'
+                : 'terminal',
+            { size: 18, color: '#38BDF8' },
+          ),
+        },
+      )}</div>`
     : '';
 
   const codeDiffHtml = scene.codeDiff
-    ? `<div class="grid grid-cols-2 gap-6 mt-7 perspective-[1600px]">
-         <div class="art-card art-3d-left rounded-2xl bg-[#161214] border border-rose-500/30 p-7 shadow-2xl">
-           <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
-             <span class="font-mono text-lg text-rose-400 font-bold">${esc(scene.codeDiff.beforeLabel)}</span>
-             <span class="px-3 py-1 rounded-full text-xs font-mono bg-rose-500/20 text-rose-300">AVANT</span>
+    ? `<div class="grid grid-cols-2 gap-6 mt-7 text-left">
+         <div class="art-card overflow-hidden rounded-[14px] border border-[#E8E2D8] bg-[#FFFFFF] text-[#141413] shadow-[0_10px_30px_rgba(20,18,15,0.06)]">
+           <div class="flex items-center justify-between gap-3 border-b border-[#E8E2D8] bg-[#F5F2EB] px-4 py-2.5">
+             <div class="flex items-center gap-2.5 min-w-0">
+               ${renderSmartIcon(scene.codeDiff.beforeLabel.toLowerCase().includes('php') ? 'php' : scene.codeDiff.beforeLabel.toLowerCase().includes('ts') ? 'typescript' : 'code', { size: 18 })}
+               <span class="truncate font-mono text-sm font-semibold text-[#141413]">${esc(scene.codeDiff.beforeLabel)}</span>
+             </div>
+             <span class="shrink-0 px-2.5 py-0.5 rounded-md border text-[11px] font-mono font-bold uppercase tracking-wider bg-[#DC2626]/12 text-[#DC2626] border-[#DC2626]/30">LEGACY</span>
            </div>
-           <div class="font-mono text-xl leading-relaxed text-rose-100/90">
-             ${renderCodeLines(scene.codeDiff.beforeLines)}
-           </div>
+           <div class="py-3.5 px-1 overflow-hidden">${shikiBefore || renderCodeLines(scene.codeDiff.beforeLines)}</div>
          </div>
-         <div class="art-card art-3d-right rounded-2xl bg-[#0D1424] border border-emerald-400/35 p-7 shadow-2xl">
-           <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
-             <span class="font-mono text-lg text-emerald-400 font-bold">${esc(scene.codeDiff.afterLabel)}</span>
-             <span class="px-3 py-1 rounded-full text-xs font-mono bg-emerald-500/20 text-emerald-300">APRÈS</span>
-           </div>
-           <div class="font-mono text-xl leading-relaxed text-emerald-50">
-             ${renderCodeLines(scene.codeDiff.afterLines)}
-           </div>
-         </div>
+         ${renderCodeSurfaceShell(shikiAfter || renderCodeLines(scene.codeDiff.afterLines), {
+           filename: scene.codeDiff.afterLabel,
+           badge: 'CIBLE',
+           badgeVariant: 'success',
+           iconHtml: renderSmartIcon(
+             scene.codeDiff.afterLabel.toLowerCase().includes('rust') ? 'rust' : 'code',
+             { size: 18, color: '#E85D22' },
+           ),
+         })}
        </div>`
     : '';
 
   const ctaHtml = scene.cta
     ? `<div class="art-card mt-9 inline-flex flex-col gap-2 px-9 py-6 rounded-2xl bg-[#0A0A0B] text-white shadow-2xl border border-white/10">
          <div class="flex items-center gap-3 font-mono text-3xl font-bold text-[#34D399]">
-           ${renderLucideIcon('rocket', 30, '#34D399')}
+           ${renderSmartIcon('rocket', { size: 30, color: '#34D399' })}
            <span>${esc(scene.cta.command)}</span>
          </div>
          ${scene.cta.note ? `<div class="text-lg text-[#9CA3AF]">${formatFrenchTypography(scene.cta.note)}</div>` : ''}
@@ -386,14 +430,14 @@ export function compileSceneHtml(
   if (layout === 'cinema-title') {
     bodyContent = `
       ${
-        imgSrc
-          ? `<div class="absolute inset-0 overflow-hidden">
+        imgSrc && !scene.background
+          ? `<div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
                <img src="${imgSrc}" class="art-kenburns w-full h-full object-cover opacity-35 scale-105" />
                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/30"></div>
              </div>`
           : ''
       }
-      <div class="relative z-10 flex flex-col items-center justify-center text-center max-w-5xl mx-auto px-12 ${imgSrc ? 'text-white' : ''}">
+      <div class="relative z-20 flex flex-col items-center justify-center text-center max-w-5xl mx-auto px-12 text-white">
         ${badgeHtml}
         <h1 class="art-item mt-7 text-7xl font-extrabold tracking-tight leading-[1.06]" style="text-wrap:balance">${titleHtml}</h1>
         ${scene.subtitle ? `<p class="art-item mt-5 text-3xl leading-relaxed max-w-4xl ${imgSrc ? 'text-white/85' : p.muted}" style="text-wrap:balance">${formatFrenchTypography(scene.subtitle)}</p>` : ''}
@@ -433,11 +477,11 @@ export function compileSceneHtml(
           ${scene.subtitle ? `<p class="art-item mt-5 text-2xl leading-relaxed ${p.muted}">${formatFrenchTypography(scene.subtitle)}</p>` : ''}
           ${featuresHtml}
         </div>
-        <div class="col-span-6 perspective-[1600px]">
-          <div class="art-card art-3d-right rounded-3xl overflow-hidden shadow-2xl border border-black/10 h-[580px] bg-black/5">
+        <div class="col-span-6">
+          <div class="art-card rounded-3xl overflow-hidden shadow-2xl border border-black/10 h-[580px] bg-black/5" style="backface-visibility:hidden;">
             ${
               imgSrc
-                ? `<img src="${imgSrc}" class="art-kenburns w-full h-full object-cover" />`
+                ? `<img src="${imgSrc}" class="art-kenburns w-full h-full object-cover" style="backface-visibility:hidden;will-change:transform;" />`
                 : `<div class="flex items-center justify-center h-full ${p.muted} font-mono text-2xl">${esc(scene.act || 'DOCUMENTARY')}</div>`
             }
           </div>
@@ -482,10 +526,60 @@ export function compileSceneHtml(
             .join('')}
         </div>
       </div>`;
+  } else if (layout === 'flow-diagram' && scene.flowDiagram) {
+    bodyContent = `
+      <div class="relative z-10 max-w-[1680px] w-full mx-auto">
+        ${badgeHtml}
+        <h1 class="art-item mt-4 text-6xl font-extrabold tracking-tight leading-[1.07]" style="text-wrap:balance">${titleHtml}</h1>
+        ${scene.subtitle ? `<p class="art-item mt-3 text-2xl ${p.muted}">${formatFrenchTypography(scene.subtitle)}</p>` : ''}
+        ${renderFlowDiagramHtml(scene.flowDiagram, { accentHex: p.accentHex, targetCodeHtml: shikiFlow })}
+      </div>`;
+  } else if (layout === 'cycle-loop' && scene.cycleLoop) {
+    bodyContent = `
+      <div class="relative z-10 max-w-[1680px] w-full mx-auto text-center">
+        ${badgeHtml}
+        <h1 class="art-item mt-4 text-6xl font-extrabold tracking-tight leading-[1.07]" style="text-wrap:balance">${titleHtml}</h1>
+        ${renderCycleLoopHtml(scene.cycleLoop, p.accentHex)}
+      </div>`;
+  } else if (layout === 'timeline-rail' && scene.timelineRail) {
+    bodyContent = `
+      <div class="relative z-10 max-w-[1680px] w-full mx-auto">
+        ${badgeHtml}
+        <h1 class="art-item mt-5 text-6xl font-extrabold tracking-tight leading-[1.07]" style="text-wrap:balance">${titleHtml}</h1>
+        ${scene.subtitle ? `<p class="art-item mt-3 text-2xl ${p.muted}">${formatFrenchTypography(scene.subtitle)}</p>` : ''}
+        ${renderTimelineRailHtml(scene.timelineRail, p.accentHex)}
+      </div>`;
+  } else if (layout === 'comparison-arena' && scene.comparisonArena) {
+    bodyContent = `
+      <div class="relative z-10 max-w-[1680px] w-full mx-auto text-center">
+        ${badgeHtml}
+        <h1 class="art-item mt-5 text-6xl font-extrabold tracking-tight leading-[1.07]" style="text-wrap:balance">${titleHtml}</h1>
+        ${scene.subtitle ? `<p class="art-item mt-3 text-2xl ${p.muted}">${formatFrenchTypography(scene.subtitle)}</p>` : ''}
+        ${renderComparisonArenaHtml(scene.comparisonArena, p.accentHex)}
+      </div>`;
   } else if (layout === 'custom-tailwind' && scene.customHtml) {
     bodyContent = `<div class="relative z-10 w-full max-w-[1720px] mx-auto">${scene.customHtml}</div>`;
   } else {
-    bodyContent = `
+    const reg = getLayout(layout);
+    const ctxDark = opts.palette?.cardDark || (mood === 'mapper-editorial' ? '#0A0A0B' : '#1A1918');
+    const ctxCanvas = opts.palette?.canvas || (mood === 'mapper-editorial' ? '#F5F5F6' : '#FAF7F2');
+    const ctxInk = opts.palette?.ink || (mood === 'mapper-editorial' ? '#0A0A0B' : '#141413');
+    const ctxMuted = opts.palette?.muted || (mood === 'mapper-editorial' ? '#5C5C62' : '#57534E');
+    if (reg?.renderHtml) {
+      bodyContent = reg.renderHtml(scene, {
+        accentHex: opts.palette?.accent || p.accentHex,
+        darkBg: ctxDark,
+        canvasBg: ctxCanvas,
+        inkColor: ctxInk,
+        mutedColor: ctxMuted,
+        durationSec: opts.durationSec,
+      });
+    } else {
+      const archetypeHtml = renderArchetypeHtml(scene, opts.palette?.accent || p.accentHex);
+      if (archetypeHtml) {
+        bodyContent = archetypeHtml;
+      } else {
+        bodyContent = `
       <div class="relative z-10 max-w-[1640px] w-full mx-auto">
         ${badgeHtml}
         <h1 class="art-item mt-5 ${opts.format === '16:9' ? 'text-6xl' : 'text-7xl'} font-extrabold tracking-tight leading-[1.07]" style="text-wrap:balance">
@@ -499,24 +593,59 @@ export function compileSceneHtml(
         ${chartHtml}
         ${ctaHtml}
       </div>`;
+      }
+    }
   }
 
   const progressStart = (opts.sceneIndex / opts.totalScenes) * 100;
   const progressEnd = ((opts.sceneIndex + 1) / opts.totalScenes) * 100;
-  const showCaptions = opts.captions !== false && scene.subtitleStyle !== 'off';
+  const showCaptions = opts.captions === true && scene.subtitleStyle !== 'off';
   const sentenceCues = opts.timing?.sentences || [];
   const waypoints = scene.browserWaypoints?.length ? scene.browserWaypoints : [0, -14, -26];
-  const bgRendered = renderDynamicBackgroundHtml(scene.background, mood);
+  const bgRendered = renderDynamicBackgroundHtml(
+    scene.background ?? (opts.palette?.canvas ? { type: 'paper-dot-grid', color: opts.palette.canvas } : undefined),
+    mood,
+  );
   const bgRuntimeJs = buildBackgroundRuntimeJs(bgRendered.sequenceMeta, opts.durationSec);
+  const diagramRuntimeJs = buildDiagramRuntimeJs(opts.durationSec);
+  const archetypeRuntimeJs = buildArchetypeRuntimeJs(opts.durationSec);
+  const regRuntime = getLayout(layout)?.runtimeJs?.(scene, {
+    accentHex: opts.palette?.accent || p.accentHex,
+    darkBg: opts.palette?.cardDark || (mood === 'mapper-editorial' ? '#0A0A0B' : '#1A1918'),
+    canvasBg: opts.palette?.canvas || (mood === 'mapper-editorial' ? '#F5F5F6' : '#FAF7F2'),
+    inkColor: opts.palette?.ink || (mood === 'mapper-editorial' ? '#0A0A0B' : '#141413'),
+    mutedColor: opts.palette?.muted || (mood === 'mapper-editorial' ? '#5C5C62' : '#57534E'),
+    durationSec: opts.durationSec,
+  }) || '';
+  const hasSpatial3D = layout === 'spatial-3d';
+  const enterEase = opts.motion?.enterEase || 'power3.out';
+  const camMove = scene.cameraMove || '';
+  const isMapper = mood === 'mapper-editorial';
+  const artAccent = opts.palette?.accent || p.accentHex;
+  const artDark = opts.palette?.cardDark || (isMapper ? '#0A0A0B' : '#1A1918');
+  const artCanvas = opts.palette?.canvas || (isMapper ? '#F5F5F6' : '#FAF7F2');
+  const artInk = opts.palette?.ink || (isMapper ? '#0A0A0B' : '#141413');
+  const artMuted = opts.palette?.muted || (isMapper ? '#5C5C62' : '#57534E');
+  const fDisp = opts.fonts?.display || (isMapper ? 'Bricolage Grotesque' : 'Plus Jakarta Sans');
+  const fBody = opts.fonts?.body || (isMapper ? 'Plus Jakarta Sans' : 'Inter');
+  const fMono = opts.fonts?.mono || 'JetBrains Mono';
+  const googleFontsLink =
+    opts.fonts?.source === 'system'
+      ? ''
+      : `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${encodeURIComponent(fDisp)}:wght@700;800&family=${encodeURIComponent(fBody)}:wght@400;600;700&family=${encodeURIComponent(fMono)}:wght@400;600;700&display=swap" />`;
 
+  const isLightMood = mood === 'light-editorial' || mood === 'mapper-editorial' || mood === 'nostalgia-warm';
+  const bodyBgStyle = isLightMood ? `background:${artCanvas};` : '';
+  const bodyInkStyle = isLightMood ? `color:${artInk};` : '';
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
+  ${googleFontsLink}
   <script src="${opts.gsapPath}"></script>
-  <style>${opts.tailwindCss}</style>
+  <style>:root{--font-display:'${fDisp}',sans-serif;--font-body:'${fBody}',sans-serif;--font-mono:'${fMono}',monospace;--art-accent:${artAccent};--art-dark:${artDark};--art-canvas:${artCanvas};--art-ink:${artInk};--art-muted:${artMuted};}${opts.tailwindCss}${EDITORIAL_TECH_CSS}</style>
 </head>
-<body class="m-0 p-0 overflow-hidden ${p.bg} ${p.text}" style="width:${width}px;height:${height}px;font-family:'Inter','Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;">
+<body class="m-0 p-0 overflow-hidden ${p.bg} ${p.text}" style="width:${width}px;height:${height}px;${bodyBgStyle}${bodyInkStyle}font-family:var(--font-body),'Inter','Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;">
   <div class="art-stage relative flex flex-col justify-center w-full h-full ${opts.format === '16:9' ? 'px-24 pb-24 pt-12' : 'px-14 pb-28 pt-16'}">
     ${bgRendered.html}
     ${bodyContent}
@@ -529,13 +658,17 @@ export function compileSceneHtml(
         : ''
     }
 
-    <!-- Subtle Documentary Chapter & Progress Footer -->
+    ${
+      opts.hideFooter
+        ? ''
+        : `<!-- Subtle Documentary Chapter & Progress Footer -->
     <div class="absolute left-24 right-24 bottom-7 z-20 flex items-center gap-6">
       <span class="font-mono text-base font-semibold ${p.muted}">${scene.act ? `${esc(scene.act)} • ` : ''}${String(opts.sceneIndex + 1).padStart(2, '0')} / ${String(opts.totalScenes).padStart(2, '0')}</span>
       <div class="flex-1 h-1.5 rounded-full ${p.progressTrack} overflow-hidden">
         <div id="art-progress" class="h-full rounded-full ${p.progressFill}" style="width:${progressStart.toFixed(2)}%"></div>
       </div>
-    </div>
+    </div>`
+    }
   </div>
 
   <script>
@@ -547,25 +680,59 @@ export function compileSceneHtml(
     tl.to('#art-progress', { width: '${progressEnd.toFixed(2)}%', duration: dur, ease: 'none' }, 0);
     tl.from('.art-item', { y: 36, opacity: 0, duration: 0.55, stagger: 0.08, ease: 'power4.out' }, 0.05);
 
-    // Voice-beat-synced card reveals spread across narration window
+    // Directional spatial camera entrance (top->down, bottom->up, left->right, zoom)
+    const camMove = ${JSON.stringify(camMove)};
+    if (camMove === 'pan-up') tl.from('.art-stage > .relative', { y: 90, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
+    else if (camMove === 'pan-down') tl.from('.art-stage > .relative', { y: -90, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
+    else if (camMove === 'pan-left') tl.from('.art-stage > .relative', { x: 110, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
+    else if (camMove === 'pan-right') tl.from('.art-stage > .relative', { x: -110, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
+    else if (camMove === 'zoom-in') tl.from('.art-stage > .relative', { scale: 0.90, opacity: 0, duration: 0.75, ease: 'power4.out' }, 0);
+    else if (camMove === 'zoom-out') tl.from('.art-stage > .relative', { scale: 1.08, opacity: 0, duration: 0.75, ease: 'power4.out' }, 0);
+
+    // Progressive Multi-Cue Timeline (supports targeted cue.reveal, cue.atWord, and Focus Dimming)
+    const sceneCues = ${JSON.stringify(scene.cues || scene.beats || [])};
+    const wordCues = ${JSON.stringify(opts.timing?.words || [])};
+    const enterEase = ${JSON.stringify(enterEase)};
+    function resolveCueTime(cue, fallbackAt) {
+      if (cue.atWord && wordCues.length) {
+        const needle = String(cue.atWord).toLowerCase();
+        const hit = wordCues.find((w) => String(w.text || '').toLowerCase().includes(needle));
+        if (hit && typeof hit.startSec === 'number') return hit.startSec;
+      }
+      return Number(cue.atSec ?? fallbackAt);
+    }
     const cards = Array.from(document.querySelectorAll('.art-card'));
     if (cards.length > 0) {
-      const revealSpan = Math.min(dur * 0.55, Math.max(1.2, cards.length * 1.4));
-      cards.forEach((card, i) => {
-        const at = cards.length === 1 ? 0.25 : 0.25 + (i / cards.length) * revealSpan;
-        tl.from(card, { y: 34, scale: 0.96, opacity: 0, duration: 0.55, ease: 'power3.out' }, at);
-      });
+      if (sceneCues.length >= 2) {
+        cards.forEach((card, i) => {
+          const cue = sceneCues[Math.min(i, sceneCues.length - 1)];
+          const at = resolveCueTime(cue, 0.18 + i * 0.6);
+          const targetEl = (cue.reveal && document.querySelector('[data-cue-id="' + cue.reveal + '"]')) || card;
+          tl.from(targetEl, { y: 20, scale: 0.96, opacity: 0, duration: 0.42, ease: enterEase }, at);
+          if (cue.action === 'focus' || typeof cue.focus === 'number') {
+            cards.forEach((other, j) => {
+              if (j !== i) tl.to(other, { opacity: 0.35, duration: 0.3, ease: 'power2.out' }, at);
+            });
+            tl.to(targetEl, { opacity: 1, scale: 1.02, duration: 0.3, ease: 'power2.out' }, at);
+          }
+        });
+      } else {
+        const revealSpan = dur <= 5 ? Math.min(1.1, cards.length * 0.25) : Math.min(dur * 0.45, Math.max(1.2, cards.length * 0.75));
+        cards.forEach((card, i) => {
+          const at = cards.length === 1 ? 0.18 : 0.18 + (i / cards.length) * revealSpan;
+          tl.from(card, { y: 24, scale: 0.96, opacity: 0, duration: 0.44, ease: enterEase }, at);
+        });
+      }
     }
 
-    // 3D Browser Tour with intentional scroll waypoints (hold on Hero first)
+    // Crisp 2D editorial Browser Tour (zero 3D subpixel shimmering during scroll)
     if (document.querySelector('.art-browser-3d')) {
       tl.fromTo('.art-browser-3d',
-        { rotateY: -12, rotateX: 6, scale: 0.94, opacity: 0 },
-        { rotateY: -4, rotateX: 2, scale: 1, opacity: 1, duration: 0.9, ease: 'power3.out' }, 0.12);
-      tl.to('.art-browser-3d', { rotateY: 3, rotateX: 1, duration: Math.max(1, dur - 1.2), ease: 'sine.inOut' }, 1.0);
+        { y: 24, scale: 0.98, opacity: 0 },
+        { y: 0, scale: 1, opacity: 1, duration: 0.75, ease: 'power3.out' }, 0.12);
       if (${scene.browserScroll ? 'true' : 'false'} && waypoints.length > 1) {
         const holdStart = dur * 0.30;
-        const stepDur = Math.max(0.8, (dur * 0.60) / (waypoints.length - 1));
+        const stepDur = Math.max(0.9, (dur * 0.58) / (waypoints.length - 1));
         for (let w = 1; w < waypoints.length; w++) {
           tl.to('.art-browser-scroll', { yPercent: waypoints[w], duration: stepDur, ease: 'power2.inOut' }, holdStart + (w - 1) * stepDur);
         }
@@ -573,14 +740,14 @@ export function compileSceneHtml(
     }
 
     if (document.querySelector('.art-3d-left')) {
-      tl.fromTo('.art-3d-left', { rotateY: 10, x: -24 }, { rotateY: 2, x: 0, duration: 0.85, ease: 'power3.out' }, 0.2);
+      tl.fromTo('.art-3d-left', { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 0.2);
     }
     if (document.querySelector('.art-3d-right')) {
-      tl.fromTo('.art-3d-right', { rotateY: -10, x: 24 }, { rotateY: -2, x: 0, duration: 0.85, ease: 'power3.out' }, 0.35);
+      tl.fromTo('.art-3d-right', { x: 24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 0.3);
     }
 
     if (document.querySelector('.art-kenburns')) {
-      tl.fromTo('.art-kenburns', { scale: 1.02 }, { scale: 1.10, duration: dur, ease: 'none' }, 0);
+      tl.fromTo('.art-kenburns', { scale: 1.0 }, { scale: 1.06, duration: dur, ease: 'none' }, 0);
     }
 
     if (document.querySelector('.art-chart-line')) {
@@ -615,10 +782,20 @@ export function compileSceneHtml(
     }
 
     ${bgRuntimeJs}
+    ${diagramRuntimeJs}
+    ${archetypeRuntimeJs}
+    ${regRuntime}
+
+    if (document.querySelectorAll('.art-voxel').length > 0) {
+      tl.from('.art-voxel', { y: -90, opacity: 0, duration: 0.45, stagger: 0.12, ease: 'power3.out' }, 0.15);
+    }
 
     window.seekTo = (t) => {
       tl.time(t, false);
       updateBackground(t);
+      updateDiagrams(t);
+      updateArchetypes(t);
+      ${hasSpatial3D ? 'if (typeof updateSpatial3D === "function") updateSpatial3D(t);' : ''}
       updateCaption(t);
     };
     window.seekTo(0);

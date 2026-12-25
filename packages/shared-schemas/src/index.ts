@@ -25,6 +25,10 @@ export const MdeLayoutSchema = z.enum([
   'data-chart',
   'collage-nostalgia',
   'quote-cinema',
+  'flow-diagram',
+  'cycle-loop',
+  'timeline-rail',
+  'comparison-arena',
   'custom-tailwind',
 ]);
 
@@ -200,7 +204,7 @@ export const MdeCompositionSchema = z.object({
 });
 
 export const MdeBackgroundLayerSchema = z.object({
-  type: z.enum(['solid', 'animated-gradient', 'mesh-aurora', 'grid-pulse', 'particles', 'image-kenburns', 'video']),
+  type: z.enum(['solid', 'paper-dot-grid', 'animated-gradient', 'mesh-aurora', 'grid-pulse', 'particles', 'image-kenburns', 'video']),
   color: z.string().optional(),
   colors: z.array(z.string()).optional(),
   src: z.string().optional(),
@@ -381,7 +385,7 @@ export function normalizeMdeSpec(raw: ValidatedMdeProject): ValidatedMdeProject 
     theme: cloned.theme || 'light-editorial',
     fps: cloned.fps || 30,
     syncMode: isV5 ? 'voice' : 'fixed',
-    captions: isV5 ? true : false,
+    captions: false,
     ...(cloned.direction || {}),
   };
   return cloned;
