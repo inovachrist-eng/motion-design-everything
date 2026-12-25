@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { autoDirectMdeSpec } from './autopilot.ts';
 import { resolveExternalTokensAndVision } from './contracts.ts';
+import { hydrateV6ToRuntime } from './mde-v6.ts';
 import type { ArtistiqueChartSpec, ArtistiqueVideoSpec, MdeProjectSpec } from './types.ts';
 
 export interface ResolvedMdeContext {
@@ -42,7 +44,10 @@ export function resolveMdeProject(
   },
 ): ResolvedMdeContext {
   const { spec: hydratedSpec } = resolveExternalTokensAndVision(rawSpec, opts.baseDir);
-  const spec: ArtistiqueVideoSpec = structuredClone(hydratedSpec);
+  let spec: ArtistiqueVideoSpec = hydrateV6ToRuntime(hydratedSpec);
+  if (spec.direction?.autoDirector === true) {
+    spec = autoDirectMdeSpec(spec).spec;
+  }
   const resolvedAssets: Record<string, string> = {};
   const resolvedWeb: Record<string, { url: string; path: string; fullPage: boolean }> = {};
   const resolvedData: Record<string, unknown> = {};
@@ -150,10 +155,40 @@ export function resolveMdeProject(
         if (p) scene.background.src = p;
       }
     }
+    if (scene.clipAudio?.mediaRef && !scene.clipAudio.src) {
+      const p = resolveRef(scene.clipAudio.mediaRef);
+      if (p) scene.clipAudio.src = p;
+    } else if (scene.clipAudio?.src && !path.isAbsolute(scene.clipAudio.src)) {
+      scene.clipAudio.src = safeResolveLocal(opts.baseDir, scene.clipAudio.src, opts.repoRoot);
+    }
+    if (
+      (scene.narrationMode === 'clip-audio' || scene.clipAudio?.keepAudio) &&
+      !scene.clipAudio?.src &&
+      scene.background &&
+      typeof scene.background === 'object' &&
+      scene.background.type === 'video' &&
+      scene.background.src
+    ) {
+      scene.clipAudio = {
+        ...(scene.clipAudio || {}),
+        src: scene.background.src,
+        trimStart: scene.clipAudio?.trimStart ?? scene.background.trimStart ?? 0,
+      };
+    }
   }
 
   // Normalize top-level direction fallbacks
   if (spec.direction) {
+    if (spec.direction.soundbeds?.length) {
+      for (const sb of spec.direction.soundbeds) {
+        if (sb.ref && !sb.src) {
+          const p = resolveRef(sb.ref);
+          if (p) sb.src = p;
+        } else if (sb.src && !path.isAbsolute(sb.src)) {
+          sb.src = safeResolveLocal(opts.baseDir, sb.src, opts.repoRoot);
+        }
+      }
+    }
     if (!spec.format && spec.direction.format) spec.format = spec.direction.format;
     if (!spec.theme && spec.direction.theme) spec.theme = spec.direction.theme;
     if (!spec.fps && spec.direction.fps) spec.fps = spec.direction.fps;

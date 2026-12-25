@@ -9,9 +9,15 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import {
   applyTransactionalPatch,
+  autofixMdeSpec,
+  buildSceneFromIntent,
   discoverLayouts,
+  expandVariants,
   getStylePack,
+  instantiateTemplate,
   listStylePacks,
+  listVideoTemplates,
+  migrateV5ToV6,
   patchMdeScene,
   patchSceneElement,
   runStaticQa,
@@ -920,7 +926,19 @@ export function createMotionStudioMcpServer(): McpServer {
     async ({ mde_path }) => {
       const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
       const report = validateMdeStrict(raw);
-      return { content: [{ type: 'text', text: compactJson(report) }] };
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ...report,
+              next_step: report.ok
+                ? 'call render_contact_sheet to capture scene previews'
+                : 'call autofix_mde to repair validation errors automatically',
+            }),
+          },
+        ],
+      };
     },
   );
 
@@ -1017,7 +1035,19 @@ export function createMotionStudioMcpServer(): McpServer {
       fs.writeFileSync(path.join(project_dir, 'tokens.mde.json'), JSON.stringify(tokens, null, 2));
       fs.writeFileSync(path.join(project_dir, 'vision.mde.json'), JSON.stringify(vision, null, 2));
       fs.writeFileSync(path.join(project_dir, 'storyboard.mde.json'), JSON.stringify(storyboard, null, 2));
-      return { content: [{ type: 'text', text: compactJson({ ok: true, project_dir, style_pack: pack?.id ?? null }) }] };
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ok: true,
+              project_dir,
+              style_pack: pack?.id ?? null,
+              next_step: 'call add_scene_by_intent or upsert_chapter to populate scenes',
+            }),
+          },
+        ],
+      };
     },
   );
 
@@ -1164,7 +1194,332 @@ export function createMotionStudioMcpServer(): McpServer {
         content: [
           {
             type: 'text',
-            text: compactJson({ ok: true, scene_id, changed_fields: res.changedFields, contact_sheet: sheet }),
+            text: compactJson({
+              ok: true,
+              scene_id,
+              changed_fields: res.changedFields,
+              contact_sheet: sheet,
+              next_step: 'inspect contact-sheet.png, then call render_mde_project(profile="production")',
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  // --- Small-Model Autopilot Tools (v5.4) ---
+  server.tool(
+    'list_templates',
+    'List 6 ready-to-use MDE video templates (saas-launch, tech-explainer, github-changelog, product-comparison, short-9-16, mini-documentary).',
+    {},
+    async () => ({
+      content: [
+        {
+          type: 'text',
+          text: compactJson({
+            templates: listVideoTemplates(),
+            next_step: 'call create_from_template(project_dir, template_id, title)',
+          }),
+        },
+      ],
+    }),
+  );
+
+  server.tool(
+    'create_from_template',
+    'Scaffold a complete validated 3-file MDE v5 project from a curated template with autoDirector enabled.',
+    {
+      project_dir: z.string().min(1),
+      template_id: z.string().min(1),
+      title: z.string().min(1),
+      topic: z.string().optional(),
+      style_pack: z.string().optional(),
+      format: z.enum(['16:9', '9:16']).optional(),
+    },
+    async ({ project_dir, template_id, title, topic, style_pack, format }) => {
+      fs.mkdirSync(path.join(project_dir, 'chapters'), { recursive: true });
+      const spec = instantiateTemplate(template_id, {
+        title,
+        topic,
+        stylePack: style_pack,
+        format,
+      });
+      const pack = getStylePack(style_pack || '');
+      const tokens = {
+        name: `${title} Tokens`,
+        stylePack: pack?.id,
+        colors: pack?.colors ?? spec.direction?.palette ?? {},
+        typography: pack?.typography ?? { display: 'Bricolage Grotesque', body: 'Plus Jakarta Sans', mono: 'JetBrains Mono', source: 'google' },
+        motion: pack?.motion ?? { enterEase: 'power3.out', panEase: 'power2.inOut' },
+        safeZone: pack?.safeZone ?? { top: 64, right: 96, bottom: 64, left: 96 },
+      };
+      const vision = { mode: 'documentary', templateId: template_id, tokensRef: './tokens.mde.json', acts: [] };
+      const sb = { ...spec, visionRef: './vision.mde.json', tokensRef: './tokens.mde.json' };
+      fs.writeFileSync(path.join(project_dir, 'tokens.mde.json'), JSON.stringify(tokens, null, 2));
+      fs.writeFileSync(path.join(project_dir, 'vision.mde.json'), JSON.stringify(vision, null, 2));
+      fs.writeFileSync(path.join(project_dir, 'storyboard.mde.json'), JSON.stringify(sb, null, 2));
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ok: true,
+              project_dir,
+              template_id,
+              scene_count: spec.scenes.length,
+              next_step: 'call produce_video_pipeline or validate_mde_strict on storyboard.mde.json',
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'add_scene_by_intent',
+    'Simple 5-field API for lightweight models: builds and appends a valid MDE v5 scene with auto duration, cues, motionVerb, and motionBlur.',
+    {
+      mde_path: z.string().min(1),
+      intent: z.enum(['title', 'story', 'features', 'stats', 'compare', 'code', 'chart', 'flow', 'quote', '3d', 'web', 'outro']),
+      title: z.string().min(1),
+      voiceover: z.string().min(1),
+      subtitle: z.string().optional(),
+      items: z
+        .array(
+          z.object({
+            label: z.string().min(1),
+            detail: z.string().optional(),
+            value: z.string().optional(),
+            icon: z.string().optional(),
+          }),
+        )
+        .optional(),
+      code_lines: z.array(z.string()).optional(),
+      filename: z.string().optional(),
+      url: z.string().optional(),
+      author: z.string().optional(),
+      accent: z.string().optional(),
+    },
+    async ({ mde_path, intent, title, voiceover, subtitle, items, code_lines, filename, url, author, accent }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const scene = buildSceneFromIntent({
+        intent,
+        title,
+        voiceover,
+        subtitle,
+        items,
+        codeLines: code_lines,
+        filename,
+        url,
+        author,
+        accent,
+      });
+      if (!Array.isArray(raw.scenes)) raw.scenes = [];
+      raw.scenes.push(scene);
+      fs.writeFileSync(mde_path, JSON.stringify(raw, null, 2), 'utf8');
+      const report = validateMdeStrict(raw);
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ok: report.ok,
+              scene_id: scene.id,
+              layout: scene.layout,
+              duration_sec: scene.durationSec,
+              report,
+              next_step: report.ok
+                ? 'add more scenes or call produce_video_pipeline'
+                : 'call autofix_mde to repair validation errors',
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'autofix_mde',
+    'Deterministically repair common LLM mistakes (duplicate IDs/titles/voiceovers, meta-prompt leaks, off-token blues, orphan imports, missing cues, dense narration, autoDirector defaults).',
+    { mde_path: z.string().min(1) },
+    async ({ mde_path }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const res = autofixMdeSpec(raw);
+      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ok: res.report.ok,
+              fixed_count: res.fixed.length,
+              fixed: res.fixed.slice(0, 20),
+              report: res.report,
+              next_step: res.report.ok
+                ? 'call produce_video_pipeline to preview contact-sheet.png'
+                : 'inspect remaining report.issues[].fixSnippet',
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'produce_video_pipeline',
+    'All-in-one autopilot tool: runs autofix_mde -> validate_mde_strict -> preview-only PNG capture -> contact-sheet.png -> optional async MP4 render.',
+    {
+      mde_path: z.string().min(1),
+      preview_dir: z.string().min(1),
+      output_path: z.string().optional(),
+      render: z.boolean().optional(),
+      profile: z.enum(['draft', 'preview', 'production']).optional(),
+      cols: z.number().int().min(1).max(8).optional(),
+    },
+    async ({ mde_path, preview_dir, output_path, render, profile, cols }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const fixedRes = autofixMdeSpec(raw);
+      fs.writeFileSync(mde_path, JSON.stringify(fixedRes.spec, null, 2), 'utf8');
+      if (!fixedRes.report.ok) {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: compactJson({
+                ok: false,
+                stage: 'validate',
+                fixed_count: fixedRes.fixed.length,
+                report: fixedRes.report,
+                next_step: 'fix remaining report.issues[].fixSnippet and retry produce_video_pipeline',
+              }),
+            },
+          ],
+        };
+      }
+      await execFileAsync(
+        process.execPath,
+        [
+          '--experimental-strip-types',
+          path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
+          '--spec', mde_path,
+          '--out', output_path || path.join(preview_dir, 'unused.mp4'),
+          '--profile', profile || 'draft',
+          '--preview-only',
+          '--preview-dir', preview_dir,
+        ],
+        { timeout: 180_000 },
+      );
+      const sheetOut = path.join(path.dirname(preview_dir), 'contact-sheet.png');
+      const { stdout } = await execFileAsync(
+        process.execPath,
+        [
+          path.join(SCRIPTS_DIR, 'contact-sheet.mjs'),
+          '--dir', preview_dir,
+          '--out', sheetOut,
+          '--cols', String(cols ?? 4),
+        ],
+        { timeout: 60_000 },
+      );
+      let sheet: unknown = { outPath: sheetOut };
+      try {
+        sheet = JSON.parse(stdout.trim().split(/\r?\n/).pop() || '{}');
+      } catch {
+        // keep fallback
+      }
+      if (render && output_path) {
+        const job = startAsyncMdeRender({
+          spec_path: mde_path,
+          output_path,
+          profile: profile || 'production',
+          preview_dir,
+        });
+        return {
+          content: [
+            {
+              type: 'text',
+              text: compactJson({
+                ok: true,
+                fixed_count: fixedRes.fixed.length,
+                contact_sheet: sheet,
+                job_id: job.job_id,
+                next_step: `poll get_mde_render_status(job_id="${job.job_id}"), then call audit_mp4_output(deep=true)`,
+              }),
+            },
+          ],
+        };
+      }
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ok: true,
+              fixed_count: fixedRes.fixed.length,
+              contact_sheet: sheet,
+              next_step: 'inspect contact-sheet.png, refine any scene with refine_mde_scene, or call produce_video_pipeline(render=true)',
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'migrate_mde_v5_to_v6',
+    'Migrate an MDE v4/v5 .mde.json project to unified MDE v6 format (scene.content).',
+    {
+      in_path: z.string().min(1),
+      out_path: z.string().optional(),
+    },
+    async ({ in_path, out_path }) => {
+      const raw = JSON.parse(fs.readFileSync(in_path, 'utf8'));
+      const migrated = migrateV5ToV6(raw);
+      const target = out_path || in_path;
+      fs.mkdirSync(path.dirname(path.resolve(target)), { recursive: true });
+      fs.writeFileSync(target, JSON.stringify(migrated, null, 2), 'utf8');
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ok: true,
+              out_path: target,
+              schema: migrated.$schema,
+              scene_count: migrated.scenes.length,
+              next_step: 'call validate_mde_strict on the migrated file',
+            }),
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    'expand_mde_variants',
+    'Expand spec.variants[] (16:9 / 9:16 / 1:1 and i18n) from a single MDE v6 file into standalone render-ready .mde.json files.',
+    {
+      mde_path: z.string().min(1),
+      out_dir: z.string().min(1),
+    },
+    async ({ mde_path, out_dir }) => {
+      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const expanded = expandVariants(raw, { baseDir: path.dirname(path.resolve(mde_path)) });
+      fs.mkdirSync(out_dir, { recursive: true });
+      const outputs = expanded.map((item) => {
+        const filePath = path.join(out_dir, `${item.variantId}.mde.json`);
+        fs.writeFileSync(filePath, JSON.stringify(item.spec, null, 2), 'utf8');
+        return { variant_id: item.variantId, format: item.format, lang: item.lang, path: filePath };
+      });
+      return {
+        content: [
+          {
+            type: 'text',
+            text: compactJson({
+              ok: true,
+              count: outputs.length,
+              variants: outputs,
+              next_step: 'call produce_video_pipeline on each generated variant path',
+            }),
           },
         ],
       };
@@ -1172,6 +1527,16 @@ export function createMotionStudioMcpServer(): McpServer {
   );
 
   // --- On-demand Resources ---
+  server.resource('schema-v6', 'motion://schema/v6', async (uri) => {
+    const schemaPath = path.join(REPO_ROOT, 'schemas', 'mde-v6.schema.json');
+    const text = fs.existsSync(schemaPath) ? fs.readFileSync(schemaPath, 'utf8') : '{}';
+    return { contents: [{ uri: uri.href, mimeType: 'application/schema+json', text }] };
+  });
+
+  server.resource('templates', 'motion://templates', async (uri) => ({
+    contents: [{ uri: uri.href, mimeType: 'application/json', text: compactJson(listVideoTemplates()) }],
+  }));
+
   server.resource('style-packs', 'motion://style-packs', async (uri) => ({
     contents: [{ uri: uri.href, mimeType: 'application/json', text: compactJson(listStylePacks()) }],
   }));

@@ -3,7 +3,7 @@
  * for @motion-studio/artistique (adapted conceptually from genmotion & ft-motion).
  * Zero dependencies, pure functions of time/seed for frame-exact rendering.
  */
-import type { MotionVerb } from './types.ts';
+import type { MotionBlurMode, MotionVerb } from './types.ts';
 
 export interface SpringConfig {
   /** Spring stiffness (default: 180) */
@@ -282,5 +282,134 @@ function updateMotionVerb(t) {
     const p = mdeClamp01((t - 0.05) / 0.55);
     cards.forEach((el) => el.style.setProperty('--mde-reveal', p.toFixed(4)));
   }
+}`;
+}
+
+export interface MotionBlurFlags {
+  directional: boolean;
+  ghosting: boolean;
+  shader: boolean;
+}
+
+/**
+ * Resolves a declarative `motionBlur` mode into concrete lightweight flags.
+ * Defaults to all-false ('off') for full backwards compatibility.
+ */
+export function resolveMotionBlurFlags(
+  mode: MotionBlurMode | undefined,
+  ctx: { cameraMove?: string; motionVerb?: MotionVerb; layout?: string },
+): MotionBlurFlags {
+  if (!mode || mode === 'off') return { directional: false, ghosting: false, shader: false };
+  if (mode === 'directional') return { directional: true, ghosting: false, shader: false };
+  if (mode === 'ghosting') return { directional: false, ghosting: true, shader: false };
+  if (mode === 'shader') return { directional: false, ghosting: false, shader: true };
+  // 'auto': activate only where motion justifies it (0% cost on static cards)
+  const isPan = Boolean(ctx.cameraMove && ctx.cameraMove.startsWith('pan-'));
+  const isSpringVerb =
+    ctx.motionVerb === 'snap' || ctx.motionVerb === 'spring-pop' || ctx.motionVerb === 'glide';
+  const isGhostLayout =
+    ctx.layout === 'flow-diagram' || ctx.layout === 'cycle-loop' || ctx.layout === 'spatial-3d';
+  return {
+    directional: isPan || isSpringVerb,
+    ghosting: isGhostLayout,
+    shader: isPan,
+  };
+}
+
+/**
+ * Computes deterministic instantaneous blur velocity (px) at time tSec.
+ * Returns { vx: 0, vy: 0 } once motion settles (t <= 0 or t > 0.85s) for zero steady-state cost.
+ */
+export function computeDirectionalBlurVelocity(
+  tSec: number,
+  ctx: { cameraMove?: string; motionVerb?: MotionVerb },
+): { vx: number; vy: number } {
+  if (tSec <= 0 || tSec > 0.85) return { vx: 0, vy: 0 };
+  let vx = 0;
+  let vy = 0;
+  if (ctx.cameraMove === 'pan-left' || ctx.cameraMove === 'pan-right') {
+    vx = Math.max(0, 14 * Math.exp(-tSec * 6.5));
+  } else if (ctx.cameraMove === 'pan-up' || ctx.cameraMove === 'pan-down') {
+    vy = Math.max(0, 12 * Math.exp(-tSec * 6.5));
+  }
+  if (
+    ctx.motionVerb === 'snap' ||
+    ctx.motionVerb === 'spring-pop' ||
+    ctx.motionVerb === 'glide'
+  ) {
+    const cfg: SpringConfig =
+      ctx.motionVerb === 'snap'
+        ? { stiffness: 340, damping: 28, mass: 1 }
+        : ctx.motionVerb === 'glide'
+          ? { stiffness: 90, damping: 22, mass: 1 }
+          : { stiffness: 180, damping: 16, mass: 1 };
+    const dt = 0.016;
+    const deriv = Math.abs(solveSpring(tSec, cfg) - solveSpring(Math.max(0, tSec - dt), cfg)) / dt;
+    vy += Math.min(14, deriv * 1.4);
+  }
+  return {
+    vx: vx >= 0.35 ? Number(vx.toFixed(2)) : 0,
+    vy: vy >= 0.35 ? Number(vy.toFixed(2)) : 0,
+  };
+}
+
+/**
+ * Emits a self-contained browser runtime for lightweight directional SVG blur
+ * and WebGL shader blur direction (`window.__mdeBlurDir`).
+ */
+export function buildMotionBlurRuntimeJs(opts: {
+  flags: MotionBlurFlags;
+  cameraMove?: string;
+  motionVerb?: MotionVerb;
+}): string {
+  const dirFlag = opts.flags.directional ? 'true' : 'false';
+  const shaderFlag = opts.flags.shader ? 'true' : 'false';
+  const cam = JSON.stringify(opts.cameraMove || '');
+  const verb = JSON.stringify(opts.motionVerb || 'hold');
+  return `
+window.__mdeBlurDir = [0, 0];
+const mdeBlurDirEnabled = ${dirFlag};
+const mdeBlurShaderEnabled = ${shaderFlag};
+const mdeBlurCam = ${cam};
+const mdeBlurVerb = ${verb};
+function updateMotionBlur(t) {
+  if (!mdeBlurDirEnabled && !mdeBlurShaderEnabled) {
+    window.__mdeBlurDir = [0, 0];
+    return;
+  }
+  if (t <= 0 || t > 0.85) {
+    window.__mdeBlurDir = [0, 0];
+    if (mdeBlurDirEnabled) {
+      const node = document.getElementById('mde-blur-node');
+      if (node) node.setAttribute('stdDeviation', '0 0');
+      const target = document.querySelector('.art-stage > .relative');
+      if (target) target.style.filter = 'none';
+    }
+    return;
+  }
+  let vx = 0, vy = 0, sx = 0, sy = 0;
+  if (mdeBlurCam === 'pan-left' || mdeBlurCam === 'pan-right') {
+    vx = Math.max(0, 14 * Math.exp(-t * 6.5));
+    const sign = mdeBlurCam === 'pan-left' ? 1 : -1;
+    sx = Math.max(-0.025, Math.min(0.025, sign * vx * 0.0016));
+  } else if (mdeBlurCam === 'pan-up' || mdeBlurCam === 'pan-down') {
+    vy = Math.max(0, 12 * Math.exp(-t * 6.5));
+    const sign = mdeBlurCam === 'pan-up' ? 1 : -1;
+    sy = Math.max(-0.025, Math.min(0.025, sign * vy * 0.0016));
+  }
+  if (mdeBlurVerb === 'snap' || mdeBlurVerb === 'spring-pop' || mdeBlurVerb === 'glide') {
+    const cfg = mdeBlurVerb === 'snap' ? { stiffness: 340, damping: 28, mass: 1 } : mdeBlurVerb === 'glide' ? { stiffness: 90, damping: 22, mass: 1 } : { stiffness: 180, damping: 16, mass: 1 };
+    const dt = 0.016;
+    const deriv = Math.abs(mdeSolveSpring(t, cfg) - mdeSolveSpring(Math.max(0, t - dt), cfg)) / dt;
+    vy += Math.min(14, deriv * 1.4);
+  }
+  if (mdeBlurDirEnabled) {
+    const node = document.getElementById('mde-blur-node');
+    const target = document.querySelector('.art-stage > .relative');
+    const active = vx >= 0.35 || vy >= 0.35;
+    if (node) node.setAttribute('stdDeviation', active ? vx.toFixed(2) + ' ' + vy.toFixed(2) : '0 0');
+    if (target) target.style.filter = active ? 'url(#mde-motion-blur)' : 'none';
+  }
+  window.__mdeBlurDir = mdeBlurShaderEnabled ? [sx, sy] : [0, 0];
 }`;
 }

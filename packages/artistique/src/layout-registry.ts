@@ -123,7 +123,7 @@ const BUILTINS: RegisteredLayout[] = [
         </div>
         <div class="col-span-7 flex items-center justify-center">
           <div class="relative w-full h-[560px] rounded-3xl border border-white/12 overflow-hidden" style="background:radial-gradient(circle at 50% 45%, color-mix(in srgb, ${ctx.accentHex} 18%, ${ctx.darkBg}), #050608 82%);box-shadow:0 30px 90px rgba(0,0,0,0.45);">
-            <canvas id="art-spatial-3d" width="940" height="560" data-nodes='${JSON.stringify(nodes).replace(/'/g, '&#39;')}' data-accent="${ctx.accentHex}" style="display:block;width:100%;height:100%;"></canvas>
+            <canvas id="art-spatial-3d" width="940" height="560" data-nodes='${JSON.stringify(nodes).replace(/'/g, '&#39;')}' data-accent="${ctx.accentHex}" data-ghosting="${scene.motionBlur === 'ghosting' || scene.motionBlur === 'auto' ? '1' : '0'}" style="display:block;width:100%;height:100%;"></canvas>
           </div>
         </div>
       </div>`;
@@ -182,8 +182,20 @@ function updateSpatial3D(t) {
     g.moveTo(a.x, a.y);
     g.lineTo(b.x, b.y);
     g.stroke();
-    // Traveling signal dot
+    // Traveling signal dot (+ optional 3-tap ghost trail)
     const u = (t * 0.6 + i * 0.23) % 1;
+    if (cv.dataset.ghosting === '1') {
+      for (let gh = 3; gh >= 1; gh--) {
+        const gu = ((u - gh * 0.045) % 1 + 1) % 1;
+        g.save();
+        g.globalAlpha = gh === 1 ? 0.42 : gh === 2 ? 0.22 : 0.09;
+        g.fillStyle = accent;
+        g.beginPath();
+        g.arc(a.x + (b.x - a.x) * gu, a.y + (b.y - a.y) * gu, 4.6 - gh * 0.8, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+    }
     const dx = a.x + (b.x - a.x) * u;
     const dy = a.y + (b.y - a.y) * u;
     g.fillStyle = accent;

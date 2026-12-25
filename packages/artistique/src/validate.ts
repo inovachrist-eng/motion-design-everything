@@ -1,3 +1,4 @@
+import { hydrateV6ToRuntime } from './mde-v6.ts';
 import { FORBIDDEN_ELECTRIC_BLUES } from './tokens.ts';
 import type { ArtistiqueSceneSpec, MdeProjectSpec } from './types.ts';
 
@@ -7,6 +8,7 @@ export interface StrictValidationIssue {
   sceneId?: string;
   message: string;
   suggestion: string;
+  fixSnippet?: string;
 }
 
 export interface StrictValidationReport {
@@ -90,7 +92,12 @@ function checkLayoutPayload(scene: ArtistiqueSceneSpec): string | null {
  * Prevents duplicate scenes, meta-prompt leaks, off-token electric blues,
  * incomplete payloads, and static long scenes missing progressive cues.
  */
-export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport {
+export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationReport {
+  const needsV6Hydration =
+    rawSpec.$schema === 'mde/v6' ||
+    Boolean(rawSpec.macros) ||
+    (rawSpec.scenes || []).some((s) => s.content !== undefined || Boolean(s.triggers?.length));
+  const spec = needsV6Hydration ? hydrateV6ToRuntime(rawSpec) : rawSpec;
   const issues: StrictValidationIssue[] = [];
   const seenIds = new Set<string>();
   const seenTitles = new Map<string, string>();
@@ -138,17 +145,20 @@ export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport 
       }
     }
 
-    // 3. Zero duplicate voiceover
+    // 3. Zero duplicate voiceover (silent / clip-audio scenes may omit voiceover)
+    const narrationMode = scene.narrationMode || 'voiceover';
+    const isSpoken = narrationMode === 'voiceover';
     const normVo = normalizeText(scene.voiceover);
-    if (!normVo) {
+    if (isSpoken && !normVo) {
       issues.push({
         severity: 'error',
         code: 'EMPTY_VOICEOVER',
         sceneId: scene.id,
         message: `Scene "${scene.id}" has an empty voiceover.`,
-        suggestion: 'Provide the real spoken line for this scene.',
+        suggestion: 'Provide the real spoken line for this scene or set narrationMode to "silent" or "clip-audio".',
+        fixSnippet: '{"narrationMode": "silent", "durationSec": 4}',
       });
-    } else {
+    } else if (normVo) {
       const prevVo = seenVoiceovers.get(normVo);
       if (prevVo) {
         issues.push({
@@ -160,6 +170,32 @@ export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport 
         });
       } else {
         seenVoiceovers.set(normVo, scene.id);
+      }
+    }
+
+    if (!isSpoken && dur < 1.5) {
+      issues.push({
+        severity: 'error',
+        code: 'NON_SPOKEN_TOO_SHORT',
+        sceneId: scene.id,
+        message: `Non-spoken scene "${scene.id}" lasts ${dur}s (< 1.5s).`,
+        suggestion: 'Set durationSec >= 1.5 so the clip or silence can breathe.',
+        fixSnippet: '{"durationSec": 4}',
+      });
+    }
+
+    if (narrationMode === 'clip-audio') {
+      const hasVideoBg =
+        Boolean(scene.background && typeof scene.background === 'object' && scene.background.type === 'video');
+      if (!scene.clipAudio?.src && !scene.clipAudio?.mediaRef && !hasVideoBg) {
+        issues.push({
+          severity: 'warn',
+          code: 'CLIP_AUDIO_SOURCE_MISSING',
+          sceneId: scene.id,
+          message: `Scene "${scene.id}" uses narrationMode="clip-audio" without clipAudio.src/mediaRef or video background.`,
+          suggestion: 'Attach clipAudio.src/mediaRef or a background of type "video".',
+          fixSnippet: '{"clipAudio": {"src": "./clip.mp4", "trimStart": 0, "volume": 1}}',
+        });
       }
     }
 
@@ -205,6 +241,7 @@ export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport 
             sceneId: scene.id,
             message: `Forbidden off-token electric blue "${up}" in editorial scene "${scene.id}".`,
             suggestion: 'Use TOKENS.accent (#E85D22), TOKENS.amber (#D99B26), TOKENS.success (#229A52), or TOKENS.danger (#DC2626).',
+            fixSnippet: '{"accentHex": "#E85D22"}',
           });
           break;
         }
@@ -220,6 +257,7 @@ export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport 
         sceneId: scene.id,
         message: `Scene "${scene.id}" lasts ${dur}s (>6s) with only ${cues.length} progressive cue(s).`,
         suggestion: 'Add at least 2 timed cues[] (e.g. atSec: 0.2, 2.5, 5.0) so the canvas evolves with the narration.',
+        fixSnippet: '{"cues": [{"atSec": 0.3, "action": "reveal"}, {"atSec": 2.8, "action": "focus"}]}',
       });
     }
 
@@ -234,6 +272,7 @@ export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport 
           sceneId: scene.id,
           message: `Scene "${scene.id}" narration density is ${wps.toFixed(1)} words/s (${wordCount} words in ${dur}s, > 4.5).`,
           suggestion: 'Tighten the spoken line or extend durationSec so viewers can read and absorb visuals comfortably.',
+          fixSnippet: `{"durationSec": ${Math.ceil((wordCount / 3.2) * 10) / 10}}`,
         });
       }
     }
@@ -247,6 +286,11 @@ export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport 
         sceneId: scene.id,
         message: `Layout "${scene.layout}" in scene "${scene.id}" is missing required field "${missing}".`,
         suggestion: `Populate "${missing}" or pick a matching layout.`,
+        fixSnippet: missing.includes('code.lines')
+          ? '{"code": {"filename": "demo.ts", "lines": ["export const ok = true;"]}}'
+          : missing.includes('flowDiagram')
+            ? '{"flowDiagram": {"sources": [{"id": "s1", "label": "Input"}], "target": {"id": "t1", "label": "Output"}}}'
+            : `{"${missing}": []}`,
       });
     }
   }
@@ -264,6 +308,7 @@ export function validateMdeStrict(spec: MdeProjectSpec): StrictValidationReport 
           code: 'ORPHAN_IMPORT',
           message: `Declared import "${ref}" is never used in any scene (mediaRef, chartRef, or background).`,
           suggestion: `Consume "${ref}" in a relevant scene or remove it from imports.${grp}.`,
+          fixSnippet: grp === 'data' ? `{"chartRef": "${ref}"}` : `{"mediaRef": "${ref}"}`,
         });
       }
     }

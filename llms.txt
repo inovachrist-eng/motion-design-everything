@@ -2,19 +2,19 @@
 
 > Declarative, AI-first motion design & video production engine (TypeScript + Node 24 + Chrome CDP + FFmpeg).
 
-## Quick Workflow (MCP-First)
-1. Scaffold 3-file DI project: `init_video_vision` (optional `style_pack` from `list_style_packs` / `motion://style-packs`)
-2. Discover layouts & icons: `discover_layouts`, `discover_components`, `search_icons`
-3. Write modular chapters: `upsert_chapter` (runs blocking `validate_mde_strict`)
-4. Inspect & refine fast: `render_contact_sheet` → `build_contact_sheet` → `refine_mde_scene`
-5. Render async MP4: `render_mde_project(profile="production")` → `get_mde_render_status`
-6. Audit final MP4: `audit_mp4_output(deep=true)` (`silencedetect`, `ebur128`, `freezedetect`)
+## Quick Workflow (Small-Model Autopilot)
+1. Start fast: `create_from_template` (6 templates via `motion://templates`) OR `init_video_vision` (`style_pack` via `motion://style-packs`)
+2. Add scenes in 5 fields: `add_scene_by_intent` (`title|story|features|stats|compare|code|chart|flow|quote|3d|web|outro`)
+3. One-shot preview & fix: `produce_video_pipeline` (`autofix_mde` → `validate_mde_strict` → `contact-sheet.png`)
+4. Refine 1 scene fast: `refine_mde_scene`
+5. Render & audit: `produce_video_pipeline(render=true)` → `get_mde_render_status` → `audit_mp4_output(deep=true)`
 
 ## Key Resources & Skills
 - Skill hub: `skills/mde/SKILL.md` (progressive routing to `references/` & 5 sub-skills)
 - Registry: `skills/registry.json` (`motion://skills/registry`)
 - Capabilities: `motion://capabilities/artistique`
 - Component Registry: `motion://registry/components`
+- MDE v6 JSON Schema: `motion://schema/v6` (`schemas/mde-v6.schema.json`)
 - This index: `motion://llms.txt`
 
 ## Sub-Skills

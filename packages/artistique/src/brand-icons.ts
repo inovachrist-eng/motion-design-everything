@@ -21,10 +21,54 @@ const ALIASES: Record<string, string> = {
   claude: 'anthropic',
   copilot: 'githubcopilot',
   postgres: 'postgresql',
+  pg: 'postgresql',
+  mongo: 'mongodb',
   golang: 'go',
   vue: 'vuedotjs',
+  vuejs: 'vuedotjs',
+  reactjs: 'react',
   next: 'nextdotjs',
   nextjs: 'nextdotjs',
+  py: 'python',
+  python3: 'python',
+  k8s: 'kubernetes',
+  gh: 'github',
+  vscode: 'visualstudiocode',
+  three: 'threedotjs',
+  threejs: 'threedotjs',
+  css3: 'css',
+  html5: 'html5',
+  rustlang: 'rust',
+  cpp: 'cplusplus',
+  csharp: 'csharp',
+  openai: 'openai',
+  gemini: 'googlegemini',
+  deepseek: 'deepseek',
+  bun: 'bun',
+  deno: 'deno',
+  vite: 'vite',
+  laravel: 'laravel',
+  supabase: 'supabase',
+  vercel: 'vercel',
+  cloudflare: 'cloudflare',
+  figma: 'figma',
+  stripe: 'stripe',
+  docker: 'docker',
+  git: 'git',
+  linux: 'linux',
+  ffmpeg: 'ffmpeg',
+};
+
+const LUCIDE_ALIASES: Record<string, string> = {
+  arrow: 'arrow-right',
+  chart: 'bar-chart-3',
+  speed: 'zap',
+  lock: 'shield',
+  ai: 'sparkles',
+  brain: 'cpu',
+  web: 'globe',
+  box: 'layers',
+  check: 'check',
 };
 
 const LUCIDE_UI_NAMES = [
@@ -42,8 +86,22 @@ for (const val of Object.values(simpleIcons)) {
 
 export function getBrandIcon(rawName: string): BrandIconEntry | undefined {
   const key = rawName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!key) return undefined;
   const resolved = ALIASES[key] || key;
-  return brandMap.get(resolved);
+  const exact = brandMap.get(resolved);
+  if (exact) return exact;
+  // Never hijack known Lucide UI icon names with fuzzy brand prefix matches (e.g. 'shield' -> 'Shields.io')
+  if (LUCIDE_UI_NAMES.includes(key) || LUCIDE_ALIASES[key]) return undefined;
+  // Fuzzy prefix fallback for small models emitting near-miss brand slugs
+  if (key.length >= 3) {
+    for (const [slug, entry] of brandMap.entries()) {
+      const normTitle = entry.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (slug.startsWith(key) || normTitle.startsWith(key)) {
+        return entry;
+      }
+    }
+  }
+  return undefined;
 }
 
 export function isBrandIcon(name: string): boolean {
@@ -64,7 +122,8 @@ export function renderBrandShowcaseIcon(
     const fill = opts.useBrandColor === false && opts.color ? opts.color : `#${brand.hex}`;
     return `<svg role="img" aria-label="${brand.title}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill}" style="display:inline-block;flex-shrink:0;filter:drop-shadow(0 6px 14px rgba(20,18,15,0.10));" xmlns="http://www.w3.org/2000/svg"><path d="${brand.path}"/></svg>`;
   }
-  return renderLucideIcon(name, Math.min(size, 36), opts.color || 'currentColor');
+  const uiKey = name.trim().toLowerCase();
+  return renderLucideIcon(LUCIDE_ALIASES[uiKey] || name, Math.min(size, 36), opts.color || 'currentColor');
 }
 
 /**
@@ -82,7 +141,8 @@ export function renderSmartIcon(
     const fill = opts.useBrandColor === false && opts.color ? opts.color : `#${brand.hex}`;
     return `<svg role="img" aria-label="${brand.title}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill}" xmlns="http://www.w3.org/2000/svg"><path d="${brand.path}"/></svg>`;
   }
-  return renderLucideIcon(name, size, opts.color || 'currentColor');
+  const uiKey = name.trim().toLowerCase();
+  return renderLucideIcon(LUCIDE_ALIASES[uiKey] || name, size, opts.color || 'currentColor');
 }
 
 export function searchAvailableIcons(query: string, limit = 12): Array<{ name: string; source: 'simple-icons' | 'lucide'; hex?: string }> {

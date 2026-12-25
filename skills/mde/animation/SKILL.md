@@ -12,4 +12,5 @@ version: 1.0.0
   - `mixOklabHex(a, b, t)` pour des transitions de couleur perceptuelles propres.
   - `seededNoise(seed, x)` pour les micro-mouvements et tremblements reproductibles.
 - **Verbes de mouvement câblés dans `compiler.ts`** (`scene.motionVerb` / `MOTION_VERBS`) : `reveal`, `spring-pop`, `drift`, `focus`, `snap`, `trace`, `orbit`, `counter`, `glide`, `hold`.
+- **Flou de mouvement léger (`motionBlur`)** : `off` (défaut) | `directional` (filtre SVG `feGaussianBlur` piloté par la vitesse instantanée, coût `0%` à l'arrêt) | `ghosting` (3 échos sur flux SVG & `spatial-3d`) | `shader` (3 taps directionnels dans WebGL1 `backgrounds.ts`) | `auto`.
 - **Cues progressives** : toute scène de plus de `6s` doit exposer au moins 2 `cues[]` alignées sur la narration.

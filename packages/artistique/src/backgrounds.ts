@@ -33,6 +33,10 @@ export interface BackgroundLayerSpec {
   scale?: number;
   seed?: number;
   oklab?: boolean;
+  trimStart?: number;
+  playbackRate?: number;
+  loop?: boolean;
+  keepAudio?: boolean;
 }
 
 export interface BackgroundSequenceItem extends BackgroundLayerSpec {
@@ -206,7 +210,10 @@ function renderSingleLayerHtml(layer: BackgroundLayerSpec, idx: number, initialO
 
   if (layer.type === 'video') {
     const scrim = layer.scrim ?? 0.5;
-    return `<div ${baseAttr}>
+    const ts = layer.trimStart ?? 0;
+    const rate = layer.playbackRate ?? 1;
+    const doLoop = layer.loop === false ? '0' : '1';
+    return `<div ${baseAttr} data-trim-start="${ts}" data-playback-rate="${rate}" data-loop="${doLoop}">
       <video class="art-bg-vid" src="${toSrc(layer.src)}" muted playsinline style="width:100%;height:100%;object-fit:cover;"></video>
       <div style="position:absolute;inset:0;background:rgba(5,7,14,${scrim});"></div>
     </div>`;
@@ -309,7 +316,11 @@ function updateBackground(t) {
     } else if (type === 'video') {
       const vid = layer.querySelector('.art-bg-vid');
       if (vid && Number.isFinite(vid.duration) && vid.duration > 0) {
-        vid.currentTime = t % vid.duration;
+        const ts = Number(layer.dataset.trimStart || 0);
+        const rate = Number(layer.dataset.playbackRate || 1);
+        const doLoop = layer.dataset.loop !== '0';
+        const rawT = ts + t * rate;
+        vid.currentTime = doLoop ? (rawT % vid.duration) : Math.min(Math.max(0, vid.duration - 0.04), rawT);
       }
     }
   });
@@ -337,14 +348,14 @@ function renderWebglShaderLayer(layer, t) {
         ? 'vec3 shade(vec2 uv,vec2 p,float t){vec3 color=u_colors[0]*0.16;float weight=0.16;for(int i=0;i<8;i++){if(float(i)>=u_colorCount)break;float fi=float(i);vec2 center=vec2(sin(fi*2.17+t*0.13+u_seed),cos(fi*1.63-t*0.11))*(0.22+u_intensity*0.62);float falloff=mix(12.0,2.4,u_paramA);float inf=exp(-dot(p-center,p-center)*falloff);color+=u_colors[i]*inf;weight+=inf;}return color/weight;}'
         : 'vec3 shade(vec2 uv,vec2 p,float t){vec2 q=p;q.x+=sin(q.y*2.1+t*0.2)*(0.08+u_intensity*0.32);q.y+=cos(q.x*2.7-t*0.17)*(0.06+u_intensity*0.26);float wave=0.5+0.5*sin(q.x*2.8+q.y*1.9+fbm(q*2.0)*3.0);float coarse=hash21(floor((uv+t*0.002)*(90.0+u_paramA*260.0))+u_seed);float grain=(coarse-0.5)*u_paramA*0.42;return palette(clamp(wave+grain,0.0,1.0));}';
       const frag = 'precision mediump float;uniform vec3 u_colors[8];uniform vec4 u_scene;uniform vec4 u_shape;uniform vec4 u_surface;uniform vec4 u_finish;uniform vec4 u_transform;'
-        + '#define u_resolution u_scene.xy\\n#define u_time u_scene.z\\n#define u_colorCount u_scene.w\\n#define u_scale u_shape.x\\n#define u_intensity u_shape.y\\n#define u_paramA u_shape.z\\n#define u_warp u_shape.w\\n#define u_detail u_surface.x\\n#define u_contrast u_surface.y\\n#define u_brightness u_surface.z\\n#define u_saturation u_surface.w\\n#define u_vignette u_finish.y\\n#define u_blur u_finish.z\\n#define u_grain u_finish.w\\n#define u_seed mod(u_transform.x,31.0)\\n'
+        + '#define u_resolution u_scene.xy\\n#define u_time u_scene.z\\n#define u_colorCount u_scene.w\\n#define u_scale u_shape.x\\n#define u_intensity u_shape.y\\n#define u_paramA u_shape.z\\n#define u_warp u_shape.w\\n#define u_detail u_surface.x\\n#define u_contrast u_surface.y\\n#define u_brightness u_surface.z\\n#define u_saturation u_surface.w\\n#define u_vignette u_finish.y\\n#define u_blur u_finish.z\\n#define u_grain u_finish.w\\n#define u_seed mod(u_transform.x,31.0)\\n#define u_blurDir u_transform.yz\\n'
         + 'float hash21(vec2 p){p=mod(p,31.0);p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(p.x*p.y);}'
         + 'float grainHash(vec2 p){vec3 p3=fract(vec3(p.xyx)*0.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}'
         + 'float noise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);vec2 u=f*f*(3.0-2.0*f);return mix(mix(hash21(i),hash21(i+vec2(1.0,0.0)),u.x),mix(hash21(i+vec2(0.0,1.0)),hash21(i+vec2(1.0,1.0)),u.x),u.y);}'
         + 'float fbm(vec2 p){float v=0.0;float a=0.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(17.0,9.2);a*=0.5;}return v;}'
         + 'vec3 palette(float x){float n=max(u_colorCount-1.0,1.0);float f=clamp(x,0.0,1.0)*n;vec3 col=u_colors[0];for(int i=0;i<7;i++){if(float(i)<n)col=mix(col,u_colors[i+1],smoothstep(0.0,1.0,clamp(f-float(i),0.0,1.0)));}return col;}'
         + shadeFn
-        + 'void main(){vec2 uv=gl_FragCoord.xy/u_resolution.xy;vec2 screenUv=uv;vec2 p=(gl_FragCoord.xy-0.5*u_resolution.xy)/min(u_resolution.x,u_resolution.y);p*=u_scale;if(u_warp>0.0){p+=u_warp*(vec2(fbm(p*u_detail+u_seed),fbm(p*u_detail+vec2(5.2,1.3)))-0.5);}vec3 col;if(u_blur>0.0){float e=u_blur;float pe=e*u_scale;vec2 uvE=vec2(e)*min(u_resolution.x,u_resolution.y)/u_resolution.xy;col=shade(uv,p,u_time)*0.36+shade(uv+vec2(uvE.x,0.0),p+vec2(pe,0.0),u_time)*0.16+shade(uv-vec2(uvE.x,0.0),p-vec2(pe,0.0),u_time)*0.16+shade(uv+vec2(0.0,uvE.y),p+vec2(0.0,pe),u_time)*0.16+shade(uv-vec2(0.0,uvE.y),p-vec2(0.0,pe),u_time)*0.16;}else{col=shade(uv,p,u_time);}col=(col-0.5)*u_contrast+0.5;if(u_vignette>0.0001){float vd=length(screenUv-0.5)*1.41421356;col*=1.0-u_vignette*smoothstep(0.35,1.0,vd);}if(u_grain>0.0001){col+=(grainHash(gl_FragCoord.xy+vec2(u_seed*17.0,u_seed*31.0))-0.5)*u_grain;}gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);}';
+        + 'void main(){vec2 uv=gl_FragCoord.xy/u_resolution.xy;vec2 screenUv=uv;vec2 p=(gl_FragCoord.xy-0.5*u_resolution.xy)/min(u_resolution.x,u_resolution.y);p*=u_scale;if(u_warp>0.0){p+=u_warp*(vec2(fbm(p*u_detail+u_seed),fbm(p*u_detail+vec2(5.2,1.3)))-0.5);}vec3 col;if(length(u_blurDir)>0.0001){vec2 pDir=u_blurDir*u_scale;col=shade(uv,p,u_time)*0.50+shade(uv+u_blurDir,p+pDir,u_time)*0.25+shade(uv-u_blurDir,p-pDir,u_time)*0.25;}else if(u_blur>0.0){float e=u_blur;float pe=e*u_scale;vec2 uvE=vec2(e)*min(u_resolution.x,u_resolution.y)/u_resolution.xy;col=shade(uv,p,u_time)*0.36+shade(uv+vec2(uvE.x,0.0),p+vec2(pe,0.0),u_time)*0.16+shade(uv-vec2(uvE.x,0.0),p-vec2(pe,0.0),u_time)*0.16+shade(uv+vec2(0.0,uvE.y),p+vec2(0.0,pe),u_time)*0.16+shade(uv-vec2(0.0,uvE.y),p-vec2(0.0,pe),u_time)*0.16;}else{col=shade(uv,p,u_time);}col=(col-0.5)*u_contrast+0.5;if(u_vignette>0.0001){float vd=length(screenUv-0.5)*1.41421356;col*=1.0-u_vignette*smoothstep(0.35,1.0,vd);}if(u_grain>0.0001){col+=(grainHash(gl_FragCoord.xy+vec2(u_seed*17.0,u_seed*31.0))-0.5)*u_grain;}gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);}';
       const mk = (ty, sr) => { const s = gl.createShader(ty); gl.shaderSource(s, sr); gl.compileShader(s); return s; };
       const prog = gl.createProgram();
       gl.attachShader(prog, mk(gl.VERTEX_SHADER, vert));
@@ -363,17 +374,22 @@ function renderWebglShaderLayer(layer, t) {
       gl.uniform4f(gl.getUniformLocation(prog, 'u_shape'), cfg.scale || 1.26, cfg.intensity || 0.35, cfg.paramA || 0.28, cfg.warp || 0);
       gl.uniform4f(gl.getUniformLocation(prog, 'u_surface'), cfg.detail || 1.82, cfg.contrast || 1.02, cfg.brightness || 0, cfg.saturation || 1);
       gl.uniform4f(gl.getUniformLocation(prog, 'u_finish'), 0, cfg.vignette || 0, cfg.blur || 0, cfg.grain || 0.042);
-      gl.uniform4f(gl.getUniformLocation(prog, 'u_transform'), cfg.seed || 2697, 0, 0, cfg.oklab || 0);
-      st = { gl, uScene: gl.getUniformLocation(prog, 'u_scene'), colorCount: (cfg.colors || []).length || 4, timeScale: cfg.timeScale || 0.575 };
+      const uTransformLoc = gl.getUniformLocation(prog, 'u_transform');
+      const seedVal = cfg.seed || 2697;
+      const oklabVal = cfg.oklab || 0;
+      gl.uniform4f(uTransformLoc, seedVal, 0, 0, oklabVal);
+      st = { gl, uScene: gl.getUniformLocation(prog, 'u_scene'), uTransform: uTransformLoc, seed: seedVal, oklab: oklabVal, colorCount: (cfg.colors || []).length || 4, timeScale: cfg.timeScale || 0.575 };
       _shaderCache.set(canvas, st);
     } catch {
       _shaderCache.set(canvas, false);
       return;
     }
   }
-  const { gl, uScene, colorCount, timeScale } = st;
+  const { gl, uScene, uTransform, seed, oklab, colorCount, timeScale } = st;
+  const bd = (typeof window !== 'undefined' && window.__mdeBlurDir) || [0, 0];
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.uniform4f(uScene, canvas.width, canvas.height, t * timeScale, colorCount);
+  gl.uniform4f(uTransform, seed, bd[0] || 0, bd[1] || 0, oklab);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }`;
 }

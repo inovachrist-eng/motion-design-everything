@@ -108,6 +108,144 @@ const PROFILES = {
   production: { scale: 1.0, fps: 30, preset: 'fast', crf: '17', jpegQuality: 96, optimizeForSpeed: false, preferHw: false },
 };
 
+/**
+ * Pure FFmpeg audio-plan builder for a single scene.
+ * Supports `voiceover`, `silent`, `clip-audio`, and ducked `voiceover + clipAudio` with per-scene lead-in.
+ */
+export function buildSceneAudioPlan(opts) {
+  const mode = opts.narrationMode || 'voiceover';
+  const durStr = Number(opts.durationSec || 4).toFixed(4);
+  const leadInMs = Math.max(0, Math.round(Number(opts.leadInSec ?? 0.35) * 1000));
+  const clipStart = Math.max(0, Number(opts.clipTrimStart ?? 0)).toFixed(3);
+  const clipVol = Number(opts.clipVolume ?? (mode === 'clip-audio' ? 1.0 : 0.25)).toFixed(2);
+  const fadeIn = Math.max(0, Number(opts.clipFadeIn ?? 0.2)).toFixed(2);
+  const fadeOut = Math.max(0, Number(opts.clipFadeOut ?? 0.25)).toFixed(2);
+  const fadeOutStart = Math.max(0, Number(opts.durationSec || 4) - Number(fadeOut)).toFixed(2);
+
+  const inputs = [];
+  const chains = [];
+  const hasVoice = mode === 'voiceover' && Boolean(opts.voicePath);
+  const hasClip = Boolean(opts.clipAudioPath);
+  const hasSfx = Boolean(opts.sfxPath);
+
+  if (mode === 'silent') {
+    inputs.push('-f', 'lavfi', '-t', durStr, '-i', 'anullsrc=r=48000:cl=stereo');
+    let lastLabel = '[1:a]';
+    if (hasSfx) {
+      inputs.push('-i', opts.sfxPath);
+      chains.push(`[2:a]volume=0.20,apad=whole_dur=${durStr}[s]`);
+      chains.push(`[1:a][s]amix=inputs=2:duration=first:normalize=0,atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+      lastLabel = '[aout]';
+    } else {
+      chains.push(`[1:a]atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+      lastLabel = '[aout]';
+    }
+    return { inputs, filterComplex: chains.join(';'), outLabel: lastLabel };
+  }
+
+  if (mode === 'clip-audio' && hasClip) {
+    inputs.push('-i', opts.clipAudioPath);
+    chains.push(
+      `[1:a]atrim=start=${clipStart}:duration=${durStr},asetpts=PTS-STARTPTS,volume=${clipVol},afade=t=in:st=0:d=${fadeIn},afade=t=out:st=${fadeOutStart}:d=${fadeOut},apad=whole_dur=${durStr}[c]`,
+    );
+    if (hasSfx) {
+      inputs.push('-i', opts.sfxPath);
+      chains.push(`[2:a]volume=0.20,apad=whole_dur=${durStr}[s]`);
+      chains.push(`[c][s]amix=inputs=2:duration=first:normalize=0,atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+    } else {
+      chains.push(`[c]atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+    }
+    return { inputs, filterComplex: chains.join(';'), outLabel: '[aout]' };
+  }
+
+  if (hasVoice && hasClip) {
+    inputs.push('-i', opts.voicePath);
+    inputs.push('-i', opts.clipAudioPath);
+    chains.push(`[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr},asplit=2[vm][vsc]`);
+    chains.push(`[2:a]atrim=start=${clipStart}:duration=${durStr},asetpts=PTS-STARTPTS,volume=${clipVol},afade=t=in:st=0:d=${fadeIn},afade=t=out:st=${fadeOutStart}:d=${fadeOut},apad=whole_dur=${durStr}[cin]`);
+    chains.push(`[cin][vsc]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=300[cduck]`);
+    if (hasSfx) {
+      inputs.push('-i', opts.sfxPath);
+      chains.push(`[3:a]volume=0.20,apad=whole_dur=${durStr}[s]`);
+      chains.push(`[vm][cduck][s]amix=inputs=3:duration=first:normalize=0,atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+    } else {
+      chains.push(`[vm][cduck]amix=inputs=2:duration=first:normalize=0,atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+    }
+    return { inputs, filterComplex: chains.join(';'), outLabel: '[aout]' };
+  }
+
+  // Standard voiceover only (or clip-audio fallback when clip file missing)
+  if (hasVoice) {
+    inputs.push('-i', opts.voicePath);
+    if (hasSfx) {
+      inputs.push('-i', opts.sfxPath);
+      chains.push(`[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr}[v]`);
+      chains.push(`[2:a]volume=0.20,apad=whole_dur=${durStr}[s]`);
+      chains.push(`[v][s]amix=inputs=2:duration=first:normalize=0,atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+    } else {
+      chains.push(`[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr},atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+    }
+    return { inputs, filterComplex: chains.join(';'), outLabel: '[aout]' };
+  }
+
+  inputs.push('-f', 'lavfi', '-t', durStr, '-i', 'anullsrc=r=48000:cl=stereo');
+  chains.push(`[1:a]atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+  return { inputs, filterComplex: chains.join(';'), outLabel: '[aout]' };
+}
+
+/**
+ * Pure FFmpeg filter builder for act-scoped background soundbeds with smooth fade-in/out & ducking.
+ * `sceneTimings`: Array<{ id: string; startSec: number; durationSec: number }>.
+ */
+export function buildSoundbedsFilterComplex(soundbeds, sceneTimings) {
+  if (!Array.isArray(soundbeds) || soundbeds.length === 0 || !Array.isArray(sceneTimings) || sceneTimings.length === 0) {
+    return null;
+  }
+  const byId = new Map(sceneTimings.map((s) => [s.id, s]));
+  const valid = [];
+  for (const sb of soundbeds) {
+    if (!sb.src) continue;
+    const from = byId.get(sb.fromScene);
+    const to = byId.get(sb.toScene);
+    if (!from || !to) continue;
+    const startSec = Math.max(0, from.startSec);
+    const endSec = Math.max(startSec + 0.5, to.startSec + to.durationSec);
+    valid.push({
+      src: sb.src,
+      startSec,
+      durationSec: endSec - startSec,
+      volume: sb.volume ?? 0.14,
+      fadeSec: Math.max(0.2, sb.fadeSec ?? 1.2),
+    });
+  }
+  if (valid.length === 0) return null;
+
+  const inputs = [];
+  const chains = ['[0:a]asplit=2[sb_main][sb_sc]'];
+  const bedLabels = [];
+  valid.forEach((b, i) => {
+    const inIdx = 1 + i;
+    inputs.push('-stream_loop', '-1', '-i', b.src);
+    const delayMs = Math.round(b.startSec * 1000);
+    const fadeOutSt = Math.max(0, b.durationSec - b.fadeSec).toFixed(2);
+    const dStr = b.durationSec.toFixed(3);
+    chains.push(
+      `[${inIdx}:a]atrim=0:${dStr},asetpts=PTS-STARTPTS,volume=${b.volume},afade=t=in:st=0:d=${b.fadeSec.toFixed(2)},afade=t=out:st=${fadeOutSt}:d=${b.fadeSec.toFixed(2)},adelay=${delayMs}|${delayMs}[bed${i}]`,
+    );
+    bedLabels.push(`[bed${i}]`);
+  });
+
+  if (bedLabels.length === 1) {
+    chains.push(`${bedLabels[0]}[sb_sc]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=350[sb_duck]`);
+  } else {
+    chains.push(`${bedLabels.join('')}amix=inputs=${bedLabels.length}:duration=longest:normalize=0[sb_sum]`);
+    chains.push(`[sb_sum][sb_sc]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=350[sb_duck]`);
+  }
+  chains.push(`[sb_main][sb_duck]amix=inputs=2:duration=first:normalize=0[aout]`);
+
+  return { inputs, filterComplex: chains.join(';') };
+}
+
 async function main() {
   const SPEC_PATH = arg('spec');
   const OUT_MP4 = arg('out');
@@ -209,7 +347,7 @@ async function main() {
     return Number.isFinite(val) && val > 0 ? val : 4;
   }
 
-  function synthesizeSceneAudio(text, sceneId) {
+  function synthesizeSceneAudio(text, sceneId, leadInSec = VOICE_LEAD_IN) {
     const audioHash = sha256(`v5|${text}|${voice}|${voiceRate}`);
     const audioPath = path.join(CACHE_DIR, `tts-${audioHash}.mp3`);
     const timingPath = path.join(CACHE_DIR, `tts-${audioHash}.timing.json`);
@@ -244,18 +382,18 @@ async function main() {
         // fallback empty timing
       }
     }
-    // Offset cues by VOICE_LEAD_IN so captions & visual beats align with adelay
+    // Offset cues by scene leadInSec so captions & visual beats align with adelay
     const shiftedTiming = {
       durationSec,
       sentences: (timing.sentences || []).map((s) => ({
         text: s.text,
-        startSec: Number((s.startSec + VOICE_LEAD_IN).toFixed(3)),
-        endSec: Number((s.endSec + VOICE_LEAD_IN).toFixed(3)),
+        startSec: Number((s.startSec + leadInSec).toFixed(3)),
+        endSec: Number((s.endSec + leadInSec).toFixed(3)),
       })),
       words: (timing.words || []).map((w) => ({
         text: w.text,
-        startSec: Number((w.startSec + VOICE_LEAD_IN).toFixed(3)),
-        endSec: Number((w.endSec + VOICE_LEAD_IN).toFixed(3)),
+        startSec: Number((w.startSec + leadInSec).toFixed(3)),
+        endSec: Number((w.endSec + leadInSec).toFixed(3)),
       })),
     };
     return { audioPath, audioHash, durationSec, timing: shiftedTiming };
@@ -304,8 +442,28 @@ async function main() {
         exactDurationSec,
       };
     }
-    const audio = synthesizeSceneAudio(scene.voiceover, scene.id || `s${idx + 1}`);
-    const voiceTarget = audio.durationSec + VOICE_LEAD_IN + VOICE_TAIL;
+    const narrationMode = scene.narrationMode || 'voiceover';
+    const leadInSec = scene.leadInSec ?? VOICE_LEAD_IN;
+    const tailSec = scene.tailSec ?? VOICE_TAIL;
+    if (narrationMode === 'silent' || narrationMode === 'clip-audio') {
+      const rawDur = Math.max(1.5, Number(scene.durationSec || scene.minDuration || 4));
+      const totalFrames = Math.max(1, Math.ceil(rawDur * fps));
+      const exactDurationSec = totalFrames / fps;
+      return {
+        scene,
+        idx,
+        audio: {
+          audioPath: '',
+          audioHash: `${narrationMode}|${scene.clipAudio?.src || ''}|${exactDurationSec.toFixed(3)}`,
+          durationSec: exactDurationSec,
+          timing: { durationSec: exactDurationSec, sentences: [], words: [] },
+        },
+        totalFrames,
+        exactDurationSec,
+      };
+    }
+    const audio = synthesizeSceneAudio(scene.voiceover, scene.id || `s${idx + 1}`, leadInSec);
+    const voiceTarget = audio.durationSec + leadInSec + tailSec;
     const rawDur =
       syncMode === 'voice'
         ? Math.max(3.0, voiceTarget)
@@ -359,6 +517,7 @@ async function main() {
       palette: spec.direction?.palette,
       safeZone: spec.direction?.safeZone,
       motion: spec.direction?.motion,
+      motionBlur: spec.direction?.motionBlur,
       shikiMap,
     }),
   );
@@ -382,6 +541,7 @@ async function main() {
       palette: spec.direction?.palette,
       safeZone: spec.direction?.safeZone,
       motion: spec.direction?.motion,
+      motionBlur: spec.direction?.motionBlur,
       shikiMap,
     });
     const sceneKey = sha256(`v6|${PROFILE_NAME}|${html}|${audio.audioHash}|${width}x${height}@${fps}`);
@@ -528,25 +688,29 @@ async function main() {
             tmpMp4Path,
           );
         } else {
-          ffArgs.push('-i', job.audio.audioPath);
-          if (hasSfx) {
-            ffArgs.push('-i', sfxPath);
-            ffArgs.push(
-              '-filter_complex',
-              `[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${delayMs}|${delayMs},apad=whole_dur=${durStr}[v];` +
-                `[2:a]volume=0.20,apad=whole_dur=${durStr}[s];` +
-                `[v][s]amix=inputs=2:duration=first:normalize=0,atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`,
-              '-map', '0:v',
-              '-map', '[aout]',
-            );
-          } else {
-            ffArgs.push(
-              '-filter_complex',
-              `[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${delayMs}|${delayMs},apad=whole_dur=${durStr},atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`,
-              '-map', '0:v',
-              '-map', '[aout]',
-            );
-          }
+          const clipSrc =
+            job.scene.clipAudio?.src && fs.existsSync(job.scene.clipAudio.src)
+              ? job.scene.clipAudio.src
+              : '';
+          const plan = buildSceneAudioPlan({
+            narrationMode: job.scene.narrationMode || 'voiceover',
+            voicePath: job.audio.audioPath,
+            clipAudioPath: clipSrc,
+            clipTrimStart: job.scene.clipAudio?.trimStart,
+            clipVolume: job.scene.clipAudio?.volume,
+            clipFadeIn: job.scene.clipAudio?.fadeIn,
+            clipFadeOut: job.scene.clipAudio?.fadeOut,
+            sfxPath: hasSfx ? sfxPath : '',
+            leadInSec: job.scene.leadInSec ?? VOICE_LEAD_IN,
+            durationSec: job.exactDurationSec,
+          });
+          ffArgs.push(
+            ...plan.inputs,
+            '-filter_complex',
+            plan.filterComplex,
+            '-map', '0:v',
+            '-map', plan.outLabel,
+          );
           ffArgs.push(
             ...buildVideoEncoderArgs(VIDEO_ENCODER, profile, FF_THREADS),
             ...(VIDEO_ENCODER === 'libx264' ? ['-g', String(fps), '-keyint_min', String(fps), '-sc_threshold', '0'] : ['-g', String(fps)]),
@@ -1016,7 +1180,43 @@ async function main() {
       'utf8',
     );
 
-    if (BEAT_PATH && fs.existsSync(BEAT_PATH)) {
+    const soundbedTimings = [];
+    let sbCursor = 0;
+    for (const j of sceneJobs) {
+      soundbedTimings.push({ id: j.scene.id, startSec: sbCursor, durationSec: j.exactDurationSec });
+      sbCursor += j.exactDurationSec;
+    }
+    const existingSoundbeds = (spec.direction?.soundbeds || []).filter((sb) => sb.src && fs.existsSync(sb.src));
+    const sbPlan = existingSoundbeds.length
+      ? buildSoundbedsFilterComplex(existingSoundbeds, soundbedTimings)
+      : null;
+
+    if (sbPlan) {
+      const res = spawnSync(
+        'ffmpeg',
+        [
+          '-y',
+          '-threads', FF_THREADS,
+          '-f', 'concat',
+          '-safe', '0',
+          '-i', concatListPath,
+          ...sbPlan.inputs,
+          '-filter_complex',
+          sbPlan.filterComplex,
+          '-map', '0:v',
+          '-map', '[aout]',
+          '-c:v', 'copy',
+          '-c:a', 'aac',
+          '-b:a', '192k',
+          '-movflags', '+faststart',
+          OUT_MP4,
+        ],
+        { encoding: 'utf8' },
+      );
+      if (res.status !== 0) {
+        throw new Error(`FFmpeg final concat+soundbeds failed: ${res.stderr?.slice(-600)}`);
+      }
+    } else if (BEAT_PATH && fs.existsSync(BEAT_PATH)) {
       const res = spawnSync(
         'ffmpeg',
         [

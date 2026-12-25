@@ -72,9 +72,14 @@ export function renderFlowDiagramHtml(
       const yStart = Math.round(((i + 0.5) / srcCount) * 340);
       const yEnd = 170;
       const d = computeAnchoredBezier({ x: 0, y: yStart }, { x: 240, y: yEnd });
+      const off = (i * 0.28).toFixed(2);
+      const ghosts = [1, 2, 3]
+        .map((g) => `<circle class="art-packet-ghost" data-wire="art-wire-${i}" data-offset="${off}" data-ghost="${g}" r="${6 - g}" fill="${opts.accentHex}" opacity="0" />`)
+        .join('');
       return `<path data-anchor-from="source-${i}" data-anchor-to="target-0" d="${d}" fill="none" stroke="#A8A29E" stroke-width="2" stroke-linecap="round" opacity="0.35" />
       <path id="art-wire-${i}" class="art-wire" data-anchor-from="source-${i}" data-anchor-to="target-0" d="${d}" fill="none" stroke="${opts.accentHex}" stroke-width="3.5" stroke-linecap="round" />
-      <circle class="art-packet" data-wire="art-wire-${i}" data-offset="${(i * 0.28).toFixed(2)}" r="6" fill="${opts.accentHex}" />`;
+      ${ghosts}
+      <circle class="art-packet" data-wire="art-wire-${i}" data-offset="${off}" r="6" fill="${opts.accentHex}" />`;
     })
     .join('');
 
@@ -188,9 +193,10 @@ export function renderComparisonArenaHtml(spec: ComparisonArenaSpec, accentHex: 
   </div>`;
 }
 
-export function buildDiagramRuntimeJs(durationSec: number): string {
+export function buildDiagramRuntimeJs(durationSec: number, enableGhosting = false): string {
   return `
 const diagDur = ${Math.max(0.5, durationSec).toFixed(4)};
+const diagGhosting = ${enableGhosting ? 'true' : 'false'};
 let anchorsSynced = false;
 function syncAnchoredConnectors() {
   if (anchorsSynced) return;
@@ -260,6 +266,20 @@ function updateDiagrams(t) {
     pkt.setAttribute('cy', pt.y.toFixed(1));
     pkt.style.opacity = drawProg >= 0.85 ? '1' : '0';
   });
+  if (diagGhosting) {
+    document.querySelectorAll('.art-packet-ghost').forEach((gh) => {
+      const wire = document.getElementById(gh.getAttribute('data-wire') || '');
+      if (!wire || typeof wire.getTotalLength !== 'function') return;
+      const len = wire.getTotalLength();
+      const off = Number(gh.getAttribute('data-offset') || 0);
+      const gIdx = Number(gh.getAttribute('data-ghost') || 1);
+      const p = ((t * 0.65 + off - gIdx * 0.032) % 1 + 1) % 1;
+      const pt = wire.getPointAtLength(len * p);
+      gh.setAttribute('cx', pt.x.toFixed(1));
+      gh.setAttribute('cy', pt.y.toFixed(1));
+      gh.style.opacity = drawProg >= 0.85 ? (gIdx === 1 ? '0.42' : gIdx === 2 ? '0.22' : '0.09') : '0';
+    });
+  }
 
   // 2) Orbital cycle-loop rotating arc & active step spotlight
   const arc = document.querySelector('.art-orbit-arc');

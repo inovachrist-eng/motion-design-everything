@@ -54,6 +54,8 @@
   - `build_contact_sheet` : assemble les PNG de preview en une grille unique `contact-sheet.png` via FFmpeg pur (`scripts/contact-sheet.mjs`, zéro dépendance Python).
   - `refine_mde_scene` : boucle rapide 1 scène (patch + `validate_mde_strict` + re-capture `--only-scenes` + régénération de `contact-sheet.png`).
   - `list_style_packs` + ressource `motion://style-packs` : expose 6 Style Packs (`mapper-tech`, `editorial-paper`, `dark-studio-3d`, `product-keynote`, `warm-documentary`, `oxide-terminal`) utilisables via `init_video_vision(style_pack=...)`.
+  - **Autopilot modèles légers (v5.4)** : `list_templates` (`motion://templates`), `create_from_template` (6 templates complets), `add_scene_by_intent` (API 5 champs), `autofix_mde` (réparation déterministe + `autoDirector`), `produce_video_pipeline` (tout-en-un `autofix → validate → contact-sheet → render`), et rail `next_step` compact dans les réponses clés.
+  - **Format MDE v6** : `migrate_mde_v5_to_v6` (payload unifié `scene.content`), `expand_mde_variants` (`16:9`/`9:16`/`1:1` + `i18n`), et ressource `motion://schema/v6` (`schemas/mde-v6.schema.json`). Support documentaire cinéma : `narrationMode` (`voiceover|silent|clip-audio`), `clipAudio` (ducking FFmpeg), `trimStart`/`playbackRate`/`loop` sur `<video>`, `leadInSec`/`tailSec` par scène, et `soundbeds[]` multi-actes.
   - `audit_mp4_output(deep=true)` : exécute en pur FFmpeg `silencedetect`, `ebur128` (LUFS) et `freezedetect`.
   - Resource `motion://llms.txt` : expose l'index rapide `llms.txt` (< 50 lignes) pour l'onboarding instantané des agents IA.
   - `extract_video_audio` : extrait l'audio 48 kHz + analyse des pauses vocales d'une vidéo de référence.

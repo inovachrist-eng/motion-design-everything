@@ -5,7 +5,11 @@ import {
   type SceneBackgroundSpec,
 } from './backgrounds.ts';
 import { buildCameraRuntimeJs } from './camera.ts';
-import { resolveConstraints, type ConstraintLayoutSpec } from './constraints.ts';
+import {
+  resolveConstraints,
+  resolveRelativeAnchors,
+  type ConstraintLayoutSpec,
+} from './constraints.ts';
 import { highlightCodeLine } from './syntax.ts';
 import {
   buildBrowserTimelineRuntimeJs,
@@ -40,6 +44,14 @@ export interface SceneNodeTransform {
   zIndex?: number;
 }
 
+export interface SceneNodeAnchor {
+  relation: 'above' | 'below' | 'left-of' | 'right-of' | 'pin';
+  target?: string;
+  position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
+  gap?: number;
+  safeZone?: boolean;
+}
+
 export interface SceneNode {
   id: string;
   type: SceneNodeType;
@@ -47,6 +59,7 @@ export interface SceneNode {
   content?: string;
   source?: string;
   transform?: SceneNodeTransform;
+  anchor?: SceneNodeAnchor;
   style?: Record<string, string | number>;
   props?: Record<string, unknown>;
   children?: SceneNode[];
@@ -269,7 +282,9 @@ export function compileCompositionHtml(
     captions?: boolean;
   },
 ): string {
-  const resolvedComp = composition.layout ? resolveConstraints(composition, composition.layout) : composition;
+  const baseComp = composition.layout ? resolveConstraints(composition, composition.layout) : composition;
+  const hasAnchors = baseComp.elements.some((el) => Boolean(el.anchor));
+  const resolvedComp = hasAnchors ? resolveRelativeAnchors(baseComp) : baseComp;
   const width = resolvedComp.width ?? 1920;
   const height = resolvedComp.height ?? 1080;
   const bgRendered = renderDynamicBackgroundHtml(

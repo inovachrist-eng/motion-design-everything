@@ -91,3 +91,95 @@ export function resolveConstraints(
 
   return comp;
 }
+
+/**
+ * Resolves declarative relative spatial anchors (`above`, `below`, `left-of`, `right-of`, `pin`)
+ * against target elements and canvas safeZone margins across 16:9, 9:16, and 1:1 formats.
+ */
+export function resolveRelativeAnchors(
+  rawComp: SceneComposition,
+  safeZone: { top: number; right: number; bottom: number; left: number } = {
+    top: 64,
+    right: 96,
+    bottom: 64,
+    left: 96,
+  },
+): SceneComposition {
+  const comp = structuredClone(rawComp);
+  const W = comp.width ?? 1920;
+  const H = comp.height ?? 1080;
+  const byId = new Map(comp.elements.map((e) => [e.id, e]));
+
+  const numDim = (v: number | string | undefined, fallback: number): number =>
+    typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+  for (const el of comp.elements) {
+    const a = el.anchor;
+    if (!a) continue;
+    const t = el.transform || {};
+    const w = numDim(t.width, 240);
+    const h = numDim(t.height, 64);
+    const gap = a.gap ?? 24;
+    let x = numDim(t.x, safeZone.left);
+    let y = numDim(t.y, safeZone.top);
+
+    if (a.relation === 'pin') {
+      switch (a.position || 'top-left') {
+        case 'top-right':
+          x = W - safeZone.right - w;
+          y = safeZone.top;
+          break;
+        case 'bottom-left':
+          x = safeZone.left;
+          y = H - safeZone.bottom - h;
+          break;
+        case 'bottom-right':
+          x = W - safeZone.right - w;
+          y = H - safeZone.bottom - h;
+          break;
+        case 'center':
+          x = (W - w) / 2;
+          y = (H - h) / 2;
+          break;
+        case 'top-left':
+        default:
+          x = safeZone.left;
+          y = safeZone.top;
+          break;
+      }
+    } else if (a.target) {
+      const ref = byId.get(a.target);
+      if (ref) {
+        const rt = ref.transform || {};
+        const rx = numDim(rt.x, safeZone.left);
+        const ry = numDim(rt.y, safeZone.top);
+        const rw = numDim(rt.width, 400);
+        const rh = numDim(rt.height, 100);
+        if (a.relation === 'above') {
+          x = rx;
+          y = ry - h - gap;
+        } else if (a.relation === 'below') {
+          x = rx;
+          y = ry + rh + gap;
+        } else if (a.relation === 'left-of') {
+          x = rx - w - gap;
+          y = ry;
+        } else if (a.relation === 'right-of') {
+          x = rx + rw + gap;
+          y = ry;
+        }
+      }
+    }
+
+    if (a.safeZone !== false) {
+      const maxX = Math.max(safeZone.left, W - safeZone.right - w);
+      const maxY = Math.max(safeZone.top, H - safeZone.bottom - h);
+      x = Math.min(maxX, Math.max(safeZone.left, x));
+      y = Math.min(maxY, Math.max(safeZone.top, y));
+    }
+
+    el.transform = { ...t, x: Math.round(x), y: Math.round(y), width: w, height: h };
+  }
+
+  return comp;
+}

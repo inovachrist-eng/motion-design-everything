@@ -15,7 +15,11 @@ import {
 } from './diagrams.ts';
 import { compileCompositionHtml } from './scene-graph.ts';
 import { getLayout } from './layout-registry.ts';
-import { buildPhysicsRuntimeJs } from './physics.ts';
+import {
+  buildMotionBlurRuntimeJs,
+  buildPhysicsRuntimeJs,
+  resolveMotionBlurFlags,
+} from './physics.ts';
 import { renderCodeSurfaceShell } from './shiki.ts';
 import { highlightCodeLine } from './syntax.ts';
 import type {
@@ -24,6 +28,7 @@ import type {
   ArtistiqueSceneSpec,
   ArtistiqueTheme,
   FontConfigSpec,
+  MotionBlurMode,
   PaletteOverrideSpec,
   SceneTimingMetadata,
 } from './types.ts';
@@ -55,7 +60,9 @@ function toFileSrc(p?: string): string {
 }
 
 export function getDimensions(format: ArtistiqueFormat): { width: number; height: number } {
-  return format === '9:16' ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 };
+  if (format === '9:16') return { width: 1080, height: 1920 };
+  if (format === '1:1') return { width: 1080, height: 1080 };
+  return { width: 1920, height: 1080 };
 }
 
 interface MoodPalette {
@@ -286,6 +293,7 @@ export function compileSceneHtml(
     palette?: PaletteOverrideSpec;
     safeZone?: { top: number; right: number; bottom: number; left: number };
     motion?: { enterEase?: string; panEase?: string };
+    motionBlur?: MotionBlurMode;
     shikiMap?: Record<string, string>;
   },
 ): string {
@@ -608,7 +616,22 @@ export function compileSceneHtml(
     mood,
   );
   const bgRuntimeJs = buildBackgroundRuntimeJs(bgRendered.sequenceMeta, opts.durationSec);
-  const diagramRuntimeJs = buildDiagramRuntimeJs(opts.durationSec);
+  const camMove = scene.cameraMove || '';
+  const blurMode = scene.motionBlur ?? opts.motionBlur ?? 'off';
+  const blurFlags = resolveMotionBlurFlags(blurMode, {
+    cameraMove: camMove,
+    motionVerb: scene.motionVerb,
+    layout,
+  });
+  const diagramRuntimeJs = buildDiagramRuntimeJs(opts.durationSec, blurFlags.ghosting);
+  const motionBlurRuntimeJs = buildMotionBlurRuntimeJs({
+    flags: blurFlags,
+    cameraMove: camMove,
+    motionVerb: scene.motionVerb,
+  });
+  const blurSvgFilterHtml = blurFlags.directional
+    ? `<svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none;"><defs><filter id="mde-motion-blur" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur id="mde-blur-node" stdDeviation="0 0" /></filter></defs></svg>`
+    : '';
   const archetypeRuntimeJs = buildArchetypeRuntimeJs(opts.durationSec);
   const regRuntime = getLayout(layout)?.runtimeJs?.(scene, {
     accentHex: opts.palette?.accent || p.accentHex,
@@ -620,7 +643,6 @@ export function compileSceneHtml(
   }) || '';
   const hasSpatial3D = layout === 'spatial-3d';
   const enterEase = opts.motion?.enterEase || 'power3.out';
-  const camMove = scene.cameraMove || '';
   const isMapper = mood === 'mapper-editorial';
   const artAccent = opts.palette?.accent || p.accentHex;
   const artDark = opts.palette?.cardDark || (isMapper ? '#0A0A0B' : '#1A1918');
@@ -653,6 +675,7 @@ export function compileSceneHtml(
   <style>:root{--font-display:'${fDisp}',sans-serif;--font-body:'${fBody}',sans-serif;--font-mono:'${fMono}',monospace;--art-accent:${artAccent};--art-dark:${artDark};--art-canvas:${artCanvas};--art-ink:${artInk};--art-muted:${artMuted};}${opts.tailwindCss}${EDITORIAL_TECH_CSS}</style>
 </head>
 <body class="m-0 p-0 overflow-hidden ${p.bg} ${p.text}" style="width:${width}px;height:${height}px;${bodyBgStyle}${bodyInkStyle}font-family:var(--font-body),'Inter','Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;">
+  ${blurSvgFilterHtml}
   <div class="art-stage relative flex flex-col justify-center w-full h-full ${opts.format === '16:9' ? 'px-24 pb-24 pt-12' : 'px-14 pb-28 pt-16'}">
     ${bgRendered.html}
     ${bodyContent}
@@ -792,6 +815,7 @@ export function compileSceneHtml(
     ${diagramRuntimeJs}
     ${archetypeRuntimeJs}
     ${physicsRuntimeJs}
+    ${motionBlurRuntimeJs}
     ${regRuntime}
 
     if (document.querySelectorAll('.art-voxel').length > 0) {
@@ -800,6 +824,7 @@ export function compileSceneHtml(
 
     window.seekTo = (t) => {
       tl.time(t, false);
+      updateMotionBlur(t);
       updateBackground(t);
       updateDiagrams(t);
       updateArchetypes(t);

@@ -29,7 +29,40 @@ export type ArtistiqueMood =
   | 'nostalgia-warm'
   | 'oxide-rust'
   | 'midnight-blue';
-export type ArtistiqueFormat = '16:9' | '9:16';
+export type ArtistiqueFormat = '16:9' | '9:16' | '1:1';
+
+export interface SceneTrigger {
+  onWord?: string;
+  onBeat?: number;
+  atSec?: number;
+  action: 'reveal' | 'focus' | 'strike' | 'stamp' | 'pan' | 'camera-punch';
+  target?: string;
+  sfx?: string;
+}
+
+export interface MdeMacroSpec {
+  template: Record<string, unknown>;
+  defaults?: Record<string, unknown>;
+}
+
+export interface MdeMacroCall {
+  use: string;
+  [key: string]: unknown;
+}
+
+export interface MdeVariantSpec {
+  id: string;
+  format?: ArtistiqueFormat;
+  lang?: string;
+  voice?: string;
+  i18nRef?: string;
+  stylePack?: string;
+}
+
+export type MdeI18nMap = Record<
+  string,
+  Record<string, { title?: string; subtitle?: string; voiceover?: string }>
+>;
 
 export type ArtistiqueLayout =
   | 'hero'
@@ -101,6 +134,30 @@ export type MotionVerb =
   | 'counter'
   | 'glide'
   | 'hold';
+
+export type MotionBlurMode = 'off' | 'directional' | 'ghosting' | 'shader' | 'auto';
+
+export type NarrationMode = 'voiceover' | 'silent' | 'clip-audio';
+
+export interface SceneClipAudioSpec {
+  src?: string;
+  mediaRef?: string;
+  trimStart?: number;
+  volume?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+  keepAudio?: boolean;
+}
+
+export interface SoundbedSpec {
+  id?: string;
+  fromScene: string;
+  toScene: string;
+  src?: string;
+  ref?: string;
+  volume?: number;
+  fadeSec?: number;
+}
 
 export interface SceneCueEvent {
   atSec: number;
@@ -201,6 +258,10 @@ export interface ArtistiqueSceneSpec {
   highlight?: string;
   subtitle?: string;
   voiceover: string;
+  narrationMode?: NarrationMode;
+  clipAudio?: SceneClipAudioSpec;
+  leadInSec?: number;
+  tailSec?: number;
   minDuration?: number;
   transition?: ArtistiqueTransitionSpec;
   mediaRef?: string;
@@ -217,7 +278,11 @@ export interface ArtistiqueSceneSpec {
   layoutZone?: 'center' | 'left-anchor' | 'top-left' | 'split-asymmetric';
   beats?: SceneBeatEvent[];
   cues?: SceneCueEvent[];
+  triggers?: SceneTrigger[];
+  macros?: MdeMacroCall[];
+  content?: Record<string, unknown>;
   motionVerb?: MotionVerb;
+  motionBlur?: MotionBlurMode;
   archetypeData?: Record<string, unknown>;
   flowDiagram?: FlowDiagramSpec;
   cycleLoop?: CycleLoopSpec;
@@ -264,6 +329,7 @@ export interface MdeDirection {
   theme?: ArtistiqueTheme;
   mood?: ArtistiqueMood;
   fps?: number;
+  bpm?: number;
   filmGrain?: number;
   syncMode?: 'voice' | 'fixed';
   captions?: boolean;
@@ -273,11 +339,14 @@ export interface MdeDirection {
   palette?: PaletteOverrideSpec;
   safeZone?: { top: number; right: number; bottom: number; left: number };
   motion?: { enterEase?: string; panEase?: string };
+  motionBlur?: MotionBlurMode;
+  autoDirector?: boolean;
   audioTrack?: string;
   voice?: string | { voice?: string; id?: string; lang?: string; rate?: string; provider?: string };
   voiceRate?: string;
   defaultTransition?: ArtistiqueTransitionSpec;
   music?: { path?: string; ref?: string; volume?: number };
+  soundbeds?: SoundbedSpec[];
 }
 
 /**
@@ -299,6 +368,10 @@ export interface ArtistiqueVideoSpec {
   music?: { path?: string; volume?: number };
   imports?: MdeImports;
   direction?: MdeDirection;
+  macros?: Record<string, MdeMacroSpec>;
+  variants?: MdeVariantSpec[];
+  i18n?: MdeI18nMap;
+  i18nRef?: string;
   scenes: ArtistiqueSceneSpec[];
 }
 
