@@ -13,6 +13,7 @@ ms-api = { path = "../ms-api" }
 ms-core = { path = "../ms-core" }
 ms-db = { path = "../ms-db" }
 ms-metrics = { path = "../ms-metrics" }
+ms-worker-host = { path = "../ms-worker-host" }
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

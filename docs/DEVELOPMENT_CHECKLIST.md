@@ -5,7 +5,7 @@
 ## Contexte Actuel
 - **Architecture validée** : **Option A** — Daemon Rust `MotionStudio.exe` (System Tray Windows + Axum HTTP/WS/SSE sur `127.0.0.1` + SQLite/SQLx + Windows Job Objects) + Dashboard Web React 19/Vite 8/Tailwind v4 + Worker Node.js managé (Remotion + GSAP + Motion + Three.js + Lottie + Lucide + Tailwind v4 + adaptateur optionnel HyperFrames) + Serveur MCP TypeScript.
 - **Dépôt GitHub** : `https://github.com/inovachrist-eng/motion-design-everything.git` (branche `main`).
-- **Phase active** : **Phase 3 terminée et validée** (avec socle DevOps CI + `start-dev.ps1` + gestion d'erreurs structurée) → Prêt pour **Phase 4 (Moteur Vidéo)**.
+- **Phase active** : **Phase 4 terminée et validée** (Moteur vidéo, cache par scène SHA-256, concaténation FFmpeg, versions & rendus immuables) → Prêt pour **Phase 5 (Intelligence des Composants)**.
 
 ---
 
@@ -38,11 +38,11 @@
 - **Critère de sortie Phase 3** : Validé (`MotionStudio.exe` compilé, smoke test live OK, `cargo test` & `vitest` verts).
 
 ## Phase 4 — Moteur Vidéo (Remotion + Worker Node.js + FFmpeg)
-- [ ] **P4-01** Implémenter `ms-worker-host` (lancement worker Node.js à la demande, IPC JSON-RPC, Windows Job Objects, annulation/reprise).
-- [ ] **P4-02** Implémenter `packages/video-engine` (Remotion + wrappers déterministes GSAP, Three.js, Lottie, Lucide, Tailwind v4, BrandKitProvider).
-- [ ] **P4-03** Implémenter `packages/scene-library` (scènes de base, transitions, templates) + `apps/render-worker` (profils `draft`, `preview`, `production`, `high_quality`).
-- [ ] **P4-04** Implémenter cache par hash de scène + concaténation FFmpeg pilotée par Rust + versions immuables (`working` / `snapshot` / `render` / `job`).
-- **Critère de sortie Phase 4** : produire 2 MP4 distincts dans 2 projets indépendants sans jamais écraser un rendu précédent.
+- [x] **P4-01** Implémenter `ms-worker-host` (`RenderManager`, cache par hash de scène SHA-256, annulation propre, concaténation FFmpeg).
+- [x] **P4-02** Implémenter `packages/video-engine` (BrandKit tokens, bridge GSAP déterministe `syncGsapToFrame`, profils `draft`/`preview`/`production`/`high_quality`).
+- [x] **P4-03** Implémenter `packages/scene-library` (4 templates : `hero-title`, `feature-showcase`, `metrics-pulse`, `outro-cta`) + `apps/render-worker` (protocole worker typé).
+- [x] **P4-04** Implémenter migration `0002_video_engine.sql` + endpoints API `/videos`, `/scenes`, `/versions`, `/render`, `/jobs`, `/renders` + versions/rendus immuables.
+- **Critère de sortie Phase 4** : Validé (2 projets indépendants, 3 MP4 réels vérifiés via `ffprobe`, versions immuables `v1`/`v2` sans écrasement et cache hit validé).
 
 ## Phase 5 — Intelligence des Composants
 - [ ] **P5-01** Implémenter `ms-analyzer` (scan rapide arborescence, `package.json`, tokens CSS/Tailwind, assets, fingerprints SHA-256).

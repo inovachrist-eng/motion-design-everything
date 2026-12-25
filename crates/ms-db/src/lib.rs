@@ -1,5 +1,7 @@
 //! SQLite storage layer and versioned migrations for Motion Studio.
 
+mod video;
+
 use ms_core::{
     new_id, now_utc_iso, slugify, CoreError, CreateProjectInput, CreateWorkspaceInput, Project,
     ProjectHistoryEntry, UpdateProjectInput, Workspace,

@@ -90,3 +90,155 @@ pub struct LiveMetricsSnapshot {
     pub api_errors: u64,
     pub avg_api_latency_ms: f64,
 }
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RenderProfile {
+    Draft,
+    Preview,
+    Production,
+    HighQuality,
+}
+
+impl RenderProfile {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Draft => "draft",
+            Self::Preview => "preview",
+            Self::Production => "production",
+            Self::HighQuality => "high_quality",
+        }
+    }
+
+    pub fn parse_str(value: &str) -> Self {
+        match value {
+            "preview" => Self::Preview,
+            "production" => Self::Production,
+            "high_quality" => Self::HighQuality,
+            _ => Self::Draft,
+        }
+    }
+
+    pub fn scale(&self) -> f32 {
+        match self {
+            Self::Draft => 0.5,
+            Self::Preview => 0.75,
+            Self::Production | Self::HighQuality => 1.0,
+        }
+    }
+
+    pub fn crf(&self) -> &'static str {
+        match self {
+            Self::Draft => "28",
+            Self::Preview => "23",
+            Self::Production => "18",
+            Self::HighQuality => "14",
+        }
+    }
+
+    pub fn preset(&self) -> &'static str {
+        match self {
+            Self::Draft => "ultrafast",
+            Self::Preview => "veryfast",
+            Self::Production => "medium",
+            Self::HighQuality => "slow",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Video {
+    pub id: String,
+    pub project_id: String,
+    pub title: String,
+    pub fps: i64,
+    pub width: i64,
+    pub height: i64,
+    pub compact_summary: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CreateVideoInput {
+    pub title: String,
+    pub fps: Option<i64>,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Scene {
+    pub id: String,
+    pub video_id: String,
+    pub order_index: i64,
+    pub name: String,
+    pub template_id: String,
+    pub duration_frames: i64,
+    pub config_json: String,
+    pub content_hash: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CreateSceneInput {
+    pub name: String,
+    pub template_id: String,
+    pub duration_frames: Option<i64>,
+    pub config_json: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateSceneInput {
+    pub name: Option<String>,
+    pub duration_frames: Option<i64>,
+    pub order_index: Option<i64>,
+    pub config_json: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VideoVersion {
+    pub id: String,
+    pub video_id: String,
+    pub version_number: i64,
+    pub snapshot_json: String,
+    pub snapshot_hash: String,
+    pub created_by: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct StartRenderInput {
+    pub profile: Option<RenderProfile>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RenderJob {
+    pub id: String,
+    pub workspace_id: String,
+    pub project_id: String,
+    pub video_id: String,
+    pub version_id: String,
+    pub kind: String,
+    pub profile: String,
+    pub status: String,
+    pub progress_pct: i64,
+    pub error_text: Option<String>,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RenderArtifact {
+    pub id: String,
+    pub job_id: String,
+    pub version_id: String,
+    pub profile: String,
+    pub output_path: String,
+    pub size_bytes: i64,
+    pub duration_ms: i64,
+    pub avg_fps: f64,
+    pub peak_ram_mb: i64,
+    pub sha256: String,
+    pub created_at: String,
+}

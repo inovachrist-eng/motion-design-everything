@@ -6,6 +6,7 @@ use ms_api::{build_router, AppState};
 use ms_core::{APP_NAME, DEFAULT_BIND_HOST, DEFAULT_PORT};
 use ms_db::Database;
 use ms_metrics::MetricsCollector;
+use ms_worker_host::RenderManager;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
@@ -75,6 +76,7 @@ async fn run_server(
     let state = AppState {
         db,
         metrics: Arc::new(MetricsCollector::new()),
+        render_manager: Arc::new(RenderManager::new(cli.data_dir.clone())),
         started_at: Instant::now(),
         bind_addr: bind_addr.clone(),
         dashboard_dist: resolve_dashboard_dist(),

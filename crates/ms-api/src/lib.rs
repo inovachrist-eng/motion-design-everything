@@ -5,14 +5,16 @@ use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use ms_core::{
-    new_id, CoreError, CreateProjectInput, CreateWorkspaceInput, HealthResponse,
-    UpdateProjectInput, APP_NAME, APP_VERSION,
+    new_id, CoreError, CreateProjectInput, CreateSceneInput, CreateVideoInput,
+    CreateWorkspaceInput, HealthResponse, RenderProfile, StartRenderInput, UpdateProjectInput,
+    UpdateSceneInput, APP_NAME, APP_VERSION,
 };
 use ms_db::Database;
 use ms_metrics::MetricsCollector;
+use ms_worker_host::RenderManager;
 use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -23,6 +25,7 @@ use tower_http::services::{ServeDir, ServeFile};
 pub struct AppState {
     pub db: Database,
     pub metrics: Arc<MetricsCollector>,
+    pub render_manager: Arc<RenderManager>,
     pub started_at: Instant,
     pub bind_addr: String,
     pub dashboard_dist: Option<PathBuf>,
@@ -46,6 +49,24 @@ pub fn build_router(state: AppState) -> Router {
                 .delete(delete_project),
         )
         .route("/projects/{id}/history", get(list_project_history))
+        .route(
+            "/projects/{project_id}/videos",
+            get(list_videos).post(create_video),
+        )
+        .route("/videos/{id}", get(get_video).delete(delete_video))
+        .route(
+            "/videos/{video_id}/scenes",
+            get(list_scenes).post(create_scene),
+        )
+        .route("/scenes/{id}", patch(update_scene).delete(delete_scene))
+        .route(
+            "/videos/{video_id}/versions",
+            get(list_video_versions).post(create_video_version),
+        )
+        .route("/videos/{video_id}/render", post(start_render))
+        .route("/videos/{video_id}/renders", get(list_renders))
+        .route("/jobs/{id}", get(get_job))
+        .route("/jobs/{id}/cancel", post(cancel_job))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             metrics_middleware,
@@ -276,6 +297,144 @@ async fn list_project_history(
     Ok(Json(entries))
 }
 
+async fn list_videos(
+    State(state): State<AppState>,
+    Path(project_id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(state.db.list_videos(&project_id).await?))
+}
+
+async fn create_video(
+    State(state): State<AppState>,
+    Path(project_id): Path<String>,
+    Json(input): Json<CreateVideoInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let created = state.db.create_video(&project_id, input).await?;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+async fn get_video(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(state.db.get_video(&id).await?))
+}
+
+async fn delete_video(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    state.db.delete_video(&id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_scenes(
+    State(state): State<AppState>,
+    Path(video_id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(state.db.list_scenes(&video_id).await?))
+}
+
+async fn create_scene(
+    State(state): State<AppState>,
+    Path(video_id): Path<String>,
+    Json(input): Json<CreateSceneInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    let created = state.db.create_scene(&video_id, input).await?;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+async fn update_scene(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(input): Json<UpdateSceneInput>,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(state.db.update_scene(&id, input).await?))
+}
+
+async fn delete_scene(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    state.db.delete_scene(&id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_video_versions(
+    State(state): State<AppState>,
+    Path(video_id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(state.db.list_video_versions(&video_id).await?))
+}
+
+async fn create_video_version(
+    State(state): State<AppState>,
+    Path(video_id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    let ver = state.db.create_video_version(&video_id, "user").await?;
+    Ok((StatusCode::CREATED, Json(ver)))
+}
+
+async fn start_render(
+    State(state): State<AppState>,
+    Path(video_id): Path<String>,
+    body: Option<Json<StartRenderInput>>,
+) -> Result<impl IntoResponse, ApiError> {
+    let profile = body
+        .and_then(|b| b.0.profile)
+        .unwrap_or(RenderProfile::Draft);
+    let video = state.db.get_video(&video_id).await?;
+    let project = state.db.get_project(&video.project_id).await?;
+    let scenes = state.db.list_scenes(&video_id).await?;
+    let version = state.db.create_video_version(&video_id, "user").await?;
+    let job = state
+        .db
+        .create_render_job(
+            &project.workspace_id,
+            &project.id,
+            &video.id,
+            &version.id,
+            profile,
+        )
+        .await?;
+
+    state
+        .render_manager
+        .spawn_render(state.db.clone(), job.clone(), video, version, scenes);
+
+    Ok((StatusCode::ACCEPTED, Json(job)))
+}
+
+async fn get_job(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(state.db.get_job(&id).await?))
+}
+
+async fn cancel_job(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    let cancelled = state.render_manager.cancel_job(&id);
+    if cancelled {
+        let _ = state
+            .db
+            .update_job_status(&id, "cancelled", 0, Some("cancelled by user"))
+            .await;
+    }
+    Ok(Json(
+        serde_json::json!({ "id": id, "cancelled": cancelled }),
+    ))
+}
+
+async fn list_renders(
+    State(state): State<AppState>,
+    Path(video_id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(state.db.list_renders(&video_id).await?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,6 +447,7 @@ mod tests {
         let state = AppState {
             db,
             metrics: Arc::new(MetricsCollector::new()),
+            render_manager: Arc::new(RenderManager::new(std::env::temp_dir())),
             started_at: Instant::now(),
             bind_addr: "127.0.0.1:4789".into(),
             dashboard_dist: None,

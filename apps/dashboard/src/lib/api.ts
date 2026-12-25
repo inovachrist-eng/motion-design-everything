@@ -53,6 +53,57 @@ export interface ProjectHistoryEntry {
   created_at: string;
 }
 
+export type RenderProfile = 'draft' | 'preview' | 'production' | 'high_quality';
+
+export interface Video {
+  id: string;
+  project_id: string;
+  title: string;
+  fps: number;
+  width: number;
+  height: number;
+  compact_summary: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Scene {
+  id: string;
+  video_id: string;
+  order_index: number;
+  name: string;
+  template_id: string;
+  duration_frames: number;
+  config_json: string;
+  content_hash: string;
+  updated_at: string;
+}
+
+export interface RenderJob {
+  id: string;
+  video_id: string;
+  version_id: string;
+  profile: string;
+  status: string;
+  progress_pct: number;
+  error_text: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface RenderArtifact {
+  id: string;
+  job_id: string;
+  version_id: string;
+  profile: string;
+  output_path: string;
+  size_bytes: number;
+  duration_ms: number;
+  avg_fps: number;
+  sha256: string;
+  created_at: string;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
@@ -92,6 +143,28 @@ export const api = {
     request<void>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   projectHistory: (id: string) =>
     request<ProjectHistoryEntry[]>(`/api/projects/${encodeURIComponent(id)}/history`),
+  listVideos: (projectId: string) =>
+    request<Video[]>(`/api/projects/${encodeURIComponent(projectId)}/videos`),
+  createVideo: (projectId: string, title: string) =>
+    request<Video>(`/api/projects/${encodeURIComponent(projectId)}/videos`, {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    }),
+  listScenes: (videoId: string) =>
+    request<Scene[]>(`/api/videos/${encodeURIComponent(videoId)}/scenes`),
+  createScene: (videoId: string, name: string, template_id: string, duration_frames = 60) =>
+    request<Scene>(`/api/videos/${encodeURIComponent(videoId)}/scenes`, {
+      method: 'POST',
+      body: JSON.stringify({ name, template_id, duration_frames }),
+    }),
+  startRender: (videoId: string, profile: RenderProfile = 'draft') =>
+    request<RenderJob>(`/api/videos/${encodeURIComponent(videoId)}/render`, {
+      method: 'POST',
+      body: JSON.stringify({ profile }),
+    }),
+  getJob: (jobId: string) => request<RenderJob>(`/api/jobs/${encodeURIComponent(jobId)}`),
+  listRenders: (videoId: string) =>
+    request<RenderArtifact[]>(`/api/videos/${encodeURIComponent(videoId)}/renders`),
 };
 
 export function connectMetricsSocket(
