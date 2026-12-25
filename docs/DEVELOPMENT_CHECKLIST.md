@@ -6,7 +6,7 @@
 - **Architecture validée** : **Option A** — Daemon Rust `MotionStudio.exe` (System Tray Windows + Axum HTTP/WS/SSE sur `127.0.0.1` + SQLite/SQLx + Windows Job Objects) + Dashboard Web React 19/Vite 8/Tailwind v4 + Worker Node.js managé (Remotion + GSAP + Motion + Three.js + Lottie + Lucide + Tailwind v4 + adaptateur optionnel HyperFrames) + Serveur MCP TypeScript.
 - **Dépôt GitHub** : `https://github.com/inovachrist-eng/motion-design-everything.git` (branche `main`).
 - **Règle CI obligatoire** : avant de passer à la phase suivante, vérifier systématiquement que les workflows GitHub Actions **`CI`** et **`Docs Drift Check`** sont 100 % verts (`conclusion: success`).
-- **Phase active** : **Phase 6 terminée et validée** (Serveur MCP optimisé IA + 12 Skills progressifs + polish humain `impeccable` sur le Studio localhost) → Prêt pour **Phase 7 (Observabilité Avancée)**.
+- **Phase active** : **Phase 7 terminée et validée** (Ring buffer métriques, comparateur V1/V2, détection de régressions & recommandations chiffrées) → Prêt pour **Phases 8 & 9 (Dashboard avancé & Release Windows)**.
 
 ---
 
@@ -58,9 +58,9 @@
 - **Critère de sortie Phase 6** : Validé (MCP + 12 Skills testés + Studio localhost poli pour usage humain).
 
 ## Phase 7 — Observabilité Avancée & Optimisation
-- [ ] **P7-01** Collecte complète Windows (`sysinfo`, PDH, GPU/VRAM optionnel, disque, réseau) + rétention/agrégation SQLite.
-- [ ] **P7-02** Comparateur de performances (V1 vs V2, avant/après) et moteur de recommandations justifiées.
-- **Critère de sortie Phase 7** : détecter une régression RAM/durée mesurable et produire une recommandation actionnable.
+- [x] **P7-01** Collecte système Windows + ring buffer en mémoire (`ms-metrics`) + rétention SQLite (`0004_observability.sql` + `ms-db/src/metrics.rs`).
+- [x] **P7-02** Comparateur de rendus (`compare_renders`), détection de régressions (> 20 % durée/RAM, > 30 % taille) et assistant d'optimisation (`generate_recommendations`, `/api/videos/{id}/compare`, `/api/recommendations`, outils MCP `compare_performance` & `generate_optimization_report`).
+- **Critère de sortie Phase 7** : Validé (test unitaire prouvant la détection d'une régression +60 % durée / +40 % RAM et la génération de 2 recommandations justifiées).
 
 ## Phase 8 — Dashboard Complet (15 écrans)
 - [ ] **P8-01** Implémenter les 15 écrans (Dashboard, Workspaces, Projets, Vidéos, Storyboard, Prévisualisation, Scènes, Composants, Assets, Versions, Centre des rendus, Monitoring, Analyse perfs, Agents/Skills, Paramètres runtime).

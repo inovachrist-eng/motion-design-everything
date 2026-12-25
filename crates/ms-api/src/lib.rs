@@ -11,7 +11,7 @@ use ms_core::{
     new_id, CompareProjectsInput, ConnectExternalProjectInput, CoreError, CreateProjectInput,
     CreateSceneInput, CreateVideoInput, CreateWorkspaceInput, HealthResponse,
     RegisterSharedComponentInput, RenderProfile, StartRenderInput, UpdateProjectInput,
-    UpdateSceneInput, APP_NAME, APP_VERSION,
+    UpdateSceneInput, VideoComparisonPayload, APP_NAME, APP_VERSION,
 };
 use ms_db::Database;
 use ms_metrics::MetricsCollector;
@@ -36,6 +36,9 @@ pub fn build_router(state: AppState) -> Router {
     let api_routes = Router::new()
         .route("/health", get(health))
         .route("/metrics/live", get(metrics_live))
+        .route("/metrics/history", get(metrics_history))
+        .route("/recommendations", get(list_recommendations))
+        .route("/videos/{video_id}/compare", get(compare_video_renders))
         .route("/ws", get(ws_handler))
         .route("/workspaces", get(list_workspaces).post(create_workspace))
         .route(
@@ -190,6 +193,61 @@ async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
 
 async fn metrics_live(State(state): State<AppState>) -> impl IntoResponse {
     Json(state.metrics.snapshot())
+}
+
+#[derive(Deserialize)]
+struct HistoryQuery {
+    limit: Option<usize>,
+}
+
+async fn metrics_history(
+    State(state): State<AppState>,
+    Query(q): Query<HistoryQuery>,
+) -> impl IntoResponse {
+    Json(state.metrics.history(q.limit.unwrap_or(60)))
+}
+
+#[derive(Deserialize)]
+struct RecsQuery {
+    project_id: Option<String>,
+}
+
+async fn list_recommendations(
+    State(state): State<AppState>,
+    Query(q): Query<RecsQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(
+        state
+            .db
+            .list_recommendations(q.project_id.as_deref())
+            .await?,
+    ))
+}
+
+async fn compare_video_renders(
+    State(state): State<AppState>,
+    Path(video_id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    let video = state.db.get_video(&video_id).await?;
+    let renders = state.db.list_renders(&video_id).await?;
+    if renders.len() < 2 {
+        return Err(CoreError::Validation(
+            "at least 2 immutable renders are required to compare performance".into(),
+        )
+        .into());
+    }
+    let candidate = &renders[0];
+    let baseline = &renders[1];
+    let comparison = ms_metrics::compare_renders(baseline, candidate);
+    let recommendations =
+        ms_metrics::generate_recommendations(&video.project_id, &video.id, &comparison);
+    for rec in &recommendations {
+        let _ = state.db.save_recommendation(rec).await;
+    }
+    Ok(Json(VideoComparisonPayload {
+        comparison,
+        recommendations,
+    }))
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {

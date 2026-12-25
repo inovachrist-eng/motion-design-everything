@@ -1457,6 +1457,7 @@ name = "ms-metrics"
 version = "0.1.0"
 dependencies = [
  "ms-core",
+ "serde_json",
  "sysinfo",
 ]
 

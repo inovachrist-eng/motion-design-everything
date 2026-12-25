@@ -1,13 +1,20 @@
-//! Windows system, application, and render observability collector.
+//! Windows system, application, and render observability collector + comparative optimization assistant.
 
-use ms_core::{now_utc_iso, LiveMetricsSnapshot};
+use ms_core::{
+    new_id, now_utc_iso, LiveMetricsSnapshot, MetricHistoryPoint, OptimizationRecommendation,
+    RenderArtifact, RenderComparisonReport,
+};
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 use sysinfo::{Pid, ProcessesToUpdate, System};
 
+const MAX_HISTORY_POINTS: usize = 300;
+
 pub struct MetricsCollector {
     system: Mutex<System>,
+    history: Mutex<VecDeque<MetricHistoryPoint>>,
     started_at: Instant,
     pid: Pid,
     api_requests: AtomicU64,
@@ -25,6 +32,7 @@ impl MetricsCollector {
 
         Self {
             system: Mutex::new(system),
+            history: Mutex::new(VecDeque::with_capacity(MAX_HISTORY_POINTS)),
             started_at: Instant::now(),
             pid,
             api_requests: AtomicU64::new(0),
@@ -69,8 +77,22 @@ impl MetricsCollector {
             0.0
         };
 
+        let ts = now_utc_iso();
+        if let Ok(mut buf) = self.history.lock() {
+            if buf.len() >= MAX_HISTORY_POINTS {
+                buf.pop_front();
+            }
+            buf.push_back(MetricHistoryPoint {
+                ts: ts.clone(),
+                cpu_pct: cpu_global_pct,
+                ram_mb: ram_used_mb,
+                process_ram_mb,
+                api_latency_ms: avg_api_latency_ms,
+            });
+        }
+
         LiveMetricsSnapshot {
-            timestamp: now_utc_iso(),
+            timestamp: ts,
             uptime_secs: self.started_at.elapsed().as_secs(),
             cpu_global_pct,
             ram_total_mb,
@@ -84,6 +106,15 @@ impl MetricsCollector {
             avg_api_latency_ms,
         }
     }
+
+    pub fn history(&self, limit: usize) -> Vec<MetricHistoryPoint> {
+        let cap = limit.clamp(1, MAX_HISTORY_POINTS);
+        let Ok(buf) = self.history.lock() else {
+            return Vec::new();
+        };
+        let skip = buf.len().saturating_sub(cap);
+        buf.iter().skip(skip).cloned().collect()
+    }
 }
 
 impl Default for MetricsCollector {
@@ -92,12 +123,150 @@ impl Default for MetricsCollector {
     }
 }
 
+fn pct_delta(base: i64, candidate: i64) -> f64 {
+    if base <= 0 {
+        return 0.0;
+    }
+    ((candidate - base) as f64 / base as f64) * 100.0
+}
+
+pub fn compare_renders(
+    baseline: &RenderArtifact,
+    candidate: &RenderArtifact,
+) -> RenderComparisonReport {
+    let duration_delta_ms = candidate.duration_ms - baseline.duration_ms;
+    let duration_delta_pct = pct_delta(baseline.duration_ms, candidate.duration_ms);
+    let size_delta_bytes = candidate.size_bytes - baseline.size_bytes;
+    let size_delta_pct = pct_delta(baseline.size_bytes, candidate.size_bytes);
+    let ram_delta_mb = candidate.peak_ram_mb - baseline.peak_ram_mb;
+    let ram_delta_pct = pct_delta(baseline.peak_ram_mb, candidate.peak_ram_mb);
+
+    let regression_detected =
+        duration_delta_pct > 20.0 || ram_delta_pct > 20.0 || size_delta_pct > 30.0;
+
+    let summary = if regression_detected {
+        format!(
+            "Régression détectée : durée {:+.1} %, RAM {:+.1} %, taille {:+.1} %",
+            duration_delta_pct, ram_delta_pct, size_delta_pct
+        )
+    } else {
+        format!(
+            "Performance stable ou améliorée : durée {:+.1} %, RAM {:+.1} %, taille {:+.1} %",
+            duration_delta_pct, ram_delta_pct, size_delta_pct
+        )
+    };
+
+    RenderComparisonReport {
+        baseline_render_id: baseline.id.clone(),
+        candidate_render_id: candidate.id.clone(),
+        duration_delta_ms,
+        duration_delta_pct,
+        size_delta_bytes,
+        size_delta_pct,
+        ram_delta_mb,
+        ram_delta_pct,
+        regression_detected,
+        summary,
+    }
+}
+
+pub fn generate_recommendations(
+    project_id: &str,
+    video_id: &str,
+    report: &RenderComparisonReport,
+) -> Vec<OptimizationRecommendation> {
+    let mut recs = Vec::new();
+    let now = now_utc_iso();
+
+    if report.duration_delta_pct > 20.0 {
+        recs.push(OptimizationRecommendation {
+            id: new_id(),
+            project_id: project_id.to_string(),
+            video_id: video_id.to_string(),
+            severity: "high".into(),
+            problem: format!(
+                "Temps de rendu en hausse de {:.1} % (+{} ms)",
+                report.duration_delta_pct, report.duration_delta_ms
+            ),
+            evidence_json: serde_json::json!({
+                "baseline_render_id": report.baseline_render_id,
+                "candidate_render_id": report.candidate_render_id,
+                "duration_delta_ms": report.duration_delta_ms,
+                "duration_delta_pct": report.duration_delta_pct,
+            })
+            .to_string(),
+            probable_cause: "Invalidation du cache de scènes SHA-256 ou profil de rendu plus lourd"
+                .into(),
+            proposed_solution:
+                "Vérifier la stabilité des props de scènes et utiliser le profil draft pour les itérations"
+                    .into(),
+            estimated_gain: "Réduction de 30 % à 80 % du temps de rendu via cache hit".into(),
+            regression_risk: "Faible (aucun changement visuel sur les scènes inchangées)".into(),
+            status: "open".into(),
+            created_at: now.clone(),
+        });
+    }
+
+    if report.ram_delta_pct > 20.0 {
+        recs.push(OptimizationRecommendation {
+            id: new_id(),
+            project_id: project_id.to_string(),
+            video_id: video_id.to_string(),
+            severity: "high".into(),
+            problem: format!(
+                "Pic mémoire en hausse de {:.1} % (+{} Mo)",
+                report.ram_delta_pct, report.ram_delta_mb
+            ),
+            evidence_json: serde_json::json!({
+                "ram_delta_mb": report.ram_delta_mb,
+                "ram_delta_pct": report.ram_delta_pct,
+            })
+            .to_string(),
+            probable_cause: "Assets lourds rechargés plusieurs fois ou concurrence Chromium trop élevée"
+                .into(),
+            proposed_solution:
+                "Centraliser le chargement des assets par hash SHA-256 et réduire la concurrence du worker"
+                    .into(),
+            estimated_gain: "Réduction de 20 % à 35 % de la RAM pic".into(),
+            regression_risk: "Faible".into(),
+            status: "open".into(),
+            created_at: now.clone(),
+        });
+    }
+
+    if report.size_delta_pct > 30.0 {
+        recs.push(OptimizationRecommendation {
+            id: new_id(),
+            project_id: project_id.to_string(),
+            video_id: video_id.to_string(),
+            severity: "medium".into(),
+            problem: format!(
+                "Taille du MP4 en hausse de {:.1} % (+{} octets)",
+                report.size_delta_pct, report.size_delta_bytes
+            ),
+            evidence_json: serde_json::json!({
+                "size_delta_bytes": report.size_delta_bytes,
+                "size_delta_pct": report.size_delta_pct,
+            })
+            .to_string(),
+            probable_cause: "CRF trop bas ou scènes supplémentaires non compressées".into(),
+            proposed_solution: "Ajuster le profil CRF (23 en preview, 18 en production)".into(),
+            estimated_gain: "Réduction de 25 % à 40 % du poids fichier".into(),
+            regression_risk: "Faible à modéré (vérifier la netteté des textes)".into(),
+            status: "open".into(),
+            created_at: now,
+        });
+    }
+
+    recs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn collector_reports_memory_and_api_counters() {
+    fn collector_records_ring_buffer_and_api_counters() {
         let collector = MetricsCollector::new();
         collector.record_api_request(2500, false);
         collector.record_api_request(7500, true);
@@ -107,5 +276,45 @@ mod tests {
         assert_eq!(snap.api_requests, 2);
         assert_eq!(snap.api_errors, 1);
         assert!((snap.avg_api_latency_ms - 5.0).abs() < 0.01);
+        assert_eq!(collector.history(10).len(), 1);
+    }
+
+    #[test]
+    fn detects_measurable_regression_and_generates_recommendations() {
+        let base = RenderArtifact {
+            id: "r1".into(),
+            job_id: "j1".into(),
+            version_id: "v1".into(),
+            profile: "draft".into(),
+            output_path: "v1.mp4".into(),
+            size_bytes: 10_000,
+            duration_ms: 2_000,
+            avg_fps: 30.0,
+            peak_ram_mb: 80,
+            sha256: "aaa".into(),
+            created_at: "2026-01-01".into(),
+        };
+        let cand = RenderArtifact {
+            id: "r2".into(),
+            job_id: "j2".into(),
+            version_id: "v2".into(),
+            profile: "draft".into(),
+            output_path: "v2.mp4".into(),
+            size_bytes: 10_500,
+            duration_ms: 3_200,
+            avg_fps: 20.0,
+            peak_ram_mb: 112,
+            sha256: "bbb".into(),
+            created_at: "2026-01-02".into(),
+        };
+
+        let report = compare_renders(&base, &cand);
+        assert!(report.regression_detected);
+        assert!((report.duration_delta_pct - 60.0).abs() < 0.1);
+        assert!((report.ram_delta_pct - 40.0).abs() < 0.1);
+
+        let recs = generate_recommendations("p1", "vid1", &report);
+        assert_eq!(recs.len(), 2);
+        assert_eq!(recs[0].severity, "high");
     }
 }

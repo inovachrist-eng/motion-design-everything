@@ -240,6 +240,32 @@ export function createMotionStudioMcpServer(): McpServer {
 
   // --- Progressive Skills ---
   server.tool(
+    'compare_performance',
+    'Compare the two latest immutable renders of a video to detect regressions.',
+    { video_id: z.string().min(1) },
+    async ({ video_id }) => {
+      const payload = await apiRequest<{
+        comparison: { regression_detected: boolean; summary: string };
+        recommendations: Array<{ severity: string; problem: string; proposed_solution: string }>;
+      }>(`/api/videos/${encodeURIComponent(video_id)}/compare`);
+      return { content: [{ type: 'text', text: compactJson(payload) }] };
+    },
+  );
+
+  server.tool(
+    'generate_optimization_report',
+    'List recorded optimization recommendations (optionally filtered by project_id).',
+    { project_id: z.string().optional() },
+    async ({ project_id }) => {
+      const q = project_id ? `?project_id=${encodeURIComponent(project_id)}` : '';
+      const recs = await apiRequest<
+        Array<{ id: string; severity: string; problem: string; proposed_solution: string; estimated_gain: string }>
+      >(`/api/recommendations${q}`);
+      return { content: [{ type: 'text', text: compactJson(recs) }] };
+    },
+  );
+
+  server.tool(
     'list_skills',
     'List available Motion Studio AI skills (index only, zero bloat).',
     {},

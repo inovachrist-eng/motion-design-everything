@@ -5,4 +5,5 @@ edition.workspace = true
 
 [dependencies]
 ms-core = { path = "../ms-core" }
+serde_json.workspace = true
 sysinfo.workspace = true

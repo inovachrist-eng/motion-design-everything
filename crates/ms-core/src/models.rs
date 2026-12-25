@@ -339,3 +339,48 @@ pub struct RegisterSharedComponentInput {
     pub confidence_score: i64,
     pub source_projects: Vec<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetricHistoryPoint {
+    pub ts: String,
+    pub cpu_pct: f32,
+    pub ram_mb: u64,
+    pub process_ram_mb: u64,
+    pub api_latency_ms: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RenderComparisonReport {
+    pub baseline_render_id: String,
+    pub candidate_render_id: String,
+    pub duration_delta_ms: i64,
+    pub duration_delta_pct: f64,
+    pub size_delta_bytes: i64,
+    pub size_delta_pct: f64,
+    pub ram_delta_mb: i64,
+    pub ram_delta_pct: f64,
+    pub regression_detected: bool,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OptimizationRecommendation {
+    pub id: String,
+    pub project_id: String,
+    pub video_id: String,
+    pub severity: String,
+    pub problem: String,
+    pub evidence_json: String,
+    pub probable_cause: String,
+    pub proposed_solution: String,
+    pub estimated_gain: String,
+    pub regression_risk: String,
+    pub status: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VideoComparisonPayload {
+    pub comparison: RenderComparisonReport,
+    pub recommendations: Vec<OptimizationRecommendation>,
+}
