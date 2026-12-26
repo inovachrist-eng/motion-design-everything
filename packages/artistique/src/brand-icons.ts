@@ -84,8 +84,9 @@ for (const val of Object.values(simpleIcons)) {
   }
 }
 
-export function getBrandIcon(rawName: string): BrandIconEntry | undefined {
-  const key = rawName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+export function getBrandIcon(rawName?: string): BrandIconEntry | undefined {
+  if (!rawName) return undefined;
+  const key = String(rawName).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!key) return undefined;
   const resolved = ALIASES[key] || key;
   const exact = brandMap.get(resolved);
@@ -132,16 +133,17 @@ export function renderBrandShowcaseIcon(
  * Tier 2: UI icon from `lucide` (`icons.ts`).
  */
 export function renderSmartIcon(
-  name: string,
+  name?: string,
   opts: { size?: number; color?: string; useBrandColor?: boolean } = {},
 ): string {
+  if (!name) return '';
   const size = opts.size ?? 28;
   const brand = getBrandIcon(name);
   if (brand) {
     const fill = opts.useBrandColor === false && opts.color ? opts.color : `#${brand.hex}`;
     return `<svg role="img" aria-label="${brand.title}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill}" xmlns="http://www.w3.org/2000/svg"><path d="${brand.path}"/></svg>`;
   }
-  const uiKey = name.trim().toLowerCase();
+  const uiKey = String(name).trim().toLowerCase();
   return renderLucideIcon(LUCIDE_ALIASES[uiKey] || name, size, opts.color || 'currentColor');
 }
 

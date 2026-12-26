@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Bot, Clapperboard, Home, Mic } from 'lucide-react';
+import { BookOpen, Bot, Clapperboard, Home, Mic } from 'lucide-react';
 import { LottiePulse } from './LottiePulse';
 import { api, type LiveMetricsSnapshot } from '../lib/api';
 
 const LINKS = [
   { to: '/', label: 'Accueil', icon: Home, end: true },
   { to: '/studio', label: 'Atelier Vidéo', icon: Clapperboard, end: false },
+  { to: '/docs', label: 'Motion Docs', icon: BookOpen, end: false },
   { to: '/voice', label: 'Voix IA', icon: Mic, end: false },
   { to: '/agents', label: 'Agents MCP', icon: Bot, end: false },
 ];

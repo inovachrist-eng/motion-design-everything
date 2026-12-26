@@ -116,7 +116,7 @@ describe('@motion-studio/artistique V4 (.mde.json)', () => {
   });
 
   it('eliminates per-frame SVG feTurbulence, fixes French orphan punctuation, and highlights code', () => {
-    expect(formatFrenchTypography('Est-ce vrai ?')).toBe('Est-ce vrai&nbsp;?');
+    expect(formatFrenchTypography('Est-ce vrai ?')).toBe('Est-ce vrai&#8239;?');
     expect(highlightCodeLine('@import "tailwindcss";')).toContain('text-fuchsia-400');
 
     const html = compileSceneHtml(
@@ -145,7 +145,7 @@ describe('@motion-studio/artistique V4 (.mde.json)', () => {
     );
     expect(html).not.toContain('feTurbulence');
     expect(html).toContain('text-wrap:balance');
-    expect(html).toContain('faux&nbsp;?');
+    expect(html).toContain('faux&#8239;?');
     expect(html).toContain('id="art-caption"');
   });
 

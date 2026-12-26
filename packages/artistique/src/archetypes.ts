@@ -1,23 +1,22 @@
 import { isBrandIcon, renderBrandShowcaseIcon, renderSmartIcon } from './brand-icons.ts';
 import { computeAnchoredOrtho } from './diagrams.ts';
+import { buildResolvedTokens, type ResolvedColorTokens } from './tokens-resolver.ts';
 import type { ArtistiqueSceneSpec } from './types.ts';
 
+import { formatFrenchTypography } from './typography.ts';
+
 function esc(s: unknown): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return formatFrenchTypography(s);
 }
 
 export const EDITORIAL_TECH_CSS = `
 .editorial-canvas { background-color: var(--art-canvas, #FAF7F2); background-image: radial-gradient(rgba(20,18,15,0.05) 1px, transparent 1px); background-size: 20px 20px; }
-.card-light { background: #FFFFFF; border-radius: 14px; border: 1px solid rgba(20,18,15,0.08); box-shadow: 0 10px 30px rgba(20,18,15,0.06), 0 2px 6px rgba(20,18,15,0.03); }
-.card-dark { background: var(--art-dark, #1A1918); color: #F5F2EB; border-radius: 14px; box-shadow: 0 14px 36px rgba(10,10,11,0.18); }
+.card-light { background: var(--art-surface, #FFFFFF); color: var(--art-ink, #141413); border-radius: 14px; border: 1px solid rgba(20,18,15,0.08); box-shadow: 0 10px 30px rgba(20,18,15,0.06), 0 2px 6px rgba(20,18,15,0.03); }
+.card-dark { background: var(--art-dark, #1A1918); color: var(--art-ink-on-dark, #F5F2EB); border-radius: 14px; box-shadow: 0 14px 36px rgba(10,10,11,0.18); }
 .hatched-zone { background-image: repeating-linear-gradient(-45deg, rgba(10,10,11,0.055), rgba(10,10,11,0.055) 6px, transparent 6px, transparent 12px); border: 1.5px dashed rgba(10,10,11,0.22); }
 .perimeter-orange { border: 1.5px dashed var(--art-accent, #E85D22); border-radius: 18px; }
 .perimeter-grey { border: 1.5px dashed rgba(10,10,11,0.22); border-radius: 18px; }
-.source-tag { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 13px; color: var(--art-muted, #57534E); background: rgba(255,255,255,0.88); border-left: 2.5px solid var(--art-accent, #E85D22); padding: 5px 12px; border-radius: 0 6px 6px 0; }
+.source-tag { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 13px; color: var(--art-muted, #57534E); background: var(--art-surface, rgba(255,255,255,0.88)); border-left: 2.5px solid var(--art-accent, #E85D22); padding: 5px 12px; border-radius: 0 6px 6px 0; }
 .title-pill { display: inline-block; background: var(--art-accent, #E85D22); color: #FFFFFF; padding: 2px 16px; border-radius: 10px; }
 .art-chapter-line { background: var(--art-accent, #E85D22); }
 h1, h2 { font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif); }
@@ -30,7 +29,7 @@ function renderIconSmart(name?: string, size = 44): string {
 
 function renderSourceTag(tag?: string): string {
   if (!tag) return '';
-  return `<div class="relative z-20 flex justify-end w-full max-w-[1620px] mx-auto mb-4"><div class="source-tag">${esc(tag)}</div></div>`;
+  return `<div class="relative z-20 flex justify-end w-full max-w-[1620px] mx-auto mb-4"><div data-cue-target="sourceTag" class="source-tag">${esc(tag)}</div></div>`;
 }
 
 function formatPillTitle(title: string, highlight?: string): string {
@@ -38,8 +37,13 @@ function formatPillTitle(title: string, highlight?: string): string {
   return esc(title).replace(esc(highlight), `<span class="title-pill">${esc(highlight)}</span>`);
 }
 
-export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E85D22'): string | null {
+export function renderArchetypeHtml(
+  scene: ArtistiqueSceneSpec,
+  accentHex = '#E85D22',
+  tokensInput?: ResolvedColorTokens,
+): string | null {
   const layout = scene.layout;
+  const tokens = tokensInput || buildResolvedTokens({ accent: accentHex });
   const d = (scene.archetypeData || {}) as Record<string, any>;
   const sourceHtml = renderSourceTag(scene.sourceTag || d.sourceTag);
 
@@ -48,10 +52,10 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
     const num = d.chapter || scene.act || 'CHAPITRE 01';
     return `${sourceHtml}
       <div class="relative z-10 w-full max-w-[1520px] mx-auto text-left pl-12">
-        <div class="art-chapter-line h-[4px] w-24 bg-[#E85D22] rounded-full mb-7"></div>
-        <div class="art-item font-mono text-xl font-bold tracking-[0.18em] uppercase text-[#57534E] mb-4">— ${esc(num)}</div>
-        <h1 class="art-item text-7xl font-black uppercase tracking-[-0.02em] leading-[1.08] text-[#141413]">${formatPillTitle(scene.title, scene.highlight)}</h1>
-        ${scene.subtitle ? `<p class="art-item mt-6 text-2xl text-[#57534E] max-w-3xl leading-relaxed">${esc(scene.subtitle)}</p>` : ''}
+        <div class="art-chapter-line h-[4px] w-24 rounded-full mb-7" style="background:${tokens.accent};"></div>
+        <div data-cue-target="badge" class="art-item font-mono text-xl font-bold tracking-[0.18em] uppercase mb-4" style="color:${tokens.inkMuted};">— ${esc(num)}</div>
+        <h1 data-cue-target="title" class="art-item text-7xl font-black uppercase tracking-[-0.02em] leading-[1.08]" style="color:${tokens.ink};">${formatPillTitle(scene.title, scene.highlight)}</h1>
+        ${scene.subtitle ? `<p data-cue-target="subtitle" class="art-item mt-6 text-2xl max-w-3xl leading-relaxed" style="color:${tokens.inkMuted};">${esc(scene.subtitle)}</p>` : ''}
       </div>`;
   }
 
@@ -63,13 +67,13 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
     const opColor = op === '=' ? '#229A52' : accentHex;
     return `${sourceHtml}
       <div class="relative z-10 w-full max-w-[1500px] mx-auto flex flex-col items-center justify-center text-center">
-        ${d.kicker ? `<div class="art-item font-mono text-base uppercase tracking-[0.2em] text-[#57534E] mb-8">${esc(d.kicker)}</div>` : ''}
-        <div class="art-item flex items-center justify-center gap-10 flex-wrap">
+        ${d.kicker ? `<div data-cue-target="badge" class="art-item font-mono text-base uppercase tracking-[0.2em] mb-8" style="color:${tokens.inkMuted};">${esc(d.kicker)}</div>` : ''}
+        <div data-cue-target="title" class="art-item flex items-center justify-center gap-10 flex-wrap">
           ${d.icon ? renderIconSmart(d.icon, 72) : ''}
-          <span class="text-7xl font-black uppercase tracking-[-0.02em] text-[#141413]">${esc(left)}</span>
-          ${right ? `<span class="text-8xl font-black" style="color:${opColor}">${esc(op)}</span><span class="text-7xl font-black uppercase tracking-[-0.02em] text-[#141413]">${esc(right)}</span>` : ''}
+          <span data-cue-target="content.statement" class="text-7xl font-black uppercase tracking-[-0.02em]" style="color:${tokens.ink};">${esc(left)}</span>
+          ${right ? `<span class="text-8xl font-black" style="color:${opColor}">${esc(op)}</span><span class="text-7xl font-black uppercase tracking-[-0.02em]" style="color:${tokens.ink};">${esc(right)}</span>` : ''}
         </div>
-        ${scene.subtitle ? `<p class="art-item mt-8 text-2xl text-[#57534E] max-w-2xl">${esc(scene.subtitle)}</p>` : ''}
+        ${scene.subtitle ? `<p data-cue-target="subtitle" class="art-item mt-8 text-2xl max-w-2xl" style="color:${tokens.inkMuted};">${esc(scene.subtitle)}</p>` : ''}
       </div>`;
   }
 
@@ -82,11 +86,11 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
     return `${sourceHtml}
       <div class="relative z-10 w-full max-w-[1600px] mx-auto">
         <div class="mb-10 flex items-center justify-between">
-          <h1 class="art-item text-5xl font-black uppercase tracking-[-0.02em] text-[#141413]">${formatPillTitle(scene.title, scene.highlight)}</h1>
+          <h1 data-cue-target="title" class="art-item text-5xl font-black uppercase tracking-[-0.02em]" style="color:${tokens.ink};">${formatPillTitle(scene.title, scene.highlight)}</h1>
         </div>
         <div class="grid grid-cols-12 items-center gap-0">
           <div class="col-span-4">
-            <div data-tree-root="0" class="art-card card-dark p-8 flex items-center gap-5">
+            <div data-tree-root="0" data-cue-target="content.root" class="art-card card-dark p-8 flex items-center gap-5">
               ${renderIconSmart(root.icon, 56)}
               <div>
                 <div class="text-3xl font-extrabold text-[#F5F2EB]">${esc(root.label)}</div>
@@ -98,7 +102,7 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
             <svg viewBox="0 0 260 400" preserveAspectRatio="none" class="art-tree-svg w-full h-[380px] overflow-visible">
               ${ys
                 .map(
-                  (y, i) => `<path class="art-ortho-wire" data-ortho-branch="${i}" d="${computeAnchoredOrtho({ x: 0, y: 200 }, { x: 260, y })}" fill="none" stroke="#A8A29E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`,
+                  (y, i) => `<path class="art-ortho-wire" data-ortho-branch="${i}" d="${computeAnchoredOrtho({ x: 0, y: 200 }, { x: 260, y })}" fill="none" stroke="${tokens.connector}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`,
                 )
                 .join('')}
             </svg>
@@ -106,11 +110,11 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
           <div class="col-span-5 flex flex-col gap-5">
             ${branches
               .map(
-                (b, i) => `<div data-tree-branch="${i}" class="art-card card-light p-6 flex items-center gap-5 ${b.accent ? 'border-2 border-[#E85D22]' : ''}">
+                (b, i) => `<div data-tree-branch="${i}" data-cue-target="branches[${i}]" class="art-card card-light p-6 flex items-center gap-5" style="${b.accent ? `border:2px solid ${tokens.accent};` : ''}">
                   ${renderIconSmart(b.icon, 42)}
                   <div>
-                    <div class="text-2xl font-bold text-[#141413]">${esc(b.label)}</div>
-                    ${b.detail ? `<div class="mt-1 text-base text-[#57534E]">${esc(b.detail)}</div>` : ''}
+                    <div class="text-2xl font-bold" style="color:${tokens.ink};">${esc(b.label)}</div>
+                    ${b.detail ? `<div class="mt-1 text-base" style="color:${tokens.inkMuted};">${esc(b.detail)}</div>` : ''}
                   </div>
                 </div>`,
               )
@@ -126,32 +130,32 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
     const after = d.after || { label: 'Après', items: [] };
     return `${sourceHtml}
       <div class="relative z-10 w-full max-w-[1580px] mx-auto">
-        <h1 class="art-item text-5xl font-black uppercase tracking-[-0.02em] text-[#141413] mb-10">${formatPillTitle(scene.title, scene.highlight)}</h1>
+        <h1 data-cue-target="title" class="art-item text-5xl font-black uppercase tracking-[-0.02em] mb-10" style="color:${tokens.ink};">${formatPillTitle(scene.title, scene.highlight)}</h1>
         <div class="relative grid grid-cols-2 gap-10 items-stretch">
-          <div class="art-card card-light p-9 flex flex-col justify-between">
+          <div data-cue-target="content.before" class="art-card card-light p-9 flex flex-col justify-between">
             <div>
               <div class="flex items-center gap-4 mb-6">
                 ${renderIconSmart(before.icon, 48)}
                 <div>
-                  <div class="font-mono text-xs uppercase tracking-widest text-[#57534E]">SYSTÈME LEGACY</div>
-                  <div class="text-3xl font-extrabold text-[#141413]">${esc(before.label)}</div>
+                  <div class="font-mono text-xs uppercase tracking-widest" style="color:${tokens.inkMuted};">${esc(before.kicker || 'SITUATION INITIALE')}</div>
+                  <div class="text-3xl font-extrabold" style="color:${tokens.ink};">${esc(before.label)}</div>
                 </div>
               </div>
-              <ul class="space-y-3 text-xl text-[#57534E]">
-                ${(before.items || []).map((it: string) => `<li class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-[#A8A29E]"></span>${esc(it)}</li>`).join('')}
+              <ul class="space-y-3 text-xl" style="color:${tokens.inkMuted};">
+                ${(before.items || []).map((it: string) => `<li class="flex items-center gap-3"><span class="w-2 h-2 rounded-full" style="background:${tokens.connector};"></span>${esc(it)}</li>`).join('')}
               </ul>
             </div>
           </div>
-          <div class="art-card card-dark p-9 flex flex-col justify-between border border-white/10">
+          <div data-cue-target="content.after" class="art-card card-dark p-9 flex flex-col justify-between border border-white/10">
             <div>
               <div class="flex items-center gap-4 mb-6">
                 ${renderIconSmart(after.icon, 48)}
                 <div>
-                  <div class="font-mono text-xs uppercase tracking-widest text-[#E85D22]">CIBLE MODERNE</div>
-                  <div class="text-3xl font-extrabold text-[#F5F2EB]">${esc(after.label)}</div>
+                  <div class="font-mono text-xs uppercase tracking-widest" style="color:${tokens.accent};">${esc(after.kicker || 'ÉVOLUTION')}</div>
+                  <div class="text-3xl font-extrabold" style="color:${tokens.inkOnDark};">${esc(after.label)}</div>
                 </div>
               </div>
-              <ul class="space-y-3 text-xl text-[#E8E2D8]">
+              <ul class="space-y-3 text-xl" style="color:${tokens.inkOnDark};">
                 ${(after.items || []).map((it: string) => `<li class="flex items-center gap-3"><span class="w-2.5 h-2.5 rounded-full bg-[#229A52]"></span>${esc(it)}</li>`).join('')}
               </ul>
             </div>
@@ -170,11 +174,11 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
     return `${sourceHtml}
       <div class="relative z-10 w-full max-w-[1440px] mx-auto flex flex-col items-center text-center">
         <div class="relative inline-block">
-          <div class="art-strike-target text-6xl font-black tracking-[-0.02em] text-[#141413] px-6 py-4" style="opacity:1;">${esc(claim)}</div>
-          <div class="art-strike-line absolute left-0 right-0 top-1/2 rounded-full origin-left" style="height:6px;background:#DC2626;transform:scaleX(0);"></div>
-          <div class="art-stamp absolute -top-8 -right-12 px-6 py-2.5 rounded-xl bg-[#FAF7F2] font-mono text-2xl font-black uppercase tracking-widest shadow-xl" style="border:4px solid #DC2626;color:#DC2626;transform:rotate(-4deg) scale(1.25);opacity:0;">${esc(stamp)}</div>
+          <div data-cue-target="content.claim" class="art-strike-target text-6xl font-black tracking-[-0.02em] px-6 py-4" style="opacity:1;color:${tokens.ink};">${esc(claim)}</div>
+          <div class="art-strike-line absolute left-0 right-0 top-1/2 rounded-full origin-left" style="height:6px;background:${tokens.danger};transform:scaleX(0);"></div>
+          <div data-cue-target="content.stamp" class="art-stamp absolute -top-8 -right-12 px-6 py-2.5 rounded-xl font-mono text-2xl font-black uppercase tracking-widest shadow-xl" style="background:${tokens.canvas};border:4px solid ${tokens.danger};color:${tokens.danger};transform:rotate(-4deg) scale(1.25);opacity:0;">${esc(stamp)}</div>
         </div>
-        ${reality ? `<div class="art-card card-dark mt-14 px-10 py-6 max-w-3xl text-2xl font-semibold text-[#F5F2EB] leading-relaxed">${esc(reality)}</div>` : ''}
+        ${reality ? `<div data-cue-target="content.reality" class="art-card card-dark mt-14 px-10 py-6 max-w-3xl text-2xl font-semibold leading-relaxed" style="color:${tokens.inkOnDark};">${esc(reality)}</div>` : ''}
       </div>`;
   }
 
@@ -238,16 +242,16 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
     };
     return `${sourceHtml}
       <div class="relative z-10 w-full max-w-[1560px] mx-auto">
-        <h1 class="art-item text-5xl font-black uppercase tracking-[-0.02em] text-[#141413] mb-8">${formatPillTitle(scene.title, scene.highlight)}</h1>
+        <h1 data-cue-target="title" class="art-item text-5xl font-black uppercase tracking-[-0.02em] mb-8" style="color:${tokens.ink};">${formatPillTitle(scene.title, scene.highlight)}</h1>
         <div class="card-light p-8">
-          <div class="grid items-center gap-4 pb-4 border-b border-black/10 font-mono text-sm uppercase tracking-wider text-[#57534E]" style="grid-template-columns:280px repeat(${cols.length}, minmax(0, 1fr));">
-            <div>Technologie</div>
+          <div class="grid items-center gap-4 pb-4 border-b border-black/10 font-mono text-sm uppercase tracking-wider" style="grid-template-columns:280px repeat(${cols.length}, minmax(0, 1fr));color:${tokens.inkMuted};">
+            <div>${esc(d.firstColumnLabel || d.rowHeader || 'Critère')}</div>
             ${cols.map((c) => `<div class="text-center">${esc(c)}</div>`).join('')}
           </div>
           <div class="divide-y divide-black/6">
             ${rows
               .map(
-                (r) => `<div class="art-card grid items-center gap-4 py-4 px-3 rounded-xl ${r.dark ? 'bg-[#1A1918] text-white my-2' : ''}" style="grid-template-columns:280px repeat(${cols.length}, minmax(0, 1fr));">
+                (r, ri) => `<div data-cue-target="rows[${ri}]" class="art-card grid items-center gap-4 py-4 px-3 rounded-xl ${r.dark ? 'my-2' : ''}" style="grid-template-columns:280px repeat(${cols.length}, minmax(0, 1fr));${r.dark ? `background:${tokens.surfaceDark};color:${tokens.inkOnDark};` : `color:${tokens.ink};`}">
                   <div class="flex items-center gap-4">
                     ${renderIconSmart(r.icon, 36)}
                     <span class="text-xl font-extrabold">${esc(r.name)}</span>
@@ -264,12 +268,12 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
   // 10. Isometric Voxel (True multi-face 3D isometric SVG cubes)
   if (layout === 'isometric-voxel') {
     const layers: Array<{ label: string; color?: string }> = d.layers || [
-      { label: 'Noyau Rust', color: '#E85D22' },
-      { label: 'Runtime Tokio', color: '#1A1918' },
-      { label: 'API & SDK', color: '#229A52' },
+      { label: 'Socle', color: tokens.accent },
+      { label: 'Couche 2', color: tokens.surfaceDark },
+      { label: 'Couche 3', color: tokens.success },
     ];
     const shade = (hex: string, amt: number) => {
-      const n = parseInt((hex || '#E85D22').replace('#', ''), 16);
+      const n = parseInt((hex || tokens.accent).replace('#', ''), 16);
       const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + amt));
       const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amt));
       const b = Math.max(0, Math.min(255, (n & 255) + amt));
@@ -277,12 +281,12 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
     };
     const cubesSvg = layers
       .map((l, i) => {
-        const base = l.color || (i === 0 ? '#E85D22' : i === 1 ? '#1A1918' : '#229A52');
+        const base = l.color || (i === 0 ? tokens.accent : i === 1 ? tokens.surfaceDark : tokens.success);
         const top = shade(base, 26);
         const left = base;
         const right = shade(base, -32);
         const yOff = 330 - i * 116;
-        return `<g class="art-voxel">
+        return `<g class="art-voxel" data-cue-target="layers[${i}]">
           <polygon points="260,${yOff - 48} 430,${yOff + 14} 260,${yOff + 76} 90,${yOff + 14}" fill="${top}" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
           <polygon points="90,${yOff + 14} 260,${yOff + 76} 260,${yOff + 114} 90,${yOff + 52}" fill="${left}" stroke="rgba(0,0,0,0.12)" stroke-width="1" />
           <polygon points="430,${yOff + 14} 260,${yOff + 76} 260,${yOff + 114} 430,${yOff + 52}" fill="${right}" stroke="rgba(0,0,0,0.18)" stroke-width="1" />
@@ -293,8 +297,8 @@ export function renderArchetypeHtml(scene: ArtistiqueSceneSpec, accentHex = '#E8
     return `${sourceHtml}
       <div class="relative z-10 w-full max-w-[1540px] mx-auto grid grid-cols-12 items-center gap-12">
         <div class="col-span-5">
-          <h1 class="art-item text-5xl font-black uppercase tracking-[-0.02em] text-[#141413]">${formatPillTitle(scene.title, scene.highlight)}</h1>
-          ${scene.subtitle ? `<p class="art-item mt-5 text-2xl text-[#57534E] leading-relaxed">${esc(scene.subtitle)}</p>` : ''}
+          <h1 data-cue-target="title" class="art-item text-5xl font-black uppercase tracking-[-0.02em]" style="color:${tokens.ink};">${formatPillTitle(scene.title, scene.highlight)}</h1>
+          ${scene.subtitle ? `<p data-cue-target="subtitle" class="art-item mt-5 text-2xl leading-relaxed" style="color:${tokens.inkMuted};">${esc(scene.subtitle)}</p>` : ''}
         </div>
         <div class="col-span-7 flex items-center justify-center">
           <svg viewBox="0 0 520 440" class="w-[580px] h-[460px] overflow-visible">

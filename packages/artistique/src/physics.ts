@@ -227,6 +227,7 @@ const mdeCanvasHex = ${canvasHex};
 const mdeVerbDur = ${dur.toFixed(4)};
 function updateMotionVerb(t) {
   if (!mdeVerb || mdeVerb === 'hold') return;
+  if (typeof window !== 'undefined' && window.mdeHasTargetedCues) return;
   const cards = document.querySelectorAll('.art-card');
   if (!cards.length) return;
   if (mdeVerb === 'spring-pop' || mdeVerb === 'snap' || mdeVerb === 'glide') {

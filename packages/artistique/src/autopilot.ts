@@ -1,3 +1,4 @@
+import { buildBudgetedDefaultCues } from './time-budget.ts';
 import { FORBIDDEN_ELECTRIC_BLUES } from './tokens.ts';
 import type {
   ArtistiqueLayout,
@@ -76,12 +77,8 @@ export function estimateVoiceDurationSec(voiceover: string): number {
   return Number(clamped.toFixed(1));
 }
 
-function buildDefaultCues(durSec: number): SceneCueEvent[] {
-  return [
-    { atSec: 0.3, action: 'reveal' },
-    { atSec: Number((durSec * 0.35).toFixed(2)), action: 'focus' },
-    { atSec: Number((durSec * 0.68).toFixed(2)), action: 'reveal' },
-  ];
+function buildDefaultCues(durSec: number, allowFocus = true): SceneCueEvent[] {
+  return buildBudgetedDefaultCues(durSec, allowFocus);
 }
 
 /**
@@ -124,7 +121,7 @@ export function autoDirectMdeSpec(raw: MdeProjectSpec): {
   for (let i = 0; i < scenes.length; i++) {
     const scene = scenes[i];
     if (!scene.durationSec && !scene.minDuration) {
-      scene.durationSec = estimateVoiceDurationSec(scene.voiceover);
+      scene.durationSec = estimateVoiceDurationSec(scene.voiceover || '');
       applied.push(`${scene.id}:durationSec=${scene.durationSec}`);
     }
     const dur = Number(scene.durationSec ?? scene.minDuration ?? 4);
@@ -150,7 +147,7 @@ export function autoDirectMdeSpec(raw: MdeProjectSpec): {
       !EXEMPT_LONG_LAYOUTS.has(scene.layout || '') &&
       !(scene.cues?.length || scene.beats?.length)
     ) {
-      scene.cues = buildDefaultCues(dur);
+      scene.cues = buildDefaultCues(dur, scene.layout !== 'donut-breakdown' && scene.layout !== 'video-overlay-card');
       applied.push(`${scene.id}:cues=auto(3)`);
     }
 

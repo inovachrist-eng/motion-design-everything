@@ -1,4 +1,6 @@
+import { contrastRatio, isDarkSurface } from './contrast-guard.ts';
 import { hydrateV6ToRuntime } from './mde-v6.ts';
+import { buildResolvedTokens } from './tokens-resolver.ts';
 import { FORBIDDEN_ELECTRIC_BLUES } from './tokens.ts';
 import type { ArtistiqueSceneSpec, MdeProjectSpec } from './types.ts';
 
@@ -21,7 +23,10 @@ export interface StrictValidationReport {
 }
 
 const META_PROMPT_RE =
-  /rythme\s+éditorial|3[–-]6s\s+par\s+beat|placeholder|\bTODO\b|MDE\s*v5|Living\s+Cinema|Editorial\s+Tech/i;
+  /rythme\s+éditorial|3[–-]6s\s+par\s+beat|placeholder|\bTODO\b|MDE\s*v\d+(?:\.\d+)?|Motion\s+Studio|Living\s+Cinema|Editorial\s+Tech|schéma\s+2d|diagramme\s+2d|rendu\s+3d|flat\s+vector|b-roll/i;
+
+const STAGE_DIRECTION_RE =
+  /^(ouverture\s+sur|comparaison\s+visuelle|visualisation\s+spatiale|plan\s+large|plan\s+serré|zoom\s+sur|transition\s+vers|vue\s+aérienne|schéma\s+animé|gros\s+plan\s+sur|fondu\s+vers|caméra\s+sur)\b/i;
 
 const HEX_RE = /#[0-9a-fA-F]{6}\b/g;
 
@@ -82,6 +87,18 @@ function checkLayoutPayload(scene: ArtistiqueSceneSpec): string | null {
       return (scene.archetypeData as any)?.items?.length ? null : 'archetypeData.items';
     case 'hybrid-tool-cards':
       return (scene.archetypeData as any)?.tools?.length ? null : 'archetypeData.tools';
+    case 'donut-breakdown':
+      return (scene.content as any)?.segments?.length || (scene.archetypeData as any)?.segments?.length
+        ? null
+        : 'content.segments';
+    case 'video-overlay-card': {
+      const vo = (scene.content || scene.archetypeData || {}) as Record<string, unknown>;
+      return vo.videoSrc || vo.src || vo.mediaRef ? null : 'content.mediaRef/videoSrc';
+    }
+    case 'metaphor-diagram': {
+      const md = (scene.content || scene.archetypeData || {}) as Record<string, unknown>;
+      return md.kind ? null : 'content.kind';
+    }
     default:
       return null;
   }
@@ -145,10 +162,15 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationRepo
       }
     }
 
-    // 3. Zero duplicate voiceover (silent / clip-audio scenes may omit voiceover)
+    // 3. Zero duplicate voiceover (silent / clip-audio / master audioTrack scenes may omit voiceover; dialogue[] counts as spoken)
     const narrationMode = scene.narrationMode || 'voiceover';
-    const isSpoken = narrationMode === 'voiceover';
-    const normVo = normalizeText(scene.voiceover);
+    const hasMasterAudioTrack = Boolean(spec.direction?.audioTrack);
+    const isSpoken = narrationMode === 'voiceover' && !hasMasterAudioTrack;
+    const spokenText = String(scene.narration || scene.voiceover || '');
+    const dialogueText = scene.dialogue?.length
+      ? scene.dialogue.map((d) => d.text).join(' ')
+      : '';
+    const normVo = normalizeText(spokenText || dialogueText);
     if (isSpoken && !normVo) {
       issues.push({
         severity: 'error',
@@ -158,7 +180,7 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationRepo
         suggestion: 'Provide the real spoken line for this scene or set narrationMode to "silent" or "clip-audio".',
         fixSnippet: '{"narrationMode": "silent", "durationSec": 4}',
       });
-    } else if (normVo) {
+    } else if (normVo && !hasMasterAudioTrack) {
       const prevVo = seenVoiceovers.get(normVo);
       if (prevVo) {
         issues.push({
@@ -170,6 +192,97 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationRepo
         });
       } else {
         seenVoiceovers.set(normVo, scene.id);
+      }
+    }
+
+    // 3b. Block storyboard stage directions inside spoken narration
+    if (spokenText.trim() && STAGE_DIRECTION_RE.test(spokenText.trim())) {
+      issues.push({
+        severity: 'error',
+        code: 'NARRATION_STAGE_DIRECTION',
+        sceneId: scene.id,
+        message: `Scene "${scene.id}" voiceover reads like a stage direction: "${spokenText.slice(0, 72)}".`,
+        suggestion: 'Move visual staging notes to scene.visualDirection and keep voiceover/narration strictly spoken prose.',
+        fixSnippet: '{"visualDirection": "Ouverture sur le chiffre clé", "voiceover": ""}',
+      });
+    }
+
+    // 3c. WCAG Contrast check against resolved canvas & ink tokens
+    const resolvedTok = buildResolvedTokens(spec.direction?.palette, scene.mood || theme);
+    const effectiveInk = isDarkSurface(resolvedTok.canvas) ? resolvedTok.inkOnDark : resolvedTok.ink;
+    const fgRatio = contrastRatio(effectiveInk, resolvedTok.canvas);
+    if (fgRatio < 4.5) {
+      issues.push({
+        severity: 'error',
+        code: 'CONTRAST_FAIL',
+        sceneId: scene.id,
+        message: `WCAG contrast failure (${fgRatio}:1 < 4.5:1) between ink ${effectiveInk} and canvas ${resolvedTok.canvas} in scene "${scene.id}".`,
+        suggestion: 'Adjust tokens.mde.json ink/canvas colors to reach >= 4.5:1 contrast ratio.',
+      });
+    }
+
+    // 3d. SIGN_CONTRADICTION: positive numeric value contradicted by "-XX" in note/label
+    const chartPoints = scene.chart?.points || ((scene.content as any)?.points as Array<any> | undefined) || [];
+    if (Array.isArray(chartPoints)) {
+      for (const pt of chartPoints) {
+        const val = Number(pt?.value);
+        const note = String(pt?.note || '').trim();
+        if (Number.isFinite(val) && val > 0 && /^-\d/.test(note)) {
+          issues.push({
+            severity: 'error',
+            code: 'SIGN_CONTRADICTION',
+            sceneId: scene.id,
+            message: `Chart point "${pt.label}" has positive value (${val}) contradicting negative note "${note}".`,
+            suggestion: `Set value to ${-Math.abs(val)} so the diverging bar chart renders the true negative sign.`,
+            fixSnippet: `{"label": "${pt.label}", "value": ${-Math.abs(val)}}`,
+          });
+        }
+      }
+    }
+
+    // 3e. Strict sync checks (enabled via direction.strictSync: true)
+    if (spec.direction?.strictSync) {
+      const cues = scene.cues || [];
+      for (const c of cues) {
+        if (!c.target && !c.targetKey && c.reveal === undefined && !c.trigger && !c.attitude) {
+          issues.push({
+            severity: 'error',
+            code: 'CUES_WITHOUT_TARGET',
+            sceneId: scene.id,
+            message: `Cue at ${c.atSec}s in scene "${scene.id}" has no target/targetKey/trigger/attitude.`,
+            suggestion: 'Bind every cue to a real element (e.g. target: "bars[0]", "segments[1]", "events[2]", or trigger: "point").',
+          });
+          break;
+        }
+      }
+      if (dur > 9.5) {
+        const times = [0, ...cues.map((c) => Number(c.atSec || 0)).sort((a, b) => a - b), dur];
+        let maxGap = 0;
+        for (let k = 1; k < times.length; k++) {
+          maxGap = Math.max(maxGap, times[k] - times[k - 1]);
+        }
+        if (maxGap > 7.5) {
+          issues.push({
+            severity: 'error',
+            code: 'DEAD_RHYTHM_GAP',
+            sceneId: scene.id,
+            message: `Scene "${scene.id}" (${dur}s) has a dead visual gap of ${maxGap.toFixed(1)}s (> 7.5s) between cues.`,
+            suggestion: 'Split scenes >18s or add targeted cues spaced <= 6.5s apart.',
+          });
+        }
+      }
+      if (scene.layout === 'character-stage' && dur > 8.5) {
+        const turnCount = scene.dialogue?.length || 0;
+        const poseCueCount = cues.filter((c) => c.trigger || c.attitude).length;
+        if (turnCount <= 1 && poseCueCount === 0) {
+          issues.push({
+            severity: 'error',
+            code: 'STATIC_CHARACTER_POSE',
+            sceneId: scene.id,
+            message: `Character scene "${scene.id}" lasts ${dur}s with a single static pose.`,
+            suggestion: 'Split dialogue[] into 3–6s segments or add attitude/trigger cues.',
+          });
+        }
       }
     }
 
@@ -199,13 +312,15 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationRepo
       }
     }
 
-    // 4. Zero meta-prompt leaks
+    // 4. Zero meta-prompt leaks (includes content, dialogue & callouts)
     const visibleStrings = [
       scene.title,
       scene.subtitle || '',
       scene.voiceover || '',
       scene.sourceTag || '',
       ...collectStrings(scene.archetypeData),
+      ...collectStrings(scene.content),
+      ...collectStrings(scene.dialogue),
     ];
     for (const str of visibleStrings) {
       const match = META_PROMPT_RE.exec(str);
@@ -277,7 +392,29 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationRepo
       }
     }
 
-    // 7. Required layout payload
+    // 7. Required layout payload + anti-hallucination checks
+    if (scene.layout === 'flow-diagram' && (scene.flowDiagram?.target as Record<string, unknown> | undefined)?.subtitle !== undefined) {
+      issues.push({
+        severity: 'error',
+        code: 'HALLUCINATED_FIELD',
+        sceneId: scene.id,
+        message: `Scene "${scene.id}" uses hallucinated field "flowDiagram.target.subtitle" (not read by diagrams.ts).`,
+        suggestion: 'Replace "subtitle" with "sublabel" or "codeLines".',
+        fixSnippet: '{"flowDiagram": {"target": {"sublabel": "..."}}}',
+      });
+    }
+    if (scene.layout === 'metaphor-diagram') {
+      const mk = String((scene.content || scene.archetypeData || {})['kind' as keyof object] || '');
+      if (!['closed-circuit', 'balance-scale', 'age-pyramid', 'pressure-gauge', 'horizon-timeline'].includes(mk)) {
+        issues.push({
+          severity: 'error',
+          code: 'UNKNOWN_METAPHOR_KIND',
+          sceneId: scene.id,
+          message: `Scene "${scene.id}" uses unknown metaphor-diagram kind "${mk}".`,
+          suggestion: 'Use one of: closed-circuit, balance-scale, age-pyramid, pressure-gauge, horizon-timeline.',
+        });
+      }
+    }
     const missing = checkLayoutPayload(scene);
     if (missing) {
       issues.push({
@@ -314,8 +451,58 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationRepo
     }
   }
 
-  // 9. Visual monotony warning (100% identical mood + single background type across >= 6 scenes)
+  // 9. Hardcoded hex warning when external tokensRef is declared (enforces zero-hex storyboards)
+  if (rawSpec.tokensRef) {
+    const rawCheck = JSON.stringify({ scenes: rawSpec.scenes, characters: rawSpec.characters });
+    const foundHex = rawCheck.match(HEX_RE);
+    if (foundHex?.length) {
+      issues.push({
+        severity: 'warn',
+        code: 'HARDCODED_HEX_IN_STORYBOARD',
+        message: `Found ${foundHex.length} hardcoded hex color(s) while tokensRef is set (e.g. "${foundHex[0]}").`,
+        suggestion: 'Replace hex strings with semantic token roles ("accent", "secondary", "ink", "warning", "success").',
+        fixSnippet: '{"tone": "accent"}',
+      });
+    }
+  }
+
+  // 10. Visual monotony & voiceSource checks
   const scenes = spec.scenes || [];
+  if (spec.direction?.strictSync) {
+    if (spec.direction.audioTrack && spec.characters && !spec.direction.voiceSource) {
+      issues.push({
+        severity: 'error',
+        code: 'VOICE_SOURCE_CONFLICT',
+        message: 'direction.audioTrack and characters are both declared without explicit direction.voiceSource ("audioTrack" | "tts").',
+        suggestion: 'Set direction.voiceSource: "audioTrack" so dialogue.text drives lip-sync only without generating overlapping TTS.',
+      });
+    }
+    if (scenes.length >= 10) {
+      const moods = new Set(scenes.map((s) => s.mood || theme));
+      if (moods.size < 2) {
+        issues.push({
+          severity: 'error',
+          code: 'MOOD_MONOTONY',
+          message: `All ${scenes.length} scenes share a single mood ("${[...moods][0]}").`,
+          suggestion: 'Alternate light-editorial, dark-editorial (crises/risks), and warm-editorial (interviews/quotes).',
+        });
+      }
+      const trCounts = new Map<string, number>();
+      for (const s of scenes) {
+        const t = s.transition?.type || 'default';
+        trCounts.set(t, (trCounts.get(t) || 0) + 1);
+      }
+      const topEntry = [...trCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+      if (topEntry && topEntry[1] / scenes.length > 0.75) {
+        issues.push({
+          severity: 'error',
+          code: 'TRANSITION_MONOTONY',
+          message: `${Math.round((topEntry[1] / scenes.length) * 100)}% of scenes use the same transition ("${topEntry[0]}").`,
+          suggestion: 'Use hard "cut" for energetic archive/data switches, "fadeblack" for act breaks, and "smoothleft" for chronology.',
+        });
+      }
+    }
+  }
   if (scenes.length >= 6) {
     const moods = new Set(scenes.map((s) => s.mood || theme));
     const bgs = new Set(

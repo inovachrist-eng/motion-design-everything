@@ -1,0 +1,39 @@
+{
+  "$schema": "mde/v7",
+  "schemaVersion": "7.0.0",
+  "key": "scenario.01_simple",
+  "title": "Animation simple — MDE v7",
+  "direction": {
+    "format": "16:9",
+    "fps": 24,
+    "theme": "light-editorial",
+    "hideFooter": true,
+    "sfx": true
+  },
+  "scenes": [
+    {
+      "key": "scene.s1.intro",
+      "layout": "kinetic-text",
+      "kineticMode": "mask-rise",
+      "durationSec": 6,
+      "title": "Bienvenue dans votre studio",
+      "subtitle": "Déclaratif, vérifiable et piloté par l’audio",
+      "transition": { "type": "cut", "duration": 0 },
+      "cues": [
+        { "key": "cue.s1.0", "atSec": 0.3, "target": "title", "action": "reveal" },
+        { "key": "cue.s1.1", "atSec": 1.8, "target": "subtitle", "action": "reveal" }
+      ]
+    },
+    {
+      "key": "scene.s1.metric",
+      "layout": "punchline",
+      "durationSec": 4,
+      "title": "Zéro hallucination",
+      "content": { "kicker": "SYNTHÈSE", "left": "MODÈLE", "operator": "=", "right": "CONTRAT" },
+      "transition": { "type": "dissolve", "duration": 0.36 },
+      "cues": [
+        { "key": "cue.s1.m0", "atSec": 0.25, "target": "content.statement", "action": "highlight" }
+      ]
+    }
+  ]
+}

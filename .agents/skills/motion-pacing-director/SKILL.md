@@ -7,10 +7,11 @@ description: Enforces living 3-8s beat pacing, Respiration/Punchline/Schematic a
 
 Use this skill when structuring any MDE v5 storyboard or `.mde.json` timeline.
 
-## 1. Anti-Static Beat Rule (CRITICAL)
-- **Never leave a screen static for > 6–8 seconds.**
-- Either cut scenes every **3 s to 8 s** aligned to real voice pauses (`voice.analysis.json`), OR use intra-scene `beats[]` (`atSec`, `action: 'reveal' | 'focus' | 'strike' | 'stamp' | 'pan'`) so a visual event fires every 3–5 seconds.
-- Always keep **1.0 s – 1.5 s breathing room** after a diagram finishes building before cutting.
+## 1. Anti-Static Beat Rule (TOLÉRANCE ZÉRO — MDE v7.1)
+- **Zéro plan mort `> 3,0 secondes`** pendant que la voix parle (appliqué par `strictMotionRules.maxStaticHoldSec: 3.0` → `MDE_MOTION_DEAD_HOLD_EXCEEDED`).
+- Déclencher un événement visuel toutes les **1,5 s à 3,0 s** : waypoint caméra 6-DOF, révélation typographique en masque, compteur à ressort, onde de choc 3D, plaque photo DOF ou pulse audio-réactif.
+- **Zéro easing `linear`** et **zéro recyclage de layout `> 2` fois** sur une vidéo complète (`MDE_MOTION_LINEAR_FORBIDDEN`, `MDE_MOTION_TEMPLATE_RECYCLED`).
+- **Zéro pantin SVG rigide** : remplacer tout `editorial-svg` par `spatial-world`, dataviz cinétique, collage d'archive 3D ou spectre audio-réactif 3D.
 
 ## 2. Three-Shot Rhythm Alternation
 Never stack 3 identical heavy layouts in a row. Alternate:

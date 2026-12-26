@@ -21,6 +21,7 @@ import type { ArtistiqueSceneSpec, MdeProjectSpec, SceneTimingMetadata } from '.
 export type SceneNodeType =
   | 'group'
   | 'shape'
+  | 'svg-path'
   | 'text'
   | 'image'
   | 'video'
@@ -53,6 +54,7 @@ export interface SceneNodeAnchor {
 }
 
 export interface SceneNode {
+  key?: string;
   id: string;
   type: SceneNodeType;
   visible?: boolean;
@@ -242,11 +244,19 @@ function renderNodeHtml(node: SceneNode): string {
     .filter(Boolean)
     .join(';');
 
-  const dataAttrs = `data-node-id="${esc(node.id)}" data-base-x="${x}" data-base-y="${y}" data-base-scale="${sc}" data-base-rotate="${rot}" data-base-rotate-x="${rx}" data-base-rotate-y="${ry}"`;
+  const dataAttrs = `data-node-id="${esc(node.id)}" data-cue-target="${esc(node.key || node.id)}" data-base-x="${x}" data-base-y="${y}" data-base-scale="${sc}" data-base-rotate="${rot}" data-base-rotate-x="${rx}" data-base-rotate-y="${ry}"`;
 
   const childrenHtml = (node.children || []).map(renderNodeHtml).join('');
 
   switch (node.type) {
+    case 'svg-path': {
+      const d = String(node.props?.d || node.content || '');
+      const vb = String(node.props?.viewBox || '0 0 400 200');
+      const stroke = String(node.props?.stroke || 'var(--art-accent,#E85D22)');
+      const fill = String(node.props?.fill || 'none');
+      const sw = Number(node.props?.strokeWidth ?? 4);
+      return `<svg ${dataAttrs} viewBox="${esc(vb)}" style="${baseCss};overflow:visible;"><path d="${esc(d)}" fill="${esc(fill)}" stroke="${esc(stroke)}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
+    }
     case 'text':
       return `<div ${dataAttrs} style="${baseCss};font-weight:700;line-height:1.15;text-wrap:balance;">${esc(node.content)}${childrenHtml}</div>`;
     case 'shape':
@@ -280,6 +290,7 @@ export function compileCompositionHtml(
     tailwindCss?: string;
     timing?: SceneTimingMetadata;
     captions?: boolean;
+    palette?: { canvas?: string; cardLight?: string; cardDark?: string; ink?: string; muted?: string; accent?: string; inkOnDark?: string };
   },
 ): string {
   const baseComp = composition.layout ? resolveConstraints(composition, composition.layout) : composition;
@@ -287,6 +298,9 @@ export function compileCompositionHtml(
   const resolvedComp = hasAnchors ? resolveRelativeAnchors(baseComp) : baseComp;
   const width = resolvedComp.width ?? 1920;
   const height = resolvedComp.height ?? 1080;
+  const bgCanvas = opts.palette?.canvas || '#090B12';
+  const fgInk = opts.palette?.ink || '#F8FAFC';
+  const accent = opts.palette?.accent || '#E85D22';
   const bgRendered = renderDynamicBackgroundHtml(
     scene.background ?? resolvedComp.background,
     scene.mood || 'dark-studio',
@@ -310,9 +324,9 @@ export function compileCompositionHtml(
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <style>${opts.tailwindCss || ''}</style>
+  <style>:root{--art-canvas:${bgCanvas};--art-ink:${fgInk};--art-accent:${accent};--art-surface:${opts.palette?.cardLight || '#141B29'};--art-dark:${opts.palette?.cardDark || '#090B12'};--art-muted:${opts.palette?.muted || '#94A3B8'};}${opts.tailwindCss || ''}</style>
 </head>
-<body style="margin:0;padding:0;overflow:hidden;width:${width}px;height:${height}px;background:#090B12;color:#F8FAFC;font-family:'Inter','Segoe UI',system-ui,sans-serif;">
+<body style="margin:0;padding:0;overflow:hidden;width:${width}px;height:${height}px;background:${bgCanvas};color:${fgInk};font-family:'Inter','Segoe UI',system-ui,sans-serif;">
   <div id="mde-stage" style="position:relative;width:${width}px;height:${height}px;overflow:hidden;perspective:1600px;">
     ${bgRendered.html}
     <div id="mde-camera" style="position:absolute;inset:0;transform-style:preserve-3d;will-change:transform;">

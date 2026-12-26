@@ -76,11 +76,11 @@ describe('Chantier 2 — deep FFmpeg audit parsers', () => {
   });
 });
 
-describe('Chantier 3 — 6 Style Packs', () => {
-  it('provides 6 complete WCAG-ready style packs', () => {
-    expect(STYLE_PACKS.length).toBe(6);
+describe('Chantier 3 — 7 Style Packs', () => {
+  it('provides 7 complete WCAG-ready style packs', () => {
+    expect(STYLE_PACKS.length).toBe(7);
     const list = listStylePacks();
-    expect(list.length).toBe(6);
+    expect(list.length).toBe(7);
     for (const item of list) {
       const pack = getStylePack(item.id);
       expect(pack).toBeDefined();

@@ -9,9 +9,11 @@ function esc(s: string | undefined): string {
 }
 
 export interface FlowNodeSpec {
+  key?: string;
   id: string;
   label: string;
   sublabel?: string;
+  subtitle?: string;
   icon?: string;
   accent?: string;
 }
@@ -87,11 +89,11 @@ export function renderFlowDiagramHtml(
     <div class="col-span-4 flex flex-col gap-5">
       ${sources
         .map(
-          (n, i) => `<div data-flow-source="${i}" class="art-card flex items-center gap-4 px-6 py-5 rounded-[14px] bg-[#FFFFFF] border border-[#141413]/8 shadow-[0_10px_30px_rgba(20,18,15,0.06)]">
+          (n, i) => `<div data-flow-source="${i}" data-cue-target="sources[${i}]" class="art-card flex items-center gap-4 px-6 py-5 rounded-[14px] border shadow-[0_10px_30px_rgba(20,18,15,0.06)]" style="background:var(--art-surface,#FFFFFF);border-color:rgba(20,18,15,0.08);">
             ${n.icon ? `<div class="shrink-0 flex items-center justify-center">${isBrandIcon(n.icon) ? renderBrandShowcaseIcon(n.icon, { size: 44 }) : renderSmartIcon(n.icon, { size: 28, color: opts.accentHex })}</div>` : ''}
             <div>
-              <div class="font-mono text-2xl font-bold text-[#141413]">${esc(n.label)}</div>
-              ${n.sublabel ? `<div class="text-base text-[#57534E]">${esc(n.sublabel)}</div>` : ''}
+              <div class="font-mono text-2xl font-bold" style="color:var(--art-ink,#141413);">${esc(n.label)}</div>
+              ${n.sublabel ? `<div class="text-base" style="color:var(--art-muted,#57534E);">${esc(n.sublabel)}</div>` : ''}
             </div>
           </div>`,
         )
@@ -99,16 +101,16 @@ export function renderFlowDiagramHtml(
     </div>
     <div class="col-span-3 flex flex-col items-center justify-center relative">
       <svg viewBox="0 0 240 340" preserveAspectRatio="none" class="art-flow-svg w-full h-[340px] overflow-visible">${paths}</svg>
-      ${spec.edgeLabel ? `<div class="art-item -mt-10 px-4 py-1.5 rounded-full bg-white border border-black/10 shadow-sm font-mono text-sm font-bold" style="color:${opts.accentHex}">${esc(spec.edgeLabel)}</div>` : ''}
+      ${spec.edgeLabel ? `<div class="art-item -mt-10 px-4 py-1.5 rounded-full border shadow-sm font-mono text-sm font-bold" style="background:var(--art-surface,#FFFFFF);border-color:rgba(20,18,15,0.1);color:${opts.accentHex}">${esc(spec.edgeLabel)}</div>` : ''}
     </div>
     <div class="col-span-5">
-      <div data-flow-target="0" class="art-card rounded-3xl bg-[#141416] text-white p-7 shadow-2xl border border-white/15">
+      <div data-flow-target="0" data-cue-target="content.target" class="art-card rounded-3xl p-7 shadow-2xl border border-white/15" style="background:var(--art-dark,#141416);color:var(--art-ink-on-dark,#FFFFFF);">
         <div class="flex items-center justify-between pb-4 mb-4 border-b border-white/10">
           <div class="flex items-center gap-3">
             ${spec.target.icon ? renderSmartIcon(spec.target.icon, { size: 28 }) : ''}
             <span class="font-mono text-xl font-bold text-white">${esc(spec.target.label)}</span>
           </div>
-          ${spec.target.sublabel ? `<span class="px-3 py-1 rounded-full text-xs font-mono font-bold text-white" style="background:color-mix(in srgb, ${opts.accentHex} 22%, transparent);color:${opts.accentHex};border:1px solid color-mix(in srgb, ${opts.accentHex} 45%, transparent);">${esc(spec.target.sublabel)}</span>` : ''}
+          ${(spec.target.sublabel || spec.target.subtitle) ? `<span class="px-3 py-1 rounded-full text-xs font-mono font-bold text-white" style="background:color-mix(in srgb, ${opts.accentHex} 22%, transparent);color:${opts.accentHex};border:1px solid color-mix(in srgb, ${opts.accentHex} 45%, transparent);">${esc(spec.target.sublabel || spec.target.subtitle)}</span>` : ''}
         </div>
         ${
           opts.targetCodeHtml
@@ -140,7 +142,7 @@ export function renderCycleLoopHtml(spec: CycleLoopSpec, accentHex: string): str
     ${steps
       .map(
         (st, i) => `<div class="absolute ${positions[i]} z-10">
-          <div class="art-cycle-step w-[300px] p-5 rounded-[14px] bg-white border shadow-[0_10px_30px_rgba(20,18,15,0.08)] transition-all" style="${st.highlight ? `border:2px solid ${accentHex};` : 'border-color:rgba(10,10,11,0.10);'}" data-step="${i}">
+          <div class="art-cycle-step w-[300px] p-5 rounded-[14px] border shadow-[0_10px_30px_rgba(20,18,15,0.08)]" data-cue-target="steps[${i}]" style="background:var(--art-surface,#FFFFFF);${st.highlight ? `border:2px solid ${accentHex};` : 'border-color:rgba(10,10,11,0.10);'}" data-step="${i}">
             <div class="flex items-center gap-3.5">
               ${st.icon ? `<div class="shrink-0">${isBrandIcon(st.icon) ? renderBrandShowcaseIcon(st.icon, { size: 34 }) : renderSmartIcon(st.icon, { size: 24 })}</div>` : ''}
               <div class="text-2xl font-black text-[#141413]">${esc(st.label)}</div>
@@ -163,13 +165,13 @@ export function renderTimelineRailHtml(spec: TimelineRailSpec, accentHex: string
     <div class="grid gap-5 mt-10" style="grid-template-columns:repeat(${ms.length}, minmax(0, 1fr));">
       ${ms
         .map(
-          (m) => `<div class="art-card p-5 rounded-2xl bg-white border ${m.highlight ? 'shadow-xl' : 'border-black/10 shadow-sm'}" style="${m.highlight ? `border:2px solid ${accentHex};` : ''}">
+          (m, mi) => `<div data-cue-target="milestones[${mi}]" class="art-card p-5 rounded-2xl border ${m.highlight ? 'shadow-xl' : 'shadow-sm'}" style="background:var(--art-surface,#FFFFFF);${m.highlight ? `border:2px solid ${accentHex};` : 'border-color:rgba(20,18,15,0.10);'}">
             <div class="flex items-center justify-between">
-              <span class="font-mono text-2xl font-black" style="color:${m.highlight ? accentHex : '#111111'}">${esc(m.year)}</span>
+              <span class="font-mono text-2xl font-black" style="color:${m.highlight ? accentHex : 'var(--art-ink,#111111)'}">${esc(m.year)}</span>
               ${m.icon ? renderSmartIcon(m.icon, { size: 22 }) : ''}
             </div>
-            <div class="mt-2 text-lg font-bold text-[#111111]">${esc(m.label)}</div>
-            ${m.detail ? `<div class="mt-1 text-sm text-[#57534E]">${esc(m.detail)}</div>` : ''}
+            <div class="mt-2 text-lg font-bold" style="color:var(--art-ink,#111111);">${esc(m.label)}</div>
+            ${m.detail ? `<div class="mt-1 text-sm" style="color:var(--art-muted,#57534E);">${esc(m.detail)}</div>` : ''}
           </div>`,
         )
         .join('')}

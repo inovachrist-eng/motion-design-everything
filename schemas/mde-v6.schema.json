@@ -58,6 +58,25 @@
         }
       }
     },
+    "characters": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "voice": { "type": "string" },
+          "voiceRate": { "type": "string" },
+          "skinColor": { "type": "string" },
+          "primaryColor": { "type": "string" },
+          "secondaryColor": { "type": "string" },
+          "hairColor": { "type": "string" },
+          "accentColor": { "type": "string" },
+          "scale": { "type": "number" }
+        }
+      }
+    },
     "variants": {
       "type": "array",
       "items": {
@@ -109,6 +128,28 @@
           "title": { "type": "string" },
           "subtitle": { "type": "string" },
           "voiceover": { "type": "string" },
+          "voice": { "type": "string" },
+          "voiceRate": { "type": "string" },
+          "dialogue": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["speaker", "text"],
+              "properties": {
+                "speaker": { "type": "string" },
+                "text": { "type": "string" },
+                "voice": { "type": "string" },
+                "rate": { "type": "string" },
+                "pose": { "type": "string", "enum": ["idle", "wave", "point", "walk", "celebrate"] },
+                "expression": { "type": "string", "enum": ["neutral", "happy", "shock", "think"] },
+                "pauseAfterSec": { "type": "number", "minimum": 0 }
+              }
+            }
+          },
+          "characterRef": { "type": "string" },
+          "pose": { "type": "string", "enum": ["idle", "wave", "point", "walk", "celebrate"] },
+          "expression": { "type": "string", "enum": ["neutral", "happy", "shock", "think"] },
+          "kineticMode": { "type": "string", "enum": ["word-pop", "char-spring", "mask-rise", "outline-draw"] },
           "narrationMode": { "type": "string", "enum": ["voiceover", "silent", "clip-audio"] },
           "clipAudio": {
             "type": "object",

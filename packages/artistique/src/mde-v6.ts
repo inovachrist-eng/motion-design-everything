@@ -113,7 +113,10 @@ export function hydrateV6ToRuntime(raw: MdeProjectSpec): MdeProjectSpec {
       }
     }
 
-    // 2. Hydrate unified `scene.content` back into the legacy runtime field expected by compiler/validator
+    // 2. Hydrate unified `scene.data` (v7) / `scene.content` (v6) back into the legacy runtime field expected by compiler/validator
+    if (scene.data && typeof scene.data === 'object' && !scene.content) {
+      scene.content = scene.data;
+    }
     if (scene.content && typeof scene.content === 'object') {
       const legacyKey = scene.layout ? LAYOUT_TO_LEGACY_KEY[scene.layout] : 'archetypeData';
       const targetKey = legacyKey || 'archetypeData';

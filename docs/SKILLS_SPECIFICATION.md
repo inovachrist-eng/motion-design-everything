@@ -44,6 +44,6 @@ Inspiré de `hyperframes` (références progressives) et `givemotion` (`llms.txt
 | 15 | `mde` | `skills/mde/SKILL.md` | Hub de routage progressif MDE v5 |
 | 16 | `mde-composition` | `skills/mde/composition/SKILL.md` | 3-file DI, safe zones, ancres relatives (`above`/`below`/`pin`), `16:9`/`9:16`/`1:1` |
 | 17 | `mde-animation` | `skills/mde/animation/SKILL.md` | `solveSpring`, `mixOklabHex`, `seededNoise`, 10 `MOTION_VERBS`, `motionBlur` (`directional`/`ghosting`/`shader`/`auto`), `cues[]` |
-| 18 | `mde-vector-design` | `skills/mde/vector-design/SKILL.md` | `simple-icons` sans boîte, `lucide`, SVG, Shiki |
+| 18 | `mde-vector-design` | `skills/mde/vector-design/SKILL.md` | `simple-icons` sans boîte, `lucide`, SVG, Shiki, `kinetic-text`, `character-stage` + lip-sync |
 | 19 | `mde-storytelling` | `skills/mde/storytelling/SKILL.md` | Rythme 3–8s, `narrationMode` (`voiceover`/`silent`/`clip-audio`), `leadInSec`/`tailSec`, `soundbeds[]`, densité `<= 4.5 mots/s` |
 | 20 | `mde-quality-control` | `skills/mde/quality-control/SKILL.md` | `validate_mde_strict` (`fixSnippet`), `autofix_mde`, `contact-sheet.png`, `audit_mp4_output` |

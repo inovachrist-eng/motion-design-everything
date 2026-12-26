@@ -24,6 +24,8 @@ export interface SceneTimingMetadata {
 export type ArtistiqueTheme = 'light-editorial' | 'dark-studio' | 'mapper-editorial';
 export type ArtistiqueMood =
   | 'light-editorial'
+  | 'dark-editorial'
+  | 'warm-editorial'
   | 'dark-studio'
   | 'mapper-editorial'
   | 'nostalgia-warm'
@@ -94,6 +96,11 @@ export type ArtistiqueLayout =
   | 'hybrid-tool-cards'
   | 'inline-char-diff'
   | 'latency-brace'
+  | 'kinetic-text'
+  | 'character-stage'
+  | 'video-overlay-card'
+  | 'donut-breakdown'
+  | 'metaphor-diagram'
   | 'custom-tailwind';
 
 export interface FontConfigSpec {
@@ -109,12 +116,29 @@ export interface PaletteOverrideSpec {
   cardLight?: string;
   cardDark?: string;
   accent?: string;
+  secondary?: string;
   ink?: string;
+  inkOnDark?: string;
   muted?: string;
   danger?: string;
   success?: string;
   amber?: string;
+  connector?: string;
 }
+
+export type TokenColorRole =
+  | 'canvas'
+  | 'surface'
+  | 'surfaceDark'
+  | 'ink'
+  | 'inkMuted'
+  | 'inkOnDark'
+  | 'accent'
+  | 'secondary'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'connector';
 
 export interface SceneBeatEvent {
   atSec: number;
@@ -139,6 +163,86 @@ export type MotionBlurMode = 'off' | 'directional' | 'ghosting' | 'shader' | 'au
 
 export type NarrationMode = 'voiceover' | 'silent' | 'clip-audio';
 
+export type CharacterPose = 'idle' | 'wave' | 'point' | 'walk' | 'celebrate';
+export type CharacterExpression = 'neutral' | 'happy' | 'shock' | 'think';
+export type KineticTextMode = 'word-pop' | 'char-spring' | 'mask-rise' | 'outline-draw';
+export type MouthViseme = 'rest' | 'A' | 'O' | 'E' | 'M';
+
+export interface MouthCue {
+  startSec: number;
+  endSec: number;
+  viseme: MouthViseme;
+  speaker?: string;
+}
+
+export interface CharacterAppearanceSpec {
+  paletteRole?: TokenColorRole;
+  secondaryRole?: TokenColorRole;
+  accentRole?: TokenColorRole;
+  skinColor?: string;
+  hairColor?: string;
+  hairStyle?: 'short' | 'wavy' | 'wavy-bun' | 'bob' | 'parted';
+  glasses?: 'none' | 'round' | 'rect';
+  outfit?: 'denim-jacket' | 'blazer-tie' | 'blazer-checked' | 'turtleneck' | 'shirt';
+  prop?: 'none' | 'mic' | 'coffee' | 'phone' | 'tablet' | 'camera' | 'clapper';
+  beard?: boolean;
+  backdrop?: 'studio-warm' | 'tokyo-office' | 'washi-editorial' | 'tokyo-skyline';
+}
+
+export interface CharacterBackendsSpec {
+  default?: 'editorial-svg' | 'rive-wasm';
+  fallback?: 'editorial-svg';
+  'editorial-svg'?: Record<string, unknown>;
+  rive?: {
+    assetRef?: string;
+    riveSrc?: string;
+    artboard?: string;
+    stateMachine?: string;
+  };
+}
+
+export interface CharacterRigSpec {
+  key?: string;
+  id?: string;
+  name: string;
+  role?: string;
+  renderer?: 'editorial-svg' | 'rive' | 'rive-wasm';
+  riveRef?: string;
+  riveSrc?: string;
+  stateMachine?: string;
+  artboard?: string;
+  voice?: string;
+  voiceRate?: string;
+  paletteRole?: TokenColorRole;
+  secondaryRole?: TokenColorRole;
+  accentRole?: TokenColorRole;
+  skinColor?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  hairColor?: string;
+  accentColor?: string;
+  scale?: number;
+  hairStyle?: 'short' | 'wavy' | 'wavy-bun' | 'bob' | 'parted';
+  glasses?: 'none' | 'round' | 'rect';
+  outfit?: 'denim-jacket' | 'blazer-tie' | 'blazer-checked' | 'turtleneck' | 'shirt';
+  prop?: 'none' | 'mic' | 'coffee' | 'phone' | 'tablet' | 'camera' | 'clapper';
+  beard?: boolean;
+  backdrop?: 'studio-warm' | 'tokyo-office' | 'washi-editorial' | 'tokyo-skyline';
+  appearance?: CharacterAppearanceSpec;
+  backends?: CharacterBackendsSpec;
+}
+
+export interface DialogueTurnSpec {
+  speaker: string;
+  text: string;
+  voice?: string;
+  rate?: string;
+  pose?: CharacterPose;
+  expression?: CharacterExpression;
+  prop?: CharacterRigSpec['prop'];
+  pauseAfterSec?: number;
+}
+
 export interface SceneClipAudioSpec {
   src?: string;
   mediaRef?: string;
@@ -159,12 +263,21 @@ export interface SoundbedSpec {
   fadeSec?: number;
 }
 
+export type CharacterAttitude = 'neutral' | 'explain' | 'serious' | 'skeptical';
+export type CharacterTrigger = 'wave' | 'point' | 'nod';
+
 export interface SceneCueEvent {
+  key?: string;
   atSec: number;
   atWord?: string;
+  audioPeakRef?: number;
+  target?: string;
+  targetKey?: string;
   reveal?: string | number;
   focus?: number;
-  action?: 'reveal' | 'focus' | 'strike' | 'stamp' | 'pan';
+  attitude?: CharacterAttitude;
+  trigger?: CharacterTrigger;
+  action?: 'reveal' | 'hide' | 'focus' | 'highlight' | 'zoom' | 'strike' | 'stamp' | 'pan' | 'trigger' | 'attitude';
   motionVerb?: MotionVerb;
   sfx?: string;
 }
@@ -178,6 +291,7 @@ export type CameraMoveDirection =
   | 'zoom-out';
 
 export type TransitionType =
+  | 'cut'
   | 'dissolve'
   | 'fadeblack'
   | 'smoothleft'
@@ -249,15 +363,30 @@ export interface ArtistiqueTransitionSpec {
 }
 
 export interface ArtistiqueSceneSpec {
-  id: string;
+  key?: string;
+  id?: string;
+  legacyId?: string;
   layout?: ArtistiqueLayout;
+  backend?: string;
   mood?: ArtistiqueMood;
   act?: string;
-  badge?: { icon: string; text: string };
+  badge?: { icon?: string; text: string };
   title: string;
   highlight?: string;
   subtitle?: string;
-  voiceover: string;
+  voiceover?: string;
+  narration?: string;
+  visualDirection?: string;
+  voice?: string;
+  voiceRate?: string;
+  dialogue?: DialogueTurnSpec[];
+  characterRef?: string;
+  secondaryCharacterRef?: string;
+  backdrop?: CharacterRigSpec['backdrop'];
+  parallax?: boolean;
+  pose?: CharacterPose;
+  expression?: CharacterExpression;
+  kineticMode?: KineticTextMode;
   narrationMode?: NarrationMode;
   clipAudio?: SceneClipAudioSpec;
   leadInSec?: number;
@@ -280,7 +409,10 @@ export interface ArtistiqueSceneSpec {
   cues?: SceneCueEvent[];
   triggers?: SceneTrigger[];
   macros?: MdeMacroCall[];
+  contracts?: Array<Record<string, unknown>>;
+  reuseFrom?: string;
   content?: Record<string, unknown>;
+  data?: Record<string, unknown>;
   motionVerb?: MotionVerb;
   motionBlur?: MotionBlurMode;
   archetypeData?: Record<string, unknown>;
@@ -301,6 +433,22 @@ export interface ArtistiqueSceneSpec {
   collage?: ArtistiqueCollageItem[];
   cta?: { command: string; note?: string };
   customHtml?: string;
+}
+
+export interface MdeSequenceSpec {
+  key: string;
+  title: string;
+  mood?: ArtistiqueMood;
+  scenes: ArtistiqueSceneSpec[];
+}
+
+export interface MdeChapterSpec {
+  key: string;
+  title: string;
+  actRef?: string;
+  mood?: ArtistiqueMood;
+  sequences?: MdeSequenceSpec[];
+  scenes?: ArtistiqueSceneSpec[];
 }
 
 export interface MdeWebImport {
@@ -331,7 +479,7 @@ export interface MdeDirection {
   fps?: number;
   bpm?: number;
   filmGrain?: number;
-  syncMode?: 'voice' | 'fixed';
+  syncMode?: 'voice' | 'fixed' | 'audioTrack';
   captions?: boolean;
   hideFooter?: boolean;
   sfx?: boolean;
@@ -341,7 +489,16 @@ export interface MdeDirection {
   motion?: { enterEase?: string; panEase?: string };
   motionBlur?: MotionBlurMode;
   autoDirector?: boolean;
+  strictSync?: boolean;
+  voiceSource?: 'audioTrack' | 'tts' | 'silent';
   audioTrack?: string;
+  strictMotionRules?: {
+    maxStaticHoldSec?: number;
+    forbidLinearEasing?: boolean;
+    maxLayoutReuse?: number;
+    forbidUnmotivatedCuts?: boolean;
+    forbidStiffSvgCharacters?: boolean;
+  };
   voice?: string | { voice?: string; id?: string; lang?: string; rate?: string; provider?: string };
   voiceRate?: string;
   defaultTransition?: ArtistiqueTransitionSpec;
@@ -350,14 +507,16 @@ export interface MdeDirection {
 }
 
 /**
- * Unified V3/V4/V5 (.mde.json) contract.
+ * Unified V3/V4/V5/V6/V7 (.mde.json) contract.
  */
 export interface ArtistiqueVideoSpec {
   $schema?: string;
   schemaVersion?: string;
+  key?: string;
   revision?: number;
   tokensRef?: string;
   visionRef?: string;
+  audioBlueprintRef?: string;
   id?: string;
   title?: string;
   format?: ArtistiqueFormat;
@@ -369,9 +528,12 @@ export interface ArtistiqueVideoSpec {
   imports?: MdeImports;
   direction?: MdeDirection;
   macros?: Record<string, MdeMacroSpec>;
+  characters?: Record<string, CharacterRigSpec>;
+  contracts?: Array<Record<string, unknown>>;
   variants?: MdeVariantSpec[];
   i18n?: MdeI18nMap;
   i18nRef?: string;
+  chapters?: MdeChapterSpec[];
   scenes: ArtistiqueSceneSpec[];
 }
 

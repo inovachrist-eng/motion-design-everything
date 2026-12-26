@@ -66,7 +66,7 @@ describe('Motion Studio Master Plan — Steps 7, 9 & 10', () => {
     });
     expect(entry.operationId.startsWith('op-')).toBe(true);
 
-    const benchPath = path.resolve(process.cwd(), 'benchmarks/agent-benchmark.json');
+    const benchPath = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../../../benchmarks/agent-benchmark.json');
     const bench = JSON.parse(fs.readFileSync(benchPath, 'utf8'));
     expect(bench.tasks.length).toBeGreaterThanOrEqual(10);
   });

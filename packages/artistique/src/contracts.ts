@@ -40,9 +40,10 @@ export interface MdeTokensFile {
 export interface MdeVisionAct {
   id: string;
   title: string;
-  mood: string;
-  visualWorld: 'editorial-light' | 'cinema-dark' | 'photo-kenburns' | 'webgl-3d' | 'live-browser';
-  paceSec: [number, number];
+  mood?: string;
+  visualWorld?: 'editorial-light' | 'cinema-dark' | 'photo-kenburns' | 'webgl-3d' | 'live-browser';
+  paceSec?: [number, number];
+  scenes?: string[];
 }
 
 export interface MdeVisionFile {
@@ -84,11 +85,14 @@ export function resolveExternalTokensAndVision(
       cardLight: tokens.colors.surface,
       cardDark: tokens.colors.surfaceDark,
       ink: tokens.colors.ink,
+      inkOnDark: tokens.colors.inkOnDark,
       muted: tokens.colors.inkMuted,
       accent: tokens.colors.accent,
+      secondary: tokens.colors.secondary,
       success: tokens.colors.success,
       amber: tokens.colors.warning,
       danger: tokens.colors.danger,
+      connector: tokens.colors.connector,
       ...(spec.direction?.palette || {}),
     };
     spec.direction = {
@@ -107,6 +111,22 @@ export function resolveExternalTokensAndVision(
       safeZone: spec.direction?.safeZone || tokens.safeZone,
       defaultTransition: spec.direction?.defaultTransition || (tokens.motion.defaultTransition as any),
     };
+  }
+
+  // Propagate vision.acts[] metadata (act title & mood) into matching scenes without overriding explicit scene values
+  if (vision?.acts?.length && Array.isArray(spec.scenes)) {
+    const actByScene = new Map<string, MdeVisionAct>();
+    for (const act of vision.acts) {
+      for (const sid of act.scenes || []) {
+        actByScene.set(sid, act);
+      }
+    }
+    for (const scene of spec.scenes) {
+      const act = actByScene.get(scene.id);
+      if (!act) continue;
+      if (!scene.act) scene.act = act.title;
+      if (!scene.mood && act.mood) scene.mood = act.mood as any;
+    }
   }
 
   return { spec, tokens, vision };
