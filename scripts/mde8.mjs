@@ -3,7 +3,8 @@
  * MDE v8 command line.
  *   node --experimental-strip-types scripts/mde8.mjs check <project.json> [--json]
  *   node --experimental-strip-types scripts/mde8.mjs check --legacy <storyboard.json> [--json]
- *   node --experimental-strip-types scripts/mde8.mjs render <project.json> --audio <narration.wav> --out <film.mp4> [--segments] [--replace]
+ *   node --experimental-strip-types scripts/mde8.mjs render <project.json> --audio <narration.wav> --out <film.mp4> [--profile draft|preview|production|final] [--no-sfx] [--replace]
+ *   node --experimental-strip-types scripts/mde8.mjs qa <project.json> --out <folder> [--json]
  *   node --experimental-strip-types scripts/mde8.mjs migrate <storyboard.json> --to v8 --out <new folder>
  * Exit codes: 0 accepted, 1 refused, 2 wrong usage or unreadable file.
  */
@@ -15,8 +16,8 @@ import { loadProject } from '../packages/mde-core/src/node/load-project.ts';
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
 const value = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
-const file = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !['--to', '--out', '--audio'].includes(all[i - 1]));
-const usage = () => { console.error('Usage : mde8.mjs check [--legacy] <fichier> [--json] | render <projet> --audio <wav> --out <mp4> [--segments] [--replace] | migrate <fichier> --to v8 --out <nouveau dossier>'); process.exitCode = 2; };
+const file = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !['--to', '--out', '--audio', '--profile'].includes(all[i - 1]));
+const usage = () => { console.error('Usage : mde8.mjs check [--legacy] <fichier> [--json] | render <projet> --audio <wav> --out <mp4> [--profile draft|preview|production|final] [--no-sfx] [--replace] | qa <projet> --out <dossier> | migrate <fichier> --to v8 --out <nouveau dossier>'); process.exitCode = 2; };
 const pct = (v) => `${(v * 100).toFixed(1).replace('.', ',')} %`;
 
 function print({ ok, diagnostics, shares }) {
@@ -53,16 +54,46 @@ async function render() {
   if (!out || !audio) return usage();
   if (fs.existsSync(out) && !flag('--replace')) throw new Error(`${out} existe déjà : ajouter --replace pour le remplacer.`);
   // Loaded here so that "check" needs neither Chrome nor esbuild.
-  const { renderFilm } = await import('../packages/mde-stage/src/node/film.ts');
-  const res = await renderFilm({ project: file, audio, out, segmented: flag('--segments') });
+  const { PROFILES, readFilm, renderFilm } = await import('../packages/mde-render/src/film.ts');
+  const profile = value('--profile') ?? 'production';
+  if (!Object.hasOwn(PROFILES, profile)) return usage();
+  const { inspectFilm } = await import('../packages/mde-qa/src/qa.ts');
+  const res = await renderFilm(readFilm(file), {
+    audio, out, profile, sfx: !flag('--no-sfx'),
+    inspect: async (stage, ir) => (await inspectFilm(stage, ir)).diagnostics,
+    onSegment: (n, total, reused) => process.stderr.write(`segment ${n}/${total}${reused ? ' (déjà fait)' : ''}\n`),
+  });
   if (!res.ok) { print({ ok: false, diagnostics: res.diagnostics }); process.exitCode = 1; return; }
   console.log(JSON.stringify({ ok: true, out, warnings: res.diagnostics.map((d) => d.code), ...res.stats }, null, 2));
 }
 
+async function qa() {
+  const out = value('--out');
+  if (!out) return usage();
+  const { readFilm } = await import('../packages/mde-render/src/film.ts');
+  const { openStage } = await import('../packages/mde-stage/src/node/render.ts');
+  const { inspectFilm } = await import('../packages/mde-qa/src/qa.ts');
+  const film = readFilm(file);
+  const stage = await openStage({ files: film.files, credits: film.credits, cacheDir: path.resolve('.media-cache/mde8/clips') });
+  try {
+    const res = await stage.compile(film.input);
+    if (!res.ir) { print(res); process.exitCode = 1; return; }
+    const report = await inspectFilm(stage, res.ir);
+    const diagnostics = [...res.diagnostics, ...report.diagnostics];
+    const ok = !diagnostics.some((d) => d.severity === 'error');
+    fs.mkdirSync(out, { recursive: true });
+    report.sheets.forEach((png, i) => fs.writeFileSync(path.join(out, `planche-${i + 1}.png`), png));
+    fs.writeFileSync(path.join(out, 'qa.json'), `${JSON.stringify({ ok, pictures: report.pictures, diagnostics }, null, 2)}\n`);
+    print({ ok, diagnostics });
+    process.exitCode = ok ? 0 : 1;
+  } finally { await stage.close(); }
+}
+
 try {
-  if (!file || !['check', 'migrate', 'render'].includes(argv[0])) usage();
+  if (!file || !['check', 'migrate', 'render', 'qa'].includes(argv[0])) usage();
   else if (argv[0] === 'migrate') migrate();
   else if (argv[0] === 'render') await render();
+  else if (argv[0] === 'qa') await qa();
   else {
     const res = flag('--legacy') ? readLegacy(JSON.parse(fs.readFileSync(file, 'utf8'))) : compileProject(loadProject(file));
     print({ ok: res.ok, diagnostics: res.diagnostics, shares: res.shares ?? (res.ir && registerShares(lintInputOf(res.ir))) });

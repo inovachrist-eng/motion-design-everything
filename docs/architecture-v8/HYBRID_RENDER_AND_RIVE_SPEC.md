@@ -204,7 +204,7 @@ IR → segments de 10 s max → Chrome → segment.mp4 + segment.json
 - Le nettoyage a lieu après un rendu réussi, sur les plus anciens, y compris les fichiers intermédiaires (REN-04).
 - Avant de démarrer, MDE estime l'espace requis et refuse de commencer s'il manque.
 
-**Parallélisme.** Un seul Chrome par défaut sur cette machine (2 cœurs, 7,9 Go). Un deuxième est autorisé seulement avec plus de 3 Go libres, et si le banc d'essai prouve un gain. La page est recyclée tous les 20 segments ou au-delà de 1,2 Go.
+**Parallélisme.** Un seul Chrome par défaut sur cette machine (2 cœurs, 7,9 Go). Un deuxième est autorisé seulement avec plus de 3 Go libres, et si le banc d'essai prouve un gain. Le navigateur est remplacé tous les 20 segments.
 
 **Profils**
 

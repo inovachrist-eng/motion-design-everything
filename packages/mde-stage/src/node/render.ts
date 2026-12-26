@@ -1,6 +1,5 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
-import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +24,8 @@ const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpe
 
 let bundle: Promise<string> | null = null;
 const stageBundle = () => (bundle ??= build({
+  // Paths appear in the bundle, and the bundle is part of the cache keys: never depend on the current folder.
+  absWorkingDir: HERE,
   entryPoints: [path.resolve(HERE, '../stage.ts')], bundle: true, write: false, format: 'iife', globalName: 'mde8', target: 'chrome120', logLevel: 'silent',
 }).then((r) => r.outputFiles[0]!.text));
 
@@ -35,17 +36,21 @@ export interface Stage {
   load(ir: IrProject, sequence: IrSequence): Promise<void>;
   frame(index: number): Promise<Buffer>;
   seek(index: number): Promise<void>;
+  /** A visible notice on every picture (drafts with errors). */
+  banner(text: string): Promise<void>;
+  /** Everything but the project that can change a picture. */
+  version: string;
   close(): Promise<void>;
 }
 
 /** `files`: asset id → absolute path. Nothing is ever fetched from the network. */
-export async function openStage(options: { files?: Record<string, string>; credits?: Record<string, string>; cacheDir?: string } = {}): Promise<Stage> {
+export async function openStage(options: { files?: Record<string, string>; credits?: Record<string, string>; cacheDir?: string; scale?: number; capture?: 'png' | 'jpeg' } = {}): Promise<Stage> {
   const files = options.files ?? {};
   const served = new Map<string, string>(FONT_FACES.map((f) => [`/fonts/${f.file}`, path.join(FONTS, f.file)]));
   const js = await stageBundle();
   const browser: Browser = await chromium.launch({ executablePath: CHROME, args: ['--incognito', '--force-device-scale-factor=1', '--hide-scrollbars', '--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: options.scale ?? 1 });
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const css = FONT_FACES.map((f) => `@font-face{font-family:"${f.family}";src:url(/fonts/${f.file}) format("woff2");font-weight:${f.weight}}`).join('');
@@ -79,9 +84,24 @@ export async function openStage(options: { files?: Record<string, string>; credi
       await page.evaluate((t) => window.mde8.renderAt(t), frameToTick(index, fps));
       check();
     };
+    let last: Buffer | null = null;
+    let notice = '';
+    const showNotice = () => page.evaluate((text) => {
+      document.querySelector('[data-banner]')?.remove();
+      if (!text) return;
+      const b = document.createElement('div');
+      b.dataset.banner = '';
+      b.textContent = text;
+      b.style.cssText = 'position:absolute;left:0;top:0;width:1920px;padding:14px 0;background:#C83E2B;color:#fff;font:700 34px "MDE Text";text-align:center;z-index:99';
+      document.body.append(b);
+    }, notice);
+    const fonts = FONT_FACES.map((f) => fs.readFileSync(path.join(FONTS, f.file)));
+    const version = `chrome ${browser.version()} stage ${[js, ...fonts].reduce((h, x) => h.update(x), crypto.createHash('sha256')).digest('hex').slice(0, 16)}`;
     return {
       page,
+      version,
       seek,
+      async banner(text) { notice = text; await showNotice(); },
       async compile(input) {
         const widths = new Map<string, number>();
         // The compiler is pure: run it, measure what it asked for, and repeat until nothing is missing.
@@ -125,12 +145,15 @@ export async function openStage(options: { files?: Record<string, string>; credi
           }
         }
         await page.evaluate((x) => window.mde8.load(x), { sequence, assets, ticksPerFrame: ticksPerFrame(fps) });
+        await showNotice();
         check();
       },
       async frame(index) {
-        await seek(index);
-        const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
-        return Buffer.from(data, 'base64');
+        const changed = await page.evaluate(async (t) => { await window.mde8.renderAt(t); return window.mde8.changedSinceCapture(); }, frameToTick(index, fps));
+        check();
+        if (!changed && last) return last;
+        const { data } = await cdp.send('Page.captureScreenshot', options.capture === 'jpeg' ? { format: 'jpeg', quality: 98 } : { format: 'png', optimizeForSpeed: true });
+        return (last = Buffer.from(data, 'base64'));
       },
       close: () => browser.close(),
     };
@@ -143,35 +166,13 @@ export async function openStage(options: { files?: Record<string, string>; credi
 /** Decodes exactly the frames a clip needs, once. The folder appears only when complete. */
 function extractFrames(file: string, count: number, fps: { num: number; den: number }, cacheDir: string): string {
   const { size, mtimeMs } = fs.statSync(file);
-  const key = crypto.createHash('sha256').update(`${path.resolve(file)}|${size}|${mtimeMs}|${count}|${fps.num}/${fps.den}|v1`).digest('hex').slice(0, 20);
+  const key = crypto.createHash('sha256').update(`${path.resolve(file)}|${size}|${mtimeMs}|${count}|${fps.num}/${fps.den}|v2`).digest('hex').slice(0, 20);
   const dir = path.join(cacheDir, key);
-  if (fs.existsSync(dir)) return dir;
+  // The date tells the cleanup that this clip is in use.
+  if (fs.existsSync(dir)) { const now = new Date(); fs.utimesSync(dir, now, now); return dir; }
   const partial = `${dir}.${process.pid}.partial`;
   fs.mkdirSync(partial, { recursive: true });
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-vf', `fps=${fps.num}/${fps.den},scale=1920:-2`, '-frames:v', String(count), '-q:v', '2', path.join(partial, '%05d.jpg')]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-vf', `fps=${fps.num}/${fps.den},scale='min(1920,iw)':-2`, '-frames:v', String(count), '-q:v', '2', path.join(partial, '%05d.jpg')]);
   fs.renameSync(partial, dir);
   return dir;
-}
-
-export interface Encoder { write(png: Buffer): Promise<void>; end(): Promise<void> }
-export function openEncoder(out: string, fps: { num: number; den: number }): Encoder {
-  const partial = `${out}.partial.mp4`;
-  const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'png', '-framerate', `${fps.num}/${fps.den}`, '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-threads', '2', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-video_track_timescale', '24000', partial], { stdio: ['pipe', 'ignore', 'pipe'] });
-  let log = '';
-  ff.stderr.on('data', (d) => { log += d; });
-  ff.stdin.on('error', () => { /* reported through the exit code */ });
-  const closed = once(ff, 'close') as Promise<[number]>;
-  return {
-    async write(png) {
-      if (ff.exitCode !== null) throw new Error(`FFmpeg : ${log}`);
-      if (!ff.stdin.write(png)) await Promise.race([once(ff.stdin, 'drain'), closed]);
-    },
-    async end() {
-      ff.stdin.end();
-      const [code] = await closed;
-      if (code !== 0) { fs.rmSync(partial, { force: true }); throw new Error(`FFmpeg : ${log}`); }
-      fs.renameSync(partial, out);
-    },
-  };
 }

@@ -38,7 +38,7 @@ export interface IrResource { id: string; type: 'video' | 'rive' | 'scene3d'; ow
 export interface IrSegment { index: number; startFrame: number; endFrame: number; fingerprint: string }
 export interface IrCameraMove { beatKey: string; sceneKey: string; mode: string; subject: string; start: Tick; end: Tick; motivated: boolean }
 
-export interface IrBeat { key: string; sceneKey: string; function: string; start: Tick; end: Tick; framing: string }
+export interface IrBeat { key: string; sceneKey: string; function: string; start: Tick; end: Tick; framing: string; subject: string }
 export interface IrScene { key: string; idea: string; start: Tick; end: Tick; beats: IrBeat[] }
 
 export interface IrSequence {

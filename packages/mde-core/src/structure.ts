@@ -1,7 +1,7 @@
 import type { DiagnosticCode, Diagnostics } from './diagnostics.ts';
 import { mediaManifestSchema, partsOf, projectSchema, registerOf, type Kind, type MediaManifest, type Project, type SceneObject } from './schema.ts';
 
-export interface AssetFacts { exists: boolean; durationSec?: number; manifest?: unknown }
+export interface AssetFacts { exists: boolean; sha256?: string; durationSec?: number; manifest?: unknown }
 export interface CompileInput { project: unknown; transcript: unknown; assets?: Record<string, AssetFacts> }
 
 const PLACEHOLDER = /^(à renseigner|a renseigner|à compléter|a completer|todo|tbd|xxx+|pilot|placeholder|lorem ipsum.*|\.\.\.|…)$/i;
@@ -85,6 +85,7 @@ export function checkStructure(p: Project, assets: Record<string, AssetFacts>, o
     }
     const m = parsed.data;
     manifests[o.asset] = m;
+    if (facts.sha256 && facts.sha256 !== m.sha256) out.add('MDE8_MEDIA_CHANGED', { ...at, rootCause: 'Le fichier n’est plus celui que décrit sa fiche.', suggestedFix: 'Remettre le fichier d’origine, ou vérifier le nouveau et refaire sa fiche.' });
     const missing = o.must.filter((s) => !m.subjects.some((x) => x.toLowerCase() === s.toLowerCase()));
     if (missing.length) out.add('MDE8_MEDIA_SUBJECT_MISMATCH', { ...at, rootCause: `Le média ne montre pas : ${missing.join(', ')}.`, suggestedFix: 'Choisir un plan qui montre ces sujets, ou corriger « must ».' });
     if (m.logo || m.burnedInText) out.add('MDE8_MEDIA_LOGO', { ...at, rootCause: 'Logo ou texte incrusté dans l’image.', suggestedFix: 'Utiliser un média sans marque ni texte.' });

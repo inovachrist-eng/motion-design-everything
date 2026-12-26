@@ -133,6 +133,22 @@ describe('stage, in a real Chrome', () => {
     }
   });
 
+  it('reuses a picture only when the page has not changed at all', async () => {
+    await stage.load(ir, seq());
+    const total = nearestFrame(ir.totalTicks, ir.fps);
+    let reused = 0;
+    let before: Buffer | null = null;
+    for (let i = 0; i < total; i += 1) {
+      const png = await stage.frame(i);
+      if (png === before) {
+        reused += 1;
+        if (reused % 12 === 1) expect(psnr(png, await stage.page.screenshot({ type: 'png' })), `frame ${i}`).toBeGreaterThanOrEqual(50);
+      }
+      before = png;
+    }
+    expect(reused).toBeGreaterThan(20);
+  }, 120_000);
+
   it('refuses a kind it cannot draw, instead of leaving a hole', async () => {
     const res = await stage.compile(film([beat(0, [{ key: 't0', kind: 'timeline', place: 'main', nodes: [{ id: 'a', label: '1990' }, { id: 'b', label: '2000' }], exitMotion: 'recede' }])]));
     await expect(stage.load(res.ir!, res.ir!.sequences[0]!)).rejects.toThrow(/cannot draw "timeline"/);

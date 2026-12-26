@@ -141,7 +141,7 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
       seq.scenes.forEach((scene, sceneIndex) => {
         const beats = scene.beats.map((b) => timed.get(b)!);
         const sceneEnd = beats.at(-1)!.end;
-        ir.scenes.push({ key: scene.key, idea: scene.idea, start: beats[0]!.start, end: sceneEnd, beats: beats.map((t) => ({ key: t.beat.key, sceneKey: scene.key, function: t.beat.function, start: t.start, end: t.end, framing: t.beat.camera.framing })) });
+        ir.scenes.push({ key: scene.key, idea: scene.idea, start: beats[0]!.start, end: sceneEnd, beats: beats.map((t) => ({ key: t.beat.key, sceneKey: scene.key, function: t.beat.function, start: t.start, end: t.end, framing: t.beat.camera.framing, subject: t.beat.camera.subject })) });
         for (const t of beats) t.beat.show.forEach((o, i) => {
           const path = `${t.path}.show[${i}]`;
           const originX = o.lifecycle === 'act-anchor' ? 0 : stations[sceneIndex]! * STATION_PITCH;
@@ -342,11 +342,24 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
     for (let f = firstFrame; f < lastFrame; f += size) {
       const endFrame = Math.min(f + size, lastFrame);
       const [a, b] = [frameToTick(f, fps), frameToTick(endFrame, fps)];
-      const near = <T,>(track: Track<T>) => track.filter((k, i) => (track[i + 1]?.at ?? Infinity) >= a && (track[i - 1]?.at ?? -Infinity) <= b);
-      const content = { a, b, fps, basis: probe.basis, objects: ir.objects.filter((o) => o.life.enter < b && o.life.exit > a), camera: near(ir.camera), moves: ir.moves.filter((m) => m.start < b && m.end > a) };
+      // What happens just outside can still show inside (a fading credit), hence the margin.
+      const [lo, hi] = [a - secToTick(1), b + secToTick(1)];
+      const near = <T,>(track: Track<T>) => track.filter((k, i) => (track[i + 1]?.at ?? Infinity) >= lo && (track[i - 1]?.at ?? -Infinity) <= hi);
+      const content = fromStart({ frames: endFrame - f, fps, basis: probe.basis, objects: ir.objects.filter((o) => o.life.enter < hi && o.life.exit > lo), camera: near(ir.camera), moves: ir.moves.filter((m) => m.start < hi && m.end > lo) }, a);
       list.push({ index: list.length, startFrame: f, endFrame, fingerprint: crypto.createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16) });
     }
     return list;
+  }
+
+  /** Same content, timed from the segment: moving a sequence in the film does not change its pictures. */
+  function fromStart<T extends { objects: IrObject[]; camera: Track<CameraPose>; moves: IrSequence['moves'] }>(c: T, zero: Tick): T {
+    const track = <V,>(t: Track<V>): Track<V> => t.map((k) => ({ ...k, at: k.at - zero }));
+    const all = (r: Record<string, Tick>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v - zero]));
+    return {
+      ...c, camera: track(c.camera),
+      objects: c.objects.map((o) => ({ ...o, life: all(o.life) as IrObject['life'], box: track(o.box), opacity: track(o.opacity), slotEnter: all(o.slotEnter) })),
+      moves: c.moves.map((m) => ({ ...m, start: m.start - zero, end: m.end - zero, path: track(m.path) })),
+    };
   }
 
   for (const type of ['video', 'scene3d'] as const) {

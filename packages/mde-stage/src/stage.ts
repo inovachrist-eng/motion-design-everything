@@ -102,6 +102,8 @@ function drawObject(o: IrObject, parent: HTMLElement): Drawn {
     const frame = el('div', content, { overflow: 'hidden', borderRadius: full ? '0' : '10px' });
     place(frame, box);
     const img = el('img', frame, { left: '0', top: '0', width: '100%', height: '100%', objectFit: 'cover' });
+    // The credit is written there, whatever the picture shows.
+    if (full && asset.credit) el('div', frame, { left: '0', bottom: '0', width: '100%', height: '130px', background: 'linear-gradient(transparent, rgba(9,12,20,.7))' });
     image = { img, asset };
     updates.push((t) => {
       const cam = evalTrack(input.sequence.camera, t);
@@ -329,6 +331,15 @@ export async function renderAt(t: Tick): Promise<void> {
     s.c.el.style.textShadow = s.light ? '0 0 6px rgba(0,0,0,.9)' : 'none';
   });
   await Promise.all(waits);
+}
+
+let captured = '';
+/** False when the page is exactly as it was at the last call: everything drawn lives in the document itself. */
+export function changedSinceCapture(): boolean {
+  const now = document.body.outerHTML;
+  if (now === captured) return false;
+  captured = now;
+  return true;
 }
 
 /** Screen boxes, for checks made on the real picture rather than on the plan. */

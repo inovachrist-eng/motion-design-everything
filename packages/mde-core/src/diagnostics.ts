@@ -1,8 +1,9 @@
 export type Severity = 'error' | 'warn';
-export type Category = 'structure' | 'time' | 'spatial' | 'media' | 'narrative';
+export type Category = 'structure' | 'time' | 'spatial' | 'media' | 'narrative' | 'visual';
 
 export interface Diagnostic {
-  code: DiagnosticCode;
+  /** `MDE8_QA_…` codes come from the pictures (mde-qa), the others from the project. */
+  code: DiagnosticCode | `MDE8_QA_${string}`;
   severity: Severity;
   category: Category;
   sceneKey?: string;
@@ -40,6 +41,7 @@ export const CODES = {
   MDE8_ASSET_FILE_MISSING: ['media', 'error'],
   MDE8_ASSET_UNUSED: ['media', 'error'],
   MDE8_MEDIA_LICENSE_MISSING: ['media', 'error'],
+  MDE8_MEDIA_CHANGED: ['media', 'error'],
   MDE8_MEDIA_SUBJECT_MISMATCH: ['media', 'error'],
   MDE8_MEDIA_LOGO: ['media', 'error'],
   MDE8_MEDIA_UNVERIFIED: ['media', 'warn'],

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AssetFacts, CompileInput } from '../structure.ts';
@@ -8,6 +9,17 @@ const readJson = (file: string): any => {
   try { text = fs.readFileSync(file, 'utf8'); } catch { throw new Error(`Fichier introuvable : ${file}`); }
   try { return JSON.parse(text); } catch (e) { throw new Error(`JSON illisible : ${file} (${(e as Error).message})`); }
 };
+
+/** Reads by blocks: a master file may weigh several gigabytes. */
+export function sha256File(file: string): string {
+  const hash = crypto.createHash('sha256');
+  const fd = fs.openSync(file, 'r');
+  try {
+    const block = Buffer.allocUnsafe(1 << 20);
+    for (let n = fs.readSync(fd, block); n > 0; n = fs.readSync(fd, block)) hash.update(block.subarray(0, n));
+  } finally { fs.closeSync(fd); }
+  return hash.digest('hex');
+}
 
 function clipSeconds(file: string): number {
   const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
@@ -29,6 +41,7 @@ export function loadProject(file: string): CompileInput {
     const exists = fs.existsSync(src);
     assets[id] = {
       exists,
+      ...(exists ? { sha256: sha256File(src) } : {}),
       ...(fs.existsSync(sheet) ? { manifest: readJson(sheet) } : {}),
       ...(exists && /\.(mp4|mov|webm|mkv)$/i.test(src) ? { durationSec: clipSeconds(src) } : {}),
     };

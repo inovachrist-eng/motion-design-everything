@@ -1,13 +1,13 @@
 # Lot 2 — Rapport
 
-Date : 2026-12-26. Branche : `mde-v8/lot-2`. **Les trois critères mesurables sont atteints. Le quatrième, « meilleure que la v5 », revient à l'utilisateur.**
+Date : 2026-12-26. Branche : `mde-v8/lot-2`. **Les trois critères mesurables sont atteints. Le quatrième, « meilleure que la v5 », est validé par l'utilisateur le 2026-12-26.**
 
 | Critère | Résultat |
 |---|---|
 | Aucune coupe dans la séquence | 0 détectée sur 25 s, et caméra vérifiée image par image sur une séquence de test |
 | Objet porté à ≤ 1 px | Oui, mesuré dans Chrome juste avant et à l'arrivée |
 | Rendu continu = rendu segmenté (≥ 50 dB) | 603 images : 397 identiques, minimum 73,9 dB |
-| Séquence jugée meilleure que la v5 | **À décider** |
+| Séquence jugée meilleure que la v5 | Oui, « c'est déjà mieux » |
 
 Rendu : 57,6 s pour 603 images en 1080p, soit 0,096 s par image (un seul passage, profil unique, i5-7300U).
 

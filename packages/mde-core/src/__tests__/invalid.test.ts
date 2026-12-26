@@ -46,6 +46,7 @@ const INVALID: Record<DiagnosticCode, () => Input> = {
   MDE8_ASSET_FILE_MISSING: edit((x) => { x.assets.tokyoStreet = { exists: false }; }),
   MDE8_ASSET_UNUSED: edit((x) => { x.project.assets.extra = { src: './a.jpg', manifest: './a.json' }; }),
   MDE8_MEDIA_LICENSE_MISSING: edit((x) => { x.assets.tokyoStreet.manifest = { ...manifest(), license: ' ' }; }),
+  MDE8_MEDIA_CHANGED: edit((x) => { x.assets.tokyoStreet.sha256 = 'another file'; }),
   MDE8_MEDIA_SUBJECT_MISMATCH: edit((_, s) => { clip(s).must = ['banque']; }),
   MDE8_MEDIA_LOGO: edit((x) => { x.assets.tokyoStreet.manifest.logo = true; }),
   MDE8_MEDIA_UNVERIFIED: edit((x) => { x.assets.tokyoStreet.manifest.checkedBy = 'vision-model'; }),
