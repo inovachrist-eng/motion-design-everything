@@ -22,7 +22,7 @@ Le premier rendu complet avec le cache par défaut supprimera les anciens fichie
 
 ## Mesures
 
-i5-7300U, 7,9 Go, profil `preview`. Quatre séries de 3 passages, toutes conservées dans `docs/audit-v8/evidence/bench-lot0-serie*.json`.
+i5-7300U, 7,9 Go, profil `preview`. Cinq séries de 3 passages, toutes conservées dans `docs/audit-v8/evidence/bench-lot0-serie*.json`.
 
 | Série | Écart 2D | Écart 3D | Particularité |
 |---|---|---|---|
@@ -30,10 +30,11 @@ i5-7300U, 7,9 Go, profil `preview`. Quatre séries de 3 passages, toutes conserv
 | 2 | 26,2 % | 14,2 % | Attente d'une machine calme |
 | 3 | 14,5 % | 38,3 % | Chronométrage par phase |
 | 4 | 55,1 % | 10,5 % | Chrome en mode privé |
+| 5 | 16,9 % | 8,7 % | Navigateur personnel fermé, 3,4 Go libres |
 
-- **Série 4, phase de capture seule** : écart ≤ 10,4 % sur les quatre films. Ce chiffre n'a pas servi à juger le critère.
-- **Anomalie non expliquée** : dans la série 4, 8 à 13 s se perdent hors des phases mesurées, sur un film 2D court et les trois films 3D longs. Non reproduit en 4 essais ciblés, avec et sans relevé de mémoire. Proxy, polices et relevé de mémoire testés sans effet déterminant.
-- Coût par image, selon les séries : 0,076 à 0,099 s en 2D, 0,111 à 0,158 s en 3D.
+- **Série 4, phase de capture seule** : écart ≤ 10,4 % sur les quatre films. Ce chiffre n'a pas servi à juger le critère. Dans la série 5, il monte à 20,1 % : juger sur la capture seule ne suffirait donc pas non plus.
+- **Anomalie non expliquée** : dans la série 4, 8 à 13 s se perdent hors des phases mesurées, sur un film 2D court et les trois films 3D longs. Non reproduit en 4 essais ciblés ni dans la série 5, avec et sans relevé de mémoire. Proxy, polices et relevé de mémoire testés sans effet déterminant.
+- Coût par image, selon les séries : 0,076 à 0,099 s en 2D, 0,095 à 0,158 s en 3D.
 - Mémoire maximale : 0,9 Go. Écart audio / vidéo : 0 image. Films de 10 s seulement ; rien n'est prouvé pour un long format.
 
 ## Constats à traiter plus tard

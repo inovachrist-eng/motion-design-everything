@@ -263,7 +263,7 @@ Les contrats vivent avec chaque genre d'objet, dans le code. L'auteur ne peut ni
 
 ### Linter documentaire
 
-**Ce tableau est l'unique source des seuils.** Il vivra dans `packages/mde-core/rules/documentary.rules.json` ; les skills en afficheront une copie générée.
+**L'unique source des seuils est `packages/mde-core/rules/documentary.rules.json`** ; ce tableau l'explique, et les skills en afficheront une copie générée.
 
 | Règle | Seuil | Mesuré sur | Niveau |
 |---|---|---|---|
@@ -278,13 +278,21 @@ Les contrats vivent avec chaque genre d'objet, dans le code. L'auteur ne peut ni
 | Plan figé | ≤ 3 s sans **changement de contenu ni mouvement motivé** | IR | Erreur |
 | Respiration | ≤ 5 s, une par minute au plus, `statement` ou `rupture` | IR | Dérogation à la règle précédente |
 | Caméra sans motif | Tout mouvement cite un sujet nouveau ou un beat déclencheur | IR | Erreur |
-| Oscillation | Plus d'un retour en arrière en 10 s | Trajectoire résolue | Erreur |
+| Oscillation | Plus d'un retour en arrière en 10 s, sans coupe de séquence entre les deux | Trajectoire résolue | Erreur |
 | Espace libre | ≥ 25 % de l'image, hors plein cadre | Boîtes mesurées | Avertissement |
 | Scènes liées | ≥ 40 % des passages dans une séquence portés par un *magic move* ou un travelling | IR | Avertissement |
 
 **Profil `documentary.no-actor`** (défaut actuel) : la part des acteurs est redistribuée en éditorial **45–65 %** et médias **25–40 %** ; le plafond 3D passe à **10 %**. Ces trois chiffres sont ma proposition.
 
 **Contrôle des règles elles-mêmes** : la v6 convertie doit être refusée par au moins 4 règles distinctes. La v5 (éditorial ≈ 60 %, vidéo 21,6 %) ne doit pas l'être sur ses proportions : trop de 2D avertit, trop de 3D bloque.
+
+### Précisions apportées au lot 1
+
+- `until: "scene"` prolonge un objet jusqu'à la fin de sa scène ; par défaut il sort avec son beat.
+- `reviewed` sur un mot de la transcription : relu à l'oreille, il est accepté malgré une confiance faible. `generated` sur une fiche média : image non réelle.
+- La caméra ne dézoome jamais sous 1 : un texte ne peut donc pas passer sous 22 px. L'espace libre est garanti par les zones, sans règle dédiée.
+- Les largeurs de texte sont encore **estimées**. Le mot seul en fin de titre n'est donc qu'un avertissement, et le masquage du sujet sera contrôlé dans le navigateur (lot 3).
+- La règle du genre dominant s'applique à partir de 8 beats par acte ; en dessous, un pourcentage n'a pas de sens.
 
 ## 10. Diagnostics
 

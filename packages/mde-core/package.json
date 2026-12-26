@@ -1,0 +1,14 @@
+{
+  "name": "@motion-studio/mde-core",
+  "private": true,
+  "version": "8.0.0-lot1",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^3.25.0"
+  }
+}
