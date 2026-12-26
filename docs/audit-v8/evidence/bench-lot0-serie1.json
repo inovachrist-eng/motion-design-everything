@@ -1,0 +1,158 @@
+{
+  "date": "2026-12-26T20:23:15.910Z",
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i5-7300U CPU @ 2.60GHz",
+    "threads": 4,
+    "ramGb": 7.9,
+    "freeGbAtStart": 2.2
+  },
+  "profile": "preview",
+  "passes": 3,
+  "budget": {
+    "spreadPct": 15,
+    "latencyMs": 5,
+    "driftFrames": 1
+  },
+  "results": {
+    "latency": {
+      "firstMs": 185.5,
+      "medianMs": 0.002,
+      "ok": true
+    },
+    "2d": {
+      "secPerFrame": 0.079,
+      "startupSec": 21,
+      "peakMb": 777,
+      "spreadPct": 49.7,
+      "maxDriftFrames": 0,
+      "maxLengthErrorFrames": 0,
+      "ok": false,
+      "short": [
+        {
+          "wallSec": 28.58,
+          "peakMb": 533,
+          "memSamples": 13,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 40.64,
+          "peakMb": 711,
+          "memSamples": 19,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 26.45,
+          "peakMb": 516,
+          "memSamples": 12,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ],
+      "long": [
+        {
+          "wallSec": 45.76,
+          "peakMb": 777,
+          "memSamples": 21,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 39.95,
+          "peakMb": 771,
+          "memSamples": 18,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 38.52,
+          "peakMb": 771,
+          "memSamples": 18,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ]
+    },
+    "3d": {
+      "secPerFrame": 0.1115,
+      "startupSec": 16.2,
+      "peakMb": 896,
+      "spreadPct": 9.7,
+      "maxDriftFrames": 0,
+      "maxLengthErrorFrames": 0,
+      "ok": true,
+      "short": [
+        {
+          "wallSec": 26.92,
+          "peakMb": 849,
+          "memSamples": 13,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 29.36,
+          "peakMb": 857,
+          "memSamples": 14,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 26.76,
+          "peakMb": 855,
+          "memSamples": 12,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ],
+      "long": [
+        {
+          "wallSec": 42.69,
+          "peakMb": 878,
+          "memSamples": 19,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 42.98,
+          "peakMb": 868,
+          "memSamples": 20,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 43.56,
+          "peakMb": 896,
+          "memSamples": 21,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ]
+    }
+  },
+  "ok": false
+}

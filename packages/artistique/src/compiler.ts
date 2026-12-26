@@ -787,6 +787,13 @@ export function compileSceneHtml(
   </div>
 
   <script>
+    // Authored position of every cue target, read BEFORE any tween exists: an SVG
+    // transform="translate(x,y)" is GSAP's own y, so animating to y: 0 would erase it.
+    const cueRestPose = new Map();
+    document.querySelectorAll('[data-cue-target], [data-cue-id]').forEach((el) => {
+      cueRestPose.set(el, { y: Number(gsap.getProperty(el, 'y')) || 0, scale: Number(gsap.getProperty(el, 'scaleX')) || 1 });
+    });
+
     const tl = gsap.timeline({ paused: true });
     const dur = ${opts.durationSec.toFixed(4)};
     const cues = ${JSON.stringify(sentenceCues)};
@@ -944,18 +951,19 @@ export function compileSceneHtml(
         document.querySelector('[data-cue-target="' + safeSel.replace(/^content\./, '') + '"]');
       if (!el) return;
       const at = Math.max(0.15, Math.min(dur - 0.45, Number(cue.atSec ?? 0.3)));
+      const rest = cueRestPose.get(el) || { y: 0, scale: 1 };
       if (cue.action === 'highlight' || cue.action === 'focus') {
-        tl.to(el, { scale: 1.035, duration: 0.32, ease: 'power2.out' }, at);
-        tl.to(el, { scale: 1.0, duration: 0.38, ease: 'power2.inOut' }, Math.min(dur - 0.35, at + 2.2));
+        tl.to(el, { scale: rest.scale * 1.035, duration: 0.32, ease: 'power2.out' }, at);
+        tl.to(el, { scale: rest.scale, duration: 0.38, ease: 'power2.inOut' }, Math.min(dur - 0.35, at + 2.2));
       } else if (cue.action === 'zoom' && !isSpatialWorld) {
-        tl.to(el, { scale: 1.045, duration: 0.42, ease: 'expo.out' }, at);
-        tl.to(el, { scale: 1.0, duration: 0.55, ease: 'power3.inOut' }, Math.min(dur - 0.4, at + 2.2));
+        tl.to(el, { scale: rest.scale * 1.045, duration: 0.42, ease: 'expo.out' }, at);
+        tl.to(el, { scale: rest.scale, duration: 0.55, ease: 'power3.inOut' }, Math.min(dur - 0.4, at + 2.2));
       } else if (cue.action === 'hide') {
         tl.to(el, { opacity: 0.25, duration: 0.3, ease: 'power2.out' }, at);
       } else if (cue.action === 'reveal' && at > 0.35) {
         // Initialize hidden at t=0 to eliminate late fromTo opacity flash (flicker fix)
-        gsap.set(el, { opacity: 0, y: 20, scale: 0.96 });
-        tl.to(el, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'expo.out' }, at);
+        gsap.set(el, { opacity: 0, y: rest.y + 20, scale: rest.scale * 0.96 });
+        tl.to(el, { opacity: 1, y: rest.y, scale: rest.scale, duration: 0.45, ease: 'expo.out' }, at);
       }
     });
 

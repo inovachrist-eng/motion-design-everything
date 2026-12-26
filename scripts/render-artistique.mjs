@@ -80,22 +80,27 @@ function lowerPriority(pid) {
   }
 }
 
-function pruneCacheLru(cacheDir, maxMb) {
+/**
+ * Drops the oldest cache files above `maxMb`. Files whose stem is in `pinnedStems`
+ * belong to the current render and are never removed, even if that exceeds the cap.
+ */
+export function pruneCacheLru(cacheDir, maxMb, pinnedStems = new Set()) {
   if (!fs.existsSync(cacheDir) || maxMb <= 0) return;
   const maxBytes = maxMb * 1024 * 1024;
   const entries = fs
     .readdirSync(cacheDir, { withFileTypes: true })
-    .filter((d) => d.isFile() && /^(scene-|batch-|tts-|concat-)/.test(d.name))
+    .filter((d) => d.isFile() && /^(scene-|batch-|vbatch-|tts-|concat-)/.test(d.name))
     .map((d) => {
       const full = path.join(cacheDir, d.name);
       const st = fs.statSync(full);
-      return { full, size: st.size, mtimeMs: st.mtimeMs };
+      return { full, stem: d.name.split('.')[0], size: st.size, mtimeMs: st.mtimeMs };
     })
     .sort((a, b) => a.mtimeMs - b.mtimeMs);
 
   let total = entries.reduce((acc, e) => acc + e.size, 0);
   for (const e of entries) {
     if (total <= maxBytes) break;
+    if (pinnedStems.has(e.stem)) continue;
     try {
       fs.unlinkSync(e.full);
       total -= e.size;
@@ -103,6 +108,20 @@ function pruneCacheLru(cacheDir, maxMb) {
       // ignore
     }
   }
+}
+
+/**
+ * Runs FFmpeg into a temporary file, then renames it. A failure throws and leaves no
+ * partial output behind, so a broken merge can neither ship nor be reused from cache.
+ */
+export function runFfmpegAtomic(args, outPath, label) {
+  const tmpPath = `${outPath}.tmp.mp4`;
+  const res = spawnSync('ffmpeg', [...args, tmpPath], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  if (res.status !== 0 || !fs.existsSync(tmpPath) || fs.statSync(tmpPath).size === 0) {
+    fs.rmSync(tmpPath, { force: true });
+    throw new Error(`FFmpeg ${label} failed: ${(res.stderr || res.error?.message || 'no output').slice(-600)}`);
+  }
+  fs.renameSync(tmpPath, outPath);
 }
 
 /**
@@ -261,6 +280,8 @@ export function buildSoundbedsFilterComplex(soundbeds, sceneTimings) {
 }
 
 async function main() {
+  const phaseMarks = [performance.now()];
+  const captureDetail = { chromeBootSec: 0, pageReadySec: 0 }; // summed over workers
   const SPEC_PATH = arg('spec');
   const OUT_MP4 = arg('out');
   const PROFILE_NAME = arg('profile', 'production');
@@ -309,8 +330,6 @@ async function main() {
   fs.mkdirSync(PREVIEW_DIR, { recursive: true });
   if (OUT_MP4) fs.mkdirSync(path.dirname(OUT_MP4), { recursive: true });
 
-  pruneCacheLru(CACHE_DIR, MAX_CACHE_MB);
-
   const ALLOW_INVALID = process.argv.includes('--allow-invalid');
   const RESUME = process.argv.includes('--resume');
   const rawSpec = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
@@ -350,7 +369,6 @@ async function main() {
   });
   const estimatedTotalSec = (spec.scenes || []).reduce((acc, s) => acc + Number(s.durationSec || s.minDuration || 5), 0);
   const EFFECTIVE_CACHE_MB = computeAdaptiveCacheMb(estimatedTotalSec, hasExplicitCacheMb ? MAX_CACHE_MB : undefined);
-  pruneCacheLru(CACHE_DIR, EFFECTIVE_CACHE_MB);
 
   if (!ALLOW_INVALID && rawSpec.$schema !== 'mde/v7') {
     const strictReport = validateMdeStrict(spec);
@@ -720,6 +738,7 @@ async function main() {
     }),
   );
   const tailwindCss = await buildTailwindCss(draftHtmls);
+  phaseMarks.push(performance.now());
 
   // 3. Final scene HTML + SHA-256 cache key (advances rmsCursor by nominalFrames -> ZERO lip-sync drift!)
   let rmsCursor = 0;
@@ -771,11 +790,15 @@ async function main() {
   async function runWorker(workerIdx, queue) {
     const port = BASE_PORT + workerIdx;
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), `ms-chrome-${workerIdx}-`));
+    const bootStart = performance.now();
 
     const chrome = spawn(
       CHROME,
       [
         '--headless=new',
+        // The profile is throwaway; incognito skips its cookie-store setup, which delays the
+        // first request by 3-5 s (measured, Chrome 159 on Windows).
+        '--incognito',
         `--user-data-dir=${profileDir}`,
         '--no-first-run',
         '--no-default-browser-check',
@@ -851,10 +874,13 @@ async function main() {
       mobile: format === '9:16',
     });
 
+    captureDetail.chromeBootSec += (performance.now() - bootStart) / 1000;
+
     try {
       while (queue.length > 0) {
         const job = queue.shift();
         if (!job) break;
+        const pageStart = performance.now();
 
         const sceneUrl = localBaseUrl
           ? `${localBaseUrl}/cache/${encodeURIComponent(path.basename(job.htmlPath))}`
@@ -875,6 +901,8 @@ async function main() {
           expression: 'window.__mdeRiveReady ? Promise.race([window.__mdeRiveReady, new Promise(r => setTimeout(r, 4000))]) : Promise.resolve()',
           awaitPromise: true,
         });
+
+        captureDetail.pageReadySec += (performance.now() - pageStart) / 1000;
 
         // Wait for any inline <video> elements to decode and paint their frame before capturing
         const waitVideosReady = async (tSec) => {
@@ -1186,6 +1214,8 @@ async function main() {
     }
   }
 
+  phaseMarks.push(performance.now());
+
   if (PREVIEW_ONLY) {
     console.log(
       JSON.stringify({
@@ -1376,25 +1406,8 @@ async function main() {
       '-ac', '2',
       '-t', exactBatchDur,
       '-movflags', '+faststart',
-      outBatchPath,
     );
-    const res = spawnSync('ffmpeg', args, { encoding: 'utf8' });
-    if (res.status !== 0) {
-      const fbList = `${outBatchPath}.txt`;
-      fs.writeFileSync(
-        fbList,
-        batchJobs.map((j) => `file '${j.mp4Path.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
-        'utf8',
-      );
-      const fb = spawnSync(
-        'ffmpeg',
-        ['-y', '-threads', FF_THREADS, '-f', 'concat', '-safe', '0', '-i', fbList, '-c', 'copy', '-movflags', '+faststart', outBatchPath],
-        { encoding: 'utf8' },
-      );
-      if (fb.status !== 0) {
-        throw new Error(`FFmpeg batch concat fallback failed: ${fb.stderr?.slice(-600)}`);
-      }
-    }
+    runFfmpegAtomic(args, outBatchPath, 'scene batch merge');
   }
 
   if (HAS_MASTER_AUDIO) {
@@ -1452,18 +1465,8 @@ async function main() {
         ...(VIDEO_ENCODER === 'libx264' ? ['-g', String(fps), '-keyint_min', String(fps), '-sc_threshold', '0'] : ['-g', String(fps)]),
         '-pix_fmt', 'yuv420p',
         '-movflags', '+faststart',
-        outBatchPath,
       );
-      const res = spawnSync('ffmpeg', args, { encoding: 'utf8' });
-      if (res.status !== 0) {
-        const fbList = path.join(CACHE_DIR, `fb-v-${sha256(outBatchPath)}.txt`);
-        fs.writeFileSync(
-          fbList,
-          batchJobs.map((j) => `file '${j.mp4Path.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
-          'utf8',
-        );
-        spawnSync('ffmpeg', ['-y', '-threads', FF_THREADS, '-f', 'concat', '-safe', '0', '-i', fbList, '-c', 'copy', '-movflags', '+faststart', outBatchPath], { encoding: 'utf8' });
-      }
+      runFfmpegAtomic(args, outBatchPath, 'video batch merge');
     }
 
     const vBatches = [];
@@ -1481,7 +1484,7 @@ async function main() {
       }
       const slice = sceneJobs.slice(i, end);
       i = end;
-      const bHash = sha256(`vx6|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map((j) => j.sceneKey).join('|')}`);
+      const bHash = sha256(`vx7|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map((j) => j.sceneKey).join('|')}`);
       const bOut = path.join(CACHE_DIR, `vbatch-${bHash}.mp4`);
       if (!fs.existsSync(bOut) || fs.statSync(bOut).size < 4096) {
         mergeVideoBatchWithXfade(slice, bOut);
@@ -1540,7 +1543,10 @@ async function main() {
             ],
             { encoding: 'utf8' },
           );
-          if (sfxRes.status === 0) sfxMixed = true;
+          if (sfxRes.status !== 0) {
+            throw new Error(`FFmpeg master-audio + SFX mix failed: ${(sfxRes.stderr || sfxRes.error?.message || '').slice(-600)}`);
+          }
+          sfxMixed = true;
         }
       }
     }
@@ -1577,7 +1583,7 @@ async function main() {
     const BATCH_SIZE = 4;
     for (let i = 0; i < sceneJobs.length; i += BATCH_SIZE) {
       const slice = sceneJobs.slice(i, i + BATCH_SIZE);
-      const batchHash = sha256(`v4|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map((j) => j.sceneKey).join('|')}`);
+      const batchHash = sha256(`v5|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map((j) => j.sceneKey).join('|')}`);
       const batchOut = path.join(CACHE_DIR, `batch-${batchHash}.mp4`);
       if (!fs.existsSync(batchOut) || fs.statSync(batchOut).size < 4096) {
         mergeBatchWithXfade(slice, batchOut);
@@ -1693,6 +1699,12 @@ async function main() {
     }
   }
 
+  // Prune only once the film exists: an interrupted render keeps every finished scene.
+  const pinnedStems = new Set(sceneJobs.flatMap((j) => [`scene-${j.sceneKey}`, `tts-${j.audio.audioHash}`]));
+  pruneCacheLru(CACHE_DIR, EFFECTIVE_CACHE_MB, pinnedStems);
+
+  phaseMarks.push(performance.now());
+  const phaseSec = (i) => Number(((phaseMarks[i + 1] - phaseMarks[i]) / 1000).toFixed(2));
   const totalDurationSec = Number(probeDurationSec(OUT_MP4).toFixed(2));
   console.log(
     JSON.stringify({
@@ -1707,6 +1719,7 @@ async function main() {
       sceneCount: sceneJobs.length,
       cacheHits,
       renderedScenes: uncached.length,
+      phases: { prepareSec: phaseSec(0), captureSec: phaseSec(1), chromeBootSec: Number(captureDetail.chromeBootSec.toFixed(2)), pageReadySec: Number(captureDetail.pageReadySec.toFixed(2)), assembleSec: phaseSec(2) },
       concurrency: CONCURRENCY,
       ffmpegThreads: Number(FF_THREADS),
       videoEncoder: VIDEO_ENCODER,

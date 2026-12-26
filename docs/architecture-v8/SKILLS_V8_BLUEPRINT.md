@@ -1,6 +1,6 @@
 # MDE v8 — Blueprint des skills
 
-- Statut : **proposition, en attente de validation**. Aucun skill n'a été créé, modifié ou retiré.
+- Statut : **validé le 2026-12-26**. Aucun skill n'a été créé, modifié ou retiré.
 - Suite de [SKILLS_AUDIT.md](../audit-v8/SKILLS_AUDIT.md) ; format et règles dans [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md).
 
 ## 1. Principes

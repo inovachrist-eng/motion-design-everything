@@ -1,6 +1,6 @@
 # MDE v8 — Feuille de route et migration
 
-- Statut : **proposition, en attente de validation**. Aucun lot n'a commencé.
+- Statut : **validé le 2026-12-26**. Lot 0 réalisé, un critère non atteint : [rapport](LOT_0_REPORT.md).
 - Dépend de [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md), [HYBRID_RENDER_AND_RIVE_SPEC.md](HYBRID_RENDER_AND_RIVE_SPEC.md) et [SKILLS_V8_BLUEPRINT.md](SKILLS_V8_BLUEPRINT.md).
 
 ## 1. Règles du parcours
@@ -55,7 +55,7 @@
 **Accepté si** :
 - aucune coupe entre les scènes de la séquence ;
 - objet porté à ≤ 1 px de sa destination ;
-- image identique en rendu continu et segmenté ;
+- image identique en rendu continu et segmenté (tolérance à décider : le moteur actuel n'est pas reproductible au pixel près, voir [lot 0](LOT_0_REPORT.md)) ;
 - **tu juges la séquence meilleure que la v5.** Sinon on s'arrête et on revoit la conception.
 
 ### Lot 3 — Rendu long et contrôle visuel
@@ -132,8 +132,8 @@ L'ordre place le plateau (2) avant le rendu long (3) : inutile d'industrialiser 
 | Plan sans événement > 3 s (v5) | 52 scènes sur 52 | 0 hors respirations déclarées | 1 |
 | Capture 2D 720p | ≈ 0,115 s par image | Pas plus lent ; ≤ 0,08 s visé | 3 |
 | Reprise après arrêt | Ne vérifie rien | 0 segment terminé recalculé | 3 |
-| Mémoire | Non mesurée | ≤ 2,5 Go, Chrome et FFmpeg compris | 0 puis 3 |
-| Écart audio en fin de film | Non mesuré | ≤ 1 image | 3 |
+| Mémoire | 0,9 Go au plus, films de 10 s | ≤ 2,5 Go, Chrome et FFmpeg compris | 0 puis 3 |
+| Écart audio en fin de film | 0 image, films de 10 s | ≤ 1 image | 3 |
 | Cache | 2,6 Go, en partie jamais nettoyé | Plafond respecté sans perdre un segment actif | 3 |
 
 La cible de 0,08 s est une ambition, pas une prévision : si elle n'est pas atteinte, le rendu long reste possible.

@@ -1,0 +1,270 @@
+{
+  "date": "2026-12-26T21:01:45.809Z",
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i5-7300U CPU @ 2.60GHz",
+    "threads": 4,
+    "ramGb": 7.9,
+    "freeGbAtStart": 1.9
+  },
+  "profile": "preview",
+  "passes": 3,
+  "budget": {
+    "spreadPct": 15,
+    "latencyMs": 5,
+    "driftFrames": 1
+  },
+  "quiet": {
+    "loadPct": 20,
+    "maxWaitSec": 60
+  },
+  "results": {
+    "latency": {
+      "firstMs": 0.104,
+      "medianMs": 0.006,
+      "ok": true
+    },
+    "2d": {
+      "secPerFrame": 0.0936,
+      "startupSec": 12.1,
+      "peakMb": 810,
+      "spreadPct": 55.1,
+      "maxDriftFrames": 0,
+      "maxLengthErrorFrames": 0,
+      "ok": false,
+      "short": [
+        {
+          "wallSec": 21.06,
+          "phases": {
+            "prepareSec": 0.45,
+            "captureSec": 17.46,
+            "chromeBootSec": 1.27,
+            "pageReadySec": 2.69,
+            "assembleSec": 2.43
+          },
+          "loadBeforePct": 6,
+          "waitedSec": 2,
+          "peakMb": 760,
+          "memSamples": 10,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 21.13,
+          "phases": {
+            "prepareSec": 0.45,
+            "captureSec": 17.61,
+            "chromeBootSec": 1.42,
+            "pageReadySec": 3.38,
+            "assembleSec": 2.41
+          },
+          "loadBeforePct": 4,
+          "waitedSec": 2,
+          "peakMb": 799,
+          "memSamples": 10,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 32.7,
+          "phases": {
+            "prepareSec": 0.41,
+            "captureSec": 16.68,
+            "chromeBootSec": 1.35,
+            "pageReadySec": 3.31,
+            "assembleSec": 2.13
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 727,
+          "memSamples": 16,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ],
+      "long": [
+        {
+          "wallSec": 34.61,
+          "phases": {
+            "prepareSec": 0.43,
+            "captureSec": 29.18,
+            "chromeBootSec": 1.29,
+            "pageReadySec": 3.77,
+            "assembleSec": 4.32
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 810,
+          "memSamples": 16,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 35.56,
+          "phases": {
+            "prepareSec": 0.41,
+            "captureSec": 29.97,
+            "chromeBootSec": 0.8,
+            "pageReadySec": 4.68,
+            "assembleSec": 4.29
+          },
+          "loadBeforePct": 11,
+          "waitedSec": 2,
+          "peakMb": 803,
+          "memSamples": 17,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 34.21,
+          "phases": {
+            "prepareSec": 0.36,
+            "captureSec": 28.73,
+            "chromeBootSec": 0.84,
+            "pageReadySec": 3.8,
+            "assembleSec": 4.39
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 797,
+          "memSamples": 16,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ]
+    },
+    "3d": {
+      "secPerFrame": 0.1576,
+      "startupSec": 9.7,
+      "peakMb": 897,
+      "spreadPct": 10.5,
+      "maxDriftFrames": 0,
+      "maxLengthErrorFrames": 0,
+      "ok": true,
+      "short": [
+        {
+          "wallSec": 26.43,
+          "phases": {
+            "prepareSec": 0.47,
+            "captureSec": 21.71,
+            "chromeBootSec": 2.13,
+            "pageReadySec": 2.17,
+            "assembleSec": 3.57
+          },
+          "loadBeforePct": 15,
+          "waitedSec": 2,
+          "peakMb": 851,
+          "memSamples": 12,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 24.88,
+          "phases": {
+            "prepareSec": 0.45,
+            "captureSec": 20.47,
+            "chromeBootSec": 1.23,
+            "pageReadySec": 3.76,
+            "assembleSec": 3.31
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 845,
+          "memSamples": 12,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 23.82,
+          "phases": {
+            "prepareSec": 0.4,
+            "captureSec": 19.57,
+            "chromeBootSec": 1.57,
+            "pageReadySec": 2.76,
+            "assembleSec": 3.19
+          },
+          "loadBeforePct": 2,
+          "waitedSec": 2,
+          "peakMb": 843,
+          "memSamples": 11,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ],
+      "long": [
+        {
+          "wallSec": 47.45,
+          "phases": {
+            "prepareSec": 0.39,
+            "captureSec": 30.86,
+            "chromeBootSec": 0.78,
+            "pageReadySec": 3.69,
+            "assembleSec": 6.81
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 897,
+          "memSamples": 22,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 48.13,
+          "phases": {
+            "prepareSec": 0.45,
+            "captureSec": 31.81,
+            "chromeBootSec": 1.27,
+            "pageReadySec": 4.1,
+            "assembleSec": 7.48
+          },
+          "loadBeforePct": 11,
+          "waitedSec": 2,
+          "peakMb": 880,
+          "memSamples": 23,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 47.58,
+          "phases": {
+            "prepareSec": 0.44,
+            "captureSec": 31.2,
+            "chromeBootSec": 1.4,
+            "pageReadySec": 4.09,
+            "assembleSec": 6.65
+          },
+          "loadBeforePct": 5,
+          "waitedSec": 2,
+          "peakMb": 884,
+          "memSamples": 22,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ]
+    }
+  },
+  "ok": false
+}

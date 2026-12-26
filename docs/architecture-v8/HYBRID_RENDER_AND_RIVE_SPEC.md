@@ -1,6 +1,6 @@
 # MDE v8 — Rendu hybride et Rive
 
-- Statut : **proposition, en attente de validation**. Rien de ce qui suit n'est implémenté.
+- Statut : **validé le 2026-12-26**. Rien de ce qui suit n'est implémenté.
 - Dépend de [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md) (format, IR, ticks). Les identifiants `V5-`, `V6-`, `RIV-`, `REN-` renvoient à [l'audit](../audit-v8/AUDIT_COMPLET.md).
 
 ## 1. Le plateau 2.5D
