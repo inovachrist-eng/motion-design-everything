@@ -1,6 +1,6 @@
 # MDE v8 — Feuille de route et migration
 
-- Statut : **validé le 2026-12-26**. Lot 0 réalisé, un critère non atteint : [rapport](LOT_0_REPORT.md). Lot 1 codé, pilote aligné, écoute de contrôle en attente : [rapport](LOT_1_REPORT.md).
+- Statut : **validé le 2026-12-26**. Lot 0 réalisé, un critère non atteint : [rapport](LOT_0_REPORT.md). Lot 1 réalisé : [rapport](LOT_1_REPORT.md).
 - Dépend de [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md), [HYBRID_RENDER_AND_RIVE_SPEC.md](HYBRID_RENDER_AND_RIVE_SPEC.md) et [SKILLS_V8_BLUEPRINT.md](SKILLS_V8_BLUEPRINT.md).
 
 ## 1. Règles du parcours

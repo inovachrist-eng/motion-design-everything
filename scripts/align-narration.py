@@ -43,7 +43,7 @@ def start_with_voice(words, speech):
 
 
 def correct(words, corrections):
-    """Explicit spelling fixes: {at, heard, write, start?}. An empty "write" removes the word. Confidence is kept."""
+    """Explicit spelling fixes: {at, heard, write, start?, reviewed?}. An empty "write" removes the word. Confidence is kept."""
     out = [dict(w) for w in words]
     for c in corrections:
         hit = [w for w in out if w["w"] == c["heard"] and abs(w["start"] - c["at"]) < 0.3]
@@ -51,6 +51,8 @@ def correct(words, corrections):
             raise ValueError(f'Correction "{c["heard"]}" at {c["at"]} s matches {len(hit)} words')
         hit[0]["w"] = c["write"]
         hit[0]["start"] = c.get("start", hit[0]["start"])
+        if c.get("reviewed"):
+            hit[0]["reviewed"] = True
     return [w for w in out if w["w"]]
 
 
@@ -65,7 +67,8 @@ def to_samples(words, rate, total):
         if end <= start:
             raise ValueError(f'"{w["w"]}" does not fit in the audio')
         adjusted += (start, end) != (a, b)
-        out.append({"w": w["w"], "start": start, "end": end, "confidence": round(float(w["confidence"]), 3)})
+        out.append({"w": w["w"], "start": start, "end": end, "confidence": round(float(w["confidence"]), 3),
+                    **({"reviewed": True} if w.get("reviewed") else {})})
         cursor = end
     return out, adjusted
 
@@ -75,7 +78,7 @@ def main():
     p.add_argument("audio", type=Path)
     p.add_argument("--model", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
-    p.add_argument("--corrections", type=Path, help="JSON list of {at, heard, write, start?}")
+    p.add_argument("--corrections", type=Path, help="JSON list of {at, heard, write, start?, reviewed?}")
     p.add_argument("--language", default="fr")
     p.add_argument("--threads", type=int, default=2, help="keep the computer usable")
     a = p.parse_args()

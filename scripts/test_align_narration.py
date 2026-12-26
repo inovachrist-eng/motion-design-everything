@@ -41,6 +41,11 @@ class AlignTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             align.correct([word("date", 5, 6)], fix)
 
+    def test_a_reviewed_word_is_marked_and_no_other(self):
+        fix = [{"at": 0, "heard": "a", "write": "a", "reviewed": True}]
+        got, _ = align.to_samples(align.correct([word("a", 0, .5, .3), word("b", .5, 1)], fix), 48000, 96000)
+        self.assertEqual([w.get("reviewed") for w in got], [True, None])
+
     def test_a_word_after_the_end_is_an_error(self):
         with self.assertRaises(ValueError):
             align.to_samples([word("a", 3, 4)], 48000, 96000)
