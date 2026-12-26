@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Diagnostics, type Diagnostic } from './diagnostics.ts';
 import { evalTrack, type CameraPose, type IrObject, type IrProject, type IrResource, type IrSequence, type Rect, type Track } from './ir.ts';
-import { contains, estimateProbe, framePose, overlapArea, placeObject, project as toScreen, STAGE, type MeasureProbe } from './layout.ts';
+import { contains, estimateProbe, framePose, overlapArea, placeObject, project as toScreen, shiftPlaced, STAGE, STATION_PITCH, type MeasureProbe } from './layout.ts';
 import { lintIr } from './lint-ir.ts';
 import { RULES } from './rules.ts';
 import { partsOf, registerOf, transcriptSchema, type Beat, type SceneObject } from './schema.ts';
@@ -18,12 +18,12 @@ const SEGMENT_SEC = 10;
 
 interface TimedBeat { beat: Beat; path: string; sceneKey: string; from: number; to: number; start: Tick; end: Tick }
 
-const CHARTS = new Set(['bar-chart', 'line-chart', 'donut', 'balance']);
+const CHARTS = new Set(['bar-chart', 'line-chart']);
 const IMAGES = new Set(['photo', 'clip', 'document']);
 /** Shapes the stage knows how to turn into one another. */
 export function canMorph(from: SceneObject, to: SceneObject, viaPart: boolean): boolean {
   if (viaPart) return from.kind === 'number' && CHARTS.has(to.kind);
-  return from.kind === to.kind || (IMAGES.has(from.kind) && IMAGES.has(to.kind));
+  return (from.kind === to.kind && (from.kind === 'number' || from.kind === 'text')) || (IMAGES.has(from.kind) && IMAGES.has(to.kind));
 }
 
 export function compileProject(input: CompileInput, options: { probe?: MeasureProbe } = {}): CompileResult {
@@ -128,6 +128,14 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
       const ir: IrSequence = { key: seq.key, actKey: act.key, start: first.start, end, scenes: [], objects: [], camera: [], cameraMoves: [], moves: [], segments: [] };
       const source = new Map<string, { o: SceneObject; obj: IrObject; sceneIndex: number; path: string }>();
 
+      // A scene that receives a shared object stays on the same spot; any other idea gets a new one.
+      const stations: number[] = [];
+      seq.scenes.forEach((scene, i) => {
+        const carried = new Set(i ? seq.scenes[i - 1]!.beats.flatMap((b) => b.show).filter((o) => o.lifecycle === 'morph-carrier').map((o) => o.sharedKey) : []);
+        const linked = scene.beats.some((b) => b.show.some((o) => [o.sharedKey, ...partsOf(o).map((d) => d.sharedKey)].some((k) => k && carried.has(k))));
+        stations.push(i ? stations[i - 1]! + (linked ? 0 : 1) : 0);
+      });
+
       for (const an of anchors) ir.objects.push({ ...structuredClone(an), life: { enter: ir.start, settled: ir.start, exitStart: end, exit: end }, opacity: [{ at: ir.start, value: 1, ease: 'hold' }] });
 
       seq.scenes.forEach((scene, sceneIndex) => {
@@ -136,14 +144,15 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
         ir.scenes.push({ key: scene.key, idea: scene.idea, start: beats[0]!.start, end: sceneEnd, beats: beats.map((t) => ({ key: t.beat.key, sceneKey: scene.key, function: t.beat.function, start: t.start, end: t.end, framing: t.beat.camera.framing })) });
         for (const t of beats) t.beat.show.forEach((o, i) => {
           const path = `${t.path}.show[${i}]`;
-          const placed = placeObject(o, probe);
+          const originX = o.lifecycle === 'act-anchor' ? 0 : stations[sceneIndex]! * STATION_PITCH;
+          const placed = shiftPlaced(placeObject(o, probe), originX);
           const where = { sceneKey: scene.key, objectKey: o.key, propertyPath: path };
           if (placed.overflow) {
             out.add('MDE8_TEXT_OUT_OF_SAFE_AREA', { ...where, measured: { overflowPx: placed.overflow.px, basis: probe.basis }, rootCause: `« ${placed.overflow.text} » dépasse sa zone de ${placed.overflow.px} px.`, suggestedFix: 'Raccourcir le texte, réduire « size » ou choisir une zone plus large.' });
           }
           for (const x of placed.texts) {
             const lines = x.text.split('\n');
-            if (x.isTitle && lines.length > 1 && !lines.at(-1)!.includes(' ')) out.add('MDE8_TITLE_WIDOW', { ...where, measured: { basis: probe.basis }, rootCause: `« ${lines.at(-1)} » reste seul sur la dernière ligne.`, suggestedFix: 'Raccourcir ou reformuler le titre.' });
+            if (x.role === 'title' && lines.length > 1 && !lines.at(-1)!.includes(' ')) out.add('MDE8_TITLE_WIDOW', { ...where, measured: { basis: probe.basis }, rootCause: `« ${lines.at(-1)} » reste seul sur la dernière ligne.`, suggestedFix: 'Raccourcir ou reformuler le titre.' });
           }
           const enter = o.on ? wordTick(o.on, t, `${path}.on`, o.key) : t.start;
           const until = o.until ?? (o.exitMotion === 'cut-with-scene' ? 'scene' : 'beat');
@@ -152,7 +161,9 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
           const exitStart = cut ? exit : Math.max(enter, exit - at(EXIT));
           const settled = Math.min(enter + at(ENTER), exitStart);
           const slotEnter: Record<string, Tick> = {};
-          for (const part of partsOf(o)) slotEnter[part.id] = part.on ? wordTick(part.on, t, `${path}.${part.id}.on`, `${o.key}.${part.id}`) : enter;
+          // An object that stays for the scene may react to any later word of that scene.
+          const span = until === 'scene' ? { ...t, to: beats.at(-1)!.to } : t;
+          for (const part of partsOf(o)) slotEnter[part.id] = part.on ? wordTick(part.on, span, `${path}.${part.id}.on`, `${o.key}.${part.id}`) : enter;
           const register = registerOf(o.kind);
           const obj: IrObject = {
             key: o.key, kind: o.kind, register, owner: `${scene.key}/${t.beat.key}`, sceneKey: scene.key,
@@ -160,17 +171,12 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
             z: register === 'media' ? 1 : register === 'spatial3d' ? 2 : register === 'editorial' ? 3 : 4,
             box: [{ at: enter, value: placed.box, ease: 'hold' }],
             opacity: [{ at: enter, value: 0, ease: 'hold' }, { at: settled, value: 1, ease: 'smooth' }, ...(cut ? [] : [{ at: exitStart, value: 1, ease: 'hold' as const }, { at: exit, value: 0, ease: 'smooth' as const }])],
-            slots: placed.slots, slotEnter, textLines: placed.texts.map(({ text, px, box }) => ({ text, px, box })), props: o,
+            slots: placed.slots, slotEnter, texts: placed.texts, shapes: placed.shapes, originX, onMedia: false, props: o,
           };
           ir.objects.push(obj);
           source.set(o.key, { o, obj, sceneIndex, path });
           if (o.lifecycle === 'act-anchor') anchors.push(obj);
           if (o.kind === 'clip' || o.kind === 'scene3d') resources.push({ id: `${seq.key}/${o.key}`, type: o.kind === 'clip' ? 'video' : 'scene3d', owner: obj.owner, acquire: enter, release: exit });
-          if (o.kind === 'clip') {
-            const have = assets[o.asset]?.durationSec;
-            const need = tickToSec(exit - enter);
-            if (have !== undefined && have < need) out.add('MDE8_MEDIA_TOO_SHORT', { ...where, measured: { clipSec: have, neededSec: need }, rootCause: `Le clip dure ${have} s mais reste ${need} s à l’écran.`, suggestedFix: 'Raccourcir le beat ou ajouter un second plan. Pas de boucle.' });
-          }
         });
       });
 
@@ -191,26 +197,44 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
         const { x, part } = targets[0]!;
         linked.add(`${x.o.key}|${part ?? ''}`);
         if (!canMorph(o, x.o, part !== null)) {
-          out.add('MDE8_SHAREDKEY_PAIR_UNSUPPORTED', { ...where, rootCause: `Un objet « ${o.kind} » ne sait pas devenir « ${x.o.kind}${part ? `.${part}` : ''} ».`, suggestedFix: 'Paires possibles : même genre, nombre vers valeur de graphique, image vers image. Sinon, utiliser un travelling.' });
+          out.add('MDE8_SHAREDKEY_PAIR_UNSUPPORTED', { ...where, rootCause: `Un objet « ${o.kind} » ne sait pas devenir « ${x.o.kind}${part ? `.${part}` : ''} ».`, suggestedFix: 'Paires possibles : nombre vers nombre, nombre vers valeur de graphique, texte vers texte, image vers image. Sinon, utiliser un travelling.' });
           continue;
         }
         const arrive = part ? x.obj.slotEnter[part]! : x.obj.life.enter;
         const moveEnd = Math.min(Math.max(arrive, x.obj.life.enter + at(MORPH / 2)), x.obj.life.exit);
         const moveStart = Math.max(obj.life.enter, moveEnd - at(MORPH));
-        const fromRect = evalTrack(obj.box, moveStart);
-        const toRect = part ? x.obj.slots[part]! : evalTrack(x.obj.box, moveEnd);
+        const media = obj.register === 'media';
+        const [a, b] = [obj.texts[0], x.obj.texts.find((q) => (part ? q.part === part && q.role === 'value' : true))];
+        if (!media && (!a || !b)) throw new Error(`Magic move ${o.key}: no text to carry`);
+        const fromRect = media ? obj.box[0]!.value : a!.box;
+        const toRect = media ? x.obj.box[0]!.value : b!.box;
         obj.life = { ...obj.life, settled: Math.min(obj.life.settled, moveStart), exitStart: moveStart, exit: moveEnd };
-        obj.box = [{ at: obj.life.enter, value: fromRect, ease: 'hold' }, { at: moveStart, value: fromRect, ease: 'hold' }, { at: moveEnd, value: toRect, ease: 'smooth' }];
         obj.opacity = [{ at: obj.life.enter, value: 0, ease: 'hold' }, { at: obj.life.settled, value: 1, ease: 'smooth' }, { at: moveEnd, value: 1, ease: 'hold' }];
-        if (part) x.obj.slotEnter[part] = moveEnd;
-        ir.moves.push({ sharedKey: o.sharedKey, from: o.key, to: part ? `${x.o.key}.${part}` : x.o.key, start: moveStart, end: moveEnd, fromRect, toRect });
+        // The shape grows while the figure travels, and is full when it lands.
+        // It lands on something already settled, so nothing shifts under it.
+        x.obj.life.settled = Math.min(x.obj.life.exitStart, moveEnd);
+        x.obj.opacity[1] = { ...x.obj.opacity[1]!, at: x.obj.life.settled };
+        if (part) x.obj.slotEnter[part] = Math.max(x.obj.life.enter, moveEnd - at(MORPH / 2));
+        ir.moves.push({ sharedKey: o.sharedKey, from: o.key, to: part ? `${x.o.key}.${part}` : x.o.key, start: moveStart, end: moveEnd, fromRect, toRect,
+          path: [{ at: moveStart, value: fromRect, ease: 'hold' }, { at: moveEnd, value: toRect, ease: 'smooth' }],
+          content: media ? { type: 'media' } : { type: 'text', fromId: a!.id, toId: b!.id } });
       }
       for (const { o, obj, path } of source.values()) {
         const orphan = [...(o.sharedKey && o.lifecycle !== 'morph-carrier' ? [''] : []), ...partsOf(o).filter((d) => d.sharedKey).map((d) => d.id)].filter((part) => !linked.has(`${o.key}|${part}`));
         if (orphan.length) out.add('MDE8_SHAREDKEY_UNPAIRED', { sceneKey: obj.sceneKey, objectKey: o.key, propertyPath: path, measured: { destinations: 0 }, rootCause: 'Ce sharedKey attend un objet porté dans la scène précédente, qui n’existe pas.', suggestedFix: 'Mettre un objet "morph-carrier" avec le même sharedKey dans la scène précédente, ou retirer la clé.' });
       }
 
+      for (const o of ir.objects) o.onMedia = o.register !== 'media' && ir.objects.some((m) => m.register === 'media' && m.place === 'full' && m.originX === o.originX && m.life.enter < o.life.exit && m.life.exit > o.life.enter);
+
       resolveCamera(ir, seq.scenes.flatMap((s) => s.beats.map((b) => timed.get(b)!)));
+      for (const { o, obj, path } of source.values()) {
+        const r = resources.find((x) => x.id === `${seq.key}/${o.key}`);
+        if (r) r.release = obj.life.exit;
+        if (o.kind !== 'clip') continue;
+        const have = assets[o.asset]?.durationSec;
+        const need = tickToSec(obj.life.exit - obj.life.enter);
+        if (have !== undefined && have < need) out.add('MDE8_MEDIA_TOO_SHORT', { sceneKey: obj.sceneKey, objectKey: o.key, propertyPath: path, measured: { clipSec: have, neededSec: need }, rootCause: `Le clip dure ${have} s mais reste ${need} s à l’écran.`, suggestedFix: 'Raccourcir le beat ou ajouter un second plan. Pas de boucle.' });
+      }
       checkSpace(ir);
       ir.segments = segment(ir);
       sequences.push(ir);
@@ -220,6 +244,7 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
   function resolveCamera(ir: IrSequence, beats: TimedBeat[]): void {
     let pose: CameraPose | null = null;
     let previousSubject = '';
+    let station = 0;
     for (const t of beats) {
       const cam = t.beat.camera;
       const where = { sceneKey: t.sceneKey, objectKey: cam.subject, propertyPath: `${t.path}.camera` };
@@ -235,20 +260,24 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
       }
       const subject: Rect = part ? obj.slots[part]! : obj.box[0]!.value;
       const full = obj.place === 'full' && !part;
-      let target = full ? { cx: STAGE.w / 2, cy: STAGE.h / 2, zoom: cam.mode === 'push' ? 1.06 : 1 } : framePose(cam.mode === 'reveal' ? obj.box[0]!.value : subject, cam.framing);
+      const local = (r: Rect): Rect => ({ ...r, x: r.x - obj.originX });
+      let target = full ? { cx: STAGE.w / 2, cy: STAGE.h / 2, zoom: cam.mode === 'push' ? 1.06 : 1 } : framePose(local(cam.mode === 'reveal' ? obj.box[0]!.value : subject), cam.framing);
       if (!target) {
         out.add('MDE8_FRAMING_IMPOSSIBLE', { ...where, measured: { subjectWidthPx: Math.round(subject.w) }, rootCause: `« ${cam.subject} » est trop petit pour un cadrage « ${cam.framing} ».`, suggestedFix: 'Agrandir l’objet, viser son parent ou choisir un cadrage plus large.' });
         continue;
       }
+      target = { ...target, cx: target.cx + obj.originX };
+      const arrives = pose !== null && station !== obj.originX;
       const fresh = pose === null || cam.continuity === 'reset';
       const still = cam.mode === 'hold' || cam.mode === 'rack';
       if (!fresh && still) {
-        if (!full && !contains({ x: 0, y: 0, ...STAGE }, toScreen(subject, pose!))) {
+        if (arrives || (!full && !contains({ x: 0, y: 0, ...STAGE }, toScreen(subject, pose!)))) {
           out.add('MDE8_FRAMING_IMPOSSIBLE', { ...where, measured: { zoom: Number(pose!.zoom.toFixed(2)) }, rootCause: `Le cadre reste fixe mais « ${cam.subject} » en sort.`, suggestedFix: 'Utiliser track, pull ou reveal pour l’atteindre, ou continuity "reset" pour couper.' });
         }
         target = pose!;
       }
-      const from: CameraPose = fresh ? (still || full ? target : { cx: STAGE.w / 2, cy: STAGE.h / 2, zoom: 1 }) : pose!;
+      const from: CameraPose = fresh ? (still || full ? target : { cx: obj.originX + STAGE.w / 2, cy: STAGE.h / 2, zoom: 1 }) : pose!;
+      station = obj.originX;
       if (fresh || !ir.camera.length) ir.camera.push({ at: t.start, value: from, ease: 'hold' });
       const distance = Math.hypot(target.cx - from.cx, target.cy - from.cy) / STAGE.w + Math.abs(Math.log(target.zoom / from.zoom));
       const trigger = [...ir.objects].filter((o) => o.owner === `${t.sceneKey}/${t.beat.key}`);
@@ -256,17 +285,20 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
       const motivated = cam.subject !== previousSubject || trigger.length > 0;
       if (distance > 0.01 || cam.mode === 'rack') {
         const wanted = part ? obj.slotEnter[part]! : obj.life.enter;
-        const start = Math.min(Math.max(t.start, wanted), t.end - perFrame);
+        // A travel leaves on the first word: waiting would show an empty spot.
+        const travels = arrives && !fresh;
+        const start = travels ? t.start : Math.min(Math.max(t.start, wanted), t.end - perFrame);
         const length = cam.transitionStyle === 'cut' ? 0 : at(0.6 + Math.min(1, distance) * 1.2);
         const end = Math.min(start + length, t.end);
         landed = end;
         ir.camera.push({ at: start, value: from, ease: 'hold' }, { at: end, value: target, ease: cam.transitionStyle === 'snappy' ? 'snappy' : 'smooth' });
         ir.cameraMoves.push({ beatKey: t.beat.key, sceneKey: t.sceneKey, mode: cam.mode, subject: cam.subject, start, end, motivated });
+        if (travels) for (const o of ir.objects) linger(o, obj, t.start, end);
       }
       pose = target;
       previousSubject = cam.subject;
 
-      const cutOff = ir.objects.find((o) => o.place !== 'full' && o.key !== objectKey && o.lifecycle !== 'act-anchor' && Math.max(o.life.settled, landed) < Math.min(o.life.exitStart, t.end) && o.textLines.some((l) => {
+      const cutOff = ir.objects.find((o) => o.place !== 'full' && o.key !== objectKey && o.lifecycle !== 'act-anchor' && Math.max(o.life.settled, landed) < Math.min(o.life.exitStart, t.end) && o.texts.some((l) => {
         const r = toScreen(l.box, target!);
         const frame = { x: 0, y: 0, ...STAGE };
         return overlapArea(r, frame) > 0 && !contains(frame, r);
@@ -274,6 +306,18 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
       if (cutOff) out.add('MDE8_TEXT_CUT_BY_CAMERA', { ...where, objectKey: cutOff.key, rootCause: `Le cadrage coupe un texte de « ${cutOff.key} ».`, suggestedFix: 'Élargir le cadrage, ou faire sortir cet objet avant.' });
     }
     if (!ir.camera.length) ir.camera.push({ at: ir.start, value: { cx: STAGE.w / 2, cy: STAGE.h / 2, zoom: 1 }, ease: 'hold' });
+  }
+
+  /** During a travel, what we leave goes out with the frame, and what we reach is already there. */
+  function linger(o: IrObject, subject: IrObject, start: Tick, end: Tick): void {
+    if (o.lifecycle === 'act-anchor') return;
+    if (o.originX !== subject.originX && o.life.exit === start) {
+      o.life = { ...o.life, exitStart: end, exit: end };
+      o.opacity = o.opacity.filter((k) => k.at <= o.life.settled);
+    } else if (o.originX === subject.originX && o.life.enter === start && o.register === 'media') {
+      o.life = { ...o.life, settled: start };
+      o.opacity = [{ at: start, value: 1, ease: 'hold' }, ...o.opacity.filter((k) => k.at >= o.life.exitStart)];
+    }
   }
 
   function checkSpace(ir: IrSequence): void {
@@ -336,7 +380,7 @@ export function assertIr(ir: IrProject): void {
       if (!(enter <= settled && settled <= exitStart && exitStart <= exit && exit <= seq.end)) throw new Error(`IR: bad life for ${o.key}`);
     }
     for (const m of seq.moves) {
-      const got = evalTrack(seq.objects.find((o) => o.key === m.from)!.box, m.end);
+      const got = evalTrack(m.path, m.end);
       for (const k of ['x', 'y', 'w', 'h'] as const) if (Math.abs(got[k] - m.toRect[k]) > 1) throw new Error(`IR: ${m.from} misses ${m.to}`);
     }
     for (const track of [seq.camera, ...seq.objects.flatMap((o) => [o.box, o.opacity])]) {

@@ -3,6 +3,7 @@
  * MDE v8 command line.
  *   node --experimental-strip-types scripts/mde8.mjs check <project.json> [--json]
  *   node --experimental-strip-types scripts/mde8.mjs check --legacy <storyboard.json> [--json]
+ *   node --experimental-strip-types scripts/mde8.mjs render <project.json> --audio <narration.wav> --out <film.mp4> [--segments] [--replace]
  *   node --experimental-strip-types scripts/mde8.mjs migrate <storyboard.json> --to v8 --out <new folder>
  * Exit codes: 0 accepted, 1 refused, 2 wrong usage or unreadable file.
  */
@@ -14,8 +15,8 @@ import { loadProject } from '../packages/mde-core/src/node/load-project.ts';
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
 const value = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
-const file = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !['--to', '--out'].includes(all[i - 1]));
-const usage = () => { console.error('Usage : mde8.mjs check [--legacy] <fichier> [--json] | migrate <fichier> --to v8 --out <nouveau dossier>'); process.exitCode = 2; };
+const file = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !['--to', '--out', '--audio'].includes(all[i - 1]));
+const usage = () => { console.error('Usage : mde8.mjs check [--legacy] <fichier> [--json] | render <projet> --audio <wav> --out <mp4> [--segments] [--replace] | migrate <fichier> --to v8 --out <nouveau dossier>'); process.exitCode = 2; };
 const pct = (v) => `${(v * 100).toFixed(1).replace('.', ',')} %`;
 
 function print({ ok, diagnostics, shares }) {
@@ -47,9 +48,21 @@ function migrate() {
   console.log(`Écrit dans ${out} : project.mde8.json et MIGRATION.md (${m.recovered}/${m.scenes} scènes avec données reprises).`);
 }
 
+async function render() {
+  const [out, audio] = [value('--out'), value('--audio')];
+  if (!out || !audio) return usage();
+  if (fs.existsSync(out) && !flag('--replace')) throw new Error(`${out} existe déjà : ajouter --replace pour le remplacer.`);
+  // Loaded here so that "check" needs neither Chrome nor esbuild.
+  const { renderFilm } = await import('../packages/mde-stage/src/node/film.ts');
+  const res = await renderFilm({ project: file, audio, out, segmented: flag('--segments') });
+  if (!res.ok) { print({ ok: false, diagnostics: res.diagnostics }); process.exitCode = 1; return; }
+  console.log(JSON.stringify({ ok: true, out, warnings: res.diagnostics.map((d) => d.code), ...res.stats }, null, 2));
+}
+
 try {
-  if (!file || !['check', 'migrate'].includes(argv[0])) usage();
+  if (!file || !['check', 'migrate', 'render'].includes(argv[0])) usage();
   else if (argv[0] === 'migrate') migrate();
+  else if (argv[0] === 'render') await render();
   else {
     const res = flag('--legacy') ? readLegacy(JSON.parse(fs.readFileSync(file, 'utf8'))) : compileProject(loadProject(file));
     print({ ok: res.ok, diagnostics: res.diagnostics, shares: res.shares ?? (res.ir && registerShares(lintInputOf(res.ir))) });

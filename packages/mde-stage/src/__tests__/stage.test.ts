@@ -1,0 +1,150 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { film, manifest, saysOf, transcriptOf, validInput, beat, textObj, type Json } from '../../../mde-core/src/__tests__/fixtures.ts';
+import type { IrProject } from '../../../mde-core/src/ir.ts';
+import { nearestFrame } from '../../../mde-core/src/ticks.ts';
+import { psnr } from '../node/compare.ts';
+import { openStage, type Stage } from '../node/render.ts';
+
+let dir: string;
+let files: Record<string, string>;
+let stage: Stage;
+const SHOWN = 24;
+
+/** Number → bar → photo → diagram, plus a clip whose brightness tells which frame is shown. */
+function tour(): { project: Json; transcript: Json; assets: Json } {
+  const x = validInput();
+  const scenes = x.project.acts[0].sequences[0].scenes;
+  scenes[1].beats.pop();
+  scenes.push({ key: 'place', idea: 'Un lieu', beats: [{ key: 'street', say: 'Et pourtant, à Tokyo, personne ne panique.', function: 'context', show: [{ key: 'tokyo', kind: 'photo', asset: 'still', place: 'full', exitMotion: 'cut-with-scene' }], camera: { mode: 'track', subject: 'tokyo', framing: 'wide' } }] });
+  scenes.push({ key: 'why', idea: 'Le mécanisme', beats: [{ key: 'flow', say: 'La dette et la richesse donnent un simple ratio.', function: 'mechanism', show: [{ key: 'schema', kind: 'flow', place: 'main', exitMotion: 'cut-with-scene', nodes: [{ id: 'a', label: 'Dette', on: 'dette' }, { id: 'b', label: 'PIB', on: 'richesse' }, { id: 'c', label: '207 %', on: 'ratio' }], links: [['a', 'c'], ['b', 'c']] }], camera: { mode: 'track', subject: 'schema', framing: 'wide' } }] });
+  scenes.push({ key: 'life', idea: 'Le quotidien', beats: [{ key: 'clip', say: 'Dans la rue la vie continue comme avant.', function: 'context', show: [{ key: 'film', kind: 'clip', asset: 'clip', place: 'full', exitMotion: 'cut-with-scene' }], camera: { mode: 'track', subject: 'film', framing: 'wide' } }] });
+  x.project.assets = { still: { src: 'a', manifest: 'a' }, clip: { src: 'b', manifest: 'b' } };
+  x.transcript = transcriptOf(saysOf(x.project));
+  x.assets = { still: { exists: true, manifest: manifest() }, clip: { exists: true, durationSec: 6, manifest: manifest() } };
+  return x;
+}
+let ir: IrProject;
+const seq = () => ir.sequences[0]!;
+const at = (t: number) => stage.page.evaluate((x) => window.mde8.renderAt(x), t);
+const boxes = (s: string) => stage.page.evaluate((x) => window.mde8.inspect(x), s);
+
+beforeAll(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde8-stage-'));
+  files = { still: path.join(dir, 'still.png'), clip: path.join(dir, 'clip.mp4') };
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1920x1080', '-frames:v', '1', files.still!]);
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=black:s=320x180:r=24:d=6,format=yuv420p,geq=lum=30+mod(N\\,16)*12:cb=128:cr=128', '-c:v', 'libx264', '-qp', '0', files.clip!]);
+  stage = await openStage({ files, cacheDir: path.join(dir, 'frames') });
+  const res = await stage.compile(tour());
+  expect(res.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+  ir = res.ir!;
+  await stage.load(ir, seq());
+}, 60_000);
+afterAll(async () => {
+  await stage?.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe('stage, in a real Chrome', () => {
+  it('measures real text widths, and draws exactly what was measured', async () => {
+    expect(ir.measuredBy).toBe('browser');
+    const chart = seq().objects.find((o) => o.key === 'chart')!;
+    await at(chart.life.exitStart - 1);
+    const drawn = (await boxes('[data-obj="chart"] [data-text="fr.value"]'))[0]!;
+    const plan = chart.texts.find((t) => t.id === 'fr.value')!.box;
+    const cam = await stage.page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('[data-world]')!).transform).a);
+    expect(Math.abs(drawn.w / cam - plan.w)).toBeLessThan(0.5);
+  });
+
+  it('a carried figure lands within 1 px of its destination, without a jump', async () => {
+    expect(seq().moves).toHaveLength(1);
+    for (const m of seq().moves) {
+      await at(m.end - 1);
+      const traveler = (await boxes(`[data-move="${m.sharedKey}"] div`)).at(-1)!;
+      await at(m.end);
+      const [key, part] = m.to.split('.');
+      const landed = (await boxes(`[data-obj="${key}"] [data-text="${part}.value"]`))[0]!;
+      expect(landed.opacity).toBe(1);
+      for (const k of ['x', 'y', 'w', 'h'] as const) expect(Math.abs(traveler[k] - landed[k]), k).toBeLessThanOrEqual(1);
+      expect((await boxes(`[data-move="${m.sharedKey}"]`))[0]!.shown).toBe(false);
+    }
+  });
+
+  it('never cuts: from one frame to the next, the camera moves by a small step', async () => {
+    let last: DOMMatrix | null = null;
+    let worst = 0;
+    const total = nearestFrame(ir.totalTicks, ir.fps);
+    for (let i = 0; i < total; i++) {
+      await stage.seek(i);
+      const m = await stage.page.evaluate(() => { const x = new DOMMatrix(getComputedStyle(document.querySelector('[data-world]')!).transform); return { a: x.a, e: x.e, f: x.f } as DOMMatrix; });
+      if (last) worst = Math.max(worst, Math.hypot(m.e - last.e, m.f - last.f) / m.a);
+      last = m;
+    }
+    expect(worst).toBeGreaterThan(1);
+    expect(worst).toBeLessThan(110);
+  }, 60_000);
+
+  it('a clip shows its exact frame', async () => {
+    const o = seq().objects.find((x) => x.key === 'film')!;
+    const first = nearestFrame(o.life.enter, ir.fps);
+    const last = nearestFrame(o.life.exit, ir.fps) - 1;
+    for (const n of [SHOWN, SHOWN + 1, SHOWN + 7, last - first]) {
+      await stage.seek(first + n);
+      const level = await stage.page.evaluate(() => {
+        const c = document.createElement('canvas').getContext('2d')!;
+        c.drawImage(document.querySelector<HTMLImageElement>('[data-obj="film"] img')!, 0, 0, 1, 1);
+        return c.getImageData(0, 0, 1, 1).data[0]!;
+      });
+      const luma = 30 + (n % 16) * 12;
+      expect(Math.abs(level - (luma - 16) * (255 / 219)), `frame ${n}`).toBeLessThan(5);
+    }
+  });
+
+  it('draws the same picture from a fresh browser as in the middle of a run (≥ 50 dB)', async () => {
+    const other = await openStage({ files, cacheDir: path.join(dir, 'frames') });
+    try {
+      await other.load(ir, seq());
+      const m = seq().moves[0]!;
+      const travel = seq().cameraMoves.find((c) => c.mode === 'track')!;
+      for (const t of [(m.start + m.end) / 2, (travel.start + travel.end) / 2, seq().objects.at(-2)!.life.exit - 1]) {
+        const i = nearestFrame(t, ir.fps);
+        for (let k = Math.max(0, i - 5); k < i; k++) await stage.seek(k);
+        expect(psnr(await stage.frame(i), await other.frame(i))).toBeGreaterThanOrEqual(50);
+      }
+    } finally { await other.close(); }
+  }, 60_000);
+
+  it('draws quotes, lines and text-to-text moves', async () => {
+    const input = film([
+      beat(0, [textObj(0, { lifecycle: 'morph-carrier', sharedKey: 'idee', exitMotion: undefined })]),
+      beat(1, [textObj(1, { text: 'Une autre idée', sharedKey: 'idee' })]),
+      beat(2, [{ key: 't2', kind: 'quote', text: 'Une phrase', author: 'Une économiste', source: 'Entretien, 2025', place: 'main', exitMotion: 'recede' }]),
+      beat(3, [{ key: 't3', kind: 'line-chart', unit: '%', source: 'FMI', place: 'main', exitMotion: 'recede', data: [1990, 2000, 2010].map((y, i) => ({ id: `y${y}`, label: String(y), value: 60 + i * 60 })) }]),
+    ]);
+    const res = await stage.compile(input);
+    expect(res.ir!.sequences[0]!.moves).toHaveLength(1);
+    await stage.load(res.ir!, res.ir!.sequences[0]!);
+    for (const o of res.ir!.sequences[0]!.objects) {
+      await at(Math.round((o.life.settled + o.life.exitStart) / 2));
+      expect((await boxes(`[data-obj="${o.key}"]`))[0]!.shown, o.key).toBe(true);
+    }
+  });
+
+  it('refuses a kind it cannot draw, instead of leaving a hole', async () => {
+    const res = await stage.compile(film([beat(0, [{ key: 't0', kind: 'timeline', place: 'main', nodes: [{ id: 'a', label: '1990' }, { id: 'b', label: '2000' }], exitMotion: 'recede' }])]));
+    await expect(stage.load(res.ir!, res.ir!.sequences[0]!)).rejects.toThrow(/cannot draw "timeline"/);
+  });
+
+  it('never reaches the network', async () => {
+    const other = await openStage();
+    try {
+      const blocked = other.page.waitForEvent('requestfailed');
+      await other.page.evaluate(() => { document.body.append(Object.assign(new Image(), { src: 'https://example.org/x.png' })); });
+      expect((await blocked).url()).toBe('https://example.org/x.png');
+      await expect(other.compile(film([beat(0, [textObj(0)])]))).rejects.toThrow(/Blocked request/);
+    } finally { await other.close(); }
+  }, 60_000);
+});

@@ -40,8 +40,9 @@ describe('a valid project', () => {
     const boundary = seq.scenes[1]!.start;
     expect(move.start).toBeLessThan(boundary);
     expect(move.end).toBeGreaterThan(boundary);
-    const carrier = seq.objects.find((o) => o.key === 'debt-jp')!;
-    expect(evalTrack(carrier.box, move.end)).toEqual(seq.objects.find((o) => o.key === 'chart')!.slots.jp);
+    const label = seq.objects.find((o) => o.key === 'chart')!.texts.find((x) => x.id === 'jp.value')!;
+    expect(evalTrack(move.path, move.end)).toEqual(label.box);
+    expect(new Set(seq.objects.map((o) => o.originX)).size).toBe(1);
   });
   it('enters on the quoted word, on a frame', () => {
     const o = res.ir!.sequences[0]!.objects.find((x) => x.key === 'debt-jp')!;
@@ -61,6 +62,41 @@ describe('a valid project', () => {
     const prints = (ir: typeof before) => ir.sequences.map((s) => s.segments.map((g) => g.fingerprint).join());
     expect(prints(after)[0]).toBe(prints(before)[0]);
     expect(prints(after)[1]).not.toBe(prints(before)[1]);
+  });
+});
+
+describe('continuous stage', () => {
+  const travel = () => {
+    const x = validInput();
+    const [, france] = x.project.acts[0].sequences[0].scenes;
+    const street = france.beats.pop();
+    street.camera.mode = 'track';
+    x.project.acts[0].sequences[0].scenes.push({ key: 'street-scene', idea: 'Le quotidien', beats: [street] });
+    return x;
+  };
+  it('gives an unlinked idea its own spot and travels to it, keeping both in view', () => {
+    const res = compileProject(travel());
+    expect(codes(res, 'error')).toEqual([]);
+    const seq = res.ir!.sequences[0]!;
+    const get = (k: string) => seq.objects.find((o) => o.key === k)!;
+    const move = seq.cameraMoves.find((m) => m.subject === 'tokyo')!;
+    expect(get('tokyo').originX).toBeGreaterThan(get('chart').originX);
+    expect(get('chart').life.exit).toBe(move.end);
+    expect(evalTrack(get('chart').opacity, move.end - 1)).toBe(1);
+    expect(evalTrack(get('tokyo').opacity, move.start)).toBe(1);
+  });
+  it('refuses to hold the frame while the subject is on another spot', () => {
+    const x = travel();
+    x.project.acts[0].sequences[0].scenes[2].beats[0].camera.mode = 'hold';
+    expect(codes(compileProject(x), 'error')).toContain('MDE8_FRAMING_IMPOSSIBLE');
+  });
+  it('a part reacts to a later word of its scene only if its object stays', () => {
+    const x = validInput();
+    const chart = x.project.acts[0].sequences[0].scenes[1].beats[0].show[0];
+    chart.data[1].on = 'Tokyo';
+    expect(codes(compileProject(x), 'error')).toContain('MDE8_WORD_NOT_FOUND');
+    chart.until = 'scene';
+    expect(codes(compileProject(x), 'error')).not.toContain('MDE8_WORD_NOT_FOUND');
   });
 });
 

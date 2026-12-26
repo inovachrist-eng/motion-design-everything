@@ -1,3 +1,4 @@
+import type { Shape, TextItem } from './layout.ts';
 import type { Register } from './schema.ts';
 import type { Fps, Tick } from './ticks.ts';
 
@@ -23,11 +24,16 @@ export interface IrObject {
   opacity: Track<number>;
   slots: Record<string, Rect>;
   slotEnter: Record<string, Tick>;
-  textLines: { text: string; px: number; box: Rect }[];
+  texts: TextItem[];
+  shapes: Shape[];
+  /** Left edge of its station, in stage pixels. */
+  originX: number;
+  /** Drawn over a full-frame photo or clip. */
+  onMedia: boolean;
   props: Record<string, unknown>;
 }
 
-export interface IrMagicMove { sharedKey: string; from: string; to: string; start: Tick; end: Tick; fromRect: Rect; toRect: Rect }
+export interface IrMagicMove { sharedKey: string; from: string; to: string; start: Tick; end: Tick; fromRect: Rect; toRect: Rect; path: Track<Rect>; content: { type: 'text'; fromId: string; toId: string } | { type: 'media' } }
 export interface IrResource { id: string; type: 'video' | 'rive' | 'scene3d'; owner: string; acquire: Tick; release: Tick }
 export interface IrSegment { index: number; startFrame: number; endFrame: number; fingerprint: string }
 export interface IrCameraMove { beatKey: string; sceneKey: string; mode: string; subject: string; start: Tick; end: Tick; motivated: boolean }

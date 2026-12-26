@@ -1,0 +1,12 @@
+{
+  "name": "@motion-studio/mde-stage",
+  "version": "8.0.0-lot2",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/node/render.ts" },
+  "dependencies": {
+    "@motion-studio/mde-core": "8.0.0-lot1",
+    "esbuild": "^0.28.0",
+    "playwright-core": "^1.66.1"
+  }
+}

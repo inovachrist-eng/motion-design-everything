@@ -291,7 +291,10 @@ Les contrats vivent avec chaque genre d'objet, dans le code. L'auteur ne peut ni
 - `until: "scene"` prolonge un objet jusqu'à la fin de sa scène ; par défaut il sort avec son beat.
 - `reviewed` sur un mot de la transcription : relu à l'oreille, il est accepté malgré une confiance faible. `generated` sur une fiche média : image non réelle.
 - La caméra ne dézoome jamais sous 1 : un texte ne peut donc pas passer sous 22 px. L'espace libre est garanti par les zones, sans règle dédiée.
-- Les largeurs de texte sont encore **estimées**. Le mot seul en fin de titre n'est donc qu'un avertissement, et le masquage du sujet sera contrôlé dans le navigateur (lot 3).
+- Lot 2 : `check` estime les largeurs de texte ; `render` les mesure dans Chrome avant de compiler.
+- Lot 2 : chaque idée non reliée a son propre emplacement sur le plateau. Pour y aller, il faut un `track` ; un `hold` est refusé.
+- Lot 2 : un élément de graphique ou de schéma peut citer un mot d'un beat suivant de sa scène, si l'objet a `until: "scene"`.
+- Avec `check`, les largeurs de texte sont **estimées**. Le mot seul en fin de titre n'est donc qu'un avertissement, et le masquage du sujet sera contrôlé dans le navigateur (lot 3).
 - La règle du genre dominant s'applique à partir de 8 beats par acte ; en dessous, un pourcentage n'a pas de sens.
 
 ## 10. Diagnostics

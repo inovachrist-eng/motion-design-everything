@@ -1,0 +1,177 @@
+import { execFileSync, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { chromium, type Browser, type CDPSession, type Page } from 'playwright-core';
+import { compileProject, type CompileResult } from '../../../mde-core/src/compile.ts';
+import type { IrProject, IrSequence } from '../../../mde-core/src/ir.ts';
+import { estimateProbe, type Face, type MeasureProbe } from '../../../mde-core/src/layout.ts';
+import type { CompileInput } from '../../../mde-core/src/structure.ts';
+import { frameToTick, nearestFrame, ticksPerFrame } from '../../../mde-core/src/ticks.ts';
+import type * as StageApi from '../stage.ts';
+import type { StageAsset } from '../stage.ts';
+import { FONT_FACES } from '../theme.ts';
+
+declare global { interface Window { mde8: typeof StageApi } }
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FONTS = path.resolve(HERE, '../../fonts');
+const ORIGIN = 'http://mde8.localhost';
+const CHROME = process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+
+let bundle: Promise<string> | null = null;
+const stageBundle = () => (bundle ??= build({
+  entryPoints: [path.resolve(HERE, '../stage.ts')], bundle: true, write: false, format: 'iife', globalName: 'mde8', target: 'chrome120', logLevel: 'silent',
+}).then((r) => r.outputFiles[0]!.text));
+
+export interface Stage {
+  page: Page;
+  /** Compiles with real text widths. */
+  compile(input: CompileInput): Promise<CompileResult>;
+  load(ir: IrProject, sequence: IrSequence): Promise<void>;
+  frame(index: number): Promise<Buffer>;
+  seek(index: number): Promise<void>;
+  close(): Promise<void>;
+}
+
+/** `files`: asset id → absolute path. Nothing is ever fetched from the network. */
+export async function openStage(options: { files?: Record<string, string>; credits?: Record<string, string>; cacheDir?: string } = {}): Promise<Stage> {
+  const files = options.files ?? {};
+  const served = new Map<string, string>(FONT_FACES.map((f) => [`/fonts/${f.file}`, path.join(FONTS, f.file)]));
+  const js = await stageBundle();
+  const browser: Browser = await chromium.launch({ executablePath: CHROME, args: ['--incognito', '--force-device-scale-factor=1', '--hide-scrollbars', '--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const css = FONT_FACES.map((f) => `@font-face{font-family:"${f.family}";src:url(/fonts/${f.file}) format("woff2");font-weight:${f.weight}}`).join('');
+    await page.route('**/*', (route) => {
+      const { origin, pathname } = new URL(route.request().url());
+      if (origin === ORIGIN && pathname === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><meta charset="utf-8"><style>${css}</style><body></body>` });
+      const file = served.get(decodeURIComponent(pathname)) ?? [...served].filter(([k]) => k.endsWith('/*') && pathname.startsWith(k.slice(0, -1))).map(([k, dir]) => path.join(dir, path.basename(pathname.slice(k.length - 1))))[0];
+      if (origin !== ORIGIN || !file || !fs.existsSync(file)) {
+        errors.push(`Blocked request: ${route.request().url()}`);
+        return route.abort();
+      }
+      return route.fulfill({ contentType: MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream', body: fs.readFileSync(file) });
+    });
+    await page.goto(`${ORIGIN}/`);
+    await page.addScriptTag({ content: js });
+    // A missing font would silently change every width.
+    const missing = await page.evaluate(async (faces) => {
+      const bad: string[] = [];
+      for (const f of faces) {
+        const got = await document.fonts.load(`${f.weight.split(' ').at(-1)} 40px "${f.family}"`, '207 % é');
+        if (!got.length) bad.push(f.family);
+      }
+      return bad;
+    }, FONT_FACES);
+    if (missing.length) throw new Error(`Police absente : ${missing.join(', ')}`);
+    const cdp: CDPSession = await page.context().newCDPSession(page);
+    let fps = { num: 24, den: 1 };
+    const check = () => { if (errors.length) throw new Error(`Plateau : ${errors.join(' | ')}`); };
+
+    const seek = async (index: number) => {
+      await page.evaluate((t) => window.mde8.renderAt(t), frameToTick(index, fps));
+      check();
+    };
+    return {
+      page,
+      seek,
+      async compile(input) {
+        const widths = new Map<string, number>();
+        // The compiler is pure: run it, measure what it asked for, and repeat until nothing is missing.
+        for (let pass = 0; pass < 12; pass++) {
+          const wanted = new Map<string, { text: string; px: number; face: Face }>();
+          const probe: MeasureProbe = {
+            basis: 'browser',
+            width(text, px, face) {
+              const k = `${face}|${px}|${text}`;
+              const w = widths.get(k);
+              if (w !== undefined) return w;
+              wanted.set(k, { text, px, face });
+              return estimateProbe.width(text, px, face);
+            },
+          };
+          const result = compileProject(input, { probe });
+          if (!wanted.size) return result;
+          const got = await page.evaluate((items) => window.mde8.measure(items), [...wanted.values()]);
+          [...wanted.keys()].forEach((k, i) => widths.set(k, got[i]!));
+          check();
+        }
+        throw new Error('Text measurement does not converge');
+      },
+      async load(ir, sequence) {
+        fps = ir.fps;
+        const assets: Record<string, StageAsset> = {};
+        for (const o of sequence.objects.filter((x) => x.register === 'media')) {
+          const id = String(o.props.asset);
+          const file = files[id];
+          if (!file) throw new Error(`Fichier absent pour « ${id} »`);
+          const credit = options.credits?.[id];
+          if (o.kind === 'clip') {
+            const count = nearestFrame(o.life.exit, fps) - nearestFrame(o.life.enter, fps);
+            const dir = extractFrames(file, count, fps, options.cacheDir ?? path.join(path.dirname(file), '.mde8-frames'));
+            served.set(`/clips/${encodeURIComponent(id)}/*`, dir);
+            assets[id] = { frames: { url: `/clips/${encodeURIComponent(id)}/%05d.jpg`, count: fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).length }, ...(credit ? { credit } : {}) };
+          } else {
+            const url = `/media/${encodeURIComponent(id)}${path.extname(file)}`;
+            served.set(decodeURIComponent(url), file);
+            assets[id] = { url, ...(credit ? { credit } : {}) };
+          }
+        }
+        await page.evaluate((x) => window.mde8.load(x), { sequence, assets, ticksPerFrame: ticksPerFrame(fps) });
+        check();
+      },
+      async frame(index) {
+        await seek(index);
+        const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+        return Buffer.from(data, 'base64');
+      },
+      close: () => browser.close(),
+    };
+  } catch (e) {
+    await browser.close();
+    throw e;
+  }
+}
+
+/** Decodes exactly the frames a clip needs, once. The folder appears only when complete. */
+function extractFrames(file: string, count: number, fps: { num: number; den: number }, cacheDir: string): string {
+  const { size, mtimeMs } = fs.statSync(file);
+  const key = crypto.createHash('sha256').update(`${path.resolve(file)}|${size}|${mtimeMs}|${count}|${fps.num}/${fps.den}|v1`).digest('hex').slice(0, 20);
+  const dir = path.join(cacheDir, key);
+  if (fs.existsSync(dir)) return dir;
+  const partial = `${dir}.${process.pid}.partial`;
+  fs.mkdirSync(partial, { recursive: true });
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-vf', `fps=${fps.num}/${fps.den},scale=1920:-2`, '-frames:v', String(count), '-q:v', '2', path.join(partial, '%05d.jpg')]);
+  fs.renameSync(partial, dir);
+  return dir;
+}
+
+export interface Encoder { write(png: Buffer): Promise<void>; end(): Promise<void> }
+export function openEncoder(out: string, fps: { num: number; den: number }): Encoder {
+  const partial = `${out}.partial.mp4`;
+  const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'png', '-framerate', `${fps.num}/${fps.den}`, '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-threads', '2', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-video_track_timescale', '24000', partial], { stdio: ['pipe', 'ignore', 'pipe'] });
+  let log = '';
+  ff.stderr.on('data', (d) => { log += d; });
+  ff.stdin.on('error', () => { /* reported through the exit code */ });
+  const closed = once(ff, 'close') as Promise<[number]>;
+  return {
+    async write(png) {
+      if (ff.exitCode !== null) throw new Error(`FFmpeg : ${log}`);
+      if (!ff.stdin.write(png)) await Promise.race([once(ff.stdin, 'drain'), closed]);
+    },
+    async end() {
+      ff.stdin.end();
+      const [code] = await closed;
+      if (code !== 0) { fs.rmSync(partial, { force: true }); throw new Error(`FFmpeg : ${log}`); }
+      fs.renameSync(partial, out);
+    },
+  };
+}

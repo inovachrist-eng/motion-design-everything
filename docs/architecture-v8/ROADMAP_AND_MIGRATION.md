@@ -1,6 +1,6 @@
 # MDE v8 — Feuille de route et migration
 
-- Statut : **validé le 2026-12-26**. Lot 0 réalisé, un critère non atteint : [rapport](LOT_0_REPORT.md). Lot 1 réalisé : [rapport](LOT_1_REPORT.md).
+- Statut : **validé le 2026-12-26**. Lot 0 réalisé, un critère non atteint : [rapport](LOT_0_REPORT.md). Lot 1 réalisé : [rapport](LOT_1_REPORT.md). Lot 2 réalisé, jugement visuel attendu : [rapport](LOT_2_REPORT.md).
 - Dépend de [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md), [HYBRID_RENDER_AND_RIVE_SPEC.md](HYBRID_RENDER_AND_RIVE_SPEC.md) et [SKILLS_V8_BLUEPRINT.md](SKILLS_V8_BLUEPRINT.md).
 
 ## 1. Règles du parcours
@@ -55,7 +55,7 @@
 **Accepté si** :
 - aucune coupe entre les scènes de la séquence ;
 - objet porté à ≤ 1 px de sa destination ;
-- image identique en rendu continu et segmenté (tolérance à décider : le moteur actuel n'est pas reproductible au pixel près, voir [lot 0](LOT_0_REPORT.md)) ;
+- image identique en rendu continu et segmenté (tolérance validée le 2026-12-26 : au moins 50 dB de PSNR, et aucun objet décalé de plus d'un pixel) ;
 - **tu juges la séquence meilleure que la v5.** Sinon on s'arrête et on revoit la conception.
 
 ### Lot 3 — Rendu long et contrôle visuel
