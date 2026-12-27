@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { compactJson, paginate } from './client.ts';
 import { createMotionStudioMcpServer } from './index.ts';
@@ -37,4 +39,19 @@ describe('Motion Studio MCP Server helpers', () => {
     const src = fs.readFileSync(fileURLToPath(new URL('./index.ts', import.meta.url)), 'utf8');
     expect(src).not.toContain('D:/CODAGE/');
   });
+
+  it('offers the long-film engine, and refuses a broken film with its reason', async () => {
+    const server = createMotionStudioMcpServer();
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const call = async (name: string, args: object) => JSON.parse(((await client.callTool({ name, arguments: args as Record<string, unknown> })).content as { text: string }[])[0]!.text);
+    const list = await call('film_elements', {});
+    expect(list.kinds).toContain('donut');
+    expect(list.transitions).toHaveLength(8);
+    expect(list.solidIcons).toContain('landmark');
+    expect((await call('film_check', { project_path: 'no-such-film.json' })).ok).toBe(false);
+    expect((await call('film_status', { job_id: 'ghost' })).ok).toBe(false);
+    await client.close();
+  }, 30_000);
 });

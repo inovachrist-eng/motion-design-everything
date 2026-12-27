@@ -5,6 +5,7 @@
  *   node --experimental-strip-types scripts/mde8.mjs check --legacy <storyboard.json> [--json]
  *   node --experimental-strip-types scripts/mde8.mjs render <project.json> --audio <narration.wav> --out <film.mp4> [--profile draft|preview|production|final] [--no-sfx] [--replace]
  *   node --experimental-strip-types scripts/mde8.mjs qa <project.json> --out <folder> [--json]
+ *   node --experimental-strip-types scripts/mde8.mjs preview <project.json> --out <folder> [--scenes a,b] [--json]
  *   node --experimental-strip-types scripts/mde8.mjs migrate <storyboard.json> --to v8 --out <new folder>
  * Exit codes: 0 accepted, 1 refused, 2 wrong usage or unreadable file.
  */
@@ -16,7 +17,7 @@ import { loadProject } from '../packages/mde-core/src/node/load-project.ts';
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
 const value = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
-const file = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !['--to', '--out', '--audio', '--profile'].includes(all[i - 1]));
+const file = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !['--to', '--out', '--audio', '--profile', '--scenes'].includes(all[i - 1]));
 const usage = () => { console.error('Usage : mde8.mjs check [--legacy] <fichier> [--json] | render <projet> --audio <wav> --out <mp4> [--profile draft|preview|production|final] [--no-sfx] [--replace] | qa <projet> --out <dossier> | migrate <fichier> --to v8 --out <nouveau dossier>'); process.exitCode = 2; };
 const pct = (v) => `${(v * 100).toFixed(1).replace('.', ',')} %`;
 
@@ -74,7 +75,7 @@ async function qa() {
   const { openStage } = await import('../packages/mde-stage/src/node/render.ts');
   const { inspectFilm } = await import('../packages/mde-qa/src/qa.ts');
   const film = readFilm(file);
-  const stage = await openStage({ files: film.files, credits: film.credits, cacheDir: path.resolve('.media-cache/mde8/clips') });
+  const stage = await openStage({ files: film.files, credits: film.credits, plans: film.plans, cacheDir: path.resolve('.media-cache/mde8/clips') });
   try {
     const res = await stage.compile(film.input);
     if (!res.ir) { print(res); process.exitCode = 1; return; }
@@ -89,11 +90,53 @@ async function qa() {
   } finally { await stage.close(); }
 }
 
+/** One picture per scene, near its end, and sheets of 24: a quick look at the layout, not a check. */
+async function preview() {
+  const out = value('--out');
+  if (!out) return usage();
+  const { execFileSync } = await import('node:child_process');
+  const { readFilm } = await import('../packages/mde-render/src/film.ts');
+  const { openStage } = await import('../packages/mde-stage/src/node/render.ts');
+  const { nearestFrame } = await import('../packages/mde-core/src/ticks.ts');
+  const film = readFilm(file);
+  const only = value('--scenes')?.split(',');
+  const stage = await openStage({ files: film.files, credits: film.credits, plans: film.plans, cacheDir: path.resolve('.media-cache/mde8/clips') });
+  try {
+    const res = await stage.compile(film.input);
+    if (!res.ir) { print(res); process.exitCode = 1; return; }
+    const unknown = only?.filter((k) => !res.ir.sequences.some((q) => q.scenes.some((s) => s.key === k)));
+    if (unknown?.length) throw new Error(`Scènes inconnues : ${unknown.join(', ')}`);
+    fs.mkdirSync(out, { recursive: true });
+    const scenes = [];
+    for (const seq of res.ir.sequences) {
+      const mine = seq.scenes.filter((s) => !only || only.includes(s.key));
+      if (!mine.length) continue;
+      await stage.load(res.ir, seq);
+      for (const s of mine) {
+        const b = s.beats.at(-1);
+        await stage.seek(Math.max(nearestFrame(b.start, res.ir.fps), nearestFrame(b.end, res.ir.fps) - 14));
+        const picture = path.join(out, `${String(scenes.length).padStart(3, '0')}.jpg`);
+        fs.writeFileSync(picture, await stage.page.screenshot({ type: 'jpeg', quality: 80 }));
+        scenes.push({ key: s.key, picture });
+      }
+    }
+    const sheets = [];
+    for (let at = 0; at < scenes.length; at += 24) {
+      const sheet = path.join(out, `planche-${sheets.length + 1}.jpg`);
+      const rows = Math.ceil(Math.min(24, scenes.length - at) / 4);
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-start_number', String(at), '-i', path.join(out, '%03d.jpg'), '-vf', `scale=480:270,tile=4x${rows}`, '-frames:v', '1', sheet]);
+      sheets.push(sheet);
+    }
+    console.log(JSON.stringify({ ok: true, scenes, sheets }, null, 2));
+  } finally { await stage.close(); }
+}
+
 try {
-  if (!file || !['check', 'migrate', 'render', 'qa'].includes(argv[0])) usage();
+  if (!file || !['check', 'migrate', 'render', 'qa', 'preview'].includes(argv[0])) usage();
   else if (argv[0] === 'migrate') migrate();
   else if (argv[0] === 'render') await render();
   else if (argv[0] === 'qa') await qa();
+  else if (argv[0] === 'preview') await preview();
   else {
     const res = flag('--legacy') ? readLegacy(JSON.parse(fs.readFileSync(file, 'utf8'))) : compileProject(loadProject(file));
     print({ ok: res.ok, diagnostics: res.diagnostics, shares: res.shares ?? (res.ir && registerShares(lintInputOf(res.ir))) });

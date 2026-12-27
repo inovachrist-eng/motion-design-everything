@@ -86,6 +86,20 @@ const INVALID: Record<DiagnosticCode, () => Input> = {
     ...['t9', 't0', 't9'].map((subject, i) => beat(i + 1, [], { camera: { mode: 'track', subject, framing: 'medium' } })),
   ], { perScene: false }) as Input,
   MDE8_LINT_UNLINKED_SCENES: () => film([beat(0, [textObj(0)]), beat(1, [textObj(1)])]) as Input,
+  MDE9_STAGING_IN_V8: edit((_, s) => { s.scenes[0].mood = 'night'; }),
+  MDE9_DECOR_UNKNOWN: edit((x, s) => { x.project.$schema = 'mde/v9'; s.scenes[0].decor = 'nowhere'; }),
+  MDE9_PLANS_OUTDATED: edit((x) => {
+    const id = Object.keys(x.project.assets)[0]!;
+    x.project.$schema = 'mde/v9';
+    x.project.assets[id].plans = './plans';
+    x.assets[id].plansOf = 'another picture';
+  }),
+  MDE9_LINT_REPEATED_TRANSITION: () => {
+    const x = film([0, 1, 2, 3].map((i) => beat(i, [textObj(i)], i ? { camera: { mode: 'track', subject: `t${i}`, framing: 'wide' } } : {}))) as Input;
+    x.project.$schema = 'mde/v9';
+    for (const sc of x.project.acts[0].sequences[0].scenes.slice(1)) sc.enter = 'slide';
+    return x;
+  },
 };
 
 describe('mde-core: one invalid example per diagnostic code', () => {

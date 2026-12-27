@@ -35,6 +35,7 @@ import {
 } from '../../../packages/component-registry/src/index.ts';
 import { validateMdeSpec } from '../../../packages/shared-schemas/src/index.ts';
 import { apiRequest, compactJson, paginate } from './client.ts';
+import { registerFilmTools } from './film-tools.ts';
 import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
 
 const execFileAsync = promisify(execFile);
@@ -1639,6 +1640,7 @@ export function createMotionStudioMcpServer(): McpServer {
     }),
   );
 
+  registerFilmTools(server, REPO_ROOT);
   return server;
 }
 

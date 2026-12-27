@@ -50,7 +50,7 @@ export function look(): Seen {
   });
 
   const world = document.querySelector<HTMLElement>('[data-world]')!;
-  const strays = [...world.children, ...(world.nextElementSibling?.children ?? [])].filter((e): e is HTMLElement => e instanceof HTMLElement && !('obj' in e.dataset || 'move' in e.dataset || 'credit' in e.dataset) && e.getClientRects().length > 0).map((e) => (e.textContent || e.tagName).slice(0, 40));
+  const strays = [...world.children, ...(world.nextElementSibling?.children ?? [])].filter((e): e is HTMLElement => e instanceof HTMLElement && !('obj' in e.dataset || 'move' in e.dataset || 'credit' in e.dataset || 'station' in e.dataset || 'bar' in e.dataset) && e.getClientRects().length > 0).map((e) => (e.textContent || e.tagName).slice(0, 40));
   const travelling = [...document.querySelectorAll<HTMLElement>('[data-move]')].some((e) => e.style.display !== 'none');
   return { texts, objects, strays, travelling };
 }
@@ -84,7 +84,7 @@ export async function picture(a: { png: string; label: string | null; reference:
   c.imageSmoothingQuality = 'high';
   c.drawImage(bitmap, 0, 0, 480, 270);
   const d = c.getImageData(0, 0, 480, 270).data;
-  if (a.reference) { w.__qa = { empty: d, thumbs: [] }; return 0; }
+  if (a.reference) { w.__qa.empty = d; return 0; }
   if (a.label !== null) {
     c.fillStyle = '#fff'; c.fillRect(0, 270, 480, 30);
     c.fillStyle = '#111'; c.font = '18px "MDE Text"'; c.fillText(a.label, 8, 291, 464);

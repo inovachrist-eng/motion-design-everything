@@ -24,6 +24,8 @@ export type QaCode = keyof typeof QA_CODES;
 
 const MIN_PX = 26;
 const MAX_UPSCALE = 1.5;
+/** While a sheet closes or opens a chapter, nothing can be judged. */
+const CURTAIN = secToTick(0.4);
 const W = 1920;
 const H = 1080;
 
@@ -56,7 +58,7 @@ export async function inspectFilm(stage: Stage, ir: IrProject): Promise<QaReport
           if (!found.has(id)) found.set(id, { code, severity, category: 'visual', sceneKey: scene.key, ...(objectKey ? { objectKey } : {}), rootCause, suggestedFix, measured: { sec: round(tickToSec(t)), ...measured } });
         };
         const seen = await stage.page.evaluate(look);
-        const calm = !seen.travelling && !seq.cameraMoves.some((m) => m.start <= t && m.end > t);
+        const calm = !seen.travelling && !(seq.curtain.in && t < seq.start + CURTAIN) && !(seq.curtain.out && t > seq.end - CURTAIN) && !seq.cameraMoves.some((m) => m.start <= t && m.end > t);
         const resting = (o: IrObject) => t >= o.life.settled && t < o.life.exitStart;
 
         // Objects: the plan and the picture must tell the same story.
@@ -115,6 +117,8 @@ export async function inspectFilm(stage: Stage, ir: IrProject): Promise<QaReport
         }
 
         if (frame === middle) {
+          // A dressed set is not a subject: only what the project shows counts.
+          if (seq.stations.length) await stage.page.evaluate(picture, { png: await without('[data-obj],[data-obj] *{visibility:hidden!important}'), label: null, reference: true });
           const share = await stage.page.evaluate(picture, { png: await shot(), label: `${clock(tickToSec(t))}  ${beat.key}`, reference: false });
           thumbs += 1;
           if (share < 0.0015 && !isBreath(beat)) add('MDE8_QA_EMPTY_PICTURE', undefined, `Le milieu du beat « ${beat.key} » est vide.`, 'Montrer quelque chose, ou rattacher cette phrase au beat voisin.', { filled: `${(share * 100).toFixed(2)} %` });

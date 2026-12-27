@@ -10,6 +10,7 @@ import type { IrProject, IrSequence } from '../../../mde-core/src/ir.ts';
 import { estimateProbe, type Face, type MeasureProbe } from '../../../mde-core/src/layout.ts';
 import type { CompileInput } from '../../../mde-core/src/structure.ts';
 import { frameToTick, nearestFrame, ticksPerFrame } from '../../../mde-core/src/ticks.ts';
+import type { Plans } from '../../../mde-core/src/node/load-project.ts';
 import type * as StageApi from '../stage.ts';
 import type { StageAsset } from '../stage.ts';
 import { FONT_FACES } from '../theme.ts';
@@ -49,7 +50,7 @@ export interface Stage {
 }
 
 /** `files`: asset id → absolute path. Nothing is ever fetched from the network. */
-export async function openStage(options: { files?: Record<string, string>; credits?: Record<string, string>; cacheDir?: string; scale?: number; capture?: 'png' | 'jpeg' | 'canvas' } = {}): Promise<Stage> {
+export async function openStage(options: { files?: Record<string, string>; /** Pictures cut into depth planes. */ plans?: Record<string, Plans>; credits?: Record<string, string>; cacheDir?: string; scale?: number; capture?: 'png' | 'jpeg' | 'canvas' } = {}): Promise<Stage> {
   const files = options.files ?? {};
   const served = new Map<string, string>(FONT_FACES.map((f) => [`/fonts/${f.file}`, path.join(FONTS, f.file)]));
   const js = await stageBundle();
@@ -133,6 +134,7 @@ export async function openStage(options: { files?: Record<string, string>; credi
       async load(ir, sequence) {
         fps = ir.fps;
         const assets: Record<string, StageAsset> = {};
+        const serve = (id: string, f: string) => { const url = `/plans/${encodeURIComponent(id)}/${f}`; served.set(decodeURIComponent(url), path.join(options.plans![id]!.dir, f)); return url; };
         for (const o of sequence.objects.filter((x) => x.register === 'media')) {
           const id = String(o.props.asset);
           const file = files[id];
@@ -146,8 +148,16 @@ export async function openStage(options: { files?: Record<string, string>; credi
           } else {
             const url = `/media/${encodeURIComponent(id)}${path.extname(file)}`;
             served.set(decodeURIComponent(url), file);
-            assets[id] = { url, ...(credit ? { credit } : {}) };
+            const plans = ir.look === 'depth' ? options.plans?.[id] : undefined;
+            assets[id] = { url: plans ? serve(id, plans.plans[0]!.file) : url, ...(credit ? { credit } : {}), ...(plans ? { planes: plans.plans.map((p) => ({ url: serve(id, p.file), depth: p.depth })) } : {}) };
           }
+        }
+        for (const { decor: id } of sequence.stations) {
+          if (!id) continue;
+          const plans = options.plans?.[id];
+          if (!plans) throw new Error(`Décor absent pour « ${id} »`);
+          const credit = options.credits?.[id];
+          assets[id] = { ...assets[id], ...(credit ? { credit } : {}), decor: Object.fromEntries(Object.entries(plans.decor).map(([mood, f]) => [mood, serve(id, f)])) };
         }
         await page.evaluate((x) => window.mde8.load(x), { sequence, assets, ticksPerFrame: ticksPerFrame(fps), canvas: options.capture === 'canvas' });
         await showNotice();

@@ -1,7 +1,7 @@
 import type { DiagnosticCode, Diagnostics } from './diagnostics.ts';
 import { mediaManifestSchema, partsOf, projectSchema, registerOf, type Kind, type MediaManifest, type Project, type SceneObject } from './schema.ts';
 
-export interface AssetFacts { exists: boolean; sha256?: string; durationSec?: number; manifest?: unknown }
+export interface AssetFacts { exists: boolean; /** What the depth planes were cut from, null when they are missing. */ plansOf?: string | null; decor?: boolean; sha256?: string; durationSec?: number; manifest?: unknown }
 export interface CompileInput { project: unknown; transcript: unknown; assets?: Record<string, AssetFacts> }
 
 const PLACEHOLDER = /^(à renseigner|a renseigner|à compléter|a completer|todo|tbd|xxx+|pilot|placeholder|lorem ipsum.*|\.\.\.|…)$/i;
@@ -105,6 +105,12 @@ export function checkStructure(p: Project, assets: Record<string, AssetFacts>, o
       seq.scenes.forEach((scene, s) => {
         dup(sceneKeys, scene.key, 'scène', `${sp}.scenes[${s}]`);
         const beats = new Set<string>();
+        const staged = [scene.mood && 'mood', scene.decor && 'decor', scene.enter && 'enter', scene.beats.some((x) => x.show.some((o) => (o.kind === 'text' && (o.mark || o.art)) || (o.kind === 'number' && o.icon))) && 'mark/art'].filter(Boolean);
+        if (p.$schema === 'mde/v8' && staged.length) out.add('MDE9_STAGING_IN_V8', { sceneKey: scene.key, propertyPath: `${sp}.scenes[${s}]`, rootCause: `« ${staged.join(', ')} » n’existe que dans le format mde/v9.`, suggestedFix: 'Écrire "$schema": "mde/v9", ou retirer ces champs.' });
+        if (scene.decor) {
+          used.add(scene.decor);
+          if (!p.assets[scene.decor] || !assets[scene.decor]?.decor) out.add('MDE9_DECOR_UNKNOWN', { sceneKey: scene.key, propertyPath: `${sp}.scenes[${s}].decor`, rootCause: `« ${scene.decor} » n’a pas de silhouette détourée.`, suggestedFix: 'Citer un asset dont le dossier « plans » contient un décor.' });
+        }
         scene.beats.forEach((beat, b) => {
           const bp = `${sp}.scenes[${s}].beats[${b}]`;
           dup(beats, beat.key, 'beat', bp);
@@ -141,6 +147,10 @@ export function checkStructure(p: Project, assets: Record<string, AssetFacts>, o
       });
     });
   });
+  for (const [id, a] of Object.entries(p.assets)) {
+    const facts = assets[id];
+    if (a.plans && facts?.exists && facts.plansOf !== facts.sha256) out.add('MDE9_PLANS_OUTDATED', { propertyPath: `assets.${id}.plans`, rootCause: facts.plansOf ? 'Les plans ont été découpés dans une autre version de cette photo.' : 'Le dossier des plans est absent ou incomplet.', suggestedFix: 'Refaire la découpe de cette photo.' });
+  }
   for (const id of Object.keys(p.assets)) {
     if (!used.has(id)) out.add('MDE8_ASSET_UNUSED', { propertyPath: `assets.${id}`, rootCause: `L’asset « ${id} » n’est jamais montré.`, suggestedFix: 'Le retirer ou l’utiliser.' });
   }

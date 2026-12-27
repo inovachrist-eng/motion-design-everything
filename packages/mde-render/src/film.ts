@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Diagnostic } from '../../mde-core/src/diagnostics.ts';
 import type { IrProject, IrSegment, IrSequence } from '../../mde-core/src/ir.ts';
-import { loadProject, sha256File } from '../../mde-core/src/node/load-project.ts';
+import { loadProject, readPlans, sha256File, type Plans } from '../../mde-core/src/node/load-project.ts';
 import { transcriptSchema } from '../../mde-core/src/schema.ts';
 import type { CompileInput } from '../../mde-core/src/structure.ts';
 import { nearestFrame, tickToSec } from '../../mde-core/src/ticks.ts';
@@ -30,18 +30,21 @@ const SEGMENTS_PER_BROWSER = 20;
 /** Generous: measured films stay under 0.6 MB per second in 1080p. */
 const BYTES_PER_SEC = 1.5e6;
 
-export interface FilmInput { input: CompileInput; files: Record<string, string>; credits: Record<string, string> }
+export interface FilmInput { input: CompileInput; plans?: Record<string, Plans>; files: Record<string, string>; credits: Record<string, string> }
 export function readFilm(projectFile: string): FilmInput {
   const input = loadProject(projectFile);
   const dir = path.dirname(path.resolve(projectFile));
   const files: Record<string, string> = {};
   const credits: Record<string, string> = {};
-  for (const [id, a] of Object.entries((input.project as { assets?: Record<string, { src: string }> }).assets ?? {})) {
+  const plans: Record<string, Plans> = {};
+  for (const [id, a] of Object.entries((input.project as { assets?: Record<string, { src: string; plans?: string }> }).assets ?? {})) {
     files[id] = path.resolve(dir, a.src);
+    const cut = a.plans ? readPlans(path.resolve(dir, a.plans)) : null;
+    if (cut) plans[id] = cut;
     const credit = (input.assets?.[id]?.manifest as { attribution?: string } | undefined)?.attribution;
     if (credit) credits[id] = credit;
   }
-  return { input, files, credits };
+  return { input, files, credits, plans };
 }
 
 export interface RenderOptions {
@@ -78,7 +81,7 @@ export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<Fil
   const base = out.replace(/\.mp4$/i, '');
   const clips = path.join(path.dirname(cache.dir), 'clips');
   const started = Date.now();
-  const options = { files: film.files, credits: film.credits, scale: profile.scale, capture: profile.capture as 'png' | 'jpeg' | 'canvas', cacheDir: clips };
+  const options = { files: film.files, plans: film.plans ?? {}, credits: film.credits, scale: profile.scale, capture: profile.capture as 'png' | 'jpeg' | 'canvas', cacheDir: clips };
   let stage = await openStage(profile.quantizer !== null && o.chip !== false ? { ...options, capture: 'canvas' } : options);
   let chip: string | null = null;
   const temporary = [`${base}.mix.wav`, `${base}.list.txt`, `${base}.partial.mp4`];
@@ -106,10 +109,10 @@ export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<Fil
     const kept = (s: IrSegment) => Array.from({ length: s.endFrame - s.startFrame }, (_, i) => s.startFrame + i).filter((f) => f % step === 0);
     const ffmpeg = execFileSync('ffmpeg', ['-version'], { encoding: 'utf8' }).split('\n')[0];
     const digest = new Map<string, string>();
-    const contentOf = (id: string) => { let d = digest.get(id); if (!d) digest.set(id, (d = sha256File(film.files[id]!))); return d; };
+    const contentOf = (id: string) => { let d = digest.get(id); if (!d) digest.set(id, (d = [film.files[id]!, ...(film.plans?.[id] ? [...film.plans[id].plans.map((x) => x.file), ...Object.values(film.plans[id].decor)].map((f) => path.join(film.plans![id]!.dir, f)) : [])].map(sha256File).join())); return d; };
     const jobs: { seq: IrSequence; frames: number[]; key: string }[] = [];
     for (const seq of ir.sequences) for (const s of seq.segments) {
-      const media = [...new Set(seq.objects.filter((x) => x.register === 'media').map((x) => String(x.props.asset)))].sort().map((id) => [id, contentOf(id), film.credits[id]]);
+      const media = [...new Set([...seq.objects.filter((x) => x.register === 'media').map((x) => String(x.props.asset)), ...seq.stations.flatMap((x) => x.decor ?? [])])].sort().map((id) => [id, contentOf(id), film.credits[id]]);
       const frames = kept(s);
       if (!frames.length) continue;
       const key = SegmentCache.key({ picture: s.fingerprint, media, stage: stage.version, ffmpeg, encoder: ENCODER_VERSION, profile, chip, step, phase: (frames[0]! - s.startFrame), banner });

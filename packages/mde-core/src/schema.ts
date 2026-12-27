@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ICON_NAMES } from './icons.ts';
+import { MOODS, TRANSITIONS } from './staging.ts';
 import { SUPPORTED_FPS } from './ticks.ts';
 
 const key = z.string().regex(/^[a-z][a-z0-9-]*$/, 'lettres minuscules, chiffres et tirets');
@@ -32,8 +33,10 @@ const chart = { ...base, unit: text, source: text.optional(), data: z.array(datu
 const media = { ...base, asset: text, must: z.array(text).default([]) };
 
 export const objectSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ ...base, kind: z.literal('number'), value: z.number().finite(), unit: text.optional(), source: text.optional() }),
-  z.strictObject({ ...base, kind: z.literal('text'), text, icon }),
+  z.strictObject({ ...base, kind: z.literal('number'), value: z.number().finite(), unit: text.optional(), source: text.optional(), /** v9: what the figure is about, as a large emblem beside it. */ icon, art: z.enum(['left', 'right']).optional() }),
+  z.strictObject({ ...base, kind: z.literal('text'), text, icon,
+    /** v9: the words to underline with a marker, and the side of the big emblem. */
+    mark: text.optional(), art: z.enum(['left', 'right', 'above']).optional() }),
   z.strictObject({ ...base, kind: z.literal('quote'), text, author: text, source: text.optional() }),
   z.strictObject({ ...chart, kind: z.literal('bar-chart') }),
   z.strictObject({ ...chart, kind: z.literal('line-chart') }),
@@ -69,18 +72,23 @@ export const beatSchema = z.strictObject({
   /** An empty `say` is an interlude: the picture lives while nobody speaks. */
   key, say: z.string().trim(), function: z.enum(FUNCTIONS), show: z.array(objectSchema).default([]), camera: cameraSchema,
 });
-export const sceneSchema = z.strictObject({ key, idea: text, beats: z.array(beatSchema).min(1) });
+export const sceneSchema = z.strictObject({
+  key, idea: text, beats: z.array(beatSchema).min(1),
+  /** v9 only. Without them, the compiler chooses according to what the scene says. */
+  mood: z.enum(MOODS).optional(), decor: text.optional(), enter: z.enum(TRANSITIONS).optional(),
+});
 export const sequenceSchema = z.strictObject({ key, scenes: z.array(sceneSchema).min(1) });
 export const actSchema = z.strictObject({ key, sequences: z.array(sequenceSchema).min(1) });
 
 export const projectSchema = z.strictObject({
-  $schema: z.literal('mde/v8'),
+  /** "mde/v9" is the same language, staged in depth. */
+  $schema: z.enum(['mde/v8', 'mde/v9']),
   title: text,
   tokensRef: text.optional(),
   transcriptRef: text,
   profile: z.enum(['documentary', 'documentary.no-actor']),
   fps: z.number().refine((v) => SUPPORTED_FPS.includes(v), 'cadence non prise en charge').default(24),
-  assets: z.record(z.string(), z.strictObject({ src: text, manifest: text })).default({}),
+  assets: z.record(z.string(), z.strictObject({ src: text, manifest: text, /** v9: folder of the picture cut into depth planes. */ plans: text.optional() })).default({}),
   acts: z.array(actSchema).min(1),
 });
 

@@ -1,5 +1,6 @@
 import type { Shape, TextItem } from './layout.ts';
 import type { Register } from './schema.ts';
+import type { IrStation, IrTransition } from './staging.ts';
 import type { Fps, Tick } from './ticks.ts';
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -51,12 +52,18 @@ export interface IrSequence {
   camera: Track<CameraPose>;
   cameraMoves: IrCameraMove[];
   moves: IrMagicMove[];
+  /** Empty in the flat look. */
+  stations: IrStation[];
+  transitions: IrTransition[];
+  /** A sheet closes this sequence, or opens it, so that a chapter never starts on a bare cut. */
+  curtain: { in: boolean; out: boolean };
   segments: IrSegment[];
 }
 
 export interface IrProject {
   schema: 'mde/v8-ir';
   title: string;
+  look: 'flat' | 'depth';
   profile: string;
   fps: Fps;
   width: 1920;

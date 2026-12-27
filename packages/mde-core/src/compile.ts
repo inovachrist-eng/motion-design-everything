@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import { Diagnostics, type Diagnostic } from './diagnostics.ts';
 import { evalTrack, type CameraPose, type IrObject, type IrProject, type IrResource, type IrSequence, type Rect, type Track } from './ir.ts';
+import type { IrStation } from './staging.ts';
 import { contains, estimateProbe, framePose, overlapArea, placeObject, project as toScreen, shiftPlaced, STAGE, STATION_PITCH, type MeasureProbe } from './layout.ts';
 import { lintIr } from './lint-ir.ts';
 import { RULES } from './rules.ts';
+import { chooseMood, chooseTransition, type Mood, type TransitionStyle } from './staging.ts';
 import { partsOf, registerOf, transcriptSchema, type Beat, type SceneObject } from './schema.ts';
 import { checkStructure, parseProject, type CompileInput } from './structure.ts';
 import { fpsOf, frameToTick, nearestFrame, secToTick, snap, ticksPerFrame, tickToSec, type Tick } from './ticks.ts';
@@ -15,6 +17,8 @@ const ENTER = 0.45;
 const EXIT = 0.4;
 const MORPH = 0.7;
 const SEGMENT_SEC = 10;
+/** Long enough to be read as a movement, short enough not to hold back the voice. */
+const PASSAGE = 0.85;
 
 interface TimedBeat { beat: Beat; path: string; sceneKey: string; from: number; to: number; start: Tick; end: Tick }
 
@@ -139,6 +143,11 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
 
   // 5-6. Measure and resolve, one continuous stage per sequence.
   const sequences: IrSequence[] = [];
+  const depth = p.$schema === 'mde/v9';
+  const moods: Mood[] = [];
+  let stationCount = 0;
+  const passages: { style: TransitionStyle; sceneKey: string }[] = [];
+  const lastSequence = p.acts.at(-1)!.sequences.at(-1)!;
   const resources: IrResource[] = [];
   for (const act of p.acts) {
     const anchors: IrObject[] = [];
@@ -146,7 +155,7 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
     for (const seq of act.sequences) {
       const first = timed.get(seq.scenes[0]!.beats[0]!)!;
       const end = timed.get(seq.scenes.at(-1)!.beats.at(-1)!)!.end;
-      const ir: IrSequence = { key: seq.key, actKey: act.key, start: first.start, end, scenes: [], objects: [], camera: [], cameraMoves: [], moves: [], segments: [] };
+      const ir: IrSequence = { key: seq.key, actKey: act.key, start: first.start, end, scenes: [], objects: [], camera: [], cameraMoves: [], moves: [], stations: [], transitions: [], curtain: { in: depth && sequences.length > 0, out: depth && seq !== lastSequence }, segments: [] };
       const source = new Map<string, { o: SceneObject; obj: IrObject; sceneIndex: number; path: string }>();
 
       // A scene that receives a shared object stays on the same spot; any other idea gets a new one.
@@ -166,7 +175,7 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
         for (const t of beats) t.beat.show.forEach((o, i) => {
           const path = `${t.path}.show[${i}]`;
           const originX = o.lifecycle === 'act-anchor' ? 0 : stations[sceneIndex]! * STATION_PITCH;
-          const placed = shiftPlaced(placeObject(o, probe), originX);
+          const placed = shiftPlaced(placeObject(o, probe, depth), originX);
           const where = { sceneKey: scene.key, objectKey: o.key, propertyPath: path };
           if (placed.overflow) {
             out.add('MDE8_TEXT_OUT_OF_SAFE_AREA', { ...where, measured: { overflowPx: placed.overflow.px, basis: probe.basis }, rootCause: `« ${placed.overflow.text} » dépasse sa zone de ${placed.overflow.px} px.`, suggestedFix: 'Raccourcir le texte, réduire « size » ou choisir une zone plus large.' });
@@ -247,6 +256,18 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
 
       for (const o of ir.objects) o.onMedia = o.register !== 'media' && ir.objects.some((m) => m.register === 'media' && m.place === 'full' && m.originX === o.originX && m.life.enter < o.life.exit && m.life.exit > o.life.enter);
 
+      if (depth) seq.scenes.forEach((scene, i) => {
+        const originX = stations[i]! * STATION_PITCH;
+        const { start, end: until } = ir.scenes[i]!;
+        const known = ir.stations.find((x) => x.originX === originX);
+        if (known) { known.end = until; return; }
+        const full = scene.beats[0]!.show.some((o) => o.place === 'full');
+        // Behind a full picture nothing shows: it neither uses nor breaks the alternation.
+        const mood = scene.mood ?? (full ? 'night' : chooseMood(scene.beats[0]!.function, moods));
+        if (!full) moods.push(mood);
+        ir.stations.push({ originX, mood, decor: full ? null : scene.decor ?? null, full, start, end: until, index: stationCount++ });
+      });
+
       resolveCamera(ir, seq.scenes.flatMap((s) => s.beats.map((b) => timed.get(b)!)));
       for (const { o, obj, path } of source.values()) {
         const r = resources.find((x) => x.id === `${seq.key}/${o.key}`);
@@ -298,6 +319,7 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
         target = pose!;
       }
       const from: CameraPose = fresh ? (still || full ? target : { cx: obj.originX + STAGE.w / 2, cy: STAGE.h / 2, zoom: 1 }) : pose!;
+      const station0 = station;
       station = obj.originX;
       if (fresh || !ir.camera.length) ir.camera.push({ at: t.start, value: from, ease: 'hold' });
       const distance = Math.hypot(target.cx - from.cx, target.cy - from.cy) / STAGE.w + Math.abs(Math.log(target.zoom / from.zoom));
@@ -308,6 +330,25 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
         const wanted = part ? obj.slotEnter[part]! : obj.life.enter;
         // A travel leaves on the first word: waiting would show an empty spot.
         const travels = arrives && !fresh;
+        if (travels && depth) {
+          const [a, b] = [station0, obj.originX].map((x) => ir.stations.find((s) => s.originX === x)!) as [IrStation, IrStation];
+          const scene = p!.acts.flatMap((x) => x.sequences).flatMap((x) => x.scenes).find((x) => x.key === t.sceneKey)!;
+          const style = scene.enter ?? chooseTransition({ fn: t.beat.function, kinds: t.beat.show.map((o) => o.kind), toFull: b.full, fromFull: a.full }, passages.map((x) => x.style));
+          passages.push({ style, sceneKey: t.sceneKey });
+          // The next set arrives with its first word. Until then we stay on what we were watching: an empty set says nothing.
+          const first = Math.min(...ir.objects.filter((o) => o.originX === obj.originX).flatMap((o) => (o.slots && Object.keys(o.slotEnter).length ? Object.values(o.slotEnter) : [o.life.enter])));
+          const begin = Math.max(t.start, Math.min(first - at(PASSAGE * 0.7), t.end - at(PASSAGE)));
+          const end = Math.min(begin + at(PASSAGE), t.end);
+          landed = end;
+          a.end = Math.max(a.end, end);
+          ir.transitions.push({ style, from: a.originX, to: b.originX, start: begin, end, pose: { ...from, cx: from.cx - a.originX } });
+          ir.camera.push({ at: begin, value: from, ease: 'hold' }, { at: begin, value: target, ease: 'hold' });
+          ir.cameraMoves.push({ beatKey: t.beat.key, sceneKey: t.sceneKey, mode: cam.mode, subject: cam.subject, start: begin, end, motivated });
+          for (const o of ir.objects) linger(o, obj, t.start, end);
+          pose = target;
+          previousSubject = cam.subject;
+          continue;
+        }
         const start = travels ? t.start : Math.min(Math.max(t.start, wanted), t.end - perFrame);
         const length = cam.transitionStyle === 'cut' ? 0 : at(0.6 + Math.min(1, distance) * 1.2);
         const end = Math.min(start + length, t.end);
@@ -366,7 +407,8 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
       // What happens just outside can still show inside (a fading credit), hence the margin.
       const [lo, hi] = [a - secToTick(1), b + secToTick(1)];
       const near = <T,>(track: Track<T>) => track.filter((k, i) => (track[i + 1]?.at ?? Infinity) >= lo && (track[i - 1]?.at ?? -Infinity) <= hi);
-      const content = fromStart({ frames: endFrame - f, fps, basis: probe.basis, objects: ir.objects.filter((o) => o.life.enter < hi && o.life.exit > lo), camera: near(ir.camera), moves: ir.moves.filter((m) => m.start < hi && m.end > lo) }, a);
+      const content = fromStart({ frames: endFrame - f, fps, basis: probe.basis, objects: ir.objects.filter((o) => o.life.enter < hi && o.life.exit > lo), camera: near(ir.camera), moves: ir.moves.filter((m) => m.start < hi && m.end > lo),
+        ...(depth ? { stations: ir.stations.filter((x) => x.start < hi && x.end > lo).map((x) => ({ ...x, start: x.start - a, end: x.end - a })), transitions: ir.transitions.filter((x) => x.start < hi && x.end > lo).map((x) => ({ ...x, start: x.start - a, end: x.end - a })), curtain: [ir.curtain.in && ir.start > lo ? ir.start - a : null, ir.curtain.out && ir.end < hi ? ir.end - a : null] } : {}) }, a);
       list.push({ index: list.length, startFrame: f, endFrame, fingerprint: crypto.createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16) });
     }
     return list;
@@ -394,8 +436,16 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
     }
   }
 
-  const ir: IrProject = { schema: 'mde/v8-ir', title: p.title, profile: p.profile, fps, width: 1920, height: 1080, totalTicks, measuredBy: probe.basis, sequences, resources };
+  const ir: IrProject = { schema: 'mde/v8-ir', title: p.title, look: depth ? 'depth' : 'flat', profile: p.profile, fps, width: 1920, height: 1080, totalTicks, measuredBy: probe.basis, sequences, resources };
   assertIr(ir);
+  // A transition loses its meaning as soon as it becomes a habit.
+  passages.forEach((x, i) => {
+    if (i > 1 && passages[i - 1]!.style === x.style && passages[i - 2]!.style === x.style) out.add('MDE9_LINT_REPEATED_TRANSITION', { sceneKey: x.sceneKey, rootCause: `Trois transitions « ${x.style} » de suite.`, suggestedFix: 'Retirer « enter » pour laisser le moteur choisir, ou en citer une autre.' });
+  });
+  for (const style of new Set(passages.map((x) => x.style))) {
+    const share = passages.filter((x) => x.style === style).length / passages.length;
+    if (passages.length >= 10 && share > 0.35) out.add('MDE9_LINT_REPEATED_TRANSITION', { measured: { pct: Math.round(share * 100), maxPct: 35 }, rootCause: `« ${style} » sert à ${Math.round(share * 100)} % des passages du film.`, suggestedFix: 'Varier « enter », ou laisser le moteur choisir.' });
+  }
   lintIr(ir, out);
   return done(ir);
 }

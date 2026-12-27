@@ -41,7 +41,7 @@ export const estimateProbe: MeasureProbe = {
 
 export type TextRole = 'value' | 'unit' | 'title' | 'body' | 'label' | 'detail' | 'author';
 /** What is measured is what is drawn: the stage places these boxes as they are. */
-export interface TextItem { id: string; role: TextRole; part?: string; text: string; px: number; face: Face; box: Rect }
+export interface TextItem { id: string; role: TextRole; part?: string; text: string; px: number; face: Face; box: Rect; align?: 'left' }
 export type Shape =
   | { type: 'bar'; part: string; rect: Rect; tone: string }
   | { type: 'axis'; from: [number, number]; to: [number, number] }
@@ -50,7 +50,8 @@ export type Shape =
   | { type: 'dot'; part: string; at: [number, number]; r: number; tone: string }
   /** A share of a ring, in turns from the top. */
   | { type: 'arc'; part: string; at: [number, number]; r: number; width: number; from: number; to: number; tone: string }
-  | { type: 'icon'; part?: string; name: IconName; rect: Rect }
+  /** `emblem`: large enough to be shown as a solid object. */
+  | { type: 'icon'; part?: string; name: IconName; rect: Rect; emblem?: true }
   | { type: 'link'; from: string; to: string; start: [number, number]; end: [number, number] };
 export interface Placed { box: Rect; slots: Record<string, Rect>; texts: TextItem[]; shapes: Shape[]; overflow: { text: string; px: number } | null }
 
@@ -89,7 +90,7 @@ function columnsOf(nodes: { id: string }[], links: [string, string][]): Map<stri
 }
 
 /** Turns a semantic place into rectangles, texts and shapes, using measured text. */
-export function placeObject(o: SceneObject, probe: MeasureProbe): Placed {
+export function placeObject(o: SceneObject, probe: MeasureProbe, depth = false): Placed {
   const zone = o.place === 'full' ? SAFE : PLACE_RECT[o.place];
   const slots: Record<string, Rect> = {};
   const texts: TextItem[] = [];
@@ -107,6 +108,16 @@ export function placeObject(o: SceneObject, probe: MeasureProbe): Placed {
   };
   const done = (box: Rect): Placed => ({ box, slots, texts, shapes, overflow });
 
+  if (o.kind === 'number' && o.icon) {
+    // The figure on one side, what it is about on the other.
+    const { icon, art, ...plain } = o;
+    const [w, side] = [PLACE_RECT.main.w, 620];
+    const figure = placeObject(plain as SceneObject, probe);
+    const left = art === 'left';
+    const shifted = shiftPlaced(figure, PLACE_RECT.main.x + (left ? side + (w - side) / 2 : (w - side) / 2) - STAGE.w / 2);
+    const rect = { x: left ? PLACE_RECT.main.x : PLACE_RECT.main.x + w - side, y: PLACE_RECT.main.y + (PLACE_RECT.main.h - side) / 2, w: side, h: side };
+    return { ...shifted, box: union([shifted.box, rect]), shapes: [{ type: 'icon', name: icon!, rect, emblem: true }] };
+  }
   if (o.kind === 'number') {
     const px = SIZE_PX[o.size ?? 'hero'] * (o.size === undefined || o.size === 'hero' ? 1.5 : 1);
     const unitPx = Math.max(SIZE_PX.label, Math.round(px * 0.17));
@@ -118,6 +129,25 @@ export function placeObject(o: SceneObject, probe: MeasureProbe): Placed {
   if (o.kind === 'text') {
     const size = o.size ?? 'title';
     const large = size === 'hero' || size === 'title';
+    /** Lines share a left edge. */
+    const flush = (box: Rect, x: number): Rect => { const item = texts.at(-1)!; item.align = 'left'; item.box = { ...box, x }; return item.box; };
+    if (depth && large && o.icon) {
+      const above = o.art === 'above' || o.place !== 'main';
+      const side = above ? Math.min(400, zone.h * 0.62) : 620;
+      const left = o.art === 'left';
+      const room = above ? { ...zone, y: zone.y + side + 24, h: zone.h - side - 24 } : { x: left ? zone.x + side + 80 : zone.x, y: zone.y, w: zone.w - side - 80, h: zone.h };
+      const px = [size === 'hero' ? 200 : 150, 132, 116, 100].find((q) => { const m = wrap(probe, o.text, q, 'display', room.w); return m.width <= room.w && m.lines.length <= (above ? 1 : 3) && m.lines.length * q * LINE_HEIGHT <= room.h; }) ?? SIZE_PX.title;
+      const centred = write('text', 'title', o.text, px, 'display', room);
+      const box = above ? centred : flush(centred, room.x);
+      const rect = above ? { x: zone.x + (zone.w - side) / 2, y: zone.y, w: side, h: side } : { x: left ? zone.x : zone.x + zone.w - side, y: zone.y + (zone.h - side) / 2, w: side, h: side };
+      shapes.push({ type: 'icon', name: o.icon, rect, emblem: true });
+      return done(union([box, rect]));
+    }
+    if (depth && large && (o.place === 'left' || o.place === 'right')) {
+      const px = [132, 116, 100].find((q) => { const m = wrap(probe, o.text, q, 'display', zone.w); return m.width <= zone.w && m.lines.length <= 4; }) ?? SIZE_PX.title;
+      return done(flush(write('text', 'title', o.text, px, 'display', zone), zone.x));
+    }
+    if (depth && !large && o.place === 'lower' && !o.icon) return done(flush(write('text', 'body', o.text, size === 'body' ? CAPTION_PX : SIZE_PX[size], size === 'label' ? 'text' : 'display', zone), zone.x - 60));
     // A title alone in its spot takes the largest size that still holds on one line.
     const titlePx = o.place === 'main' || o.place === 'center' ? [132, 116, 100].find((px) => probe.width(o.text, px, 'display') <= zone.w) ?? SIZE_PX.title : SIZE_PX.title;
     const side = o.icon ? (large ? 230 : 76) : 0;

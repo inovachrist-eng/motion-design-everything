@@ -74,6 +74,10 @@ export const CODES = {
   MDE8_LINT_BREATH_TOO_FREQUENT: ['narrative', 'error'],
   MDE8_LINT_UNMOTIVATED_CAMERA: ['narrative', 'error'],
   MDE8_LINT_CAMERA_OSCILLATION: ['narrative', 'error'],
+  MDE9_STAGING_IN_V8: ['structure', 'error'],
+  MDE9_DECOR_UNKNOWN: ['media', 'error'],
+  MDE9_PLANS_OUTDATED: ['media', 'error'],
+  MDE9_LINT_REPEATED_TRANSITION: ['narrative', 'error'],
   MDE8_LINT_UNLINKED_SCENES: ['narrative', 'warn'],
 } as const satisfies Record<string, readonly [Category, Severity]>;
 

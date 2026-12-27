@@ -28,6 +28,15 @@ function clipSeconds(file: string): number {
   return sec;
 }
 
+export interface Plans { dir: string; sourceSha256: string; /** From the farthest to the nearest. */ plans: { file: string; depth: number }[]; decor: Record<string, string> }
+/** A picture cut into depth planes; null when a file is missing. */
+export function readPlans(dir: string): Plans | null {
+  const index = path.join(dir, 'plans.json');
+  if (!fs.existsSync(index)) return null;
+  const p = { dir, ...readJson(index) } as Plans;
+  return [...p.plans.map((x) => x.file), ...Object.values(p.decor)].every((f) => fs.existsSync(path.join(dir, f))) ? p : null;
+}
+
 /** Reads the project and the facts the pure compiler needs. Nothing is written. */
 export function loadProject(file: string): CompileInput {
   const project = readJson(file);
@@ -39,8 +48,10 @@ export function loadProject(file: string): CompileInput {
     const src = path.resolve(dir, a.src);
     const sheet = path.resolve(dir, a.manifest);
     const exists = fs.existsSync(src);
+    const plans = typeof a.plans === 'string' ? readPlans(path.resolve(dir, a.plans)) : undefined;
     assets[id] = {
       exists,
+      ...(plans !== undefined ? { plansOf: plans?.sourceSha256 ?? null, decor: Boolean(plans && Object.keys(plans.decor).length) } : {}),
       ...(exists ? { sha256: sha256File(src) } : {}),
       ...(fs.existsSync(sheet) ? { manifest: readJson(sheet) } : {}),
       ...(exists && /\.(mp4|mov|webm|mkv)$/i.test(src) ? { durationSec: clipSeconds(src) } : {}),
