@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Builds the folder a person downloads, for the system it runs on.
- *   node scripts/make-package.mjs --program <MotionStudio[.exe]> --out <new folder> [--version <text>]
+ *   node scripts/make-package.mjs --program <MotionStudio[.exe]> --out <new folder> [--version <text>] [--tools-here]
+ *   --tools-here: copies Node and FFmpeg of this computer instead of fetching them. To try a package, never to publish it.
  * Before: npm run build:portail, then cargo build --release -p ms-runtime (it carries the portal).
  */
 import { execFileSync } from 'node:child_process';
@@ -65,16 +66,25 @@ fs.rmSync(path.join(engine, 'node_modules', '@motion-studio'), { recursive: true
 
 // 3. The tools.
 const tools = path.join(out, 'outils');
-const node = await get(TOOLS.node);
-fs.mkdirSync(path.join(tools, 'node'), { recursive: true });
-const archive = path.join(tools, path.basename(TOOLS.node[0]));
-fs.writeFileSync(archive, node);
-const inside = `node-v${NODE}-${win ? 'win' : 'linux'}-x64`;
-const tar = win ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
-execFileSync(tar, ['-xf', path.basename(archive), '-C', 'node', '--strip-components', '1', win ? `${inside}/node.exe` : `${inside}/bin/node`, `${inside}/LICENSE`], { cwd: tools });
-fs.rmSync(archive);
-for (const t of ['ffmpeg', 'ffprobe']) put(`outils/ffmpeg/bin/${t}${win ? '.exe' : ''}`, zlib.gunzipSync(await get(TOOLS[t])), 0o755);
-put('licences/FFmpeg-GPLv3.txt', await get(LICENSE));
+const here = process.argv.includes('--tools-here');
+if (here) {
+  const find = (t) => fs.realpathSync(execFileSync(win ? 'where.exe' : 'which', [t], { encoding: 'utf8' }).split(/\r?\n/)[0]);
+  for (const [t, dir] of [['node', 'node'], ['ffmpeg', 'ffmpeg/bin'], ['ffprobe', 'ffmpeg/bin']]) {
+    fs.mkdirSync(path.join(tools, dir), { recursive: true });
+    fs.copyFileSync(t === 'node' ? process.execPath : find(t), path.join(tools, dir, win ? `${t}.exe` : t));
+  }
+} else {
+  const node = await get(TOOLS.node);
+  fs.mkdirSync(path.join(tools, 'node'), { recursive: true });
+  const archive = path.join(tools, path.basename(TOOLS.node[0]));
+  fs.writeFileSync(archive, node);
+  const inside = `node-v${NODE}-${win ? 'win' : 'linux'}-x64`;
+  const tar = win ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+  execFileSync(tar, ['-xf', path.basename(archive), '-C', 'node', '--strip-components', '1', win ? `${inside}/node.exe` : `${inside}/bin/node`, `${inside}/LICENSE`], { cwd: tools });
+  fs.rmSync(archive);
+  for (const t of ['ffmpeg', 'ffprobe']) put(`outils/ffmpeg/bin/${t}${win ? '.exe' : ''}`, zlib.gunzipSync(await get(TOOLS[t])), 0o755);
+  put('licences/FFmpeg-GPLv3.txt', await get(LICENSE));
+}
 put('licences/Bibliotheques.txt', notices().text);
 put('licences/LISEZMOI.txt', `Motion Studio lance ces programmes à part, sans les modifier :
 
@@ -91,7 +101,7 @@ put('licences/LISEZMOI.txt', `Motion Studio lance ces programmes à part, sans l
 fs.copyFileSync(program, path.join(out, win ? 'MotionStudio.exe' : 'MotionStudio'));
 if (!win) fs.chmodSync(path.join(out, 'MotionStudio'), 0o755);
 fs.copyFileSync(path.join(repo, 'LICENSE'), path.join(out, 'LICENSE.txt'));
-put('version.txt', `${value('version') ?? 'essai'}\n`);
+put('version.txt', `${here ? 'essai' : value('version') ?? 'essai'}\n`);
 put('LISEZMOI.txt', win ? `Motion Studio
 
 1. Range ce dossier où tu veux, puis double-clique sur MotionStudio.exe.

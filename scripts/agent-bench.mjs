@@ -4,8 +4,10 @@
  * benchmarks/precis-benchmark.json (a full specification, precis-NN) and benchmarks/vague-benchmark.json (a few words, vague-NN).
  * An agent does each task in a fresh session; this tool prepares, counts, checks and compares.
  *
- *   node scripts/agent-bench.mjs prepare <version> <task> [--without-skill | --mcp-only]   creates the run folder and its consigne.txt;
+ *   node scripts/agent-bench.mjs prepare <version> <task> [--without-skill | --mcp-only [--package <folder>]]   creates the run folder and its consigne.txt;
  *        --mcp-only: the agent works like any AI connected to Motion Studio, without the code of this repository
+ *        --package: the tools are those of a Motion Studio already started on --site: a built one, or this folder with start-dev.ps1; the run lives
+ *        outside this repository, in --home, and its bridge pont.mjs knows only that program
  *   node scripts/agent-bench.mjs mcp <run folder> <tool> '<json>'    calls an MCP tool and counts it
  *   node scripts/agent-bench.mjs collect <version> <task> [--tokens N] [--seconds N] [--model NAME]
  *   node scripts/agent-bench.mjs judge <version> [--suite vague] [--against <version>]
@@ -37,7 +39,8 @@ const taskOf = (id) => {
 };
 const runDir = (version, id) => {
   if (!/^[a-z0-9][a-z0-9.-]*$/i.test(version)) throw new Error(`Nom de version refusé : ${version}`);
-  return path.join(ROOT, 'tmp/bench', version, id);
+  const link = path.join(ROOT, 'tmp/bench', version, `${id}.lien`);
+  return fs.existsSync(link) ? fs.readFileSync(link, 'utf8') : path.join(ROOT, 'tmp/bench', version, id);
 };
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -59,16 +62,16 @@ function specification(d) {
 }
 
 /** The person only has an AI and the program: the MCP tools must be enough. */
-function mcpPrompt(task, dir) {
-  const rel = path.relative(ROOT, dir).replaceAll('\\', '/');
-  const call = `node scripts/agent-bench.mjs mcp ${rel}`;
+function mcpPrompt(task, dir, built) {
+  const rel = (built ? dir : path.relative(ROOT, dir)).replaceAll('\\', '/');
+  const call = built ? `node "${rel}/pont.mjs"` : `node scripts/agent-bench.mjs mcp ${rel}`;
   return [
     'Tu es connecté à Motion Studio, un logiciel qui fabrique des films, par son serveur MCP. Tu n\'as pas son code.',
     '', `Tâche : ${task.brief}`, ...specification(task.demand), '', 'Critères de réussite :', ...task.successCriteria.map((c) => `- ${c}`),
     '', ...(task.inputs.length ? [`Fichiers fournis : ${task.inputs.map((f) => path.join(dir, 'entree', f).replaceAll('\\', '/')).join(', ')}.`] : []),
     'Livre le film fini en production, dans le projet que tu crées.',
     '', 'Règles :',
-    '- Tes seuls moyens sont les outils MCP. Ici on les appelle par ce pont, depuis la racine du dépôt :',
+    '- Tes seuls moyens sont les outils MCP. Ici on les appelle par ce pont' + (built ? '' : ', depuis la racine du dépôt') + ' :',
     `  ${call} list                      le mode d'emploi du serveur et la liste des outils`,
     `  ${call} list '["project_write"]'  les arguments exacts des outils nommés`,
     `  ${call} <outil> @${rel}/args.json --images ${rel}/vues   appelle un outil ; les images reçues sont écrites dans vues/, ouvre-les avec Read`,
@@ -80,8 +83,8 @@ function mcpPrompt(task, dir) {
   ].join('\n');
 }
 
-export function promptOf(task, dir, { withoutSkill = false, mcpOnly = false } = {}) {
-  if (mcpOnly) return mcpPrompt(task, dir);
+export function promptOf(task, dir, { withoutSkill = false, mcpOnly = false, built } = {}) {
+  if (mcpOnly) return mcpPrompt(task, dir, built);
   const rel = path.relative(ROOT, dir).replaceAll('\\', '/');
   const out = task.checks.film ? ['film.mp4 : le film, en 1920x1080', 'le projet qui a servi à le rendre'] : [];
   if (task.checks.project) out.push(`${task.checks.project} : le projet corrigé`);
@@ -112,6 +115,14 @@ export function promptOf(task, dir, { withoutSkill = false, mcpOnly = false } = 
 
 function prepare(version, id, options) {
   const task = taskOf(id);
+  if (options.built) {
+    const home = path.resolve(options.home ?? '');
+    if (!options.home || !path.relative(ROOT, home).startsWith('..') && !path.isAbsolute(path.relative(ROOT, home))) throw new Error('--home : un dossier hors du dépôt est attendu.');
+    const link = path.join(ROOT, 'tmp/bench', version, `${id}.lien`);
+    if (fs.existsSync(link)) throw new Error(`${link} existe déjà : choisir un autre nom de version.`);
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.writeFileSync(link, path.join(home, version, id));
+  }
   const dir = runDir(version, id);
   if (fs.existsSync(dir)) throw new Error(`${dir} existe déjà : choisir un autre nom de version ou retirer ce dossier.`);
   const from = inputsOf(id);
@@ -121,8 +132,28 @@ function prepare(version, id, options) {
   for (const f of task.inputs) fs.copyFileSync(path.join(from, f), path.join(dir, 'entree', f));
   fs.writeFileSync(path.join(dir, 'depart.json'), JSON.stringify({ commit: git('rev-parse', 'HEAD'), startedAt: new Date().toISOString(), repo: repoState() }, null, 1));
   fs.writeFileSync(path.join(dir, 'consigne.txt'), `${promptOf(task, dir, options)}\n`);
-  console.log(`Donner à une session neuve : « Lis et suis ${path.relative(ROOT, dir).replaceAll('\\', '/')}/consigne.txt »`);
+  if (options.built) fs.writeFileSync(path.join(dir, 'pont.mjs'), bridge(path.resolve(options.built), options.site ?? 'http://127.0.0.1:4801'));
+  console.log(`Donner à une session neuve : « Lis et suis ${(options.built ? dir : path.relative(ROOT, dir)).replaceAll('\\', '/')}/consigne.txt »`);
 }
+
+/** Calls the server of the built program with the Node of that program, and counts. Nothing of this repository is used. */
+const bridge = (home, site) => {
+  const own = path.join(home, 'outils/node', process.platform === 'win32' ? 'node.exe' : 'node');
+  const [node, engine] = fs.existsSync(own) ? [own, path.join(home, 'moteur')] : [process.execPath, home];
+  return `// Appelle un outil MCP de Motion Studio : node pont.mjs <outil> '<json>' ou @fichier.json [--images <dossier>]
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+const here = import.meta.dirname;
+const started = Date.now();
+const r = spawnSync(${JSON.stringify(node)}, [${JSON.stringify(path.join(engine, 'apps/mcp-server/call.mjs'))}, ...process.argv.slice(2)],
+  { cwd: here, encoding: 'utf8', maxBuffer: 1e8, env: { ...process.env, MOTION_STUDIO_API_URL: ${JSON.stringify(site)} } });
+process.stdout.write(r.stdout ?? '');
+process.stderr.write(r.stderr ?? '');
+fs.appendFileSync(path.join(here, 'mcp.jsonl'), JSON.stringify({ tool: process.argv[2], ok: r.status === 0, seconds: (Date.now() - started) / 1000, args: String(process.argv[3] ?? '').slice(0, 200), received: r.stdout?.length ?? 0 }) + '\\n');
+process.exitCode = r.status ?? 1;
+`;
+};
 
 function mcp(dir, tool, json = '{}', ...rest) {
   const abs = path.resolve(ROOT, dir);
@@ -401,7 +432,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const opt = (n) => (process.argv.includes(`--${n}`) ? process.argv[process.argv.indexOf(`--${n}`) + 1] : undefined);
   const num = (n) => { const v = opt(n); if (v === undefined) return undefined; if (!Number.isFinite(Number(v))) throw new Error(`Nombre attendu pour --${n}`); return Number(v); };
   try {
-    if (cmd === 'prepare' && b) prepare(a, b, { withoutSkill: process.argv.includes('--without-skill'), mcpOnly: process.argv.includes('--mcp-only') });
+    if (cmd === 'prepare' && b) prepare(a, b, { withoutSkill: process.argv.includes('--without-skill'), mcpOnly: process.argv.includes('--mcp-only') || Boolean(opt('package')), built: opt('package'), home: opt('home'), site: opt('site') });
     else if (cmd === 'mcp' && b) mcp(a, b, ...rest);
     else if (cmd === 'collect' && b) await collect(a, b, { tokens: num('tokens'), seconds: num('seconds'), model: opt('model') });
     else if (cmd === 'calibrate') calibrate({ films: opt('films'), brief: opt('brief') });

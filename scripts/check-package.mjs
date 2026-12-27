@@ -55,7 +55,14 @@ try {
   const seen = (content) => content.some((c) => c.type === 'image' && c.data.length > 20_000);
   need((await client.listTools()).tools.some((t) => t.name === 'project_create'), 'les outils de l’IA sont servis');
 
-  const film = await call('project_create', { title: 'Le pain lève', idea: 'Essai du paquet' });
+  // The skill must travel with the program: an AI has nothing else to learn from.
+  const born = await ask('project_create', { title: 'Le pain lève', idea: 'Essai du paquet' });
+  const film = JSON.parse(born[0].text);
+  const method = born[1]?.text ?? '';
+  need(['## Décider seul', '## La vision', '## Ce qui ne se négocie pas', '# Faire un film court'].every((c) => method.includes(c)), `la méthode du skill arrive avec le projet (${method.length} caractères)`);
+  const pages = [...new Set([...method.matchAll(/get_skill `(mde\/[a-z-]+)`/g)].map((m) => m[1]))];
+  for (const name of pages) await ask('get_skill', { name });
+  need(pages.length > 9, `les ${pages.length} pages du skill s’ouvrent sans le dépôt`);
   need(film.atelier?.length > 0, `l’atelier de départ propose : ${film.atelier?.map((a) => a.id).join(', ')}`);
   const taken = await call('atelier_use', { id: 'mots-portes-par-la-voix', project_id: film.path });
   need(taken.items.length === 2 && taken.scene?.props.phrase, 'un composant de l’atelier entre dans le projet, avec une scène prête et ce dont il a besoin');
@@ -72,7 +79,10 @@ try {
   console.log((await (await fetch(`${site}/api/renders/${id}`)).json()).events.map((e) => `    ${e.at} ${e.step}`).join('\n'));
   need(now.status === 'done', `rendu : ${now.status}`);
   need(seen(said), 'l’IA reçoit le film fini en images');
-  need(seen(await ask('project_preview', { project: film.id, at: [1] })), 'l’IA voit son film sans le code ni un terminal');
+  need(said.some((c) => c.text?.startsWith('## Livrer')), 'la façon de livrer arrive avec le film fini');
+  const look = await ask('project_preview', { project: film.id, at: [1] });
+  need(seen(look), 'l’IA voit son film sans le code ni un terminal');
+  need(look.some((c) => c.text?.startsWith('## Se critiquer')), 'les cinq questions arrivent avec les images');
 
   const video = now.video;
   const probe = JSON.parse(execFileSync(exe('outils/ffmpeg/bin', 'ffprobe'), ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', video], { encoding: 'utf8' }));

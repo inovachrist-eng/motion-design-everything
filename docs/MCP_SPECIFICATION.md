@@ -65,7 +65,7 @@
 
 Un projet est un dossier. Ces outils passent par l'API locale : le portail et l'IA voient les mêmes projets et la même file.
 
-**Une IA qui n'a ni le code, ni un terminal doit pouvoir faire un film entier avec ces seuls outils.** C'est la règle qui juge un outil. Le serveur dit le chemin court à la connexion (`instructions`) : `project_create` → `atelier_use` → `project_write` → `project_preview` → `project_render` → `project_render_status` → `atelier_save`. `agent-bench.mjs prepare … --mcp-only` le vérifie avec une IA privée du dépôt.
+**Une IA qui n'a ni le code, ni un terminal doit pouvoir faire un film entier avec ces seuls outils.** C'est la règle qui juge un outil. Le serveur dit le chemin court à la connexion (`instructions`) : `project_create` → `atelier_use` → `project_write` → `project_preview` → `project_render` → `project_render_status` → `atelier_save`. `agent-bench.mjs prepare … --mcp-only` le vérifie avec une IA privée du dépôt. Avec `--package`, son dossier est hors du dépôt. Sur GitHub, `check-package.mjs` refuse un logiciel construit dont le MCP ne donne pas la méthode du skill, une de ses pages, ou les questions de critique.
 
 | Outil | Rôle |
 | --- | --- |
