@@ -1,0 +1,192 @@
+{
+  "version": "1.0.0",
+  "description": "Demandes précises : un cahier des charges complet, où chaque contrainte se vérifie. Mesure la maîtrise ; les demandes floues mesurent le goût.",
+  "visualGrid": {
+    "judges": 2,
+    "instructions": "Le juge voit la consigne, les critères et les planches. Il ne sait pas quelle version a produit le film. Il décrit chaque image avant de noter. Le déroulé et les interdits font partie de la consigne : cite chaque manquement avant de noter.",
+    "scale": {
+      "0": "absent ou cassé",
+      "5": "faible, gêne la compréhension",
+      "10": "correct mais banal",
+      "15": "bon, un défaut mineur",
+      "20": "rien à corriger"
+    },
+    "criteria": [
+      {
+        "id": "fidelite",
+        "label": "Les critères de la tâche sont respectés"
+      },
+      {
+        "id": "lisibilite",
+        "label": "Tout texte se lit, même sur un téléphone"
+      },
+      {
+        "id": "composition",
+        "label": "Le cadre est bien occupé, un seul sujet domine"
+      },
+      {
+        "id": "sens",
+        "label": "L'image explique, elle ne décore pas"
+      },
+      {
+        "id": "mouvement",
+        "label": "Entrées, passages et rythme ont une raison"
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "precis-01",
+      "from": "bench-01",
+      "name": "Ouverture de documentaire",
+      "maxMcpCalls": 20,
+      "brief": "Fais l'ouverture d'un documentaire sur le budget du Japon : « Qui paie l'addition ? ».",
+      "demand": {
+        "but": "En quinze secondes, faire passer du bâtiment du pouvoir au geste banal de payer ses courses, et donner envie de voir la suite.",
+        "public": "Un adulte curieux, sans culture économique, qui regarde sur son téléphone.",
+        "ressenti": "D'abord grand et froid. Puis proche, un peu gêné : c'est de moi qu'on parle.",
+        "deroule": [
+          {
+            "de": 0,
+            "a": 5.6,
+            "voix": "« À Tokyo … tout un pays. »",
+            "image": "diet.jpg en plein cadre. On part du ciel et des tours, on s'approche lentement du parlement éclairé jusqu'à ce qu'il domine l'image. « 1936 » apparaît au moment où la voix le dit, posé dans la ville, derrière le bâtiment."
+          },
+          {
+            "de": 5.6,
+            "a": 10.7,
+            "voix": "« Derrière ces murs … puis votent. »",
+            "image": "On ne quitte pas le bâtiment : cadrage serré sur les fenêtres allumées de la même photo. Trois changements de lumière, sur « débattent », « négocient » et « votent ». Au dernier, tout s'éteint sauf une fenêtre."
+          },
+          {
+            "de": 10.7,
+            "a": 14,
+            "voix": "« Et au bout de la chaîne … l'addition. »",
+            "image": "La dernière fenêtre allumée devient l'afficheur de la caisse de caisse.jpg. On recule et on découvre le magasin vide. Arrivée sur « caisse »."
+          },
+          {
+            "de": 14,
+            "a": 17,
+            "voix": "silence",
+            "image": "Le titre « Qui paie l'addition ? » apparaît devant le magasin assombri et reste lisible au moins deux secondes."
+          }
+        ],
+        "style": [
+          "Bleu nuit et jaune des fenêtres, pris dans la photo du parlement ; une seule famille de lettres, grasse et serrée.",
+          "Trois distances au moins dans chaque plan : fond, sujet, premier plan.",
+          "Le titre occupe au moins un tiers de la largeur."
+        ],
+        "textes": [
+          "1936",
+          "Qui paie l'addition ?",
+          "les deux crédits, tels qu'ils sont dans les fiches .media.json, petits mais lisibles, chacun pendant sa photo"
+        ],
+        "interdits": [
+          "Aucune barre, aucun trait décoratif sous un titre, aucune rangée de cartes ou de listes.",
+          "Aucune image immobile plus d'une seconde et demie : la caméra, la lumière ou un objet vit toujours.",
+          "Pas deux scènes de suite avec la même composition, ni deux fois la même transition.",
+          "Aucun texte à l'écran en dehors de ceux demandés."
+        ]
+      },
+      "inputs": [
+        "voix.wav",
+        "voix.txt",
+        "transcript.aligned.json",
+        "diet.jpg",
+        "diet.media.json",
+        "caisse.jpg",
+        "caisse.media.json"
+      ],
+      "successCriteria": [
+        "« 1936 » et la caisse arrivent sur leur mot, à deux dixièmes de seconde près.",
+        "La fenêtre et l'afficheur de caisse se confondent : on voit un passage, pas une coupe.",
+        "Les textes à l'écran sont exactement ceux demandés.",
+        "Les quatre temps du déroulé se reconnaissent sans le son."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          16.5,
+          18
+        ],
+        "audio": true
+      }
+    },
+    {
+      "id": "precis-02",
+      "from": "bench-02",
+      "name": "Cinq chiffres, cinq matières",
+      "maxMcpCalls": 20,
+      "brief": "Présente l'année 2026 de l'Atelier Nova, qui répare des vélos, en cinq chiffres.",
+      "demand": {
+        "but": "Qu'on retienne un ordre de grandeur, pas un tableau. Chaque chiffre devient une chose qu'on voit.",
+        "public": "Les clients du quartier, sur un écran de vitrine, sans le son.",
+        "ressenti": "De l'énergie et de la fierté, sans chanter victoire.",
+        "deroule": [
+          {
+            "de": 0,
+            "a": 5,
+            "image": "1 240 vélos réparés. Une roue tourne en très gros plan ; on recule et elle n'est qu'une roue parmi des centaines qui remplissent tout le cadre."
+          },
+          {
+            "de": 5,
+            "a": 9,
+            "image": "38 tonnes de métal sauvées. Une masse tombe, le cadre encaisse le choc et s'enfonce. Le chiffre est la masse."
+          },
+          {
+            "de": 9,
+            "a": 13,
+            "image": "92 % de clients satisfaits. Cent sonnettes vues de dessus : 92 s'allument en vague, 8 restent éteintes et bien visibles."
+          },
+          {
+            "de": 13,
+            "a": 16.5,
+            "image": "7 ateliers ouverts. Sept rideaux de fer se lèvent dans une rue, l'un après l'autre, et la lumière sort."
+          },
+          {
+            "de": 16.5,
+            "a": 20,
+            "image": "3 jours d'attente en moyenne. Le jour passe trois fois sur un vélo posé dans l'atelier ; au troisième matin il est prêt et s'en va. La roue du début ferme le film."
+          }
+        ],
+        "style": [
+          "Trois couleurs au plus, dont une vive réservée au chiffre.",
+          "Le chiffre fait au moins un quart de la hauteur ; son unité se lit à trois mètres.",
+          "Un objet passe de chaque scène à la suivante."
+        ],
+        "textes": [
+          "1 240 vélos réparés",
+          "38 tonnes de métal sauvées",
+          "92 % de clients satisfaits",
+          "7 ateliers ouverts",
+          "3 jours d'attente en moyenne",
+          "Atelier Nova, 2026",
+          "Exemple fictif, visible pendant tout le film"
+        ],
+        "interdits": [
+          "Aucune barre, aucun trait décoratif sous un titre, aucune rangée de cartes ou de listes.",
+          "Aucune image immobile plus d'une seconde et demie : la caméra, la lumière ou un objet vit toujours.",
+          "Pas deux scènes de suite avec la même composition, ni deux fois la même transition.",
+          "Aucun texte à l'écran en dehors de ceux demandés.",
+          "Aucun compteur qui défile de zéro au chiffre, aucun graphique en barres ou en anneau."
+        ]
+      },
+      "inputs": [
+        "chiffres.json"
+      ],
+      "successCriteria": [
+        "Les quantités dessinées sont vraies : 92 sonnettes allumées sur 100, 7 rideaux, 3 jours.",
+        "Chaque chiffre et son unité restent lisibles au moins deux secondes.",
+        "« Exemple fictif » est visible pendant tout le film.",
+        "On peut dire ce que fait l'entreprise sans lire un mot."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          19,
+          21
+        ]
+      }
+    }
+  ]
+}

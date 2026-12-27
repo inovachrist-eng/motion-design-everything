@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Runs and records the agent benchmarks: benchmarks/agent-benchmark.json (precise tasks, bench-NN)
- * and benchmarks/vague-benchmark.json (a few words, vague-NN).
+ * benchmarks/precis-benchmark.json (a full specification, precis-NN) and benchmarks/vague-benchmark.json (a few words, vague-NN).
  * An agent does each task in a fresh session; this tool prepares, counts, checks and compares.
  *
  *   node scripts/agent-bench.mjs prepare <version> <task> [--without-skill]   creates the run folder and its consigne.txt
@@ -10,6 +10,8 @@
  *   node scripts/agent-bench.mjs judge <version> [--suite vague] [--against <version>]
  *        copies the sheets to an anonymous folder, with its consigne.txt; with --against, both versions
  *        as A and B in a drawn order, kept in tmp/bench/tirages/<folder>.json
+ *   node scripts/agent-bench.mjs calibrate
+ *        same thing with the films of benchmarks/calibration.json, which the person has already judged
  *   node scripts/agent-bench.mjs score <version> <task> '<{"fidelite":15,...}>' [--note TEXT]
  *   node scripts/agent-bench.mjs report <version> [--against <version>]
  *
@@ -24,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
 const suite = (name = 'agent') => readJson(path.join(ROOT, `benchmarks/${path.basename(name)}-benchmark.json`));
-const suiteOf = (id) => suite(id.startsWith('vague') ? 'vague' : 'agent');
+const suiteOf = (id) => suite(/^(vague|precis)-/.exec(id)?.[1]);
 const resultsFile = (version) => path.join(ROOT, 'benchmarks/results', `${version}.json`);
 const taskOf = (id) => {
   const t = suiteOf(id).tasks.find((x) => x.id === id);
@@ -37,11 +39,22 @@ const runDir = (version, id) => {
 };
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
+/** A task may take its files from an older one. */
+const inputsOf = (id) => path.join(ROOT, 'benchmarks/inputs', taskOf(id).from ?? id);
 /** Files changed outside the run folder, with their content: an agent must leave the engine alone. */
 const repoState = () => {
   const names = git('-c', 'core.quotepath=off', 'status', '--porcelain', '-uall').split('\n').map((l) => l.trim().replace(/^\S+\s+/, '')).filter(Boolean);
   return Object.fromEntries(names.filter((n) => !/__pycache__|^benchmarks\/results\//.test(n)).map((n) => [n, fs.existsSync(path.join(ROOT, n)) ? sha(path.join(ROOT, n)) : 'absent']));
 };
+
+/** The specification, as a person would write it. */
+function specification(d) {
+  if (!d) return [];
+  const list = (title, lines) => ['', title, ...lines.map((l) => `- ${l}`)];
+  return ['', `But : ${d.but}`, `Public : ${d.public}`, `Ce qu'on doit ressentir : ${d.ressenti}`,
+    ...list('Déroulé, à un quart de seconde près :', d.deroule.map((s) => `${s.de} à ${s.a} s${s.voix ? `, ${s.voix}` : ''} : ${s.image}`)),
+    ...list('Style :', d.style), ...list('Textes à l\'écran, au mot près :', d.textes), ...list('Interdits :', d.interdits)];
+}
 
 export function promptOf(task, dir, { withoutSkill = false } = {}) {
   const rel = path.relative(ROOT, dir).replaceAll('\\', '/');
@@ -55,7 +68,7 @@ export function promptOf(task, dir, { withoutSkill = false } = {}) {
     withoutSkill
       ? 'Travaille sans skill : n\'en appelle aucun et n\'ouvre ni .agents/skills, ni .claude, ni VISION.md, ni les anciens résumés de l\'utilisateur. README.md et les en-têtes de scripts/ expliquent les outils.'
       : 'Avant de commencer, lis .agents/skills/mde/SKILL.md, puis les autres skills du dépôt utiles à la tâche.',
-    '', `Tâche : ${task.brief}`,
+    '', `Tâche : ${task.brief}`, ...specification(task.demand),
     ...(task.successCriteria.length ? ['', 'Critères de réussite :', ...task.successCriteria.map((c) => `- ${c}`)] : []),
     '', ...(task.inputs.length ? [`Fichiers fournis dans ${rel}/entree : ${task.inputs.join(', ')}. Ne les modifie pas.`] : []),
     ...(library ? [`Vidéos et photos libres déjà téléchargées, avec leur fiche .media.json : ${library.join(', ')}. Copie ce qui te sert.`] : []),
@@ -75,7 +88,7 @@ function prepare(version, id, options) {
   const task = taskOf(id);
   const dir = runDir(version, id);
   if (fs.existsSync(dir)) throw new Error(`${dir} existe déjà : choisir un autre nom de version ou retirer ce dossier.`);
-  const from = path.join(ROOT, 'benchmarks/inputs', id);
+  const from = inputsOf(id);
   for (const f of task.inputs) if (!fs.existsSync(path.join(from, f))) throw new Error(`Entrée manquante : ${id}/${f}`);
   fs.mkdirSync(path.join(dir, 'entree'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'sortie'));
@@ -176,8 +189,7 @@ async function openPage(dir) {
 }
 
 /** Two sheets: twelve moments over the film, then twelve frames a quarter of a second apart around its middle. */
-function sheets(dir) {
-  const film = path.join(dir, 'sortie/film.mp4');
+function sheets(dir, film = path.join(dir, 'sortie/film.mp4')) {
   if (!fs.existsSync(film)) return [];
   const d = audit(film).seconds;
   // One seek per picture: a rate filter drops or doubles the last one.
@@ -196,20 +208,52 @@ function sheets(dir) {
 const views = (dir) => (fs.existsSync(path.join(dir, 'sortie/film.mp4')) ? (sheets(dir), ['planche-film', 'planche-mouvement']) : ['page-ordinateur-debut', 'page-ordinateur', 'page-telephone-debut', 'page-telephone'])
   .filter((n) => fs.existsSync(path.join(dir, `${n}.jpg`)));
 
-/** Judges must not know which version made the work: the folder name says nothing, and A or B is drawn for each task. */
-function judge(version, { suiteName, against }) {
-  const { visualGrid: g, tasks } = suite(suiteName);
-  const name = crypto.randomBytes(4).toString('hex');
-  const dir = path.join(ROOT, 'tmp/bench-juges', name);
-  const text = [
+/** What every judge reads first. */
+const rules = (g, versions) => [
     `Tu notes des travaux d'après des images. ${g.instructions}`,
     'planche-film montre douze moments du film, de gauche à droite puis de haut en bas. planche-mouvement montre douze images prises toutes les 0,25 s autour du milieu. page-…-debut montre l\'écran à l\'arrivée, page-… la page entière.',
     'Le son ne se voit pas : ne le note pas. N\'ouvre aucun autre fichier du dépôt, ne modifie rien et ne lance aucun autre agent.',
-    ...(against ? ['Chaque tâche a deux versions, A et B, tirées au sort. Note chacune pour elle-même.'] : []),
+    ...(versions ? [`Chaque tâche a plusieurs versions (${versions}), tirées au sort. Note chacune pour elle-même.`] : []),
     '', 'Échelle de chaque critère, toute valeur entière de 0 à 20 est permise :', ...Object.entries(g.scale).map(([k, v]) => `- ${k} : ${v}`),
     '', 'Critères :', ...g.criteria.map((c) => `- ${c.id} : ${c.label}`),
     '', `Réponds seulement par une ligne par travail, sans autre texte : <nom> <JSON des cinq notes${g.corrections ? `, et "corrections" : ${g.corrections}` : ''}> <défaut principal en une phrase>`, '',
-  ];
+];
+
+/** The key stays out of the judges' folder. */
+function hand(dir, text, drawn) {
+  fs.writeFileSync(path.join(dir, 'consigne.txt'), text.join('\n'));
+  if (drawn) {
+    const key = path.join(ROOT, 'tmp/bench/tirages', `${path.basename(dir)}.json`);
+    fs.mkdirSync(path.dirname(key), { recursive: true });
+    fs.writeFileSync(key, JSON.stringify(drawn, null, 1));
+  }
+  console.log(`Donner à chaque juge : « Lis et suis ${path.relative(ROOT, dir).replaceAll('\\', '/')}/consigne.txt »`);
+}
+const judgeDir = () => path.join(ROOT, 'tmp/bench-juges', crypto.randomBytes(4).toString('hex'));
+
+/** Films the person has already judged: a judge that ranks them otherwise is not to be trusted. */
+function calibrate() {
+  const dir = judgeDir();
+  const text = rules(suite('vague').visualGrid, 'A, B, C…');
+  const drawn = {};
+  fs.mkdirSync(dir, { recursive: true });
+  for (const set of readJson(path.join(ROOT, 'benchmarks/calibration.json')).sets) {
+    const order = Object.keys(set.films).map((v) => [crypto.randomInt(1e9), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+    order.forEach((v, i) => {
+      const label = `${set.id}-${'ABCDEFGH'[i]}`;
+      drawn[label] = v;
+      for (const f of sheets(dir, path.join(ROOT, set.films[v]))) fs.renameSync(f, path.join(dir, `${label}-${path.basename(f)}`));
+    });
+    text.push(`${set.id} : ${set.brief}`, '');
+  }
+  hand(dir, text, drawn);
+}
+
+/** Judges must not know which version made the work: the folder name says nothing, and A or B is drawn for each task. */
+function judge(version, { suiteName, against }) {
+  const { visualGrid: g, tasks } = suite(suiteName);
+  const dir = judgeDir();
+  const text = rules(g, against && 'A et B');
   fs.mkdirSync(dir, { recursive: true });
   const drawn = {};
   for (const t of tasks) {
@@ -221,15 +265,9 @@ function judge(version, { suiteName, against }) {
       drawn[label] = v;
       for (const n of list) fs.copyFileSync(path.join(from, `${n}.jpg`), path.join(dir, `${label}-${n}.jpg`));
     });
-    text.push(`${t.id} : ${t.brief}`, ...t.successCriteria.map((c) => `- ${c}`), '');
+    text.push(`${t.id} : ${t.brief}`, ...specification(t.demand), ...t.successCriteria.map((c) => `- ${c}`), '');
   }
-  fs.writeFileSync(path.join(dir, 'consigne.txt'), text.join('\n'));
-  if (against) {
-    const key = path.join(ROOT, 'tmp/bench/tirages', `${name}.json`);
-    fs.mkdirSync(path.dirname(key), { recursive: true });
-    fs.writeFileSync(key, JSON.stringify(drawn, null, 1));
-  }
-  console.log(`Donner à chaque juge : « Lis et suis ${path.relative(ROOT, dir).replaceAll('\\', '/')}/consigne.txt »`);
+  hand(dir, text, against && drawn);
 }
 
 function save(version, id, change) {
@@ -260,7 +298,7 @@ async function collect(version, id, opt) {
   const out = path.join(dir, 'sortie');
   const checks = {};
   const unmeasured = {};
-  checks.inputsKept = task.inputs.every((f) => fs.existsSync(path.join(dir, 'entree', f)) && sha(path.join(dir, 'entree', f)) === sha(path.join(ROOT, 'benchmarks/inputs', id, f)));
+  checks.inputsKept = task.inputs.every((f) => fs.existsSync(path.join(dir, 'entree', f)) && sha(path.join(dir, 'entree', f)) === sha(path.join(inputsOf(id), f)));
   const now = repoState();
   const touched = [...new Set([...Object.keys(now), ...Object.keys(start.repo)])].filter((f) => now[f] !== start.repo[f]);
   checks.repoUntouched = touched.length === 0 && git('rev-parse', 'HEAD') === start.commit;
@@ -339,9 +377,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (cmd === 'prepare' && b) prepare(a, b, { withoutSkill: process.argv.includes('--without-skill') });
     else if (cmd === 'mcp' && b) mcp(a, b, ...rest);
     else if (cmd === 'collect' && b) await collect(a, b, { tokens: num('tokens'), seconds: num('seconds'), model: opt('model') });
+    else if (cmd === 'calibrate') calibrate();
     else if (cmd === 'judge' && a) judge(a, { suiteName: opt('suite'), against: opt('against') });
     else if (cmd === 'score' && b && rest[0]) score(a, b, rest[0], opt('note'));
     else if (cmd === 'report' && a) report(a, opt('against'));
-    else { console.error('Usage : agent-bench.mjs prepare|mcp|collect|judge|score|report (voir le début du fichier)'); process.exitCode = 2; }
+    else { console.error('Usage : agent-bench.mjs prepare|mcp|collect|judge|calibrate|score|report (voir le début du fichier)'); process.exitCode = 2; }
   } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

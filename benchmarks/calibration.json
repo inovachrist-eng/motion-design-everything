@@ -1,0 +1,43 @@
+{
+  "description": "Films déjà jugés par la personne. Un juge qui ne les range pas comme elle ne peut pas noter les autres.",
+  "sets": [
+    {
+      "id": "tailwind",
+      "brief": "Un film court qui raconte l'histoire de Tailwind CSS à des développeurs.",
+      "films": {
+        "v6": "entrainement/2/v6/tailwind-documentary-v6.mp4",
+        "v7": "entrainement/2/v7/tailwind-v7.mp4",
+        "v8": "entrainement/2/v8/sorties/tailwind-v8.mp4"
+      },
+      "prefers": [
+        [
+          "v8",
+          "v7"
+        ]
+      ],
+      "source": "VISION.md : v8 aimé, v7 rejeté. Aucun avis écrit sur la v6.",
+      "results": [
+        {
+          "date": "2026-12-27",
+          "judges": 2,
+          "grid": "vague 1.0.0",
+          "scores": {
+            "v6": [
+              26,
+              27
+            ],
+            "v7": [
+              38,
+              35
+            ],
+            "v8": [
+              75,
+              75
+            ]
+          },
+          "agrees": true
+        }
+      ]
+    }
+  ]
+}
