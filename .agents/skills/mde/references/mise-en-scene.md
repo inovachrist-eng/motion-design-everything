@@ -1,5 +1,7 @@
 # Mise en scène
 
+Des repères qui ont bien marché, pas des lois. Quand la vision du projet demande autre chose (un vide immense, un texte minuscule, un chaos), suivre la vision et vérifier que l'effet voulu se produit vraiment.
+
 ## Lisible sur un téléphone (cadre de 1920 × 1080)
 
 | Texte | Taille |

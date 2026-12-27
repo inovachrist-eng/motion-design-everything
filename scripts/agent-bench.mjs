@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
- * Runs and records the agent benchmark described in benchmarks/agent-benchmark.json.
+ * Runs and records the agent benchmarks: benchmarks/agent-benchmark.json (precise tasks, bench-NN)
+ * and benchmarks/vague-benchmark.json (a few words, vague-NN).
  * An agent does each task in a fresh session; this tool prepares, counts, checks and compares.
  *
- *   node scripts/agent-bench.mjs prepare <version> <task>            creates the run folder and its consigne.txt
+ *   node scripts/agent-bench.mjs prepare <version> <task> [--without-skill]   creates the run folder and its consigne.txt
  *   node scripts/agent-bench.mjs mcp <run folder> <tool> '<json>'    calls an MCP tool and counts it
  *   node scripts/agent-bench.mjs collect <version> <task> [--tokens N] [--seconds N] [--model NAME]
- *   node scripts/agent-bench.mjs judge <version>                     copies the sheets to an anonymous folder, with its consigne.txt
+ *   node scripts/agent-bench.mjs judge <version> [--suite vague] [--against <version>]
+ *        copies the sheets to an anonymous folder, with its consigne.txt; with --against, both versions
+ *        as A and B in a drawn order, kept in tmp/bench/tirages/<folder>.json
  *   node scripts/agent-bench.mjs score <version> <task> '<{"fidelite":15,...}>' [--note TEXT]
  *   node scripts/agent-bench.mjs report <version> [--against <version>]
  *
@@ -20,10 +23,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
-const suite = () => readJson(path.join(ROOT, 'benchmarks/agent-benchmark.json'));
+const suite = (name = 'agent') => readJson(path.join(ROOT, `benchmarks/${path.basename(name)}-benchmark.json`));
+const suiteOf = (id) => suite(id.startsWith('vague') ? 'vague' : 'agent');
 const resultsFile = (version) => path.join(ROOT, 'benchmarks/results', `${version}.json`);
 const taskOf = (id) => {
-  const t = suite().tasks.find((x) => x.id === id);
+  const t = suiteOf(id).tasks.find((x) => x.id === id);
   if (!t) throw new Error(`Tâche inconnue : ${id}`);
   return t;
 };
@@ -39,28 +43,35 @@ const repoState = () => {
   return Object.fromEntries(names.filter((n) => !/__pycache__|^benchmarks\/results\//.test(n)).map((n) => [n, fs.existsSync(path.join(ROOT, n)) ? sha(path.join(ROOT, n)) : 'absent']));
 };
 
-export function promptOf(task, dir) {
+export function promptOf(task, dir, { withoutSkill = false } = {}) {
   const rel = path.relative(ROOT, dir).replaceAll('\\', '/');
   const out = task.checks.film ? ['film.mp4 : le film, en 1920x1080', 'le projet qui a servi à le rendre'] : [];
   if (task.checks.project) out.push(`${task.checks.project} : le projet corrigé`);
   if (task.checks.srt) out.push('film.srt : les sous-titres');
+  if (task.checks.page) out.push('index.html : la page, qui s\'ouvre directement dans un navigateur, avec ses fichiers à côté');
+  const library = suiteOf(task.id).library;
   return [
     `Tu travailles dans le dépôt ${ROOT.replaceAll('\\', '/')}, qui contient MDE, un moteur de motion design.`,
-    'Avant de commencer, lis .agents/skills/mde/SKILL.md, puis les autres skills du dépôt utiles à la tâche.',
-    '', `Tâche : ${task.brief}`, '', 'Critères de réussite :', ...task.successCriteria.map((c) => `- ${c}`),
-    '', `Fichiers fournis dans ${rel}/entree : ${task.inputs.join(', ')}. Ne les modifie pas.`,
+    withoutSkill
+      ? 'Travaille sans skill : n\'en appelle aucun et n\'ouvre ni .agents/skills, ni .claude, ni VISION.md, ni les anciens résumés de l\'utilisateur. README.md et les en-têtes de scripts/ expliquent les outils.'
+      : 'Avant de commencer, lis .agents/skills/mde/SKILL.md, puis les autres skills du dépôt utiles à la tâche.',
+    '', `Tâche : ${task.brief}`,
+    ...(task.successCriteria.length ? ['', 'Critères de réussite :', ...task.successCriteria.map((c) => `- ${c}`)] : []),
+    '', ...(task.inputs.length ? [`Fichiers fournis dans ${rel}/entree : ${task.inputs.join(', ')}. Ne les modifie pas.`] : []),
+    ...(library ? [`Vidéos et photos libres déjà téléchargées, avec leur fiche .media.json : ${library.join(', ')}. Copie ce qui te sert.`] : []),
     `Livre dans ${rel}/sortie :`, ...out.map((o) => `- ${o}`),
     '', 'Règles :',
     `- Pour un outil MCP de MDE, passe toujours par : node scripts/agent-bench.mjs mcp ${rel} <outil> '<arguments json>'`,
+    `- Personne ne répondra à une question : décide.`,
     `- Écris uniquement dans ${rel}. Ne modifie ni le moteur, ni les skills, ni Git.`,
-    '- N\'ouvre pas entrainement/, docs/refonte-mde/, benchmarks/ ni les autres dossiers de tmp/bench.',
+    `- N'ouvre pas entrainement/${library ? ' (sauf les médias cités)' : ''}, docs/refonte-mde/, benchmarks/ ni les autres dossiers de tmp/bench.`,
     '- Ne télécharge rien et ne lance aucun autre agent.',
     '- L\'ordinateur est lent et a 8 Go de mémoire : lance un seul rendu à la fois.',
     '- Regarde ton résultat avant de finir. Réponds en cinq lignes au plus : ce qui est livré et ce qui reste imparfait.',
   ].join('\n');
 }
 
-function prepare(version, id) {
+function prepare(version, id, options) {
   const task = taskOf(id);
   const dir = runDir(version, id);
   if (fs.existsSync(dir)) throw new Error(`${dir} existe déjà : choisir un autre nom de version ou retirer ce dossier.`);
@@ -70,7 +81,7 @@ function prepare(version, id) {
   fs.mkdirSync(path.join(dir, 'sortie'));
   for (const f of task.inputs) fs.copyFileSync(path.join(from, f), path.join(dir, 'entree', f));
   fs.writeFileSync(path.join(dir, 'depart.json'), JSON.stringify({ commit: git('rev-parse', 'HEAD'), startedAt: new Date().toISOString(), repo: repoState() }, null, 1));
-  fs.writeFileSync(path.join(dir, 'consigne.txt'), `${promptOf(task, dir)}\n`);
+  fs.writeFileSync(path.join(dir, 'consigne.txt'), `${promptOf(task, dir, options)}\n`);
   console.log(`Donner à une session neuve : « Lis et suis ${path.relative(ROOT, dir).replaceAll('\\', '/')}/consigne.txt »`);
 }
 
@@ -134,6 +145,36 @@ function audit(film) {
   return { seconds: Number(p.format.duration), width: video?.width, height: video?.height, audio: p.streams.some((s) => s.codec_type === 'audio'), auditExit: r.status };
 }
 
+/** Opens the page on a computer and on a phone: pictures from top to bottom, script errors, sideways scroll, weight. */
+async function openPage(dir) {
+  const { chromium } = await import('playwright-core');
+  const { findChrome } = await import('../packages/mde-stage/src/node/chrome.ts');
+  const browser = await chromium.launch({ executablePath: findChrome() });
+  const found = { errors: [], brokenFiles: [], sidewaysScroll: [], kilobytes: 0 };
+  try {
+    for (const [name, width, height] of [['ordinateur', 1440, 900], ['telephone', 390, 844]]) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      page.on('pageerror', (e) => found.errors.push(`${name} : ${e.message}`));
+      page.on('requestfailed', (q) => found.brokenFiles.push(q.url().slice(0, 200)));
+      await page.goto(pathToFileURL(path.join(dir, 'sortie/index.html')).href, { waitUntil: 'load' });
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: path.join(dir, `page-${name}-debut.jpg`), quality: 80, type: 'jpeg' });
+      // Scroll like a reader, so what appears on scroll has appeared.
+      const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+      for (let y = 0; y < Math.min(tall, 20000); y += height * 0.6) { await page.mouse.wheel(0, height * 0.6); await page.waitForTimeout(200); }
+      if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) found.sidewaysScroll.push(name);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: path.join(dir, `page-${name}.jpg`), quality: 75, type: 'jpeg', fullPage: true });
+      await page.close();
+    }
+  } finally { await browser.close(); }
+  found.brokenFiles = [...new Set(found.brokenFiles)];
+  const files = fs.readdirSync(path.join(dir, 'sortie'), { recursive: true }).map((f) => fs.statSync(path.join(dir, 'sortie', String(f)))).filter((f) => f.isFile());
+  found.kilobytes = Math.round(files.reduce((a, f) => a + f.size, 0) / 1024);
+  return found;
+}
+
 /** Two sheets: twelve moments over the film, then twelve frames a quarter of a second apart around its middle. */
 function sheets(dir) {
   const film = path.join(dir, 'sortie/film.mp4');
@@ -151,32 +192,49 @@ function sheets(dir) {
   return [draw('planche-film.jpg', twelve.map((i) => (d * (i + 0.5)) / 12)), draw('planche-mouvement.jpg', twelve.map((i) => Math.max(0, d / 2 - 1.5) + i * 0.25))];
 }
 
-/** Judges must not know which version made the films: the folder name says nothing. */
-function judge(version) {
-  const { visualGrid: g, tasks } = suite();
-  const dir = path.join(ROOT, 'tmp/bench-juges', crypto.randomBytes(4).toString('hex'));
+/** What a judge looks at for one run. */
+const views = (dir) => (fs.existsSync(path.join(dir, 'sortie/film.mp4')) ? (sheets(dir), ['planche-film', 'planche-mouvement']) : ['page-ordinateur-debut', 'page-ordinateur', 'page-telephone-debut', 'page-telephone'])
+  .filter((n) => fs.existsSync(path.join(dir, `${n}.jpg`)));
+
+/** Judges must not know which version made the work: the folder name says nothing, and A or B is drawn for each task. */
+function judge(version, { suiteName, against }) {
+  const { visualGrid: g, tasks } = suite(suiteName);
+  const name = crypto.randomBytes(4).toString('hex');
+  const dir = path.join(ROOT, 'tmp/bench-juges', name);
   const text = [
-    `Tu notes des films courts d'après des planches d'images. ${g.instructions}`,
-    'planche-film montre douze moments du film, de gauche à droite puis de haut en bas. planche-mouvement montre douze images prises toutes les 0,25 s autour du milieu.',
+    `Tu notes des travaux d'après des images. ${g.instructions}`,
+    'planche-film montre douze moments du film, de gauche à droite puis de haut en bas. planche-mouvement montre douze images prises toutes les 0,25 s autour du milieu. page-…-debut montre l\'écran à l\'arrivée, page-… la page entière.',
     'Le son ne se voit pas : ne le note pas. N\'ouvre aucun autre fichier du dépôt, ne modifie rien et ne lance aucun autre agent.',
+    ...(against ? ['Chaque tâche a deux versions, A et B, tirées au sort. Note chacune pour elle-même.'] : []),
     '', 'Échelle de chaque critère, toute valeur entière de 0 à 20 est permise :', ...Object.entries(g.scale).map(([k, v]) => `- ${k} : ${v}`),
     '', 'Critères :', ...g.criteria.map((c) => `- ${c.id} : ${c.label}`),
-    '', 'Réponds seulement par une ligne par film, sans autre texte : <film> <JSON des cinq notes> <défaut principal en une phrase>', '',
+    '', `Réponds seulement par une ligne par travail, sans autre texte : <nom> <JSON des cinq notes${g.corrections ? `, et "corrections" : ${g.corrections}` : ''}> <défaut principal en une phrase>`, '',
   ];
   fs.mkdirSync(dir, { recursive: true });
+  const drawn = {};
   for (const t of tasks) {
-    const from = runDir(version, t.id);
-    if (!t.checks.film || !sheets(from).length) continue;
-    for (const n of ['planche-film', 'planche-mouvement']) fs.copyFileSync(path.join(from, `${n}.jpg`), path.join(dir, `${t.id}-${n}.jpg`));
+    const versions = against ? (crypto.randomInt(2) ? [version, against] : [against, version]) : [version];
+    const seen = versions.map((v) => [v, runDir(v, t.id)]).map(([v, from]) => [v, from, fs.existsSync(from) ? views(from) : []]);
+    if (seen.some(([, , list]) => !list.length)) continue;
+    seen.forEach(([v, from, list], i) => {
+      const label = against ? `${t.id}-${'AB'[i]}` : t.id;
+      drawn[label] = v;
+      for (const n of list) fs.copyFileSync(path.join(from, `${n}.jpg`), path.join(dir, `${label}-${n}.jpg`));
+    });
     text.push(`${t.id} : ${t.brief}`, ...t.successCriteria.map((c) => `- ${c}`), '');
   }
   fs.writeFileSync(path.join(dir, 'consigne.txt'), text.join('\n'));
+  if (against) {
+    const key = path.join(ROOT, 'tmp/bench/tirages', `${name}.json`);
+    fs.mkdirSync(path.dirname(key), { recursive: true });
+    fs.writeFileSync(key, JSON.stringify(drawn, null, 1));
+  }
   console.log(`Donner à chaque juge : « Lis et suis ${path.relative(ROOT, dir).replaceAll('\\', '/')}/consigne.txt »`);
 }
 
 function save(version, id, change) {
   const file = resultsFile(version);
-  const all = fs.existsSync(file) ? readJson(file) : { version, suiteVersion: suite().version, commit: null, summary: {}, tasks: {} };
+  const all = fs.existsSync(file) ? readJson(file) : { version, suiteVersion: suiteOf(id).version, commit: null, summary: {}, tasks: {} };
   all.tasks[id] = { ...all.tasks[id], ...change(all.tasks[id] ?? {}) };
   all.commit = all.tasks[id].commit ?? all.commit;
   all.summary = summary(all.tasks);
@@ -192,10 +250,10 @@ const mean = (list) => { const v = list.filter((x) => typeof x === 'number'); re
 export function summary(tasks) {
   const t = Object.values(tasks);
   return { tasks: t.length, successRate: t.length ? Math.round((t.filter((x) => x.success).length / t.length) * 100) / 100 : null,
-    ...Object.fromEntries(['validationErrors', 'mcpCalls', 'tokensUsed', 'durationSec', 'visualScore', 'oneOffScripts'].map((m) => [m, mean(t.map((x) => x[m]))])) };
+    ...Object.fromEntries(['validationErrors', 'mcpCalls', 'tokensUsed', 'durationSec', 'visualScore', 'corrections', 'oneOffScripts'].map((m) => [m, mean(t.map((x) => x[m]))])) };
 }
 
-function collect(version, id, opt) {
+async function collect(version, id, opt) {
   const task = taskOf(id);
   const dir = runDir(version, id);
   const start = readJson(path.join(dir, 'depart.json'));
@@ -217,15 +275,24 @@ function collect(version, id, opt) {
       if (task.checks.audio) checks.hasAudio = measured.audio;
     }
   }
+  let page = null;
+  if (task.checks.page) {
+    checks.pageDelivered = fs.existsSync(path.join(out, 'index.html'));
+    if (checks.pageDelivered) {
+      page = await openPage(dir);
+      checks.pageWithoutErrors = !page.errors.length && !page.brokenFiles.length;
+      checks.fitsPhone = !page.sidewaysScroll.length;
+    }
+  }
   if (task.checks.srt) checks.subtitles = fs.existsSync(path.join(out, 'film.srt')) && /\d\d:\d\d:\d\d,\d{3} --> /.test(fs.readFileSync(path.join(out, 'film.srt'), 'utf8'));
   const project = findProject(out, task.checks.project);
-  checks.projectDelivered = Boolean(project);
+  if (!task.checks.page) checks.projectDelivered = Boolean(project);
   if (project && task.checks.project) Object.assign(checks, projectChecks(task.checks, readJson(path.join(ROOT, 'benchmarks/inputs', id, task.checks.project)), readJson(project)));
   const errors = project ? validationErrors(project) : null;
   if (errors === null) unmeasured.validationErrors = project ? 'Le validateur n\'a pas rendu de réponse lisible.' : 'Aucun projet livré.';
   if (opt.tokens === undefined) unmeasured.tokensUsed = 'L\'application n\'a pas donné ce chiffre.';
   if (opt.seconds === undefined) unmeasured.durationSec = 'L\'application n\'a pas donné ce chiffre.';
-  if (!task.checks.film) unmeasured.visualScore = 'Tâche d\'édition, sans film à regarder.';
+  if (!task.checks.film && !task.checks.page) unmeasured.visualScore = 'Tâche d\'édition, sans film à regarder.';
   const log = path.join(dir, 'mcp.jsonl');
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
   const base = errors !== null && id === 'bench-09' ? validationErrors(path.join(ROOT, 'benchmarks/inputs', id, task.checks.project)) : undefined;
@@ -234,20 +301,20 @@ function collect(version, id, opt) {
     validationErrors: base === undefined ? errors : Math.max(0, errors - base), ...(base !== undefined ? { validationErrorsAtStart: base } : {}), oneOffScripts: oneOffScripts(dir),
     mcpCalls: calls.length, mcpFailures: calls.filter((c) => !c.ok).length, mcpWithinLimit: calls.length <= task.maxMcpCalls,
     tokensUsed: opt.tokens ?? null, durationSec: opt.seconds ?? null, visualScore: old.visualScore ?? null,
-    film: measured, format: project ? readJson(project).$schema : null, model: opt.model ?? null, commit: start.commit, unmeasured, judges: old.judges ?? [],
+    film: measured, ...(page ? { page } : {}), format: project ? readJson(project).$schema : null, model: opt.model ?? null, commit: start.commit, unmeasured, judges: old.judges ?? [],
   }));
   sheets(dir);
   console.log(JSON.stringify(saved, null, 1));
 }
 
 function score(version, id, json, note) {
-  const grid = suite().visualGrid.criteria.map((c) => c.id);
+  const grid = suiteOf(id).visualGrid.criteria.map((c) => c.id);
   const s = JSON.parse(json);
   for (const g of grid) if (!(Number.isFinite(s[g]) && s[g] >= 0 && s[g] <= 20)) throw new Error(`Note attendue de 0 à 20 pour : ${g}`);
   const total = grid.reduce((a, g) => a + s[g], 0);
   const saved = save(version, id, (old) => {
-    const judges = [...(old.judges ?? []), { ...Object.fromEntries(grid.map((g) => [g, s[g]])), total, ...(note ? { note } : {}) }];
-    return { judges, visualScore: mean(judges.map((j) => j.total)), oneOffScripts: oneOffScripts(runDir(version, id)) };
+    const judges = [...(old.judges ?? []), { ...Object.fromEntries(grid.map((g) => [g, s[g]])), total, ...(Number.isFinite(s.corrections) ? { corrections: s.corrections } : {}), ...(note ? { note } : {}) }];
+    return { judges, visualScore: mean(judges.map((j) => j.total)), ...(judges.some((j) => j.corrections !== undefined) ? { corrections: mean(judges.map((j) => j.corrections)) } : {}), oneOffScripts: oneOffScripts(runDir(version, id)) };
   });
   console.log(`${id} : ${saved.visualScore}/100 (${saved.judges.length} juge(s))`);
 }
@@ -256,7 +323,7 @@ function report(version, against) {
   const a = readJson(resultsFile(version));
   const b = against ? readJson(resultsFile(against)) : null;
   if (b && b.suiteVersion !== a.suiteVersion) throw new Error('Les deux résultats viennent de versions différentes du benchmark : ils ne se comparent pas.');
-  const cols = ['success', 'validationErrors', 'mcpCalls', 'tokensUsed', 'durationSec', 'visualScore', 'oneOffScripts'];
+  const cols = ['success', 'validationErrors', 'mcpCalls', 'tokensUsed', 'durationSec', 'visualScore', ...(Object.values(a.tasks).some((t) => t.corrections !== undefined) ? ['corrections'] : []), 'oneOffScripts'];
   const show = (v) => (v === null || v === undefined ? 'non mesuré' : v === true ? 'oui' : v === false ? 'non' : String(v));
   console.log(`| Tâche | ${cols.join(' | ')} |\n| --- |${cols.map(() => ' --- |').join('')}`);
   for (const id of Object.keys(a.tasks).sort()) console.log(`| ${id} | ${cols.map((c) => (b ? `${show(b.tasks[id]?.[c])} → ` : '') + show(a.tasks[id][c])).join(' | ')} |`);
@@ -269,10 +336,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const opt = (n) => (process.argv.includes(`--${n}`) ? process.argv[process.argv.indexOf(`--${n}`) + 1] : undefined);
   const num = (n) => { const v = opt(n); if (v === undefined) return undefined; if (!Number.isFinite(Number(v))) throw new Error(`Nombre attendu pour --${n}`); return Number(v); };
   try {
-    if (cmd === 'prepare' && b) prepare(a, b);
+    if (cmd === 'prepare' && b) prepare(a, b, { withoutSkill: process.argv.includes('--without-skill') });
     else if (cmd === 'mcp' && b) mcp(a, b, ...rest);
-    else if (cmd === 'collect' && b) collect(a, b, { tokens: num('tokens'), seconds: num('seconds'), model: opt('model') });
-    else if (cmd === 'judge' && a) judge(a);
+    else if (cmd === 'collect' && b) await collect(a, b, { tokens: num('tokens'), seconds: num('seconds'), model: opt('model') });
+    else if (cmd === 'judge' && a) judge(a, { suiteName: opt('suite'), against: opt('against') });
     else if (cmd === 'score' && b && rest[0]) score(a, b, rest[0], opt('note'));
     else if (cmd === 'report' && a) report(a, opt('against'));
     else { console.error('Usage : agent-bench.mjs prepare|mcp|collect|judge|score|report (voir le début du fichier)'); process.exitCode = 2; }

@@ -2,7 +2,7 @@
 
 ```text
 films/<nom-court>/
-  brief.md            la demande, l'idée en une phrase, les décisions
+  VISION.md           intention, public, ambiance, voulu, refusé, suppositions ; sources des faits
   film.json           le projet : seule source du film
   scene.html          les pages sur mesure, s'il y en a
   donnees/            les chiffres fournis, tels quels

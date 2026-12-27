@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Document</title>
+<style>
+body{font-family:Arial;margin:0;background:#fff;color:#333}
+.header{background:linear-gradient(90deg,#667eea,#764ba2);color:#fff;padding:60px;text-align:center;width:1200px;margin:0 auto}
+.header h1{font-size:40px}
+.cards{display:flex;width:1200px;margin:40px auto;gap:20px}
+.card{border:1px solid #ddd;border-radius:10px;padding:20px;width:380px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.card p{color:#aaa}
+.btn{background:#667eea;color:#fff;border:none;padding:10px 20px;border-radius:5px;outline:none}
+.form{width:1200px;margin:0 auto;background:#f7f7f7;padding:30px;box-sizing:border-box}
+input,select{padding:8px;margin:5px}
+.footer{text-align:center;padding:20px;color:#bbb;font-size:11px}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>Bienvenue chez Vélo Minute</h1>
+<p>Nous vous proposons des solutions de réparation innovantes pour tous vos besoins</p>
+<div class="btn" onclick="reserver()">En savoir plus</div>
+</div>
+<div class="cards">
+<div class="card"><h3>🔧 Crevaison</h3><p>On répare votre crevaison pendant que vous attendez.</p><b>12 €</b></div>
+<div class="card"><h3>⚙️ Révision</h3><p>Freins, vitesses, roues : tout est vérifié et réglé.</p><b>49 €</b></div>
+<div class="card"><h3>🔋 Vélo électrique</h3><p>Diagnostic de la batterie et du moteur.</p><b>25€</b></div>
+</div>
+<div class="form">
+<h2>Réservation</h2>
+<input id="nom" placeholder="Nom"><input id="tel" placeholder="Téléphone">
+<select id="service"><option>Crevaison</option><option>Révision</option></select>
+<input id="jour" placeholder="Jour (JJ/MM)">
+<button class="btn" onclick="envoyer()">Envoyer</button>
+<div id="liste"></div>
+</div>
+<p style="text-align:center">Atelier ouvert du mardi au samedi, de 9 h à 18 h. Fermé dimanche et lundi. 14 rue des Lilas. 01 23 45 67 89 (exemple)</p>
+<div class="footer">© 2021 Velo minute. Tous droits réservés</div>
+<script>
+var rdv = JSON.parse(localStorage.getItem('rdv'));
+function envoyer(){
+  var r = {nom: nom.value, tel: tel.value, service: service.value, jour: jour.value};
+  rdv.push(r);
+  localStorage.setItem('rdv', JSON.stringify(rdv));
+  alert('ok');
+  afficher();
+}
+function afficher(){
+  liste.innerHTML = '';
+  for (var i = 0; i <= rdv.length; i++) liste.innerHTML += '<p>' + rdv[i].nom + ' : ' + rdv[i].service + ' le ' + rdv[i].jour + '</p>';
+}
+</script>
+</body>
+</html>
