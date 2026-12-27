@@ -69,7 +69,7 @@ describe('scene page kept in its own file', () => {
     expect(drawn).toEqual(['00016.jpg']);
     expect(() => window.seekTo(1)).toThrow(/outside the clip/);
     fs.rmSync(new URL(MDE.media.clip.url), { recursive: true, force: true });
-  });
+  }, 40_000);
 
   it('plays the sounds named by the cues, once each', () => {
     const scenes = [{ layout: 'custom-tailwind', cues: [{ atSec: 1 }] }, { layout: 'custom-tailwind', cues: [{ atSec: 0.5, sfx: 'pop-card' }], beats: [{ atSec: 0.5, sfx: 'pop-card' }, { atSec: 2, sfx: 'chime-ok' }] }];

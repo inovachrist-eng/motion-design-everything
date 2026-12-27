@@ -1,4 +1,4 @@
-import { Clapperboard, Folder, House, LayoutTemplate, Mic, Moon, PanelLeft, Plug, Settings, Sun } from 'lucide-react';
+import { Clapperboard, Folder, House, LayoutTemplate, Mic, Moon, PanelLeft, Plug, Settings, Sun, Waypoints } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useLive } from '@hooks/useLive';
 import { useTheme } from '@hooks/useTheme';
@@ -7,7 +7,7 @@ import { NavigationMachine } from './NavigationMachine';
 
 const groups = [
   [['/', House, t.nav.home], ['/films', Folder, t.nav.films], ['/rendus', Clapperboard, t.nav.renders]],
-  [['/voix', Mic, t.nav.voice], ['/bibliotheque', LayoutTemplate, t.nav.library]],
+  [['/atelier', Waypoints, t.nav.atelier], ['/voix', Mic, t.nav.voice], ['/bibliotheque', LayoutTemplate, t.nav.library]],
   [['/connexion', Plug, t.nav.connection], ['/reglages', Settings, t.nav.settings]],
 ] as const;
 const row = 'flex h-10 w-full items-center gap-3 rounded-control px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150';

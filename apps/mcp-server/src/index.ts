@@ -37,6 +37,7 @@ import { validateMdeSpec } from '../../../packages/shared-schemas/src/index.ts';
 import { apiRequest, compactJson, paginate } from './client.ts';
 import { registerFilmTools } from './film-tools.ts';
 import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
+import { registerAtelierTools } from './atelier-tools.ts';
 import { registerWebTools } from './web-tools.ts';
 import { registerWorkspaceTools } from './workspace-tools.ts';
 
@@ -1626,6 +1627,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   registerFilmTools(server, REPO_ROOT);
   registerWorkspaceTools(server);
+  registerAtelierTools(server);
   return server;
 }
 

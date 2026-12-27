@@ -14,6 +14,8 @@ pub struct Places {
     pub data: PathBuf,
     /// Where projects are created until the person chooses another folder.
     pub workspace: PathBuf,
+    /// What is kept from one project to the next. The same for every workspace.
+    pub atelier: PathBuf,
     /// Folders that are read too, never written to by a new project.
     pub others: Vec<PathBuf>,
     /// `outils/` of the downloadable package; `None` inside the repository.
@@ -53,7 +55,17 @@ impl Places {
         } else {
             (engine.join("films"), vec![engine.join("entrainement")])
         };
+        // A chosen data folder is a program apart: a test never writes in the person's own memory.
+        let atelier = match &data {
+            Some(data) => data.join("atelier"),
+            None => dirs::document_dir()
+                .or_else(dirs::home_dir)
+                .unwrap_or_else(std::env::temp_dir)
+                .join("Motion Studio")
+                .join("Atelier"),
+        };
         Self {
+            atelier,
             data: data.unwrap_or_else(|| {
                 dirs::data_local_dir()
                     .unwrap_or_else(std::env::temp_dir)

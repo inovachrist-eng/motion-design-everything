@@ -72,3 +72,18 @@ Un projet est un dossier. Ces outils passent par l'API locale : le portail et l'
 | `project_list`, `project_get` | Lister les projets, lire un projet |
 | `project_render` | Mettre un projet dans la file |
 | `project_render_status` | Suivre ou arrêter un rendu |
+
+### Atelier
+
+Mémoire reliée, commune à tous les projets. Les listes sont courtes : l'IA n'ouvre en entier que ce qui l'intéresse.
+
+| Outil | Rôle |
+| --- | --- |
+| `atelier_search` | Chercher avant de créer ; rend au plus quelques fiches et la raison de chacune |
+| `atelier_read` | Lire une fiche en entier : mode d'emploi, fichiers, liens, histoire |
+| `atelier_use` | Copier un élément et ce dont il a besoin dans un projet |
+| `atelier_save` | Ranger ou améliorer un élément ; l'ancienne version est gardée |
+| `atelier_feedback` | Dire si l'élément a donné un bon résultat |
+| `atelier_tidy` | Trouver doublons, liens cassés et éléments jamais utilisés, ou archiver |
+
+`project_create` rend aussi les fiches proches de l'idée du film.

@@ -1,5 +1,6 @@
 //! Local HTTP/WebSocket/SSE API bound to 127.0.0.1.
 
+mod atelier;
 mod films;
 mod portal;
 
@@ -17,7 +18,7 @@ use ms_core::{
     UpdateProjectInput, UpdateSceneInput, VideoComparisonPayload, APP_NAME,
 };
 use ms_db::Database;
-use ms_films::{LiveMessage, Load, RenderQueue};
+use ms_films::{Atelier, LiveMessage, Load, RenderQueue};
 use ms_metrics::MetricsCollector;
 use ms_worker_host::RenderManager;
 use serde::Deserialize;
@@ -32,6 +33,7 @@ pub struct AppState {
     pub started_at: Instant,
     pub bind_addr: String,
     pub queue: RenderQueue,
+    pub atelier: Atelier,
 }
 
 pub fn build_router(state: AppState) -> Router {
@@ -83,6 +85,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/tts/synthesize", post(synthesize_tts_handler))
         .route("/audio/{filename}", get(serve_audio_file))
         .merge(films::routes())
+        .merge(atelier::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             metrics_middleware,
@@ -650,6 +653,7 @@ mod tests {
         );
         let library = ms_films::Library::new(Arc::new(places));
         let state = AppState {
+            atelier: Atelier::new(library.places().atelier.clone(), library.clone()),
             queue: RenderQueue::open(db.clone(), library).await.unwrap(),
             db,
             metrics: Arc::new(MetricsCollector::new()),

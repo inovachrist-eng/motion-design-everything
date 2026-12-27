@@ -1,4 +1,10 @@
 /** The only place that talks to the program. */
+import type { ArchiveAtelier } from './types/ArchiveAtelier';
+import type { AtelierAdvice } from './types/AtelierAdvice';
+import type { AtelierCard } from './types/AtelierCard';
+import type { AtelierFound } from './types/AtelierFound';
+import type { AtelierItem } from './types/AtelierItem';
+import type { AtelierView } from './types/AtelierView';
 import type { ChangeWorkspace } from './types/ChangeWorkspace';
 import type { CreatedFilm } from './types/CreatedFilm';
 import type { CreateFilm } from './types/CreateFilm';
@@ -57,6 +63,12 @@ export const api = {
   setQueue: (ask: QueueSettings) => call<QueueState>('/queue', 'PATCH', ask),
   render: (id: string) => call<RenderDetail>(`/renders/${at(id)}`),
   cancelRender: (id: string) => call<Render>(`/renders/${at(id)}/cancel`, 'POST'),
+  atelier: () => call<AtelierView>('/atelier'),
+  atelierItem: (id: string) => call<AtelierItem>(`/atelier/items/${at(id)}`),
+  searchAtelier: (q: string) => call<AtelierFound[]>(`/atelier/search?${new URLSearchParams({ q, limit: '20' })}`),
+  tidyAtelier: () => call<AtelierAdvice[]>('/atelier/tidy'),
+  archiveAtelier: (id: string, ask: ArchiveAtelier) => call<AtelierCard>(`/atelier/items/${at(id)}/archive`, 'POST', ask),
+  openAtelier: (id?: string) => call<CreatedFilm>(id ? `/atelier/items/${at(id)}/open` : '/atelier/open', 'POST'),
   voices: (mode: Voice['mode'], lang?: string) => call<Voice[]>(`/tts/voices?${new URLSearchParams({ mode, ...(lang ? { lang } : {}) })}`),
   speak: (ask: SpeechAsk) => call<Speech>('/tts/synthesize', 'POST', ask, 180_000),
 };

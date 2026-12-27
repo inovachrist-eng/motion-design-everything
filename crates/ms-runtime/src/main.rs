@@ -134,12 +134,26 @@ async fn run_server(
     }
     let queue = RenderQueue::open(db.clone(), Library::new(Arc::new(places))).await?;
 
+    let atelier = ms_films::Atelier::new(
+        queue.library().places().atelier.clone(),
+        queue.library().clone(),
+    );
+    let given = queue
+        .library()
+        .places()
+        .engine
+        .join("packages/atelier-depart");
+    if let Err(e) = atelier.start_with(&given) {
+        tracing::warn!(error = %e, "The first items of the atelier are not in place");
+    }
+
     let state = AppState {
         db,
         metrics: Arc::new(MetricsCollector::new()),
         render_manager: Arc::new(RenderManager::new(data_dir)),
         started_at: Instant::now(),
         bind_addr: bind_addr.clone(),
+        atelier,
         queue: queue.clone(),
     };
 

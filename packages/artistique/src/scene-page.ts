@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readPage } from './scene-react.ts';
 import { extractFrames } from '../../mde-stage/src/node/frames.ts';
 
 /** Images above this size would make each scene page slow to open. */
@@ -38,7 +39,7 @@ export function importsReadByPages(
   for (const ref of new Set((spec.scenes ?? []).flatMap((s) => s.customHtmlRef ?? []))) {
     const file = path.resolve(baseDir, ref);
     if (!fs.existsSync(file)) continue;
-    const page = fs.readFileSync(file, 'utf8');
+    const page = readPage(file, baseDir);
     for (const k of Object.keys(spec.imports?.assets ?? {})) if (pageUses(page, 'media', k)) used.add(`assets.${k}`);
     for (const [k, value] of data) if (pageUses(page, 'data', k, value)) used.add(`data.${k}`);
   }
@@ -112,9 +113,9 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
 }
 
 /** Reads the page of a `custom-tailwind` scene and gives it the project's data, pictures and spoken words. */
-export function loadScenePage(file: string, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined }): string {
+export function loadScenePage(file: string, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined; root?: string }): string {
   if (!fs.existsSync(file)) throw new Error(`Scene page not found: ${file}`);
-  const page = fs.readFileSync(file, 'utf8');
+  const page = readPage(file, given.root ?? path.dirname(file));
   const media: Record<string, string | { url: string; count: number; fps: number }> = {};
   for (const [id, src] of Object.entries(given.assets)) {
     if (!pageUses(page, 'media', id)) continue;

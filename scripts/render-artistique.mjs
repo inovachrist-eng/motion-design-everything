@@ -388,7 +388,7 @@ async function main() {
   const fps = PROFILE_NAME === 'production' ? Number(spec.fps || profile.fps) : profile.fps;
   const syncMode = spec.direction?.syncMode || (spec.$schema === 'mde/v5' ? 'voice' : 'fixed');
   const captionsEnabled = spec.direction?.captions === true;
-  const hideFooter = spec.direction?.hideFooter === true;
+  const hideFooter = spec.direction?.hideFooter !== false;
   const voiceObj = typeof spec.voice === 'string' ? { id: spec.voice } : spec.voice || {};
   const voice = voiceObj.id || voiceObj.voice || 'fr-FR-HenriNeural';
   const voiceRate = spec.voiceRate || voiceObj.rate || '+4%';

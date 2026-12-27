@@ -175,4 +175,180 @@ portal_types! {
         /// 0 goes back to the advised number.
         pub max_renders: Option<u8>,
     }
+
+    #[derive(Copy, Eq)]
+    #[serde(rename_all = "lowercase")]
+    pub enum AtelierKind { Composant, Script, Skill, Son, Image, Style, Lecon, Modele }
+
+    #[derive(Copy, Eq)]
+    #[serde(rename_all = "lowercase")]
+    pub enum AtelierState { Essai, Valide, Archive }
+
+    /// One thing kept from a project for the next ones.
+    pub struct AtelierCard {
+        pub id: String,
+        pub kind: AtelierKind,
+        pub name: String,
+        /// What it does and when to use it.
+        pub summary: String,
+        pub words: Vec<String>,
+        pub state: AtelierState,
+        pub version: u32,
+        /// Items copied with it.
+        pub needs: Vec<String>,
+        pub links: Vec<String>,
+        pub linked_by: Vec<String>,
+        pub uses: u32,
+        pub good: u32,
+        pub bad: u32,
+        #[ts(type = "number")]
+        pub last_ms: u64,
+        /// 1 serves now, 0 is forgotten.
+        pub life: f64,
+        pub licence: Option<String>,
+        pub origin: Option<String>,
+    }
+
+    pub struct AtelierView {
+        pub path: String,
+        pub cards: Vec<AtelierCard>,
+    }
+
+    pub struct AtelierFound {
+        pub card: AtelierCard,
+        pub score: f64,
+        pub why: String,
+    }
+
+    pub struct AtelierEvent {
+        #[ts(type = "number")]
+        pub ms: u64,
+        pub act: String,
+        pub project: Option<String>,
+        pub note: Option<String>,
+    }
+
+    pub struct AtelierItem {
+        pub card: AtelierCard,
+        pub path: String,
+        pub body: String,
+        pub files: Vec<String>,
+        pub history: Vec<AtelierEvent>,
+    }
+
+    pub struct AtelierFile {
+        pub path: String,
+        /// The text of the file, or
+        pub content: Option<String>,
+        /// the full path of a file of a project, to copy.
+        pub from: Option<String>,
+    }
+
+    pub struct SaveAtelier {
+        /// Given: a new version of this item.
+        pub id: Option<String>,
+        pub kind: AtelierKind,
+        pub name: String,
+        pub summary: String,
+        #[serde(default)]
+        pub words: Vec<String>,
+        #[serde(default)]
+        pub needs: Vec<String>,
+        #[serde(default)]
+        pub body: String,
+        #[serde(default)]
+        pub files: Vec<AtelierFile>,
+        pub licence: Option<String>,
+        pub origin: Option<String>,
+        pub project: Option<String>,
+    }
+
+    pub struct AtelierSaved {
+        pub id: String,
+        pub path: String,
+        pub version: u32,
+        /// Items that say nearly the same: link them, or make one better instead.
+        pub near: Vec<String>,
+    }
+
+    pub struct TakeAtelier {
+        /// Id of the project.
+        pub project: String,
+    }
+
+    pub struct AtelierCopy {
+        pub id: String,
+        pub version: u32,
+        /// From the project folder.
+        pub files: Vec<String>,
+        /// The project had its own copy: it was left as it is.
+        pub already_there: bool,
+    }
+
+    pub struct AtelierTaken {
+        pub project: String,
+        pub items: Vec<AtelierCopy>,
+    }
+
+    pub struct AtelierFeedback {
+        pub good: bool,
+        pub note: Option<String>,
+        pub project: Option<String>,
+    }
+
+    pub struct ArchiveAtelier {
+        pub archive: bool,
+        pub note: Option<String>,
+    }
+
+    pub struct AtelierAdvice {
+        pub ids: Vec<String>,
+        pub problem: String,
+        pub advice: String,
+    }
+}
+
+impl AtelierKind {
+    pub const ALL: [Self; 8] = [
+        Self::Composant,
+        Self::Script,
+        Self::Skill,
+        Self::Son,
+        Self::Image,
+        Self::Style,
+        Self::Lecon,
+        Self::Modele,
+    ];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Composant => "composant",
+            Self::Script => "script",
+            Self::Skill => "skill",
+            Self::Son => "son",
+            Self::Image => "image",
+            Self::Style => "style",
+            Self::Lecon => "lecon",
+            Self::Modele => "modele",
+        }
+    }
+    pub fn folder(self) -> String {
+        format!("{}s", self.name())
+    }
+}
+
+impl AtelierState {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Essai => "essai",
+            Self::Valide => "valide",
+            Self::Archive => "archive",
+        }
+    }
+    pub fn from_name(name: Option<&str>) -> Self {
+        match name {
+            Some("valide") => Self::Valide,
+            Some("archive") => Self::Archive,
+            _ => Self::Essai,
+        }
+    }
 }

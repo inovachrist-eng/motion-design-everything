@@ -20,6 +20,7 @@ export const router = createBrowserRouter([
       { path: '/rendus/:id', lazy: later(() => import('@pages/RenderDetail')) },
       { path: '/connexion', lazy: later(() => import('@pages/Connection')) },
       { path: '/voix', lazy: later(() => import('@pages/Voice')) },
+      { path: '/atelier', lazy: later(() => import('@pages/Atelier')) },
       { path: '/bibliotheque', lazy: later(() => import('@pages/Library')) },
       { path: '/reglages', lazy: later(() => import('@pages/Settings')) },
       { path: '*', element: <NotFound /> },

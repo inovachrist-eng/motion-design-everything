@@ -111,19 +111,24 @@ async fn video(
 /// Shows the project in the file explorer of this computer.
 async fn open_folder(State(s): State<AppState>, Path(id): Path<String>) -> Answer<CreatedFilm> {
     let entry = s.queue.library().entry(&id).await?;
+    show_folder(&entry.dir)?;
+    Ok(Json(CreatedFilm {
+        id,
+        path: entry.dir.to_string_lossy().into_owned(),
+    }))
+}
+
+pub fn show_folder(dir: &std::path::Path) -> Result<(), CoreError> {
     let explorer = if cfg!(windows) {
         "explorer"
     } else {
         "xdg-open"
     };
     std::process::Command::new(explorer)
-        .arg(&entry.dir)
+        .arg(dir)
         .spawn()
         .map_err(|e| CoreError::Internal(format!("open folder: {e}")))?;
-    Ok(Json(CreatedFilm {
-        id,
-        path: entry.dir.to_string_lossy().into_owned(),
-    }))
+    Ok(())
 }
 
 async fn add_render(

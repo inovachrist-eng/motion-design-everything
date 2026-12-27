@@ -14,6 +14,7 @@ Les goûts durables de la personne qui dirige MDE, tirés de ses retours. À lir
 ## Ce qui est refusé
 
 - Le style « cartes et panneaux » d'explication, même propre et exact.
+- Les lignes horizontales en trop : barres, rangées empilées, traits sous les titres.
 - Le même effet ou la même transition partout.
 - Un film entièrement en 3D, un effet sans raison.
 - Du travail invisible, long, sans rien à voir.

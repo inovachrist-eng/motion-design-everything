@@ -10,6 +10,8 @@ Tout est dans `.agents/skills`. Le registre `.agents/skills/registry.json` donne
 | `artistique-sdk` | Ancien format de scènes, encore utile au code et aux sites |
 | `project-analysis`, `component-intelligence`, `performance-optimization`, `token-efficiency`, `documentation-maintenance` | Concernent le logiciel Motion Studio, pas les films |
 
+Ce que les films apprennent ne va pas dans un skill, mais dans l'atelier (`atelier_*`) : voir `references/atelier.md` du skill `mde`.
+
 ## Comment un agent trouve `mde`
 
 | Agent | Porte d'entrée |

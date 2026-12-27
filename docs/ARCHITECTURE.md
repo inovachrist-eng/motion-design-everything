@@ -55,6 +55,8 @@ Toutes les bibliothèques installées dans `apps/dashboard` trouvent leur place 
 
 - `crates/ms-films` : trouve les projets de l'espace de travail, dessine leurs images, tient la file des rendus et sait où sont le moteur et ses outils (`places.rs`), dans le dépôt comme dans le paquet téléchargé.
 - `crates/ms-api/src/films.rs` : `/api/films`, `/api/queue`, `/api/renders`, `/api/film-workspace`, `/api/system`. `/api/ws` envoie la charge du PC et chaque changement de la file.
+- `crates/ms-films/src/atelier.rs` : l'atelier, mémoire commune aux films. Les fichiers font foi (`<type>s/<id>/<id>.md`, `journal.jsonl`, `versions/`) ; la vie d'un élément se calcule de ses usages, de ses résultats et de ses voisins. `packages/atelier-depart` est copié une seule fois au démarrage.
+- `packages/artistique/src/scene-react.ts` : une scène `.tsx` devient une page, dessinée à partir de `t`.
 - `crates/ms-api/src/portal.rs` : le portail compilé, inclus dans l'exécutable.
 - Les types TypeScript de `portail/src/services/api/types/` sont écrits par `cargo test -p ms-films` ; la CI échoue s'ils diffèrent.
 

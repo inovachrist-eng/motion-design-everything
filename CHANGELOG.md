@@ -12,7 +12,14 @@ Toutes les modifications notables de **Motion Studio** sont documentées dans ce
 - **Un seul pipeline**, du contrôle au paquet essayé, et une **release** à part, automatique ou manuelle, dont la version vient des commits.
 - **Mentions de licence** des bibliothèques et des polices du programme, écrites dans le paquet et contrôlées.
 
+### Ajouté : l'atelier
+- **Atelier** : une mémoire reliée, commune à tous les films. Composants, sons, styles, leçons et modèles y sont rangés avec leur mode d'emploi, leurs liens, leurs versions et leur histoire. Ce qui sert reste en avant, le reste s'efface sans être supprimé.
+- **Six outils MCP** (`atelier_*`) et treize premiers éléments fournis.
+- **Scènes en React** : `customHtmlRef` accepte un fichier `.tsx`.
+- **Page Atelier** du portail : le réseau, les fiches, la recherche.
+
 ### Corrigé
+- La barre de progression en bas de l'image s'affichait sans être demandée. Elle est cachée, sauf avec `hideFooter: false`.
 - Une adresse comme `localhost.evil.com` passait le contrôle d'origine de l'API.
 - Un dessin raté donnait une carte de couleur sans prévenir ; c'est maintenant une erreur.
 

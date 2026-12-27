@@ -1,7 +1,7 @@
 /** Every word of the portal. One file per language, same keys. */
 export const fr = {
   app: 'Motion Studio',
-  nav: { home: 'Accueil', films: 'Films', renders: 'Rendus', connection: 'Connexion IA', voice: 'Voix', library: 'Bibliothèque', settings: 'Réglages', open: 'Ouvrir le menu', close: 'Fermer le menu', fold: 'Réduire le menu', unfold: 'Déplier le menu', dark: 'Passer au thème sombre', light: 'Passer au thème clair', skip: 'Aller au contenu' },
+  nav: { home: 'Accueil', films: 'Films', renders: 'Rendus', connection: 'Connexion IA', voice: 'Voix', atelier: 'Atelier', library: 'Bibliothèque', settings: 'Réglages', open: 'Ouvrir le menu', close: 'Fermer le menu', fold: 'Réduire le menu', unfold: 'Déplier le menu', dark: 'Passer au thème sombre', light: 'Passer au thème clair', skip: 'Aller au contenu' },
   machine: { cpu: 'Processeur', ram: 'Mémoire', online: 'Programme en marche', offline: 'Programme arrêté', waiting: 'Connexion…' },
   offline: 'Le programme ne répond plus. Relance Motion Studio : cette page reprendra toute seule.',
   home: {
@@ -33,6 +33,18 @@ export const fr = {
     rates: { '-10%': 'Posé', '+0%': 'Naturel', '+6%': 'Dynamique', '+14%': 'Rapide' }, langs: { fr: 'Français', en: 'Anglais', es: 'Espagnol', de: 'Allemand', ar: 'Arabe', ja: 'Japonais', zh: 'Chinois' },
   },
   library: { title: 'Bibliothèque', intro: 'Les mises en page prêtes à l’emploi. Copie un exemple et donne-le à ton IA.', all: 'Toutes', when: 'Quand l’utiliser', avoid: 'Quand l’éviter', fields: 'Ce qu’il faut fournir', length: 'Durée conseillée', sample: 'Exemple', search: 'Chercher une mise en page', none: 'Aucune mise en page ne correspond.' },
+  atelier: {
+    title: 'Atelier', intro: 'Ce que chaque film laisse au suivant.', network: 'Réseau de l’atelier', search: 'Chercher une idée', filter: 'Filtrer par type', open: 'Ouvrir le dossier', openItem: 'Ouvrir', asList: 'Liste', asNetwork: 'Réseau', close: 'Fermer la fiche',
+    none: 'L’atelier attend son premier film', noneHelp: 'Quand ton IA crée un composant, trouve un bon son ou apprend une leçon, elle le garde ici. Le film suivant part avec.',
+    found: 'Ce que ton IA trouverait', foundHelp: 'Classé par pertinence, puis par vivacité.', nothing: 'Rien pour ces mots. Ton IA créera du neuf.', advice: 'À décider', adviceHelp: 'L’atelier ne supprime rien tout seul.',
+    links: 'Relié à', note: 'Mode d’emploi', files: 'Fichiers', licence: 'Licence', history: 'Son histoire', archive: 'Archiver', restore: 'Remettre en service',
+    life: (n: number) => (n > 0.7 ? 'Très vivant' : n > 0.4 ? 'Vivant' : n > 0.1 ? 'S’efface' : 'Endormi'), uses: (n: number) => (n === 0 ? 'Jamais utilisé' : n === 1 ? 'Utilisé une fois' : `Utilisé ${n} fois`), version: (n: number) => `version ${n}`,
+    kind: { composant: 'Composant', script: 'Script', skill: 'Savoir-faire', son: 'Son', image: 'Image', style: 'Style', lecon: 'Leçon', modele: 'Modèle' },
+    kinds: { composant: 'Composants', script: 'Scripts', skill: 'Savoir-faire', son: 'Sons', image: 'Images', style: 'Styles', lecon: 'Leçons', modele: 'Modèles' },
+    state: { essai: 'À l’essai', valide: 'A fait ses preuves', archive: 'Archivé' },
+    act: { cree: 'Créé', version: 'Amélioré', utilise: 'Utilisé', bien: 'Bon résultat', mal: 'Résultat décevant', archive: 'Archivé', retour: 'Remis en service' } as Record<string, string>,
+    problem: { lien_casse: 'Lien vers une fiche absente', decevant: 'Souvent décevant', jamais_servi: 'N’a jamais servi', proches: 'Deux fiches se ressemblent', doublon: 'Fichiers identiques' } as Record<string, string>,
+  },
   settings: {
     title: 'Réglages', workspace: 'Espace de travail', workspaceHelp: 'Le dossier où naissent tes projets. Un projet, un dossier. Changer d’espace ne déplace pas les projets existants.', path: 'Chemin complet du dossier', save: 'Utiliser ce dossier', saved: 'Enregistré', others: 'Aussi affichés',
     queue: 'Rendus en même temps', auto: (n: number) => `Automatique (${n})`, queueHelp: 'Automatique suit la puissance de ton PC. Plus de rendus demande plus de mémoire.', tools: 'Outils', toolsHelp: 'Ce dont le programme a besoin pour dessiner et monter les films.', missing: 'Introuvable', fetch: 'Télécharger (130 Mo)', fetching: 'Téléchargement…', data: 'Fichiers temporaires et base', dataHelp: 'Rangés à part, jamais dans tes projets.', version: 'Version',

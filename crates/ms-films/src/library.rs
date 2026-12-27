@@ -13,7 +13,8 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 const DEPTH: usize = 4;
 const MAX_FILES: usize = 400;
 /// Folders that hold the material of a film, never another film.
-const MATERIAL: [&str; 14] = [
+const MATERIAL: [&str; 15] = [
+    "atelier",
     "node_modules",
     "tmp",
     "media",
@@ -138,7 +139,7 @@ fn title_from(name: &str) -> String {
     t
 }
 
-fn list_dir(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn list_dir(dir: &Path) -> Vec<PathBuf> {
     let mut all: Vec<PathBuf> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -149,7 +150,7 @@ fn list_dir(dir: &Path) -> Vec<PathBuf> {
     all
 }
 
-fn name_of(p: &Path) -> String {
+pub(crate) fn name_of(p: &Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
@@ -309,6 +310,19 @@ impl Library {
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect(),
         }
+    }
+
+    /// A file of a project, by its full path; anything else on the computer is refused.
+    pub fn own_file(&self, path: &str) -> Result<PathBuf, CoreError> {
+        let refused = || CoreError::PathNotAllowed(path.into());
+        let file = Path::new(path).canonicalize().map_err(|_| refused())?;
+        let mut roots = vec![self.workspace.lock().unwrap().clone()];
+        roots.extend(self.places.others.iter().cloned());
+        let own = roots
+            .iter()
+            .filter_map(|r| r.canonicalize().ok())
+            .any(|r| file.starts_with(r));
+        (own && file.is_file()).then_some(file).ok_or_else(refused)
     }
 
     /// Another folder for the projects. Those of the old one stay where they are.

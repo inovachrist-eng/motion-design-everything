@@ -131,6 +131,7 @@ export function resolveMdeProject(
         assets: resolvedAssets,
         startSec,
         durationSec: scene.durationSec,
+        root: opts.baseDir,
       });
     }
     startSec += Number(scene.durationSec ?? 0);
