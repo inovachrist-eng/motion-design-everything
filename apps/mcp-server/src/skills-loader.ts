@@ -20,7 +20,7 @@ function resolveRepoRoot(): string {
 
 export function loadSkillRegistry(): SkillRegistry {
   const root = resolveRepoRoot();
-  const raw = fs.readFileSync(path.join(root, 'skills', 'registry.json'), 'utf8');
+  const raw = fs.readFileSync(path.join(root, '.agents', 'skills', 'registry.json'), 'utf8');
   return JSON.parse(raw) as SkillRegistry;
 }
 

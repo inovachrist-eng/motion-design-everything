@@ -2,7 +2,7 @@
 
 ## Où ils sont
 
-Le contenu est dans `skills/`. Le registre `skills/registry.json` donne la liste, lue aussi par le MCP (`list_skills`, `get_skill`).
+Tout est dans `.agents/skills`. Le registre `.agents/skills/registry.json` donne la liste, lue aussi par le MCP (`list_skills`, `get_skill`).
 
 | Skill | Rôle |
 | --- | --- |
@@ -14,12 +14,12 @@ Le contenu est dans `skills/`. Le registre `skills/registry.json` donne la liste
 
 | Agent | Porte d'entrée |
 | --- | --- |
-| Claude Code | `.claude/skills/mde/SKILL.md` |
-| Agents qui lisent `.agents/skills` | `.agents/skills/mde/SKILL.md` |
+| Agents qui lisent `.agents/skills` | `.agents/skills/mde/SKILL.md`, le guide lui-même |
+| Claude Code | `.claude/skills/mde/SKILL.md`, un renvoi de quelques lignes |
 | Client MCP | `get_skill("mde")`, ou la ressource `motion://llms.txt` |
 | Autre IA | `llms.txt`, à la racine |
 
-Les deux premiers fichiers sont des pointeurs de quelques lignes vers `skills/mde/SKILL.md`. Ils ne contiennent aucune règle : on ne modifie que l'original. Un test vérifie que leur description reste la même.
+Claude Code ne lit que `.claude/skills` : le renvoi reste donc nécessaire. Il ne contient aucune règle, et un test vérifie que sa description reste celle de l'original.
 
 `.agents/skills` contient aussi `impeccable` et `media-use`, écrits par d'autres (voir [CREDITS.md](../CREDITS.md)).
 

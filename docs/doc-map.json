@@ -47,7 +47,7 @@
     },
     {
       "name": "AI Agent Skills",
-      "codePrefixes": ["skills/"],
+      "codePrefixes": [".agents/skills/"],
       "severity": "mandatory",
       "docs": ["docs/SKILLS_SPECIFICATION.md", "README.md", "docs/DEVELOPMENT_CHECKLIST.md"]
     }

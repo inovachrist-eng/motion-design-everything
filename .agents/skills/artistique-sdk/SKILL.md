@@ -1,7 +1,7 @@
 ---
 name: artistique-sdk
 version: 0.1.0
-description: Declarative Tailwind CSS v4 + Lucide SVG + GSAP + Edge Neural TTS video composition SDK for short and long-form (1h+) videos with zero raw CSS/canvas boilerplate.
+description: Ancien format de scènes de MDE (`@motion-studio/artistique`), utile seulement pour modifier son code ou les sites qui l'emploient. Pour faire une vidéo, utiliser le skill `mde`.
 ---
 
 # Artistique SDK (`@motion-studio/artistique`)

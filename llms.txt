@@ -4,16 +4,16 @@
 
 ## Faire un film
 
-Lire `skills/mde/SKILL.md` en entier, puis le suivre. Ce skill suffit : il choisit la forme et le moteur, et renvoie à ses fiches.
+Lire `.agents/skills/mde/SKILL.md` en entier, puis le suivre. Ce skill suffit : il choisit la forme et le moteur, et renvoie à ses fiches.
 
-- Récit : `skills/mde/references/recit.md`
-- Mise en scène : `skills/mde/references/mise-en-scene.md`
-- Médias et licences : `skills/mde/references/medias.md`
-- Page sur mesure : `skills/mde/references/page.md`
-- Format des fichiers, généré depuis le code : `skills/mde/references/format.md`
-- Contrôle : `skills/mde/references/qualite.md`
-- Dossiers et versions : `skills/mde/references/fichiers.md`
-- Exemples : `skills/mde/exemples/`
+- Récit : `.agents/skills/mde/references/recit.md`
+- Mise en scène : `.agents/skills/mde/references/mise-en-scene.md`
+- Médias et licences : `.agents/skills/mde/references/medias.md`
+- Page sur mesure : `.agents/skills/mde/references/page.md`
+- Format des fichiers, généré depuis le code : `.agents/skills/mde/references/format.md`
+- Contrôle : `.agents/skills/mde/references/qualite.md`
+- Dossiers et versions : `.agents/skills/mde/references/fichiers.md`
+- Exemples : `.agents/skills/mde/exemples/`
 
 ## Par le MCP
 

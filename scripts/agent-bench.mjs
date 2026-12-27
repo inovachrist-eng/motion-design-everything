@@ -46,7 +46,7 @@ export function promptOf(task, dir) {
   if (task.checks.srt) out.push('film.srt : les sous-titres');
   return [
     `Tu travailles dans le dépôt ${ROOT.replaceAll('\\', '/')}, qui contient MDE, un moteur de motion design.`,
-    'Avant de commencer, lis skills/mde/SKILL.md, puis les autres skills du dépôt utiles à la tâche.',
+    'Avant de commencer, lis .agents/skills/mde/SKILL.md, puis les autres skills du dépôt utiles à la tâche.',
     '', `Tâche : ${task.brief}`, '', 'Critères de réussite :', ...task.successCriteria.map((c) => `- ${c}`),
     '', `Fichiers fournis dans ${rel}/entree : ${task.inputs.join(', ')}. Ne les modifie pas.`,
     `Livre dans ${rel}/sortie :`, ...out.map((o) => `- ${o}`),

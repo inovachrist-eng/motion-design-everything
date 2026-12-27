@@ -68,9 +68,9 @@ describe('validateMdeStrict — TEXT_DENSITY_HIGH non-blocking warning', () => {
   });
 });
 
-describe('skills/registry.json — modular MDE ecosystem integrity', () => {
+describe('.agents/skills/registry.json — modular MDE ecosystem integrity', () => {
   it('lists the single MDE skill, and every SKILL.md exists', () => {
-    const regPath = path.join(REPO_ROOT, 'skills', 'registry.json');
+    const regPath = path.join(REPO_ROOT, '.agents', 'skills', 'registry.json');
     const reg = JSON.parse(fs.readFileSync(regPath, 'utf8'));
     const names = new Set(reg.skills.map((s: { name: string }) => s.name));
 

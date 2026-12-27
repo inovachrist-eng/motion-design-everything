@@ -7,7 +7,8 @@ Date : 2026-12-27.
 | Bruitages du rendu | Dans le skill tiers `media-use` | `packages/mde-render/sfx`, avec leurs crédits |
 | Recherche de Chrome | Une adresse Windows recopiée dans quatre scripts, une liste dans le moteur v9 | Une seule fonction, `packages/mde-stage/src/node/chrome.ts` |
 | Liens de la documentation | 27 liens vers le disque `D:` | Relatifs ; un test refuse les autres |
-| Détection du skill | Aucune | `.claude/skills/mde` et `.agents/skills/mde`, deux pointeurs courts |
+| Détection du skill | Aucune | Le guide lui-même dans `.agents/skills/mde`, et un renvoi court dans `.claude/skills/mde` |
+| Dossier des skills | `skills/` et `.agents/skills` | `.agents/skills` seulement |
 | `llms.txt` et `docs/SKILLS_SPECIFICATION.md` | Décrivaient des skills supprimés | Réécrits |
 | Chargeur de skills du MCP | Dépendait du dossier de lancement | Trouve le dépôt seul |
 

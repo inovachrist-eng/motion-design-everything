@@ -13,4 +13,4 @@ La documentation est traitée comme un artefact produit versionné avec le code.
 - Validation des liens internes Markdown.
 - Vérification de l'existence des chemins référencés.
 - Comparaison du diff Git avec `docs/doc-map.json` pour produire un rapport de dérive sur chaque PR.
-- Vérification de cohérence des versions (`Cargo.toml`, `package.json`, `skills/registry.json`).
+- Vérification de cohérence des versions (`Cargo.toml`, `package.json`, `.agents/skills/registry.json`).
