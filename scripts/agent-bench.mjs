@@ -103,7 +103,7 @@ export function projectChecks(checks, before, after) {
     out.otherScenesKept = same(others(before), others(after));
   }
   if (checks.keepWords) {
-    const text = (p) => { const s = scenesOf(p).find((x) => x.id === k); return words(`${s?.title ?? ''} ${s?.html ?? ''}`); };
+    const text = (p) => { const s = scenesOf(p).find((x) => x.id === k); return words(`${s?.title ?? ''} ${s?.customHtml ?? ''}`); };
     out.wordsKept = text(before) === text(after);
   }
   return out;

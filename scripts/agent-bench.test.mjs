@@ -38,9 +38,9 @@ test('bench-10 accepts a new layout, refuses other words or other scenes', () =>
   const before = read('benchmarks/inputs/bench-10/projet.json');
   const { checks } = task('bench-10');
   const fixed = structuredClone(before);
-  fixed.scenes[1].html = fixed.scenes[1].html.replace('left:-260px', 'left:160px').replace('white-space:nowrap', 'width:1500px');
+  fixed.scenes[1].customHtml = fixed.scenes[1].customHtml.replace('left:-260px', 'left:160px').replace('white-space:nowrap', 'width:1500px');
   assert.deepEqual(projectChecks(checks, before, fixed), { otherScenesKept: true, wordsKept: true });
-  fixed.scenes[1].html = fixed.scenes[1].html.replace('garanti', '');
+  fixed.scenes[1].customHtml = fixed.scenes[1].customHtml.replace('garanti', '');
   fixed.scenes[0].title = 'Autre';
   assert.deepEqual(projectChecks(checks, before, fixed), { otherScenesKept: false, wordsKept: false });
 });
