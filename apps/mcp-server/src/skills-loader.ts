@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export interface SkillRegistryEntry {
   name: string;
@@ -14,16 +15,12 @@ export interface SkillRegistry {
 }
 
 function resolveRepoRoot(): string {
-  const cwd = process.cwd();
-  if (fs.existsSync(path.join(cwd, 'skills', 'registry.json'))) return cwd;
-  const parent = path.resolve(cwd, '..', '..');
-  if (fs.existsSync(path.join(parent, 'skills', 'registry.json'))) return parent;
-  return cwd;
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 }
 
 export function loadSkillRegistry(): SkillRegistry {
   const root = resolveRepoRoot();
-  const raw = fs.readFileSync(path.join(root, 'skills', 'registry.json'), 'utf8');
+  const raw = fs.readFileSync(path.join(root, '.agents', 'skills', 'registry.json'), 'utf8');
   return JSON.parse(raw) as SkillRegistry;
 }
 

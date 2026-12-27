@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -5,7 +6,8 @@ import { validateMdeProjectMultilevel } from '../../../artistique/src/validator-
 import { compileProject } from '../compile.ts';
 import { loadProject } from '../node/load-project.ts';
 
-const root = path.resolve(import.meta.dirname, '../../../../skills/mde');
+const repo = path.resolve(import.meta.dirname, '../../../..');
+const root = path.join(repo, '.agents/skills/mde');
 const own = ['SKILL.md', ...['recit', 'mise-en-scene', 'medias', 'qualite', 'fichiers', 'format', 'page'].map((n) => `references/${n}.md`), 'styles/editorial-tech.md'];
 
 describe('the MDE skill', () => {
@@ -18,6 +20,18 @@ describe('the MDE skill', () => {
         expect(fs.existsSync(path.resolve(root, path.dirname(file), link)), `${file} → ${link}`).toBe(true);
       }
     }
+  });
+  it('is found by Claude Code through a short pointer that says the same thing', () => {
+    const description = (file: string) => /^description: .+$/m.exec(fs.readFileSync(file, 'utf8'))![0].trim();
+    const pointer = path.join(repo, '.claude/skills/mde/SKILL.md');
+    expect(description(pointer)).toBe(description(path.join(root, 'SKILL.md')));
+    expect(path.resolve(path.dirname(pointer), /\]\(([^)]+)\)/.exec(fs.readFileSync(pointer, 'utf8'))![1]!)).toBe(path.join(root, 'SKILL.md'));
+    for (const [file] of fs.readFileSync(path.join(repo, 'llms.txt'), 'utf8').matchAll(/\.agents\/skills\/mde\/[\w./-]+/g)) expect(fs.existsSync(path.join(repo, file)), file).toBe(true);
+  });
+  it('lives in a repository whose pages never link to one computer', () => {
+    const pages = execFileSync('git', ['ls-files', '*.md'], { cwd: repo, encoding: 'utf8' }).split('\n').filter((f) => f && fs.existsSync(path.join(repo, f)));
+    expect(pages.length).toBeGreaterThan(20);
+    expect(pages.filter((f) => /\]\(<?(file:|[a-z]:[\\/])/i.test(fs.readFileSync(path.join(repo, f), 'utf8')))).toEqual([]);
   });
   it('gives examples the engines accept', () => {
     const film = compileProject(loadProject(path.join(root, 'exemples/voix/film.json')));

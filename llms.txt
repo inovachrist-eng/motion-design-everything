@@ -1,31 +1,29 @@
-# Motion Design Everything (MDE v5)
+# Motion Design Everything (MDE)
 
-> Declarative, AI-first motion design & video production engine (TypeScript + Node 24 + Chrome CDP + FFmpeg).
+> Moteur de films d'animation : un projet JSON devient un MP4. TypeScript, Node 24, Chrome et FFmpeg.
 
-## Quick Workflow (Small-Model Autopilot)
-1. Start fast: `create_from_template` (6 templates via `motion://templates`) OR `init_video_vision` (`style_pack` via `motion://style-packs`)
-2. Add scenes in 5 fields: `add_scene_by_intent` (`title|story|features|stats|compare|code|chart|flow|quote|3d|web|outro`)
-3. One-shot preview & fix: `produce_video_pipeline` (`autofix_mde` → `validate_mde_strict` → `contact-sheet.png`)
-4. Refine 1 scene fast: `refine_mde_scene`
-5. Render & audit: `produce_video_pipeline(render=true)` → `get_mde_render_status` → `audit_mp4_output(deep=true)`
+## Faire un film
 
-## Key Resources & Skills
-- Skill hub: `skills/mde/SKILL.md` (single skill: choose the form, the engine, then follow `references/`)
-- Registry: `skills/registry.json` (`motion://skills/registry`)
-- Capabilities: `motion://capabilities/artistique`
-- Component Registry: `motion://registry/components`
-- MDE v6 JSON Schema: `motion://schema/v6` (`schemas/mde-v6.schema.json`)
-- This index: `motion://llms.txt`
+Lire `.agents/skills/mde/SKILL.md` en entier, puis le suivre. Ce skill suffit : il choisit la forme et le moteur, et renvoie à ses fiches.
 
-## Sub-Skills
-- `mde-composition`: 3-file DI, safe zones, spatial hierarchy, visual worlds
-- `mde-animation`: `solveSpring`, `mixOklabHex`, `seededNoise`, timeline keyframes, cues
-- `mde-vector-design`: `simple-icons` (unboxed), `lucide`, SVG `stroke-dashoffset`, Shiki code
-- `mde-storytelling`: acts, pacing (3–8s beats), audio-first narration, zero placeholders
-- `mde-quality-control`: `validate_mde_strict`, `TEXT_DENSITY_HIGH`, `contact-sheet`, `audit-mp4`
+- Récit : `.agents/skills/mde/references/recit.md`
+- Mise en scène : `.agents/skills/mde/references/mise-en-scene.md`
+- Médias et licences : `.agents/skills/mde/references/medias.md`
+- Page sur mesure : `.agents/skills/mde/references/page.md`
+- Format des fichiers, généré depuis le code : `.agents/skills/mde/references/format.md`
+- Contrôle : `.agents/skills/mde/references/qualite.md`
+- Dossiers et versions : `.agents/skills/mde/references/fichiers.md`
+- Exemples : `.agents/skills/mde/exemples/`
 
-## Non-Negotiable Rules
-- Never recycle template slides or leak prompt instructions into on-screen text.
-- Subtitles are opt-in (`direction.captions: false` by default).
-- Never edit engine `.ts` files to customize a single video's colors, fonts, or content.
-- Validate & inspect `contact-sheet.png` before any full 1080p render.
+## Par le MCP
+
+- Film avec voix : `film_elements`, `film_check`, `film_preview`, `film_render`, `film_status`
+- Page sur mesure : `validate_mde_strict`, `preview_mde_scenes`, `render_mde_project`, `audit_mp4_output`
+- Matière : `search_stock_media`, `capture_webpage`, `search_icons`
+- Skills : `list_skills`, `get_skill` ; ressource `motion://skills/registry`
+
+## Règles
+
+- Un film est bon quand on l'a regardé, pas quand le JSON est valide.
+- Aucun script jetable, aucune modification du moteur pour un seul film.
+- Aucun chiffre, citation ou source inventés.

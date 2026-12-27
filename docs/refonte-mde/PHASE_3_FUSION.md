@@ -1,6 +1,6 @@
 # Refonte du skill MDE — phase 3, fusion
 
-Date : 2026-12-27. Le nouveau skill est [skills/mde](../../skills/mde/SKILL.md). Les anciens ont été retirés le même jour, avec l'accord de l'auteur.
+Date : 2026-12-27. Le nouveau skill est [mde](../../.agents/skills/mde/SKILL.md). Les anciens ont été retirés le même jour, avec l'accord de l'auteur.
 
 ## Résultat du benchmark
 

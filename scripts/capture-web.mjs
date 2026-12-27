@@ -12,6 +12,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
+import { findChrome } from '../packages/mde-stage/src/node/chrome.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -100,7 +101,7 @@ async function main() {
   const ACTIONS_JSON = arg('actions', '[]');
   const CHROME = arg(
     'chrome',
-    process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    findChrome(),
   );
   const CACHE_DIR = arg('cache-dir', path.join(ROOT, '.media-cache', 'web'));
 

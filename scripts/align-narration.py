@@ -1,6 +1,6 @@
 """Word-by-word alignment of a narration, fully local (faster-whisper).
 
-  D:/CODAGE/mde-tools/venv/Scripts/python scripts/align-narration.py <audio.wav> --model <dir> --out <transcript.aligned.json>
+  python scripts/align-narration.py <audio.wav> --model <dir> --out <transcript.aligned.json>
 
   --text script.txt   the spelling of the written script wins; what differs is listed, never guessed
   --srt film.srt      also writes the subtitles

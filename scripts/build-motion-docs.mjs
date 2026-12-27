@@ -3,8 +3,8 @@
  * Living Motion Docs Generator & Drift Checker (`npm run docs:sync`).
  * Compiles the single-source-of-truth ComponentManifests + LayoutRegistry into:
  *  - `packages/artistique/catalog.json` (structured catalog for Portail & MCP)
- *  - `skills/mde/catalog.llm.md` (compact LLM-ready reference < 2500 tokens)
- *  - `skills/mde/references/format.md` (the voiced film language, read from mde-core)
+ *  - `.agents/skills/mde/catalog.llm.md` (compact LLM-ready reference < 2500 tokens)
+ *  - `.agents/skills/mde/references/format.md` (the voiced film language, read from mde-core)
  * Supports `--check` for CI drift verification.
  */
 import fs from 'node:fs';
@@ -139,8 +139,8 @@ ${kinds.join('\n')}
 
 function main() {
   const jsonOut = path.join(ROOT, 'packages', 'artistique', 'catalog.json');
-  const mdOut = path.join(ROOT, 'skills', 'mde', 'catalog.llm.md');
-  const formatOut = path.join(ROOT, 'skills', 'mde', 'references', 'format.md');
+  const mdOut = path.join(ROOT, '.agents', 'skills', 'mde', 'catalog.llm.md');
+  const formatOut = path.join(ROOT, '.agents', 'skills', 'mde', 'references', 'format.md');
   const { jsonText, mdText } = buildCatalog();
   const formatText = buildFormat();
 

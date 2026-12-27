@@ -8,7 +8,7 @@ import { secToTick, type Tick } from '../../mde-core/src/ticks.ts';
 import { generateSrt } from '../../artistique/src/subtitles.ts';
 
 /** Sounds already shipped with MDE (Pixabay Content License, see CREDITS.md next to them). */
-const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.agents/skills/media-use/audio/assets/sfx');
+const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../sfx');
 export type Sfx = 'whoosh-short' | 'pop' | 'click-soft';
 export interface SfxEvent { at: Tick; sfx: Sfx; gainDb: number }
 

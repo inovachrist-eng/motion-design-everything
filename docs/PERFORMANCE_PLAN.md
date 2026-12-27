@@ -22,4 +22,4 @@ Toute optimisation suit le cycle : **Baseline mesurée → Modification → Nouv
 - Résumés compacts pré-calculés (< 300 tokens par projet/vidéo).
 - Fingerprints SHA-256 pour n'analyser que les fichiers modifiés.
 - Pagination stricte sur tous les endpoints et outils MCP.
-- Chargement des Skills à la demande via `skills/registry.json`.
+- Chargement des Skills à la demande via `.agents/skills/registry.json`.

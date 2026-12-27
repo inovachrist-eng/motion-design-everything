@@ -69,7 +69,7 @@ export const SAFE_ZONE = {
 } as const;
 
 /**
- * Official Mapper Design Tokens extracted from D:\CODAGE\mapper\frontend\src\index.css
+ * Official Mapper Design Tokens extracted from the Mapper project (frontend/src/index.css)
  * (Bricolage Grotesque display, Plus Jakarta Sans body, JetBrains Mono code).
  */
 export const MAPPER_TOKENS = {

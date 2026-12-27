@@ -14,14 +14,14 @@ import type { Plans } from '../../../mde-core/src/node/load-project.ts';
 import type * as StageApi from '../stage.ts';
 import type { StageAsset } from '../stage.ts';
 import { FONT_FACES } from '../theme.ts';
+import { findChrome } from './chrome.ts';
 
 declare global { interface Window { mde8: typeof StageApi } }
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FONTS = path.resolve(HERE, '../../fonts');
 const ORIGIN = 'http://mde8.localhost';
-const CHROMES = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
-const CHROME = process.env.CHROME_PATH ?? CHROMES.find((p) => fs.existsSync(p)) ?? CHROMES[0]!;
+const CHROME = findChrome();
 const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 const CODEC = 'avc1.640028';

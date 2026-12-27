@@ -11,7 +11,7 @@ Environnement local de production de motion design piloté par plusieurs agents 
 - **Moteur Média & Web Explorer Playwright (`packages/media-engine/`, `scripts/capture-web.mjs`)** : navigation et capture en direct de vrais sites web (`https://tailwindcss.com/`, `https://mapper.isinova.site/`) via `playwright-core` (connecté au Chrome système, zéro navigateur dupliqué) + recherche d'images libres de droits (`search-stock-media.mjs`).
 - **Creative & Render Worker (`apps/render-worker`, Node.js)** : lancé à la demande par Rust, exécute Remotion (+ adaptateur optionnel HyperFrames) avec accès complet à GSAP, Motion, Three.js, Lottie, Lucide et Tailwind CSS v4.
 - **Serveur MCP (`apps/mcp-server`, TypeScript)** : outils compacts groupés par domaine (`render_mde_project`, `capture_webpage`, `search_stock_media`, `render_artistique_video`, `list_voices`, `generate_voiceover`), Resources à la demande, Prompts guidés et validation Zod.
-- **Skills (`skills/`)** : un seul skill pour faire un film, [`skills/mde`](skills/mde/SKILL.md), avec ses fiches et ses exemples ; `artistique-sdk` pour l'ancien format ; cinq skills sur le logiciel lui-même. Registre : `skills/registry.json`.
+- **Skills (`.agents/skills/`)** : un seul skill pour faire un film, [`mde`](.agents/skills/mde/SKILL.md), avec ses fiches et ses exemples ; `artistique-sdk` pour l'ancien format ; cinq skills sur le logiciel lui-même. Registre : `.agents/skills/registry.json`.
 
 ## Structure du Monorepo
 
@@ -29,7 +29,7 @@ motion-design-everything/
 │   ├── video-engine/           # Runtime Remotion commun (GSAP, Three.js, Lottie)
 │   ├── scene-library/          # Scènes, transitions et animations réutilisables
 │   └── component-registry/     # Composants normalisés + adaptateurs inter-projets
-├── skills/                     # 12 Skills Motion Studio + registry.json
+├── .agents/skills/             # Skill MDE, autres skills et registry.json
 └── docs/                       # Spécifications, architecture et checklist vivante
 ```
 
