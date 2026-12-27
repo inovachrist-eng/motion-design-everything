@@ -19,6 +19,8 @@ if (fs.existsSync(out)) throw new Error(`${out} existe déjà : rien n'a été �
 
 const win = process.platform === 'win32';
 const NODE = '24.13.0';
+/** The same release carries another FFmpeg for each system. */
+const FFMPEG_VERSION = win ? '6.1.1' : '7.0.2';
 const FFMPEG = 'https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1';
 /** Each file is refused when it is not the one that was looked at. */
 const TOOLS = win ? {
@@ -75,8 +77,8 @@ put('licences/FFmpeg-GPLv3.txt', await get(LICENSE));
 put('licences/LISEZMOI.txt', `Motion Studio lance ces programmes à part, sans les modifier :
 
 - Node ${NODE} : licence dans outils/node/LICENSE. https://nodejs.org
-- FFmpeg 6.1.1 : GPL version 3, texte dans FFmpeg-GPLv3.txt. Version de ${FFMPEG.replace('/download/', '/tag/')}
-  Code source : https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz
+- FFmpeg ${FFMPEG_VERSION} : GPL version 3, texte dans FFmpeg-GPLv3.txt. Version de ${FFMPEG.replace('/download/', '/tag/')}
+  Code source : https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz
 - Chrome Headless Shell : téléchargé chez Google au premier lancement, il n'est pas dans ce paquet.
 - Bibliothèques des moteurs : chacune garde sa licence dans moteur/node_modules.
 - Bruitages, polices, projets étudiés : moteur/CREDITS.md et moteur/licenses.
