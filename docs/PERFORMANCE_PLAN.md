@@ -18,6 +18,9 @@ Toute optimisation suit le cycle : **Baseline mesurée → Modification → Nouv
 - **Cache d'assets & polices** : pré-indexation par SHA-256 côté Rust pour éviter les rechargements multiples dans Chromium.
 - **Reprise & Annulation** : découpage en segments `frameRange` pour les vidéos longues + arrêt instantané via Windows Job Objects.
 
+### Mesurer la mémoire
+`node --experimental-strip-types scripts/bench-mde.mjs --films sdk,<film.json>` donne, pour de vrais films, le pic de mémoire, qui la tient (navigateur, FFmpeg, moteur) et le temps par seconde de film. `--chrome <chemin>` compare deux navigateurs.
+
 ## 4. Optimisation des Tokens IA
 - Résumés compacts pré-calculés (< 300 tokens par projet/vidéo).
 - Fingerprints SHA-256 pour n'analyser que les fichiers modifiés.

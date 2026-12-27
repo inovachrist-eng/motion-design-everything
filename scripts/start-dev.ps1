@@ -9,7 +9,10 @@
     N'attend pas que le runtime Rust écoute sur le port 4789 avant de lancer le portail.
 
 .PARAMETER RuntimeTimeoutSec
-    Délai maximum (en secondes) d'attente du démarrage du runtime. Défaut : 60.
+    Délai maximum (en secondes) d'attente du démarrage du runtime. Défaut : 600, car Rust peut recompiler.
+
+.PARAMETER NoBrowser
+    N'ouvre pas le portail dans le navigateur.
 
 .PARAMETER DryRun
     Vérifie les prérequis et affiche le plan sans ouvrir de terminaux.
@@ -24,8 +27,10 @@ param(
 
     [switch]$SkipRuntimeWait,
 
-    [ValidateRange(1, 300)]
-    [int]$RuntimeTimeoutSec = 60,
+    [ValidateRange(1, 1800)]
+    [int]$RuntimeTimeoutSec = 600,
+
+    [switch]$NoBrowser,
 
     [switch]$DryRun,
 
@@ -74,13 +79,17 @@ function Test-PortOpen {
 }
 
 function Wait-ForPort {
-    param([int]$Port, [int]$TimeoutSec)
+    param([string]$Name, [int]$Port, [int]$TimeoutSec, [int]$ProcessId)
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    Write-Info "Attente du runtime Rust sur 127.0.0.1:$Port (max ${TimeoutSec}s)..."
+    Write-Info "Attente de $Name sur 127.0.0.1:$Port (max ${TimeoutSec}s)..."
     while ((Get-Date) -lt $deadline) {
         if (Test-PortOpen -Port $Port) {
-            Write-Ok "Runtime Rust prêt sur le port $Port."
+            Write-Ok "$Name prêt sur le port $Port."
             return $true
+        }
+        if (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)) {
+            Write-Err "La fenêtre de $Name a été fermée avant qu'il soit prêt."
+            return $false
         }
         Start-Sleep -Milliseconds 500
     }
@@ -124,7 +133,19 @@ foreach ($svc in $selected) {
     $started.Add([PSCustomObject]@{ Name = $svc.Name; Pid = $proc.Id })
 
     if ($svc.Key -eq 'runtime' -and -not $SkipRuntimeWait) {
-        $null = Wait-ForPort -Port $svc.Port -TimeoutSec $RuntimeTimeoutSec
+        Write-Info 'Après un changement, Rust recompile : cela peut prendre quelques minutes.'
+        if (-not (Wait-ForPort -Name 'le programme' -Port $svc.Port -TimeoutSec $RuntimeTimeoutSec -ProcessId $proc.Id)) {
+            Write-Err 'Le programme ne répond pas : lis le message dans sa fenêtre.'
+        }
+    }
+}
+
+$portail = $selected | Where-Object { $_.Key -eq 'portail' }
+if ($portail -and -not $DryRun -and -not $NoBrowser) {
+    $window = $started | Where-Object { $_.Name -eq $portail.Name }
+    if ((-not $window) -or (Wait-ForPort -Name 'le portail' -Port $portail.Port -TimeoutSec 60 -ProcessId $window.Pid)) {
+        Start-Process $portail.Url
+        Write-Ok "Portail ouvert : $($portail.Url)"
     }
 }
 

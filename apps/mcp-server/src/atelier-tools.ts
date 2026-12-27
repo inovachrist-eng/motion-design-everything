@@ -35,6 +35,12 @@ export async function known(words: string, limit = 6, of?: string) {
   return found.map((f) => short(f.card, f.why));
 }
 
+async function take(id: string, project: string) {
+  const taken = await apiRequest<{ project: string; items: { id: string; files: string[]; settings?: Rules | null }[] }>(`${at(id)}/take`, { method: 'POST', body: JSON.stringify({ project }) });
+  const settings = taken.items.find((i) => i.id === id)?.settings;
+  return { ...taken, items: taken.items.map(({ settings: _, ...i }) => i), ...(settings ? { scene: readyScene(id, settings), settings } : {}) };
+}
+
 export function registerAtelierTools(server: McpServer): void {
   server.tool('atelier_search', 'Search the long memory shared by all projects: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.json: no code to read or write. Returns the closest items and those linked to them; without words, the liveliest ones.', {
     query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
@@ -57,13 +63,16 @@ export function registerAtelierTools(server: McpServer): void {
     licence: z.string().optional(), origin: z.string().optional().describe('Page it comes from'), project: z.string().optional(),
   }, ({ note, ...rest }) => ask('/api/atelier', 'POST', { ...rest, body: note ?? '' }));
 
-  server.tool('atelier_use', 'Copy an item and all it needs into a project, under atelier/<id>/. Returns `scene`, ready to put in film.json, and `settings`, all that can be set: do not read the code to use it. The copy belongs to the project: change it freely.', {
-    id, project_id: z.string().min(1).describe('Id of the project, or full path of its folder'),
-  }, async ({ id, project_id }) => {
+  server.tool('atelier_use', 'Copy items and all they need into a project, under atelier/<id>/. Returns `scene`, ready to put in film.json, and `settings`, all that can be set: do not read the code to use it. The copy belongs to the project: change it freely.', {
+    id: id.optional(), ids: z.array(id).max(12).optional().describe('Several items at once'),
+    project_id: z.string().min(1).describe('Id of the project, or full path of its folder'),
+  }, async ({ id: one, ids, project_id }) => {
+    const wanted = [...new Set([...(one ? [one] : []), ...(ids ?? [])])];
+    if (!wanted.length) return reply({ ok: false, error: 'Give id or ids' }, true);
     try {
-      const taken = await apiRequest<{ project: string; items: { id: string; files: string[]; settings?: Rules | null }[] }>(`${at(id)}/take`, { method: 'POST', body: JSON.stringify({ project: project_id }) });
-      const settings = taken.items.find((i) => i.id === id)?.settings;
-      return reply({ ...taken, items: taken.items.map(({ settings: _, ...i }) => i), ...(settings ? { scene: readyScene(id, settings), settings } : {}) });
+      const all = [];
+      for (const id of wanted) all.push(await take(id, project_id));
+      return reply(one && all.length === 1 ? all[0] : all);
     } catch (e) {
       return reply({ ok: false, error: String(e instanceof Error ? e.message : e) }, true);
     }

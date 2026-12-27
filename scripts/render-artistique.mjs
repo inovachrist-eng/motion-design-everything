@@ -24,7 +24,7 @@ import { highlightBlockWithShiki } from '../packages/artistique/src/shiki.ts';
 import { collectSceneSfxEvents, ensureSfxLibrary } from '../packages/artistique/src/sfx.ts';
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
-import { findChrome } from '../packages/mde-stage/src/node/chrome.ts';
+import { drawingFlags, findChrome } from '../packages/mde-stage/src/node/chrome.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -833,6 +833,7 @@ async function main() {
         `--window-size=${width},${height}`,
         '--hide-scrollbars',
         '--disable-gpu-sandbox',
+        ...drawingFlags(CHROME),
         '--force-device-scale-factor=1',
         '--allow-file-access-from-files',
         'about:blank',
@@ -1086,6 +1087,13 @@ async function main() {
         ff.stderr.on('data', (d) => {
           ffErr += d.toString();
         });
+        // When FFmpeg stops early, its own words are the reason: not the pipe it closed.
+        const ffDone = new Promise((resolve) => ff.on('close', resolve));
+        ff.stdin.on('error', () => {});
+        const give = async (picture) => {
+          if (ff.exitCode === null && ff.stdin.writable && !ff.stdin.write(picture)) await Promise.race([new Promise((r) => ff.stdin.once('drain', r)), ffDone]);
+          if (ff.exitCode !== null || !ff.stdin.writable) throw new Error(`FFmpeg stopped during scene ${job.idx + 1} (code ${await ffDone}): ${ffErr.slice(-500)}`);
+        };
 
     const isStaticScene = false; // Keep continuous camera drift / dot-grid alive across long scenes
         const sceneCues = job.scene.cues || job.scene.beats || [];
@@ -1099,9 +1107,7 @@ async function main() {
         for (let f = 0; f < job.totalFrames; f++) {
           const t = f / fps;
           if (isStaticScene && lastJpegBuf && t > staticHoldSec && f !== previewFrame) {
-            if (!ff.stdin.write(lastJpegBuf)) {
-              await new Promise((r) => ff.stdin.once('drain', r));
-            }
+            await give(lastJpegBuf);
             continue;
           }
           if (hasVideoEl) {
@@ -1120,13 +1126,11 @@ async function main() {
           });
           const buf = Buffer.from(data, 'base64');
           lastJpegBuf = buf;
-          if (!ff.stdin.write(buf)) {
-            await new Promise((r) => ff.stdin.once('drain', r));
-          }
+          await give(buf);
           tellPicture();
         }
         ff.stdin.end();
-        const code = await new Promise((resolve) => ff.on('close', resolve));
+        const code = await ffDone;
         if (code !== 0) {
           if (fs.existsSync(tmpMp4Path)) fs.unlinkSync(tmpMp4Path);
           throw new Error(`FFmpeg failed for scene ${job.idx + 1}: ${ffErr.slice(-500)}`);

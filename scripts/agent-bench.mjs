@@ -4,7 +4,8 @@
  * benchmarks/precis-benchmark.json (a full specification, precis-NN) and benchmarks/vague-benchmark.json (a few words, vague-NN).
  * An agent does each task in a fresh session; this tool prepares, counts, checks and compares.
  *
- *   node scripts/agent-bench.mjs prepare <version> <task> [--without-skill]   creates the run folder and its consigne.txt
+ *   node scripts/agent-bench.mjs prepare <version> <task> [--without-skill | --mcp-only]   creates the run folder and its consigne.txt;
+ *        --mcp-only: the agent works like any AI connected to Motion Studio, without the code of this repository
  *   node scripts/agent-bench.mjs mcp <run folder> <tool> '<json>'    calls an MCP tool and counts it
  *   node scripts/agent-bench.mjs collect <version> <task> [--tokens N] [--seconds N] [--model NAME]
  *   node scripts/agent-bench.mjs judge <version> [--suite vague] [--against <version>]
@@ -57,7 +58,30 @@ function specification(d) {
     ...list('Style :', d.style), ...list('Textes à l\'écran, au mot près :', d.textes), ...list('Interdits :', d.interdits)];
 }
 
-export function promptOf(task, dir, { withoutSkill = false } = {}) {
+/** The person only has an AI and the program: the MCP tools must be enough. */
+function mcpPrompt(task, dir) {
+  const rel = path.relative(ROOT, dir).replaceAll('\\', '/');
+  const call = `node scripts/agent-bench.mjs mcp ${rel}`;
+  return [
+    'Tu es connecté à Motion Studio, un logiciel qui fabrique des films, par son serveur MCP. Tu n\'as pas son code.',
+    '', `Tâche : ${task.brief}`, ...specification(task.demand), '', 'Critères de réussite :', ...task.successCriteria.map((c) => `- ${c}`),
+    '', ...(task.inputs.length ? [`Fichiers fournis : ${task.inputs.map((f) => path.join(dir, 'entree', f).replaceAll('\\', '/')).join(', ')}.`] : []),
+    'Livre le film fini en production, dans le projet que tu crées.',
+    '', 'Règles :',
+    '- Tes seuls moyens sont les outils MCP. Ici on les appelle par ce pont, depuis la racine du dépôt :',
+    `  ${call} list                      le mode d'emploi du serveur et la liste des outils`,
+    `  ${call} list '["project_write"]'  les arguments exacts des outils nommés`,
+    `  ${call} <outil> @${rel}/args.json --images ${rel}/vues   appelle un outil ; les images reçues sont écrites dans vues/, ouvre-les avec Read`,
+    `- N'ouvre aucun autre fichier de l'ordinateur que ceux de ${rel} : ni le dépôt, ni ses skills, ni ses guides, ni Git. Le serveur te donne ce qu'il faut. S'il te manque quelque chose, dis-le dans ta réponse au lieu d'aller lire le code.`,
+    '- Aucun autre programme : ni moteur, ni FFmpeg, ni navigateur lancés à la main. Ne télécharge rien et ne lance aucun autre agent.',
+    '- Personne ne répondra à une question : décide.',
+    '- L\'ordinateur est lent : un seul rendu à la fois.',
+    '- Regarde ton résultat avant de finir. Réponds en huit lignes au plus : le chemin du film, ce qui reste imparfait, et ce qui a manqué ou gêné dans les outils MCP.',
+  ].join('\n');
+}
+
+export function promptOf(task, dir, { withoutSkill = false, mcpOnly = false } = {}) {
+  if (mcpOnly) return mcpPrompt(task, dir);
   const rel = path.relative(ROOT, dir).replaceAll('\\', '/');
   const out = task.checks.film ? ['film.mp4 : le film, en 1920x1080', 'le projet qui a servi à le rendre'] : [];
   if (task.checks.project) out.push(`${task.checks.project} : le projet corrigé`);
@@ -68,7 +92,7 @@ export function promptOf(task, dir, { withoutSkill = false } = {}) {
     `Tu travailles dans le dépôt ${ROOT.replaceAll('\\', '/')}, qui contient MDE, un moteur de motion design.`,
     withoutSkill
       ? 'Travaille sans skill : n\'en appelle aucun et n\'ouvre ni .agents/skills, ni .claude, ni VISION.md, ni les anciens résumés de l\'utilisateur. README.md et les en-têtes de scripts/ expliquent les outils.'
-      : 'Avant de commencer, lis .agents/skills/mde/SKILL.md, puis les autres skills du dépôt utiles à la tâche.',
+      : 'Avant de commencer, lis .agents/skills/mde/SKILL.md, puis seulement ce qu\'il te dit de lire.',
     '', `Tâche : ${task.brief}`, ...specification(task.demand),
     ...(task.successCriteria.length ? ['', 'Critères de réussite :', ...task.successCriteria.map((c) => `- ${c}`)] : []),
     '', ...(task.inputs.length ? [`Fichiers fournis dans ${rel}/entree : ${task.inputs.join(', ')}. Ne les modifie pas.`] : []),
@@ -377,7 +401,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const opt = (n) => (process.argv.includes(`--${n}`) ? process.argv[process.argv.indexOf(`--${n}`) + 1] : undefined);
   const num = (n) => { const v = opt(n); if (v === undefined) return undefined; if (!Number.isFinite(Number(v))) throw new Error(`Nombre attendu pour --${n}`); return Number(v); };
   try {
-    if (cmd === 'prepare' && b) prepare(a, b, { withoutSkill: process.argv.includes('--without-skill') });
+    if (cmd === 'prepare' && b) prepare(a, b, { withoutSkill: process.argv.includes('--without-skill'), mcpOnly: process.argv.includes('--mcp-only') });
     else if (cmd === 'mcp' && b) mcp(a, b, ...rest);
     else if (cmd === 'collect' && b) await collect(a, b, { tokens: num('tokens'), seconds: num('seconds'), model: opt('model') });
     else if (cmd === 'calibrate') calibrate({ films: opt('films'), brief: opt('brief') });

@@ -54,10 +54,11 @@ Parce que la confiance se perd une seule fois :
 
 ## Où trouver le détail
 
-Lis seulement ce qui sert à la tâche.
+**Un film court : lis [film.md](references/film.md), et rien d'autre.** Pour le reste, seulement ce qui sert à la tâche ; tout ouvrir coûte cher et n'améliore rien.
 
 | Besoin | Fichier |
 | --- | --- |
+| Faire un film court, du projet au MP4 | [film.md](references/film.md) |
 | Reprendre ce qui a déjà marché, régler une scène depuis le JSON, ranger pour la suite | [atelier](references/atelier.md) |
 | Choisir une direction visuelle propre au sujet | [direction.md](references/direction.md) |
 | Trouver l'histoire, découper, rythmer, faire parler une voix | [recit.md](references/recit.md) |

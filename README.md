@@ -69,6 +69,7 @@ flowchart LR
 
 ## Pour aller plus loin
 
+- **[Comment ça marche, en images](docs/COMMENT_CA_MARCHE.md)** : le guide pour débuter, sans code
 - [Le plan du logiciel](docs/PLAN_LOGICIEL.md) : ce qui est fait, ce qui vient
 - [L'architecture](docs/ARCHITECTURE.md), [les données](docs/DATA_MODEL.md), [les outils MCP](docs/MCP_SPECIFICATION.md)
 - [Le moteur des films longs](docs/architecture-v8/ARCHITECTURE_V8.md) et [sa mise en scène](docs/architecture-v8/V9_STAGING.md)

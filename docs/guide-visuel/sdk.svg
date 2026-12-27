@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 384" width="1480" height="384" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
+<title id="t">Ce que fait le SDK</title><desc id="d">Le SDK reçoit une description courte, la contrôle, en fait une page web, et cette page donne l'image de n'importe quel instant.</desc>
+<style>.m{font-family:Consolas,'SF Mono',Menlo,monospace;white-space:pre}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="1480" height="384" rx="18" fill="#f5f3ee"/>
+<text x="40" y="66" font-size="24" fill="#17181c" font-weight="700" text-anchor="start">1. Ce que l'IA écrit</text>
+<text x="40" y="96" font-size="21" fill="#5f636c" font-weight="400" text-anchor="start">quelques lignes</text>
+<text x="400" y="66" font-size="24" fill="#17181c" font-weight="700" text-anchor="start">2. Le SDK contrôle</text>
+<text x="400" y="96" font-size="21" fill="#5f636c" font-weight="400" text-anchor="start">avant de dessiner</text>
+<text x="760" y="66" font-size="24" fill="#17181c" font-weight="700" text-anchor="start">3. Il fabrique une page</text>
+<text x="760" y="96" font-size="21" fill="#5f636c" font-weight="400" text-anchor="start">décor, texte, mouvements</text>
+<text x="1120" y="66" font-size="24" fill="#17181c" font-weight="700" text-anchor="start">4. La page se laisse filmer</text>
+<text x="1120" y="96" font-size="21" fill="#5f636c" font-weight="400" text-anchor="start">à n'importe quel instant</text>
+<rect x="40" y="124" width="310" height="220" rx="16" fill="#14252f"/>
+<text x="62" y="168" font-size="21" fill="#cfd8dc" font-weight="400" text-anchor="start" class="m">"use":</text>
+<text x="62" y="208" font-size="21" fill="#cfd8dc" font-weight="400" text-anchor="start" class="m">  "grand-chiffre",</text>
+<text x="62" y="248" font-size="21" fill="#cfd8dc" font-weight="400" text-anchor="start" class="m">"props": {</text>
+<text x="62" y="288" font-size="21" fill="#ff9468" font-weight="400" text-anchor="start" class="m">  "valeur": 1240 }</text>
+<rect x="400" y="124" width="310" height="220" rx="16" fill="#fff"/>
+<path d="M424 172 l7 8 l14 -17" stroke="#1b7f4d" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="458" y="180" font-size="21" fill="#17181c" font-weight="400" text-anchor="start">l'effet existe</text>
+<path d="M424 232 l7 8 l14 -17" stroke="#1b7f4d" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="458" y="240" font-size="21" fill="#17181c" font-weight="400" text-anchor="start">les réglages sont bons</text>
+<path d="M424 292 l7 8 l14 -17" stroke="#1b7f4d" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="458" y="300" font-size="21" fill="#17181c" font-weight="400" text-anchor="start">rien ne vient du web</text>
+<rect x="760" y="124" width="310" height="220" rx="16" fill="#fff"/>
+<rect x="760" y="124" width="310" height="36" rx="16" fill="#dedacf"/>
+<rect x="760" y="148" width="310" height="14" rx="0" fill="#dedacf"/>
+<circle cx="782" cy="142" r="6" fill="#a9a497"/>
+<circle cx="802" cy="142" r="6" fill="#a9a497"/>
+<circle cx="822" cy="142" r="6" fill="#a9a497"/>
+<rect x="780" y="178" width="270" height="146" rx="8" fill="#14252f"/>
+<text x="915" y="252" font-size="56" fill="#ff6a3d" font-weight="700" text-anchor="middle">1 240</text>
+<text x="915" y="288" font-size="21" fill="#fff" font-weight="400" text-anchor="middle">pains par jour</text>
+<rect x="1120" y="124" width="130" height="68" rx="8" fill="#14252f"/>
+<text x="1272" y="166" font-size="22" fill="#17181c" font-weight="600" text-anchor="start">t = 0</text>
+<rect x="1120" y="200" width="130" height="68" rx="8" fill="#14252f"/>
+<text x="1185" y="244" font-size="23" fill="#ff6a3d" opacity="0.5" font-weight="700" text-anchor="middle">1 240</text>
+<text x="1272" y="242" font-size="22" fill="#17181c" font-weight="600" text-anchor="start">t = 0,2</text>
+<rect x="1120" y="276" width="130" height="68" rx="8" fill="#14252f"/>
+<text x="1185" y="320" font-size="34" fill="#ff6a3d" opacity="1" font-weight="700" text-anchor="middle">1 240</text>
+<text x="1272" y="318" font-size="22" fill="#17181c" font-weight="600" text-anchor="start">t = 1</text>
+<path d="M360 234 H390" stroke="#17181c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M720 234 H750" stroke="#17181c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M1080 234 H1110" stroke="#17181c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+</svg>

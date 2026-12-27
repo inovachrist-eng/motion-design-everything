@@ -13,7 +13,7 @@ import type { Plans } from '../../../mde-core/src/node/load-project.ts';
 import type * as StageApi from '../stage.ts';
 import type { StageAsset } from '../stage.ts';
 import { FONT_FACES } from '../theme.ts';
-import { findChrome } from './chrome.ts';
+import { drawingFlags, findChrome } from './chrome.ts';
 import { extractFrames } from './frames.ts';
 
 declare global { interface Window { mde8: typeof StageApi } }
@@ -55,7 +55,7 @@ export async function openStage(options: { files?: Record<string, string>; /** P
   const files = options.files ?? {};
   const served = new Map<string, string>(FONT_FACES.map((f) => [`/fonts/${f.file}`, path.join(FONTS, f.file)]));
   const js = await stageBundle();
-  const browser: Browser = await chromium.launch({ executablePath: CHROME, args: ['--incognito', '--force-device-scale-factor=1', '--hide-scrollbars', '--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
+  const browser: Browser = await chromium.launch({ executablePath: CHROME, args: ['--incognito', '--force-device-scale-factor=1', '--hide-scrollbars', '--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb', '--disable-frame-rate-limit', '--disable-gpu-vsync', ...drawingFlags(CHROME)] });
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: options.scale ?? 1 });
     const errors: string[] = [];

@@ -65,13 +65,18 @@
 
 Un projet est un dossier. Ces outils passent par l'API locale : le portail et l'IA voient les mêmes projets et la même file.
 
+**Une IA qui n'a ni le code, ni un terminal doit pouvoir faire un film entier avec ces seuls outils.** C'est la règle qui juge un outil. Le serveur dit le chemin court à la connexion (`instructions`) : `project_create` → `atelier_use` → `project_write` → `project_preview` → `project_render` → `project_render_status` → `atelier_save`. `agent-bench.mjs prepare … --mcp-only` le vérifie avec une IA privée du dépôt.
+
 | Outil | Rôle |
 | --- | --- |
 | `workspace` | Lire ou changer le dossier où naissent les projets |
-| `project_create` | Créer le dossier d'un projet et rendre son chemin |
+| `project_create` | Créer le dossier d'un projet ; rend aussi le guide court et les fiches proches de l'atelier |
+| `project_write` | Écrire ou corriger plusieurs fichiers en un appel, tout ou rien ; rend les erreurs de film.json. L'état d'avant reste dans `tmp/avant/`. `sorties/` et tout chemin hors du projet sont refusés |
+| `project_read` | Lire un texte ou voir une image du projet |
+| `project_preview` | Contrôler puis **voir** le film : une seule image avec tous les instants demandés |
 | `project_list`, `project_get` | Lister les projets, lire un projet |
 | `project_render` | Mettre un projet dans la file |
-| `project_render_status` | Suivre ou arrêter un rendu |
+| `project_render_status` | Suivre ou arrêter un rendu ; `wait_sec` évite les appels répétés, et un rendu fini arrive avec douze images de la vidéo |
 
 ### Atelier
 
@@ -81,11 +86,11 @@ Mémoire reliée, commune à tous les projets. Les listes sont courtes : l'IA n'
 | --- | --- |
 | `atelier_search` | Chercher avant de créer ; rend au plus quelques fiches et la raison de chacune |
 | `atelier_read` | Lire une fiche en entier : mode d'emploi, fichiers, liens, histoire |
-| `atelier_use` | Copier un élément et ce dont il a besoin dans un projet. Rend `scene`, prête pour film.json, et `settings` |
+| `atelier_use` | Copier un ou plusieurs éléments (`ids`) et ce dont il a besoin dans un projet. Rend `scene`, prête pour film.json, et `settings` |
 | `atelier_save` | Ranger ou améliorer un élément ; l'ancienne version est gardée. Un composant sans `reglages.json` est refusé |
 | `atelier_feedback` | Dire si l'élément a donné un bon résultat |
 | `atelier_tidy` | Trouver doublons, liens cassés et éléments jamais utilisés, ou archiver |
 
 `preview_mde_scenes` rend `sheet`, une seule image légère avec tous les instants demandés (`at`).
 
-`project_create` rend aussi les fiches proches de l'idée du film.
+`get_skill` ouvre aussi une page d'un guide : `mde/film`, `mde/recit`, `mde/medias`…

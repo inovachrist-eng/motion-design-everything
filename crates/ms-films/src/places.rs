@@ -6,6 +6,11 @@
 use crate::types::{SystemState, Tool};
 use std::path::{Path, PathBuf};
 
+const USUAL_CHROME: [&str; 2] = [
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    "/usr/bin/google-chrome",
+];
+
 #[derive(Debug, Clone)]
 pub struct Places {
     /// Folder that holds `scripts/mde8.mjs` and the engine packages.
@@ -101,15 +106,11 @@ impl Places {
         let fetched = std::fs::read_to_string(self.data.join("navigateur/chemin.txt"))
             .ok()
             .map(|p| self.data.join("navigateur").join(p.trim()));
-        let usual = [
-            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-            "/usr/bin/google-chrome",
-        ];
         named
             .into_iter()
             .chain(fetched)
             .chain(
-                usual
+                USUAL_CHROME
                     .iter()
                     .filter(|_| self.tools.is_none())
                     .map(PathBuf::from),
@@ -163,7 +164,11 @@ impl Places {
         if let Some(path) = self.path_with_tools() {
             cmd.env("PATH", path);
         }
-        if let Some(browser) = self.browser() {
+        // The Chrome of a developer is not imposed: the engine may know a lighter one.
+        if let Some(browser) = self
+            .browser()
+            .filter(|b| !USUAL_CHROME.iter().any(|u| b == Path::new(u)))
+        {
             cmd.env("CHROME_PATH", browser);
         }
         cmd.env("MDE_CACHE_DIR", self.data.join("cache/moteur"));

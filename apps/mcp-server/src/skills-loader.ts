@@ -24,14 +24,19 @@ export function loadSkillRegistry(): SkillRegistry {
   return JSON.parse(raw) as SkillRegistry;
 }
 
-export function loadSkillContent(name: string): { entry: SkillRegistryEntry; content: string } {
+/** `mde` is the skill, `mde/film` one page of its references. */
+export function loadSkillContent(asked: string): { entry: SkillRegistryEntry; content: string } {
+  const [name, page] = asked.split('/');
   const root = resolveRepoRoot();
   const registry = loadSkillRegistry();
   const entry = registry.skills.find((s) => s.name === name);
   if (!entry) {
     throw new Error(`Skill not found: ${name}`);
   }
-  const fullPath = path.join(root, entry.path);
+  if (page !== undefined && !/^[a-z-]+$/.test(page)) throw new Error(`Page not found: ${asked}`);
+  const skill = path.join(root, entry.path);
+  const fullPath = page === undefined ? skill : path.join(path.dirname(skill), 'references', `${page}.md`);
+  if (!fs.existsSync(fullPath)) throw new Error(`Page not found: ${asked}`);
   const content = fs.readFileSync(fullPath, 'utf8');
   return { entry, content };
 }

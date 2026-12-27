@@ -1,0 +1,8 @@
+{ "note": "Association et chiffres fictifs, écrits pour le benchmark.", "entreprise": "Le Bibliobus des Collines", "annee": 2026,
+  "chiffres": [
+    { "valeur": 1860, "unite": "livres prêtés" },
+    { "valeur": 540, "unite": "kilomètres de petites routes" },
+    { "valeur": 88, "unite": "% de lecteurs qui reviennent" },
+    { "valeur": 6, "unite": "librairies partenaires" },
+    { "valeur": 4, "unite": "soirs de lecture par semaine" }
+  ] }

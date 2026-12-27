@@ -29,6 +29,7 @@ Claude Code ne lit que `.claude/skills` : le renvoi reste donc nécessaire. Il n
 
 ## Règles d'écriture
 
+- `references/film.md` suffit pour un film court : composants, JSON, dessin sur mesure, commandes. Les autres pages s'ouvrent pour un besoin précis. L'IA relit tout ce qu'elle a ouvert à chaque étape : une page de trop se paie vingt fois.
 - `SKILL.md` reste court ; le détail va dans `references/`, lu au besoin.
 - Les liens sont relatifs, jamais vers un disque. Un test le vérifie.
 - Une règle est écrite à un seul endroit.

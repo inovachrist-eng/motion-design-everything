@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 370" width="1440" height="370" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
+<title id="t">Image par image</title><desc id="d">Cinq images d'un pain qui arrive par le haut, aux instants 0, 0,1, 0,2, 0,4 et 1 seconde.</desc>
+<style>.m{font-family:Consolas,'SF Mono',Menlo,monospace;white-space:pre}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="1440" height="370" rx="18" fill="#f5f3ee" />
+<text x="40" y="60" font-size="28" fill="#17181c" font-weight="700" text-anchor="start" >Une vidéo est une pile d'images fixes</text>
+<text x="40" y="92" font-size="22" fill="#666a73" font-weight="400" text-anchor="start" >Le moteur demande au navigateur : « montre-moi l'instant t », puis photographie. Et il recommence.</text>
+<rect x="40" y="130" width="260" height="146" rx="10" fill="#14252f" />
+<svg x="40" y="130" width="260" height="146"><g transform="translate(82.5 -77.5) scale(0.95)"><path d="M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z" fill="#c9803a"/><path d="M28 36 L38 62 M46 32 L54 60 M64 34 L72 58" stroke="#f6dcae" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>
+<text x="170" y="310" font-size="20" fill="#17181c" font-weight="700" text-anchor="middle" >t = 0 s</text>
+<text x="170" y="336" font-size="21" fill="#666a73" font-weight="400" text-anchor="middle" >image 0</text>
+<rect x="316" y="130" width="260" height="146" rx="10" fill="#14252f" />
+<svg x="316" y="130" width="260" height="146"><g transform="translate(82.5 -39.67100000000001) scale(0.95)"><path d="M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z" fill="#c9803a"/><path d="M28 36 L38 62 M46 32 L54 60 M64 34 L72 58" stroke="#f6dcae" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>
+<text x="446" y="310" font-size="20" fill="#17181c" font-weight="700" text-anchor="middle" >t = 0,1 s</text>
+<text x="446" y="336" font-size="21" fill="#666a73" font-weight="400" text-anchor="middle" >image 3</text>
+<rect x="592" y="130" width="260" height="146" rx="10" fill="#14252f" />
+<svg x="592" y="130" width="260" height="146"><g transform="translate(82.5 -12.556000000000012) scale(0.95)"><path d="M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z" fill="#c9803a"/><path d="M28 36 L38 62 M46 32 L54 60 M64 34 L72 58" stroke="#f6dcae" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>
+<text x="722" y="310" font-size="20" fill="#17181c" font-weight="700" text-anchor="middle" >t = 0,2 s</text>
+<text x="722" y="336" font-size="21" fill="#666a73" font-weight="400" text-anchor="middle" >image 6</text>
+<rect x="868" y="130" width="260" height="146" rx="10" fill="#14252f" />
+<svg x="868" y="130" width="260" height="146"><g transform="translate(82.5 18.244) scale(0.95)"><path d="M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z" fill="#c9803a"/><path d="M28 36 L38 62 M46 32 L54 60 M64 34 L72 58" stroke="#f6dcae" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>
+<text x="998" y="310" font-size="20" fill="#17181c" font-weight="700" text-anchor="middle" >t = 0,4 s</text>
+<text x="998" y="336" font-size="21" fill="#666a73" font-weight="400" text-anchor="middle" >image 12</text>
+<rect x="1144" y="130" width="260" height="146" rx="10" fill="#14252f" />
+<svg x="1144" y="130" width="260" height="146"><g transform="translate(82.5 32.5) scale(0.95)"><path d="M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z" fill="#c9803a"/><path d="M28 36 L38 62 M46 32 L54 60 M64 34 L72 58" stroke="#f6dcae" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>
+<text x="1274" y="310" font-size="20" fill="#17181c" font-weight="700" text-anchor="middle" >t = 1,0 s</text>
+<text x="1274" y="336" font-size="21" fill="#666a73" font-weight="400" text-anchor="middle" >image 30</text>
+</svg>

@@ -1,8 +1,11 @@
 /** The workspace: one project is one folder. The program keeps it, so the portal and the AI always see the same films. */
+import path from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { known } from './atelier-tools.ts';
 import { apiRequest, compactJson } from './client.ts';
+import { folderOf, sheetOf } from './project-files.ts';
+import { loadSkillContent } from './skills-loader.ts';
 
 export const reply = (x: unknown, isError = false) => ({ content: [{ type: 'text' as const, text: compactJson(x) }], isError });
 export const ask = async (path: string, method = 'GET', body?: unknown) => {
@@ -20,7 +23,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     path: z.string().min(1).optional().describe('Full path of the new workspace. Leave out to read the current one.'),
   }, ({ path }) => (path ? ask('/api/film-workspace', 'PUT', { path }) : ask('/api/film-workspace')));
 
-  server.tool('project_create', 'Create a project folder in the workspace. Returns its path: write film.json there, media in medias/, narration in voix/voix.wav. Finished videos go to sorties/. Also gives what the atelier already knows about this idea.', {
+  server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the short guide to make the film with these tools, and what the atelier already has for this idea. Then write with project_write: film.json, media in medias/, narration in voix/voix.wav.', {
     title: z.string().min(1).max(120),
     idea: z.string().max(4000).optional().describe('What the user asked for, in their words. Kept in VISION.md.'),
   }, async ({ title, idea }) => {
@@ -28,7 +31,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     if (made.isError) return made;
     // The project starts from what the former ones left. A memory that cannot be read does not stop it.
     const atelier = await known(`${title} ${idea ?? ''}`).catch(() => []);
-    return reply({ ...JSON.parse(made.content[0]!.text), atelier });
+    return { content: [...reply({ ...JSON.parse(made.content[0]!.text), atelier }).content, { type: 'text' as const, text: loadSkillContent('mde/film').content }] };
   });
 
   server.tool('project_list', 'List the projects the portal shows, newest first, with their id, folder and finished videos.', {}, () => ask('/api/films'));
@@ -39,6 +42,24 @@ export function registerWorkspaceTools(server: McpServer): void {
     id: z.string().min(1), profile: z.enum(['draft', 'preview', 'production']).optional(),
   }, ({ id, profile }) => ask(`/api/films/${encodeURIComponent(id)}/renders`, 'POST', { profile: profile ?? null, priority: null }));
 
-  server.tool('project_render_status', 'Follow a queued render, or cancel it.', { render_id: z.string().min(1), cancel: z.boolean().optional() },
-    ({ render_id, cancel }) => ask(`/api/renders/${encodeURIComponent(render_id)}${cancel ? '/cancel' : ''}`, cancel ? 'POST' : 'GET'));
+  server.tool('project_render_status', 'Follow a queued render, or cancel it. With wait_sec, answers only when it ends or when that time is over. A finished one comes with twelve moments of the video in one picture.', {
+    render_id: z.string().min(1), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(50).optional(),
+  }, async ({ render_id, cancel, wait_sec }) => {
+    const at = `/api/renders/${encodeURIComponent(render_id)}`;
+    if (cancel) return ask(`${at}/cancel`, 'POST');
+    const until = Date.now() + (wait_sec ?? 0) * 1000;
+    for (;;) {
+      const got = await ask(at);
+      if (got.isError) return got;
+      const { render, events } = JSON.parse(got.content[0]!.text) as { render: { status: string; film_id: string; output_name: string; progress: number; step: string; error: string | null }; events: unknown[] };
+      if (render.status === 'done') {
+        const video = path.join(await folderOf(render.film_id), 'sorties', render.output_name);
+        const seen = await sheetOf(video).catch(() => undefined);
+        return { content: [...reply({ status: 'done', video }).content, ...(seen ? [seen] : [])] };
+      }
+      if (['failed', 'cancelled'].includes(render.status)) return reply({ render, events }, render.status === 'failed');
+      if (Date.now() >= until) return reply({ status: render.status, progress: render.progress, step: render.step });
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  });
 }
