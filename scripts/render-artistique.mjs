@@ -21,7 +21,7 @@ import { compileSceneHtml, getDimensions } from '../packages/artistique/src/comp
 import { resolveExternalTokensAndVision } from '../packages/artistique/src/contracts.ts';
 import { resolveMdeProject } from '../packages/artistique/src/resolver.ts';
 import { highlightBlockWithShiki } from '../packages/artistique/src/shiki.ts';
-import { collectSceneSfxEvents, ensureSfxLibrary } from '../packages/artistique/src/sfx.ts';
+import { collectSceneSfxEvents, ensureSfxLibrary, soundFile } from '../packages/artistique/src/sfx.ts';
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
 import { drawingFlags, findChrome } from '../packages/mde-stage/src/node/chrome.ts';
@@ -1024,8 +1024,8 @@ async function main() {
         const previewFrame = Math.min(job.totalFrames - 1, Math.round(job.totalFrames * 0.72));
         // `sfx: false` silences the default sounds; one named by a scene is still played.
         const sfxFile = job.scene.transition?.sfx || (spec.direction?.sfx === false ? '' : job.idx === 0 ? 'impact-bass-1.mp3' : 'whoosh-cinematic.mp3');
-        const sfxPath = path.join(SFX_DIR, sfxFile);
-        const hasSfx = Boolean(sfxFile) && fs.existsSync(sfxPath);
+        const sfxPath = soundFile(sfxFile, SFX_DIR);
+        const hasSfx = Boolean(sfxPath);
         const delayMs = Math.round(VOICE_LEAD_IN * 1000);
         const durStr = job.exactDurationSec.toFixed(4);
 

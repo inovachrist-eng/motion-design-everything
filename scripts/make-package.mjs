@@ -50,10 +50,11 @@ const put = (name, bytes, mode = 0o644) => {
   fs.writeFileSync(file, bytes, { mode });
 };
 
-// 1. The engine: what Git follows, without the tests and what only serves development.
+// 1. The engine: what Git follows, without the tests, what only serves development, and the recorded sounds:
+// their licence (Pixabay) forbids handing them out as files. The engine computes its own, see soundFile().
 const engine = path.join(out, 'moteur');
 const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json', 'portail/package.json', 'apps/render-worker/package.json'];
-const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|agent-bench/.test(f));
+const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\/sfx\//.test(f) && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|agent-bench/.test(f));
 for (const f of files) {
   fs.mkdirSync(path.dirname(path.join(engine, f)), { recursive: true });
   fs.copyFileSync(path.join(repo, f), path.join(engine, f));

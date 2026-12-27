@@ -93,6 +93,52 @@ export function ensureSfxLibrary(cacheDir = path.resolve(process.env.MDE_CACHE_D
   return map;
 }
 
+/** Peak, length and character of the sounds computed here when a recorded one is not in this copy of the program. */
+const OWN: [RegExp, { sec: number; peak: number; at: (t: number, p: number, noise: number, low: number) => number }][] = [
+  [/^impact/, { sec: 1.8, peak: 0.9, at: (t, _p, noise, low) => Math.sin(2 * Math.PI * (46 * t - 2.6 * Math.exp(-t * 22))) * Math.exp(-t * 3.2) + low * Math.exp(-t * 14) * 0.9 + noise * Math.exp(-t * 120) * 0.25 }],
+  [/^whoosh-short/, { sec: 0.55, peak: 0.6, at: (_t, p, noise, low) => (low * (1 - p) + noise * 0.06 * p) * Math.sin(Math.PI * p ** 0.8) ** 2 }],
+  [/^whoosh/, { sec: 1.6, peak: 0.6, at: (t, p, noise, low) => (low + noise * 0.05 * Math.sin(Math.PI * p)) * Math.sin(Math.PI * p ** 0.7) ** 2.4 + Math.sin(2 * Math.PI * 55 * t) * 0.12 * Math.sin(Math.PI * p) ** 3 }],
+  [/^riser/, { sec: 2.4, peak: 0.6, at: (t, p, noise, low) => (low + Math.sin(2 * Math.PI * (120 * t + 90 * t * t)) * 0.3 + noise * 0.05) * p ** 2.2 * Math.min(1, (1 - p) * 25) }],
+  [/^glitch/, { sec: 0.7, peak: 0.5, at: (t, p, noise) => (Math.sin(t * 61) * Math.sin(t * 97) > 0.1 ? Math.sign(Math.sin(2 * Math.PI * 190 * t)) * 0.5 + noise * 0.5 : 0) * (1 - p) }],
+  [/^error/, { sec: 0.6, peak: 0.5, at: (t, p) => (Math.sin(2 * Math.PI * (p < 0.4 ? 233 : 175) * t) + Math.sin(2 * Math.PI * (p < 0.4 ? 466 : 350) * t) * 0.3) * Math.exp(-((p < 0.4 ? t : t - 0.24) * 7)) }],
+  [/^(chime|sparkle|ping|notification)/, { sec: 1.6, peak: 0.5, at: (t) => [587.33, 880, 1174.66, 1760].reduce((a, f, i) => a + (t > i * 0.05 ? Math.sin(2 * Math.PI * f * (t - i * 0.05)) * Math.exp(-(t - i * 0.05) * (3.5 + i)) / (i + 1.4) : 0), 0) }],
+  [/^(click|key|typing)/, { sec: 0.09, peak: 0.4, at: (t, _p, noise, low) => (noise * 0.35 + low + Math.sin(2 * Math.PI * 1150 * t) * 0.5) * Math.exp(-t * 95) }],
+  [/^pop/, { sec: 0.18, peak: 0.6, at: (t) => Math.sin(2 * Math.PI * (330 * t - 7 * Math.exp(-t * 38))) * Math.exp(-t * 28) * Math.min(1, t * 900) }],
+];
+
+/**
+ * The file of a sound: the recorded one of `dir`, else one computed here. The downloaded program carries no recorded
+ * sound: their licence forbids handing them out as files. Undefined when the name is unknown.
+ */
+export function soundFile(name: string, dir: string, cacheDir = path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'sfx')): string | undefined {
+  const recorded = path.join(dir, name);
+  if (!name) return undefined;
+  if (fs.existsSync(recorded)) return recorded;
+  const key = path.basename(name).replace(/\.\w+$/, '');
+  const own = OWN.find(([re]) => re.test(key))?.[1];
+  if (!own) return undefined;
+  const file = path.join(cacheDir, `calcul-1-${key}.wav`);
+  if (fs.existsSync(file)) return file;
+  const rate = 48000;
+  const out = new Float32Array(Math.floor(rate * own.sec));
+  let [seed, low, top] = [7919, 0, 0];
+  for (let i = 0; i < out.length; i++) {
+    seed = (seed * 16807) % 2147483647;
+    const noise = (seed / 2147483647) * 2 - 1;
+    low += (noise - low) * 0.09;
+    const p = i / out.length;
+    out[i] = own.at(i / rate, p, noise, low) * Math.min(1, (1 - p) * 40);
+    top = Math.max(top, Math.abs(out[i]!));
+  }
+  for (let i = 0; i < out.length; i++) out[i] = (out[i]! / top) * own.peak;
+  fs.mkdirSync(cacheDir, { recursive: true });
+  // Two scenes may ask for it at once: written aside, then named.
+  const aside = `${file}.${process.pid}`;
+  writeMonoWav(aside, out, rate);
+  fs.renameSync(aside, file);
+  return file;
+}
+
 export function collectSceneSfxEvents(
   scenes: ArtistiqueSceneSpec[],
   sceneDurations: number[],

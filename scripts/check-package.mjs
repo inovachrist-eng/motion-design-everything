@@ -44,6 +44,8 @@ try {
   need(fs.readFileSync(path.join(home, 'licences', 'LISEZMOI.txt'), 'utf8').includes(`FFmpeg ${ffmpeg} `), `la licence nomme FFmpeg ${ffmpeg}`);
   const named = fs.readFileSync(path.join(home, 'licences', 'Bibliotheques.txt'), 'utf8');
   need(['axum', 'react', '@fontsource-variable/plus-jakarta-sans'].every((n) => named.includes(`\n${n} `)), 'les bibliothèques et les polices sont nommées');
+  const sounds = fs.readdirSync(engine, { recursive: true }).map(String).filter((f) => !f.includes('node_modules') && /\.(mp3|ogg|m4a)$/i.test(f) && /[\\/]sfx[\\/]/.test(f));
+  need(!sounds.length, `aucun son Pixabay dans le paquet${sounds.length ? ` : ${sounds[0]}` : ''}`);
   const sdk = createRequire(path.join(engine, 'apps', 'mcp-server', 'package.json'));
   const load = async (name) => import(pathToFileURL(sdk.resolve(name)).href);
   const { Client } = await load('@modelcontextprotocol/sdk/client/index.js');
