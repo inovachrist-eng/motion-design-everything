@@ -14,9 +14,9 @@
 
 <table align="center">
   <tr>
-    <td><b>Comprendre</b><br><a href="#1-la-vue-densemble">1. La vue d'ensemble</a><br><a href="#2-les-six-parties-et-leur-effet">2. Les six parties et leur effet</a><br><a href="#3-sous-le-capot--rust-nodejs-et-le-sdk">3. Rust, Node.js et le SDK</a></td>
-    <td><b>Voir</b><br><a href="#4-comment-une-image-se-met-à-bouger">4. Comment une image bouge</a><br><a href="#5-les-effets-visuels">5. Les effets visuels</a></td>
-    <td><b>Suivre</b><br><a href="#6-le-chemin-de-la-donnée-jusquau-film">6. Le chemin de la donnée</a><br><a href="#7-essayer">7. Essayer</a></td>
+    <td><b>Comprendre</b><br><a href="#1-la-vue-densemble">1. La vue d'ensemble</a><br><a href="#2-les-sept-parties-et-leur-effet">2. Les sept parties et leur effet</a><br><a href="#3-sous-le-capot--rust-nodejs-et-le-sdk">3. Rust, Node.js et le SDK</a></td>
+    <td><b>Voir</b><br><a href="#4-comment-une-image-se-met-à-bouger">4. Comment une image bouge</a><br><a href="#5-les-effets-visuels">5. Les effets visuels</a><br><a href="#6-la-3d-et-la-caméra">6. La 3D et la caméra</a></td>
+    <td><b>Suivre</b><br><a href="#7-le-chemin-de-la-donnée-jusquau-film">7. Le chemin de la donnée</a><br><a href="#8-essayer">8. Essayer</a></td>
   </tr>
 </table>
 
@@ -31,6 +31,7 @@ Imagine un studio de cinéma :
 | Le client, qui a l'idée | **Toi** |
 | Le réalisateur, qui écrit les scènes | **L'IA**, par exemple Claude Code |
 | Le téléphone entre le réalisateur et le studio | **Le MCP**, la liste d'outils que l'IA peut utiliser |
+| L'école où le réalisateur a appris son métier | **Les skills** |
 | Le chef de plateau, qui organise tout | **Le programme** |
 | Les décors et accessoires déjà prêts | **L'atelier** |
 | Les caméras et la table de montage | **Les moteurs** |
@@ -39,7 +40,7 @@ Imagine un studio de cinéma :
 > [!NOTE]
 > Le film est dessiné et rangé **chez toi**. Deux choses passent par Internet : l'IA, qui répond en ligne, et la voix de synthèse Edge, si tu la choisis. Son texte est alors envoyé à Microsoft.
 
-## 2. Les six parties et leur effet
+## 2. Les sept parties et leur effet
 
 ### Le portail : ta fenêtre sur le studio
 
@@ -62,6 +63,41 @@ Une IA seule ne sait que parler. Le MCP lui donne des outils : créer un projet,
 </table>
 
 **Son effet :** une IA peut travailler sans connaître le code de MDE.
+
+### Les skills : le savoir-faire de l'IA
+
+Le MCP donne des **mains** à l'IA. Un **skill** lui donne le **métier** : un guide écrit, que l'IA lit avant de travailler. Celui des films s'appelle `mde`.
+
+<p align="center"><img src="guide-visuel/skills.svg" width="100%" alt="Une demande courte passe par le guide mde, qui n'ouvre que la page utile parmi douze"></p>
+
+| L'avantage | Ce que ça change |
+| --- | --- |
+| **Peu de mots suffisent** | L'IA choisit seule la direction, l'histoire et le rythme, puis te dit ses choix |
+| **Elle se critique** | Elle regarde les vraies images, trouve le point faible et le corrige avant de te montrer |
+| **Elle reste honnête** | Aucun chiffre inventé, et chaque photo garde sa licence et son auteur |
+| **Elle dépense moins** | Pour un film court, le guide et une page suffisent : environ un quart du texte total |
+| **Tes goûts sont respectés** | Elle lit d'abord `VISION.md`, où sont notés tes choix |
+| **On l'améliore sans coder** | Un skill est du texte : une leçon ajoutée sert à tous les films suivants |
+
+<details>
+<summary><b>Les autres skills du projet</b></summary>
+
+<br>
+
+| Skill | À quoi il sert |
+| --- | --- |
+| `media-use` | Trouver ou préparer sons, images, voix et sous-titres |
+| `impeccable` | Dessiner et critiquer une page web |
+| `project-analysis` | Étudier un site existant : couleurs, style, composants |
+| `component-intelligence` | Repérer deux composants trop semblables |
+| `performance-optimization` | Mesurer avant et après une optimisation |
+| `token-efficiency` | Faire lire moins de texte à l'IA |
+| `documentation-maintenance` | Garder la documentation d'accord avec le code |
+| `artistique-sdk` | Entretenir l'ancien format de scènes |
+
+</details>
+
+**Son effet :** l'IA travaille comme un métier s'apprend : elle comprend, choisit, regarde et corrige.
 
 ### Le programme : le chef de plateau
 
@@ -243,7 +279,80 @@ Le **grand chiffre** des quatre premiers est un neuvième effet, posé par-dessu
 | La musique | Elle donne l'humeur, et baisse quand la voix parle |
 | Les petits sons | Ils donnent du poids à un geste : un choc, un souffle, une note |
 
-## 6. Le chemin de la donnée jusqu'au film
+## 6. La 3D et la caméra
+
+<p align="center"><img src="guide-visuel/monde-3d.webp" width="100%" alt="La caméra avance vers une arche, tourne, passe près d'une tour puis arrive devant un grand anneau"></p>
+
+<p align="center"><sub>Un monde en 3D dessiné par MDE. La caméra vole dedans, sans aucune coupe.</sub></p>
+
+### Comment la profondeur tient sur un écran plat
+
+<p align="center"><img src="guide-visuel/perspective.svg" width="100%" alt="Deux pains de même taille : le plus proche occupe plus de place sur l'écran que le plus lointain"></p>
+
+C'est la **perspective**. MDE refait ce calcul pour chaque point et pour chaque image. Il ajoute ensuite la lumière et le brouillard, qui efface doucement ce qui est loin.
+
+### Quatre façons de faire du relief
+
+| Niveau | Ce que c'est | Où le trouver | Quand l'utiliser |
+| --- | --- | --- | --- |
+| **1. Les plans** | Des images plates, placées plus ou moins loin | `plans-en-profondeur` | Donner vie à une photo |
+| **2. Les cartes** | Des cartes plates qui tournent dans l'espace | `cartes-en-orbite` | Présenter plusieurs choses |
+| **3. Les objets** | 16 petits objets en volume, construits pièce par pièce | Le moteur des longs documentaires | Montrer une idée : une maison, de l'argent, un vote |
+| **4. Le monde** | Un vrai espace, avec un sol, un ciel et 10 familles de formes | `spatial-world` | Voyager d'une idée à l'autre sans coupure |
+
+Six des objets du niveau 3 :
+
+<p align="center"><img src="guide-visuel/objets-3d.webp" width="80%" alt="Une maison, une usine, des pièces, des personnes, une balance et des marches se construisent en volume"></p>
+
+> [!TIP]
+> Plus de 3D ne veut pas dire plus beau. Le guide de MDE conseille d'abord une vraie photo découpée en plans. La vraie 3D sert quand le **volume** ou le **voyage** apporte quelque chose.
+
+### La caméra
+
+Il n'y a pas de vraie caméra : c'est un point de vue calculé. Elle peut donc aller partout.
+
+<p align="center"><img src="guide-visuel/gestes-camera.svg" width="100%" alt="Six gestes : avancer, zoomer, glisser, tourner autour, pencher, faire le point"></p>
+
+**Avancer** et **zoomer** se ressemblent, mais regarde le pain. Quand la caméra avance, il grossit plus vite que la montagne : on se déplace. Quand elle zoome, tout grossit pareil : on reste sur place.
+
+### Diriger la caméra dans un monde 3D
+
+On ne la pilote pas image par image. On pose quelques **points de passage**, et MDE trace une courbe douce entre eux.
+
+<p align="center"><img src="guide-visuel/vol-camera.svg" width="100%" alt="Vue du ciel du monde 3D : la caméra suit une courbe par quatre points, avec l'image vue à chacun"></p>
+
+Un point de passage s'écrit en une ligne :
+
+```json
+{ "atSec": 2.6, "eye": [-520, 340, 560], "target": [0, 230, -300], "fovDeg": 48, "rollDeg": -2 }
+```
+
+| Réglage | En clair | Son effet |
+| --- | --- | --- |
+| `atSec` | À quelle seconde | Le rythme du voyage |
+| `eye` | Où est la caméra | De près : intime. De haut : on comprend l'ensemble |
+| `target` | Ce qu'elle regarde | Le sujet de l'image |
+| `fovDeg` | La largeur de vue | Large : vertige et espace. Étroite : tout se resserre |
+| `rollDeg` | L'inclinaison | Un peu de vitesse ou de tension |
+| `focusDist` | La distance nette | Les photos placées ailleurs deviennent floues |
+
+<details>
+<summary><b>La caméra dans chaque sorte de film</b></summary>
+
+<br>
+
+| Sorte de film | Ce que fait la caméra |
+| --- | --- |
+| **Effets de l'atelier** | Elle fait partie de l'effet : `avance` et `derive` dans `plans-en-profondeur`, le recul dans `foule-comptee` |
+| **Mises en page prêtes** | Elle entre dans la scène : de côté, d'en haut, d'en bas, en avant ou en arrière |
+| **Longs documentaires** | Elle voyage toute seule d'une idée à la suivante et cadre le sujet |
+| **Monde 3D** | Elle suit tes points de passage |
+
+</details>
+
+**Leur effet :** le spectateur ne regarde plus une suite de diapositives. Il a l'impression d'être quelque part.
+
+## 7. Le chemin de la donnée jusqu'au film
 
 Suivons un seul nombre, **1 240 pains par jour**. La bille orange suit son trajet.
 
@@ -290,7 +399,7 @@ mon-film/
 
 </details>
 
-## 7. Essayer
+## 8. Essayer
 
 Pour lancer MDE depuis son code :
 
@@ -302,7 +411,7 @@ Le portail s'ouvre dans ton navigateur. Demande ensuite à ton IA, par exemple :
 
 > Fais-moi un film de 20 secondes sur ma boulangerie : 1 240 pains par jour, 7 boutiques, 92 % de clients satisfaits. Regarde d'abord dans l'atelier.
 
-Le film qui a servi à ce guide est dans [`examples/visite-des-effets/`](../examples/visite-des-effets/film.json).
+Le film qui a servi à ce guide est dans [`examples/visite-des-effets/`](../examples/visite-des-effets/film.json), et le monde en 3D dans [`examples/visite-3d/`](../examples/visite-3d/film.json).
 
 <details>
 <summary><b>Le petit dictionnaire</b></summary>
@@ -316,6 +425,8 @@ Le film qui a servi à ce guide est dans [`examples/visite-des-effets/`](../exam
 | **Calque** | Une couche de l'image, posée sur les autres |
 | **Composant** | Un effet tout prêt, avec des réglages |
 | **JSON** | Un fichier texte rangé, lisible par l'ordinateur et par toi |
+| **Skill** | Un guide que l'IA lit avant de travailler |
+| **Perspective** | Ce qui est loin paraît plus petit |
 | **SDK** | Une boîte à outils pour fabriquer quelque chose |
 | **Rust** | Le langage du programme qui organise tout |
 | **Node.js** | Ce qui fait tourner le moteur de dessin |

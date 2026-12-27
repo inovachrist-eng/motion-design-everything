@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 410" width="1480" height="410" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
+<title id="t">Comment un skill aide l'IA</title><desc id="d">Une demande courte passe par le guide mde, qui n'ouvre que la page utile parmi douze.</desc>
+<style>.m{font-family:Consolas,'SF Mono',Menlo,monospace;white-space:pre}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="1480" height="410" rx="18" fill="#f5f3ee" />
+<rect x="40" y="60" width="320" height="150" rx="16" fill="#fff" />
+<text x="64" y="104" font-size="24" fill="#17181c" font-weight="600" text-anchor="start">« Fais une vidéo</text>
+<text x="64" y="136" font-size="24" fill="#17181c" font-weight="600" text-anchor="start">sur mon pain. »</text>
+<text x="64" y="176" font-size="21" fill="#5f636c" font-weight="400" text-anchor="start">trois mots suffisent</text>
+<path d="M374 135 H436" stroke="#17181c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="450" y="40" width="380" height="300" rx="22" fill="#17181c" />
+<text x="486" y="92" font-size="30" fill="#fff" font-weight="700" text-anchor="start">Le skill mde</text>
+<text x="486" y="122" font-size="21" fill="#b9bcc4" font-weight="400" text-anchor="start">le guide du métier</text>
+<circle cx="496" cy="165" r="7" fill="#e8501f"/>
+<text x="518" y="172" font-size="22" fill="#fff" font-weight="400" text-anchor="start">décider seul, et bien</text>
+<circle cx="496" cy="207" r="7" fill="#e8501f"/>
+<text x="518" y="214" font-size="22" fill="#fff" font-weight="400" text-anchor="start">trouver l'histoire</text>
+<circle cx="496" cy="249" r="7" fill="#e8501f"/>
+<text x="518" y="256" font-size="22" fill="#fff" font-weight="400" text-anchor="start">regarder, puis critiquer</text>
+<circle cx="496" cy="291" r="7" fill="#e8501f"/>
+<text x="518" y="298" font-size="22" fill="#fff" font-weight="400" text-anchor="start">ne rien inventer</text>
+<path d="M844 135 H906" stroke="#17181c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="920" y="40" width="120" height="90" rx="10" fill="#e8501f" />
+<text x="980" y="92" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">film</text>
+<rect x="1052" y="40" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1112" y="92" font-size="21" fill="#6b675d" font-weight="500" text-anchor="middle">récit</text>
+<rect x="1184" y="40" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1244" y="92" font-size="21" fill="#6b675d" font-weight="500" text-anchor="middle">médias</text>
+<rect x="1316" y="40" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1376" y="92" font-size="19" fill="#6b675d" font-weight="500" text-anchor="middle">direction</text>
+<rect x="920" y="144" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="980" y="185" font-size="19" fill="#6b675d" font-weight="500" text-anchor="middle">mise</text><text x="980" y="209" font-size="19" fill="#6b675d" font-weight="500" text-anchor="middle">en scène</text>
+<rect x="1052" y="144" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1112" y="196" font-size="21" fill="#6b675d" font-weight="500" text-anchor="middle">atelier</text>
+<rect x="1184" y="144" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1244" y="196" font-size="21" fill="#6b675d" font-weight="500" text-anchor="middle">critique</text>
+<rect x="1316" y="144" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1376" y="196" font-size="21" fill="#6b675d" font-weight="500" text-anchor="middle">moteurs</text>
+<rect x="920" y="248" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="980" y="300" font-size="19" fill="#6b675d" font-weight="500" text-anchor="middle">interface</text>
+<rect x="1052" y="248" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1112" y="300" font-size="21" fill="#6b675d" font-weight="500" text-anchor="middle">page</text>
+<rect x="1184" y="248" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1244" y="300" font-size="21" fill="#6b675d" font-weight="500" text-anchor="middle">format</text>
+<rect x="1316" y="248" width="120" height="90" rx="10" fill="#e3dfd4" />
+<text x="1376" y="300" font-size="21" fill="#6b675d" font-weight="500" text-anchor="middle">fichiers</text>
+<text x="920" y="378" font-size="22" fill="#17181c" font-weight="600" text-anchor="start">Pour un film court, une seule page s'ouvre.</text>
+<text x="40" y="378" font-size="22" fill="#5f636c" font-weight="400" text-anchor="start">Ta demande</text>
+<text x="450" y="378" font-size="22" fill="#5f636c" font-weight="400" text-anchor="start">L'IA lit d'abord le guide</text>
+</svg>
