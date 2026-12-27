@@ -10,8 +10,9 @@
  *   node scripts/agent-bench.mjs judge <version> [--suite vague] [--against <version>]
  *        copies the sheets to an anonymous folder, with its consigne.txt; with --against, both versions
  *        as A and B in a drawn order, kept in tmp/bench/tirages/<folder>.json
- *   node scripts/agent-bench.mjs calibrate
- *        same thing with the films of benchmarks/calibration.json, which the person has already judged
+ *   node scripts/agent-bench.mjs calibrate [--films a.mp4,b.mp4 --brief TEXT]
+ *        same thing with the films of benchmarks/calibration.json, which the person has already judged,
+ *        or with any films made for the same request
  *   node scripts/agent-bench.mjs score <version> <task> '<{"fidelite":15,...}>' [--note TEXT]
  *   node scripts/agent-bench.mjs report <version> [--against <version>]
  *
@@ -232,12 +233,13 @@ function hand(dir, text, drawn) {
 const judgeDir = () => path.join(ROOT, 'tmp/bench-juges', crypto.randomBytes(4).toString('hex'));
 
 /** Films the person has already judged: a judge that ranks them otherwise is not to be trusted. */
-function calibrate() {
+function calibrate({ films, brief }) {
   const dir = judgeDir();
   const text = rules(suite('vague').visualGrid, 'A, B, C…');
   const drawn = {};
   fs.mkdirSync(dir, { recursive: true });
-  for (const set of readJson(path.join(ROOT, 'benchmarks/calibration.json')).sets) {
+  const sets = films ? [{ id: 'film', brief, films: Object.fromEntries(films.split(',').map((f) => [f, f])) }] : readJson(path.join(ROOT, 'benchmarks/calibration.json')).sets;
+  for (const set of sets) {
     const order = Object.keys(set.films).map((v) => [crypto.randomInt(1e9), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
     order.forEach((v, i) => {
       const label = `${set.id}-${'ABCDEFGH'[i]}`;
@@ -377,7 +379,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (cmd === 'prepare' && b) prepare(a, b, { withoutSkill: process.argv.includes('--without-skill') });
     else if (cmd === 'mcp' && b) mcp(a, b, ...rest);
     else if (cmd === 'collect' && b) await collect(a, b, { tokens: num('tokens'), seconds: num('seconds'), model: opt('model') });
-    else if (cmd === 'calibrate') calibrate();
+    else if (cmd === 'calibrate') calibrate({ films: opt('films'), brief: opt('brief') });
     else if (cmd === 'judge' && a) judge(a, { suiteName: opt('suite'), against: opt('against') });
     else if (cmd === 'score' && b && rest[0]) score(a, b, rest[0], opt('note'));
     else if (cmd === 'report' && a) report(a, opt('against'));
