@@ -1,6 +1,6 @@
 # Faire un film court : la page qui suffit
 
-Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page suffisent. **N'ouvre un autre guide que pour un besoin précis** : une voix à écrire ([recit.md](recit.md)), des images à chercher ([medias.md](medias.md)), un composant à ranger ([atelier.md](atelier.md)), un documentaire long ([moteurs.md](moteurs.md)). Ne lis ni le code du moteur, ni celui des composants : les réglages et les messages d'erreur disent tout.
+Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page suffisent. **N'ouvre un autre guide que pour un besoin précis** : une voix à écrire ([recit.md](recit.md)), des images à chercher ([medias.md](medias.md)), une caméra ou de la 3D ([camera.md](camera.md)), un composant à ranger ([atelier.md](atelier.md)), un documentaire long ([moteurs.md](moteurs.md)). Ne lis ni le code du moteur, ni celui des composants : les réglages et les messages d'erreur disent tout.
 
 ## 1. Prendre ce qui existe
 

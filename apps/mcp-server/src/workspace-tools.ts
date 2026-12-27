@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { known } from './atelier-tools.ts';
 import { apiRequest, compactJson } from './client.ts';
 import { folderOf, sheetOf } from './project-files.ts';
-import { loadSkillContent } from './skills-loader.ts';
+import { methodFor, skillChapter } from './skills-loader.ts';
 
 export const reply = (x: unknown, isError = false) => ({ content: [{ type: 'text' as const, text: compactJson(x) }], isError });
 export const ask = async (path: string, method = 'GET', body?: unknown) => {
@@ -23,7 +23,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     path: z.string().min(1).optional().describe('Full path of the new workspace. Leave out to read the current one.'),
   }, ({ path }) => (path ? ask('/api/film-workspace', 'PUT', { path }) : ask('/api/film-workspace')));
 
-  server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the short guide to make the film with these tools, and what the atelier already has for this idea. Then write with project_write: film.json, media in medias/, narration in voix/voix.wav.', {
+  server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the method and the tastes of the person, how to make the film with these tools, and what the atelier already has for this idea. Then write with project_write: film.json, media in medias/, narration in voix/voix.wav.', {
     title: z.string().min(1).max(120),
     idea: z.string().max(4000).optional().describe('What the user asked for, in their words. Kept in VISION.md.'),
   }, async ({ title, idea }) => {
@@ -31,7 +31,8 @@ export function registerWorkspaceTools(server: McpServer): void {
     if (made.isError) return made;
     // The project starts from what the former ones left. A memory that cannot be read does not stop it.
     const atelier = await known(`${title} ${idea ?? ''}`).catch(() => []);
-    return { content: [...reply({ ...JSON.parse(made.content[0]!.text), atelier }).content, { type: 'text' as const, text: loadSkillContent('mde/film').content }] };
+    const film = JSON.parse(made.content[0]!.text) as { path: string };
+    return { content: [...reply({ ...film, atelier }).content, { type: 'text' as const, text: methodFor(path.dirname(film.path)) }] };
   });
 
   server.tool('project_list', 'List the projects the portal shows, newest first, with their id, folder and finished videos.', {}, () => ask('/api/films'));
@@ -55,7 +56,7 @@ export function registerWorkspaceTools(server: McpServer): void {
       if (render.status === 'done') {
         const video = path.join(await folderOf(render.film_id), 'sorties', render.output_name);
         const seen = await sheetOf(video).catch(() => undefined);
-        return { content: [...reply({ status: 'done', video }).content, ...(seen ? [seen] : [])] };
+        return { content: [...reply({ status: 'done', video }).content, ...(seen ? [seen] : []), { type: 'text' as const, text: skillChapter('Livrer') }] };
       }
       if (['failed', 'cancelled'].includes(render.status)) return reply({ render, events }, render.status === 'failed');
       if (Date.now() >= until) return reply({ status: render.status, progress: render.progress, step: render.step });

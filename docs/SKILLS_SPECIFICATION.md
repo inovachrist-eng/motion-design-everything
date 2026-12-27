@@ -12,6 +12,8 @@ Tout est dans `.agents/skills`. Le registre `.agents/skills/registry.json` donne
 
 Ce que les films apprennent ne va pas dans un skill, mais dans l'atelier (`atelier_*`) : voir `references/atelier.md` du skill `mde`.
 
+Le MCP lit ces moments dans les chapitres de `SKILL.md`, par leur titre. Renommer un chapitre fait échouer `skills-loader.test.ts` : c'est voulu.
+
 Un composant y est rangé avec `reglages.json`, qui décrit chaque réglage : l'IA l'emploie depuis le JSON du film sans lire son code. `references/moteurs.md` donne les commandes et les sons, pour ne pas fouiller le moteur.
 
 ## Comment un agent trouve `mde`
@@ -20,7 +22,7 @@ Un composant y est rangé avec `reglages.json`, qui décrit chaque réglage : l'
 | --- | --- |
 | Agents qui lisent `.agents/skills` | `.agents/skills/mde/SKILL.md`, le guide lui-même |
 | Claude Code | `.claude/skills/mde/SKILL.md`, un renvoi de quelques lignes |
-| Client MCP | `get_skill("mde")`, ou la ressource `motion://llms.txt` |
+| Client MCP | Sans rien demander : la méthode arrive avec `project_create`, les questions de critique avec `project_preview`, la livraison avec le film fini. Le reste par `get_skill("mde")` ou `get_skill("mde/camera")` |
 | Autre IA | `llms.txt`, à la racine |
 
 Claude Code ne lit que `.claude/skills` : le renvoi reste donc nécessaire. Il ne contient aucune règle, et un test vérifie que sa description reste celle de l'original.

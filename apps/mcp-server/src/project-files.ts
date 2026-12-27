@@ -11,6 +11,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { validateMdeStrict } from '../../../packages/artistique/src/index.ts';
 import { apiRequest, compactJson, useProgramTools } from './client.ts';
+import { questionsFor } from './skills-loader.ts';
 
 const run = promisify(execFile);
 const TEXT = /\.(json|tsx?|jsx|css|html|svg|md|txt|srt|csv)$/i;
@@ -136,7 +137,7 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     return [{ type: 'text', text: all.length > MAX_TEXT ? `${all.slice(0, MAX_TEXT)}\n[cut: ${all.length} characters]` : all }];
   }));
 
-  server.tool('project_preview', 'See the film before rendering it: checks film.json, draws the moments you ask, and returns them as one light picture, one scene after the other. Fix everything you see in one project_write, then look again.', {
+  server.tool('project_preview', 'See the film before rendering it: checks film.json, draws the moments you ask, and returns them as one light picture, one scene after the other, with the questions a director would ask. Fix everything you see in one project_write, then look again.', {
     project,
     at: z.array(z.number().min(0)).min(1).max(8).optional().describe('Seconds inside each scene; by default one moment per scene'),
     scenes: z.array(z.string().min(1)).optional().describe('Ids of the scenes to look at; all by default'),
@@ -150,6 +151,6 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
       ...(at ? ['--preview-at', at.join(',')] : []), ...(scenes?.length ? ['--only-scenes', scenes.join(',')] : [])], { cwd: repo, timeout: 180_000, maxBuffer: 20e6 });
     const made = JSON.parse(stdout.trim().split(/\r?\n/).pop()!) as { sheet?: string; columns?: number; shots: { scene: string; t: number; file: string }[] };
     if (!made.sheet) throw new Error('The preview made no picture');
-    return [text({ film, columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`) }), picture(made.sheet)];
+    return [text({ film, columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`) }), picture(made.sheet), { type: 'text', text: questionsFor(root) }];
   }));
 }

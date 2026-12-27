@@ -68,12 +68,19 @@ Une IA seule ne sait que parler. Le MCP lui donne des outils : créer un projet,
 
 Le MCP donne des **mains** à l'IA. Un **skill** lui donne le **métier** : un guide écrit, que l'IA lit avant de travailler. Celui des films s'appelle `mde`.
 
-<p align="center"><img src="guide-visuel/skills.svg" width="100%" alt="Une demande courte passe par le guide mde, qui n'ouvre que la page utile parmi douze"></p>
+<p align="center"><img src="guide-visuel/skills.svg" width="100%" alt="Une demande courte passe par le guide mde, qui n'ouvre que la page utile"></p>
 
-> [!NOTE]
-> Tout dépend de la façon dont l'IA est branchée. Dans le dossier du projet, Claude Code peut ouvrir le skill entier. Avec le **MCP seul**, elle reçoit d'office la page `film` quand elle crée un projet ; le reste du guide n'arrive que si elle le demande avec `get_skill`.
+L'IA le reçoit **au bon moment**, même si elle n'a pas accès au code :
 
-| L'avantage du skill entier | Ce que ça change |
+| Quand | Ce que le MCP lui donne |
+| --- | --- |
+| **Le projet est créé** | La méthode, tes goûts et la liste des pages utiles |
+| **Elle regarde son film** | Cinq questions, celles d'un directeur artistique exigeant |
+| **Le film est fini** | La façon de te le présenter |
+
+Pour un point précis, comme la caméra ou le récit, elle demande la page avec `get_skill`.
+
+| L'avantage | Ce que ça change |
 | --- | --- |
 | **Peu de mots suffisent** | L'IA choisit seule la direction, l'histoire et le rythme, puis te dit ses choix |
 | **Elle se critique** | Elle regarde les vraies images, trouve le point faible et le corrige avant de te montrer |

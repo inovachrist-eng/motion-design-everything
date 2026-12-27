@@ -64,6 +64,7 @@ Parce que la confiance se perd une seule fois :
 | Trouver l'histoire, découper, rythmer, faire parler une voix | [recit.md](references/recit.md) |
 | Images, vidéos, icônes, recherche, droits | [medias.md](references/medias.md) |
 | Composer un cadre et mettre en mouvement | [mise-en-scene.md](references/mise-en-scene.md) |
+| Bouger la caméra, donner du relief, un monde en 3D | [camera.md](references/camera.md) |
 | Page web ou écran : logique, états, mobile, vitesse | [interface.md](references/interface.md) |
 | Critiquer, auditer, comparer avant et après | [critique.md](references/critique.md) |
 | **Fabriquer un film ici** : moteurs, commandes, outils MCP | [moteurs.md](references/moteurs.md) |

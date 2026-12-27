@@ -80,7 +80,15 @@ Un projet est un dossier. Ces outils passent par l'API locale : le portail et l'
 
 Dans le logiciel téléchargé, le serveur prend FFmpeg, Node et le navigateur du programme (`/api/system`) : la personne n'a rien à installer. `check-package.mjs` le vérifie avec un PATH vide, jusqu'aux images rendues à l'IA.
 
-Des skills, seule la page `mde/film` arrive d'office, avec `project_create`. Le reste (`mde`, `mde/recit`…) se demande avec `get_skill`.
+**La méthode arrive au bon moment**, sans être demandée, lue dans le skill `mde` lui-même (`skills-loader.ts`) :
+
+| Moment | Ce que l'IA reçoit |
+| --- | --- |
+| `project_create` | Décider, la vision, les goûts de la personne, les règles d'honnêteté, la page `mde/film`, la liste des autres pages |
+| `project_preview` | Les images et les cinq questions de critique, puis un simple rappel aux aperçus suivants |
+| `project_render_status`, film fini | Les images du film et la façon de livrer |
+
+Les goûts viennent de `VISION.md` à la racine de l'espace de travail, sinon de celui du dépôt. Le reste se demande avec `get_skill` (`mde/recit`, `mde/camera`…).
 
 ### Atelier
 
