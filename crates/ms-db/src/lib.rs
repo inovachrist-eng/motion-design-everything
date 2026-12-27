@@ -68,6 +68,11 @@ impl Database {
         Ok(())
     }
 
+    /// For the crates that keep their own tables (the film queue).
+    pub fn pool(&self) -> &SqlitePool {
+        &self.pool
+    }
+
     pub async fn health_check(&self) -> bool {
         sqlx::query("SELECT 1").execute(&self.pool).await.is_ok()
     }

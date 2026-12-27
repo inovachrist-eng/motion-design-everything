@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+/**
+ * Uses an unpacked package like a new person would, on a computer without the repository:
+ * start, read the portal, create a project through the AI server, render it with a voice, check the video.
+ *   node scripts/check-package.mjs <package folder> [--port 4801] [--keep <folder for the video and the picture>]
+ */
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const home = path.resolve(process.argv[2] ?? '');
+const value = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
+const port = value('port') ?? '4801';
+const exe = (dir, name) => path.join(home, dir, process.platform === 'win32' ? `${name}.exe` : name);
+const site = `http://127.0.0.1:${port}`;
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'essai été '));
+const engine = path.join(home, 'moteur');
+const need = (ok, what) => { if (!ok) throw new Error(what); console.log(`ok  ${what}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Neither Node, FFmpeg nor Chrome of this computer may help.
+const bare = process.platform === 'win32' ? `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}` : '/usr/bin:/bin';
+const env = { ...process.env, PATH: bare, Path: bare, CHROME_PATH: path.join(work, 'absent') };
+delete env[process.platform === 'win32' ? 'PATH' : 'Path'];
+const log = [];
+const program = spawn(exe('', 'MotionStudio'), ['--headless', '--port', port, '--data-dir', path.join(work, 'données'), '--workspace', path.join(work, 'Mes vidéos')], { cwd: os.tmpdir(), env });
+for (const s of [program.stdout, program.stderr]) s.on('data', (d) => log.push(String(d)));
+let client;
+try {
+  let health;
+  for (let i = 0; i < 60 && !health; i++) { health = await fetch(`${site}/api/health`).then((r) => r.json(), () => undefined); if (!health) await sleep(500); }
+  need(health?.db_ok, 'le programme répond');
+  const page = await fetch(`${site}/films/adresse-directe`);
+  need(page.ok && (await page.text()).includes('<div id="root">'), 'le portail est dans le programme');
+  const system = await (await fetch(`${site}/api/system`)).json();
+  need(system.portable && system.tools.every((t) => t.name === 'navigateur' || (t.version && t.path.startsWith(home))), `outils du paquet : ${system.tools.map((t) => `${t.name} ${t.version ?? ''}`).join(', ')}`);
+
+  const sdk = createRequire(path.join(engine, 'apps', 'mcp-server', 'package.json'));
+  const load = async (name) => import(pathToFileURL(sdk.resolve(name)).href);
+  const { Client } = await load('@modelcontextprotocol/sdk/client/index.js');
+  const { StdioClientTransport } = await load('@modelcontextprotocol/sdk/client/stdio.js');
+  client = new Client({ name: 'check-package', version: '1' });
+  await client.connect(new StdioClientTransport({ command: system.tools.find((t) => t.name === 'node').path, args: ['--experimental-strip-types', '--no-warnings', path.join(engine, 'apps', 'mcp-server', 'src', 'index.ts')], env: { ...env, MOTION_STUDIO_API_URL: site }, cwd: os.tmpdir() }));
+  const call = async (name, args) => { const r = await client.callTool({ name, arguments: args }); if (r.isError) throw new Error(`${name} : ${r.content[0].text}`); return JSON.parse(r.content[0].text); };
+  need((await client.listTools()).tools.some((t) => t.name === 'project_create'), 'les outils de l’IA sont servis');
+
+  const film = await call('project_create', { title: 'Le pain lève', idea: 'Essai du paquet' });
+  const scene = (id, title, voiceover) => ({ id, layout: 'chapter-card', title, voiceover, content: { title } });
+  fs.writeFileSync(path.join(film.path, 'film.json'), JSON.stringify({ $schema: 'mde/v5', title: 'Le pain lève', direction: { format: '16:9', fps: 30, theme: 'light-editorial', syncMode: 'voice' }, scenes: [scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.')] }));
+  await sleep(5200);
+  const { id } = await call('project_render', { id: film.id, profile: 'draft' });
+  let now;
+  for (let i = 0; i < 480; i++) {
+    now = (await call('project_render_status', { render_id: id }));
+    if (!['queued', 'running'].includes(now.render.status)) break;
+    await sleep(1000);
+  }
+  console.log(now.events.map((e) => `    ${e.at} ${e.step}`).join('\n'));
+  need(now.render.status === 'done', `rendu : ${now.render.error ?? now.render.status}`);
+
+  const video = path.join(film.path, 'sorties', now.render.output_name);
+  const probe = JSON.parse(execFileSync(exe('outils/ffmpeg/bin', 'ffprobe'), ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', video], { encoding: 'utf8' }));
+  const seconds = Number(probe.format.duration);
+  need(probe.streams.some((s) => s.codec_name === 'h264' && s.width === 1280) && probe.streams.some((s) => s.codec_name === 'aac') && seconds > 4, `vidéo 1280 px avec son, ${seconds.toFixed(1)} s`);
+  // A voice that failed is a silence, a drawing that failed is one flat colour.
+  const heard = spawnSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-hide_banner', '-i', video, '-af', 'volumedetect', '-vn', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const loud = Number(/mean_volume: (-?[\d.]+)/.exec(heard)?.[1]);
+  need(loud > -45, `la voix s’entend (${loud} dB)`);
+  const picture = path.join(work, 'image.png');
+  execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-ss', '2', '-i', video, '-frames:v', '1', picture]);
+  need(fs.statSync(picture).size > 15_000, `l’image est dessinée (${fs.statSync(picture).size} octets)`);
+  need((await fetch(`${site}/api/films/${film.id}/picture?strip=true`)).ok, 'le portail montre le film');
+  const keep = value('keep');
+  if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.copyFileSync(video, path.join(keep, 'film.mp4')); fs.copyFileSync(picture, path.join(keep, 'image.png')); }
+  console.log('Le paquet fonctionne.');
+} catch (e) {
+  console.error(`ÉCHEC  ${e.message}\n--- journal du programme\n${log.join('').slice(-4000)}`);
+  process.exitCode = 1;
+} finally {
+  await client?.close();
+  program.kill();
+}

@@ -38,7 +38,7 @@ async function main() {
   const COLOR_SCHEME = arg('color-scheme', 'light');
   const ACTIONS_JSON = arg('actions', '[]');
   const CHROME = arg('chrome', '');
-  const CACHE_DIR = arg('cache-dir', path.join(ROOT, '.media-cache', 'web'));
+  const CACHE_DIR = arg('cache-dir', path.join(process.env.MDE_CACHE_DIR ?? path.join(ROOT, '.media-cache'), 'web'));
 
   if (!URL_ARG) {
     console.error('Usage: node scripts/capture-web.mjs --url <https://...> [--full-page] [--width 1440] [--height 900]');

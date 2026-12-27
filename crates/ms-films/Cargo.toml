@@ -1,0 +1,19 @@
+[package]
+name = "ms-films"
+version.workspace = true
+edition.workspace = true
+description = "Film folders, their pictures, and the single queue that renders them."
+
+[dependencies]
+dirs.workspace = true
+hex.workspace = true
+ms-core = { path = "../ms-core" }
+ms-db = { path = "../ms-db" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+sysinfo.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+ts-rs.workspace = true

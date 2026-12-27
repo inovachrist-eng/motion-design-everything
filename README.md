@@ -18,7 +18,7 @@ Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 | [`benchmarks/`](benchmarks) | Les épreuves qui mesurent la qualité du travail d'une IA | JSON |
 | [`schemas/`](schemas), [`examples/`](examples) | Le format des films, et des exemples | JSON |
 
-Deux dossiers restent sur ton ordinateur et ne vont jamais sur GitHub : `entrainement/` (les films d'essai) et `data/` (la base, les caches).
+Tes projets et tes films d'essai (`films/`, `entrainement/`) restent sur ton ordinateur et ne vont jamais sur GitHub. La base et les fichiers temporaires vont dans le dossier de données du système (`%LOCALAPPDATA%\MotionStudio` ou `~/.local/share/MotionStudio`).
 
 ## Comment les morceaux se parlent
 
@@ -41,12 +41,27 @@ npm ci
 
 Le portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Les règles et les contrôles sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Fabriquer le programme à télécharger
+
+```powershell
+npm run build:portail
+cargo build --release -p ms-runtime
+node scripts/make-package.mjs --program target/release/MotionStudio.exe --out paquet/MotionStudio
+node scripts/check-package.mjs paquet/MotionStudio
+```
+
+La dernière commande se sert du paquet comme une personne neuve : lancer, créer un projet, le rendre avec une voix, contrôler la vidéo. GitHub Actions fait la même chose pour Windows et Linux.
+
 ## Pour aller plus loin
 
 - [Le plan du logiciel](docs/PLAN_LOGICIEL.md) : ce qui est fait, ce qui vient
 - [L'architecture](docs/ARCHITECTURE.md), [les données](docs/DATA_MODEL.md), [les outils MCP](docs/MCP_SPECIFICATION.md)
 - [Le moteur des films longs](docs/architecture-v8/ARCHITECTURE_V8.md) et [sa mise en scène](docs/architecture-v8/V9_STAGING.md)
 - [L'historique](CHANGELOG.md)
+
+## Licence
+
+[Apache 2.0](LICENSE). Les outils tiers gardent la leur.
 
 ## Crédits
 

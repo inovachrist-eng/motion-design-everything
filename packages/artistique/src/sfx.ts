@@ -79,7 +79,7 @@ function synthSfx(kind: SfxKind, sr = 48000): Float32Array {
   return out;
 }
 
-export function ensureSfxLibrary(cacheDir = path.resolve(process.cwd(), '.media-cache', 'sfx')): Record<SfxKind, string> {
+export function ensureSfxLibrary(cacheDir = path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'sfx')): Record<SfxKind, string> {
   fs.mkdirSync(cacheDir, { recursive: true });
   const kinds: SfxKind[] = ['whoosh-pan', 'pop-card', 'tick-packet', 'strike-red', 'stamp-thud', 'chime-ok', 'type-key'];
   const map = {} as Record<SfxKind, string>;

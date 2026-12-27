@@ -50,3 +50,12 @@ Toutes les bibliothèques installées dans `apps/dashboard` trouvent leur place 
 - `crates/ms-worker-host/src/lib.rs` délègue désormais les scènes Artistique (`voiceover` / `renderer: "artistique"`) à `scripts/render-artistique.mjs` (avec fallback `lavfi`).
 - `crates/ms-api/src/lib.rs` valide l'en-tête `Host` (anti-DNS-rebinding) et `X-Motion-Studio-Token` lorsque `MOTION_STUDIO_SESSION_TOKEN` est défini.
 - Documentation détaillée : `docs/architecture/mde-engine.md`, `docs/architecture/master-step-plan.md`, `docs/architecture/transitions-plan.md`.
+
+## Films, file des rendus et portail
+
+- `crates/ms-films` : trouve les projets de l'espace de travail, dessine leurs images, tient la file des rendus et sait où sont le moteur et ses outils (`places.rs`), dans le dépôt comme dans le paquet téléchargé.
+- `crates/ms-api/src/films.rs` : `/api/films`, `/api/queue`, `/api/renders`, `/api/film-workspace`, `/api/system`. `/api/ws` envoie la charge du PC et chaque changement de la file.
+- `crates/ms-api/src/portal.rs` : le portail compilé, inclus dans l'exécutable.
+- Les types TypeScript de `portail/src/services/api/types/` sont écrits par `cargo test -p ms-films` ; la CI échoue s'ils diffèrent.
+
+Au démarrage, un rendu interrompu reprend sa place dans la file. Le nombre de rendus simultanés suit le processeur et la mémoire, ou le réglage de la personne. Un rendu qui échoue donne les mots du moteur, jamais une vidéo de remplacement.

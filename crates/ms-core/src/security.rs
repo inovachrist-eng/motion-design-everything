@@ -11,12 +11,32 @@ pub fn now_utc_iso() -> String {
     Utc::now().to_rfc3339()
 }
 
+/// `é` becomes `e`: a folder name stays readable in every terminal.
+fn plain_letter(c: char) -> &'static str {
+    match c {
+        'à' | 'â' | 'ä' | 'á' | 'ã' | 'å' => "a",
+        'ç' => "c",
+        'é' | 'è' | 'ê' | 'ë' => "e",
+        'î' | 'ï' | 'í' => "i",
+        'ñ' => "n",
+        'ô' | 'ö' | 'ó' | 'õ' => "o",
+        'ù' | 'û' | 'ü' | 'ú' => "u",
+        'ÿ' => "y",
+        'œ' => "oe",
+        'æ' => "ae",
+        _ => "",
+    }
+}
+
 pub fn slugify(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut prev_dash = false;
-    for ch in input.trim().chars() {
+    for ch in input.trim().to_lowercase().chars() {
         if ch.is_ascii_alphanumeric() {
-            out.push(ch.to_ascii_lowercase());
+            out.push(ch);
+            prev_dash = false;
+        } else if !plain_letter(ch).is_empty() {
+            out.push_str(plain_letter(ch));
             prev_dash = false;
         } else if !prev_dash && !out.is_empty() {
             out.push('-');

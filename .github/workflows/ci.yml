@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - 'logiciel/**'
   pull_request:
     branches: ['*']
 
@@ -34,38 +35,11 @@ jobs:
       - name: Unit & integration tests
         run: cargo test --workspace
 
-  verify_dashboard:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/dashboard/package-lock.json
-
-      - name: Install dependencies
-        working-directory: apps/dashboard
-        run: npm ci
-
-      - name: ESLint
-        working-directory: apps/dashboard
-        run: npm run lint
-
-      - name: Typecheck
-        working-directory: apps/dashboard
-        run: npm run typecheck
-
-      - name: Unit tests
-        working-directory: apps/dashboard
-        run: npm test
-
-      - name: Production build
-        working-directory: apps/dashboard
-        run: npm run build
+      - name: The portal types are those of the program
+        shell: bash
+        run: |
+          git add -N portail/src/services/api/types
+          git diff --ignore-cr-at-eol --exit-code portail/src/services/api/types
 
   verify_mcp:
     runs-on: ubuntu-latest
@@ -131,34 +105,20 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+          cache: npm
 
-      - name: Install Portail dependencies
-        working-directory: portail
-        run: npm install
-
-      - name: ESLint Portail
-        working-directory: portail
-        run: npm run lint
-
-      - name: Typecheck Portail
-        working-directory: portail
-        run: npm run typecheck
-
-      - name: Unit tests Portail
-        working-directory: portail
-        run: npm test
-
-      - name: Production build Portail
-        working-directory: portail
-        run: npm run build
+      - run: npm ci
+      - run: npm run lint --workspace @motion-studio/portail
+      - run: npm run typecheck --workspace @motion-studio/portail
+      - run: npm test --workspace @motion-studio/portail
+      - run: npm run build:portail
 
   smoke_runtime_windows:
     runs-on: windows-latest
     timeout-minutes: 20
     needs:
       - verify_rust
-      - verify_dashboard
 
     steps:
       - uses: actions/checkout@v4
@@ -174,7 +134,7 @@ jobs:
         run: |
           $proc = Start-Process -FilePath "target/debug/MotionStudio.exe" -ArgumentList "--headless","--port","4799","--data-dir","tmp/ci-smoke" -PassThru
           try {
-            Start-Sleep -Seconds 2
+            Start-Sleep -Seconds 4
             $h = Invoke-RestMethod -Uri "http://127.0.0.1:4799/api/health"
             if (-not $h.db_ok) { throw "DB health check failed" }
             $m = Invoke-RestMethod -Uri "http://127.0.0.1:4799/api/metrics/live"
@@ -187,7 +147,6 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - verify_rust
-      - verify_dashboard
       - verify_mcp
       - verify_mde
       - verify_portail

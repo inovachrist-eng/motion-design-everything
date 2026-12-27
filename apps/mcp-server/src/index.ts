@@ -38,6 +38,7 @@ import { apiRequest, compactJson, paginate } from './client.ts';
 import { registerFilmTools } from './film-tools.ts';
 import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
 import { registerWebTools } from './web-tools.ts';
+import { registerWorkspaceTools } from './workspace-tools.ts';
 
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -1624,6 +1625,7 @@ export function createMotionStudioMcpServer(): McpServer {
   );
 
   registerFilmTools(server, REPO_ROOT);
+  registerWorkspaceTools(server);
   return server;
 }
 

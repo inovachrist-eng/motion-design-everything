@@ -312,7 +312,7 @@ async fn try_render_scene_artistique(
         RenderProfile::Production | RenderProfile::HighQuality => "production",
     };
 
-    let mut child = Command::new("node")
+    let child = Command::new("node")
         .arg("--experimental-strip-types")
         .arg(&script)
         .arg("--spec")
@@ -325,18 +325,23 @@ async fn try_render_scene_artistique(
         .arg("1")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true)
         .spawn()
         .map_err(|e| format!("spawn node artistique renderer: {e}"))?;
 
+    // A failed drawing is an error: a plain colour card must never pass for the film.
     let result = tokio::select! {
-        res = child.wait() => {
-            let status = res.map_err(|e| format!("wait artistique renderer: {e}"))?;
-            Ok(status.success() && output.exists())
+        res = child.wait_with_output() => {
+            let out = res.map_err(|e| format!("wait artistique renderer: {e}"))?;
+            if out.status.success() && output.exists() {
+                Ok(true)
+            } else {
+                let said = String::from_utf8_lossy(&out.stderr);
+                let last: Vec<&str> = said.lines().rev().take(6).collect();
+                Err(format!("scene {}: {}", scene.name, last.into_iter().rev().collect::<Vec<_>>().join(" | ")))
+            }
         }
-        _ = cancel_rx.changed() => {
-            let _ = child.kill().await;
-            Err("cancelled".into())
-        }
+        _ = cancel_rx.changed() => Err("cancelled".into()),
     };
     let _ = std::fs::remove_file(&tmp_spec);
     result

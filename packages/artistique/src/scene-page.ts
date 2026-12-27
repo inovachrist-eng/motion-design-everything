@@ -119,7 +119,7 @@ export function loadScenePage(file: string, given: { data: Record<string, unknow
   for (const [id, src] of Object.entries(given.assets)) {
     if (!pageUses(page, 'media', id)) continue;
     if (CLIP.test(src)) {
-      const dir = extractFrames(src, MAX_CLIP_SEC * CLIP_FPS, { num: CLIP_FPS, den: 1 }, path.resolve('.media-cache/mde8/clips'));
+      const dir = extractFrames(src, MAX_CLIP_SEC * CLIP_FPS, { num: CLIP_FPS, den: 1 }, path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'mde8/clips'));
       // The render server turns file:/// links into its own, so the folder link stays whole.
       media[id] = { url: `${pathToFileURL(dir).href}/`, count: fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).length, fps: CLIP_FPS };
       continue;

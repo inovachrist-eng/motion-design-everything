@@ -60,3 +60,15 @@
   - Resource `motion://llms.txt` : expose l'index rapide `llms.txt` (< 50 lignes) pour l'onboarding instantané des agents IA.
   - `extract_video_audio` : extrait l'audio 48 kHz + analyse des pauses vocales d'une vidéo de référence.
   - `search_icons` : recherche dans la bibliothèque d'icônes 3 niveaux (`simple-icons`, `lucide`, cache Iconify). `shiki` et `simple-icons` sont déclarés dans `apps/mcp-server/package.json` pour le typecheck/test CI isolé.
+
+## Projets et espace de travail
+
+Un projet est un dossier. Ces outils passent par l'API locale : le portail et l'IA voient les mêmes projets et la même file.
+
+| Outil | Rôle |
+| --- | --- |
+| `workspace` | Lire ou changer le dossier où naissent les projets |
+| `project_create` | Créer le dossier d'un projet et rendre son chemin |
+| `project_list`, `project_get` | Lister les projets, lire un projet |
+| `project_render` | Mettre un projet dans la file |
+| `project_render_status` | Suivre ou arrêter un rendu |

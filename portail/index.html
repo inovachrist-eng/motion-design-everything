@@ -1,10 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Motion Studio</title>
+    <script>
+      // Before the first paint, so that a dark screen never flashes white.
+      try {
+        const kept = localStorage.getItem('mde-theme');
+        const dark = kept ? kept === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch { /* private window: light */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

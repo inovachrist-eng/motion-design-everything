@@ -1,0 +1,512 @@
+//! Finds the films: a folder that holds an MDE project, or videos an earlier project left.
+
+use crate::places::Places;
+use crate::types::*;
+use ms_core::CoreError;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, UNIX_EPOCH};
+
+const DEPTH: usize = 4;
+const MAX_FILES: usize = 400;
+/// Folders that hold the material of a film, never another film.
+const MATERIAL: [&str; 14] = [
+    "node_modules",
+    "tmp",
+    "media",
+    "medias",
+    "sources",
+    "assets",
+    "audio",
+    "voix",
+    "donnees",
+    "data",
+    "cache",
+    "preview",
+    "previews",
+    "clips",
+];
+/// The idea of a project, written before its film exists.
+const VISION: &str = "VISION.md";
+const OUTPUTS: [&str; 3] = ["sorties", "renders", "output"];
+
+/// A film and the paths the browser never sees.
+#[derive(Debug, Clone)]
+pub struct Entry {
+    pub film: Film,
+    pub dir: PathBuf,
+    pub project: Option<PathBuf>,
+    pub videos: Vec<PathBuf>,
+}
+
+type Scan = Arc<Vec<Entry>>;
+
+#[derive(Clone)]
+pub struct Library {
+    places: Arc<Places>,
+    workspace: Arc<Mutex<PathBuf>>,
+    last: Arc<Mutex<Option<(Instant, Scan)>>>,
+    /// Length of videos already measured, by picture key.
+    pub(crate) lengths: Arc<Mutex<HashMap<String, f64>>>,
+}
+
+fn stamp(p: &Path) -> (u64, u64) {
+    let Ok(m) = p.metadata() else { return (0, 0) };
+    let ms = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as u64);
+    (m.len(), ms)
+}
+
+fn short_hash(text: &str) -> String {
+    hex::encode(Sha256::digest(text.as_bytes()))[..16].to_string()
+}
+
+/// Changes with the file: an old picture is never shown for a new video.
+pub fn picture_key(video: &Path) -> String {
+    let (size, ms) = stamp(video);
+    short_hash(&format!("{}|{size}|{ms}", video.display()))
+}
+
+fn has_ext(p: &Path, ext: &str) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
+}
+
+fn read_project(p: &Path) -> Option<Value> {
+    let text = std::fs::read_to_string(p).ok()?;
+    let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let schema = v.get("$schema")?.as_str()?;
+    (schema.starts_with("mde/")
+        && (v.get("scenes").is_some() || v.get("acts").is_some() || v.get("chapters").is_some()))
+    .then_some(v)
+}
+
+fn text_of(v: &Value, names: &[&str]) -> Option<String> {
+    names
+        .iter()
+        .find_map(|n| v.get(n)?.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+fn scenes_of(v: &Value) -> Vec<FilmScene> {
+    fn list<'a>(v: &'a Value, name: &str) -> impl Iterator<Item = &'a Value> {
+        v.get(name).and_then(Value::as_array).into_iter().flatten()
+    }
+    // Scenes sit at the top, or inside acts or chapters, directly or by sequences.
+    let raw: Vec<&Value> = list(v, "scenes")
+        .chain(list(v, "chapters").chain(list(v, "acts")).flat_map(|part| {
+            list(part, "scenes").chain(list(part, "sequences").flat_map(|s| list(s, "scenes")))
+        }))
+        .collect();
+    let mut at = Some(0.0);
+    raw.iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let key = text_of(s, &["key", "id"]).unwrap_or_else(|| format!("scene-{}", i + 1));
+            let duration = s.get("durationSec").and_then(Value::as_f64);
+            let start = at;
+            at = at.zip(duration).map(|(a, d)| a + d);
+            FilmScene {
+                title: text_of(s, &["title", "idea", "name"]).unwrap_or_else(|| key.clone()),
+                key,
+                start_sec: start.filter(|_| duration.is_some()),
+                duration_sec: duration,
+            }
+        })
+        .collect()
+}
+
+fn vision_title(p: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(p).ok()?;
+    let title = text.lines().find_map(|l| l.strip_prefix("# "))?.trim();
+    (!title.is_empty()).then(|| title.to_owned())
+}
+
+/// `tailwind-v8` becomes `Tailwind v8`.
+fn title_from(name: &str) -> String {
+    let mut t = name.replace(['-', '_'], " ");
+    if let Some(first) = t.get(..1) {
+        t = first.to_uppercase() + &t[1..];
+    }
+    t
+}
+
+fn list_dir(dir: &Path) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    all.sort();
+    all
+}
+
+fn name_of(p: &Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn visit(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Entry>) {
+    let all = list_dir(dir);
+    let (dirs, files): (Vec<_>, Vec<_>) = all.into_iter().partition(|p| p.is_dir());
+
+    let mut projects: Vec<(PathBuf, Value)> = files
+        .iter()
+        .filter(|p| has_ext(p, "json") && stamp(p).0 < 20_000_000)
+        .filter_map(|p| read_project(p).map(|v| (p.clone(), v)))
+        .collect();
+    projects.sort_by_key(|(p, _)| {
+        let n = name_of(p);
+        (n != "film.json", n.contains("pilot"), n)
+    });
+
+    let mut videos: Vec<PathBuf> = files
+        .iter()
+        .cloned()
+        .chain(
+            dirs.iter()
+                .filter(|d| OUTPUTS.contains(&name_of(d).as_str()))
+                .flat_map(|d| list_dir(d)),
+        )
+        .filter(|p| has_ext(p, "mp4") && stamp(p).0 > 0)
+        .collect();
+    videos.sort_by_key(|p| std::cmp::Reverse((stamp(p).1, stamp(p).0)));
+
+    let project = projects.into_iter().next();
+    let vision = files.iter().find(|p| name_of(p) == VISION);
+    if dir != root && (project.is_some() || !videos.is_empty() || vision.is_some()) {
+        let schema = project
+            .as_ref()
+            .and_then(|(_, v)| v.get("$schema")?.as_str().map(str::to_owned));
+        let folder = dir
+            .strip_prefix(root)
+            .unwrap_or(dir)
+            .to_string_lossy()
+            .replace('\\', "/");
+        out.push(Entry {
+            film: Film {
+                id: short_hash(&dir.to_string_lossy()),
+                title: project
+                    .as_ref()
+                    .and_then(|(_, v)| text_of(v, &["title", "name"]))
+                    .or_else(|| vision_title(vision?))
+                    .or_else(|| {
+                        videos
+                            .first()
+                            .and_then(|p| p.file_stem())
+                            .map(|s| title_from(&s.to_string_lossy()))
+                    })
+                    .unwrap_or_else(|| title_from(&name_of(dir))),
+                folder,
+                engine: schema.as_deref().map(|s| {
+                    if matches!(s, "mde/v8" | "mde/v9") {
+                        FilmEngine::Voix
+                    } else {
+                        FilmEngine::Page
+                    }
+                }),
+                can_render: project.is_some(),
+                scene_count: project.as_ref().map_or(0, |(_, v)| scenes_of(v).len()),
+                duration_sec: None,
+                updated_ms: videos
+                    .iter()
+                    .chain(project.iter().map(|(p, _)| p))
+                    .chain(vision)
+                    .map(|p| stamp(p).1)
+                    .max()
+                    .unwrap_or(0),
+                videos: videos
+                    .iter()
+                    .enumerate()
+                    .map(|(index, p)| FilmVideo {
+                        index,
+                        name: name_of(p),
+                        size_bytes: stamp(p).0,
+                        updated_ms: stamp(p).1,
+                    })
+                    .collect(),
+            },
+            dir: dir.to_path_buf(),
+            project: project.map(|(p, _)| p),
+            videos,
+        });
+    }
+    if depth == 0 {
+        return;
+    }
+    for d in dirs {
+        let n = name_of(&d);
+        let skip = n.starts_with('.')
+            || MATERIAL.contains(&n.to_lowercase().as_str())
+            || OUTPUTS.contains(&n.as_str());
+        if !skip {
+            visit(root, &d, depth - 1, out);
+        }
+    }
+}
+
+fn list_files(root: &Path, dir: &Path, depth: usize, out: &mut Vec<FilmFile>) {
+    for p in list_dir(dir) {
+        if out.len() > MAX_FILES {
+            return;
+        }
+        let n = name_of(&p);
+        if n.starts_with('.') || n == "node_modules" {
+            continue;
+        }
+        let is_dir = p.is_dir();
+        out.push(FilmFile {
+            path: p
+                .strip_prefix(root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/"),
+            is_dir,
+            size_bytes: if is_dir { 0 } else { stamp(&p).0 },
+        });
+        if is_dir && depth > 0 {
+            list_files(root, &p, depth - 1, out);
+        }
+    }
+}
+
+impl Library {
+    pub fn new(places: Arc<Places>) -> Self {
+        Self {
+            workspace: Arc::new(Mutex::new(places.workspace.clone())),
+            places,
+            last: Arc::default(),
+            lengths: Arc::default(),
+        }
+    }
+
+    pub fn places(&self) -> &Places {
+        &self.places
+    }
+
+    pub fn workspace(&self) -> FilmWorkspace {
+        FilmWorkspace {
+            path: self
+                .workspace
+                .lock()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned(),
+            others: self
+                .places
+                .others
+                .iter()
+                .filter(|p| p.is_dir())
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect(),
+        }
+    }
+
+    /// Another folder for the projects. Those of the old one stay where they are.
+    pub fn set_workspace(&self, path: &str) -> Result<(), CoreError> {
+        // Rebuilt piece by piece: one kind of separator, whoever wrote the path.
+        let dir: PathBuf = Path::new(path.trim()).components().collect();
+        if !dir.is_absolute() || dir.parent().is_none() {
+            return Err(CoreError::Validation(
+                "the workspace must be the full path of a folder, not of a whole drive".into(),
+            ));
+        }
+        if dir
+            .components()
+            .any(|c| c == std::path::Component::ParentDir)
+        {
+            return Err(CoreError::PathTraversal(path.into()));
+        }
+        // Written to once, so that a protected folder is refused now and not at the first film.
+        let trial = dir.join(format!(".essai-{}", ms_core::new_id()));
+        std::fs::create_dir_all(&dir)
+            .and_then(|()| std::fs::write(&trial, ""))
+            .and_then(|()| std::fs::remove_file(&trial))
+            .map_err(|e| CoreError::Validation(format!("cannot write in this folder: {e}")))?;
+        *self.workspace.lock().unwrap() = dir;
+        self.refresh();
+        Ok(())
+    }
+
+    /// One project is one folder: everything it needs is inside, everything temporary is not.
+    pub fn create(&self, ask: &CreateFilm) -> Result<CreatedFilm, CoreError> {
+        let title = ask.title.split_whitespace().collect::<Vec<_>>().join(" ");
+        let name = ms_core::slugify(&title);
+        if name.is_empty() || title.chars().count() > 120 {
+            return Err(CoreError::Validation(
+                "a title of 1 to 120 characters is needed".into(),
+            ));
+        }
+        let root = self.workspace.lock().unwrap().clone();
+        let io = |e: std::io::Error| CoreError::Internal(format!("create project: {e}"));
+        std::fs::create_dir_all(&root).map_err(io)?;
+        let dir = (1..)
+            .map(|n| {
+                root.join(if n == 1 {
+                    name.clone()
+                } else {
+                    format!("{name}-{n}")
+                })
+            })
+            .find(|d| !d.exists())
+            .ok_or_else(|| CoreError::Internal("no free folder name".into()))?;
+        std::fs::create_dir(&dir).map_err(io)?;
+        for d in ["medias", "voix", "sorties"] {
+            std::fs::create_dir(dir.join(d)).map_err(io)?;
+        }
+        let idea = ask.idea.as_deref().unwrap_or_default().trim();
+        std::fs::write(dir.join(VISION), format!("# {title}\n\n{idea}\n")).map_err(io)?;
+        self.refresh();
+        Ok(CreatedFilm {
+            id: short_hash(&dir.to_string_lossy()),
+            path: dir.to_string_lossy().into_owned(),
+        })
+    }
+
+    /// Forget the last reading: a render has just added a video.
+    pub fn refresh(&self) {
+        *self.last.lock().unwrap() = None;
+    }
+
+    async fn scan(&self) -> Result<Scan, CoreError> {
+        if let Some((at, scan)) = self.last.lock().unwrap().as_ref() {
+            if at.elapsed() < Duration::from_secs(5) {
+                return Ok(scan.clone());
+            }
+        }
+        let mut roots = vec![self.workspace.lock().unwrap().clone()];
+        roots.extend(self.places.others.iter().cloned());
+        roots.dedup();
+        let scan = tokio::task::spawn_blocking(move || {
+            let mut out = Vec::new();
+            for root in roots.iter().filter(|r| r.is_dir()) {
+                visit(root, root, DEPTH, &mut out);
+            }
+            // A folder reached from two roots is one film.
+            let mut seen = std::collections::HashSet::new();
+            out.retain(|e| seen.insert(e.film.id.clone()));
+            out.sort_by_key(|e| std::cmp::Reverse(e.film.updated_ms));
+            Arc::new(out)
+        })
+        .await
+        .map_err(|e| CoreError::Internal(format!("read films: {e}")))?;
+        *self.last.lock().unwrap() = Some((Instant::now(), scan.clone()));
+        Ok(scan)
+    }
+
+    fn with_length(&self, e: &Entry) -> Film {
+        let mut film = e.film.clone();
+        film.duration_sec = e
+            .videos
+            .first()
+            .and_then(|v| self.known_length(&picture_key(v)));
+        film
+    }
+
+    pub async fn list(&self) -> Result<Vec<Film>, CoreError> {
+        Ok(self
+            .scan()
+            .await?
+            .iter()
+            .map(|e| self.with_length(e))
+            .collect())
+    }
+
+    pub async fn entry(&self, id: &str) -> Result<Entry, CoreError> {
+        self.scan()
+            .await?
+            .iter()
+            .find(|e| e.film.id == id)
+            .cloned()
+            .ok_or_else(|| CoreError::NotFound(format!("film {id}")))
+    }
+
+    pub async fn detail(&self, id: &str, renders: Vec<Render>) -> Result<FilmDetail, CoreError> {
+        let e = self.entry(id).await?;
+        let film = self.with_length(&e);
+        tokio::task::spawn_blocking(move || {
+            let mut files = Vec::new();
+            list_files(&e.dir, &e.dir, 3, &mut files);
+            let files_cut = files.len() > MAX_FILES;
+            files.truncate(MAX_FILES);
+            FilmDetail {
+                film,
+                path: e.dir.to_string_lossy().into_owned(),
+                scenes: e
+                    .project
+                    .as_deref()
+                    .and_then(read_project)
+                    .map_or_else(Vec::new, |v| scenes_of(&v)),
+                files,
+                files_cut,
+                renders,
+            }
+        })
+        .await
+        .map_err(|e| CoreError::Internal(format!("read film: {e}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_folder_with_a_project_is_a_film_and_its_material_is_not() {
+        let root = std::env::temp_dir().join(format!("films-{}", ms_core::new_id()));
+        let dir = root.join("ma boulangerie");
+        std::fs::create_dir_all(dir.join("sorties")).unwrap();
+        std::fs::create_dir_all(dir.join("medias/pain")).unwrap();
+        std::fs::write(
+            dir.join("film.json"),
+            r#"{"$schema":"mde/v5","title":"Le pain","scenes":[{"id":"a","title":"Pétrir","durationSec":4},{"id":"b","durationSec":6}]}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("autre.json"), r#"{"x":1}"#).unwrap();
+        std::fs::write(dir.join("sorties/v01.mp4"), "x").unwrap();
+        std::fs::write(dir.join("medias/pain/four.mp4"), "x").unwrap();
+
+        let places = Places::find(&root.join("exe"), None, Some(root.clone()));
+        let lib = Library::new(Arc::new(places));
+        let films = lib.list().await.unwrap();
+        assert_eq!(films.len(), 1);
+        assert_eq!(
+            (films[0].title.as_str(), films[0].videos.len()),
+            ("Le pain", 1)
+        );
+        assert_eq!(films[0].engine, Some(FilmEngine::Page));
+
+        let d = lib.detail(&films[0].id, vec![]).await.unwrap();
+        assert_eq!(d.scenes[1].start_sec, Some(4.0));
+        assert_eq!(d.scenes[1].title, "b");
+        assert!(d.files.iter().any(|f| f.path == "medias/pain/four.mp4"));
+        assert!(lib.entry("absent").await.is_err());
+
+        // Another workspace: a new project is a folder of its own, seen at once.
+        let other = root.join("Mes vidéos");
+        assert!(lib.set_workspace("films").is_err());
+        lib.set_workspace(&other.to_string_lossy()).unwrap();
+        let ask = CreateFilm {
+            title: "Été à Nantes".into(),
+            idea: Some("Un film calme".into()),
+        };
+        let (a, b) = (lib.create(&ask).unwrap(), lib.create(&ask).unwrap());
+        assert_ne!(a.path, b.path);
+        assert!(Path::new(&a.path).starts_with(&other) && Path::new(&a.path).join("voix").is_dir());
+        let film = lib.entry(&a.id).await.unwrap().film;
+        assert_eq!(
+            (film.title.as_str(), film.can_render),
+            ("Été à Nantes", false)
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}

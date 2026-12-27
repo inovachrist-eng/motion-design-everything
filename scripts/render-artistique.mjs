@@ -793,6 +793,17 @@ async function main() {
     console.log(`[resume] Found render journal: ${journalPath} (${cacheHits}/${sceneJobs.length} scene cache hits)`);
   }
 
+  // One line per second for whoever follows the render: pictures drawn out of all those to draw.
+  const picturesToDraw = uncached.reduce((n, j) => n + j.totalFrames, 0);
+  let picturesDrawn = 0;
+  let lastTold = 0;
+  const tellPicture = () => {
+    picturesDrawn += 1;
+    if (Date.now() - lastTold < 1000 && picturesDrawn < picturesToDraw) return;
+    lastTold = Date.now();
+    process.stderr.write(`image ${picturesDrawn}/${picturesToDraw}\n`);
+  };
+
   async function runWorker(workerIdx, queue) {
     const port = BASE_PORT + workerIdx;
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), `ms-chrome-${workerIdx}-`));
@@ -1106,6 +1117,7 @@ async function main() {
           if (!ff.stdin.write(buf)) {
             await new Promise((r) => ff.stdin.once('drain', r));
           }
+          tellPicture();
         }
         ff.stdin.end();
         const code = await new Promise((resolve) => ff.on('close', resolve));
@@ -1162,7 +1174,9 @@ async function main() {
         } else if (reqUrl.pathname === '/media') {
           const p = reqUrl.searchParams.get('path') || '';
           const resolved = path.resolve(p);
-          if (resolved.toLowerCase().startsWith(path.resolve(ROOT).toLowerCase()) && fs.existsSync(resolved)) {
+          // A film may live outside the engine's folder: its own folder is allowed too.
+          const inside = [ROOT, path.dirname(path.resolve(SPEC_PATH)), CACHE_DIR].some((dir) => !path.relative(dir, resolved).startsWith('..') && !path.isAbsolute(path.relative(dir, resolved)));
+          if (inside && fs.existsSync(resolved)) {
             targetPath = resolved;
           }
         }
@@ -1178,7 +1192,7 @@ async function main() {
         if (ext === '.html' && reqUrl.pathname.startsWith('/cache/')) {
           const rawHtml = fs.readFileSync(targetPath, 'utf8');
           const rewritten = rawHtml.replace(
-            /file:\/\/\/([A-Za-z]:\/[^"'\s<>)]+)/g,
+            /file:\/\/(?:\/(?=[A-Za-z]:\/))?(\/?[^"'\s<>)]+)/g,
             (_m, winPath) => `/media?path=${encodeURIComponent(decodeURIComponent(winPath))}`,
           );
           const buf = Buffer.from(rewritten, 'utf8');
@@ -1226,6 +1240,7 @@ async function main() {
   }
 
   phaseMarks.push(performance.now());
+  if (!PREVIEW_ONLY) process.stderr.write('etape montage\n');
 
   if (PREVIEW_ONLY) {
     console.log(

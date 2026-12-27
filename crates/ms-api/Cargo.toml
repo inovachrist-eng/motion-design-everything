@@ -5,11 +5,14 @@ edition.workspace = true
 
 [dependencies]
 axum.workspace = true
+mime_guess.workspace = true
 ms-analyzer = { path = "../ms-analyzer" }
 ms-core = { path = "../ms-core" }
 ms-db = { path = "../ms-db" }
+ms-films = { path = "../ms-films" }
 ms-metrics = { path = "../ms-metrics" }
 ms-worker-host = { path = "../ms-worker-host" }
+rust-embed.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

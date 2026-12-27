@@ -76,7 +76,7 @@ export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<Fil
   const transcript = transcriptSchema.safeParse(film.input.transcript);
   if (transcript.success && transcript.data.audioSha256 !== sha256File(o.audio)) throw new Error('Cette narration n’est pas celle qui a été alignée : les images seraient décalées. Refaire l’alignement.');
 
-  const cache = new SegmentCache(o.cacheDir ?? '.media-cache/mde8/segments');
+  const cache = new SegmentCache(o.cacheDir ?? path.join(process.env.MDE_CACHE_DIR ?? '.media-cache', 'mde8/segments'));
   const out = path.resolve(o.out);
   const base = out.replace(/\.mp4$/i, '');
   const clips = path.join(path.dirname(cache.dir), 'clips');

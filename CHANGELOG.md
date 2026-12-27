@@ -2,6 +2,21 @@
 
 Toutes les modifications notables de **Motion Studio** sont documentées dans ce fichier.
 
+## [Non publié]
+
+### Ajouté
+- **Portail** refait et inclus dans l'exécutable : Accueil, Films, Rendus, Voix, Bibliothèque, Connexion IA, Réglages, en clair et en sombre.
+- **Espace de travail** : un projet = un dossier, choisi dans les Réglages ou par l'outil MCP `workspace`. Le temporaire va dans le dossier de données du système.
+- **File des rendus** persistante, commune au portail et au MCP : pause, arrêt, reprise après redémarrage.
+- **Paquet à télécharger** pour Windows et Linux, essayé par GitHub Actions.
+
+### Corrigé
+- Une adresse comme `localhost.evil.com` passait le contrôle d'origine de l'API.
+- Un dessin raté donnait une carte de couleur sans prévenir ; c'est maintenant une erreur.
+
+### Retiré
+- `apps/dashboard`, remplacé par le portail.
+
 ## [0.1.0] - 2026-12-25
 
 ### Ajouté

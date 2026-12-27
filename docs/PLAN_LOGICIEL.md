@@ -1,6 +1,6 @@
 # Plan : MDE, un logiciel à télécharger
 
-État : proposé, en attente d'accord. Une étape à la fois, un commit par lot, une preuve à la fin de chaque lot.
+État : accepté le 27 décembre 2026. Un commit par lot, une preuve à la fin de chaque lot. L'avancement est dans le tableau des lots.
 
 ## Décisions prises
 
@@ -11,11 +11,42 @@
 | Voix | Edge en ligne avec avertissement ; Piper hors ligne en option, après vérification de la licence de chaque voix |
 | Licence | Apache-2.0 |
 | Public | Créateurs non développeurs qui ont Claude Code |
-| `apps/dashboard` | Retiré après reprise de ce qui sert, liste montrée avant |
+| `apps/dashboard` | Retiré : le portail le remplace, l'ancien reste dans Git |
+| Espace de travail | Un dossier choisi par la personne ou par l'IA. Un projet = un dossier |
 | Outils MCP | Environ 15, les anciens derrière une option |
 | Projets du portail | Les dossiers de films créés par l'IA |
 | Construction et essais | GitHub Actions, sur une branche poussée |
 | Portail | React et React Router, compilé en HTML, CSS et JS, servi par Rust |
+
+## Le dépôt, rangé pour une personne qui arrive
+
+| Dossier | Rôle |
+| --- | --- |
+| `portail/` | L'interface, en React |
+| `crates/` | Le programme, en Rust |
+| `packages/` | Les moteurs vidéo |
+| `apps/mcp-server/` | Les outils que l'IA utilise |
+| `.agents/skills/` | Le savoir-faire |
+| `scripts/` | Les commandes |
+| `docs/`, `docs/archives/` | Les explications ; les anciens plans |
+
+Aucun autre fichier ne les importe, donc à retirer si tu es d'accord : `apps/render-worker`, `packages/media-engine`, `packages/scene-library`, `packages/video-engine`.
+
+## Où vont les fichiers
+
+Un projet est un dossier, avec un seul chemin à donner à l'IA :
+
+```text
+<espace de travail>/le-pain-leve/
+  VISION.md     l'idée, écrite à la création
+  film.json     le film
+  medias/  voix/
+  sorties/      v01.mp4, v02.mp4 : seulement des vidéos finies
+```
+
+L'espace se choisit dans les Réglages, ou par l'outil MCP `workspace`. Au départ, c'est `Vidéos/Motion Studio` (`films/` quand on travaille dans le dépôt).
+
+Tout le reste (base, caches, brouillons de rendu, navigateur) va dans `%LOCALAPPDATA%\MotionStudio` sous Windows et `~/.local/share/MotionStudio` sous Linux.
 
 ## Architecture
 
@@ -77,9 +108,21 @@ portail/src/
 
 Changement par rapport à l'ordre demandé : le portail passe du cinquième au premier lot, avec ses pages Accueil et Films. Les autres pages arrivent avec le lot qui les alimente, pour ne jamais afficher de fausses données.
 
+## Avancement
+
+| Lot | État |
+| --- | --- |
+| 1 | Fait : portail embarqué, vrais films, types générés, origine contrôlée |
+| 2 | Paquet fabriqué et essayé par `.github/workflows/release.yml`. Reste : comparer les images avec celles du dépôt |
+| 3 | File commune au portail et au MCP, pause, arrêt, reprise. Reste : mesurer 2 et 3 rendus simultanés, changer la priorité depuis le portail |
+| 4 | Six outils de projet ajoutés, par stdio. Reste : `/mcp` par le port, jetons, lecture seule, tri des anciens outils |
+| 5 à 8 | À faire |
+
 ## Risques connus
 
-- Licence de redistribution de FFmpeg (version avec x264, sous GPL), des bruitages Pixabay et de GSAP : à vérifier avant le lot 2.
+- FFmpeg est embarqué en GPL v3, avec sa licence et l'adresse de son code source.
+- GSAP : sa licence gratuite exclut certains outils visuels d'animation concurrents de Webflow. À trancher avant toute publication.
+- Bruitages Pixabay : leur redistribution dans un paquet reste à vérifier avant toute publication.
 - Segoe UI et Bahnschrift n'existent pas sous Linux : polices libres embarquées, films existants inchangés.
 - Programme non signé : Windows peut afficher un avertissement.
 - Aligner une voix fournie par l'utilisateur demande Python et un modèle : hors du premier paquet.
