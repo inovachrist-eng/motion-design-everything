@@ -919,7 +919,7 @@ async function main() {
           mustDraw(tSec, await cdp('Runtime.evaluate', {
             expression: `(async () => {
               const vids = Array.from(document.querySelectorAll('video'));
-              if (!vids.length) { window.seekTo(${tSec.toFixed(4)}); return true; }
+              if (!vids.length) { await window.seekTo(${tSec.toFixed(4)}); return true; }
               await Promise.all(vids.map((v) => {
                 if (v.readyState >= 2) return Promise.resolve();
                 return new Promise((res) => {
@@ -941,7 +941,7 @@ async function main() {
                   setTimeout(done, 8000);
                 });
               }));
-              window.seekTo(${tSec.toFixed(4)});
+              await window.seekTo(${tSec.toFixed(4)});
               await Promise.all(vids.map((v) => new Promise((res) => {
                 if (!v.seeking) { res(); return; }
                 let settled = false;
@@ -1090,7 +1090,7 @@ async function main() {
           if (hasVideoEl) {
             await waitVideosReady(t);
           } else {
-            mustDraw(t, await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})` }));
+            mustDraw(t, await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})`, awaitPromise: true }));
           }
           if (f === previewFrame) {
             const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
@@ -1515,21 +1515,27 @@ async function main() {
       const sfxEvents = collectSceneSfxEvents(
         sceneJobs.map((j) => j.scene),
         sceneJobs.map((j) => j.exactDurationSec),
-      ).slice(0, 40);
+      );
       if (sfxEvents.length > 0) {
         const sfxLib = ensureSfxLibrary();
         const inputs = ['-f', 'concat', '-safe', '0', '-i', masterList, '-i', AUDIO_TRACK];
         const filterLines = [];
         const mixLabels = ['[1:a]'];
-        sfxEvents.forEach((ev, idx) => {
-          const wav = sfxLib[ev.sfx];
-          if (!wav || !fs.existsSync(wav)) return;
-          const inIdx = 2 + idx;
+        // One input per kind of sound, however many times it plays: no limit on the length of a film.
+        for (const kind of new Set(sfxEvents.map((ev) => ev.sfx))) {
+          const wav = sfxLib[kind];
+          if (!wav) throw new Error(`Unknown sound "${kind}". Known: ${Object.keys(sfxLib).join(', ')}`);
+          const events = sfxEvents.filter((ev) => ev.sfx === kind);
+          const inIdx = inputs.filter((x) => x === '-i').length;
           inputs.push('-i', wav);
-          const ms = Math.max(0, Math.round(ev.timeSec * 1000));
-          filterLines.push(`[${inIdx}:a]adelay=${ms}|${ms},volume=${ev.volumeDb}dB[sfx${idx}]`);
-          mixLabels.push(`[sfx${idx}]`);
-        });
+          const n = mixLabels.length;
+          filterLines.push(`[${inIdx}:a]asplit=${events.length}${events.map((_, i) => `[raw${n + i}]`).join('')}`);
+          events.forEach((ev, i) => {
+            const ms = Math.max(0, Math.round(ev.timeSec * 1000));
+            filterLines.push(`[raw${n + i}]adelay=${ms}|${ms},volume=${ev.volumeDb}dB[sfx${n + i}]`);
+            mixLabels.push(`[sfx${n + i}]`);
+          });
+        }
         if (mixLabels.length > 1) {
           filterLines.push(`${mixLabels.join('')}amix=inputs=${mixLabels.length}:duration=first:normalize=0[aout]`);
           const fcPath = path.join(CACHE_DIR, `sfx-fc-${sha256(OUT_MP4)}.txt`);
@@ -1540,7 +1546,8 @@ async function main() {
               '-y',
               '-threads', FF_THREADS,
               ...inputs,
-              '-filter_complex_script', fcPath,
+              // FFmpeg 8 dropped -filter_complex_script; the file form that replaces it needs FFmpeg 7.
+              ...(filterLines.join(';').length < 24_000 ? ['-filter_complex', filterLines.join(';')] : ['-/filter_complex', fcPath]),
               '-map', '0:v:0',
               '-map', '[aout]',
               '-c:v', 'copy',

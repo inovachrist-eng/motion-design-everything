@@ -1,9 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { extractFrames } from '../../mde-stage/src/node/frames.ts';
 
 /** Images above this size would make each scene page slow to open. */
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const CLIP = /\.(mp4|webm|mov)$/i;
+/** Longer clips are cut before: a page scene never lasts more. */
+const MAX_CLIP_SEC = 20;
+const CLIP_FPS = 30;
 
 type Transcript = { sampleRate: number; words: { w: string; start: number; end: number }[] };
 const isTranscript = (x: unknown): x is Transcript =>
@@ -47,13 +53,28 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
   const plain = (s: string) => s.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, '');
   const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const draws: ((t: number) => void)[] = [];
+  // Pictures of clips still being decoded: the engine photographs the page only once they are drawn.
+  let pending: Promise<void>[] = [];
+  const shown = new WeakMap<HTMLCanvasElement, string>();
+  const ready = new Map<string, Promise<HTMLImageElement>>();
+  const picture = (url: string) => {
+    let p = ready.get(url);
+    if (!p) {
+      const img = new Image();
+      img.src = url;
+      p = img.decode().then(() => img, () => { throw new Error(`Clip picture not readable: ${url}`); });
+      ready.set(url, p);
+      if (ready.size > 24) ready.delete(ready.keys().next().value!);
+    }
+    return p;
+  };
   let broken: unknown;
   window.addEventListener('error', (e) => { broken ??= e.error ?? e.message; });
-  let engine: ((t: number) => void) | undefined;
+  let engine: ((t: number) => unknown) | undefined;
   Object.defineProperty(window, 'seekTo', {
     configurable: true,
     get: () => engine,
-    set: (seek: (t: number) => void) => { engine = (t) => { if (broken) throw broken; seek(t); for (const draw of draws) draw(t); }; },
+    set: (seek: (t: number) => void) => { engine = (t) => { if (broken) throw broken; pending = []; seek(t); for (const draw of draws) draw(t); return pending.length ? Promise.all(pending) : undefined; }; },
   });
   (window as unknown as { MDE: unknown }).MDE = {
     ...given,
@@ -71,6 +92,21 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
       if (!hit) throw new Error(`MDE.at: "${word}" (${nth}) is not in the transcript`);
       return hit.start;
     },
+    /** Draws a clip (`MDE.media.shop`) in a canvas at the given second of the clip. Past its end is an error, not a frozen picture. */
+    play: (canvas: HTMLCanvasElement, clip: { url: string; count: number; fps: number }, sec: number) => {
+      const n = Math.floor(sec * clip.fps + 1e-6) + 1;
+      if (!clip?.url) throw new Error('MDE.play: this media is not a clip');
+      if (n < 1 || n > clip.count) throw new Error(`MDE.play: second ${sec.toFixed(2)} is outside the clip (${(clip.count / clip.fps).toFixed(2)} s)`);
+      const at = (i: number) => `${clip.url}${String(i).padStart(5, '0')}.jpg`;
+      if (shown.get(canvas) === at(n)) return;
+      shown.set(canvas, at(n));
+      if (n < clip.count) picture(at(n + 1)).catch(() => {});
+      pending.push(picture(at(n)).then((img) => {
+        if (shown.get(canvas) !== at(n)) return;
+        if (canvas.width !== img.naturalWidth) { canvas.width = img.naturalWidth; canvas.height = img.naturalHeight; }
+        canvas.getContext('2d')!.drawImage(img, 0, 0);
+      }));
+    },
     onTime: (draw: (t: number) => void) => { draws.push(draw); },
   };
 }
@@ -79,10 +115,17 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
 export function loadScenePage(file: string, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined }): string {
   if (!fs.existsSync(file)) throw new Error(`Scene page not found: ${file}`);
   const page = fs.readFileSync(file, 'utf8');
-  const media: Record<string, string> = {};
+  const media: Record<string, string | { url: string; count: number; fps: number }> = {};
   for (const [id, src] of Object.entries(given.assets)) {
+    if (!pageUses(page, 'media', id)) continue;
+    if (CLIP.test(src)) {
+      const dir = extractFrames(src, MAX_CLIP_SEC * CLIP_FPS, { num: CLIP_FPS, den: 1 }, path.resolve('.media-cache/mde8/clips'));
+      // The render server turns file:/// links into its own, so the folder link stays whole.
+      media[id] = { url: `${pathToFileURL(dir).href}/`, count: fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).length, fps: CLIP_FPS };
+      continue;
+    }
     const mime = MIME[path.extname(src).toLowerCase()];
-    if (!mime || !pageUses(page, 'media', id)) continue;
+    if (!mime) continue;
     const size = fs.statSync(src).size;
     if (size > MAX_IMAGE_BYTES) throw new Error(`Image "${id}" is too heavy for a scene page (${Math.round(size / 1048576)} MB, 12 at most)`);
     media[id] = `data:${mime};base64,${fs.readFileSync(src).toString('base64')}`;

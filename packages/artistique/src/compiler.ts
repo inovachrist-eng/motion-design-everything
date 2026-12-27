@@ -45,6 +45,15 @@ function regTokensBgHex(mood: ArtistiqueMood, palette?: PaletteOverrideSpec): st
   return buildResolvedTokens(palette, mood).canvas;
 }
 
+/** A scene that brings its own dark background keeps light text, even when the brand canvas is light. */
+function hasDarkBackground(bg: ArtistiqueSceneSpec['background']): boolean {
+  if (!bg) return false;
+  if (typeof bg === 'string') return /^#[0-9a-f]{6}$/i.test(bg) && isDarkSurface(bg);
+  if (bg.type === 'sequence') return bg.items.length > 0 && bg.items.every(hasDarkBackground);
+  if (bg.type === 'image-kenburns' || bg.type === 'video') return (bg.scrim ?? 0) >= 0.5;
+  return Boolean(bg.color) && isDarkSurface(bg.color!);
+}
+
 function esc(s: string | undefined): string {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -374,9 +383,13 @@ export function compileSceneHtml(
       ? 'dark-studio'
       : mood === 'warm-editorial'
         ? 'nostalgia-warm'
-        : resolvedCanvas && !isDarkSurface(resolvedCanvas) && (mood === 'dark-studio' || mood === 'midnight-blue' || mood === 'oxide-rust')
+        : resolvedCanvas && !isDarkSurface(resolvedCanvas) && !hasDarkBackground(scene.background) && (mood === 'dark-studio' || mood === 'midnight-blue' || mood === 'oxide-rust')
           ? 'light-editorial'
           : mood;
+  const brandTokens = buildResolvedTokens(opts.palette, mood);
+  // Layouts pick light or dark titles from the canvas: give them the one the viewer sees.
+  const onDark = hasDarkBackground(scene.background) && ['dark-studio', 'midnight-blue', 'oxide-rust'].includes(mood);
+  const sceneTokens = onDark && !isDarkSurface(brandTokens.canvas) ? { ...brandTokens, canvas: brandTokens.surfaceDark } : brandTokens;
   const p = getMoodPalette(effectiveMood);
   const layout = scene.layout || 'hero';
   const imgSrc = toFileSrc(scene.imagePath);
@@ -643,7 +656,7 @@ export function compileSceneHtml(
     const ctxInk = opts.palette?.ink || (mood === 'mapper-editorial' ? '#0A0A0B' : '#141413');
     const ctxMuted = opts.palette?.muted || (mood === 'mapper-editorial' ? '#5C5C62' : '#57534E');
     if (reg?.renderHtml) {
-      const resolvedTokens = buildResolvedTokens(opts.palette, mood);
+      const resolvedTokens = sceneTokens;
       bodyContent = reg.renderHtml(scene, {
         accentHex: resolvedTokens.accent,
         darkBg: resolvedTokens.surfaceDark,
@@ -656,7 +669,7 @@ export function compileSceneHtml(
         tokens: resolvedTokens,
       });
     } else {
-      const resolvedTokens = buildResolvedTokens(opts.palette, mood);
+      const resolvedTokens = sceneTokens;
       const archetypeHtml = renderArchetypeHtml(scene, resolvedTokens.accent, resolvedTokens);
       if (archetypeHtml) {
         bodyContent = archetypeHtml;
@@ -713,7 +726,7 @@ export function compileSceneHtml(
     ? `<svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none;"><defs><filter id="mde-motion-blur" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur id="mde-blur-node" stdDeviation="0 0" /></filter></defs></svg>`
     : '';
   const archetypeRuntimeJs = buildArchetypeRuntimeJs(opts.durationSec);
-  const regTokens = buildResolvedTokens(opts.palette, mood);
+  const regTokens = sceneTokens;
   const regRuntime = getLayout(layout)?.runtimeJs?.(scene, {
     accentHex: regTokens.accent,
     darkBg: regTokens.surfaceDark,

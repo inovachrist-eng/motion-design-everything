@@ -28,6 +28,7 @@ Une scène `custom-tailwind` dont l'image est une page HTML, dessinée à la sec
 | --- | --- |
 | `MDE.data.ventes` | Le JSON importé. **Ne jamais recopier un chiffre à la main.** |
 | `MDE.media.boutique` | L'image importée, à mettre dans `src` ou `background` |
+| `MDE.play(canvas, MDE.media.atelier, s)` | Dessine la seconde `s` d'une vidéo importée (`"type": "video"`, 20 s au plus) dans un `<canvas>`. Le moteur attend l'image. Demander une seconde hors de la vidéo arrête le rendu |
 | `MDE.words`, `MDE.at('budget', 1)` | Les mots de la voix ; la seconde de la scène où un mot est dit, première fois |
 | `MDE.startSec`, `MDE.durationSec` | Début de la scène dans le film, et sa durée |
 | `MDE.onTime((t) => …)` | Dessine l'image de la seconde `t` |
@@ -50,6 +51,8 @@ Une erreur dans la page arrête le rendu et donne la seconde fautive.
 
 ## Recettes qui ont bien marché
 
+- **Récit filmé :** une vraie vidéo plein cadre par phrase (`MDE.play`), un lent zoom, un dégradé sombre sous le texte, un seul gros mot. Un objet dessiné traverse les plans et relie l'histoire. Exemple : `entrainement/2/v8`.
+- **Année dans l'image :** un calque noir au texte blanc en `mix-blend-mode: multiply` montre la vidéo dans les chiffres, puis la caméra traverse un chiffre.
 - **Frise à l'échelle :** `x = lerp(gauche, droite, (année - min) / (max - min))`, graduations discrètes. Un grand vide entre deux dates se montre : la caméra le parcourt.
 - **Courbe puis détail :** le dernier point grossit en colonne, la colonne se découpe, les morceaux rejoignent leur place.
 - **Code avant puis après :** un `span` par morceau. Ce qui existe des deux côtés se déplace, le reste s'efface ou s'écrit. 44 px au moins.

@@ -108,7 +108,9 @@ export function resolveMdeProject(
         fullPage: Boolean(webCfg.fullPage),
       };
     } else {
-      resolvedWeb[key] = { url: webCfg.url, path: '', fullPage: Boolean(webCfg.fullPage) };
+      // An empty browser frame in the film would hide the failure.
+      const why = (res.stderr || res.error?.message || '').trim().split(/\r?\n/).pop() || 'no answer';
+      throw new Error(`Web capture "${key}" failed for ${webCfg.url}: ${why}`);
     }
   }
 

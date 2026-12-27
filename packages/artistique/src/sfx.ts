@@ -113,9 +113,14 @@ export function collectSceneSfxEvents(
     } else if (sc.layout === 'migration-grid' || sc.layout === 'comparison-matrix') {
       events.push({ timeSec: cursor + 0.25, sfx: 'chime-ok', volumeDb: -22 });
     }
-    for (const beat of sc.beats || []) {
-      if (beat.sfx) {
-        events.push({ timeSec: cursor + beat.atSec, sfx: beat.sfx as SfxKind, volumeDb: -20 });
+    // The same moment can be kept under both names: it sounds once.
+    const heard = new Set<string>();
+    for (const beat of [...(sc.beats || []), ...(sc.cues || [])]) {
+      const key = `${beat.atSec}|${beat.sfx}`;
+      if (beat.sfx && !heard.has(key)) {
+        heard.add(key);
+        // Asked for by name: it must be heard under a voice.
+        events.push({ timeSec: cursor + beat.atSec, sfx: beat.sfx as SfxKind, volumeDb: beat.sfx === 'whoosh-pan' ? -8 : -13 });
       }
     }
     cursor += dur;
