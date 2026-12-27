@@ -3,7 +3,20 @@ import { once } from 'node:events';
 import fs from 'node:fs';
 
 /** Part of every cache key: bump it whenever the FFmpeg arguments change. */
-export const ENCODER_VERSION = 4;
+export const ENCODER_VERSION = 5;
+
+/** Wraps pictures already encoded by Chrome. Nothing is compressed again. */
+export async function wrapH264(h264: Buffer, out: string, fps: { num: number; den: number }): Promise<void> {
+  const partial = `${out}.${process.pid}.partial.mp4`;
+  const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'h264', '-framerate', `${fps.num}/${fps.den}`, '-i', '-', '-c', 'copy', '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0', '-video_track_timescale', '24000', partial], { stdio: ['pipe', 'ignore', 'pipe'] });
+  let log = '';
+  ff.stderr.on('data', (d) => { log += d; });
+  ff.stdin.on('error', () => { /* reported through the exit code */ });
+  ff.stdin.end(h264);
+  const [code] = await once(ff, 'close') as [number];
+  if (code !== 0) { fs.rmSync(partial, { force: true }); throw new Error(`FFmpeg : ${log}`); }
+  fs.renameSync(partial, out);
+}
 
 export interface Encoder { write(png: Buffer): Promise<void>; end(): Promise<void>; abort(): Promise<void> }
 export function openEncoder(out: string, fps: { num: number; den: number }, quality: { crf: number; preset: string; capture: 'png' | 'jpeg' }): Encoder {

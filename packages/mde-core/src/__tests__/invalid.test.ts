@@ -83,7 +83,7 @@ const INVALID: Record<DiagnosticCode, () => Input> = {
   ], { perScene: false }) as Input,
   MDE8_LINT_CAMERA_OSCILLATION: () => film([
     beat(0, [textObj(0, { place: 'left', text: 'Le prix monte', exitMotion: 'cut-with-scene' }), textObj(9, { place: 'right', text: 'La dette monte', exitMotion: 'cut-with-scene' })], { camera: { mode: 'hold', subject: 't0', framing: 'wide' } }),
-    ...['t9', 't0', 't9'].map((subject, i) => beat(i + 1, [], { camera: { mode: 'track', subject, framing: 'wide' } })),
+    ...['t9', 't0', 't9'].map((subject, i) => beat(i + 1, [], { camera: { mode: 'track', subject, framing: 'medium' } })),
   ], { perScene: false }) as Input,
   MDE8_LINT_UNLINKED_SCENES: () => film([beat(0, [textObj(0)]), beat(1, [textObj(1)])]) as Input,
 };

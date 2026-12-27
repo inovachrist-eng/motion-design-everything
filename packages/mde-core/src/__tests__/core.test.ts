@@ -49,6 +49,21 @@ describe('a valid project', () => {
     expect(Math.abs(o.life.enter - 6 * 0.35 * TICKS_PER_SEC)).toBeLessThanOrEqual(ticksPerFrame(res.ir!.fps) / 2);
     expect(o.life.enter % ticksPerFrame(res.ir!.fps)).toBe(0);
   });
+  it('interludes share the silence between two words', () => {
+    const input = validInput();
+    const at = saysOf(input.project)[0]!.split(' ').filter((w) => /[\p{L}\p{N}%]/u.test(w)).length;
+    const gap = 6 * 48_000;
+    input.transcript.words.slice(at).forEach((w: Json) => { w.start += gap; w.end += gap; });
+    input.transcript.durationSamples += gap;
+    const scene = input.project.acts[0].sequences[0].scenes[0];
+    const pause = (key: string) => ({ key, say: '', function: 'statement', show: [], camera: { mode: 'hold', subject: 'debt-jp', framing: 'close' } });
+    scene.beats.push(pause('p1'), pause('p2'));
+    const beats = compileProject(input as never).ir!.sequences[0]!.scenes[0]!.beats;
+    expect(beats.map((b) => b.key)).toEqual(['number', 'p1', 'p2']);
+    expect(beats[1]!.start).toBe(beats[0]!.end);
+    expect(beats[2]!.start).toBe(beats[1]!.end);
+    expect([1, 2].map((i) => (beats[i]!.end - beats[i]!.start) / 240_000)).toEqual([3, 3]);
+  });
   it('is deterministic', () => {
     expect(compileProject(validInput()).ir).toEqual(res.ir);
   });

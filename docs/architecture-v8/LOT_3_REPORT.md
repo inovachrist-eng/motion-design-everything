@@ -32,9 +32,27 @@ Un morceau abîmé sur le disque est repéré par son empreinte et redessiné. L
 
 ## Vitesse
 
-Le pilote de 25 s passe de 57,7 s à 31,5 s :
-- une page inchangée n'est plus rephotographiée (251 images sur 603) ;
-- les captures sont en JPEG 98 %, sauf dans le profil `final`, qui reste sans perte. Les couleurs moyennes sont identiques à la source.
+Le pilote de 25 s passe de 57,7 s à 13,9 s. Dans les profils `draft`, `preview` et `production` :
+- Chrome dessine la page dans un canevas et l'encode lui-même en H.264 sur la puce graphique : aucune image ne sort de la page ;
+- une page inchangée n'est pas redessinée ;
+- sans puce compatible, le rendu revient seul au JPEG + x264. Le profil `final` reste sans perte (PNG + x264).
+
+Contre l'original sans perte : 49,6 dB pour la puce, 48,8 dB pour l'ancien réglage x264. Le brouillon et l'aperçu sortaient à la mauvaise taille : corrigé (640 × 360 et 1280 × 720).
+
+### Le documentaire complet (12 min 51 s, 1080p, Intel HD 620)
+
+18 522 images en 341 s, soit 2,3 fois plus vite que la lecture, 193 beats, 117 scènes, 35 % d'images réelles, aucune erreur.
+
+| Étape | Temps | Part |
+| --- | --- | --- |
+| Dessin et encodage dans Chrome | 275,3 s | 81 % |
+| Assemblage et son | 25,4 s | 7 % |
+| Mise en paquets des segments | 14,0 s | 4 % |
+| Vérification des segments | 10,1 s | 3 % |
+| Compilation, chargement, liste des sons | 2,5 s | 1 % |
+| Reste, dont le contrôle des images | 13,9 s | 4 % |
+
+Ajouts demandés par ce film : anneau, frise, icônes (Lucide, ISC), zone de titre `top`, intermèdes, titres qui prennent la plus grande taille possible. Un cadrage `wide` ne zoome plus.
 
 ## Défauts trouvés et corrigés pendant le lot
 

@@ -22,6 +22,7 @@ const ORIGIN = 'http://mde8.localhost';
 const CHROME = process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
+const CODEC = 'avc1.640028';
 let bundle: Promise<string> | null = null;
 const stageBundle = () => (bundle ??= build({
   // Paths appear in the bundle, and the bundle is part of the cache keys: never depend on the current folder.
@@ -36,6 +37,10 @@ export interface Stage {
   load(ir: IrProject, sequence: IrSequence): Promise<void>;
   frame(index: number): Promise<Buffer>;
   seek(index: number): Promise<void>;
+  /** Encodes these pictures inside Chrome (capture "canvas" only). */
+  encode(frames: number[], rate: number, quantizer: number): Promise<Buffer>;
+  /** Graphics chip able to do it, or null. */
+  chip(): Promise<string | null>;
   /** A visible notice on every picture (drafts with errors). */
   banner(text: string): Promise<void>;
   /** Everything but the project that can change a picture. */
@@ -44,11 +49,11 @@ export interface Stage {
 }
 
 /** `files`: asset id → absolute path. Nothing is ever fetched from the network. */
-export async function openStage(options: { files?: Record<string, string>; credits?: Record<string, string>; cacheDir?: string; scale?: number; capture?: 'png' | 'jpeg' } = {}): Promise<Stage> {
+export async function openStage(options: { files?: Record<string, string>; credits?: Record<string, string>; cacheDir?: string; scale?: number; capture?: 'png' | 'jpeg' | 'canvas' } = {}): Promise<Stage> {
   const files = options.files ?? {};
   const served = new Map<string, string>(FONT_FACES.map((f) => [`/fonts/${f.file}`, path.join(FONTS, f.file)]));
   const js = await stageBundle();
-  const browser: Browser = await chromium.launch({ executablePath: CHROME, args: ['--incognito', '--force-device-scale-factor=1', '--hide-scrollbars', '--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb'] });
+  const browser: Browser = await chromium.launch({ executablePath: CHROME, args: ['--incognito', '--force-device-scale-factor=1', '--hide-scrollbars', '--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: options.scale ?? 1 });
     const errors: string[] = [];
@@ -93,7 +98,7 @@ export async function openStage(options: { files?: Record<string, string>; credi
       b.dataset.banner = '';
       b.textContent = text;
       b.style.cssText = 'position:absolute;left:0;top:0;width:1920px;padding:14px 0;background:#C83E2B;color:#fff;font:700 34px "MDE Text";text-align:center;z-index:99';
-      document.body.append(b);
+      (document.querySelector('[data-stage]') ?? document.body).append(b);
     }, notice);
     const fonts = FONT_FACES.map((f) => fs.readFileSync(path.join(FONTS, f.file)));
     const version = `chrome ${browser.version()} stage ${[js, ...fonts].reduce((h, x) => h.update(x), crypto.createHash('sha256')).digest('hex').slice(0, 16)}`;
@@ -144,15 +149,27 @@ export async function openStage(options: { files?: Record<string, string>; credi
             assets[id] = { url, ...(credit ? { credit } : {}) };
           }
         }
-        await page.evaluate((x) => window.mde8.load(x), { sequence, assets, ticksPerFrame: ticksPerFrame(fps) });
+        await page.evaluate((x) => window.mde8.load(x), { sequence, assets, ticksPerFrame: ticksPerFrame(fps), canvas: options.capture === 'canvas' });
         await showNotice();
         check();
       },
+      async encode(frames, rate, quantizer) {
+        const { data, space } = await page.evaluate((o) => window.mde8.encode(o), { ticks: frames.map((f) => frameToTick(f, fps)), fps: rate, codec: CODEC, quantizer });
+        check();
+        // Written in the film: a player that guesses the colours gets the reds wrong.
+        if (space?.matrix !== 'bt709' || space.fullRange !== false) throw new Error(`Couleurs inattendues : ${JSON.stringify(space)}`);
+        return Buffer.from(data, 'base64');
+      },
+      chip: () => page.evaluate((c) => window.mde8.chip(c), CODEC),
       async frame(index) {
         const changed = await page.evaluate(async (t) => { await window.mde8.renderAt(t); return window.mde8.changedSinceCapture(); }, frameToTick(index, fps));
         check();
         if (!changed && last) return last;
-        const { data } = await cdp.send('Page.captureScreenshot', options.capture === 'jpeg' ? { format: 'jpeg', quality: 98 } : { format: 'png', optimizeForSpeed: true });
+        const { data } = await cdp.send('Page.captureScreenshot', {
+          ...(options.capture === 'jpeg' ? { format: 'jpeg', quality: 98 } : { format: 'png', optimizeForSpeed: true }),
+          // Left alone, Chrome ignores the smaller size of drafts.
+          ...(options.scale && options.scale !== 1 ? { clip: { x: 0, y: 0, width: 1920, height: 1080, scale: options.scale } } : {}),
+        });
         return (last = Buffer.from(data, 'base64'));
       },
       close: () => browser.close(),

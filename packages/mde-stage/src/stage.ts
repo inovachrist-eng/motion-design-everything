@@ -3,15 +3,16 @@
  * no clock, no randomness, no CSS animation. Any frame can be asked for, in any order.
  */
 import { evalTrack, type IrMagicMove, type IrObject, type IrSequence, type Rect } from '../../mde-core/src/ir.ts';
+import { ICONS, type IconNode } from '../../mde-core/src/icons.ts';
 import { LINE_HEIGHT, STAGE, type Face, type Shape, type TextItem } from '../../mde-core/src/layout.ts';
 import { TICKS_PER_SEC, type Tick } from '../../mde-core/src/ticks.ts';
 import { THEME } from './theme.ts';
 
 export interface StageAsset { url?: string; frames?: { url: string; count: number }; credit?: string }
-export interface StageInput { sequence: IrSequence; assets: Record<string, StageAsset>; ticksPerFrame: number }
+export interface StageInput { sequence: IrSequence; assets: Record<string, StageAsset>; ticksPerFrame: number; /** Draws into a canvas, so that Chrome can encode the film itself. */ canvas?: boolean }
 
 const SVG = 'http://www.w3.org/2000/svg';
-const DRAWN = new Set(['number', 'text', 'quote', 'bar-chart', 'line-chart', 'flow', 'clip', 'photo']);
+const DRAWN = new Set(['number', 'text', 'quote', 'bar-chart', 'line-chart', 'flow', 'timeline', 'donut', 'clip', 'photo']);
 const PART = 0.6 * TICKS_PER_SEC;
 const FADE = 0.3 * TICKS_PER_SEC;
 const PARALLAX = 0.04;
@@ -59,6 +60,8 @@ interface Drawn {
 }
 
 let input: StageInput;
+let root: HTMLElement;
+let canvas: DrawableCanvas | null = null;
 let world: HTMLElement;
 let dots: HTMLElement;
 let drawn: Drawn[] = [];
@@ -116,7 +119,7 @@ function drawObject(o: IrObject, parent: HTMLElement): Drawn {
 
   const layer = o.shapes.length ? svg('svg', content, { width: 1, height: 1, style: 'position:absolute;left:0;top:0;overflow:visible' }) : null;
   const T = THEME.tones;
-  const order = { axis: 2, link: 0, node: 1, bar: 1, polyline: 1 };
+  const order = { axis: 2, link: 0, node: 1, bar: 1, polyline: 1, arc: 1, dot: 1, icon: 3 };
   for (const s of [...o.shapes].sort((a, b) => order[a.type] - order[b.type])) {
     if (s.type === 'axis') svg('line', layer!, { x1: s.from[0], y1: s.from[1], x2: s.to[0], y2: s.to[1], stroke: T.ink!, 'stroke-width': 3 });
     if (s.type === 'bar') {
@@ -148,6 +151,35 @@ function drawObject(o: IrObject, parent: HTMLElement): Drawn {
         const p = smooth((t - at) / PART);
         path.setAttribute('stroke-dashoffset', String(1 - p));
         path.setAttribute('opacity', p > 0 ? '1' : '0');
+      });
+    }
+    if (s.type === 'dot') {
+      const dot = svg('circle', layer!, { cx: s.at[0], cy: s.at[1], fill: T[s.tone]! });
+      updates.push((_t, partP) => dot.setAttribute('r', String(s.r * partP(s.part))));
+    }
+    if (s.type === 'arc') {
+      const [cx, cy] = s.at;
+      const arc = svg('circle', layer!, { cx, cy, r: s.r, fill: 'none', stroke: T[s.tone]!, 'stroke-width': s.width, pathLength: 1, transform: `rotate(${s.from * 360 - 90} ${cx} ${cy})` });
+      // A thin gap of paper separates two shares.
+      const share = Math.max(0, s.to - s.from - 3 / (2 * Math.PI * s.r));
+      updates.push((_t, partP) => {
+        const p = share * partP(s.part);
+        arc.setAttribute('stroke-dasharray', `${p} ${1 - p}`);
+        arc.setAttribute('opacity', p > 0 ? '1' : '0');
+      });
+    }
+    if (s.type === 'icon') {
+      const k = s.rect.w / 24;
+      const node = o.shapes.find((x): x is Extract<Shape, { type: 'node' }> => x.type === 'node' && x.part === s.part);
+      const stroke = o.onMedia || node?.result ? THEME.paper : T[(o.props.tone as string | undefined) ?? 'accent']!;
+      const g = svg('g', layer!, { transform: `translate(${s.rect.x} ${s.rect.y}) scale(${k})`, fill: 'none', stroke, 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      const lines = (ICONS[s.name] as IconNode).map(([tag, attrs]) => svg(tag, g, { ...attrs, pathLength: 1, 'stroke-dasharray': '1 1' }));
+      const from = s.part ? o.slotEnter[s.part]! : o.life.enter;
+      updates.push((t) => {
+        // The icon is drawn like a pen would, once its frame is there.
+        const p = smooth((t - from - FADE / 2) / (1.5 * PART));
+        g.setAttribute('opacity', p > 0 ? '1' : '0');
+        for (const line of lines) line.setAttribute('stroke-dashoffset', String(1 - p));
       });
     }
     if (s.type === 'polyline') {
@@ -247,12 +279,26 @@ function drawTraveler(m: IrMagicMove, parent: HTMLElement): (typeof travelers)[n
 export async function load(next: StageInput): Promise<void> {
   input = next;
   document.body.replaceChildren();
-  Object.assign(document.body.style, { margin: '0', width: `${STAGE.w}px`, height: `${STAGE.h}px`, overflow: 'hidden', position: 'relative', background: THEME.paper, textRendering: 'geometricPrecision' });
-  dots = el('div', document.body, { inset: '0', backgroundImage: `radial-gradient(${THEME.dot} 2px, transparent 2.5px)` });
-  el('div', document.body, { inset: '0', background: 'radial-gradient(ellipse at center, transparent 55%, rgba(120,100,70,.13))' });
-  world = el('div', document.body, { left: '0', top: '0', transformOrigin: '0 0' });
+  document.body.style.margin = '0';
+  root = document.createElement('div');
+  root.dataset.stage = '';
+  canvas = null;
+  if (input.canvas) {
+    canvas = document.createElement('canvas') as DrawableCanvas;
+    if (!canvas.requestPaint) throw new Error('This Chrome cannot draw a page into a canvas.');
+    Object.assign(canvas, { width: Math.round(STAGE.w * devicePixelRatio), height: Math.round(STAGE.h * devicePixelRatio) });
+    Object.assign(canvas.style, { display: 'block', width: `${STAGE.w}px`, height: `${STAGE.h}px` });
+    canvas.setAttribute('content', 'drawable');
+    root.setAttribute('drawable', '');
+    canvas.append(root);
+    document.body.append(canvas);
+  } else document.body.append(root);
+  Object.assign(root.style, { width: `${STAGE.w}px`, height: `${STAGE.h}px`, overflow: 'hidden', position: 'relative', background: THEME.paper, textRendering: 'geometricPrecision' });
+  dots = el('div', root, { inset: '0', backgroundImage: `radial-gradient(${THEME.dot} 2px, transparent 2.5px)` });
+  el('div', root, { inset: '0', background: 'radial-gradient(ellipse at center, transparent 55%, rgba(120,100,70,.13))' });
+  world = el('div', root, { left: '0', top: '0', transformOrigin: '0 0' });
   world.dataset.world = '';
-  const overlay = el('div', document.body, { left: '0', top: '0' });
+  const overlay = el('div', root, { left: '0', top: '0' });
   const objects = input.sequence.objects;
   drawn = objects.map((o) => drawObject(o, o.lifecycle === 'act-anchor' ? overlay : world));
   travelers = input.sequence.moves.map((m) => drawTraveler(m, world));
@@ -333,10 +379,75 @@ export async function renderAt(t: Tick): Promise<void> {
   await Promise.all(waits);
 }
 
+interface DrawableCanvas extends HTMLCanvasElement { requestPaint(): void; onpaint: (() => void) | null }
+type DrawingContext = CanvasRenderingContext2D & { drawElementImage(e: Element, x: number, y: number, w?: number, h?: number): void };
+
+/** Copies the page, as Chrome has just painted it, into the canvas. */
+function paint(): Promise<void> {
+  const c = canvas!;
+  const g = c.getContext('2d', { alpha: false }) as DrawingContext;
+  return new Promise((done, fail) => {
+    c.onpaint = () => {
+      c.onpaint = null;
+      try { g.drawElementImage(root, 0, 0); done(); } catch (e) { fail(e); }
+    };
+    c.requestPaint();
+  });
+}
+
+/** The graphics chip when it can encode H.264 at constant quality, null otherwise. */
+export async function chip(codec: string): Promise<string | null> {
+  const proto = CanvasRenderingContext2D.prototype as Partial<DrawingContext>;
+  if (typeof VideoEncoder === 'undefined' || !proto.drawElementImage) return null;
+  const config = { codec, width: 1920, height: 1080, framerate: 24, bitrateMode: 'quantizer', hardwareAcceleration: 'prefer-hardware', avc: { format: 'annexb' } } as VideoEncoderConfig;
+  if (!(await VideoEncoder.isConfigSupported(config).catch(() => null))?.supported) return null;
+  const gl = document.createElement('canvas').getContext('webgl');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown';
+}
+
+/** Draws and encodes a whole segment. Returns H.264 (Annex B) in base64: no picture ever leaves the page. */
+export async function encode(o: { ticks: Tick[]; fps: number; codec: string; quantizer: number }): Promise<{ data: string; space: VideoColorSpaceInit | null }> {
+  const chunks: Uint8Array[] = [];
+  let failure: unknown = null;
+  let space: VideoColorSpaceInit | null = null;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => { const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); chunks.push(b); space ??= meta?.decoderConfig?.colorSpace ?? null; },
+    error: (e) => { failure = e; },
+  });
+  encoder.configure({ codec: o.codec, width: canvas!.width, height: canvas!.height, framerate: o.fps, bitrateMode: 'quantizer', hardwareAcceleration: 'prefer-hardware', latencyMode: 'quality', avc: { format: 'annexb' } } as VideoEncoderConfig);
+  let frame: VideoFrame | null = null;
+  captured = '';
+  for (const [i, t] of o.ticks.entries()) {
+    await renderAt(t);
+    const timestamp = Math.round((i * 1e6) / o.fps);
+    const old: VideoFrame | null = frame;
+    if (changedSinceCapture() || !old) { await paint(); frame = new VideoFrame(canvas!, { timestamp }); } else frame = new VideoFrame(old, { timestamp });
+    old?.close();
+    encoder.encode(frame, { keyFrame: i % 48 === 0, avc: { quantizer: o.quantizer } } as VideoEncoderEncodeOptions);
+    while (encoder.encodeQueueSize > 3 && !failure) await new Promise((r) => { encoder.addEventListener('dequeue', r, { once: true }); });
+    if (failure) throw failure;
+  }
+  await encoder.flush();
+  frame?.close();
+  encoder.close();
+  if (failure) throw failure;
+  if (chunks.length !== o.ticks.length) throw new Error(`${chunks.length} pictures encoded, ${o.ticks.length} expected`);
+  const url = await new Promise<string>((done) => { const r = new FileReader(); r.onload = () => done(r.result as string); r.readAsDataURL(new Blob(chunks as BlobPart[])); });
+  return { data: url.slice(url.indexOf(',') + 1), space };
+}
+
+/** The canvas as a lossless picture, for checks. */
+export async function canvasPicture(t: Tick): Promise<string> {
+  await renderAt(t);
+  await paint();
+  return canvas!.toDataURL('image/png').split(',')[1]!;
+}
+
 let captured = '';
 /** False when the page is exactly as it was at the last call: everything drawn lives in the document itself. */
 export function changedSinceCapture(): boolean {
-  const now = document.body.outerHTML;
+  const now = root.outerHTML;
   if (now === captured) return false;
   captured = now;
   return true;

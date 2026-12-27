@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { ICON_NAMES } from './icons.ts';
 import { SUPPORTED_FPS } from './ticks.ts';
 
 const key = z.string().regex(/^[a-z][a-z0-9-]*$/, 'lettres minuscules, chiffres et tirets');
 const text = z.string().trim().min(1);
 
 export const FUNCTIONS = ['figure', 'comparison', 'trend', 'context', 'testimony', 'mechanism', 'question', 'statement', 'rupture'] as const;
-export const PLACES = ['full', 'main', 'center', 'left', 'right', 'inset', 'lower'] as const;
+export const PLACES = ['full', 'main', 'center', 'left', 'right', 'inset', 'lower', 'top'] as const;
 export const TONES = ['ink', 'muted', 'accent', 'secondary', 'positive', 'warning'] as const;
 
 const base = {
@@ -25,13 +26,14 @@ const datum = z.strictObject({
   id: key, label: text, value: z.number().finite(),
   tone: z.enum(TONES).optional(), on: text.optional(), sharedKey: key.optional(),
 });
-const node = z.strictObject({ id: key, label: text, detail: text.optional(), on: text.optional() });
+const icon = z.enum(ICON_NAMES).optional();
+const node = z.strictObject({ id: key, label: text, detail: text.optional(), icon, on: text.optional() });
 const chart = { ...base, unit: text, source: text.optional(), data: z.array(datum).min(1) };
 const media = { ...base, asset: text, must: z.array(text).default([]) };
 
 export const objectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...base, kind: z.literal('number'), value: z.number().finite(), unit: text.optional(), source: text.optional() }),
-  z.strictObject({ ...base, kind: z.literal('text'), text }),
+  z.strictObject({ ...base, kind: z.literal('text'), text, icon }),
   z.strictObject({ ...base, kind: z.literal('quote'), text, author: text, source: text.optional() }),
   z.strictObject({ ...chart, kind: z.literal('bar-chart') }),
   z.strictObject({ ...chart, kind: z.literal('line-chart') }),
@@ -64,7 +66,8 @@ export const cameraSchema = z.strictObject({
 });
 
 export const beatSchema = z.strictObject({
-  key, say: text, function: z.enum(FUNCTIONS), show: z.array(objectSchema).default([]), camera: cameraSchema,
+  /** An empty `say` is an interlude: the picture lives while nobody speaks. */
+  key, say: z.string().trim(), function: z.enum(FUNCTIONS), show: z.array(objectSchema).default([]), camera: cameraSchema,
 });
 export const sceneSchema = z.strictObject({ key, idea: text, beats: z.array(beatSchema).min(1) });
 export const sequenceSchema = z.strictObject({ key, scenes: z.array(sceneSchema).min(1) });

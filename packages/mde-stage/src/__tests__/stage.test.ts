@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { film, manifest, saysOf, transcriptOf, validInput, beat, textObj, type Json } from '../../../mde-core/src/__tests__/fixtures.ts';
 import type { IrProject } from '../../../mde-core/src/ir.ts';
-import { nearestFrame } from '../../../mde-core/src/ticks.ts';
+import { nearestFrame, ticksPerFrame } from '../../../mde-core/src/ticks.ts';
 import { psnr } from '../node/compare.ts';
 import { openStage, type Stage } from '../node/render.ts';
 
@@ -149,9 +149,39 @@ describe('stage, in a real Chrome', () => {
     expect(reused).toBeGreaterThan(20);
   }, 120_000);
 
+  it('draws the same picture into the canvas that Chrome encodes (≥ 50 dB)', async () => {
+    const other = await openStage({ files, cacheDir: path.join(dir, 'frames'), capture: 'canvas' });
+    try {
+      await stage.load(ir, seq());
+      await other.load(ir, seq());
+      const m = seq().moves[0]!;
+      const film = seq().objects.find((o) => o.key === 'film')!;
+      for (const t of [(m.start + m.end) / 2, ...seq().cameraMoves.map((c) => (c.start + c.end) / 2), (film.life.settled + film.life.exitStart) / 2]) {
+        const i = nearestFrame(t, ir.fps);
+        const drawn = Buffer.from(await other.page.evaluate((x) => window.mde8.canvasPicture(x), i * ticksPerFrame(ir.fps)), 'base64');
+        expect(psnr(await stage.frame(i), drawn), `frame ${i}`).toBeGreaterThanOrEqual(50);
+      }
+    } finally { await other.close(); }
+  }, 60_000);
+
+  it('draws a ring, a timeline and their icons', async () => {
+    const res = await stage.compile(film([
+      beat(0, [{ key: 't0', kind: 'donut', place: 'main', unit: '%', source: 'Test', data: [{ id: 'a', label: 'Japon', value: 87 }, { id: 'b', label: 'Étranger', value: 13 }], exitMotion: 'recede' }]),
+      beat(1, [{ key: 't1', kind: 'timeline', place: 'main', nodes: [{ id: 'a', label: '1990', icon: 'house' }, { id: 'b', label: '2022', detail: 'reprise' }], exitMotion: 'recede' }]),
+    ]));
+    const s = res.ir!.sequences[0]!;
+    await stage.load(res.ir!, s);
+    for (const [i, count] of [[0, 4], [1, 2]] as const) {
+      const life = s.objects.find((o) => o.key === `t${i}`)!.life;
+      await stage.seek(nearestFrame((life.settled + life.exitStart) / 2, res.ir!.fps));
+      expect(await stage.page.evaluate((k) => document.querySelectorAll(`[data-obj="${k}"] svg circle`).length, `t${i}`)).toBe(count);
+    }
+    expect(await stage.page.evaluate(() => [...document.querySelectorAll('[data-obj="t1"] svg g path')].every((e) => Number(e.getAttribute('stroke-dashoffset')) < 1))).toBe(true);
+  });
+
   it('refuses a kind it cannot draw, instead of leaving a hole', async () => {
-    const res = await stage.compile(film([beat(0, [{ key: 't0', kind: 'timeline', place: 'main', nodes: [{ id: 'a', label: '1990' }, { id: 'b', label: '2000' }], exitMotion: 'recede' }])]));
-    await expect(stage.load(res.ir!, res.ir!.sequences[0]!)).rejects.toThrow(/cannot draw "timeline"/);
+    const res = await stage.compile(film([beat(0, [{ key: 't0', kind: 'tree', place: 'main', nodes: [{ id: 'a', label: '1990' }, { id: 'b', label: '2000' }], links: [['a', 'b']], exitMotion: 'recede' }])]));
+    await expect(stage.load(res.ir!, res.ir!.sequences[0]!)).rejects.toThrow(/cannot draw "tree"/);
   });
 
   it('never reaches the network', async () => {

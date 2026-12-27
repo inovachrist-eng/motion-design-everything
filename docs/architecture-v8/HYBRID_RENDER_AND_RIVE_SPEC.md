@@ -64,7 +64,7 @@ cameraIntent: {
 
 **Résolution**
 1. Lire la boîte mesurée du sujet.
-2. Calculer le zoom pour qu'il occupe la part visée : `wide` 30–45 %, `medium` 45–65 %, `close` 65–80 % de la dimension limitante.
+2. Calculer le zoom pour qu'il occupe la part visée : `wide` montre tout l'espace de l'idée (pas de zoom, pour ne pas faire respirer le cadre à chaque légende), `medium` 45–65 %, `close` 65–80 % de la dimension limitante.
 3. Garder la zone de sécurité (5 % par bord) et 25 % d'espace libre.
 4. Repartir de la position **et de la vitesse** précédentes, pour éviter les à-coups.
 5. Durée du mouvement : 0,6 à 1,8 s selon la distance.

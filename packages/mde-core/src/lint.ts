@@ -104,7 +104,7 @@ export function lint(input: LintInput, out: Diagnostics): Shares {
     if (a > until) gaps.push([until, a]);
     until = Math.max(until, b);
   }
-  const worst = new Map<string, number>();
+  const worst = new Map<string, [Tick, Tick]>();
   let lastBreath = -Infinity;
   for (const [a, b] of gaps) {
     if (b - a <= secToTick(RULES.maxStaticSec)) continue;
@@ -112,13 +112,14 @@ export function lint(input: LintInput, out: Diagnostics): Shares {
     const breath = b - a <= secToTick(RULES.breath.maxSec) && beats.length > 0 && beats.every((x) => x.function !== null && RULES.breath.functions.includes(x.function));
     if (!breath) {
       const key = beats[0]?.sceneKey ?? '';
-      worst.set(key, Math.max(worst.get(key) ?? 0, b - a));
+      const known = worst.get(key);
+      if (!known || b - a > known[1] - known[0]) worst.set(key, [a, b]);
       continue;
     }
     if (a - lastBreath < secToTick(RULES.breath.perSec)) out.add('MDE8_LINT_BREATH_TOO_FREQUENT', { sceneKey: beats[0]!.sceneKey, measured: { sinceLastSec: tickToSec(a - lastBreath) }, rootCause: 'Deux pauses visuelles trop rapprochées.', suggestedFix: 'Garder la pause la plus utile et faire évoluer l’autre plan.' });
     lastBreath = a;
   }
-  for (const [sceneKey, gap] of worst) out.add('MDE8_LINT_STATIC_SHOT', { sceneKey, measured: { sec: tickToSec(gap), maxSec: RULES.maxStaticSec }, rootCause: `Rien ne change à l’image pendant ${tickToSec(gap)} s.`, suggestedFix: 'Faire évoluer le contenu sur un mot (« on »), ou couper le beat en deux idées.' });
+  for (const [sceneKey, [a, b]] of worst) out.add('MDE8_LINT_STATIC_SHOT', { sceneKey, measured: { sec: tickToSec(b - a), maxSec: RULES.maxStaticSec, atSec: tickToSec(a) }, rootCause: `Rien ne change à l’image pendant ${tickToSec(b - a)} s.`, suggestedFix: 'Faire évoluer le contenu sur un mot (« on »), ou couper le beat en deux idées.' });
 
   // Camera.
   for (const sceneKey of new Set(input.moves.filter((m) => !m.motivated).map((m) => m.sceneKey))) {

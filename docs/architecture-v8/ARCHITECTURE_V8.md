@@ -68,7 +68,7 @@ Les idées utiles de Rust sont gardées comme **règles du compilateur** : propr
 
 Quatre niveaux : `acts → sequences → scenes → beats`.
 - **Acte** : partie du récit. **Séquence** : un plateau continu, 15 à 60 s. **Scène** : une idée. **Beat** : une intention visuelle, 2,5 à 6 s.
-- **`say`** : l'extrait exact de la narration. Le compilateur en déduit début et durée. Mis bout à bout, les `say` doivent couvrir tout le texte : un oubli ou un doublon est une erreur.
+- **`say`** : l'extrait exact de la narration. Le compilateur en déduit début et durée. Mis bout à bout, les `say` doivent couvrir tout le texte : un oubli ou un doublon est une erreur. Un `say` vide est un **intermède** : il occupe le silence entre deux mots ; plusieurs intermèdes de suite se le partagent.
 - **`on`** : le mot qui déclenche une action à l'intérieur du beat.
 
 ### Exemple v8

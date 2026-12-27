@@ -10,14 +10,18 @@ import { nearestFrame, tickToSec } from '../../mde-core/src/ticks.ts';
 import { openStage, type Stage } from '../../mde-stage/src/node/render.ts';
 import { mixSfx, sfxEvents, subtitlesOf } from './audio.ts';
 import { SegmentCache } from './cache.ts';
-import { ENCODER_VERSION, openEncoder } from './encoder.ts';
+import { ENCODER_VERSION, openEncoder, wrapH264 } from './encoder.ts';
 
-/** JPEG 98 is captured twice as fast and stays above 50 dB; the master keeps lossless pictures. */
+/**
+ * `quantizer`: Chrome draws and encodes by itself on the graphics chip, about four times faster and closer to
+ * the source than capturing. Without such a chip, pictures are captured in JPEG 98 and encoded by x264.
+ * The master always goes through lossless pictures and x264.
+ */
 export const PROFILES = {
-  draft: { scale: 1 / 3, maxFps: 12, crf: 26, preset: 'ultrafast', capture: 'jpeg', blocking: false },
-  preview: { scale: 2 / 3, maxFps: 60, crf: 20, preset: 'veryfast', capture: 'jpeg', blocking: true },
-  production: { scale: 1, maxFps: 60, crf: 17, preset: 'veryfast', capture: 'jpeg', blocking: true },
-  final: { scale: 1, maxFps: 60, crf: 14, preset: 'medium', capture: 'png', blocking: true },
+  draft: { scale: 1 / 3, maxFps: 12, crf: 26, quantizer: 24, preset: 'ultrafast', capture: 'jpeg', blocking: false },
+  preview: { scale: 2 / 3, maxFps: 60, crf: 20, quantizer: 24, preset: 'veryfast', capture: 'jpeg', blocking: true },
+  production: { scale: 1, maxFps: 60, crf: 17, quantizer: 20, preset: 'veryfast', capture: 'jpeg', blocking: true },
+  final: { scale: 1, maxFps: 60, crf: 14, quantizer: null, preset: 'medium', capture: 'png', blocking: true },
 } as const;
 export type RenderProfile = keyof typeof PROFILES;
 
@@ -47,15 +51,23 @@ export interface RenderOptions {
   cacheDir?: string;
   maxCacheMb?: number;
   sfx?: boolean;
+  /** False: never use the graphics chip. */
+  chip?: boolean;
   /** Called on the compiled film with a ready stage; an error in the result stops a "final" render. */
   inspect?: (stage: Stage, ir: IrProject) => Promise<Diagnostic[]>;
   onSegment?: (done: number, total: number, reused: boolean) => void;
 }
-export interface FilmStats { frames: number; seconds: number; segments: number; rendered: number; reused: number; sounds: number; clipped: number; elapsedSec: number; secPerFrame: number | null }
+export interface FilmStats { frames: number; seconds: number; segments: number; rendered: number; reused: number; sounds: number; clipped: number; chip: string | null; spent: Record<string, number>; elapsedSec: number; secPerFrame: number | null }
 export interface FilmResult { ok: boolean; diagnostics: Diagnostic[]; ir: IrProject | null; stats?: FilmStats }
 
 export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<FilmResult> {
   const t0 = performance.now();
+  /** Where the time goes, in seconds. */
+  const spent: Record<string, number> = {};
+  const timed = async <T,>(step: string, work: () => T | Promise<T>): Promise<T> => {
+    const start = performance.now();
+    try { return await work(); } finally { spent[step] = Math.round(((spent[step] ?? 0) + (performance.now() - start) / 1000) * 100) / 100; }
+  };
   const name = o.profile ?? 'production';
   const profile = PROFILES[name];
   const transcript = transcriptSchema.safeParse(film.input.transcript);
@@ -66,11 +78,17 @@ export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<Fil
   const base = out.replace(/\.mp4$/i, '');
   const clips = path.join(path.dirname(cache.dir), 'clips');
   const started = Date.now();
-  const options = { files: film.files, credits: film.credits, scale: profile.scale, capture: profile.capture, cacheDir: clips };
-  let stage = await openStage(options);
+  const options = { files: film.files, credits: film.credits, scale: profile.scale, capture: profile.capture as 'png' | 'jpeg' | 'canvas', cacheDir: clips };
+  let stage = await openStage(profile.quantizer !== null && o.chip !== false ? { ...options, capture: 'canvas' } : options);
+  let chip: string | null = null;
   const temporary = [`${base}.mix.wav`, `${base}.list.txt`, `${base}.partial.mp4`];
   try {
-    const { ok, diagnostics, ir } = await stage.compile(film.input);
+    if (profile.quantizer !== null && o.chip !== false) {
+      chip = await stage.chip();
+      if (chip) options.capture = 'canvas';
+      else { await stage.close(); stage = await openStage(options); }
+    }
+    const { ok, diagnostics, ir } = await timed('compile', () => stage.compile(film.input));
     if (!ir || (!ok && profile.blocking)) return { ok: false, diagnostics, ir };
     if (name === 'final') {
       const unverified = diagnostics.filter((d) => d.code === 'MDE8_MEDIA_UNVERIFIED');
@@ -94,7 +112,7 @@ export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<Fil
       const media = [...new Set(seq.objects.filter((x) => x.register === 'media').map((x) => String(x.props.asset)))].sort().map((id) => [id, contentOf(id), film.credits[id]]);
       const frames = kept(s);
       if (!frames.length) continue;
-      const key = SegmentCache.key({ picture: s.fingerprint, media, stage: stage.version, ffmpeg, encoder: ENCODER_VERSION, profile, step, phase: (frames[0]! - s.startFrame), banner });
+      const key = SegmentCache.key({ picture: s.fingerprint, media, stage: stage.version, ffmpeg, encoder: ENCODER_VERSION, profile, chip, step, phase: (frames[0]! - s.startFrame), banner });
       cache.pin(key);
       jobs.push({ seq, frames, key });
     }
@@ -128,13 +146,18 @@ export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<Fil
         }
         if (loaded !== j.seq) {
           if (banner) await stage.banner(banner);
-          await stage.load(ir, j.seq);
+          await timed('load', () => stage.load(ir, j.seq));
           loaded = j.seq;
         }
-        const encoder = openEncoder(cache.file(j.key), fps, profile);
-        try { for (const f of j.frames) await encoder.write(await stage.frame(f)); } catch (e) { await encoder.abort(); throw e; }
-        await encoder.end();
-        const written = countFrames(cache.file(j.key));
+        if (chip) {
+          const h264 = await timed('draw', () => stage.encode(j.frames, fps.num / fps.den, profile.quantizer!));
+          await timed('wrap', () => wrapH264(h264, cache.file(j.key), fps));
+        } else await timed('draw', async () => {
+          const encoder = openEncoder(cache.file(j.key), fps, profile);
+          try { for (const f of j.frames) await encoder.write(await stage.frame(f)); } catch (e) { await encoder.abort(); throw e; }
+          await encoder.end();
+        });
+        const written = await timed('verify', () => countFrames(cache.file(j.key)));
         if (written !== j.frames.length) throw new Error(`Segment ${i} : ${written} images écrites, ${j.frames.length} attendues.`);
         cache.commit(j.key, written);
         inBrowser += 1;
@@ -146,19 +169,19 @@ export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<Fil
     }
 
     const events = o.sfx === false ? [] : sfxEvents(ir);
-    const { clipped } = events.length ? mixSfx(o.audio, events, temporary[0]!) : { clipped: 0 };
+    const { clipped } = events.length ? await timed('sounds', () => mixSfx(o.audio, events, temporary[0]!)) : { clipped: 0 };
     fs.writeFileSync(temporary[1]!, jobs.map((j) => `file '${cache.file(j.key).replaceAll('\\', '/').replaceAll("'", "'\\''")}'`).join('\n'));
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', temporary[1]!, '-i', events.length ? temporary[0]! : o.audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', temporary[2]!]);
+    await timed('assemble', () => execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', temporary[1]!, '-i', events.length ? temporary[0]! : o.audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', temporary[2]!]));
     const frames = countFrames(temporary[2]!);
     if (frames !== total) throw new Error(`${frames} images dans le film, ${total} attendues : film refusé.`);
-    checkSync(temporary[2]!, fps);
+    await timed('verify', () => checkSync(temporary[2]!, fps));
     fs.renameSync(temporary[2]!, out);
     if (transcript.success) fs.writeFileSync(`${base}.srt`, subtitlesOf(transcript.data));
     cache.prune((o.maxCacheMb ?? 8000) * 1e6);
     pruneClips(clips, started, 4e9);
     const elapsed = (performance.now() - t0) / 1000;
     log({ event: 'done', rendered, reused: jobs.length - rendered, elapsedSec: elapsed });
-    return { ok: true, diagnostics, ir, stats: { frames, seconds, segments: jobs.length, rendered, reused: jobs.length - rendered, sounds: events.length, clipped, elapsedSec: Math.round(elapsed * 10) / 10, secPerFrame: drawn ? Math.round((elapsed / drawn) * 1000) / 1000 : null } };
+    return { ok: true, diagnostics, ir, stats: { frames, seconds, segments: jobs.length, rendered, reused: jobs.length - rendered, sounds: events.length, clipped, chip, spent, elapsedSec: Math.round(elapsed * 10) / 10, secPerFrame: drawn ? Math.round((elapsed / drawn) * 1000) / 1000 : null } };
   } finally {
     await stage.close();
     for (const f of temporary) fs.rmSync(f, { force: true });

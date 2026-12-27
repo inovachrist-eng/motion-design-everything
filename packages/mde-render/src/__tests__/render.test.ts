@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { transcriptOf, type Json } from '../../../mde-core/src/__tests__/fixtures.ts';
 import { sha256File } from '../../../mde-core/src/node/load-project.ts';
 import { TICKS_PER_SEC } from '../../../mde-core/src/ticks.ts';
+import { openStage } from '../../../mde-stage/src/node/render.ts';
 import { mixSfx, sfxEvents, subtitlesOf, wavInfo } from '../audio.ts';
 import { SegmentCache } from '../cache.ts';
 import { checkSync, countFrames, pruneClips, readFilm, renderFilm } from '../film.ts';
@@ -70,6 +71,30 @@ describe('long render', () => {
     expect((await render(file, 'film.mp4', 'a')).stats).toMatchObject({ rendered: 1, reused: 2 });
     expect(countFrames(path.join(dir, 'film.mp4'))).toBe(252);
     expect(checkSync(path.join(dir, 'film.mp4'), { num: 12, den: 1 })).toBeLessThanOrEqual(1 / 12 + 0.001);
+  }, 120_000);
+
+  it('makes the same draft with the graphics chip or without it, at the announced size', async () => {
+    const colours: number[][] = [];
+    // The lossless picture is the judge: comparing two compressed films would only add up their errors.
+    const plain = await openStage({ scale: 1 / 3 });
+    const still = path.join(dir, 'still.png');
+    try {
+      const { ir } = await plain.compile(readFilm(write()).input);
+      await plain.load(ir!, ir!.sequences[0]!);
+      fs.writeFileSync(still, await plain.frame(48));
+    } finally { await plain.close(); }
+    const paper = [...execFileSync('ffmpeg', ['-v', 'error', '-i', still, '-vf', 'crop=40:40:300:120,format=gbrp,scale=1:1:flags=area,format=rgb24', '-f', 'rawvideo', '-'])];
+    for (const chip of [true, false]) {
+      const out = path.join(dir, `size-${chip}.mp4`);
+      const res = await renderFilm(readFilm(write()), { audio, out, profile: 'draft', chip, cacheDir: path.join(dir, `size-${chip}`, 'segments') });
+      expect(res.stats!.frames).toBe(252);
+      if (!chip) expect(res.stats!.chip).toBeNull();
+      expect(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height,color_range,color_space', '-of', 'csv=p=0', out], { encoding: 'utf8' }).trim()).toBe('640,360,tv,bt709');
+      // Paper and the red draft banner.
+      for (const crop of ['40:40:300:120', '20:10:20:3']) colours.push([...execFileSync('ffmpeg', ['-v', 'error', '-ss', '2', '-i', out, '-frames:v', '1', '-vf', `crop=${crop},scale=in_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=gbrp,scale=1:1:flags=area,format=rgb24`, '-f', 'rawvideo', '-'])]);
+    }
+    const gap = colours.map((c, k) => Math.max(...c.map((v, i) => Math.abs(v - (k % 2 ? [200, 62, 43] : paper)[i]!))));
+    expect(gap.every((g) => g <= 3), `paper ${paper}, films ${JSON.stringify(colours)}`).toBe(true);
   }, 120_000);
 
   it('refuses a narration that is not the aligned one', async () => {

@@ -18,7 +18,7 @@ const SEGMENT_SEC = 10;
 
 interface TimedBeat { beat: Beat; path: string; sceneKey: string; from: number; to: number; start: Tick; end: Tick }
 
-const CHARTS = new Set(['bar-chart', 'line-chart']);
+const CHARTS = new Set(['bar-chart', 'line-chart', 'donut']);
 const IMAGES = new Set(['photo', 'clip', 'document']);
 /** Shapes the stage knows how to turn into one another. */
 export function canMorph(from: SceneObject, to: SceneObject, viaPart: boolean): boolean {
@@ -65,12 +65,24 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
 
   const timed = new Map<Beat, TimedBeat>();
   const ordered: TimedBeat[] = [];
+  const silences = new Map<number, string[]>();
   let cursor = 0;
   for (const [a, act] of p.acts.entries()) for (const [q, seq] of act.sequences.entries()) for (const [s, scene] of seq.scenes.entries()) for (const [b, beat] of scene.beats.entries()) {
     const path = `acts[${a}].sequences[${q}].scenes[${s}].beats[${b}]`;
     const said = tokenize(beat.say);
+    if (!said.length) {
+      // Interludes share the silence between the last word and the next one.
+      const from = cursor ? tokens[cursor - 1]!.end : 0;
+      silences.set(cursor, [...(silences.get(cursor) ?? []), path]);
+      const nth = silences.get(cursor)!.length;
+      const t: TimedBeat = { beat, path, sceneKey: scene.key, from: cursor, to: cursor, start: snap(from, fps), end: totalTicks };
+      if (nth === 1 && ordered.length) ordered.at(-1)!.end = t.start;
+      ordered.push(t);
+      timed.set(beat, t);
+      continue;
+    }
     const bad = said.findIndex((t, k) => tokens[cursor + k]?.t !== t);
-    if (!said.length || bad >= 0) {
+    if (bad >= 0) {
       const heard = tokens.slice(cursor + Math.max(0, bad), cursor + Math.max(0, bad) + 5).map((t) => t.t).join(' ');
       out.add('MDE8_SAY_MISMATCH', {
         sceneKey: scene.key, propertyPath: `${path}.say`,
@@ -95,6 +107,15 @@ export function compileProject(input: CompileInput, options: { probe?: MeasurePr
       suggestedFix: 'Ajouter des beats jusqu’à la fin du texte.',
     });
     return done(null);
+  }
+  for (const [word, paths] of silences) {
+    const group = ordered.filter((t) => paths.includes(t.path));
+    const from = group[0]!.start;
+    const to = word < tokens.length ? snap(tokens[word]!.start, fps) : totalTicks;
+    group.forEach((t, i) => {
+      t.start = snap(from + ((to - from) * i) / group.length, fps);
+      t.end = i + 1 < group.length ? snap(from + ((to - from) * (i + 1)) / group.length, fps) : to;
+    });
   }
   for (const t of ordered) {
     const sec = tickToSec(t.end - t.start);
