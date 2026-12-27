@@ -10,6 +10,7 @@ Toutes les modifications notables de **Motion Studio** sont documentées dans ce
 - **File des rendus** persistante, commune au portail et au MCP : pause, arrêt, reprise après redémarrage.
 - **Paquet à télécharger** pour Windows et Linux, essayé par GitHub Actions.
 - **Un seul pipeline**, du contrôle au paquet essayé, et une **release** à part, automatique ou manuelle, dont la version vient des commits.
+- **Mentions de licence** des bibliothèques et des polices du programme, écrites dans le paquet et contrôlées.
 
 ### Corrigé
 - Une adresse comme `localhost.evil.com` passait le contrôle d'origine de l'API.

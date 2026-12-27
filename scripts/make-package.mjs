@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { notices } from './notices.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const value = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -51,7 +52,7 @@ const put = (name, bytes, mode = 0o644) => {
 // 1. The engine: what Git follows, without the tests and what only serves development.
 const engine = path.join(out, 'moteur');
 const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json', 'portail/package.json', 'apps/render-worker/package.json'];
-const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|agent-bench/.test(f));
+const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|agent-bench/.test(f));
 for (const f of files) {
   fs.mkdirSync(path.dirname(path.join(engine, f)), { recursive: true });
   fs.copyFileSync(path.join(repo, f), path.join(engine, f));
@@ -74,12 +75,14 @@ execFileSync(tar, ['-xf', path.basename(archive), '-C', 'node', '--strip-compone
 fs.rmSync(archive);
 for (const t of ['ffmpeg', 'ffprobe']) put(`outils/ffmpeg/bin/${t}${win ? '.exe' : ''}`, zlib.gunzipSync(await get(TOOLS[t])), 0o755);
 put('licences/FFmpeg-GPLv3.txt', await get(LICENSE));
+put('licences/Bibliotheques.txt', notices().text);
 put('licences/LISEZMOI.txt', `Motion Studio lance ces programmes à part, sans les modifier :
 
 - Node ${NODE} : licence dans outils/node/LICENSE. https://nodejs.org
 - FFmpeg ${FFMPEG_VERSION} : GPL version 3, texte dans FFmpeg-GPLv3.txt. Version de ${FFMPEG.replace('/download/', '/tag/')}
   Code source : https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz
 - Chrome Headless Shell : téléchargé chez Google au premier lancement, il n'est pas dans ce paquet.
+- Bibliothèques et polices du programme : Bibliotheques.txt.
 - Bibliothèques des moteurs : chacune garde sa licence dans moteur/node_modules.
 - Bruitages, polices, projets étudiés : moteur/CREDITS.md et moteur/licenses.
 `);

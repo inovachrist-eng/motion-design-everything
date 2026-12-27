@@ -42,6 +42,8 @@ try {
 
   const ffmpeg = /^[\d.]+/.exec(system.tools.find((t) => t.name === 'ffmpeg').version)[0];
   need(fs.readFileSync(path.join(home, 'licences', 'LISEZMOI.txt'), 'utf8').includes(`FFmpeg ${ffmpeg} `), `la licence nomme FFmpeg ${ffmpeg}`);
+  const named = fs.readFileSync(path.join(home, 'licences', 'Bibliotheques.txt'), 'utf8');
+  need(['axum', 'react', '@fontsource-variable/plus-jakarta-sans'].every((n) => named.includes(`\n${n} `)), 'les bibliothèques et les polices sont nommées');
   const sdk = createRequire(path.join(engine, 'apps', 'mcp-server', 'package.json'));
   const load = async (name) => import(pathToFileURL(sdk.resolve(name)).href);
   const { Client } = await load('@modelcontextprotocol/sdk/client/index.js');

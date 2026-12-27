@@ -122,7 +122,7 @@ Changement par rapport à l'ordre demandé : le portail passe du cinquième au p
 
 - FFmpeg est embarqué en GPL v3, avec sa licence et l'adresse de son code source.
 - GSAP : sa licence gratuite exclut certains outils visuels d'animation concurrents de Webflow. À trancher avant toute publication.
-- Bruitages Pixabay : leur redistribution dans un paquet reste à vérifier avant toute publication.
+- Bruitages Pixabay : bloquent la publication, leur licence interdit de les distribuer en fichiers séparés. À remplacer par des sons CC0, après écoute comparée : aucune perte de qualité.
 - Segoe UI et Bahnschrift n'existent pas sous Linux : polices libres embarquées, films existants inchangés.
 - Programme non signé : Windows peut afficher un avertissement.
 - Aligner une voix fournie par l'utilisateur demande Python et un modèle : hors du premier paquet.
