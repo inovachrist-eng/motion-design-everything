@@ -1272,7 +1272,7 @@ export function validateMdeProjectMultilevel(
           elementKey: `assets.${k}`,
           message: `Asset "assets.${k}" references a purged/unverified broadcast clip ("${asset.src}").`,
           actual: asset.src,
-          suggestedFix: 'Resolve clean, watermark-free high-resolution media with scripts/resolve-clean-media.mjs.',
+          suggestedFix: 'Resolve clean, watermark-free high-resolution media with search_stock_media, then download_media.',
           affectedDependencies: [],
         }),
       );

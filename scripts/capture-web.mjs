@@ -2,87 +2,25 @@
 /**
  * Playwright-Core Web Explorer & Live Site Capture for Motion Studio V4/V5 (.mde.json).
  * - Uses system Chrome binary (zero 300MB duplicate Chromium download).
- * - Full SSRF protection: scheme check, hostname blocklist, DNS private IP check, redirect route guard.
+ * - Every request of the page goes through the guarded proxy of packages/mde-web: public machines only.
  * - SHA-256 content-addressed caching in .media-cache/web/.
  */
 import crypto from 'node:crypto';
-import dns from 'node:dns/promises';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
-import { findChrome } from '../packages/mde-stage/src/node/chrome.ts';
+import { openGuardedBrowser } from '../packages/mde-web/src/guarded-browser.ts';
+import { parsePublicUrl, publicAddresses } from '../packages/mde-web/src/safe-fetch.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
-export function isPrivateIp(rawIp) {
-  const ip = String(rawIp || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
-  if (!ip) return true;
-  if (ip === '::1' || ip === '::' || ip === '0.0.0.0') return true;
-  if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80:')) return true;
-
-  const v4 = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
-  if (net.isIPv4(v4)) {
-    const parts = v4.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  return false;
-}
-
-export async function assertSafePublicUrl(rawUrl, opts = {}) {
-  let parsed;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    throw new Error(`SSRF blocked: invalid URL "${rawUrl}"`);
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`SSRF blocked: disallowed protocol "${parsed.protocol}"`);
-  }
-
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (
-    !host ||
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal')
-  ) {
-    throw new Error(`SSRF blocked: disallowed local hostname "${host}"`);
-  }
-
-  if (net.isIP(host)) {
-    if (isPrivateIp(host)) {
-      throw new Error(`SSRF blocked: private/loopback IP "${host}"`);
-    }
-    return parsed.href;
-  }
-
-  if (!opts.skipDns) {
-    const records = await dns.lookup(host, { all: true }).catch(() => {
-      throw new Error(`SSRF blocked: DNS lookup failed for "${host}"`);
-    });
-    if (!records.length) {
-      throw new Error(`SSRF blocked: no DNS records for "${host}"`);
-    }
-    for (const rec of records) {
-      if (isPrivateIp(rec.address)) {
-        throw new Error(`SSRF blocked: "${host}" resolved to private IP "${rec.address}"`);
-      }
-    }
-  }
-
-  return parsed.href;
+/** Same rule as every other MDE request: only public machines. */
+export async function assertSafePublicUrl(rawUrl) {
+  const url = parsePublicUrl(rawUrl);
+  await publicAddresses(url.hostname);
+  return url.href;
 }
 
 function arg(name, fallback = '') {
@@ -99,10 +37,7 @@ async function main() {
   const FULL_PAGE = process.argv.includes('--full-page') || arg('full-page', 'false') === 'true';
   const COLOR_SCHEME = arg('color-scheme', 'light');
   const ACTIONS_JSON = arg('actions', '[]');
-  const CHROME = arg(
-    'chrome',
-    findChrome(),
-  );
+  const CHROME = arg('chrome', '');
   const CACHE_DIR = arg('cache-dir', path.join(ROOT, '.media-cache', 'web'));
 
   if (!URL_ARG) {
@@ -144,11 +79,7 @@ async function main() {
     actions = [];
   }
 
-  const browser = await chromium.launch({
-    executablePath: CHROME,
-    headless: true,
-    args: ['--no-first-run', '--no-default-browser-check', '--disable-gpu-sandbox'],
-  });
+  const { browser, close } = await openGuardedBrowser({ chrome: CHROME });
 
   try {
     const context = await browser.newContext({
@@ -157,20 +88,6 @@ async function main() {
       deviceScaleFactor: 1,
     });
     const page = await context.newPage();
-
-    await page.route('**/*', async (route) => {
-      const reqUrl = route.request().url();
-      if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) {
-        await route.continue();
-        return;
-      }
-      try {
-        await assertSafePublicUrl(reqUrl, { skipDns: !route.request().isNavigationRequest() });
-        await route.continue();
-      } catch {
-        await route.abort('blockedbyclient');
-      }
-    });
 
     await page.goto(safeUrl, { waitUntil: 'networkidle', timeout: 30_000 }).catch(async () => {
       await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 25_000 });
@@ -223,7 +140,7 @@ async function main() {
       }),
     );
   } finally {
-    await browser.close();
+    await close();
   }
 }
 

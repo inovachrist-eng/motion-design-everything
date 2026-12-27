@@ -9,7 +9,8 @@ import {
   resolveMdeProject,
   runStaticQa,
 } from './index.ts';
-import { assertSafePublicUrl, isPrivateIp } from '../../../scripts/capture-web.mjs';
+import { assertSafePublicUrl } from '../../../scripts/capture-web.mjs';
+import { isPublicIp } from '../../mde-web/src/safe-fetch.ts';
 
 describe('@motion-studio/artistique V4 (.mde.json)', () => {
   it('renders crisp Lucide SVG icons and supports 16:9 / 9:16 dimensions', () => {
@@ -168,11 +169,11 @@ describe('@motion-studio/artistique V4 (.mde.json)', () => {
   });
 
   it('blocks private IPs and local schemes in capture-web SSRF guard', async () => {
-    expect(isPrivateIp('127.0.0.1')).toBe(true);
-    expect(isPrivateIp('169.254.169.254')).toBe(true);
-    expect(isPrivateIp('192.168.1.10')).toBe(true);
-    expect(isPrivateIp('::1')).toBe(true);
-    expect(isPrivateIp('8.8.8.8')).toBe(false);
+    expect(isPublicIp('127.0.0.1')).toBe(false);
+    expect(isPublicIp('169.254.169.254')).toBe(false);
+    expect(isPublicIp('192.168.1.10')).toBe(false);
+    expect(isPublicIp('::1')).toBe(false);
+    expect(isPublicIp('8.8.8.8')).toBe(true);
 
     await expect(assertSafePublicUrl('http://127.0.0.1:4789/api/health')).rejects.toThrow(/SSRF blocked/);
     await expect(assertSafePublicUrl('http://localhost:3000')).rejects.toThrow(/SSRF blocked/);
