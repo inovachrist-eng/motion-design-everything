@@ -6,7 +6,7 @@
  *   node scripts/agent-bench.mjs prepare <version> <task>            creates the run folder and its consigne.txt
  *   node scripts/agent-bench.mjs mcp <run folder> <tool> '<json>'    calls an MCP tool and counts it
  *   node scripts/agent-bench.mjs collect <version> <task> [--tokens N] [--seconds N] [--model NAME]
- *   node scripts/agent-bench.mjs sheets <version> <task>             redraws the anonymous sheets for the judges
+ *   node scripts/agent-bench.mjs judge <version>                     copies the sheets to an anonymous folder, with its consigne.txt
  *   node scripts/agent-bench.mjs score <version> <task> '<{"fidelite":15,...}>' [--note TEXT]
  *   node scripts/agent-bench.mjs report <version> [--against <version>]
  *
@@ -147,6 +147,29 @@ function sheets(dir) {
   return [draw('planche-film.jpg', d / 24, d / 12.5), draw('planche-mouvement.jpg', Math.max(0, d / 2 - 1.5), 0.25)];
 }
 
+/** Judges must not know which version made the films: the folder name says nothing. */
+function judge(version) {
+  const { visualGrid: g, tasks } = suite();
+  const dir = path.join(ROOT, 'tmp/bench-juges', crypto.randomBytes(4).toString('hex'));
+  const text = [
+    `Tu notes des films courts d'après des planches d'images. ${g.instructions}`,
+    'planche-film montre douze moments du film, de gauche à droite puis de haut en bas. planche-mouvement montre douze images prises toutes les 0,25 s autour du milieu.',
+    'Le son ne se voit pas : ne le note pas. N\'ouvre aucun autre fichier du dépôt, ne modifie rien et ne lance aucun autre agent.',
+    '', 'Échelle de chaque critère, toute valeur entière de 0 à 20 est permise :', ...Object.entries(g.scale).map(([k, v]) => `- ${k} : ${v}`),
+    '', 'Critères :', ...g.criteria.map((c) => `- ${c.id} : ${c.label}`),
+    '', 'Réponds seulement par une ligne par film, sans autre texte : <film> <JSON des cinq notes> <défaut principal en une phrase>', '',
+  ];
+  fs.mkdirSync(dir, { recursive: true });
+  for (const t of tasks) {
+    const from = runDir(version, t.id);
+    if (!t.checks.film || !fs.existsSync(path.join(from, 'planche-film.jpg'))) continue;
+    for (const n of ['planche-film', 'planche-mouvement']) fs.copyFileSync(path.join(from, `${n}.jpg`), path.join(dir, `${t.id}-${n}.jpg`));
+    text.push(`${t.id} : ${t.brief}`, ...t.successCriteria.map((c) => `- ${c}`), '');
+  }
+  fs.writeFileSync(path.join(dir, 'consigne.txt'), text.join('\n'));
+  console.log(`Donner à chaque juge : « Lis et suis ${path.relative(ROOT, dir).replaceAll('\\', '/')}/consigne.txt »`);
+}
+
 function save(version, id, change) {
   const file = resultsFile(version);
   const all = fs.existsSync(file) ? readJson(file) : { version, suiteVersion: suite().version, commit: null, summary: {}, tasks: {} };
@@ -242,9 +265,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (cmd === 'prepare' && b) prepare(a, b);
     else if (cmd === 'mcp' && b) mcp(a, b, ...rest);
     else if (cmd === 'collect' && b) collect(a, b, { tokens: num('tokens'), seconds: num('seconds'), model: opt('model') });
-    else if (cmd === 'sheets' && b) console.log(sheets(runDir(a, b)).join('\n'));
+    else if (cmd === 'judge' && a) judge(a);
     else if (cmd === 'score' && b && rest[0]) score(a, b, rest[0], opt('note'));
     else if (cmd === 'report' && a) report(a, opt('against'));
-    else { console.error('Usage : agent-bench.mjs prepare|mcp|collect|sheets|score|report (voir le début du fichier)'); process.exitCode = 2; }
+    else { console.error('Usage : agent-bench.mjs prepare|mcp|collect|judge|score|report (voir le début du fichier)'); process.exitCode = 2; }
   } catch (e) { console.error(e.message); process.exitCode = 2; }
 }
