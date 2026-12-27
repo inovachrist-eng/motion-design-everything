@@ -193,4 +193,23 @@ describe('stage, in a real Chrome', () => {
       await expect(other.compile(film([beat(0, [textObj(0)])]))).rejects.toThrow(/Blocked request/);
     } finally { await other.close(); }
   }, 60_000);
+
+  it('mde/v9: the credit of a full picture is in front of it', async () => {
+    const other = await openStage({ files, credits: { still: 'Photo : essai' }, cacheDir: path.join(dir, 'frames') });
+    try {
+      const input = tour();
+      (input.project as { $schema: string }).$schema = 'mde/v9';
+      const film = (await other.compile(input)).ir!;
+      const q = film.sequences.find((x) => x.objects.some((o) => o.props.asset === 'still'))!;
+      const o = q.objects.find((x) => x.props.asset === 'still')!;
+      await other.load(film, q);
+      await other.page.evaluate((t) => (window as unknown as { mde8: { renderAt(t: number): Promise<void> } }).mde8.renderAt(t), Math.round((o.life.settled + o.life.exitStart) / 2));
+      const top = await other.page.evaluate(() => {
+        const c = [...document.querySelectorAll<HTMLElement>('[data-credit]')].find((e) => e.textContent === 'Photo : essai')!;
+        const r = c.getBoundingClientRect();
+        return { opacity: getComputedStyle(c).opacity, front: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === c };
+      });
+      expect(top).toEqual({ opacity: '1', front: true });
+    } finally { await other.close(); }
+  }, 60_000);
 });

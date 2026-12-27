@@ -504,12 +504,14 @@ export async function load(next: StageInput): Promise<void> {
   el('div', root, { inset: '0', background: 'radial-gradient(ellipse at center, transparent 55%, rgba(120,100,70,.13))' });
   world = el('div', root, { left: '0', top: '0', transformOrigin: '0 0' });
   world.dataset.world = '';
-  const overlay = el('div', root, { left: '0', top: '0' });
+  // Above every set, whose own order goes up to 3: a credit is part of what is due to the author.
+  const overlay = el('div', root, { left: '0', top: '0', zIndex: '10' });
   const objects = input.sequence.objects;
   sets = new Map(input.sequence.stations.map((s) => {
     const asset = s.decor ? input.assets[s.decor] : undefined;
     const set = buildSet(s, world, asset?.decor?.[s.mood]);
-    if (asset?.credit) {
+    // The same picture shown as a print already carries its credit.
+    if (asset?.credit && !objects.some((o) => o.originX === s.originX && o.props.asset === s.decor)) {
       const c = el('div', set.root, { right: '96px', top: '1034px', fontFamily: `"${THEME.fonts.text.family}"`, fontSize: '22px', lineHeight: '26px', whiteSpace: 'pre', color: LOOKS[s.mood].tones.muted! });
       c.dataset.credit = '';
       c.textContent = asset.credit;
@@ -615,7 +617,8 @@ export async function renderAt(t: Tick): Promise<void> {
     // During a travel the credit goes before the edge of its picture reaches it.
     const near = clamp((840 - Math.abs(cam.cx - s.x - STAGE.w / 2)) / 200);
     s.c.el.style.opacity = String(Math.max(Number(s.c.el.style.opacity), Math.min(opacity, leaving, near)));
-    s.c.el.style.color = s.light ? THEME.paper : THEME.tones.muted!;
+    const set = sets.get(s.x);
+    s.c.el.style.color = s.light ? THEME.paper : set ? LOOKS[set.s.mood].tones.muted! : THEME.tones.muted!;
     s.c.el.style.textShadow = s.light ? '0 0 6px rgba(0,0,0,.9)' : 'none';
   });
   await Promise.all(waits);

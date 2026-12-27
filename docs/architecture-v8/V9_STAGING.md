@@ -7,7 +7,7 @@
 | Champ | Où | Effet |
 | --- | --- | --- |
 | `mood` | scène | `paper`, `night` ou `accent`. Sans lui, le moteur alterne |
-| `decor` | scène | Silhouette teintée d'une photo du projet, derrière le contenu |
+| `decor` | scène | Photo du projet teintée, derrière le contenu : silhouette détourée, ou photo entière |
 | `enter` | scène | `slide`, `rise`, `dive`, `card`, `doors`, `window`, `sheet`, `page`. Sans lui, le moteur choisit |
 | `mark` | texte | Mots du titre soulignés au marqueur |
 | `icon`, `art` | titre, chiffre | Grand objet en volume à côté, à gauche ou à droite |
@@ -44,3 +44,7 @@ Aucune coordonnée, aucun angle, aucune couleur : tout cela reste au moteur.
 - `apps/mcp-server/src/film-tools.ts` : outils du MCP.
 
 La découpe des photos en plans se fait aujourd'hui à la main, par un tracé pour chaque photo.
+
+## Beaucoup d'images réelles
+
+Un titre, un chiffre ou une légende se pose directement sur une photo ou une vidéo plein écran (`kind: "photo"` ou `"clip"`, `place: "full"`). Un schéma prend une photo entière en `decor`. Le crédit de chaque image s'affiche tant qu'elle est à l'écran.
