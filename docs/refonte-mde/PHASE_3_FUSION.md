@@ -1,6 +1,6 @@
 # Refonte du skill MDE — phase 3, fusion
 
-Date : 2026-12-27. Le nouveau skill est [skills/mde](../../skills/mde/SKILL.md). **Aucun ancien skill n'est encore supprimé.**
+Date : 2026-12-27. Le nouveau skill est [skills/mde](../../skills/mde/SKILL.md). Les anciens ont été retirés le même jour, avec l'accord de l'auteur.
 
 ## Résultat du benchmark
 
@@ -29,9 +29,9 @@ Dix tâches, un agent neuf par tâche, deux juges qui ignorent la version. Déta
 - `sfx: false` coupe vraiment les bruitages. Corrigé **après** les mesures ; vérifié sur un rendu.
 - Reste à corriger : une coupe de durée 0 est encore fondue sur 0,18 s, selon l'essai 02.
 
-## Skills à retirer, après accord
+## Skills retirés
 
-Tous sont dans Git et dans l'étiquette `v9`.
+Tous restent dans l'étiquette Git `v9`. Pour en reprendre un : `git checkout v9 -- <chemin>`. Huit médias qui n'étaient pas dans Git sont archivés hors du dépôt.
 
 | Groupe | Skills |
 | --- | --- |
@@ -40,6 +40,6 @@ Tous sont dans Git et dans l'étiquette `v9`.
 | D'un autre moteur | `hyperframes`, `hyperframes-docs` (129 Mo), `reverse-any-video` |
 
 S'y ajoutent quatre anciennes fiches de `skills/mde/references` : `architecture`, `layouts-and-mcp`, `rendering-and-qa`, `schema-reference`.
-Le registre des skills, son test et `CREDITS.md` seront ajustés en même temps.
+Le registre des skills, son test et `CREDITS.md` ont été ajustés en même temps.
 
 **Gardés :** `artistique-sdk` (ancien moteur), `impeccable` (portail), `media-use` (ses sons servent au rendu), et `component-intelligence`, `project-analysis`, `performance-optimization`, `token-efficiency`, `documentation-maintenance`, qui concernent le logiciel Motion Studio.

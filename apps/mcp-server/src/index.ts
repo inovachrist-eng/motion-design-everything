@@ -1616,7 +1616,7 @@ export function createMotionStudioMcpServer(): McpServer {
           role: 'user',
           content: {
             type: 'text',
-            text: `Produce a motion design video for project ${project_id}: 1) Call get_skill("motion-studio-workflow"), 2) create_video, 3) add 2-4 scenes via create_scene, 4) render_video(profile="draft"), 5) poll get_render_status until completed.`,
+            text: `Produce a motion design video for project ${project_id}: 1) Call get_skill("mde"), 2) create_video, 3) add 2-4 scenes via create_scene, 4) render_video(profile="draft"), 5) poll get_render_status until completed.`,
           },
         },
       ],
@@ -1633,7 +1633,7 @@ export function createMotionStudioMcpServer(): McpServer {
           role: 'user',
           content: {
             type: 'text',
-            text: `Create an MDE v5 video about "${topic}" at ${mde_path}: 1) First call get_skill("motion-art-direction") and apply impeccable WCAG AA/AAA design rules (contrast >= 4.5:1, scrim >= 0.60 over photos, 60-30-10 color hierarchy, captions=false unless user explicitly requests subtitles), 2) Use $schema="mde/v5" with direction.syncMode="voice", 3) Call validate_mde, 4) Call preview_mde_scenes to visually inspect PNGs, 5) Patch any scene via patch_mde_scene or apply_patch, 6) Call render_mde_project(profile="production") and poll get_mde_render_status.`,
+            text: `Create an MDE v5 video about "${topic}" at ${mde_path}: 1) First call get_skill("mde") and apply its method and WCAG AA/AAA design rules (contrast >= 4.5:1, scrim >= 0.60 over photos, 60-30-10 color hierarchy, captions=false unless user explicitly requests subtitles), 2) Use $schema="mde/v5" with direction.syncMode="voice", 3) Call validate_mde, 4) Call preview_mde_scenes to visually inspect PNGs, 5) Patch any scene via patch_mde_scene or apply_patch, 6) Call render_mde_project(profile="production") and poll get_mde_render_status.`,
           },
         },
       ],

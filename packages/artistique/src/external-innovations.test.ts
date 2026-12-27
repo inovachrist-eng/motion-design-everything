@@ -69,37 +69,25 @@ describe('validateMdeStrict — TEXT_DENSITY_HIGH non-blocking warning', () => {
 });
 
 describe('skills/registry.json — modular MDE ecosystem integrity', () => {
-  it('preserves all 14 legacy skills, adds mde + 5 sub-skills, and every SKILL.md exists', () => {
+  it('lists the single MDE skill, and every SKILL.md exists', () => {
     const regPath = path.join(REPO_ROOT, 'skills', 'registry.json');
     const reg = JSON.parse(fs.readFileSync(regPath, 'utf8'));
     const names = new Set(reg.skills.map((s: { name: string }) => s.name));
 
     const required = [
-      'motion-art-direction',
       'project-analysis',
-      'storyboard-architect',
-      'remotion-engineering',
-      'motion-animation',
-      'three-dimensional-motion',
       'component-intelligence',
-      'video-quality-control',
       'performance-optimization',
       'token-efficiency',
-      'motion-studio-workflow',
       'documentation-maintenance',
       'artistique-sdk',
-      'documentary-director',
       'mde',
-      'mde-composition',
-      'mde-animation',
-      'mde-vector-design',
-      'mde-storytelling',
-      'mde-quality-control',
     ];
     for (const name of required) {
       expect(names.has(name), `Missing skill in registry: ${name}`).toBe(true);
     }
-    expect(reg.skills.length).toBeGreaterThanOrEqual(20);
+    // One skill makes films: its former parts must not come back beside it.
+    expect([...names].filter((n) => (n as string).startsWith('mde'))).toEqual(['mde']);
 
     for (const s of reg.skills) {
       expect(fs.existsSync(path.join(REPO_ROOT, s.path)), `Missing file: ${s.path}`).toBe(true);

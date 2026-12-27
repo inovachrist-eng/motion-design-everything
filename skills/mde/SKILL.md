@@ -1,11 +1,11 @@
 ---
 name: mde
-description: Crée ou corrige un film d'animation avec Motion Design Everything — explication technique, présentation de marque ou de produit, documentaire. À utiliser pour toute vidéo en motion design, de l'idée au MP4 livré. Remplace les autres skills MDE.
+description: Crée ou corrige un film d'animation avec Motion Design Everything — explication technique, présentation de marque ou de produit, documentaire. À utiliser pour toute vidéo en motion design, de l'idée au MP4 livré.
 ---
 
 # MDE — faire un film d'animation
 
-Ce skill suffit : les anciens skills du dépôt (`mde-*`, `documentary-director`, `motion-*`, `storyboard-architect`…) y sont fondus, inutile de les lire.
+Ce skill suffit pour faire un film.
 
 **Règle d'or :** un JSON valide ne prouve rien. Un film est bon quand on l'a **regardé**.
 
