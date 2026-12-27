@@ -185,11 +185,14 @@ function save(version, id, change) {
   return all.tasks[id];
 }
 
+/** Scripts an agent wrote for its film alone: each one points to a tool MDE lacks. */
+const oneOffScripts = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.(py|mjs|cjs|js|ts|sh|ps1)$/.test(f) && !/^entree[\\/]|node_modules/.test(f)).length;
+
 const mean = (list) => { const v = list.filter((x) => typeof x === 'number'); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; };
 export function summary(tasks) {
   const t = Object.values(tasks);
   return { tasks: t.length, successRate: t.length ? Math.round((t.filter((x) => x.success).length / t.length) * 100) / 100 : null,
-    ...Object.fromEntries(['validationErrors', 'mcpCalls', 'tokensUsed', 'durationSec', 'visualScore'].map((m) => [m, mean(t.map((x) => x[m]))])) };
+    ...Object.fromEntries(['validationErrors', 'mcpCalls', 'tokensUsed', 'durationSec', 'visualScore', 'oneOffScripts'].map((m) => [m, mean(t.map((x) => x[m]))])) };
 }
 
 function collect(version, id, opt) {
@@ -228,7 +231,7 @@ function collect(version, id, opt) {
   const base = errors !== null && id === 'bench-09' ? validationErrors(path.join(ROOT, 'benchmarks/inputs', id, task.checks.project)) : undefined;
   const saved = save(version, id, (old) => ({
     success: Object.values(checks).every(Boolean), checks, ...(touched.length ? { touched } : {}),
-    validationErrors: errors, ...(base !== undefined ? { validationErrorsAtStart: base } : {}),
+    validationErrors: base === undefined ? errors : Math.max(0, errors - base), ...(base !== undefined ? { validationErrorsAtStart: base } : {}), oneOffScripts: oneOffScripts(dir),
     mcpCalls: calls.length, mcpFailures: calls.filter((c) => !c.ok).length, mcpWithinLimit: calls.length <= task.maxMcpCalls,
     tokensUsed: opt.tokens ?? null, durationSec: opt.seconds ?? null, visualScore: old.visualScore ?? null,
     film: measured, format: project ? readJson(project).$schema : null, model: opt.model ?? null, commit: start.commit, unmeasured, judges: old.judges ?? [],
@@ -244,7 +247,7 @@ function score(version, id, json, note) {
   const total = grid.reduce((a, g) => a + s[g], 0);
   const saved = save(version, id, (old) => {
     const judges = [...(old.judges ?? []), { ...Object.fromEntries(grid.map((g) => [g, s[g]])), total, ...(note ? { note } : {}) }];
-    return { judges, visualScore: mean(judges.map((j) => j.total)) };
+    return { judges, visualScore: mean(judges.map((j) => j.total)), oneOffScripts: oneOffScripts(runDir(version, id)) };
   });
   console.log(`${id} : ${saved.visualScore}/100 (${saved.judges.length} juge(s))`);
 }
@@ -253,7 +256,7 @@ function report(version, against) {
   const a = readJson(resultsFile(version));
   const b = against ? readJson(resultsFile(against)) : null;
   if (b && b.suiteVersion !== a.suiteVersion) throw new Error('Les deux résultats viennent de versions différentes du benchmark : ils ne se comparent pas.');
-  const cols = ['success', 'validationErrors', 'mcpCalls', 'tokensUsed', 'durationSec', 'visualScore'];
+  const cols = ['success', 'validationErrors', 'mcpCalls', 'tokensUsed', 'durationSec', 'visualScore', 'oneOffScripts'];
   const show = (v) => (v === null || v === undefined ? 'non mesuré' : v === true ? 'oui' : v === false ? 'non' : String(v));
   console.log(`| Tâche | ${cols.join(' | ')} |\n| --- |${cols.map(() => ' --- |').join('')}`);
   for (const id of Object.keys(a.tasks).sort()) console.log(`| ${id} | ${cols.map((c) => (b ? `${show(b.tasks[id]?.[c])} → ` : '') + show(a.tasks[id][c])).join(' | ')} |`);

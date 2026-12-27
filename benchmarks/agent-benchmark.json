@@ -7,7 +7,8 @@
     "mcpCalls",
     "tokensUsed",
     "durationSec",
-    "visualScore"
+    "visualScore",
+    "oneOffScripts"
   ],
   "tasks": [
     {
@@ -289,11 +290,12 @@
   ],
   "metricDefinitions": {
     "successRate": "Part des tâches dont tous les contrôles automatiques passent.",
-    "validationErrors": "Erreurs trouvées par le validateur de MDE dans le projet livré.",
+    "validationErrors": "Erreurs trouvées par le validateur de MDE dans le projet livré, sans celles que le projet fourni avait déjà.",
     "mcpCalls": "Appels aux outils MCP passés par le lanceur.",
     "tokensUsed": "Jetons annoncés par l'application pour la session.",
     "durationSec": "Temps de la session, rendu compris.",
-    "visualScore": "Moyenne des juges, de 0 à 100."
+    "visualScore": "Moyenne des juges, de 0 à 100.",
+    "oneOffScripts": "Scripts écrits par l'agent pour son seul film. Chacun montre un outil qui manque à MDE."
   },
   "visualGrid": {
     "judges": 2,

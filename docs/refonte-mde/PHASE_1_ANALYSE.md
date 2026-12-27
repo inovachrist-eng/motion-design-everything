@@ -126,7 +126,7 @@ films/<nom>/
 
 Règles : aucun script dans un dossier de film ; versions numérotées ; `tmp/` vidé après livraison ; `medias/` et le cache reconstruits au besoin.
 
-## 7. Points à trancher pour la phase 2
+## 7. Points tranchés en phase 2
 
 1. **Trois tâches du benchmark sortent du format v9.** Le site web en 3D, la comparaison de code et la scène libre n'ont pas d'objet dédié dans `film_elements`. Proposition : les garder et les noter telles quelles, pour que la référence montre ce manque.
 2. **Les jetons consommés.** La commande `claude` n'est pas installée dans le terminal. La mesure devra passer par les sessions de l'application ; si elle n'y est pas lisible, `tokensUsed` vaudra `null`, avec la raison.
