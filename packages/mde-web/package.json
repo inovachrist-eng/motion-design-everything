@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@motion-studio/mde-stage": "8.0.0-lot2" }
+  "dependencies": { "@motion-studio/mde-stage": "8.0.0-lot2", "playwright-core": "^1.66.1" }
 }
