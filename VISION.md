@@ -24,4 +24,5 @@ Les goûts durables de la personne qui dirige MDE, tirés de ses retours. À lir
 
 - **Aimé :** `entrainement/2/v8` (Tailwind) : récit vrai, vidéos plein cadre, un objet qui traverse tout le film.
 - **Aimé aussi :** la dernière version de chaque entraînement, `entrainement/1/v4` (Rust) et `entrainement/3/v9-film` (dette japonaise). On passe au sujet suivant quand le film plaît.
+- **« Magnifique » :** l'ouverture « Qui paie l'addition ? » (`precis-01`) : un seul mouvement, une lumière qui passe des fenêtres du parlement à l'écran d'une caisse.
 - **Rejeté :** `entrainement/2/v7` : tout était juste, rien ne donnait envie.
