@@ -91,7 +91,8 @@ jobs:
         run: npm test
 
   verify_mde:
-    runs-on: ubuntu-latest
+    # Films are made on Windows: pictures are compared there, to the pixel.
+    runs-on: windows-latest
     timeout-minutes: 20
 
     steps:
@@ -107,7 +108,7 @@ jobs:
         run: npm ci
 
       - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: choco install ffmpeg --no-progress -y
 
       - name: MDE engines, skill and examples
         run: npx vitest run packages
@@ -116,7 +117,7 @@ jobs:
         run: node --test scripts/agent-bench.test.mjs
 
       - name: Narration alignment
-        run: python3 -B scripts/test_align_narration.py
+        run: python -B scripts/test_align_narration.py
 
       - name: Generated skill pages are up to date
         run: npm run docs:check
