@@ -1,0 +1,50 @@
+{
+  "version": "precis-v2",
+  "suiteVersion": "1.0.0",
+  "commit": "e9af2982f311f2cbb64df50d2540b759ea84bb8b",
+  "summary": {
+    "tasks": 1,
+    "successRate": 1,
+    "validationErrors": 0,
+    "mcpCalls": 6,
+    "tokensUsed": 195721,
+    "durationSec": 907,
+    "visualScore": null,
+    "corrections": null,
+    "oneOffScripts": 3
+  },
+  "tasks": {
+    "precis-01": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "hasAudio": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "oneOffScripts": 3,
+      "mcpCalls": 6,
+      "mcpFailures": 0,
+      "mcpWithinLimit": true,
+      "tokensUsed": 195721,
+      "durationSec": 907,
+      "visualScore": null,
+      "film": {
+        "seconds": 17,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v5",
+      "model": null,
+      "commit": "e9af2982f311f2cbb64df50d2540b759ea84bb8b",
+      "unmeasured": {},
+      "judges": []
+    }
+  }
+}
