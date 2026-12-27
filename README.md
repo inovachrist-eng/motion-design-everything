@@ -71,3 +71,6 @@ Point d'entrée principal pour le contexte et l'avancement :
 - **`packages/mde-qa`** et **`packages/mde-render`** : contrôle des images, puis rendu en morceaux qui reprend où il s'est arrêté.
 - **Par le MCP** : `film_check`, `film_preview`, `film_render`.
 - Voir [la mise en scène v9](docs/architecture-v8/V9_STAGING.md) et [l'architecture v8](docs/architecture-v8/ARCHITECTURE_V8.md).
+
+## Crédits
+MDE a été construit avec l'aide de Claude, ChatGPT, DeepSeek et Antigravity, et grâce à de nombreux projets libres. Nous disons ce que nous avons utilisé, ce que nous avons copié et ce qui nous a inspirés : voir **[CREDITS.md](CREDITS.md)**.
