@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Motion Studio V5 Adaptive Chunked Renderer for @motion-studio/artistique & `.mde.json`.
- * - Hardware-aware adaptive concurrency (1 worker default on <=4 threads or <=9GB RAM),
+ * - Hardware-aware adaptive concurrency (on <=4 threads or <=9GB RAM: 2 workers when 2.5 GB are free, else 1),
  *   capped FFmpeg `-threads`, and BELOW_NORMAL child priority so the host OS stays responsive.
  * - Profiles: `--profile draft|preview|production`, `--only-scenes id1,id2`, `--preview-only`.
  * - Ephemeral OS temp Chrome profiles + LRU cache pruning (`--max-cache-mb 400`).
@@ -38,11 +38,12 @@ function arg(name, fallback = '') {
 /** A cut has no length: the next scene starts on its own first picture. */
 const transitionSec = (tr) => (tr.type === 'cut' ? 0 : Math.min(0.6, Math.max(0.2, Number(tr.duration ?? 0.4))));
 
-export function computeAdaptiveConfig() {
+export function computeAdaptiveConfig(freeRamGb = os.freemem() / 1024 ** 3) {
   const logicalCores = Math.max(1, os.availableParallelism ? os.availableParallelism() : os.cpus().length);
   const totalRamGb = os.totalmem() / 1024 ** 3;
-  const defaultConcurrency =
-    logicalCores <= 4 || totalRamGb <= 9 ? 1 : Math.min(3, Math.floor(logicalCores / 2));
+  // A second scene at once costs about 500 MB and shortens the render, even on two cores: measured. Only when that memory is free now.
+  const small = logicalCores <= 4 || totalRamGb <= 9;
+  const defaultConcurrency = small ? (logicalCores >= 4 && freeRamGb >= 2.5 ? 2 : 1) : Math.min(3, Math.floor(logicalCores / 2));
   const ffmpegThreads = Math.max(1, Math.min(2, Math.floor(logicalCores / 2)));
   return { logicalCores, totalRamGb: Number(totalRamGb.toFixed(1)), defaultConcurrency, ffmpegThreads };
 }
@@ -50,7 +51,7 @@ export function computeAdaptiveConfig() {
 export function buildVideoEncoderArgs(encoder, profile, ffThreads) {
   switch (encoder) {
     case 'h264_qsv':
-      return ['-c:v', 'h264_qsv', '-preset', 'medium', '-global_quality', profile.crf];
+      return ['-c:v', 'h264_qsv', '-preset', 'medium', '-global_quality', String(Number(profile.crf) - (profile.preferHw ? 0 : 2))];
     case 'h264_nvenc':
       return ['-c:v', 'h264_nvenc', '-preset', 'p4', '-cq', profile.crf];
     case 'h264_amf':
@@ -61,14 +62,14 @@ export function buildVideoEncoderArgs(encoder, profile, ffThreads) {
   }
 }
 
-export function detectBestVideoEncoder(preferred = 'auto') {
+export function detectBestVideoEncoder(preferred = 'auto', candidates = ['h264_nvenc', 'h264_qsv', 'h264_amf']) {
   const map = { qsv: 'h264_qsv', nvenc: 'h264_nvenc', amf: 'h264_amf', x264: 'libx264' };
   if (preferred !== 'auto' && map[preferred]) return map[preferred];
-  for (const candidate of ['h264_nvenc', 'h264_qsv', 'h264_amf']) {
+  for (const candidate of candidates) {
     const res = spawnSync(
       'ffmpeg',
       ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=128x128:d=0.05', '-c:v', candidate, '-f', 'null', '-'],
-      { encoding: 'utf8', timeout: 3000 },
+      { encoding: 'utf8', timeout: 10_000 },
     );
     if (res.status === 0) return candidate;
   }
@@ -321,7 +322,8 @@ async function main() {
   const FF_THREADS = String(adaptive.ffmpegThreads);
   const encoderArg = arg('encoder', 'auto');
   const VIDEO_ENCODER =
-    encoderArg === 'auto' && !profile.preferHw ? 'libx264' : detectBestVideoEncoder(encoderArg);
+    // For a finished film, only Intel's encoder was compared to libx264, picture against picture. The others stay for drafts.
+    encoderArg === 'auto' && !profile.preferHw ? detectBestVideoEncoder('auto', ['h264_qsv']) : detectBestVideoEncoder(encoderArg);
   const GPU_TIER = arg('gpu-tier', adaptive.logicalCores <= 4 || adaptive.totalRamGb <= 9 ? 'low' : 'balanced');
   const SFX_DIR = path.join(ROOT, 'packages', 'mde-render', 'sfx');
   const GSAP_PATH = path.join(ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
@@ -779,7 +781,7 @@ async function main() {
     });
     // The sound is inside the cached scene: another choice of sound is another scene.
     const sfxTag = scene.transition?.sfx || spec.direction?.sfx === false ? `|sfx:${scene.transition?.sfx || 'none'}` : '';
-    const sceneKey = sha256(`v7|${PROFILE_NAME}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}`);
+    const sceneKey = sha256(`v7|${PROFILE_NAME}|${VIDEO_ENCODER}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}`);
     const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
     const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
     const previewPath = path.join(PREVIEW_DIR, `scene-${String(idx + 1).padStart(2, '0')}.png`);
