@@ -30,6 +30,7 @@ import {
 } from './diagnostics.ts';
 import { flattenProjectScenes, LEGACY_PAYLOAD_KEYS } from './migrator.ts';
 import { buildResolvedTokens } from './tokens-resolver.ts';
+import { pageUses } from './scene-page.ts';
 import type { ArtistiqueSceneSpec, MdeProjectSpec } from './types.ts';
 
 export interface AudioBlueprintData {
@@ -327,6 +328,40 @@ export function validateMdeProjectMultilevel(
   for (const grp of ['assets', 'web', 'data', 'audio'] as const) {
     for (const k of Object.keys(spec.imports?.[grp] || {})) {
       if (rawBlob.includes(`${grp}.${k}`)) usedImports.add(`${grp}.${k}`);
+    }
+  }
+  // Scenes whose page is kept in its own file: the imports it reads count as used.
+  for (const { scene } of opts.baseDir ? flat : []) {
+    if (!scene.customHtmlRef) continue;
+    const full = path.resolve(opts.baseDir!, scene.customHtmlRef);
+    if (!fs.existsSync(full)) {
+      diagnostics.push(
+        createDiagnostic({
+          code: 'MDE_RESOURCE_FILE_NOT_FOUND',
+          severity: 'error',
+          layer: 'resource',
+          checkKind: 'deterministic_blocking',
+          file,
+          jsonPath: '$.scenes[].customHtmlRef',
+          message: `Scene page "${scene.customHtmlRef}" does not exist on disk.`,
+          actual: full,
+          suggestedFix: `Verify path "${scene.customHtmlRef}" relative to ${opts.baseDir}.`,
+          affectedDependencies: [],
+        }),
+      );
+      continue;
+    }
+    const page = fs.readFileSync(full, 'utf8');
+    for (const k of Object.keys(spec.imports?.assets || {})) if (pageUses(page, 'media', k)) usedImports.add(`assets.${k}`);
+    for (const [k, src] of Object.entries(spec.imports?.data || {})) {
+      const dataFile = path.resolve(opts.baseDir!, src);
+      let value: unknown;
+      try {
+        value = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+      } catch {
+        continue; // Reported by the check of the imports themselves.
+      }
+      if (pageUses(page, 'data', k, value)) usedImports.add(`data.${k}`);
     }
   }
 

@@ -287,7 +287,10 @@ async function main() {
   const PROFILE_NAME = arg('profile', 'production');
   const profile = PROFILES[PROFILE_NAME] || PROFILES.production;
   const PREVIEW_ONLY = process.argv.includes('--preview-only');
-  const PREVIEW_MULTI = process.argv.includes('--preview-multi');
+  // --preview-at 1.5,4 : these seconds of each scene, to look at the moments that matter before a render.
+  const PREVIEW_AT = arg('preview-at').split(',').filter(Boolean).map(Number);
+  if (PREVIEW_AT.some((t) => !(t >= 0))) throw new Error('--preview-at expects seconds, for example 1.5,4');
+  const PREVIEW_MULTI = process.argv.includes('--preview-multi') || PREVIEW_AT.length > 0;
   const ONLY_SCENES_RAW = arg('only-scenes', '');
   const ONLY_SCENES = ONLY_SCENES_RAW
     ? new Set(ONLY_SCENES_RAW.split(',').map((s) => s.trim()).filter(Boolean))
@@ -905,8 +908,12 @@ async function main() {
         captureDetail.pageReadySec += (performance.now() - pageStart) / 1000;
 
         // Wait for any inline <video> elements to decode and paint their frame before capturing
+        // A scene that fails to draw must stop the render, not end up as an empty picture.
+        const mustDraw = (tSec, { exceptionDetails: broken }) => {
+          if (broken) throw new Error(`Scene "${job.scene.key || job.scene.id}" failed at ${tSec.toFixed(2)} s: ${broken.exception?.description || broken.text}`);
+        };
         const waitVideosReady = async (tSec) => {
-          await cdp('Runtime.evaluate', {
+          mustDraw(tSec, await cdp('Runtime.evaluate', {
             expression: `(async () => {
               const vids = Array.from(document.querySelectorAll('video'));
               if (!vids.length) { window.seekTo(${tSec.toFixed(4)}); return true; }
@@ -962,14 +969,14 @@ async function main() {
               return true;
             })()`,
             awaitPromise: true,
-          });
+          }));
         };
 
         const previewTime = Math.min(job.exactDurationSec - 0.35, job.exactDurationSec * 0.72);
         if (PREVIEW_ONLY) {
           if (PREVIEW_MULTI) {
             const base = job.previewPath.replace(/\.png$/i, '');
-            const shots = [
+            const shots = PREVIEW_AT.length ? PREVIEW_AT.filter((t) => t < job.exactDurationSec).map((t) => ({ tag: `t${t.toFixed(2).padStart(6, '0')}`, t })) : [
               { tag: 't1', t: Math.min(1.0, job.exactDurationSec * 0.15) },
               { tag: 't50', t: job.exactDurationSec * 0.5 },
               { tag: 't90', t: Math.max(0.5, job.exactDurationSec * 0.9) },
@@ -1079,7 +1086,7 @@ async function main() {
           if (hasVideoEl) {
             await waitVideosReady(t);
           } else {
-            await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})` });
+            mustDraw(t, await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})` }));
           }
           if (f === previewFrame) {
             const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });

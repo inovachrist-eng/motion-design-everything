@@ -33,6 +33,22 @@ class AlignTest(unittest.TestCase):
         got, moved = align.start_with_voice([word("Cette", 3.6, 4.1), word("somme", 4.1, 4.4), word("bruit", 9, 9.5)], [(4.0, 5.0)])
         self.assertEqual(([w["start"] for w in got], moved), ([4.0, 4.1, 9], 1))
 
+    def test_the_script_gives_the_spelling_and_never_the_time(self):
+        got, doubts = align.spell([word("Tokio", 0, .5, .4), word("l'", 1, 1.2), word("adition", 1.2, 2), word("7 260", 2, 3)], "Tokyo, l'adition 7 260")
+        self.assertEqual([(w["w"], w["start"]) for w in got], [("Tokyo,", 0), ("l'adition", 1), ("7\u202f260", 2)])
+        self.assertEqual(doubts, [])
+
+    def test_what_differs_from_the_script_is_listed(self):
+        got, doubts = align.spell([word("un", 0, .5), word("chat", .5, 1), word("noir", 1, 2)], "un chat vraiment très noir")
+        self.assertEqual([w["w"] for w in got], ["un", "chat", "noir"])
+        self.assertEqual([d["script"] for d in doubts], ["vraiment très"])
+        got, doubts = align.spell([word("un", 0, .5), word("chat", .5, 1)], "un bateau")
+        self.assertEqual(([w["w"] for w in got], len(doubts)), (["un", "chat"], 1))
+
+    def test_subtitles_follow_the_sentences(self):
+        words = [{"w": w, "start": i * 100, "end": i * 100 + 90} for i, w in enumerate("Bonjour. Et voilà".split())]
+        self.assertEqual(align.srt(words, 100), "1\n00:00:00,000 --> 00:00:00,900\nBonjour.\n\n2\n00:00:01,000 --> 00:00:02,900\nEt voilà\n")
+
     def test_corrections_are_exact_or_refused(self):
         fix = [{"at": 0.1, "heard": "date", "write": "dette"}, {"at": 1, "heard": "org", "write": ""}]
         got = align.correct([word("date", 0, .5, .4), word("org", 1, 2)], fix)
