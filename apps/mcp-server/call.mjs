@@ -13,7 +13,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const [tool, json = '{}'] = process.argv.slice(2);
 const images = process.argv.includes('--images') ? process.argv[process.argv.indexOf('--images') + 1] : undefined;
 const client = new Client({ name: 'mde-call', version: '1.0.0' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--experimental-strip-types', '--no-warnings', fileURLToPath(new URL('./src/index.ts', import.meta.url))], cwd: process.cwd(), stderr: 'inherit' }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--experimental-strip-types', '--no-warnings', fileURLToPath(new URL('./src/index.ts', import.meta.url))], cwd: process.cwd(), env: process.env, stderr: 'inherit' }));
 const call = async (name, args) => {
   const res = await client.callTool({ name, arguments: args }, undefined, { timeout: 20 * 60_000 });
   let n = 0;
