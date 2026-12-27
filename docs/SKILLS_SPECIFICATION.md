@@ -12,6 +12,8 @@ Tout est dans `.agents/skills`. Le registre `.agents/skills/registry.json` donne
 
 Ce que les films apprennent ne va pas dans un skill, mais dans l'atelier (`atelier_*`) : voir `references/atelier.md` du skill `mde`.
 
+Un composant y est rangé avec `reglages.json`, qui décrit chaque réglage : l'IA l'emploie depuis le JSON du film sans lire son code. `references/moteurs.md` donne les commandes et les sons, pour ne pas fouiller le moteur.
+
 ## Comment un agent trouve `mde`
 
 | Agent | Porte d'entrée |

@@ -51,7 +51,7 @@ describe('a scene set from the JSON', () => {
     for (const id of fs.readdirSync(path.join(given, 'composants'))) {
       const rules = JSON.parse(fs.readFileSync(path.join(dir, 'atelier', id, 'reglages.json'), 'utf8')) as Record<string, { exemple?: unknown }>;
       const props = Object.fromEntries(Object.entries(rules).filter(([, r]) => r.exemple !== undefined).map(([k, r]) => [k, r.exemple]));
-      const written = JSON.parse(/```json\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(dir, 'atelier', id, `${id}.md`), 'utf8'))![1]!) as object;
+      const written = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(dir, 'atelier', id, `${id}.md`), 'utf8'))![1]!) as object;
       expect(checkUses({ id, use: id, props }, all, dir)).toEqual([]);
       expect(checkUses({ id, ...written }, all, dir)).toEqual([]);
       expect(pageOfUses({ id, use: id, props }, all, dir)).toContain('<script>');
