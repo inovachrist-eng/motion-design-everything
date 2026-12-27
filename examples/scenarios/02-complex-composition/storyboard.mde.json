@@ -1,0 +1,42 @@
+{
+  "$schema": "mde/v7",
+  "schemaVersion": "7.0.0",
+  "key": "scenario.02_complex",
+  "title": "Composition complexe — Groupes, Caméra & Cues sous-éléments",
+  "direction": {
+    "format": "16:9",
+    "fps": 24,
+    "theme": "light-editorial",
+    "hideFooter": true
+  },
+  "scenes": [
+    {
+      "key": "scene.s2.nested",
+      "durationSec": 12,
+      "title": "Architecture en couches",
+      "camera": { "preset": "dolly-in" },
+      "composition": {
+        "width": 1920,
+        "height": 1080,
+        "elements": [
+          {
+            "key": "el.s2.group_main",
+            "id": "group-main",
+            "type": "group",
+            "transform": { "x": 120, "y": 140, "width": 1680, "height": 800 },
+            "children": [
+              { "key": "el.s2.header", "id": "header", "type": "text", "content": "Pipeline Audiovisuel", "transform": { "x": 40, "y": 40, "width": 800, "height": 90 } },
+              { "key": "el.s2.card_a", "id": "card-a", "type": "card", "content": "Validation", "transform": { "x": 40, "y": 200, "width": 500, "height": 240 } },
+              { "key": "el.s2.card_b", "id": "card-b", "type": "card", "content": "Planification", "transform": { "x": 620, "y": 200, "width": 500, "height": 240 } }
+            ]
+          }
+        ]
+      },
+      "cues": [
+        { "key": "cue.s2.0", "atSec": 0.3, "target": "el.s2.header", "action": "reveal" },
+        { "key": "cue.s2.1", "atSec": 2.4, "target": "el.s2.card_a", "action": "reveal" },
+        { "key": "cue.s2.2", "atSec": 6.1, "target": "el.s2.card_b", "action": "highlight" }
+      ]
+    }
+  ]
+}

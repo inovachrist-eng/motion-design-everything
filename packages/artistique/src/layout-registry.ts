@@ -1,4 +1,6 @@
-import type { ArtistiqueSceneSpec } from './types.ts';
+import { buildLabelCollisionRuntimeJs, isDarkSurface } from './contrast-guard.ts';
+import { buildResolvedTokens, type ResolvedColorTokens } from './tokens-resolver.ts';
+import type { ArtistiqueSceneSpec, CharacterRigSpec, SceneTimingMetadata } from './types.ts';
 
 export type LayoutFamily =
   | 'editorial-2d'
@@ -15,6 +17,9 @@ export interface LayoutRenderContext {
   inkColor: string;
   mutedColor: string;
   durationSec: number;
+  timing?: SceneTimingMetadata;
+  characters?: Record<string, CharacterRigSpec>;
+  tokens?: ResolvedColorTokens;
 }
 
 export interface RegisteredLayout {
@@ -23,6 +28,11 @@ export interface RegisteredLayout {
   intentTags: string[];
   description: string;
   requiredFields: string[];
+  durationSec?: { min: number; ideal: number; max: number };
+  tokensUsed?: string[];
+  whenToUse?: string;
+  avoidWhen?: string;
+  sampleScene?: Partial<ArtistiqueSceneSpec>;
   example?: Record<string, unknown>;
   renderHtml?: (scene: ArtistiqueSceneSpec, ctx: LayoutRenderContext) => string;
   runtimeJs?: (scene: ArtistiqueSceneSpec, ctx: LayoutRenderContext) => string;
@@ -102,33 +112,47 @@ const BUILTINS: RegisteredLayout[] = [
       ],
     },
     renderHtml: (scene, ctx) => {
+      const tokens =
+        ctx.tokens ||
+        buildResolvedTokens({
+          canvas: ctx.canvasBg,
+          cardDark: ctx.darkBg,
+          ink: ctx.inkColor,
+          muted: ctx.mutedColor,
+          accent: ctx.accentHex,
+        });
+      const darkCanvas = isDarkSurface(tokens.canvas);
+      const titleColor = darkCanvas ? tokens.inkOnDark : tokens.ink;
+      const mutedColor = darkCanvas ? 'rgba(245,245,246,0.74)' : tokens.inkMuted;
+      const pillBg = darkCanvas ? 'rgba(255,255,255,0.09)' : 'rgba(24,26,32,0.06)';
+      const pillBorder = darkCanvas ? 'rgba(255,255,255,0.18)' : 'rgba(24,26,32,0.14)';
       const d = (scene.archetypeData || {}) as Record<string, any>;
       const nodes = Array.isArray(d.nodes) && d.nodes.length
         ? d.nodes
         : [
-            { label: 'Oxide Core', color: ctx.accentHex, size: 34, x: 0, y: 0, z: 0 },
-            { label: 'AST Scanner', color: '#229A52', size: 22, x: -200, y: -70, z: 110 },
-            { label: 'Vite Plugin', color: '#F5F5F6', size: 22, x: 210, y: -50, z: -90 },
-            { label: 'Lightning CSS', color: '#D99B26', size: 20, x: -120, y: 110, z: -120 },
-            { label: 'Zero-Config', color: ctx.accentHex, size: 20, x: 150, y: 100, z: 130 },
+            { label: 'Core Node', color: tokens.accent, size: 34, x: 0, y: 0, z: 0 },
+            { label: 'Flux A', color: tokens.success, size: 22, x: -200, y: -70, z: 110 },
+            { label: 'Flux B', color: tokens.inkOnDark, size: 22, x: 210, y: -50, z: -90 },
+            { label: 'Flux C', color: tokens.warning, size: 20, x: -120, y: 110, z: -120 },
+            { label: 'Sortie', color: tokens.accent, size: 20, x: 150, y: 100, z: 130 },
           ];
-      return `<div class="relative z-10 w-full max-w-[1620px] mx-auto grid grid-cols-12 items-center gap-10">
+      return `<div class="relative z-10 w-full max-w-[1620px] mx-auto grid grid-cols-12 items-center gap-10" data-spatial-surface="${darkCanvas ? 'dark' : 'light'}">
         <div class="col-span-5">
-          ${scene.badge ? `<div class="art-item inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-mono font-bold mb-5 border border-white/15 bg-white/8 text-white/90">${esc(scene.badge.text)}</div>` : ''}
-          <h1 class="art-item text-6xl font-black tracking-tight leading-[1.06] text-white">${esc(scene.title)}</h1>
-          ${scene.subtitle ? `<p class="art-item mt-5 text-2xl leading-relaxed text-white/70">${esc(scene.subtitle)}</p>` : ''}
+          ${scene.badge ? `<div class="art-item inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-mono font-bold mb-5 border" style="border-color:${pillBorder};background:${pillBg};color:${titleColor};">${esc(scene.badge.text)}</div>` : ''}
+          <h1 class="art-item text-6xl font-black tracking-tight leading-[1.06]" style="color:${titleColor};">${esc(scene.title)}</h1>
+          ${scene.subtitle ? `<p class="art-item mt-5 text-2xl leading-relaxed" style="color:${mutedColor};">${esc(scene.subtitle)}</p>` : ''}
           <div class="art-item mt-7 flex flex-wrap gap-3">
-            ${nodes.slice(0, 4).map((n: any) => `<span class="px-3.5 py-1.5 rounded-lg font-mono text-sm font-semibold border border-white/15 bg-white/8 text-white/90">${esc(n.label)}</span>`).join('')}
+            ${nodes.slice(0, 4).map((n: any) => `<span class="px-3.5 py-1.5 rounded-lg font-mono text-sm font-semibold border" style="border-color:${pillBorder};background:${pillBg};color:${titleColor};">${esc(n.label)}</span>`).join('')}
           </div>
         </div>
         <div class="col-span-7 flex items-center justify-center">
-          <div class="relative w-full h-[560px] rounded-3xl border border-white/12 overflow-hidden" style="background:radial-gradient(circle at 50% 45%, color-mix(in srgb, ${ctx.accentHex} 18%, ${ctx.darkBg}), #050608 82%);box-shadow:0 30px 90px rgba(0,0,0,0.45);">
-            <canvas id="art-spatial-3d" width="940" height="560" data-nodes='${JSON.stringify(nodes).replace(/'/g, '&#39;')}' data-accent="${ctx.accentHex}" data-ghosting="${scene.motionBlur === 'ghosting' || scene.motionBlur === 'auto' ? '1' : '0'}" style="display:block;width:100%;height:100%;"></canvas>
+          <div class="relative w-full h-[560px] rounded-3xl border overflow-hidden" style="border-color:${pillBorder};background:radial-gradient(circle at 50% 45%, color-mix(in srgb, ${tokens.accent} 18%, ${tokens.surfaceDark}), #050608 82%);box-shadow:0 30px 90px rgba(0,0,0,0.42);">
+            <canvas id="art-spatial-3d" width="940" height="560" data-nodes='${JSON.stringify(nodes).replace(/'/g, '&#39;')}' data-accent="${tokens.accent}" data-ghosting="${scene.motionBlur === 'ghosting' || scene.motionBlur === 'auto' ? '1' : '0'}" style="display:block;width:100%;height:100%;"></canvas>
           </div>
         </div>
       </div>`;
     },
-    runtimeJs: () => `
+    runtimeJs: () => `${buildLabelCollisionRuntimeJs()}
 function updateSpatial3D(t) {
   const cv = document.getElementById('art-spatial-3d');
   if (!cv) return;
@@ -204,8 +228,9 @@ function updateSpatial3D(t) {
     g.fill();
   }
 
-  // Depth-sorted 3D spheres with specular highlight + crisp labels
+  // Depth-sorted 3D spheres with specular highlight + collision-resolved labels
   pts.sort((a, b) => b.z - a.z);
+  const labelBoxes = [];
   for (const p of pts) {
     const r = (p.size || 24) * p.s;
     const col = p.color || accent;
@@ -217,10 +242,44 @@ function updateSpatial3D(t) {
     g.beginPath();
     g.arc(p.x, p.y, r, 0, Math.PI * 2);
     g.fill();
-    g.font = '700 ' + Math.max(12, Math.round(15 * p.s)) + 'px "JetBrains Mono", monospace';
+    const fontSize = Math.max(12, Math.round(15 * p.s));
+    g.font = '700 ' + fontSize + 'px "JetBrains Mono", monospace';
+    const text = String(p.label || '');
+    const tw = Math.max(40, g.measureText(text).width + 14);
+    labelBoxes.push({
+      text,
+      fontSize,
+      x: p.x,
+      y: p.y + r + 22,
+      w: tw,
+      h: fontSize + 10,
+      anchorX: p.x,
+      anchorY: p.y + r + 2,
+      moved: false,
+    });
+  }
+  mdeResolveLabelCollisions(labelBoxes, W, H, 10);
+  for (const lb of labelBoxes) {
+    if (lb.moved) {
+      g.strokeStyle = 'rgba(255,255,255,0.28)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(lb.anchorX, lb.anchorY);
+      g.lineTo(lb.x, lb.y - lb.h * 0.45);
+      g.stroke();
+    }
+    g.font = '700 ' + lb.fontSize + 'px "JetBrains Mono", monospace';
     g.textAlign = 'center';
-    g.fillStyle = 'rgba(255,255,255,0.94)';
-    g.fillText(String(p.label || ''), p.x, p.y + r + 20);
+    g.fillStyle = 'rgba(8,10,14,0.72)';
+    g.beginPath();
+    if (typeof g.roundRect === 'function') {
+      g.roundRect(lb.x - lb.w * 0.5, lb.y - lb.h * 0.68, lb.w, lb.h, 6);
+    } else {
+      g.rect(lb.x - lb.w * 0.5, lb.y - lb.h * 0.68, lb.w, lb.h);
+    }
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.96)';
+    g.fillText(lb.text, lb.x, lb.y);
   }
 }`,
   },

@@ -1,0 +1,1303 @@
+{
+  "schema": "mde/catalog/2",
+  "payloadContract": "unified scene.content (mde/v7)",
+  "layoutCount": 29,
+  "families": [
+    "cinema-media",
+    "code-terminal",
+    "data-viz",
+    "editorial-2d",
+    "spatial-3d",
+    "web-capture"
+  ],
+  "layouts": [
+    {
+      "id": "cinema-title",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "cinema-media",
+      "intentTags": [
+        "hook",
+        "intro",
+        "photo",
+        "kenburns",
+        "cinematic"
+      ],
+      "description": "Full-bleed cinematic opening with Ken Burns image scrim and hero typography.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "badge?",
+        "stage"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 3,
+        "ideal": 8,
+        "max": 18
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Full-bleed cinematic opening with Ken Burns image scrim and hero typography.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.cinema-title",
+        "layout": "cinema-title",
+        "title": "cinema-title"
+      }
+    },
+    {
+      "id": "collage-nostalgia",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "cinema-media",
+      "intentTags": [
+        "archive",
+        "collage",
+        "gallery",
+        "timeline"
+      ],
+      "description": "Layered angled photo collage cards with subtle depth drift.",
+      "requiredContentFields": [
+        "items"
+      ],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "items[i]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 11,
+        "max": 22
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Layered angled photo collage cards with subtle depth drift.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.collage-nostalgia",
+        "layout": "collage-nostalgia",
+        "title": "collage-nostalgia"
+      }
+    },
+    {
+      "id": "split-story",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "cinema-media",
+      "intentTags": [
+        "story",
+        "photo",
+        "media",
+        "history"
+      ],
+      "description": "Split layout pairing high-res photo/media with structured narrative cards.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "items[i]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 10,
+        "max": 20
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Split layout pairing high-res photo/media with structured narrative cards.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.split-story",
+        "layout": "split-story",
+        "title": "split-story"
+      }
+    },
+    {
+      "id": "video-overlay-card",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "cinema-media",
+      "intentTags": [
+        "video",
+        "broll",
+        "archive",
+        "documentary",
+        "overlay"
+      ],
+      "description": "Real B-roll or framed archive video coexisting with editorial vector callouts and trend lines.",
+      "requiredContentFields": [
+        "mediaRef"
+      ],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "content.video",
+        "callouts[i]",
+        "content.trendLine"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap",
+        "ffmpeg-muxer"
+      ],
+      "durationSec": {
+        "min": 3,
+        "ideal": 10,
+        "max": 22
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Real B-roll or framed archive video coexisting with editorial vector callouts and trend lines.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.video-overlay-card",
+        "layout": "video-overlay-card",
+        "title": "video-overlay-card"
+      }
+    },
+    {
+      "id": "code",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "code-terminal",
+      "intentTags": [
+        "code",
+        "snippet",
+        "shiki",
+        "vscode"
+      ],
+      "description": "VS Code-grade Shiki syntax-highlighted CodeSurface with auto-wrap and line focus.",
+      "requiredContentFields": [
+        "lines"
+      ],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "content.code"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 24
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "VS Code-grade Shiki syntax-highlighted CodeSurface with auto-wrap and line focus.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.code",
+        "layout": "code",
+        "title": "code"
+      }
+    },
+    {
+      "id": "code-evolution",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "code-terminal",
+      "intentTags": [
+        "diff",
+        "refactor",
+        "before-after",
+        "migration"
+      ],
+      "description": "Semantic Light (legacy) vs Dark (target) side-by-side Shiki code diff.",
+      "requiredContentFields": [
+        "beforeLines",
+        "afterLines"
+      ],
+      "targetableSlots": [
+        "title",
+        "content.before",
+        "content.after"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 24
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Semantic Light (legacy) vs Dark (target) side-by-side Shiki code diff.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.code-evolution",
+        "layout": "code-evolution",
+        "title": "code-evolution"
+      }
+    },
+    {
+      "id": "hybrid-tool-cards",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "code-terminal",
+      "intentTags": [
+        "cli",
+        "tools",
+        "commands",
+        "terminal"
+      ],
+      "description": "White cards embedding dark monospace CLI command bars and status pills.",
+      "requiredContentFields": [
+        "tools"
+      ],
+      "targetableSlots": [
+        "title",
+        "tools[i]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 10,
+        "max": 20
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "White cards embedding dark monospace CLI command bars and status pills.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.hybrid-tool-cards",
+        "layout": "hybrid-tool-cards",
+        "title": "hybrid-tool-cards"
+      }
+    },
+    {
+      "id": "data-chart",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "data-viz",
+      "intentTags": [
+        "chart",
+        "benchmark",
+        "metrics",
+        "line",
+        "bar",
+        "growth"
+      ],
+      "description": "Animated SVG line/bar chart bound directly to imports.data JSON datasets.",
+      "requiredContentFields": [
+        "type",
+        "points"
+      ],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "bars[i] (bar only)",
+        "points[i] (line only)",
+        "content.line"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap",
+        "editorial-svg"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 26
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Animated SVG line/bar chart bound directly to imports.data JSON datasets.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.data-chart",
+        "layout": "data-chart",
+        "title": "data-chart"
+      }
+    },
+    {
+      "id": "donut-breakdown",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "data-viz",
+      "intentTags": [
+        "donut",
+        "pie",
+        "breakdown",
+        "data",
+        "chart",
+        "economy"
+      ],
+      "description": "Animated SVG donut ring chart with semantic token roles and IBM Plex Mono legend cards.",
+      "requiredContentFields": [
+        "segments"
+      ],
+      "targetableSlots": [
+        "title",
+        "content.ring",
+        "content.center",
+        "segments[i]",
+        "segments[id]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap",
+        "editorial-svg"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 24
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Animated SVG donut ring chart with semantic token roles and IBM Plex Mono legend cards.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.donut-breakdown",
+        "layout": "donut-breakdown",
+        "title": "donut-breakdown"
+      }
+    },
+    {
+      "id": "editorial-data",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "data-viz",
+      "intentTags": [
+        "ratio",
+        "dot-matrix",
+        "segmented-bar",
+        "stats"
+      ],
+      "description": "Editorial dot-matrix or segmented bar visualization with hatched remaining zones.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "subtitle?"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 3,
+        "ideal": 9,
+        "max": 18
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Editorial dot-matrix or segmented bar visualization with hatched remaining zones.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.editorial-data",
+        "layout": "editorial-data",
+        "title": "editorial-data"
+      }
+    },
+    {
+      "id": "latency-brace",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "data-viz",
+      "intentTags": [
+        "latency",
+        "io",
+        "comparison",
+        "timeline"
+      ],
+      "description": "Dual stacked horizontal timelines highlighting shared I/O wait time.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 10,
+        "max": 18
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Dual stacked horizontal timelines highlighting shared I/O wait time.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.latency-brace",
+        "layout": "latency-brace",
+        "title": "latency-brace"
+      }
+    },
+    {
+      "id": "before-after",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "comparison",
+        "contrast",
+        "migration",
+        "wipe"
+      ],
+      "description": "Light legacy card vs dark target card with optional scanner wipe beam.",
+      "requiredContentFields": [
+        "before",
+        "after"
+      ],
+      "targetableSlots": [
+        "title",
+        "content.before",
+        "content.after",
+        "content.verdict"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 24
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Light legacy card vs dark target card with optional scanner wipe beam.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.before-after",
+        "layout": "before-after",
+        "title": "before-after"
+      }
+    },
+    {
+      "id": "chapter-card",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "chapter",
+        "break",
+        "act",
+        "respiration"
+      ],
+      "description": "High-impact chapter divider with animated accent bar and display title pill.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "stage"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 2,
+        "ideal": 6,
+        "max": 14
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "High-impact chapter divider with animated accent bar and display title pill.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.chapter-card",
+        "layout": "chapter-card",
+        "title": "chapter-card"
+      }
+    },
+    {
+      "id": "character-stage",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "character",
+        "avatar",
+        "story",
+        "dialogue",
+        "lip-sync",
+        "vector",
+        "rive"
+      ],
+      "description": "Hybrid Editorial Flat Vector v3 + deterministic Rive WASM actor on 3-layer parallax stage.",
+      "requiredContentFields": [
+        "characterRef"
+      ],
+      "targetableSlots": [
+        "title",
+        "character:<ref>",
+        "dialogue[i]",
+        "stage"
+      ],
+      "compatibleBackends": [
+        "editorial-svg",
+        "rive-wasm",
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 3,
+        "ideal": 12,
+        "max": 26
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Hybrid Editorial Flat Vector v3 + deterministic Rive WASM actor on 3-layer parallax stage.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.character-stage",
+        "layout": "character-stage",
+        "title": "character-stage"
+      }
+    },
+    {
+      "id": "comparison-arena",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "languages",
+        "versus",
+        "grid",
+        "logos"
+      ],
+      "description": "Side-by-side showcase cards with unboxed official brand logos.",
+      "requiredContentFields": [
+        "items"
+      ],
+      "targetableSlots": [
+        "title",
+        "items[i]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 10,
+        "max": 20
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Side-by-side showcase cards with unboxed official brand logos.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.comparison-arena",
+        "layout": "comparison-arena",
+        "title": "comparison-arena"
+      }
+    },
+    {
+      "id": "comparison-matrix",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "matrix",
+        "table",
+        "features",
+        "audit"
+      ],
+      "description": "Structured comparison table with high-contrast checks, error pills, and hatched cells.",
+      "requiredContentFields": [
+        "rows"
+      ],
+      "targetableSlots": [
+        "title",
+        "rows[i]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 11,
+        "max": 22
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Structured comparison table with high-contrast checks, error pills, and hatched cells.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.comparison-matrix",
+        "layout": "comparison-matrix",
+        "title": "comparison-matrix"
+      }
+    },
+    {
+      "id": "cycle-loop",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "loop",
+        "iteration",
+        "feedback",
+        "agents"
+      ],
+      "description": "Orbital feedback loop with sweeping progress arc and live iteration counter.",
+      "requiredContentFields": [
+        "steps"
+      ],
+      "targetableSlots": [
+        "title",
+        "content.center",
+        "steps[i]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap",
+        "editorial-svg"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 22
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Orbital feedback loop with sweeping progress arc and live iteration counter.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.cycle-loop",
+        "layout": "cycle-loop",
+        "title": "cycle-loop"
+      }
+    },
+    {
+      "id": "decomposition-tree",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "tree",
+        "architecture",
+        "breakdown",
+        "hierarchy"
+      ],
+      "description": "Anchor node connected via orthogonal SVG paths to stacked branch cards.",
+      "requiredContentFields": [
+        "branches"
+      ],
+      "targetableSlots": [
+        "title",
+        "content.root",
+        "branches[i]"
+      ],
+      "compatibleBackends": [
+        "editorial-svg",
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 24
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Anchor node connected via orthogonal SVG paths to stacked branch cards.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.decomposition-tree",
+        "layout": "decomposition-tree",
+        "title": "decomposition-tree"
+      }
+    },
+    {
+      "id": "flow-diagram",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "pipeline",
+        "flow",
+        "api",
+        "routing",
+        "packets"
+      ],
+      "description": "Multi-source Bézier pipeline with traveling data packets converging on target card.",
+      "requiredContentFields": [
+        "sources",
+        "target"
+      ],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "sources[i]",
+        "content.target",
+        "wires[i]"
+      ],
+      "compatibleBackends": [
+        "editorial-svg",
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 24
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Multi-source Bézier pipeline with traveling data packets converging on target card.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.flow-diagram",
+        "layout": "flow-diagram",
+        "title": "flow-diagram"
+      }
+    },
+    {
+      "id": "inline-char-diff",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "bug",
+        "diff",
+        "precision",
+        "logic"
+      ],
+      "description": "Side-by-side strings highlighting subtle critical logic bugs.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "content.left",
+        "content.right"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 3,
+        "ideal": 8,
+        "max": 16
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Side-by-side strings highlighting subtle critical logic bugs.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.inline-char-diff",
+        "layout": "inline-char-diff",
+        "title": "inline-char-diff"
+      }
+    },
+    {
+      "id": "kinetic-text",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "kinetic",
+        "typography",
+        "title",
+        "ad",
+        "vector",
+        "text"
+      ],
+      "description": "Vector kinetic typography (word-pop, char-spring, mask-rise, outline-draw).",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "badge?",
+        "stage"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap",
+        "editorial-svg"
+      ],
+      "durationSec": {
+        "min": 2,
+        "ideal": 8,
+        "max": 16
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Vector kinetic typography (word-pop, char-spring, mask-rise, outline-draw).",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.kinetic-text",
+        "layout": "kinetic-text",
+        "title": "kinetic-text"
+      }
+    },
+    {
+      "id": "metaphor-diagram",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "metaphor",
+        "circuit",
+        "balance",
+        "pyramid",
+        "gauge",
+        "documentary",
+        "economy",
+        "flat-vector"
+      ],
+      "description": "Animated documentary flat vector metaphors (closed-circuit, balance-scale, age-pyramid, pressure-gauge, horizon-timeline).",
+      "requiredContentFields": [
+        "kind"
+      ],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "nodes[i]",
+        "flows[i]",
+        "content.left",
+        "content.right",
+        "cohorts[i]",
+        "markers[i]",
+        "events[i]"
+      ],
+      "compatibleBackends": [
+        "editorial-svg",
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 5,
+        "ideal": 14,
+        "max": 28
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "surfaceDark",
+        "ink",
+        "inkMuted",
+        "inkOnDark",
+        "accent",
+        "secondary",
+        "warning",
+        "connector"
+      ],
+      "whenToUse": "Use whenever narration explains an economic, systemic, demographic, or causal mechanism instead of falling back to KPI cards.",
+      "avoidWhen": "Avoid for single-word punchlines or verbatim code listings.",
+      "sampleScene": {
+        "id": "demo-metaphor",
+        "layout": "metaphor-diagram",
+        "title": "La boucle fermée de la dette",
+        "content": {
+          "kind": "closed-circuit",
+          "centerMetric": "90 %",
+          "centerLabel": "DOMESTIQUE"
+        }
+      }
+    },
+    {
+      "id": "migration-grid",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "modules",
+        "migration",
+        "progress",
+        "checklist"
+      ],
+      "description": "Directory perimeter tracking progressive module migration with live counter.",
+      "requiredContentFields": [
+        "items"
+      ],
+      "targetableSlots": [
+        "title",
+        "items[i]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 10,
+        "max": 20
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Directory perimeter tracking progressive module migration with live counter.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.migration-grid",
+        "layout": "migration-grid",
+        "title": "migration-grid"
+      }
+    },
+    {
+      "id": "punchline",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "punchline",
+        "minimal",
+        "statement",
+        "conclusion"
+      ],
+      "description": "Minimalist statement frame surrounded by generous breathing space.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "content.statement"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 2,
+        "ideal": 6,
+        "max": 14
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Minimalist statement frame surrounded by generous breathing space.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.punchline",
+        "layout": "punchline",
+        "title": "punchline"
+      }
+    },
+    {
+      "id": "strikethrough-stamp",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "myth",
+        "refutation",
+        "stamp",
+        "correction"
+      ],
+      "description": "Animated red strikethrough, ghosting opacity, and spring-loaded tilted stamp.",
+      "requiredContentFields": [
+        "claim"
+      ],
+      "targetableSlots": [
+        "title",
+        "content.claim",
+        "content.stamp",
+        "content.reality"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 3,
+        "ideal": 8,
+        "max": 16
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Animated red strikethrough, ghosting opacity, and spring-loaded tilted stamp.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.strikethrough-stamp",
+        "layout": "strikethrough-stamp",
+        "title": "strikethrough-stamp"
+      }
+    },
+    {
+      "id": "timeline-rail",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "editorial-2d",
+      "intentTags": [
+        "history",
+        "milestones",
+        "chronology",
+        "roadmap"
+      ],
+      "description": "Horizontal animated progress rail with playhead and milestone cards.",
+      "requiredContentFields": [
+        "milestones"
+      ],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "milestones[i]"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap",
+        "editorial-svg"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 24
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Horizontal animated progress rail with playhead and milestone cards.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.timeline-rail",
+        "layout": "timeline-rail",
+        "title": "timeline-rail"
+      }
+    },
+    {
+      "id": "isometric-voxel",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "spatial-3d",
+      "intentTags": [
+        "3d",
+        "isometric",
+        "voxel",
+        "layers",
+        "stack"
+      ],
+      "description": "Multi-face isometric 3D SVG layer stack over a dashed wireframe grid.",
+      "requiredContentFields": [
+        "layers"
+      ],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "layers[i]"
+      ],
+      "compatibleBackends": [
+        "editorial-svg",
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 11,
+        "max": 22
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Multi-face isometric 3D SVG layer stack over a dashed wireframe grid.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.isometric-voxel",
+        "layout": "isometric-voxel",
+        "title": "isometric-voxel"
+      }
+    },
+    {
+      "id": "spatial-3d",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "spatial-3d",
+      "intentTags": [
+        "3d",
+        "webgl",
+        "canvas",
+        "orbit",
+        "spatial",
+        "network",
+        "architecture",
+        "nodes"
+      ],
+      "description": "Deterministic 3D orbital stage (Canvas 3D projection driven by seekTo(t)) with depth-sorted nodes, glowing edges, and floating labels.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "nodes[i]"
+      ],
+      "compatibleBackends": [
+        "canvas-2d-3d",
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 4,
+        "ideal": 12,
+        "max": 24
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Deterministic 3D orbital stage (Canvas 3D projection driven by seekTo(t)) with depth-sorted nodes, glowing edges, and floating labels.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.spatial-3d",
+        "layout": "spatial-3d",
+        "title": "spatial-3d"
+      }
+    },
+    {
+      "id": "browser-tour",
+      "version": "7.0.0",
+      "status": "stable",
+      "family": "web-capture",
+      "intentTags": [
+        "website",
+        "demo",
+        "live",
+        "product",
+        "scroll"
+      ],
+      "description": "Crisp 2D browser window displaying a live Playwright capture with smooth scroll waypoints.",
+      "requiredContentFields": [],
+      "targetableSlots": [
+        "title",
+        "subtitle?",
+        "stage"
+      ],
+      "compatibleBackends": [
+        "html-tailwind-gsap"
+      ],
+      "durationSec": {
+        "min": 5,
+        "ideal": 14,
+        "max": 28
+      },
+      "tokensUsed": [
+        "canvas",
+        "surface",
+        "ink",
+        "inkMuted",
+        "accent"
+      ],
+      "whenToUse": "Crisp 2D browser window displaying a live Playwright capture with smooth scroll waypoints.",
+      "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
+      "sampleScene": {
+        "key": "demo.browser-tour",
+        "layout": "browser-tour",
+        "title": "browser-tour"
+      }
+    }
+  ]
+}

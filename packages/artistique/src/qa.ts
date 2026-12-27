@@ -24,7 +24,7 @@ function estimateSpeechSec(text: string): number {
 
 export function runStaticQa(spec: MdeProjectSpec, baseDir?: string): QaReport {
   const issues: QaIssue[] = [];
-  const seenIds = new Set<string>();
+  const seenIds = new Set<string | undefined>();
   const webKeys = new Set(Object.keys(spec.imports?.web || {}));
   const assetKeys = new Set(Object.keys(spec.imports?.assets || {}));
   const dataKeys = new Set(Object.keys(spec.imports?.data || {}));

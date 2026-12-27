@@ -219,6 +219,37 @@ export const STYLE_PACKS: StylePackSpec[] = [
     },
     safeZone: { top: 64, right: 96, bottom: 64, left: 96 },
   },
+  {
+    id: 'tokyo-washi-econ',
+    name: 'Tokyo Washi & Kurenai',
+    description: 'Warm washi paper (#F4EFE6), sumi ink (#181A20), kurenai vermilion (#C83E2B), ai-iro indigo (#2C4A6E), and kintsugi gold (#B88A44).',
+    theme: 'light-editorial',
+    colors: {
+      canvas: '#F4EFE6',
+      surface: '#FBF8F2',
+      surfaceDark: '#11151E',
+      ink: '#181A20',
+      inkMuted: '#5A5750',
+      inkOnDark: '#F4EFE6',
+      accent: '#C83E2B',
+      success: '#3D6B59',
+      warning: '#B88A44',
+      danger: '#C83E2B',
+      connector: '#B8AFA0',
+    },
+    typography: {
+      display: 'Shippori Mincho',
+      body: 'Plus Jakarta Sans',
+      mono: 'IBM Plex Mono',
+      source: 'google',
+    },
+    motion: {
+      enterEase: 'power3.out',
+      panEase: 'power2.inOut',
+      defaultTransition: { type: 'dissolve', duration: 0.42 },
+    },
+    safeZone: { top: 64, right: 96, bottom: 64, left: 96 },
+  },
 ];
 
 export function listStylePacks(): Array<{

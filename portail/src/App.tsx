@@ -5,6 +5,7 @@ import { HomePage } from './pages/HomePage';
 import { StudioPage } from './pages/StudioPage';
 import { VoicePage } from './pages/VoicePage';
 import { AgentsPage } from './pages/AgentsPage';
+import { MotionDocsPage } from './pages/MotionDocsPage';
 
 function PageTransition({ children }: { children: React.ReactNode }) {
   return (
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/studio" element={<PageTransition><StudioPage /></PageTransition>} />
           <Route path="/voice" element={<PageTransition><VoicePage /></PageTransition>} />
           <Route path="/agents" element={<PageTransition><AgentsPage /></PageTransition>} />
+          <Route path="/docs" element={<PageTransition><MotionDocsPage /></PageTransition>} />
         </Route>
       </Routes>
     </AnimatePresence>

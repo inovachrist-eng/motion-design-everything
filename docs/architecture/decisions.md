@@ -93,3 +93,45 @@
 - **Raisonnement** : Une vidéo avec une mauvaise synchro voix/image reste amateure même avec de beaux graphismes. Les timestamps sont déjà disponibles gratuitement dans `msedge-tts`.
 - **Conséquences** : Rythme narratif naturel, zéro silence mort involontaire, révélations visuelles calées sur la voix, sous-titres exacts et zéro dérive A/V.
 - **Alternatives rejetées** : Option 1 (ajustement manuel fragile et sans synchro intra-scène).
+
+
+---
+
+## ADR-008 — Unification du payload métier sous `scene.content` et de l'identifiant sous `key` en `mde/v7` (`7.0.0`)
+
+- **Problème identifié** : L'audit forensique de `entrainement/3/v4.1/storyboard.mde.json` (44 scènes) révèle 9 clés racines de payload concurrentes (`content`, `data`, `archetypeData`, `chart`, `flowDiagram`, `timelineRail`, `stats`, `quote`, `dialogue`), une divergence interne sur `video-overlay-card` (`mode`/`callout` vs `frameMode`/`callouts`), et un double identifiant (`key` vs `id`).
+- **Solution choisie** : En `mde/v7` strict (`schemas/storyboard-v7.schema.json`), `key` est l'unique identifiant canonique (`id` interdit) et `content` est l'unique clé de payload métier (ou `composition` pour le Scene Graph libre). Migration automatique assurée par `scripts/mde-migrate.mjs --to v7`.
+- **Alternatives rejetées** : Créer une 10e clé (`payload`) ou tolérer `data` + `content` en parallèle dans le validateur strict.
+
+---
+
+## ADR-009 — Introduction de `MDE IR` (`MdeIrProject`) entre validation statique et backends
+
+- **Problème identifié** : L'hydratation mutative `hydrateV6ToRuntime` provoquait des calculs temporels dupliqués (dérive A/V de `+5.04s` sur les transitions `cut` et `+12.6s` sur le curseur lip-sync RMS) et l'invalidation à 100 % du cache MP4 via `sceneIndex`/`totalScenes`.
+- **Solution choisie** : `packages/artistique/src/ir.ts` produit un `MdeIrProject` immuable avec tokens aplatis, calcul frame-exact (`overlapOutFrames === 0` sur `cut`), découpage `rmsSlice` aligné sur `timelineStartFrame`, `depGraph` et `cacheHash` pur.
+
+---
+
+## ADR-010 — Registre déclaratif de `targetableSlots` et machine à états (FSM) des cues
+
+- **Problème identifié** : Sur `v4.1`, 23/44 scènes ciblaient `"subtitle"` inexistant, 6/6 scènes `character-stage` envoyaient `trigger`/`attitude` vers `title`/`subtitle`, `v4-40` ciblait `bars[0]` sur un `line` chart, et 8 scènes dupliquaient `reveal`.
+- **Solution choisie** : `packages/artistique/src/component-manifest.ts` déclare pour chaque composant ses `targetableSlots`, sa matrice `SUPPORTED_ACTIONS_BY_SLOT_KIND`, ses bornes de durée (`durationBounds`) et son `costProfile`. Le validateur suit l'état `{ hidden, visible }` par slot.
+
+---
+
+## ADR-011 — Pipeline de validation statique unique à 6 niveaux (zéro effet de bord avant rendu)
+
+- **Problème identifié** : `render-artistique.mjs` appelait `resolveMdeProject()` (captures Playwright) avant `validateMdeStrict()`, tandis que `validate-mde.mjs` ne chargeait ni `visionRef` ni `tokensRef`.
+- **Solution choisie** : `validateMdeProjectMultilevel()` (`packages/artistique/src/validator-v7.ts`) exécute de façon pure les 6 niveaux (Syntaxe, Sémantique/Slots, Temporel/Audio, Géométrie, Ressources, Capacités/Contrats) avant toute capture web ou rendu Chrome/FFmpeg, en émettant des `MdeDiagnostic` structurés.
+
+---
+
+## ADR-012 — Contrats par expressions JSON typées fermées (`ContractExpr`) — Zéro JS arbitraire
+
+- **Solution choisie** : `packages/artistique/src/contract-engine.ts` évalue un AST JSON fermé (`exists`, `eq`, `gt`, `contrastGte`, `implies`, `and`, `or`, `not`, etc.) sans `eval()` ni `new Function()`.
+
+---
+
+## ADR-013 — Consolidation TypeScript d'abord, Rust `ms-mde-core` ciblé sur les chemins chauds validés
+
+- **Solution choisie** : Toutes les règles sémantiques v7, `MDE IR` et manifestes sont consolidés en TypeScript pur (~13 ms pour 44 scènes). Le traitement audio PCM RMS passe en **streaming chunké** (corrigeant le crash `64 Mo` sur 60 min). `crates/ms-mde-core` est mis à jour pour lire `chapters[]` hiérarchiques et reste prêt pour une extension NAPI-RS ultérieure.

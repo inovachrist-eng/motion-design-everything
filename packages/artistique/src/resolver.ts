@@ -4,6 +4,7 @@ import path from 'node:path';
 import { autoDirectMdeSpec } from './autopilot.ts';
 import { resolveExternalTokensAndVision } from './contracts.ts';
 import { hydrateV6ToRuntime } from './mde-v6.ts';
+import { flattenProjectScenes } from './migrator.ts';
 import type { ArtistiqueChartSpec, ArtistiqueVideoSpec, MdeProjectSpec } from './types.ts';
 
 export interface ResolvedMdeContext {
@@ -44,6 +45,9 @@ export function resolveMdeProject(
   },
 ): ResolvedMdeContext {
   const { spec: hydratedSpec } = resolveExternalTokensAndVision(rawSpec, opts.baseDir);
+  if (Array.isArray(hydratedSpec.chapters) && hydratedSpec.chapters.length > 0 && (!hydratedSpec.scenes || hydratedSpec.scenes.length === 0)) {
+    hydratedSpec.scenes = flattenProjectScenes(hydratedSpec).map((f) => f.scene);
+  }
   let spec: ArtistiqueVideoSpec = hydrateV6ToRuntime(hydratedSpec);
   if (spec.direction?.autoDirector === true) {
     spec = autoDirectMdeSpec(spec).spec;
@@ -175,6 +179,20 @@ export function resolveMdeProject(
         trimStart: scene.clipAudio?.trimStart ?? scene.background.trimStart ?? 0,
       };
     }
+    for (const bag of [scene.archetypeData, scene.content]) {
+      if (bag && typeof bag === 'object' && typeof bag.mediaRef === 'string' && !bag.videoSrc) {
+        const resolved = resolveRef(bag.mediaRef);
+        if (resolved) bag.videoSrc = resolved;
+      }
+      if (bag && typeof bag === 'object' && Array.isArray(bag.plates)) {
+        for (const pl of bag.plates) {
+          if (pl && typeof pl === 'object' && typeof pl.mediaRef === 'string' && !pl.src) {
+            const resolved = resolveRef(pl.mediaRef);
+            if (resolved) pl.src = resolved;
+          }
+        }
+      }
+    }
   }
 
   // Normalize top-level direction fallbacks
@@ -188,6 +206,17 @@ export function resolveMdeProject(
           sb.src = safeResolveLocal(opts.baseDir, sb.src, opts.repoRoot);
         }
       }
+    }
+    if (spec.direction.audioTrack) {
+      const refResolved = resolveRef(spec.direction.audioTrack);
+      if (refResolved) {
+        spec.direction.audioTrack = refResolved;
+      } else if (!path.isAbsolute(spec.direction.audioTrack)) {
+        spec.direction.audioTrack = safeResolveLocal(opts.baseDir, spec.direction.audioTrack, opts.repoRoot);
+      }
+    }
+    if (spec.audioBlueprintRef && !path.isAbsolute(spec.audioBlueprintRef)) {
+      spec.audioBlueprintRef = safeResolveLocal(opts.baseDir, spec.audioBlueprintRef, opts.repoRoot);
     }
     if (!spec.format && spec.direction.format) spec.format = spec.direction.format;
     if (!spec.theme && spec.direction.theme) spec.theme = spec.direction.theme;

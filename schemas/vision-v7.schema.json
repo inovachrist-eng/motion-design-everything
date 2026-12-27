@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://motion-design-everything.local/schemas/vision-v7.schema.json",
+  "title": "MDE v7 Vision & Narrative Direction Specification",
+  "description": "Art direction, narrative acts, pacing constraints, camera/transition grammar, and declarative contracts.",
+  "type": "object",
+  "required": ["schemaVersion", "mode", "tokensRef", "acts"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": "7.0.0" },
+    "mode": {
+      "type": "string",
+      "enum": ["documentary", "keynote", "product-demo", "kinetic-editorial"]
+    },
+    "tokensRef": { "type": "string", "minLength": 1 },
+    "audioBlueprintRef": { "type": "string" },
+    "stylePack": { "type": "string" },
+    "acts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["key", "title"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-zA-Z0-9_.:-]+$" },
+          "title": { "type": "string", "minLength": 1 },
+          "mood": { "type": "string" },
+          "visualWorld": { "type": "string" },
+          "paceSec": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "number", "minimum": 1 },
+              { "type": "number", "minimum": 1 }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "maxConsecutiveSameLayout": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "cameraGrammar": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "transitionGrammar": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "scenes": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "checkKind", "severity", "assert", "suggestedFix"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "checkKind": {
+            "type": "string",
+            "enum": [
+              "deterministic_blocking",
+              "formal_invariant",
+              "cost_estimate",
+              "heuristic_quality",
+              "visual_post_render"
+            ]
+          },
+          "severity": { "type": "string", "enum": ["error", "warn", "info"] },
+          "when": { "type": "object" },
+          "assert": { "type": "object" },
+          "suggestedFix": { "type": "string" }
+        }
+      }
+    }
+  }
+}

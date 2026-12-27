@@ -20,10 +20,12 @@ import {
   migrateV5ToV6,
   patchMdeScene,
   patchSceneElement,
+  queryMdeCapabilities,
   runStaticQa,
   searchAvailableIcons,
   upsertKeyframe,
   moveTrack,
+  validateMdeProjectMultilevel,
   validateMdeStrict,
 } from '../../../packages/artistique/src/index.ts';
 import {
@@ -33,6 +35,7 @@ import {
 } from '../../../packages/component-registry/src/index.ts';
 import { validateMdeSpec } from '../../../packages/shared-schemas/src/index.ts';
 import { apiRequest, compactJson, paginate } from './client.ts';
+import { registerFilmTools } from './film-tools.ts';
 import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
 
 const execFileAsync = promisify(execFile);
@@ -443,17 +446,43 @@ export function createMotionStudioMcpServer(): McpServer {
   );
 
   server.tool(
+    'query_mde_capabilities',
+    'Low-token AI discoverability endpoint: returns compact component manifest signatures (targetableSlots, requiredContentFields, durationBounds, compatibleBackends).',
+    {
+      component_id: z.string().optional(),
+      intent: z.string().optional(),
+      family: z.enum(['editorial-2d', 'cinema-media', 'spatial-3d', 'code-terminal', 'data-viz', 'web-capture']).optional(),
+      backend: z.enum(['html-tailwind-gsap', 'editorial-svg', 'canvas-2d-3d', 'webgl-shader', 'rive-wasm', 'ffmpeg-muxer']).optional(),
+    },
+    async ({ component_id, intent, family, backend }) => {
+      const caps = queryMdeCapabilities({ componentId: component_id, intent, family, backend });
+      return { content: [{ type: 'text', text: compactJson(caps) }] };
+    },
+  );
+
+  server.tool(
     'validate_mde',
-    'Validate an .mde.json file against the strict MDE v4/v5 Zod schema and run static QA (dead silence, missing refs, duplicate IDs).',
-    { mde_path: z.string().min(1) },
-    async ({ mde_path }) => {
+    'Validate an .mde.json file (v4–v7) with multilevel static validation (syntax, semantic slots, temporal/audio, geometry, resources, capabilities, contracts).',
+    { mde_path: z.string().min(1), v7_strict: z.boolean().optional() },
+    async ({ mde_path, v7_strict }) => {
       const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const baseDir = path.dirname(path.resolve(mde_path));
+      const multi = validateMdeProjectMultilevel(raw, {
+        file: path.basename(mde_path),
+        baseDir,
+        repoRoot: REPO_ROOT,
+        strictV7: v7_strict ?? raw.$schema === 'mde/v7',
+        checkFilesOnDisk: true,
+      });
+      if (raw.$schema === 'mde/v7' || v7_strict) {
+        return { content: [{ type: 'text', text: compactJson(multi) }] };
+      }
       const schemaRes = validateMdeSpec(raw);
       if (!schemaRes.ok) {
-        return { content: [{ type: 'text', text: compactJson({ ok: false, schema_errors: schemaRes.errors }) }] };
+        return { content: [{ type: 'text', text: compactJson({ ok: false, schema_errors: schemaRes.errors, diagnostics: multi.diagnostics }) }] };
       }
-      const qa = runStaticQa(schemaRes.data as never, path.dirname(path.resolve(mde_path)));
-      return { content: [{ type: 'text', text: compactJson({ ok: qa.ok, score: qa.score, issues: qa.issues }) }] };
+      const qa = runStaticQa(schemaRes.data as never, baseDir);
+      return { content: [{ type: 'text', text: compactJson({ ok: qa.ok && multi.ok, score: qa.score, issues: qa.issues, diagnostics: multi.diagnostics }) }] };
     },
   );
 
@@ -1611,6 +1640,7 @@ export function createMotionStudioMcpServer(): McpServer {
     }),
   );
 
+  registerFilmTools(server, REPO_ROOT);
   return server;
 }
 

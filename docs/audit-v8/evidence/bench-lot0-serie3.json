@@ -1,0 +1,246 @@
+{
+  "date": "2026-12-26T20:42:17.547Z",
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i5-7300U CPU @ 2.60GHz",
+    "threads": 4,
+    "ramGb": 7.9,
+    "freeGbAtStart": 2
+  },
+  "profile": "preview",
+  "passes": 3,
+  "budget": {
+    "spreadPct": 15,
+    "latencyMs": 5,
+    "driftFrames": 1
+  },
+  "quiet": {
+    "loadPct": 20,
+    "maxWaitSec": 60
+  },
+  "results": {
+    "latency": {
+      "firstMs": 0.059,
+      "medianMs": 0.001,
+      "ok": true
+    },
+    "2d": {
+      "secPerFrame": 0.0994,
+      "startupSec": 14.8,
+      "peakMb": 778,
+      "spreadPct": 14.5,
+      "maxDriftFrames": 0,
+      "maxLengthErrorFrames": 0,
+      "ok": true,
+      "short": [
+        {
+          "wallSec": 24.39,
+          "phases": {
+            "prepareSec": 0.37,
+            "captureSec": 21.06,
+            "assembleSec": 2.19
+          },
+          "loadBeforePct": 5,
+          "waitedSec": 2,
+          "peakMb": 525,
+          "memSamples": 12,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 27.13,
+          "phases": {
+            "prepareSec": 0.41,
+            "captureSec": 23.83,
+            "assembleSec": 2.18
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 764,
+          "memSamples": 13,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 24.23,
+          "phases": {
+            "prepareSec": 0.3,
+            "captureSec": 21.13,
+            "assembleSec": 2.21
+          },
+          "loadBeforePct": 5,
+          "waitedSec": 2,
+          "peakMb": 527,
+          "memSamples": 11,
+          "cacheMb": 1.1,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ],
+      "long": [
+        {
+          "wallSec": 36.58,
+          "phases": {
+            "prepareSec": 0.44,
+            "captureSec": 31.15,
+            "assembleSec": 4.34
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 767,
+          "memSamples": 17,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 38.71,
+          "phases": {
+            "prepareSec": 0.43,
+            "captureSec": 33.17,
+            "assembleSec": 4.47
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 778,
+          "memSamples": 18,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 42.18,
+          "phases": {
+            "prepareSec": 0.43,
+            "captureSec": 36.57,
+            "assembleSec": 4.54
+          },
+          "loadBeforePct": 5,
+          "waitedSec": 2,
+          "peakMb": 770,
+          "memSamples": 20,
+          "cacheMb": 2.3,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ]
+    },
+    "3d": {
+      "secPerFrame": 0.1108,
+      "startupSec": 18.1,
+      "peakMb": 871,
+      "spreadPct": 38.3,
+      "maxDriftFrames": 0,
+      "maxLengthErrorFrames": 0,
+      "ok": false,
+      "short": [
+        {
+          "wallSec": 36.25,
+          "phases": {
+            "prepareSec": 0.42,
+            "captureSec": 31.84,
+            "assembleSec": 3.33
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 822,
+          "memSamples": 17,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 25.22,
+          "phases": {
+            "prepareSec": 0.41,
+            "captureSec": 20.82,
+            "assembleSec": 3.18
+          },
+          "loadBeforePct": 5,
+          "waitedSec": 2,
+          "peakMb": 798,
+          "memSamples": 12,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 28.77,
+          "phases": {
+            "prepareSec": 0.46,
+            "captureSec": 23.95,
+            "assembleSec": 3.73
+          },
+          "loadBeforePct": 4,
+          "waitedSec": 2,
+          "peakMb": 845,
+          "memSamples": 13,
+          "cacheMb": 3.8,
+          "videoSec": 4,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ],
+      "long": [
+        {
+          "wallSec": 44.72,
+          "phases": {
+            "prepareSec": 0.44,
+            "captureSec": 36.11,
+            "assembleSec": 7.05
+          },
+          "loadBeforePct": 4,
+          "waitedSec": 2,
+          "peakMb": 865,
+          "memSamples": 21,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 42.02,
+          "phases": {
+            "prepareSec": 0.43,
+            "captureSec": 33.72,
+            "assembleSec": 6.23
+          },
+          "loadBeforePct": 3,
+          "waitedSec": 2,
+          "peakMb": 871,
+          "memSamples": 20,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        },
+        {
+          "wallSec": 49.94,
+          "phases": {
+            "prepareSec": 0.49,
+            "captureSec": 42.1,
+            "assembleSec": 6.64
+          },
+          "loadBeforePct": 17,
+          "waitedSec": 2,
+          "peakMb": 850,
+          "memSamples": 23,
+          "cacheMb": 6.4,
+          "videoSec": 10,
+          "driftFrames": 0,
+          "lengthErrorFrames": 0
+        }
+      ]
+    }
+  },
+  "ok": false
+}

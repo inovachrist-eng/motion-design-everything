@@ -15,6 +15,13 @@ import {
 } from './diagrams.ts';
 import { compileCompositionHtml } from './scene-graph.ts';
 import { getLayout } from './layout-registry.ts';
+import { isDarkSurface } from './contrast-guard.ts';
+import { buildResolvedTokens } from './tokens-resolver.ts';
+import { formatFrenchTypography as _formatFrenchTypography } from './typography.ts';
+import './vector-story.ts';
+import './metaphor-diagram.ts';
+import './spatial-world-3d.ts';
+import { computeConstrainedRevealTimes } from './time-budget.ts';
 import {
   buildMotionBlurRuntimeJs,
   buildPhysicsRuntimeJs,
@@ -27,11 +34,16 @@ import type {
   ArtistiqueMood,
   ArtistiqueSceneSpec,
   ArtistiqueTheme,
+  CharacterRigSpec,
   FontConfigSpec,
   MotionBlurMode,
   PaletteOverrideSpec,
   SceneTimingMetadata,
 } from './types.ts';
+
+function regTokensBgHex(mood: ArtistiqueMood, palette?: PaletteOverrideSpec): string {
+  return buildResolvedTokens(palette, mood).canvas;
+}
 
 function esc(s: string | undefined): string {
   return String(s ?? '')
@@ -46,9 +58,7 @@ function esc(s: string | undefined): string {
  * so punctuation can never be orphaned alone on a new line.
  */
 export function formatFrenchTypography(s: string | undefined): string {
-  return esc(s)
-    .replace(/\s+([?!:;»])/g, '&nbsp;$1')
-    .replace(/(«)\s+/g, '$1&nbsp;');
+  return _formatFrenchTypography(s);
 }
 
 function toFileSrc(p?: string): string {
@@ -205,7 +215,7 @@ function renderChartHtml(scene: ArtistiqueSceneSpec, p: MoodPalette): string {
         <div class="text-2xl font-bold">${formatFrenchTypography(title)}</div>
         ${unit ? `<span class="font-mono text-lg ${p.muted}">${esc(unit)}</span>` : ''}
       </div>
-      <svg viewBox="0 0 ${W} ${H}" class="w-full h-[340px] overflow-visible">
+      <svg data-cue-target="content.line" viewBox="0 0 ${W} ${H}" class="w-full h-[340px] overflow-visible">
         <defs>
           <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="${p.accentHex}" stop-opacity="0.30" />
@@ -216,7 +226,7 @@ function renderChartHtml(scene: ArtistiqueSceneSpec, p: MoodPalette): string {
         <polyline points="${poly}" fill="none" stroke="${p.accentHex}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" class="art-chart-line" stroke-dasharray="2600" stroke-dashoffset="2600" />
         ${coords
           .map(
-            (c) => `<g class="art-chart-dot">
+            (c, pi) => `<g class="art-chart-dot" data-cue-target="points[${pi}]">
               <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.pt.highlight ? 11 : 7}" fill="${c.pt.highlight ? '#10B981' : p.accentHex}" />
               <text x="${c.x.toFixed(1)}" y="${(c.y - 18).toFixed(1)}" text-anchor="middle" fill="currentColor" font-size="22" font-weight="700">${esc(String(c.pt.value))}${esc(unit)}</text>
               <text x="${c.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="currentColor" opacity="0.65" font-size="20">${esc(c.pt.label)}</text>
@@ -227,7 +237,46 @@ function renderChartHtml(scene: ArtistiqueSceneSpec, p: MoodPalette): string {
     </div>`;
   }
 
-  // Bar / Timeline chart — readable external labels for short bars (< 24%)
+  // Diverging bar chart (centered zero axis) when any point value is negative
+  const hasNegative = points.some((pt) => Number(pt.value) < 0);
+  if (hasNegative) {
+    const maxAbs = Math.max(...points.map((pt) => Math.abs(Number(pt.value) || 0)), 1);
+    return `<div class="art-card mt-7 p-8 rounded-3xl ${p.card}" data-diverging="true">
+      <div class="flex items-center justify-between mb-7">
+        <div class="text-2xl font-bold">${formatFrenchTypography(title)}</div>
+        ${unit ? `<span class="font-mono text-lg ${p.muted}">${esc(unit)}</span>` : ''}
+      </div>
+      <div class="flex flex-col gap-6">
+        ${points
+          .map((pt, idx) => {
+            const val = Number(pt.value) || 0;
+            const halfPct = Math.max(6, Math.round((Math.abs(val) / maxAbs) * 92));
+            const labelStr = `${val > 0 ? '+' : ''}${esc(String(val))}${esc(unit)}`;
+            return `<div class="grid grid-cols-12 items-center gap-4" data-cue-target="bars[${idx}]">
+              <div class="col-span-2 font-bold text-2xl truncate">${esc(pt.label)}</div>
+              <div class="col-span-7 relative h-14 flex items-center">
+                <div class="w-1/2 h-full flex justify-end items-center pr-0">
+                  ${val < 0 ? `<div class="art-bar h-full rounded-l-xl flex items-center justify-start pl-4 text-white font-mono font-bold text-xl" data-target="${halfPct}%" style="width:0%;background:${p.accentHex};">${labelStr}</div>` : ''}
+                </div>
+                <div class="w-[3px] h-16 shrink-0 rounded-full" style="background:currentColor;opacity:0.45;"></div>
+                <div class="w-1/2 h-full flex justify-start items-center pl-0">
+                  ${val >= 0 ? `<div class="art-bar h-full rounded-r-xl bg-[#10B981] flex items-center justify-end pr-4 text-white font-mono font-bold text-xl" data-target="${halfPct}%" style="width:0%;">${labelStr}</div>` : ''}
+                </div>
+              </div>
+              <div class="col-span-3 text-lg font-medium ${p.muted}">${esc(pt.note || '')}</div>
+            </div>`;
+          })
+          .join('')}
+        <div class="grid grid-cols-12 items-center">
+          <div class="col-span-2"></div>
+          <div class="col-span-7 text-center font-mono text-sm font-bold opacity-60">0${esc(unit)}</div>
+          <div class="col-span-3"></div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // Standard positive bar / Timeline chart — readable external labels for short bars (< 24%)
   return `<div class="art-card mt-7 p-7 rounded-3xl ${p.card}">
     <div class="flex items-center justify-between mb-6">
       <div class="text-2xl font-bold">${formatFrenchTypography(title)}</div>
@@ -235,12 +284,12 @@ function renderChartHtml(scene: ArtistiqueSceneSpec, p: MoodPalette): string {
     </div>
     <div class="flex flex-col gap-5">
       ${points
-        .map((pt) => {
+        .map((pt, idx) => {
           const pct = Math.max(4, Math.round((pt.value / maxVal) * 100));
           const barColor = pt.highlight ? 'bg-[#10B981]' : p.progressFill;
           const labelStr = `${esc(String(pt.value))}${esc(unit)}`;
           const outsideLabel = pct < 24;
-          return `<div class="flex items-center gap-6">
+          return `<div class="flex items-center gap-6" data-cue-target="bars[${idx}]">
             <div class="w-52 shrink-0 font-semibold text-xl truncate">${esc(pt.label)}</div>
             <div class="flex-1 h-11 rounded-xl ${p.progressTrack} overflow-hidden flex items-center">
               <div class="art-bar h-full rounded-xl ${barColor} flex items-center justify-end pr-4 text-white font-mono font-bold text-lg" data-target="${pct}%" style="width:0%">
@@ -294,7 +343,10 @@ export function compileSceneHtml(
     safeZone?: { top: number; right: number; bottom: number; left: number };
     motion?: { enterEase?: string; panEase?: string };
     motionBlur?: MotionBlurMode;
+    characters?: Record<string, CharacterRigSpec>;
     shikiMap?: Record<string, string>;
+    audioRms?: number[];
+    fps?: number;
   },
 ): string {
   const { width, height } = getDimensions(opts.format);
@@ -311,11 +363,21 @@ export function compileSceneHtml(
         tailwindCss: opts.tailwindCss,
         timing: opts.timing,
         captions: opts.captions,
+        palette: opts.palette,
       },
     );
   }
   const mood: ArtistiqueMood = scene.mood || opts.theme;
-  const p = getMoodPalette(mood);
+  const resolvedCanvas = opts.palette?.canvas || '';
+  const effectiveMood: ArtistiqueMood =
+    mood === 'dark-editorial'
+      ? 'dark-studio'
+      : mood === 'warm-editorial'
+        ? 'nostalgia-warm'
+        : resolvedCanvas && !isDarkSurface(resolvedCanvas) && (mood === 'dark-studio' || mood === 'midnight-blue' || mood === 'oxide-rust')
+          ? 'light-editorial'
+          : mood;
+  const p = getMoodPalette(effectiveMood);
   const layout = scene.layout || 'hero';
   const imgSrc = toFileSrc(scene.imagePath);
 
@@ -329,8 +391,8 @@ export function compileSceneHtml(
     : formattedTitle;
 
   const badgeHtml = scene.badge
-    ? `<div class="art-item inline-flex items-center gap-3 px-5 py-2 rounded-full text-lg font-semibold tracking-wide ${p.badge}">
-         <span>${renderSmartIcon(scene.badge.icon, { size: 22, color: p.accentHex })}</span>
+    ? `<div data-cue-target="badge" class="art-item inline-flex items-center gap-3 px-5 py-2 rounded-full text-lg font-semibold tracking-wide ${p.badge}">
+         ${scene.badge.icon ? `<span>${renderSmartIcon(scene.badge.icon, { size: 22, color: p.accentHex })}</span>` : ''}
          <span>${esc(scene.badge.text)}</span>
        </div>`
     : '';
@@ -353,10 +415,15 @@ export function compileSceneHtml(
        </div>`
     : '';
 
+  const statsCols = scene.stats?.length
+    ? opts.format === '16:9'
+      ? Math.min(4, Math.max(1, scene.stats.length))
+      : Math.min(2, scene.stats.length)
+    : 4;
   const statsHtml = scene.stats?.length
-    ? `<div class="grid ${opts.format === '16:9' ? 'grid-cols-4' : 'grid-cols-2'} gap-5 mt-7">
+    ? `<div class="grid gap-6 mt-8" style="grid-template-columns:repeat(${statsCols}, minmax(0, 1fr));">
          ${scene.stats
-           .map((st) => {
+           .map((st, idx) => {
              const color =
                st.accent === 'emerald'
                  ? 'text-[#10B981]'
@@ -365,10 +432,11 @@ export function compileSceneHtml(
                    : st.accent === 'blue'
                      ? p.accentText
                      : p.text;
-             return `<div class="art-card p-6 rounded-2xl ${p.card}">
-               <div class="mb-4 ${color}">${renderSmartIcon(st.icon, { size: 32, color: 'currentColor' })}</div>
+             const labelColor = isDarkSurface(resolvedCanvas || '#F4EFE6') ? p.muted : 'text-[#3A3730]';
+             return `<div data-cue-target="items[${idx}]" class="art-card p-8 rounded-2xl ${p.card}">
+               ${st.icon ? `<div class="mb-4 ${color}">${renderSmartIcon(st.icon, { size: 32, color: 'currentColor' })}</div>` : ''}
                <div class="text-5xl font-extrabold tracking-tight ${color}">${esc(st.value)}</div>
-               <div class="mt-2 text-lg font-medium ${p.muted}">${formatFrenchTypography(st.label)}</div>
+               <div class="mt-3 text-xl font-semibold leading-snug ${labelColor}">${formatFrenchTypography(st.label)}</div>
              </div>`;
            })
            .join('')}
@@ -575,26 +643,31 @@ export function compileSceneHtml(
     const ctxInk = opts.palette?.ink || (mood === 'mapper-editorial' ? '#0A0A0B' : '#141413');
     const ctxMuted = opts.palette?.muted || (mood === 'mapper-editorial' ? '#5C5C62' : '#57534E');
     if (reg?.renderHtml) {
+      const resolvedTokens = buildResolvedTokens(opts.palette, mood);
       bodyContent = reg.renderHtml(scene, {
-        accentHex: opts.palette?.accent || p.accentHex,
-        darkBg: ctxDark,
-        canvasBg: ctxCanvas,
-        inkColor: ctxInk,
-        mutedColor: ctxMuted,
+        accentHex: resolvedTokens.accent,
+        darkBg: resolvedTokens.surfaceDark,
+        canvasBg: resolvedTokens.canvas,
+        inkColor: resolvedTokens.ink,
+        mutedColor: resolvedTokens.inkMuted,
         durationSec: opts.durationSec,
+        timing: opts.timing,
+        characters: opts.characters,
+        tokens: resolvedTokens,
       });
     } else {
-      const archetypeHtml = renderArchetypeHtml(scene, opts.palette?.accent || p.accentHex);
+      const resolvedTokens = buildResolvedTokens(opts.palette, mood);
+      const archetypeHtml = renderArchetypeHtml(scene, resolvedTokens.accent, resolvedTokens);
       if (archetypeHtml) {
         bodyContent = archetypeHtml;
       } else {
         bodyContent = `
       <div class="relative z-10 max-w-[1640px] w-full mx-auto">
         ${badgeHtml}
-        <h1 class="art-item mt-5 ${opts.format === '16:9' ? 'text-6xl' : 'text-7xl'} font-extrabold tracking-tight leading-[1.07]" style="text-wrap:balance">
+        <h1 data-cue-target="title" class="art-item mt-5 ${opts.format === '16:9' ? 'text-6xl' : 'text-7xl'} font-extrabold tracking-tight leading-[1.07]" style="text-wrap:balance">
           ${titleHtml}
         </h1>
-        ${scene.subtitle ? `<p class="art-item mt-4 text-2xl leading-relaxed max-w-5xl ${p.muted}" style="text-wrap:balance">${formatFrenchTypography(scene.subtitle)}</p>` : ''}
+        ${scene.subtitle ? `<p data-cue-target="subtitle" class="art-item mt-4 text-2xl leading-relaxed max-w-5xl ${p.muted}" style="text-wrap:balance">${formatFrenchTypography(scene.subtitle)}</p>` : ''}
         ${featuresHtml}
         ${statsHtml}
         ${codeHtml}
@@ -612,8 +685,15 @@ export function compileSceneHtml(
   const sentenceCues = opts.timing?.sentences || [];
   const waypoints = scene.browserWaypoints?.length ? scene.browserWaypoints : [0, -14, -26];
   const bgRendered = renderDynamicBackgroundHtml(
-    scene.background ?? (opts.palette?.canvas ? { type: 'paper-dot-grid', color: opts.palette.canvas } : undefined),
-    mood,
+    scene.background ??
+      (effectiveMood === 'dark-studio'
+        ? { type: 'paper-dot-grid', color: regTokensBgHex(mood, opts.palette) }
+        : effectiveMood === 'nostalgia-warm'
+          ? { type: 'paper-dot-grid', color: '#ECE3D3' }
+          : opts.palette?.canvas
+            ? { type: 'paper-dot-grid', color: opts.palette.canvas }
+            : undefined),
+    effectiveMood,
   );
   const bgRuntimeJs = buildBackgroundRuntimeJs(bgRendered.sequenceMeta, opts.durationSec);
   const camMove = scene.cameraMove || '';
@@ -633,15 +713,20 @@ export function compileSceneHtml(
     ? `<svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none;"><defs><filter id="mde-motion-blur" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur id="mde-blur-node" stdDeviation="0 0" /></filter></defs></svg>`
     : '';
   const archetypeRuntimeJs = buildArchetypeRuntimeJs(opts.durationSec);
+  const regTokens = buildResolvedTokens(opts.palette, mood);
   const regRuntime = getLayout(layout)?.runtimeJs?.(scene, {
-    accentHex: opts.palette?.accent || p.accentHex,
-    darkBg: opts.palette?.cardDark || (mood === 'mapper-editorial' ? '#0A0A0B' : '#1A1918'),
-    canvasBg: opts.palette?.canvas || (mood === 'mapper-editorial' ? '#F5F5F6' : '#FAF7F2'),
-    inkColor: opts.palette?.ink || (mood === 'mapper-editorial' ? '#0A0A0B' : '#141413'),
-    mutedColor: opts.palette?.muted || (mood === 'mapper-editorial' ? '#5C5C62' : '#57534E'),
+    accentHex: regTokens.accent,
+    darkBg: regTokens.surfaceDark,
+    canvasBg: regTokens.canvas,
+    inkColor: regTokens.ink,
+    mutedColor: regTokens.inkMuted,
     durationSec: opts.durationSec,
+    timing: opts.timing,
+    characters: opts.characters,
+    tokens: regTokens,
   }) || '';
   const hasSpatial3D = layout === 'spatial-3d';
+  const hasSpatialWorld = layout === 'spatial-world';
   const enterEase = opts.motion?.enterEase || 'power3.out';
   const isMapper = mood === 'mapper-editorial';
   const artAccent = opts.palette?.accent || p.accentHex;
@@ -672,7 +757,7 @@ export function compileSceneHtml(
   <meta charset="UTF-8" />
   ${googleFontsLink}
   <script src="${opts.gsapPath}"></script>
-  <style>:root{--font-display:'${fDisp}',sans-serif;--font-body:'${fBody}',sans-serif;--font-mono:'${fMono}',monospace;--art-accent:${artAccent};--art-dark:${artDark};--art-canvas:${artCanvas};--art-ink:${artInk};--art-muted:${artMuted};}${opts.tailwindCss}${EDITORIAL_TECH_CSS}</style>
+  <style>:root{--font-display:'${fDisp}',sans-serif;--font-body:'${fBody}',sans-serif;--font-mono:'${fMono}',monospace;--art-accent:${artAccent};--art-dark:${artDark};--art-canvas:${artCanvas};--art-surface:${opts.palette?.cardLight || '#FFFFFF'};--art-ink:${artInk};--art-ink-on-dark:${opts.palette?.inkOnDark || '#F5F2EB'};--art-muted:${artMuted};}*,*::before,*::after{transition:none !important;animation:none !important;}${opts.tailwindCss}${EDITORIAL_TECH_CSS}</style>
 </head>
 <body class="m-0 p-0 overflow-hidden ${p.bg} ${p.text}" style="width:${width}px;height:${height}px;${bodyBgStyle}${bodyInkStyle}font-family:var(--font-body),'Inter','Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;">
   ${blurSvgFilterHtml}
@@ -702,55 +787,84 @@ export function compileSceneHtml(
   </div>
 
   <script>
+    // Authored position of every cue target, read BEFORE any tween exists: an SVG
+    // transform="translate(x,y)" is GSAP's own y, so animating to y: 0 would erase it.
+    const cueRestPose = new Map();
+    document.querySelectorAll('[data-cue-target], [data-cue-id]').forEach((el) => {
+      cueRestPose.set(el, { y: Number(gsap.getProperty(el, 'y')) || 0, scale: Number(gsap.getProperty(el, 'scaleX')) || 1 });
+    });
+
     const tl = gsap.timeline({ paused: true });
     const dur = ${opts.durationSec.toFixed(4)};
     const cues = ${JSON.stringify(sentenceCues)};
     const waypoints = ${JSON.stringify(waypoints)};
 
-    tl.to('#art-progress', { width: '${progressEnd.toFixed(2)}%', duration: dur, ease: 'none' }, 0);
+    ${opts.hideFooter ? '' : `tl.to('#art-progress', { width: '${progressEnd.toFixed(2)}%', duration: dur, ease: 'none' }, 0);`}
     tl.from('.art-item', { y: 36, opacity: 0, duration: 0.55, stagger: 0.08, ease: 'power4.out' }, 0.05);
 
-    // Directional spatial camera entrance (top->down, bottom->up, left->right, zoom)
+    // Directional spatial camera entrance (skip when spatial-world handles true 6-DOF 3D camera)
     const camMove = ${JSON.stringify(camMove)};
-    if (camMove === 'pan-up') tl.from('.art-stage > .relative', { y: 90, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
-    else if (camMove === 'pan-down') tl.from('.art-stage > .relative', { y: -90, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
-    else if (camMove === 'pan-left') tl.from('.art-stage > .relative', { x: 110, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
-    else if (camMove === 'pan-right') tl.from('.art-stage > .relative', { x: -110, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
-    else if (camMove === 'zoom-in') tl.from('.art-stage > .relative', { scale: 0.90, opacity: 0, duration: 0.75, ease: 'power4.out' }, 0);
-    else if (camMove === 'zoom-out') tl.from('.art-stage > .relative', { scale: 1.08, opacity: 0, duration: 0.75, ease: 'power4.out' }, 0);
+    const isSpatialWorld = ${hasSpatialWorld ? 'true' : 'false'};
+    if (!isSpatialWorld) {
+      if (camMove === 'pan-up') tl.from('.art-stage > .relative', { y: 90, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
+      else if (camMove === 'pan-down') tl.from('.art-stage > .relative', { y: -90, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
+      else if (camMove === 'pan-left') tl.from('.art-stage > .relative', { x: 110, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
+      else if (camMove === 'pan-right') tl.from('.art-stage > .relative', { x: -110, opacity: 0, duration: 0.7, ease: 'expo.out' }, 0);
+      else if (camMove === 'zoom-in') tl.from('.art-stage > .relative', { scale: 0.94, opacity: 0, duration: 0.75, ease: 'power4.out' }, 0);
+      else if (camMove === 'zoom-out') tl.from('.art-stage > .relative', { scale: 1.05, opacity: 0, duration: 0.75, ease: 'power4.out' }, 0);
+    }
 
-    // Progressive Multi-Cue Timeline (supports targeted cue.reveal, cue.atWord, and Focus Dimming)
+    // Constrained Time-Budgeting Timeline (skip blind card hijack when cues target explicit slots)
     const sceneCues = ${JSON.stringify(scene.cues || scene.beats || [])};
     const wordCues = ${JSON.stringify(opts.timing?.words || [])};
     const enterEase = ${JSON.stringify(enterEase)};
-    function resolveCueTime(cue, fallbackAt) {
-      if (cue.atWord && wordCues.length) {
-        const needle = String(cue.atWord).toLowerCase();
-        const hit = wordCues.find((w) => String(w.text || '').toLowerCase().includes(needle));
-        if (hit && typeof hit.startSec === 'number') return hit.startSec;
-      }
-      return Number(cue.atSec ?? fallbackAt);
-    }
+    const hasExplicitTargetedCues = sceneCues.some((c) => Boolean(c.target || c.targetKey));
+    window.mdeHasTargetedCues = hasExplicitTargetedCues;
     const cards = Array.from(document.querySelectorAll('.art-card'));
-    if (cards.length > 0) {
+    if (cards.length > 0 && !hasExplicitTargetedCues) {
+      const revealPlan = ${JSON.stringify(
+        computeConstrainedRevealTimes(
+          16,
+          opts.durationSec,
+          scene.cues || scene.beats || [],
+          opts.timing?.words || [],
+        ),
+      )};
+      // Living choreography across 100% of scene duration (44% freeze cap removed in v7.1)
+      const maxRevealStart = Math.max(0.2, dur - 0.65);
+      function resolveCueTime(cue, fallbackAt) {
+        if (cue.atWord && wordCues.length) {
+          const needle = String(cue.atWord).toLowerCase();
+          const hit = wordCues.find((w) => String(w.text || '').toLowerCase().includes(needle));
+          if (hit && typeof hit.startSec === 'number') return Math.min(maxRevealStart, hit.startSec);
+        }
+        return Math.min(maxRevealStart, Number(cue.atSec ?? fallbackAt));
+      }
       if (sceneCues.length >= 2) {
         cards.forEach((card, i) => {
           const cue = sceneCues[Math.min(i, sceneCues.length - 1)];
-          const at = resolveCueTime(cue, 0.18 + i * 0.6);
+          const slot = revealPlan[Math.min(i, revealPlan.length - 1)];
+          const defaultAt = cards.length === 1 ? 0.18 : 0.18 + (i / (cards.length - 1)) * Math.max(0, maxRevealStart - 0.18);
+          const at = Math.max(0.18, resolveCueTime(cue, slot ? slot.atSec : defaultAt));
           const targetEl = (cue.reveal && document.querySelector('[data-cue-id="' + cue.reveal + '"]')) || card;
-          tl.from(targetEl, { y: 20, scale: 0.96, opacity: 0, duration: 0.42, ease: enterEase }, at);
+          tl.from(targetEl, { y: 20, scale: 0.96, opacity: 0, duration: 0.38, ease: enterEase }, at);
           if (cue.action === 'focus' || typeof cue.focus === 'number') {
+            const restoreAt = Math.min(Math.max(at + 0.85, dur - 0.65), at + Math.max(1.4, dur * 0.22));
             cards.forEach((other, j) => {
-              if (j !== i) tl.to(other, { opacity: 0.35, duration: 0.3, ease: 'power2.out' }, at);
+              if (j !== i) {
+                tl.to(other, { opacity: 0.45, duration: 0.26, ease: 'power2.out' }, at);
+                tl.to(other, { opacity: 1, duration: 0.32, ease: 'power2.out' }, restoreAt);
+              }
             });
-            tl.to(targetEl, { opacity: 1, scale: 1.02, duration: 0.3, ease: 'power2.out' }, at);
+            tl.to(targetEl, { opacity: 1, scale: 1.02, duration: 0.26, ease: 'power2.out' }, at);
+            tl.to(targetEl, { scale: 1, duration: 0.32, ease: 'power2.out' }, restoreAt);
           }
         });
       } else {
-        const revealSpan = dur <= 5 ? Math.min(1.1, cards.length * 0.25) : Math.min(dur * 0.45, Math.max(1.2, cards.length * 0.75));
+        const revealSpan = Math.min(maxRevealStart - 0.18, Math.max(0.6, cards.length * 0.48));
         cards.forEach((card, i) => {
-          const at = cards.length === 1 ? 0.18 : 0.18 + (i / cards.length) * revealSpan;
-          tl.from(card, { y: 24, scale: 0.96, opacity: 0, duration: 0.44, ease: enterEase }, at);
+          const at = cards.length === 1 ? 0.18 : 0.18 + (i / (cards.length - 1)) * Math.max(0, revealSpan);
+          tl.from(card, { y: 22, scale: 0.96, opacity: 0, duration: 0.38, ease: enterEase }, at);
         });
       }
     }
@@ -822,6 +936,49 @@ export function compileSceneHtml(
       tl.from('.art-voxel', { y: -90, opacity: 0, duration: 0.45, stagger: 0.12, ease: 'power3.out' }, 0.15);
     }
 
+    window.mdeAudioRms = ${JSON.stringify(opts.audioRms || [])};
+    window.mdeFps = ${Number(opts.fps || 24)};
+    window.mdeSceneCues = ${JSON.stringify(scene.cues || scene.beats || [])};
+
+    // Execute targeted highlight/focus/zoom cues directly on data-cue-target / data-cue-id elements
+    (window.mdeSceneCues || []).forEach((cue) => {
+      const sel = cue.target || cue.targetKey || cue.reveal;
+      if (!sel) return;
+      const safeSel = String(sel).replace(/"/g, '');
+      const el =
+        document.querySelector('[data-cue-target="' + safeSel + '"]') ||
+        document.querySelector('[data-cue-id="' + safeSel + '"]') ||
+        document.querySelector('[data-cue-target="' + safeSel.replace(/^content\./, '') + '"]');
+      if (!el) return;
+      const at = Math.max(0.15, Math.min(dur - 0.45, Number(cue.atSec ?? 0.3)));
+      const rest = cueRestPose.get(el) || { y: 0, scale: 1 };
+      if (cue.action === 'highlight' || cue.action === 'focus') {
+        tl.to(el, { scale: rest.scale * 1.035, duration: 0.32, ease: 'power2.out' }, at);
+        tl.to(el, { scale: rest.scale, duration: 0.38, ease: 'power2.inOut' }, Math.min(dur - 0.35, at + 2.2));
+      } else if (cue.action === 'zoom' && !isSpatialWorld) {
+        tl.to(el, { scale: rest.scale * 1.045, duration: 0.42, ease: 'expo.out' }, at);
+        tl.to(el, { scale: rest.scale, duration: 0.55, ease: 'power3.inOut' }, Math.min(dur - 0.4, at + 2.2));
+      } else if (cue.action === 'hide') {
+        tl.to(el, { opacity: 0.25, duration: 0.3, ease: 'power2.out' }, at);
+      } else if (cue.action === 'reveal' && at > 0.35) {
+        // Initialize hidden at t=0 to eliminate late fromTo opacity flash (flicker fix)
+        gsap.set(el, { opacity: 0, y: rest.y + 20, scale: rest.scale * 0.96 });
+        tl.to(el, { opacity: 1, y: rest.y, scale: rest.scale, duration: 0.45, ease: 'expo.out' }, at);
+      }
+    });
+
+    window.__mdeDisposeScene = () => {
+      if (typeof window.__mdeDisposeRive === 'function') { try { window.__mdeDisposeRive(); } catch {} }
+      document.querySelectorAll('video').forEach((v) => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch {} });
+      document.querySelectorAll('canvas').forEach((c) => {
+        try {
+          const gl = c.getContext('webgl') || c.getContext('webgl2');
+          const ext = gl && gl.getExtension('WEBGL_lose_context');
+          if (ext) ext.loseContext();
+        } catch {}
+      });
+    };
+
     window.seekTo = (t) => {
       tl.time(t, false);
       updateMotionBlur(t);
@@ -829,7 +986,15 @@ export function compileSceneHtml(
       updateDiagrams(t);
       updateArchetypes(t);
       updateMotionVerb(t);
+      if (typeof updateKineticText === "function") updateKineticText(t);
+      if (typeof updateParallaxStage === "function") updateParallaxStage(t);
+      if (typeof updateRiveActors === "function") updateRiveActors(t);
+      if (typeof updateCharacterStage === "function") updateCharacterStage(t);
+      if (typeof updateVideoOverlay === "function") updateVideoOverlay(t);
+      if (typeof updateDonutBreakdown === "function") updateDonutBreakdown(t);
+      if (typeof updateMetaphorDiagram === "function") updateMetaphorDiagram(t);
       ${hasSpatial3D ? 'if (typeof updateSpatial3D === "function") updateSpatial3D(t);' : ''}
+      ${hasSpatialWorld ? 'if (typeof updateSpatialWorld === "function") updateSpatialWorld(t);' : ''}
       updateCaption(t);
     };
     window.seekTo(0);

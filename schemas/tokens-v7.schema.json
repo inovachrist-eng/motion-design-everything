@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://motion-design-everything.local/schemas/tokens-v7.schema.json",
+  "title": "MDE v7 Design Tokens Specification",
+  "description": "Single source of truth for semantic colors, typography, motion easing curves, and safe zones.",
+  "type": "object",
+  "required": ["schemaVersion", "name", "colors", "typography", "motion", "safeZone"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": "7.0.0" },
+    "name": { "type": "string", "minLength": 1 },
+    "stylePack": { "type": "string" },
+    "colors": {
+      "type": "object",
+      "required": [
+        "canvas",
+        "surface",
+        "surfaceDark",
+        "ink",
+        "inkMuted",
+        "inkOnDark",
+        "accent",
+        "secondary",
+        "success",
+        "warning",
+        "danger",
+        "connector"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "canvas": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "surface": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "surfaceDark": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "ink": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "inkMuted": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "inkOnDark": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "secondary": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "success": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "warning": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "danger": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "connector": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "required": ["display", "body", "mono", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "display": { "type": "string", "minLength": 1 },
+        "body": { "type": "string", "minLength": 1 },
+        "mono": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "enum": ["google", "system", "local"] }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "required": ["enterEase", "panEase"],
+      "additionalProperties": false,
+      "properties": {
+        "enterEase": { "type": "string", "minLength": 1 },
+        "panEase": { "type": "string", "minLength": 1 },
+        "defaultTransition": {
+          "type": "object",
+          "required": ["type", "duration"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "type": "string" },
+            "duration": { "type": "number", "minimum": 0, "maximum": 2 }
+          }
+        }
+      }
+    },
+    "safeZone": {
+      "type": "object",
+      "required": ["top", "right", "bottom", "left"],
+      "additionalProperties": false,
+      "properties": {
+        "top": { "type": "number", "minimum": 0 },
+        "right": { "type": "number", "minimum": 0 },
+        "bottom": { "type": "number", "minimum": 0 },
+        "left": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

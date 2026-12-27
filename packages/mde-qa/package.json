@@ -1,0 +1,8 @@
+{
+  "name": "@motion-studio/mde-qa",
+  "version": "8.0.0-lot3",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/qa.ts" },
+  "dependencies": { "@motion-studio/mde-core": "8.0.0-lot1", "@motion-studio/mde-stage": "8.0.0-lot2" }
+}

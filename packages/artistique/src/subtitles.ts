@@ -1,15 +1,17 @@
-import type { TimedCue } from './types.ts';
+/** Same shape as TimedCue; declared here so that v8 can use this file without the v5 types. */
+interface Cue { text: string; startSec: number; endSec: number }
 
 function pad(n: number, len = 2): string {
   return String(Math.floor(Math.max(0, n))).padStart(len, '0');
 }
 
 export function formatSrtTimestamp(sec: number): string {
-  const safe = Math.max(0, sec);
-  const h = Math.floor(safe / 3600);
-  const m = Math.floor((safe % 3600) / 60);
-  const s = Math.floor(safe % 60);
-  const ms = Math.round((safe - Math.floor(safe)) * 1000);
+  // Round once, in milliseconds: rounding the fraction alone could print ",1000".
+  const total = Math.round(Math.max(0, sec) * 1000);
+  const h = Math.floor(total / 3_600_000);
+  const m = Math.floor((total % 3_600_000) / 60_000);
+  const s = Math.floor((total % 60_000) / 1000);
+  const ms = total % 1000;
   return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms, 3)}`;
 }
 
@@ -17,7 +19,7 @@ export function formatVttTimestamp(sec: number): string {
   return formatSrtTimestamp(sec).replace(',', '.');
 }
 
-export function generateSrt(cues: TimedCue[]): string {
+export function generateSrt(cues: Cue[]): string {
   return cues
     .map(
       (c, i) =>
@@ -26,7 +28,7 @@ export function generateSrt(cues: TimedCue[]): string {
     .join('\n');
 }
 
-export function generateVtt(cues: TimedCue[]): string {
+export function generateVtt(cues: Cue[]): string {
   const body = cues
     .map(
       (c) =>

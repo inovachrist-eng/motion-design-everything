@@ -18,7 +18,12 @@ Use this skill whenever creating, directing, or auditing any video in Motion Stu
    - Code blocks use `CodeSurface` (Shiki TextMate + wrapping + auto-fit; zero right-edge clipping).
    - SVG connectors drawn with dynamic `stroke-dashoffset`; zero orphan packets.
    - Scenes `> 6s` carry progressive `cues[]` (`atSec` or `atWord`) so the canvas breathes with the voiceover.
-   - Subtitles are opt-in (`captions: false` unless requested).
+   - **Zero Stage Directions in Narration**: keep spoken text in `voiceover`/`narration` strictly natural prose; put staging directions in `visualDirection` (enforced by `NARRATION_STAGE_DIRECTION`).
+   - **Zéro plan mort `> 3,0 s` (MDE v7.1)** : toute scène doit déclencher un événement visuel (révélation cinétique, waypoint caméra 3D, choc radial, plaque photo DOF, transformation graphique) toutes les 2–3 s, ancré sur les mots exacts de l'audio (`atWord` / `atSec`). L'ancien plafond des 44 % est supprimé.
+   - **Vrai espace 3D / 2.5D continu (`spatial-world`)** : privilégier la scène WebGL1 continue 6-DOF (Catmull-Rom spline, brouillard OKLab, sol perspectif, ondes de choc, bokeh 3D, plaques photo avec flou DOF, spectre 3D audio-réactif) au lieu d'empiler des diapositives HTML isolées.
+   - **Zéro pantin SVG rigide & zéro clip broadcast pollué** : interdire `editorial-svg` tant qu'un rig `.riv` validé n'est pas fourni ; n'utiliser que des assets vérifiés (`assets-manifest.json`, zéro watermark, zéro *talking head*).
+   - **Zéro easing `linear` & zéro recyclage de layout (`maxLayoutReuse <= 2`)** : utiliser `quintSnap`, `springCrisp`, `springHeavy`, `anticipateLaunch`, avec `stagger` et `follow-through`.
+   - **Hygiène typographique française universelle** : utiliser `formatFrenchTypography()` (`&#8239;` avant `? ! ; %` et milliers, `&nbsp;` avant `: » € ¥ $`) dans tous les renderers.
 
 ## Direction Modes
 Pick the mode from the brief and store it in `vision.mde.json`:

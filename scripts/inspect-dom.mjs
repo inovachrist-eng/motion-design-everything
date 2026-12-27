@@ -124,6 +124,28 @@ export async function inspectHtmlDom(
               found.push({ code: 'TEXT_OVERFLOW_TRUNCATED', target: id, scrollH: el.scrollHeight, clientH: el.clientHeight });
             }
           }
+          // Detect bounding-box collisions among sibling targetable slots
+          const slotEls = Array.from(document.querySelectorAll('[data-cue-target]'));
+          const slotBoxes = slotEls
+            .map((el) => {
+              const st = getComputedStyle(el);
+              if (st.visibility === 'hidden' || parseFloat(st.opacity) < 0.1) return null;
+              const r = el.getBoundingClientRect();
+              if (r.width < 12 || r.height < 12) return null;
+              return { el, id: el.getAttribute('data-cue-target'), r };
+            })
+            .filter(Boolean);
+          for (let i = 0; i < slotBoxes.length; i++) {
+            for (let j = i + 1; j < slotBoxes.length; j++) {
+              const a = slotBoxes[i], b = slotBoxes[j];
+              if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+              const ox = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+              const oy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+              if (ox > 18 && oy > 18) {
+                found.push({ code: 'SLOT_BOUNDING_BOX_OVERLAP', target: a.id + ' <-> ' + b.id, overlapPx: { x: Math.round(ox), y: Math.round(oy) } });
+              }
+            }
+          }
           for (const img of Array.from(document.querySelectorAll('img'))) {
             if (img.complete && img.naturalWidth === 0) {
               found.push({ code: 'BROKEN_IMAGE', target: img.getAttribute('src') || 'img' });

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "motion-design-everything": {
+      "command": "node",
+      "args": ["--experimental-strip-types", "--no-warnings", "apps/mcp-server/src/index.ts"]
+    }
+  }
+}
