@@ -62,7 +62,7 @@ page --spec film.json --out sorties/v01.mp4 --cache-dir <chemin ABSOLU>
 node scripts/audit-mp4.mjs --mp4 sorties/v01.mp4 --deep
 ```
 
-Par le MCP : `film_elements`, `film_check`, `film_preview`, `film_render`, `film_status` (film à voix) ; `validate_mde_strict`, `preview_mde_scenes`, `render_mde_project`, `audit_mp4_output` (page) ; `search_stock_media`, `capture_webpage`, `search_icons` (matière). En ligne de commande, un travail lancé par `film_render` ne survit pas à l'appel : ajouter `--follow`, ou utiliser `mde8 render`.
+Par le MCP : `film_elements`, `film_check`, `film_preview`, `film_render`, `film_status` (film à voix) ; `validate_mde_strict`, `preview_mde_scenes`, `render_mde_project`, `audit_mp4_output` (page) ; `web_search`, `read_webpage`, `search_stock_media`, `download_media`, `capture_webpage`, `search_icons` (matière). En ligne de commande, un travail lancé par `film_render` ne survit pas à l'appel : ajouter `--follow`, ou utiliser `mde8 render`.
 
 ## 5. Interdits
 

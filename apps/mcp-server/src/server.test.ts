@@ -50,6 +50,9 @@ describe('Motion Studio MCP Server helpers', () => {
     expect(list.solidIcons).toContain('landmark');
     expect((await call('film_check', { project_path: 'no-such-film.json' })).ok).toBe(false);
     expect((await call('film_status', { job_id: 'ghost' })).ok).toBe(false);
+    // The Internet tools refuse this computer, and only download what a catalogue vouches for.
+    expect((await call('read_webpage', { url: 'http://127.0.0.1/' })).error).toMatch(/SSRF blocked/);
+    expect((await call('download_media', { id: 'https://site.fr/photo.jpg', out_dir: 'tmp' })).error).toMatch(/Unknown media id/);
     await client.close();
   }, 30_000);
 });

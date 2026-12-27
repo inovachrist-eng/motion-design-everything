@@ -1,0 +1,125 @@
+/**
+ * The only door from MDE to the Internet. Whatever the address says, a request can only reach a public machine:
+ * the name is resolved here, checked here, and the connection is made to that very address (no second lookup).
+ */
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import net, { BlockList, type LookupFunction } from 'node:net';
+import { Transform, type Readable, Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import zlib from 'node:zlib';
+
+const NOT_PUBLIC_V4 = new BlockList();
+for (const [ip, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]] as const) NOT_PUBLIC_V4.addSubnet(ip, bits);
+// In IPv6 only 2000::/3 is public; inside it, some ranges hide an IPv4 address or are examples.
+const PUBLIC_V6 = new BlockList();
+PUBLIC_V6.addSubnet('2000::', 3, 'ipv6');
+const NOT_PUBLIC_V6 = new BlockList();
+for (const [ip, bits] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]] as const) NOT_PUBLIC_V6.addSubnet(ip, bits, 'ipv6');
+
+export function isPublicIp(raw: string): boolean {
+  const ip = String(raw ?? '').trim().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  if (net.isIPv4(ip)) return !NOT_PUBLIC_V4.check(ip);
+  return net.isIPv6(ip) && PUBLIC_V6.check(ip, 'ipv6') && !NOT_PUBLIC_V6.check(ip, 'ipv6');
+}
+
+/** What decides where a request may go. Replaced only by tests, from code: no tool or setting gives access to it. */
+export interface Guard { resolve(host: string): Promise<string[]>; isPublic(ip: string): boolean; ports: readonly number[] }
+export const PUBLIC_ONLY: Guard = { resolve: async (host) => (await dns.lookup(host, { all: true })).map((r) => r.address), isPublic: isPublicIp, ports: [80, 443] };
+
+const refuse = (why: string) => new Error(`SSRF blocked: ${why}`);
+
+/** Checks the address itself: protocol, port, name. Does not ask the DNS. */
+export function parsePublicUrl(raw: string, guard: Guard = PUBLIC_ONLY): URL {
+  let url: URL;
+  try { url = new URL(raw); } catch { throw refuse(`invalid URL "${raw}"`); }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw refuse(`disallowed protocol "${url.protocol}"`);
+  if (url.username || url.password) throw refuse('credentials in the URL');
+  const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
+  if (!guard.ports.includes(port)) throw refuse(`disallowed port ${port}`);
+  checkHost(url.hostname);
+  return url;
+}
+function checkHost(raw: string): string {
+  const host = raw.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host || host === 'localhost' || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host)) throw refuse(`disallowed local hostname "${host}"`);
+  return host;
+}
+
+/** The public addresses of a host. One private address among them is enough to refuse it. */
+export async function publicAddresses(rawHost: string, guard: Guard = PUBLIC_ONLY): Promise<string[]> {
+  const host = checkHost(rawHost);
+  let ips: string[];
+  if (net.isIP(host)) ips = [host];
+  else try { ips = await guard.resolve(host); } catch { throw refuse(`DNS lookup failed for "${host}"`); }
+  if (!ips.length) throw refuse(`no DNS records for "${host}"`);
+  const bad = ips.find((ip) => !guard.isPublic(ip));
+  if (bad) throw refuse(`"${host}" leads to the private address "${bad}"`);
+  return ips;
+}
+
+export interface FetchOptions { maxBytes: number; timeoutMs?: number; headers?: Record<string, string>; guard?: Guard; /** Where to write the body. Otherwise it is kept in memory. */ file?: string }
+export interface Fetched { url: string; status: number; type: string; body: Buffer; bytes: number; sha256: string }
+const AGENT = 'mde-media-client/1.0';
+const REDIRECTS = 5;
+
+export async function safeFetch(raw: string, options: FetchOptions): Promise<Fetched> {
+  const guard = options.guard ?? PUBLIC_ONLY;
+  const signal = AbortSignal.timeout(options.timeoutMs ?? 30_000);
+  let url = parsePublicUrl(raw, guard);
+  let headers = options.headers ?? {};
+  for (let hop = 0; ; hop++) {
+    const ips = await publicAddresses(url.hostname, guard);
+    const lookup = ((_host: string, o: { all?: boolean }, done: (e: null, a: unknown, f?: number) => void) => {
+      const list = ips.map((address) => ({ address, family: net.isIP(address) }));
+      if (o.all) done(null, list); else done(null, list[0]!.address, list[0]!.family);
+    }) as unknown as LookupFunction;
+    const res = await new Promise<http.IncomingMessage>((resolve, reject) => {
+      const req = (url.protocol === 'https:' ? https : http).get(url, { lookup, signal, headers: { 'user-agent': AGENT, accept: '*/*', 'accept-encoding': 'gzip, br', ...headers } }, resolve);
+      req.on('error', (e) => reject(signal.aborted ? new Error(`Too slow: nothing complete from ${url.hostname} in time.`) : e));
+    });
+    const status = res.statusCode ?? 0;
+    if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
+      res.destroy();
+      if (hop >= REDIRECTS) throw new Error(`Too many redirects from ${new URL(raw).hostname}.`);
+      const next = parsePublicUrl(new URL(res.headers.location, url).href, guard);
+      if (url.protocol === 'https:' && next.protocol === 'http:') throw refuse('redirect from https to http');
+      // A key is for the site it was given for, never for the next one.
+      if (next.origin !== url.origin) headers = {};
+      url = next;
+      continue;
+    }
+    if (status < 200 || status > 299) { res.destroy(); throw new Error(`${url.hostname} answered HTTP ${status}.`); }
+    return { url: url.href, status, type: String(res.headers['content-type'] ?? '').toLowerCase(), ...(await receive(res, options, signal)) };
+  }
+}
+
+async function receive(res: http.IncomingMessage, { maxBytes, file }: FetchOptions, signal: AbortSignal): Promise<Pick<Fetched, 'body' | 'bytes' | 'sha256'>> {
+  const tooBig = () => new Error(`Too big: more than ${(maxBytes / 1e6).toFixed(1)} MB.`);
+  if (Number(res.headers['content-length'] ?? 0) > maxBytes) { res.destroy(); throw tooBig(); }
+  const hash = crypto.createHash('sha256');
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  // Counted after decompression: a small archive can hide a huge file.
+  const count = new Transform({ transform(chunk: Buffer, _e, done) { bytes += chunk.length; if (bytes > maxBytes) return done(tooBig()); hash.update(chunk); done(null, chunk); } });
+  const sink = file ? fs.createWriteStream(file, { flags: 'wx' }) : new Writable({ write(chunk: Buffer, _e, done) { chunks.push(chunk); done(); } });
+  const coding = res.headers['content-encoding'];
+  const steps: (Readable | Transform | Writable)[] = [res, ...(coding === 'gzip' ? [zlib.createGunzip()] : coding === 'br' ? [zlib.createBrotliDecompress()] : []), count, sink];
+  try { await pipeline(steps as never, { signal }); } catch (e) {
+    if (file && (e as NodeJS.ErrnoException).code !== 'EEXIST') fs.rmSync(file, { force: true });
+    throw signal.aborted ? new Error('Too slow: the file was not complete in time.') : e;
+  }
+  return { body: Buffer.concat(chunks), bytes, sha256: hash.digest('hex') };
+}
+
+export async function fetchJson<T>(url: URL | string, headers?: Record<string, string>, guard?: Guard): Promise<T> {
+  const r = await safeFetch(String(url), { maxBytes: 8e6, headers: { accept: 'application/json', ...headers }, ...(guard ? { guard } : {}) });
+  let answer: T & { error?: { info?: string } };
+  try { answer = JSON.parse(r.body.toString('utf8')); } catch { throw new Error(`${new URL(r.url).hostname} did not answer in JSON.`); }
+  // Wikimedia reports its errors in a successful answer: read as "no result", they would lie.
+  if (answer?.error?.info) throw new Error(`${new URL(r.url).hostname}: ${answer.error.info.slice(0, 200)}`);
+  return answer;
+}
