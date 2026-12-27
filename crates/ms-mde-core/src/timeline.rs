@@ -34,12 +34,21 @@ pub fn time_budget_max_reveal_start(duration_sec: f64, enter_sec: f64) -> f64 {
     (max_end - enter_sec).max(0.18)
 }
 
-pub fn evaluate_element_state(t_sec: f64, start_sec: f64, enter_sec: f64, duration_sec: f64) -> ElementState {
+pub fn evaluate_element_state(
+    t_sec: f64,
+    start_sec: f64,
+    enter_sec: f64,
+    duration_sec: f64,
+) -> ElementState {
     let dur = duration_sec.max(1.5);
     let clamped_start = start_sec.clamp(0.0, time_budget_max_reveal_start(dur, enter_sec));
     let dt = t_sec - clamped_start;
     if dt <= 0.0 {
-        return ElementState { opacity: 0.0, offset_y: 22.0, scale: 0.96 };
+        return ElementState {
+            opacity: 0.0,
+            offset_y: 22.0,
+            scale: 0.96,
+        };
     }
     let p = (dt / enter_sec.max(0.08)).clamp(0.0, 1.0);
     let e = cubic_out(p);

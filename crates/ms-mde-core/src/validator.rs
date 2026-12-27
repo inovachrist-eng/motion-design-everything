@@ -43,17 +43,50 @@ pub struct ValidationReport {
 }
 
 const KNOWN_LAYOUTS: &[&str] = &[
-    "hero", "features", "stats", "code", "cta", "cinema-title", "browser-tour", "split-story",
-    "code-evolution", "data-chart", "collage-nostalgia", "quote-cinema", "flow-diagram",
-    "cycle-loop", "timeline-rail", "comparison-arena", "chapter-card", "punchline",
-    "decomposition-tree", "before-after", "strikethrough-stamp", "editorial-data",
-    "comparison-matrix", "isometric-voxel", "spatial-3d", "spatial-world", "migration-grid", "hybrid-tool-cards",
-    "inline-char-diff", "latency-brace", "kinetic-text", "character-stage", "video-overlay-card",
-    "donut-breakdown", "metaphor-diagram", "custom-tailwind",
+    "hero",
+    "features",
+    "stats",
+    "code",
+    "cta",
+    "cinema-title",
+    "browser-tour",
+    "split-story",
+    "code-evolution",
+    "data-chart",
+    "collage-nostalgia",
+    "quote-cinema",
+    "flow-diagram",
+    "cycle-loop",
+    "timeline-rail",
+    "comparison-arena",
+    "chapter-card",
+    "punchline",
+    "decomposition-tree",
+    "before-after",
+    "strikethrough-stamp",
+    "editorial-data",
+    "comparison-matrix",
+    "isometric-voxel",
+    "spatial-3d",
+    "spatial-world",
+    "migration-grid",
+    "hybrid-tool-cards",
+    "inline-char-diff",
+    "latency-brace",
+    "kinetic-text",
+    "character-stage",
+    "video-overlay-card",
+    "donut-breakdown",
+    "metaphor-diagram",
+    "custom-tailwind",
 ];
 
 const KNOWN_METAPHOR_KINDS: &[&str] = &[
-    "closed-circuit", "balance-scale", "age-pyramid", "pressure-gauge", "horizon-timeline",
+    "closed-circuit",
+    "balance-scale",
+    "age-pyramid",
+    "pressure-gauge",
+    "horizon-timeline",
 ];
 
 fn hex_to_rgb(hex: &str) -> Option<(f64, f64, f64)> {
@@ -71,7 +104,11 @@ fn rel_luminance(hex: &str) -> Option<f64> {
     let (r, g, b) = hex_to_rgb(hex)?;
     let lin = |c: f64| {
         let s = c / 255.0;
-        if s <= 0.03928 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+        if s <= 0.03928 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
     };
     Some(0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b))
 }
@@ -144,14 +181,18 @@ pub fn validate_project(spec: &Value, opts: &ValidationOptions) -> ValidationRep
     }
 
     if let Some(palette) = spec.get("direction").and_then(|d| d.get("palette")) {
-        if let (Some(Value::String(ink)), Some(Value::String(canvas))) = (palette.get("ink"), palette.get("canvas")) {
+        if let (Some(Value::String(ink)), Some(Value::String(canvas))) =
+            (palette.get("ink"), palette.get("canvas"))
+        {
             if let Some(ratio) = contrast_ratio(ink, canvas) {
                 if ratio < 4.5 {
                     issues.push(MdeIssue {
                         severity: "error".into(),
                         code: "WCAG_CONTRAST_FAIL".into(),
                         scene_key: None,
-                        message: format!("WCAG contrast failure ({ratio}:1 < 4.5:1) between {ink} and {canvas}."),
+                        message: format!(
+                            "WCAG contrast failure ({ratio}:1 < 4.5:1) between {ink} and {canvas}."
+                        ),
                     });
                 }
             }
@@ -169,7 +210,13 @@ pub fn validate_project(spec: &Value, opts: &ValidationOptions) -> ValidationRep
             .map(String::from);
         let _ = idx;
 
-        if opts.strict_keys && scene.get("key").and_then(Value::as_str).unwrap_or("").is_empty() {
+        if opts.strict_keys
+            && scene
+                .get("key")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .is_empty()
+        {
             issues.push(MdeIssue {
                 severity: "error".into(),
                 code: "MISSING_KEY".into(),
@@ -211,20 +258,21 @@ pub fn validate_project(spec: &Value, opts: &ValidationOptions) -> ValidationRep
                     });
                 }
             }
-            if layout == "flow-diagram" {
-                if scene
+            if layout == "flow-diagram"
+                && scene
                     .get("flowDiagram")
                     .and_then(|f| f.get("target"))
                     .and_then(|t| t.get("subtitle"))
                     .is_some()
-                {
-                    issues.push(MdeIssue {
-                        severity: "error".into(),
-                        code: "HALLUCINATED_FIELD".into(),
-                        scene_key: skey.clone(),
-                        message: "flowDiagram.target.subtitle is not implemented; use sublabel or codeLines.".into(),
-                    });
-                }
+            {
+                issues.push(MdeIssue {
+                    severity: "error".into(),
+                    code: "HALLUCINATED_FIELD".into(),
+                    scene_key: skey.clone(),
+                    message:
+                        "flowDiagram.target.subtitle is not implemented; use sublabel or codeLines."
+                            .into(),
+                });
             }
         }
 
@@ -240,7 +288,9 @@ pub fn validate_project(spec: &Value, opts: &ValidationOptions) -> ValidationRep
                             severity: "error".into(),
                             code: "INVALID_CUE_TARGET_KEY".into(),
                             scene_key: skey.clone(),
-                            message: format!("Cue targetKey \"{tk}\" does not match any element key in scene."),
+                            message: format!(
+                                "Cue targetKey \"{tk}\" does not match any element key in scene."
+                            ),
                         });
                     }
                 }
@@ -263,18 +313,30 @@ pub fn validate_project(spec: &Value, opts: &ValidationOptions) -> ValidationRep
                         severity: "error".into(),
                         code: "SIGN_CONTRADICTION".into(),
                         scene_key: skey.clone(),
-                        message: format!("Positive chart value {val} contradicts negative note \"{note}\"."),
+                        message: format!(
+                            "Positive chart value {val} contradicts negative note \"{note}\"."
+                        ),
                     });
                 }
             }
         }
     }
 
-    if spec.get("direction").and_then(|d| d.get("strictSync")).and_then(Value::as_bool) == Some(true) {
+    if spec
+        .get("direction")
+        .and_then(|d| d.get("strictSync"))
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
         let mut moods = HashSet::new();
         let mut tr_counts = std::collections::HashMap::<String, usize>::new();
         for sc in &scenes {
-            moods.insert(sc.get("mood").and_then(Value::as_str).unwrap_or("default").to_string());
+            moods.insert(
+                sc.get("mood")
+                    .and_then(Value::as_str)
+                    .unwrap_or("default")
+                    .to_string(),
+            );
             let tr = sc
                 .get("transition")
                 .and_then(|t| t.get("type"))

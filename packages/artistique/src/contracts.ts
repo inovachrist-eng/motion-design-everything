@@ -122,7 +122,7 @@ export function resolveExternalTokensAndVision(
       }
     }
     for (const scene of spec.scenes) {
-      const act = actByScene.get(scene.id);
+      const act = scene.id ? actByScene.get(scene.id) : undefined;
       if (!act) continue;
       if (!scene.act) scene.act = act.title;
       if (!scene.mood && act.mood) scene.mood = act.mood as any;

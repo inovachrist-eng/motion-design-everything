@@ -63,7 +63,10 @@ fn main() {
                 .unwrap_or("")
                 .to_string();
             if first_key.is_empty() {
-                println!("{}", serde_json::json!({ "ok": false, "reason": "No key found in first scene" }));
+                println!(
+                    "{}",
+                    serde_json::json!({ "ok": false, "reason": "No key found in first scene" })
+                );
                 std::process::exit(1);
             }
             let delta = session
@@ -74,7 +77,10 @@ fn main() {
                     t_sec: 1.2,
                 })
                 .unwrap();
-            println!("{}", serde_json::json!({ "ok": true, "keysIndexed": session.key_count(), "delta": delta }));
+            println!(
+                "{}",
+                serde_json::json!({ "ok": true, "keysIndexed": session.key_count(), "delta": delta })
+            );
         }
         _ => {
             eprintln!("Unknown command: {cmd}");
@@ -101,7 +107,13 @@ mod tests {
                 { "key": "s1", "layout": "unknown-xyz", "durationSec": 10 }
             ]
         });
-        let report = validate_project(&spec, &ValidationOptions { strict_keys: true, ..Default::default() });
+        let report = validate_project(
+            &spec,
+            &ValidationOptions {
+                strict_keys: true,
+                ..Default::default()
+            },
+        );
         assert!(!report.ok);
         let codes: Vec<_> = report.issues.iter().map(|i| i.code.as_str()).collect();
         assert!(codes.contains(&"HALLUCINATED_FIELD"));

@@ -225,7 +225,7 @@ export function expandVariants(
     }
     if (langDict) {
       for (const scene of cloned.scenes || []) {
-        const tr = langDict[scene.id];
+        const tr = scene.id ? langDict[scene.id] : undefined;
         if (!tr) continue;
         if (tr.title) scene.title = tr.title;
         if (tr.subtitle) scene.subtitle = tr.subtitle;

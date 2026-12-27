@@ -34,7 +34,11 @@ impl LiveSession {
     pub fn new(root: Value) -> Self {
         let mut index = HashMap::new();
         Self::build_index(&root, "", &mut index);
-        Self { root, index, dirty: Vec::new() }
+        Self {
+            root,
+            index,
+            dirty: Vec::new(),
+        }
     }
 
     fn build_index(val: &Value, ptr: &str, out: &mut HashMap<String, String>) {
@@ -76,12 +80,17 @@ impl LiveSession {
             .root
             .pointer_mut(&ptr)
             .and_then(Value::as_object_mut)
-            .ok_or_else(|| MdeError::InvalidPatch(format!("Node {} is not an object", patch.key)))?;
+            .ok_or_else(|| {
+                MdeError::InvalidPatch(format!("Node {} is not an object", patch.key))
+            })?;
 
         target.insert(patch.prop.clone(), patch.value);
         self.dirty.push(patch.key.clone());
 
-        let dur = target.get("durationSec").and_then(Value::as_f64).unwrap_or(10.0);
+        let dur = target
+            .get("durationSec")
+            .and_then(Value::as_f64)
+            .unwrap_or(10.0);
         let st = evaluate_element_state(patch.t_sec, 0.2, 0.42, dur);
         let latency_us = t0.elapsed().as_micros();
 

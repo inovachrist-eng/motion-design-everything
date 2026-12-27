@@ -561,7 +561,7 @@ const MANIFEST_LIST: MdeComponentManifest[] = [
     compatibleBackends: ['webgl-shader', 'html-tailwind-gsap'],
     slotKindsHint: ['zones[i]', 'meshes[i]', 'plates[i]', 'callouts[i]'],
     resolveSlots: makeDefaultResolver((_scene, bag, slots) => {
-      resolveArraySlots(bag.zones, 'zones', 'section', slots);
+      resolveArraySlots(bag.zones, 'zones', 'element', slots);
       resolveArraySlots(bag.meshes, 'meshes', 'node', slots);
       resolveArraySlots(bag.plates, 'plates', 'card', slots);
       resolveArraySlots(bag.callouts, 'callouts', 'card', slots);

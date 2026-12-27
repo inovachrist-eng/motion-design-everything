@@ -7,7 +7,7 @@ interface LayoutEntry {
   family: string;
   intentTags: string[];
   description: string;
-  requiredFields: string[];
+  requiredContentFields: string[];
   durationSec: { min: number; ideal: number; max: number };
   tokensUsed: string[];
   whenToUse: string;
@@ -191,7 +191,7 @@ export function MotionDocsPage() {
               <div className="font-mono text-xs uppercase tracking-wider text-[#9CA3AF]">Règles d&apos;usage</div>
               <p className="text-xs text-[#D1D5DB]"><strong className="text-white">Quand :</strong> {active.whenToUse}</p>
               <p className="text-xs text-[#D1D5DB]"><strong className="text-white">Éviter :</strong> {active.avoidWhen}</p>
-              <p className="text-xs text-[#9CA3AF]"><strong className="text-white">Requis :</strong> {active.requiredFields.join(', ')}</p>
+              <p className="text-xs text-[#9CA3AF]"><strong className="text-white">Requis :</strong> {active.requiredContentFields.join(', ')}</p>
             </div>
             <div className="rounded-xl border border-white/10 bg-[#0E1016] p-4 space-y-2">
               <div className="flex items-center justify-between">

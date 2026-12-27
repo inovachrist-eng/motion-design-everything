@@ -406,7 +406,7 @@ export function renderSpatialWorldHtml(scene: ArtistiqueSceneSpec, ctx: LayoutRe
       muted: ctx.mutedColor,
       accent: ctx.accentHex,
     });
-  const world = (scene.content || scene.archetypeData || {}) as SpatialWorldContent;
+  const world = (scene.content || scene.archetypeData || {}) as Partial<SpatialWorldContent>;
   const plates = Array.isArray(world.plates) ? world.plates : [];
   const callouts = Array.isArray(world.callouts) ? world.callouts : [];
 

@@ -46,4 +46,6 @@ export * from './validator-v7.ts';
 export * from './ir.ts';
 export * from './planner.ts';
 export * from './typography.ts';
+// Also wrapped by compiler.ts: name the one to export, or neither is.
+export { formatFrenchTypography } from './typography.ts';
 export * from './spatial-world-3d.ts';

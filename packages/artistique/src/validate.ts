@@ -116,9 +116,9 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationRepo
     (rawSpec.scenes || []).some((s) => s.content !== undefined || Boolean(s.triggers?.length));
   const spec = needsV6Hydration ? hydrateV6ToRuntime(rawSpec) : rawSpec;
   const issues: StrictValidationIssue[] = [];
-  const seenIds = new Set<string>();
-  const seenTitles = new Map<string, string>();
-  const seenVoiceovers = new Map<string, string>();
+  const seenIds = new Set<string | undefined>();
+  const seenTitles = new Map<string, string | undefined>();
+  const seenVoiceovers = new Map<string, string | undefined>();
   let totalDurationSec = 0;
 
   const theme = spec.direction?.theme || spec.theme || 'light-editorial';

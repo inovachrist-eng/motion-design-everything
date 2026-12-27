@@ -92,6 +92,7 @@ export type ArtistiqueLayout =
   | 'comparison-matrix'
   | 'isometric-voxel'
   | 'spatial-3d'
+  | 'spatial-world'
   | 'migration-grid'
   | 'hybrid-tool-cards'
   | 'inline-char-diff'
