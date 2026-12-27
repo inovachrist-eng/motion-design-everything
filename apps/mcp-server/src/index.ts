@@ -954,7 +954,7 @@ export function createMotionStudioMcpServer(): McpServer {
     { mde_path: z.string().min(1) },
     async ({ mde_path }) => {
       const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
-      const report = validateMdeStrict(raw);
+      const report = validateMdeStrict(raw, { baseDir: path.dirname(path.resolve(mde_path)) });
       return {
         content: [
           {
@@ -1346,7 +1346,7 @@ export function createMotionStudioMcpServer(): McpServer {
       if (!Array.isArray(raw.scenes)) raw.scenes = [];
       raw.scenes.push(scene);
       fs.writeFileSync(mde_path, JSON.stringify(raw, null, 2), 'utf8');
-      const report = validateMdeStrict(raw);
+      const report = validateMdeStrict(raw, { baseDir: path.dirname(path.resolve(mde_path)) });
       return {
         content: [
           {

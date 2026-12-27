@@ -374,7 +374,7 @@ async function main() {
   const EFFECTIVE_CACHE_MB = computeAdaptiveCacheMb(estimatedTotalSec, hasExplicitCacheMb ? MAX_CACHE_MB : undefined);
 
   if (!ALLOW_INVALID && rawSpec.$schema !== 'mde/v7') {
-    const strictReport = validateMdeStrict(spec);
+    const strictReport = validateMdeStrict(spec, { baseDir: specDir });
     if (!strictReport.ok) {
       console.error('STRICT MDE VALIDATION FAILED — fix errors before rendering (or pass --allow-invalid):');
       console.error(JSON.stringify(strictReport, null, 2));

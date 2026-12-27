@@ -16,6 +16,29 @@ export function pageUses(page: string, group: 'data' | 'media', id: string, valu
   return new RegExp(`\\b${group}\\s*(\\.\\s*${name}(?![\\w$])|\\[\\s*['"\`]${name}['"\`]\\s*\\])`).test(page);
 }
 
+/** Imports read by the pages of the scenes ("data.sales", "assets.shop"). A missing file is reported by the check of files. */
+export function importsReadByPages(
+  spec: { scenes?: { customHtmlRef?: string }[]; imports?: { assets?: Record<string, unknown>; data?: Record<string, string> } },
+  baseDir: string,
+): Set<string> {
+  const used = new Set<string>();
+  const data = Object.entries(spec.imports?.data ?? {}).map(([k, src]) => {
+    try {
+      return [k, JSON.parse(fs.readFileSync(path.resolve(baseDir, src), 'utf8')) as unknown] as const;
+    } catch {
+      return [k, undefined] as const;
+    }
+  });
+  for (const ref of new Set((spec.scenes ?? []).flatMap((s) => s.customHtmlRef ?? []))) {
+    const file = path.resolve(baseDir, ref);
+    if (!fs.existsSync(file)) continue;
+    const page = fs.readFileSync(file, 'utf8');
+    for (const k of Object.keys(spec.imports?.assets ?? {})) if (pageUses(page, 'media', k)) used.add(`assets.${k}`);
+    for (const [k, value] of data) if (pageUses(page, 'data', k, value)) used.add(`data.${k}`);
+  }
+  return used;
+}
+
 /**
  * Runs before the author's page. The clock is the engine's own `seekTo`, defined later in the document:
  * the page only declares what to draw at a given second.

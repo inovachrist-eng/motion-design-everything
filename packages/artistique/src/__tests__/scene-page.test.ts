@@ -4,6 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resolveMdeProject } from '../resolver.ts';
+import { validateMdeStrict } from '../validate.ts';
 import { validateMdeProjectMultilevel } from '../validator-v7.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-page-'));
@@ -50,6 +51,9 @@ describe('scene page kept in its own file', () => {
   it('still reports an import nobody reads, and a missing page', () => {
     expect(orphans('MDE.data.ventes MDE.media["photo"] MDE.at("budget")')).toEqual([]);
     expect(orphans('MDE.data.ventesTotales')).toEqual(['assets.photo', 'data.ventes', 'data.voix']);
+    const strict = (page: string) => validateMdeStrict(project(page), { baseDir: dir }).issues.filter((i) => i.code === 'ORPHAN_IMPORT').length;
+    expect(strict('const { data, media } = MDE; data.ventes; media.photo; MDE.at("budget")')).toBe(0);
+    expect(strict('MDE.data.ventes')).toBe(2);
     const lost = project('') as { scenes: { customHtmlRef: string }[] };
     lost.scenes[0]!.customHtmlRef = './rien.html';
     const report = validateMdeProjectMultilevel(lost as never, { baseDir: dir } as never);

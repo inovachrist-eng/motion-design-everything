@@ -30,7 +30,7 @@ import {
 } from './diagnostics.ts';
 import { flattenProjectScenes, LEGACY_PAYLOAD_KEYS } from './migrator.ts';
 import { buildResolvedTokens } from './tokens-resolver.ts';
-import { pageUses } from './scene-page.ts';
+import { importsReadByPages } from './scene-page.ts';
 import type { ArtistiqueSceneSpec, MdeProjectSpec } from './types.ts';
 
 export interface AudioBlueprintData {
@@ -349,21 +349,9 @@ export function validateMdeProjectMultilevel(
           affectedDependencies: [],
         }),
       );
-      continue;
-    }
-    const page = fs.readFileSync(full, 'utf8');
-    for (const k of Object.keys(spec.imports?.assets || {})) if (pageUses(page, 'media', k)) usedImports.add(`assets.${k}`);
-    for (const [k, src] of Object.entries(spec.imports?.data || {})) {
-      const dataFile = path.resolve(opts.baseDir!, src);
-      let value: unknown;
-      try {
-        value = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
-      } catch {
-        continue; // Reported by the check of the imports themselves.
-      }
-      if (pageUses(page, 'data', k, value)) usedImports.add(`data.${k}`);
     }
   }
+  if (opts.baseDir) for (const ref of importsReadByPages({ scenes: flat.map((f) => f.scene), imports: spec.imports } as never, opts.baseDir)) usedImports.add(ref);
 
   // 3.6 Character backend capabilities
   for (const [ck, rig] of Object.entries(declaredChars)) {
