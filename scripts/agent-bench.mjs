@@ -3,7 +3,7 @@
  * Runs and records the agent benchmark described in benchmarks/agent-benchmark.json.
  * An agent does each task in a fresh session; this tool prepares, counts, checks and compares.
  *
- *   node scripts/agent-bench.mjs prepare <version> <task>            creates the run folder, prints the prompt to give
+ *   node scripts/agent-bench.mjs prepare <version> <task>            creates the run folder and its consigne.txt
  *   node scripts/agent-bench.mjs mcp <run folder> <tool> '<json>'    calls an MCP tool and counts it
  *   node scripts/agent-bench.mjs collect <version> <task> [--tokens N] [--seconds N] [--model NAME]
  *   node scripts/agent-bench.mjs sheets <version> <task>             redraws the anonymous sheets for the judges
@@ -70,7 +70,8 @@ function prepare(version, id) {
   fs.mkdirSync(path.join(dir, 'sortie'));
   for (const f of task.inputs) fs.copyFileSync(path.join(from, f), path.join(dir, 'entree', f));
   fs.writeFileSync(path.join(dir, 'depart.json'), JSON.stringify({ commit: git('rev-parse', 'HEAD'), startedAt: new Date().toISOString(), repo: repoState() }, null, 1));
-  console.log(promptOf(task, dir));
+  fs.writeFileSync(path.join(dir, 'consigne.txt'), `${promptOf(task, dir)}\n`);
+  console.log(`Donner à une session neuve : « Lis et suis ${path.relative(ROOT, dir).replaceAll('\\', '/')}/consigne.txt »`);
 }
 
 function mcp(dir, tool, json = '{}', ...rest) {
