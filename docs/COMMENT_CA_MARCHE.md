@@ -70,7 +70,10 @@ Le MCP donne des **mains** à l'IA. Un **skill** lui donne le **métier** : un g
 
 <p align="center"><img src="guide-visuel/skills.svg" width="100%" alt="Une demande courte passe par le guide mde, qui n'ouvre que la page utile parmi douze"></p>
 
-| L'avantage | Ce que ça change |
+> [!NOTE]
+> Tout dépend de la façon dont l'IA est branchée. Dans le dossier du projet, Claude Code peut ouvrir le skill entier. Avec le **MCP seul**, elle reçoit d'office la page `film` quand elle crée un projet ; le reste du guide n'arrive que si elle le demande avec `get_skill`.
+
+| L'avantage du skill entier | Ce que ça change |
 | --- | --- |
 | **Peu de mots suffisent** | L'IA choisit seule la direction, l'histoire et le rythme, puis te dit ses choix |
 | **Elle se critique** | Elle regarde les vraies images, trouve le point faible et le corrige avant de te montrer |

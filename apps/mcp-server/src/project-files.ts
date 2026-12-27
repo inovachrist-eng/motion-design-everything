@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { validateMdeStrict } from '../../../packages/artistique/src/index.ts';
-import { apiRequest, compactJson } from './client.ts';
+import { apiRequest, compactJson, useProgramTools } from './client.ts';
 
 const run = promisify(execFile);
 const TEXT = /\.(json|tsx?|jsx|css|html|svg|md|txt|srt|csv)$/i;
@@ -34,6 +34,7 @@ const answer = async (work: () => Promise<Content[]>) => {
 const inside = (root: string, file: string) => { const r = path.relative(root, file); return r !== '' && !r.startsWith('..') && !path.isAbsolute(r); };
 /** The folder of a project, from its id or its full path. A path must be in the workspace. */
 export async function folderOf(project: string): Promise<string> {
+  await useProgramTools();
   if (!path.isAbsolute(project)) return (await apiRequest<{ path: string }>(`/api/films/${encodeURIComponent(project)}`)).path;
   const { path: workspace } = await apiRequest<{ path: string }>('/api/film-workspace');
   if (!fs.existsSync(project) || !inside(fs.realpathSync(workspace), fs.realpathSync(project))) throw new Error(`Not a project of the workspace: ${project}`);
@@ -145,6 +146,7 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     if (film.ok !== true) return [text({ ok: false, film })];
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(repo, 'scripts', 'render-artistique.mjs'),
       '--spec', path.join(root, 'film.json'), '--preview-only', '--preview-dir', path.join(root, 'tmp', 'apercu'),
+      ...(process.env.MDE_CACHE_DIR ? ['--cache-dir', path.join(process.env.MDE_CACHE_DIR, '..', 'scenes-web')] : []),
       ...(at ? ['--preview-at', at.join(',')] : []), ...(scenes?.length ? ['--only-scenes', scenes.join(',')] : [])], { cwd: repo, timeout: 180_000, maxBuffer: 20e6 });
     const made = JSON.parse(stdout.trim().split(/\r?\n/).pop()!) as { sheet?: string; columns?: number; shots: { scene: string; t: number; file: string }[] };
     if (!made.sheet) throw new Error('The preview made no picture');

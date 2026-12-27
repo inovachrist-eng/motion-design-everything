@@ -50,7 +50,9 @@ try {
   const { StdioClientTransport } = await load('@modelcontextprotocol/sdk/client/stdio.js');
   client = new Client({ name: 'check-package', version: '1' });
   await client.connect(new StdioClientTransport({ command: system.tools.find((t) => t.name === 'node').path, args: ['--experimental-strip-types', '--no-warnings', path.join(engine, 'apps', 'mcp-server', 'src', 'index.ts')], env: { ...env, MOTION_STUDIO_API_URL: site }, cwd: os.tmpdir() }));
-  const call = async (name, args) => { const r = await client.callTool({ name, arguments: args }); if (r.isError) throw new Error(`${name} : ${r.content[0].text}`); return JSON.parse(r.content[0].text); };
+  const ask = async (name, args) => { const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 200_000 }); if (r.isError) throw new Error(`${name} : ${r.content[0].text}`); return r.content; };
+  const call = async (name, args) => JSON.parse((await ask(name, args))[0].text);
+  const seen = (content) => content.some((c) => c.type === 'image' && c.data.length > 20_000);
   need((await client.listTools()).tools.some((t) => t.name === 'project_create'), 'les outils de l’IA sont servis');
 
   const film = await call('project_create', { title: 'Le pain lève', idea: 'Essai du paquet' });
@@ -61,16 +63,18 @@ try {
   fs.writeFileSync(path.join(film.path, 'film.json'), JSON.stringify({ $schema: 'mde/v5', title: 'Le pain lève', direction: { format: '16:9', fps: 30, theme: 'light-editorial', syncMode: 'voice' }, scenes: [scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.'), { id: 'fin', title: 'Fin', narrationMode: 'silent', durationSec: 2, layers: [{ use: 'fond', props: { couleur: '#eef0ea' } }, { ...taken.scene, place: 'centre', style: { color: '#17201b' } }] }] }));
   await sleep(5200);
   const { id } = await call('project_render', { id: film.id, profile: 'draft' });
-  let now;
-  for (let i = 0; i < 480; i++) {
-    now = (await call('project_render_status', { render_id: id }));
-    if (!['queued', 'running'].includes(now.render.status)) break;
-    await sleep(1000);
+  let said, now;
+  for (const until = Date.now() + 480_000; Date.now() < until;) {
+    said = await ask('project_render_status', { render_id: id, wait_sec: 45 });
+    now = JSON.parse(said[0].text);
+    if (!['queued', 'running'].includes(now.status)) break;
   }
-  console.log(now.events.map((e) => `    ${e.at} ${e.step}`).join('\n'));
-  need(now.render.status === 'done', `rendu : ${now.render.error ?? now.render.status}`);
+  console.log((await (await fetch(`${site}/api/renders/${id}`)).json()).events.map((e) => `    ${e.at} ${e.step}`).join('\n'));
+  need(now.status === 'done', `rendu : ${now.status}`);
+  need(seen(said), 'l’IA reçoit le film fini en images');
+  need(seen(await ask('project_preview', { project: film.id, at: [1] })), 'l’IA voit son film sans le code ni un terminal');
 
-  const video = path.join(film.path, 'sorties', now.render.output_name);
+  const video = now.video;
   const probe = JSON.parse(execFileSync(exe('outils/ffmpeg/bin', 'ffprobe'), ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', video], { encoding: 'utf8' }));
   const seconds = Number(probe.format.duration);
   need(probe.streams.some((s) => s.codec_name === 'h264' && s.width === 1280) && probe.streams.some((s) => s.codec_name === 'aac') && seconds > 4, `vidéo 1280 px avec son, ${seconds.toFixed(1)} s`);

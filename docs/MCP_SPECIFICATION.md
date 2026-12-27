@@ -78,6 +78,10 @@ Un projet est un dossier. Ces outils passent par l'API locale : le portail et l'
 | `project_render` | Mettre un projet dans la file |
 | `project_render_status` | Suivre ou arrêter un rendu ; `wait_sec` évite les appels répétés, et un rendu fini arrive avec douze images de la vidéo |
 
+Dans le logiciel téléchargé, le serveur prend FFmpeg, Node et le navigateur du programme (`/api/system`) : la personne n'a rien à installer. `check-package.mjs` le vérifie avec un PATH vide, jusqu'aux images rendues à l'IA.
+
+Des skills, seule la page `mde/film` arrive d'office, avec `project_create`. Le reste (`mde`, `mde/recit`…) se demande avec `get_skill`.
+
 ### Atelier
 
 Mémoire reliée, commune à tous les projets. Les listes sont courtes : l'IA n'ouvre en entier que ce qui l'intéresse.
