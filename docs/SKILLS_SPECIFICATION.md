@@ -16,6 +16,8 @@ Le MCP lit ces moments dans les chapitres de `SKILL.md`, par leur titre. Renomme
 
 Un composant y est rangé avec `reglages.json`, qui décrit chaque réglage : l'IA l'emploie depuis le JSON du film sans lire son code. `references/moteurs.md` donne les commandes et les sons, pour ne pas fouiller le moteur.
 
+Essai de référence : `precis-03`, un film fait avec le MCP seul (`benchmarks/results/precis-v3.json`). Une leçon d'un essai s'ajoute en une ligne à la page concernée, comme celle des foules trop denses dans `film.md`.
+
 ## Comment un agent trouve `mde`
 
 | Agent | Porte d'entrée |

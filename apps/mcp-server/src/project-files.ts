@@ -25,7 +25,8 @@ const picture = (file: string): Content => ({ type: 'image', data: fs.readFileSy
 /** An answer, or the reason of the refusal in words: never a stack. */
 const answer = async (work: () => Promise<Content[]>) => {
   try { return { content: await work() }; } catch (e) {
-    const err = e as Error & { stderr?: string };
+    const err = e as Error & { stderr?: string; killed?: boolean };
+    if (err.killed) return { content: [text({ ok: false, error: 'The computer is overloaded: this took too long and was stopped. Nothing is wrong in the film. Try again, with one or two scenes.' })], isError: true };
     const said = (err.stderr?.trim() || err.message).split(/\r?\n/).filter((l) => !/^\s+at /.test(l)).join('\n');
     const closed = /fetch failed|aborted/i.test(said);
     return { content: [text({ ok: false, error: closed ? 'Motion Studio is not running. Start it, then try again.' : said.slice(-1500) })], isError: true };

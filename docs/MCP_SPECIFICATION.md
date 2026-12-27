@@ -90,6 +90,8 @@ Dans le logiciel téléchargé, le serveur prend FFmpeg, Node et le navigateur d
 
 Les goûts viennent de `VISION.md` à la racine de l'espace de travail, sinon de celui du dépôt. Le reste se demande avec `get_skill` (`mde/recit`, `mde/camera`…).
 
+Un ordinateur saturé n'est pas une erreur du film : `project_preview` attend la page, puis le dit en clair et conseille moins de scènes.
+
 ### Atelier
 
 Mémoire reliée, commune à tous les projets. Les listes sont courtes : l'IA n'ouvre en entier que ce qui l'intéresse.

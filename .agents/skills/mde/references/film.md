@@ -41,6 +41,7 @@ Toute l'image se calcule depuis `t`, la seconde de la scène : ni minuterie, ni 
 ## 4. Lisible et vivant
 
 - Chiffre ou mot principal 160 à 320 px et plus, texte 40 px au moins, crédit 30 px au moins. Marges de 96 px.
+- Une foule d'objets garde au premier plan quelques-uns qu'on reconnaît : trop petits, ils deviennent une texture.
 - Un seul sujet, qui occupe les deux tiers du cadre. Une couleur vive, réservée à ce qu'il faut regarder. De l'air entre un chiffre et ses mots.
 - Quelque chose change toutes les 3 secondes, pour une raison. Un objet passe d'une scène à la suivante. Pas de rangées ni de traits décoratifs.
 

@@ -1,6 +1,6 @@
 # Historique des entraînements de MDE
 
-MDE progresse en refaisant un même film jusqu'à ce qu'il soit bon. Trois niveaux, trois buts différents.
+MDE progresse en refaisant un même film jusqu'à ce qu'il soit bon. Quatre niveaux, quatre buts différents.
 Seule la dernière version de chaque niveau garde sa vidéo. Les autres sont racontées ici.
 
 | Niveau | Sujet | Ce qu'on apprenait | Dernière version |
@@ -8,6 +8,7 @@ Seule la dernière version de chaque niveau garde sa vidéo. Les autres sont rac
 | 1 | Pourquoi l'IA réécrit tout en Rust | Expliquer une idée technique avec des schémas, au rythme d'une vidéo de référence | v4, 9 min 23 s |
 | 2 | Tailwind CSS v4, l'histoire d'une hérésie | Fabriquer un film court avec une marque, du code, des données et de vrais sites | v8, 1 min 32 s |
 | 3 | La dette japonaise est-elle magique ? | Tenir un documentaire long avec de vraies images | v9, 12 min 51 s |
+| 4 | Le Bibliobus des Collines, en cinq chiffres | Faire un film avec le MCP seul, sans accès au code | v1, 20 s |
 
 ## Niveau 1 : l'explication technique
 
@@ -57,6 +58,16 @@ La référence montre un schéma nouveau toutes les trois à quatre secondes, su
 | **v9** | Photos et vidéos libres partout, profondeur, huit passages | La méthode à reproduire. |
 
 **À garder dans le skill :** une vraie image par idée, objets calés sur la voix, aperçu regardé avant chaque rendu.
+
+## Niveau 4 : le MCP seul
+
+| Version | Ce qui a été essayé | Ce qu'on en a retenu |
+| --- | --- | --- |
+| **v1** | Une IA neuve, hors du dépôt, avec les seuls outils MCP : 81 sur 100 | Le skill donné par le MCP suffit pour un film juste, avec une idée : la scène suivante est peinte dans un livre où l'on plonge. |
+
+**Ce que l'essai a corrigé dans MDE :** quand le PC est saturé, l'aperçu attend, puis dit pourquoi il s'arrête.
+
+**Ajouté au skill :** une foule trop dense devient une texture ; mieux vaut moins d'objets au premier plan, reconnaissables.
 
 ## Leçons communes
 

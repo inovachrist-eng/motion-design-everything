@@ -908,9 +908,13 @@ async function main() {
           ? `${localBaseUrl}/cache/${encodeURIComponent(path.basename(job.htmlPath))}`
           : pathToFileURL(job.htmlPath).href;
         await cdp('Page.navigate', { url: sceneUrl });
-        for (let w = 0; w < 50; w++) {
-          const chk = await cdp('Runtime.evaluate', { expression: 'typeof window.seekTo === "function"' });
-          if (chk.result?.value === true) break;
+        // A busy computer may need long to open the page; a page that is open and has no clock is broken.
+        for (let opened = 0, until = Date.now() + 90_000; ;) {
+          const state = (await cdp('Runtime.evaluate', { expression: 'typeof window.seekTo === "function" ? "ready" : location.href === "about:blank" ? "loading" : document.readyState' })).result?.value;
+          if (state === 'ready') break;
+          if (state === 'complete') opened ||= Date.now();
+          if (opened && Date.now() - opened > 5000) throw new Error(`Scene "${job.scene.key || job.scene.id}": its page opened without anything to draw`);
+          if (Date.now() > until) throw new Error('The computer is overloaded: the scene did not open in 90 s. Nothing is wrong in the film. Close other programs, or try again with fewer scenes.');
           await new Promise((r) => setTimeout(r, 100));
         }
         // Wait deterministically for web fonts (capped at 1500ms for offline reliability)

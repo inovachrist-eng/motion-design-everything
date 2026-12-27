@@ -393,7 +393,7 @@ async function collect(version, id, opt) {
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
   const base = errors !== null && id === 'bench-09' ? validationErrors(path.join(ROOT, 'benchmarks/inputs', id, task.checks.project)) : undefined;
   const saved = save(version, id, (old) => ({
-    success: Object.values(checks).every(Boolean), checks, ...(touched.length ? { touched } : {}),
+    success: Object.values(checks).every(Boolean), checks, touched: touched.length ? touched : undefined,
     validationErrors: base === undefined ? errors : Math.max(0, errors - base), ...(base !== undefined ? { validationErrorsAtStart: base } : {}), oneOffScripts: oneOffScripts(dir),
     mcpCalls: calls.length, mcpFailures: calls.filter((c) => !c.ok).length, mcpWithinLimit: calls.length <= task.maxMcpCalls,
     tokensUsed: opt.tokens ?? null, durationSec: opt.seconds ?? null, visualScore: old.visualScore ?? null,

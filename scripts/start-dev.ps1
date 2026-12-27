@@ -143,7 +143,7 @@ foreach ($svc in $selected) {
 $portail = $selected | Where-Object { $_.Key -eq 'portail' }
 if ($portail -and -not $DryRun -and -not $NoBrowser) {
     $window = $started | Where-Object { $_.Name -eq $portail.Name }
-    if ((-not $window) -or (Wait-ForPort -Name 'le portail' -Port $portail.Port -TimeoutSec 60 -ProcessId $window.Pid)) {
+    if ((-not $window) -or (Wait-ForPort -Name 'le portail' -Port $portail.Port -TimeoutSec 180 -ProcessId $window.Pid)) {
         Start-Process $portail.Url
         Write-Ok "Portail ouvert : $($portail.Url)"
     }
