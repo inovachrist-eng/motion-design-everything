@@ -1,0 +1,254 @@
+{
+ "audioSha256": "645e62d6c8dcb2476833175480e70124f5d08f803ef813b50d1d7891920f1391",
+ "sampleRate": 48000,
+ "durationSamples": 716544,
+ "words": [
+  {
+   "w": "À",
+   "start": 10752,
+   "end": 14400,
+   "confidence": 0.651
+  },
+  {
+   "w": "Tokyo,",
+   "start": 14400,
+   "end": 27840,
+   "confidence": 0.982
+  },
+  {
+   "w": "un",
+   "start": 48000,
+   "end": 56640,
+   "confidence": 0.994
+  },
+  {
+   "w": "bâtiment",
+   "start": 56640,
+   "end": 73920,
+   "confidence": 0.998
+  },
+  {
+   "w": "achevé",
+   "start": 73920,
+   "end": 92160,
+   "confidence": 0.633
+  },
+  {
+   "w": "en",
+   "start": 92160,
+   "end": 98880,
+   "confidence": 0.996
+  },
+  {
+   "w": "1936",
+   "start": 98880,
+   "end": 135360,
+   "confidence": 0.994
+  },
+  {
+   "w": "décide",
+   "start": 135360,
+   "end": 156480,
+   "confidence": 0.997
+  },
+  {
+   "w": "chaque",
+   "start": 156480,
+   "end": 166080,
+   "confidence": 0.998
+  },
+  {
+   "w": "année",
+   "start": 166080,
+   "end": 178560,
+   "confidence": 0.999
+  },
+  {
+   "w": "du",
+   "start": 178560,
+   "end": 186240,
+   "confidence": 0.997
+  },
+  {
+   "w": "budget",
+   "start": 186240,
+   "end": 201600,
+   "confidence": 0.994
+  },
+  {
+   "w": "de",
+   "start": 201600,
+   "end": 210240,
+   "confidence": 0.997
+  },
+  {
+   "w": "tout",
+   "start": 210240,
+   "end": 218880,
+   "confidence": 0.99
+  },
+  {
+   "w": "un",
+   "start": 218880,
+   "end": 223680,
+   "confidence": 0.996
+  },
+  {
+   "w": "pays.",
+   "start": 223680,
+   "end": 236160,
+   "confidence": 0.999
+  },
+  {
+   "w": "Derrière",
+   "start": 287232,
+   "end": 303360,
+   "confidence": 0.958
+  },
+  {
+   "w": "ces",
+   "start": 303360,
+   "end": 313920,
+   "confidence": 0.616
+  },
+  {
+   "w": "murs,",
+   "start": 313920,
+   "end": 328320,
+   "confidence": 0.982
+  },
+  {
+   "w": "des",
+   "start": 345600,
+   "end": 352320,
+   "confidence": 0.993
+  },
+  {
+   "w": "élus",
+   "start": 352320,
+   "end": 361920,
+   "confidence": 0.969
+  },
+  {
+   "w": "débattent,",
+   "start": 361920,
+   "end": 389760,
+   "confidence": 0.975
+  },
+  {
+   "w": "négocient,",
+   "start": 400320,
+   "end": 422400,
+   "confidence": 0.822
+  },
+  {
+   "w": "puis",
+   "start": 438720,
+   "end": 444480,
+   "confidence": 0.698
+  },
+  {
+   "w": "votent.",
+   "start": 444480,
+   "end": 504000,
+   "confidence": 0.99
+  },
+  {
+   "w": "Et",
+   "start": 514560,
+   "end": 517440,
+   "confidence": 0.973
+  },
+  {
+   "w": "au",
+   "start": 517440,
+   "end": 523200,
+   "confidence": 0.988
+  },
+  {
+   "w": "bout",
+   "start": 523200,
+   "end": 528960,
+   "confidence": 0.998
+  },
+  {
+   "w": "de",
+   "start": 528960,
+   "end": 533760,
+   "confidence": 1.0
+  },
+  {
+   "w": "la",
+   "start": 533760,
+   "end": 539520,
+   "confidence": 0.999
+  },
+  {
+   "w": "chaîne,",
+   "start": 539520,
+   "end": 552000,
+   "confidence": 0.913
+  },
+  {
+   "w": "chaque",
+   "start": 573120,
+   "end": 580800,
+   "confidence": 0.999
+  },
+  {
+   "w": "passage",
+   "start": 580800,
+   "end": 597120,
+   "confidence": 0.994
+  },
+  {
+   "w": "en",
+   "start": 597120,
+   "end": 607680,
+   "confidence": 0.812
+  },
+  {
+   "w": "caisse",
+   "start": 607680,
+   "end": 623040,
+   "confidence": 0.747,
+   "reviewed": true
+  },
+  {
+   "w": "paie",
+   "start": 623040,
+   "end": 628800,
+   "confidence": 0.734
+  },
+  {
+   "w": "une",
+   "start": 628800,
+   "end": 634560,
+   "confidence": 0.998
+  },
+  {
+   "w": "part",
+   "start": 634560,
+   "end": 644160,
+   "confidence": 0.995
+  },
+  {
+   "w": "de",
+   "start": 644160,
+   "end": 650880,
+   "confidence": 0.999
+  },
+  {
+   "w": "l",
+   "start": 650880,
+   "end": 653760,
+   "confidence": 0.991
+  },
+  {
+   "w": "'addition.",
+   "start": 653760,
+   "end": 669120,
+   "confidence": 0.976
+  }
+ ]
+}

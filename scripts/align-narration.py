@@ -2,10 +2,14 @@
 
   D:/CODAGE/mde-tools/venv/Scripts/python scripts/align-narration.py <audio.wav> --model <dir> --out <transcript.aligned.json>
 
+  --text script.txt   the spelling of the written script wins; what differs is listed, never guessed
+  --srt film.srt      also writes the subtitles
+
 Writes the format read by packages/mde-core. Times are integer samples of the source file.
 Nothing is corrected silently: every adjusted boundary is counted in the summary.
 """
 import argparse
+import difflib
 import hashlib
 import json
 import re
@@ -56,6 +60,57 @@ def correct(words, corrections):
     return [w for w in out if w["w"]]
 
 
+def spell(words, script):
+    """Spelling from the written script, times from the voice. Returns the words and the passages that do not match."""
+    plain = lambda s: re.sub(r"[^\w%]", "", s.lower())
+    # A lone punctuation mark belongs to the word before it ("1994 :").
+    wanted = re.sub(r"\s+(?=[:;!?»](?:\s|$))", "\u00a0", script)
+    wanted = [w for w in re.split(r"[ \t\r\n]+", re.sub(r"(?<=\d) (?=\d{3}\b)", "\u202f", wanted)) if w]
+    out, doubts = [], []
+
+    def join(heard, text):
+        # Same letters cut differently ("l 'addition", "CSS2"), somewhere in the passage: share the time by letters.
+        for i in range(len(heard)):
+            for k in range(len(text)):
+                for j in range(i + 1, len(heard) + 1):
+                    letters = plain("".join(w["w"] for w in heard[i:j]))
+                    n = next((n for n in range(k + 1, len(text) + 1) if letters and plain("".join(text[k:n])) == letters), None)
+                    if n and (j - i, n - k) != (1, 1):
+                        join(heard[:i], text[:k])
+                        start, end, total, done = heard[i]["start"], heard[j - 1]["end"], sum(map(len, text[k:n])), 0
+                        for t in text[k:n]:
+                            out.append({"w": t, "start": start + (end - start) * done / total, "end": start + (end - start) * (done + len(t)) / total,
+                                        "confidence": min(w["confidence"] for w in heard[i:j])})
+                            done += len(t)
+                        return join(heard[j:], text[n:])
+        close = lambda x, y: difflib.SequenceMatcher(None, plain(x), plain(y)).ratio() >= 0.5
+        if len(heard) == len(text) and all(close(w["w"], t) for w, t in zip(heard, text)):
+            out.extend({**w, "w": t} for w, t in zip(heard, text))
+        elif heard or text:
+            at = (heard or out[-1:] or [{"start": 0}])[0]["start"]
+            out.extend(dict(w) for w in heard)
+            doubts.append({"at": round(at, 2), "heard": " ".join(w["w"] for w in heard), "script": " ".join(text)})
+
+    for op, a, b, c, d in difflib.SequenceMatcher(None, [plain(w["w"]) for w in words], [plain(w) for w in wanted], autojunk=False).get_opcodes():
+        if op == "equal":
+            out += [{**w, "w": t} for w, t in zip(words[a:b], wanted[c:d])]
+        else:
+            join(words[a:b], wanted[c:d])
+    return out, doubts
+
+
+def srt(words, rate, longest=84):
+    """Subtitles of two short lines at most, cut at the end of a sentence or when full."""
+    stamp = lambda s: f"{int(s // 3600):02}:{int(s // 60 % 60):02}:{int(s % 60):02},{round(s % 1 * 1000) % 1000:03}"
+    groups = [[]]
+    for w in words:
+        line = " ".join(x["w"] for x in groups[-1])
+        if groups[-1] and (len(line) + len(w["w"]) >= longest or re.search(r"[.!?…]\W*$", line)):
+            groups.append([])
+        groups[-1].append(w)
+    return "\n".join(f"{i}\n{stamp(g[0]['start'] / rate)} --> {stamp(g[-1]['end'] / rate)}\n{' '.join(w['w'] for w in g)}\n" for i, g in enumerate(groups, 1))
+
+
 def to_samples(words, rate, total):
     """Integer, ordered, non-empty intervals. Returns the words and how many were adjusted."""
     out, adjusted, cursor = [], 0, 0
@@ -79,6 +134,8 @@ def main():
     p.add_argument("--model", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--corrections", type=Path, help="JSON list of {at, heard, write, start?, reviewed?}")
+    p.add_argument("--text", type=Path, help="written script: its spelling replaces what was heard")
+    p.add_argument("--srt", type=Path, help="also write the subtitles there")
     p.add_argument("--language", default="fr")
     p.add_argument("--threads", type=int, default=2, help="keep the computer usable")
     a = p.parse_args()
@@ -110,12 +167,18 @@ def main():
     timed, moved = start_with_voice(merge_numbers(raw), [(v["start"] / 16000, v["end"] / 16000) for v in voice])
     if a.corrections:
         timed = correct(timed, json.loads(a.corrections.read_text(encoding="utf-8")))
+    doubts = []
+    if a.text:
+        timed, doubts = spell(timed, a.text.read_text(encoding="utf-8"))
     words, adjusted = to_samples(timed, rate, total)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     result = {"audioSha256": digest.hexdigest(), "sampleRate": rate, "durationSamples": total, "words": words}
     a.out.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if a.srt:
+        a.srt.write_text(srt(words, rate), encoding="utf-8")
     print(json.dumps({"words": len(words), "adjusted": adjusted, "movedToVoice": moved, "lowConfidence": sum(w["confidence"] < 0.6 for w in words),
-                      "audioSec": round(total / rate, 2), "elapsedSec": round(time.perf_counter() - t0, 1)}))
+                      "audioSec": round(total / rate, 2), "elapsedSec": round(time.perf_counter() - t0, 1),
+                      **({"differsFromScript": doubts} if a.text else {})}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

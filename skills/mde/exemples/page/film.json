@@ -1,0 +1,18 @@
+{
+  "$schema": "mde/v5",
+  "schemaVersion": "5.0.0",
+  "title": "Inscriptions à l'atelier",
+  "direction": { "format": "16:9", "theme": "light-editorial", "fps": 30, "syncMode": "fixed", "voiceSource": "silent", "captions": false, "hideFooter": true, "sfx": false },
+  "imports": { "data": { "inscriptions": "./inscriptions.json" } },
+  "scenes": [
+    {
+      "id": "inscriptions",
+      "layout": "custom-tailwind",
+      "title": "Inscriptions à l'atelier",
+      "narrationMode": "silent",
+      "durationSec": 8,
+      "cues": [{ "atSec": 0.2 }, { "atSec": 0.5 }, { "atSec": 1.4 }, { "atSec": 2.3 }, { "atSec": 4.6 }],
+      "customHtmlRef": "./scene.html"
+    }
+  ]
+}

@@ -86,7 +86,8 @@ describe('MDE v7 Architecture, Forensics Blocking & 6 Mandatory Scenarios', () =
     expect(subDiag!.affectedDependencies).toContain('scene.stress.legacy_data');
   });
 
-  it('migrates historical v1, v6, and v4.1 specs to MDE v7 cleanly', () => {
+  // These trainings stay on the author's computer: the test shows as skipped elsewhere.
+  it.skipIf(!fs.existsSync(path.resolve('entrainement/3/v4.1')))('migrates historical v1, v6, and v4.1 specs to MDE v7 cleanly', () => {
     for (const rel of [
       'entrainement/1/v1/rust-ai-v1.mde.json',
       'entrainement/2/v1/tailwind-doc.mde.json',

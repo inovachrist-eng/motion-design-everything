@@ -30,6 +30,7 @@ import {
 } from './diagnostics.ts';
 import { flattenProjectScenes, LEGACY_PAYLOAD_KEYS } from './migrator.ts';
 import { buildResolvedTokens } from './tokens-resolver.ts';
+import { importsReadByPages } from './scene-page.ts';
 import type { ArtistiqueSceneSpec, MdeProjectSpec } from './types.ts';
 
 export interface AudioBlueprintData {
@@ -329,6 +330,28 @@ export function validateMdeProjectMultilevel(
       if (rawBlob.includes(`${grp}.${k}`)) usedImports.add(`${grp}.${k}`);
     }
   }
+  // Scenes whose page is kept in its own file: the imports it reads count as used.
+  for (const { scene } of opts.baseDir ? flat : []) {
+    if (!scene.customHtmlRef) continue;
+    const full = path.resolve(opts.baseDir!, scene.customHtmlRef);
+    if (!fs.existsSync(full)) {
+      diagnostics.push(
+        createDiagnostic({
+          code: 'MDE_RESOURCE_FILE_NOT_FOUND',
+          severity: 'error',
+          layer: 'resource',
+          checkKind: 'deterministic_blocking',
+          file,
+          jsonPath: '$.scenes[].customHtmlRef',
+          message: `Scene page "${scene.customHtmlRef}" does not exist on disk.`,
+          actual: full,
+          suggestedFix: `Verify path "${scene.customHtmlRef}" relative to ${opts.baseDir}.`,
+          affectedDependencies: [],
+        }),
+      );
+    }
+  }
+  if (opts.baseDir) for (const ref of importsReadByPages({ scenes: flat.map((f) => f.scene), imports: spec.imports } as never, opts.baseDir)) usedImports.add(ref);
 
   // 3.6 Character backend capabilities
   for (const [ck, rig] of Object.entries(declaredChars)) {

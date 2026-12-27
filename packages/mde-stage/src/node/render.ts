@@ -20,7 +20,8 @@ declare global { interface Window { mde8: typeof StageApi } }
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FONTS = path.resolve(HERE, '../../fonts');
 const ORIGIN = 'http://mde8.localhost';
-const CHROME = process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const CHROMES = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+const CHROME = process.env.CHROME_PATH ?? CHROMES.find((p) => fs.existsSync(p)) ?? CHROMES[0]!;
 const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 const CODEC = 'avc1.640028';

@@ -1,3 +1,4 @@
+import { importsReadByPages } from './scene-page.ts';
 import { contrastRatio, isDarkSurface } from './contrast-guard.ts';
 import { hydrateV6ToRuntime } from './mde-v6.ts';
 import { buildResolvedTokens } from './tokens-resolver.ts';
@@ -109,7 +110,8 @@ function checkLayoutPayload(scene: ArtistiqueSceneSpec): string | null {
  * Prevents duplicate scenes, meta-prompt leaks, off-token electric blues,
  * incomplete payloads, and static long scenes missing progressive cues.
  */
-export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationReport {
+/** `baseDir`: folder of the project, needed to see what the pages of its scenes read. */
+export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: string } = {}): StrictValidationReport {
   const needsV6Hydration =
     rawSpec.$schema === 'mde/v6' ||
     Boolean(rawSpec.macros) ||
@@ -434,12 +436,13 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec): StrictValidationRepo
 
   // 8. Check for orphan imports (declared in imports.{assets,web,data} but never referenced in any scene)
   const scenesBlob = JSON.stringify(spec.scenes || []);
+  const readByPages = opts.baseDir ? importsReadByPages(spec as never, opts.baseDir) : new Set<string>();
   for (const grp of ['assets', 'web', 'data'] as const) {
     const obj = spec.imports?.[grp];
     if (!obj) continue;
     for (const key of Object.keys(obj)) {
       const ref = `${grp}.${key}`;
-      if (!scenesBlob.includes(ref)) {
+      if (!scenesBlob.includes(ref) && !readByPages.has(ref)) {
         issues.push({
           severity: 'error',
           code: 'ORPHAN_IMPORT',

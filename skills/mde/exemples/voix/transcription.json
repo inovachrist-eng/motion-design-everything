@@ -1,0 +1,157 @@
+{
+  "audioSha256": "exemple-sans-audio",
+  "sampleRate": 48000,
+  "durationSamples": 674400,
+  "words": [
+    {
+      "w": "Ce",
+      "start": 14400,
+      "end": 24960,
+      "confidence": 0.95
+    },
+    {
+      "w": "matin,",
+      "start": 27840,
+      "end": 48000,
+      "confidence": 0.95
+    },
+    {
+      "w": "à",
+      "start": 62880,
+      "end": 71040,
+      "confidence": 0.95
+    },
+    {
+      "w": "Tokyo,",
+      "start": 73920,
+      "end": 94080,
+      "confidence": 0.95
+    },
+    {
+      "w": "la",
+      "start": 108960,
+      "end": 119520,
+      "confidence": 0.95
+    },
+    {
+      "w": "rue",
+      "start": 122400,
+      "end": 135360,
+      "confidence": 0.95
+    },
+    {
+      "w": "est",
+      "start": 138240,
+      "end": 151200,
+      "confidence": 0.95
+    },
+    {
+      "w": "vide.",
+      "start": 154080,
+      "end": 171840,
+      "confidence": 0.95
+    },
+    {
+      "w": "On",
+      "start": 203520,
+      "end": 214080,
+      "confidence": 0.95
+    },
+    {
+      "w": "ouvre",
+      "start": 216960,
+      "end": 232320,
+      "confidence": 0.95
+    },
+    {
+      "w": "d'abord",
+      "start": 235200,
+      "end": 257760,
+      "confidence": 0.95
+    },
+    {
+      "w": "les",
+      "start": 260640,
+      "end": 273600,
+      "confidence": 0.95
+    },
+    {
+      "w": "boutiques,",
+      "start": 276480,
+      "end": 299040,
+      "confidence": 0.95
+    },
+    {
+      "w": "puis",
+      "start": 313920,
+      "end": 329280,
+      "confidence": 0.95
+    },
+    {
+      "w": "les",
+      "start": 332160,
+      "end": 345120,
+      "confidence": 0.95
+    },
+    {
+      "w": "terrasses,",
+      "start": 348000,
+      "end": 372960,
+      "confidence": 0.95
+    },
+    {
+      "w": "puis",
+      "start": 387840,
+      "end": 403200,
+      "confidence": 0.95
+    },
+    {
+      "w": "les",
+      "start": 406080,
+      "end": 419040,
+      "confidence": 0.95
+    },
+    {
+      "w": "parasols.",
+      "start": 421920,
+      "end": 444480,
+      "confidence": 0.95
+    },
+    {
+      "w": "Il",
+      "start": 476160,
+      "end": 486720,
+      "confidence": 0.95
+    },
+    {
+      "w": "ne",
+      "start": 489600,
+      "end": 500160,
+      "confidence": 0.95
+    },
+    {
+      "w": "manque",
+      "start": 503040,
+      "end": 523200,
+      "confidence": 0.95
+    },
+    {
+      "w": "que",
+      "start": 526080,
+      "end": 539040,
+      "confidence": 0.95
+    },
+    {
+      "w": "les",
+      "start": 541920,
+      "end": 554880,
+      "confidence": 0.95
+    },
+    {
+      "w": "passants.",
+      "start": 557760,
+      "end": 585120,
+      "confidence": 0.95
+    }
+  ]
+}

@@ -287,7 +287,10 @@ async function main() {
   const PROFILE_NAME = arg('profile', 'production');
   const profile = PROFILES[PROFILE_NAME] || PROFILES.production;
   const PREVIEW_ONLY = process.argv.includes('--preview-only');
-  const PREVIEW_MULTI = process.argv.includes('--preview-multi');
+  // --preview-at 1.5,4 : these seconds of each scene, to look at the moments that matter before a render.
+  const PREVIEW_AT = arg('preview-at').split(',').filter(Boolean).map(Number);
+  if (PREVIEW_AT.some((t) => !(t >= 0))) throw new Error('--preview-at expects seconds, for example 1.5,4');
+  const PREVIEW_MULTI = process.argv.includes('--preview-multi') || PREVIEW_AT.length > 0;
   const ONLY_SCENES_RAW = arg('only-scenes', '');
   const ONLY_SCENES = ONLY_SCENES_RAW
     ? new Set(ONLY_SCENES_RAW.split(',').map((s) => s.trim()).filter(Boolean))
@@ -371,7 +374,7 @@ async function main() {
   const EFFECTIVE_CACHE_MB = computeAdaptiveCacheMb(estimatedTotalSec, hasExplicitCacheMb ? MAX_CACHE_MB : undefined);
 
   if (!ALLOW_INVALID && rawSpec.$schema !== 'mde/v7') {
-    const strictReport = validateMdeStrict(spec);
+    const strictReport = validateMdeStrict(spec, { baseDir: specDir });
     if (!strictReport.ok) {
       console.error('STRICT MDE VALIDATION FAILED — fix errors before rendering (or pass --allow-invalid):');
       console.error(JSON.stringify(strictReport, null, 2));
@@ -770,7 +773,9 @@ async function main() {
       fps,
       audioRms: sceneRms,
     });
-    const sceneKey = sha256(`v7|${PROFILE_NAME}|${html}|${audio.audioHash}|${width}x${height}@${fps}`);
+    // The sound is inside the cached scene: another choice of sound is another scene.
+    const sfxTag = scene.transition?.sfx || spec.direction?.sfx === false ? `|sfx:${scene.transition?.sfx || 'none'}` : '';
+    const sceneKey = sha256(`v7|${PROFILE_NAME}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}`);
     const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
     const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
     const previewPath = path.join(PREVIEW_DIR, `scene-${String(idx + 1).padStart(2, '0')}.png`);
@@ -905,8 +910,12 @@ async function main() {
         captureDetail.pageReadySec += (performance.now() - pageStart) / 1000;
 
         // Wait for any inline <video> elements to decode and paint their frame before capturing
+        // A scene that fails to draw must stop the render, not end up as an empty picture.
+        const mustDraw = (tSec, { exceptionDetails: broken }) => {
+          if (broken) throw new Error(`Scene "${job.scene.key || job.scene.id}" failed at ${tSec.toFixed(2)} s: ${broken.exception?.description || broken.text}`);
+        };
         const waitVideosReady = async (tSec) => {
-          await cdp('Runtime.evaluate', {
+          mustDraw(tSec, await cdp('Runtime.evaluate', {
             expression: `(async () => {
               const vids = Array.from(document.querySelectorAll('video'));
               if (!vids.length) { window.seekTo(${tSec.toFixed(4)}); return true; }
@@ -962,14 +971,14 @@ async function main() {
               return true;
             })()`,
             awaitPromise: true,
-          });
+          }));
         };
 
         const previewTime = Math.min(job.exactDurationSec - 0.35, job.exactDurationSec * 0.72);
         if (PREVIEW_ONLY) {
           if (PREVIEW_MULTI) {
             const base = job.previewPath.replace(/\.png$/i, '');
-            const shots = [
+            const shots = PREVIEW_AT.length ? PREVIEW_AT.filter((t) => t < job.exactDurationSec).map((t) => ({ tag: `t${t.toFixed(2).padStart(6, '0')}`, t })) : [
               { tag: 't1', t: Math.min(1.0, job.exactDurationSec * 0.15) },
               { tag: 't50', t: job.exactDurationSec * 0.5 },
               { tag: 't90', t: Math.max(0.5, job.exactDurationSec * 0.9) },
@@ -988,9 +997,10 @@ async function main() {
         }
 
         const previewFrame = Math.min(job.totalFrames - 1, Math.round(job.totalFrames * 0.72));
-        const sfxFile = job.scene.transition?.sfx || (job.idx === 0 ? 'impact-bass-1.mp3' : 'whoosh-cinematic.mp3');
+        // `sfx: false` silences the default sounds; one named by a scene is still played.
+        const sfxFile = job.scene.transition?.sfx || (spec.direction?.sfx === false ? '' : job.idx === 0 ? 'impact-bass-1.mp3' : 'whoosh-cinematic.mp3');
         const sfxPath = path.join(SFX_DIR, sfxFile);
-        const hasSfx = fs.existsSync(sfxPath);
+        const hasSfx = Boolean(sfxFile) && fs.existsSync(sfxPath);
         const delayMs = Math.round(VOICE_LEAD_IN * 1000);
         const durStr = job.exactDurationSec.toFixed(4);
 
@@ -1079,7 +1089,7 @@ async function main() {
           if (hasVideoEl) {
             await waitVideosReady(t);
           } else {
-            await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})` });
+            mustDraw(t, await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})` }));
           }
           if (f === previewFrame) {
             const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });

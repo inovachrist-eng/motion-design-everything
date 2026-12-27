@@ -1,0 +1,1 @@
+Un agent écrit du code. Le compilateur le vérifie aussitôt. S'il trouve une erreur, il dit où, et pourquoi. L'agent corrige, puis recommence. La boucle s'arrête quand tout est juste.

@@ -23,14 +23,12 @@ describe('Motion Studio MCP Server helpers', () => {
 
   it('loads the skill registry and resolves individual skills on demand', () => {
     const reg = loadSkillRegistry();
-    expect(reg.skills.length).toBeGreaterThanOrEqual(14);
-    const { entry, content } = loadSkillContent('motion-studio-workflow');
-    expect(entry.name).toBe('motion-studio-workflow');
-    expect(content).toContain('motion-studio-workflow');
+    expect(reg.skills.length).toBeGreaterThanOrEqual(7);
+    const { entry, content } = loadSkillContent('mde');
+    expect(entry.name).toBe('mde');
+    expect(content).toContain('mde');
     const art = loadSkillContent('artistique-sdk');
     expect(art.entry.name).toBe('artistique-sdk');
-    const doc = loadSkillContent('documentary-director');
-    expect(doc.entry.name).toBe('documentary-director');
   });
 
   it('instantiates MCP server without hardcoded Windows paths', () => {

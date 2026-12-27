@@ -5,6 +5,7 @@ import { autoDirectMdeSpec } from './autopilot.ts';
 import { resolveExternalTokensAndVision } from './contracts.ts';
 import { hydrateV6ToRuntime } from './mde-v6.ts';
 import { flattenProjectScenes } from './migrator.ts';
+import { loadScenePage } from './scene-page.ts';
 import type { ArtistiqueChartSpec, ArtistiqueVideoSpec, MdeProjectSpec } from './types.ts';
 
 export interface ResolvedMdeContext {
@@ -120,7 +121,17 @@ export function resolveMdeProject(
     return undefined;
   };
 
+  let startSec = 0;
   for (const scene of spec.scenes) {
+    if (scene.customHtmlRef && !scene.customHtml) {
+      scene.customHtml = loadScenePage(safeResolveLocal(opts.baseDir, scene.customHtmlRef, opts.repoRoot), {
+        data: resolvedData,
+        assets: resolvedAssets,
+        startSec,
+        durationSec: scene.durationSec,
+      });
+    }
+    startSec += Number(scene.durationSec ?? 0);
     if (scene.mediaRef && !scene.imagePath) {
       const p = resolveRef(scene.mediaRef);
       if (p) scene.imagePath = p;

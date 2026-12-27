@@ -89,7 +89,7 @@ describe('long render', () => {
       const res = await renderFilm(readFilm(write()), { audio, out, profile: 'draft', chip, cacheDir: path.join(dir, `size-${chip}`, 'segments') });
       expect(res.stats!.frames).toBe(252);
       if (!chip) expect(res.stats!.chip).toBeNull();
-      expect(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height,color_range,color_space', '-of', 'csv=p=0', out], { encoding: 'utf8' }).trim()).toBe('640,360,tv,bt709');
+      expect(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height,color_range,color_space', '-of', 'csv=p=0', out], { encoding: 'utf8' }).trim().replace(/,$/, '')).toBe('640,360,tv,bt709');
       // Paper and the red draft banner.
       for (const crop of ['40:40:300:120', '20:10:20:3']) colours.push([...execFileSync('ffmpeg', ['-v', 'error', '-ss', '2', '-i', out, '-frames:v', '1', '-vf', `crop=${crop},scale=in_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=gbrp,scale=1:1:flags=area,format=rgb24`, '-f', 'rawvideo', '-'])]);
     }

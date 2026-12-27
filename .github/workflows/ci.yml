@@ -90,6 +90,38 @@ jobs:
         working-directory: apps/mcp-server
         run: npm test
 
+  verify_mde:
+    # Films are made on Windows: pictures are compared there, to the pixel.
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install FFmpeg
+        run: choco install ffmpeg --no-progress -y
+
+      - name: MDE engines, skill and examples
+        run: npx vitest run packages
+
+      - name: Benchmark launcher
+        run: node --test scripts/agent-bench.test.mjs
+
+      - name: Narration alignment
+        run: python -B scripts/test_align_narration.py
+
+      - name: Generated skill pages are up to date
+        run: npm run docs:check
+
   verify_portail:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -157,6 +189,7 @@ jobs:
       - verify_rust
       - verify_dashboard
       - verify_mcp
+      - verify_mde
       - verify_portail
       - smoke_runtime_windows
     steps:

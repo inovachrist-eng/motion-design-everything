@@ -62,4 +62,9 @@ productions/*/preview-v3/
 productions/*/*-v3.mp4
 
 # Local AI training & self-improvement lab
-entrainement/
+entrainement/*
+!entrainement/HISTORIQUE.md
+
+# Fixed inputs of the agent benchmark (small, free media)
+!benchmarks/inputs/**/*.mp4
+!benchmarks/inputs/**/*.wav

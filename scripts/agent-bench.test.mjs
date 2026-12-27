@@ -1,0 +1,53 @@
+// node --test scripts/agent-bench.test.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { projectChecks, promptOf, summary } from './agent-bench.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+const suite = read('benchmarks/agent-benchmark.json');
+const task = (id) => suite.tasks.find((t) => t.id === id);
+
+test('every task has a brief, criteria and its input files', () => {
+  assert.equal(suite.tasks.length, 10);
+  for (const t of suite.tasks) {
+    assert.ok(t.brief && t.successCriteria.length && suite.levels[t.level], t.id);
+    for (const f of t.inputs) assert.ok(fs.existsSync(path.join(root, 'benchmarks/inputs', t.id, f)), `${t.id}/${f}`);
+  }
+});
+
+test('the prompt never names the version', () => {
+  for (const t of suite.tasks) assert.ok(!/undefined|\bv\d+\b/.test(promptOf(t, path.join(root, 'tmp/bench/x', t.id))), t.id);
+});
+
+test('bench-09 accepts the asked change only', () => {
+  const before = read('benchmarks/inputs/bench-09/projet.json');
+  const { checks } = task('bench-09');
+  const good = structuredClone(before);
+  good.scenes.find((s) => s.id === checks.onlyChange.sceneId).title = checks.onlyChange.value;
+  assert.deepEqual(projectChecks(checks, before, good), { demandedValue: true, nothingElseChanged: true });
+  good.scenes[0].title += ' !';
+  assert.equal(projectChecks(checks, before, good).nothingElseChanged, false);
+  assert.equal(projectChecks(checks, before, before).demandedValue, false);
+});
+
+test('bench-10 accepts a new layout, refuses other words or other scenes', () => {
+  const before = read('benchmarks/inputs/bench-10/projet.json');
+  const { checks } = task('bench-10');
+  const fixed = structuredClone(before);
+  fixed.scenes[1].customHtml = fixed.scenes[1].customHtml.replace('left:-260px', 'left:160px').replace('white-space:nowrap', 'width:1500px');
+  assert.deepEqual(projectChecks(checks, before, fixed), { otherScenesKept: true, wordsKept: true });
+  fixed.scenes[1].customHtml = fixed.scenes[1].customHtml.replace('garanti', '');
+  fixed.scenes[0].title = 'Autre';
+  assert.deepEqual(projectChecks(checks, before, fixed), { otherScenesKept: false, wordsKept: false });
+});
+
+test('a missing measure stays null and never counts as zero', () => {
+  const s = summary({ a: { success: true, tokensUsed: null, mcpCalls: 2 }, b: { success: false, tokensUsed: null, mcpCalls: 4 } });
+  assert.equal(s.tokensUsed, null);
+  assert.equal(s.mcpCalls, 3);
+  assert.equal(s.successRate, 0.5);
+});

@@ -434,6 +434,8 @@ export interface ArtistiqueSceneSpec {
   collage?: ArtistiqueCollageItem[];
   cta?: { command: string; note?: string };
   customHtml?: string;
+  /** Page of a `custom-tailwind` scene kept in its own file, next to the project. It receives `window.MDE`. */
+  customHtmlRef?: string;
 }
 
 export interface MdeSequenceSpec {
