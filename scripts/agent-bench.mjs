@@ -139,12 +139,16 @@ function sheets(dir) {
   const film = path.join(dir, 'sortie/film.mp4');
   if (!fs.existsSync(film)) return [];
   const d = audit(film).seconds;
-  const draw = (name, start, step) => {
+  // One seek per picture: a rate filter drops or doubles the last one.
+  const draw = (name, times) => {
     const out = path.join(dir, name);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', start.toFixed(3), '-i', film, '-vf', `fps=${(1 / step).toFixed(6)}:round=up,scale=640:360,tile=3x4:padding=6`, '-frames:v', '1', '-q:v', '3', out]);
+    const pictures = times.map((_, i) => `[${i}:v]scale=640:360,setsar=1[p${i}]`).join(';');
+    const layout = times.map((_, i) => `${(i % 3) * 646}_${Math.floor(i / 3) * 366}`).join('|');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', ...times.flatMap((t) => ['-ss', t.toFixed(3), '-t', '0.2', '-i', film]), '-filter_complex', `${pictures};${times.map((_, i) => `[p${i}]`).join('')}xstack=inputs=${times.length}:layout=${layout}:fill=white`, '-frames:v', '1', '-q:v', '3', out]);
     return out;
   };
-  return [draw('planche-film.jpg', d / 24, d / 12.5), draw('planche-mouvement.jpg', Math.max(0, d / 2 - 1.5), 0.25)];
+  const twelve = Array.from({ length: 12 }, (_, i) => i);
+  return [draw('planche-film.jpg', twelve.map((i) => (d * (i + 0.5)) / 12)), draw('planche-mouvement.jpg', twelve.map((i) => Math.max(0, d / 2 - 1.5) + i * 0.25))];
 }
 
 /** Judges must not know which version made the films: the folder name says nothing. */
@@ -162,7 +166,7 @@ function judge(version) {
   fs.mkdirSync(dir, { recursive: true });
   for (const t of tasks) {
     const from = runDir(version, t.id);
-    if (!t.checks.film || !fs.existsSync(path.join(from, 'planche-film.jpg'))) continue;
+    if (!t.checks.film || !sheets(from).length) continue;
     for (const n of ['planche-film', 'planche-mouvement']) fs.copyFileSync(path.join(from, `${n}.jpg`), path.join(dir, `${t.id}-${n}.jpg`));
     text.push(`${t.id} : ${t.brief}`, ...t.successCriteria.map((c) => `- ${c}`), '');
   }
