@@ -10,7 +10,7 @@
 5. Render & audit: `produce_video_pipeline(render=true)` → `get_mde_render_status` → `audit_mp4_output(deep=true)`
 
 ## Key Resources & Skills
-- Skill hub: `skills/mde/SKILL.md` (progressive routing to `references/` & 5 sub-skills)
+- Skill hub: `skills/mde/SKILL.md` (single skill: choose the form, the engine, then follow `references/`)
 - Registry: `skills/registry.json` (`motion://skills/registry`)
 - Capabilities: `motion://capabilities/artistique`
 - Component Registry: `motion://registry/components`

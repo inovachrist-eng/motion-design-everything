@@ -1,0 +1,41 @@
+<svg id="s" viewBox="0 0 1920 1080" style="position:fixed;inset:0;width:1920px;height:1080px;background:#F4F1EA;font-family:Bahnschrift,'Segoe UI',sans-serif"></svg>
+<script>
+{
+  const { data, enter, move, lerp, onTime } = MDE;
+  const { titre, mention, mois } = data.inscriptions;
+  // Tous les temps du film, en secondes.
+  const T = { titre: 0.2, barres: 0.5, ecart: 0.9, bilan: 4.6 };
+  const BAS = 930, HAUT = 420, X0 = 110, LARGE = 500, PAS = 600;
+  const max = Math.max(...mois.map((m) => m.valeur));
+  const hauteur = (v) => (v / max) * (BAS - HAUT);
+
+  const svg = document.getElementById('s');
+  const add = (tag, attrs, text = '') => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    set(el, attrs); el.textContent = text; svg.append(el); return el;
+  };
+  const set = (el, attrs) => { for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); };
+
+  const head = add('text', { x: X0, 'font-size': 100, 'font-weight': 700, fill: '#1C2B2A' }, titre);
+  add('text', { x: 1810, y: 160, 'font-size': 40, 'text-anchor': 'end', fill: '#4C5A58' }, mention);
+  const barres = mois.map((m, i) => ({
+    m, x: X0 + i * PAS,
+    rect: add('rect', { x: X0 + i * PAS, width: LARGE, rx: 10 }),
+    nombre: add('text', { x: X0 + i * PAS + LARGE / 2, 'font-size': 130, 'font-weight': 700, 'text-anchor': 'middle', fill: '#1C2B2A' }),
+    nom: add('text', { x: X0 + i * PAS + LARGE / 2, y: 1005, 'font-size': 56, 'text-anchor': 'middle', fill: '#1C2B2A' }, m.nom),
+  }));
+
+  onTime((t) => {
+    const a = enter(t, T.titre);
+    set(head, { y: lerp(200, 160, a), opacity: a });
+    const fin = move(t, T.bilan, 0.7);
+    barres.forEach(({ m, rect, nombre, nom }, i) => {
+      const p = move(t, T.barres + i * T.ecart, 0.9), h = hauteur(m.valeur) * p, dernier = i === mois.length - 1;
+      set(rect, { y: BAS - h, height: h, fill: dernier ? '#D9480F' : '#1F6F68', opacity: dernier ? 1 : lerp(1, 0.35, fin) });
+      set(nombre, { y: BAS - h - 28, opacity: p, 'font-size': dernier ? lerp(130, 170, fin) : 130 });
+      nombre.textContent = Math.round(m.valeur * p);
+      set(nom, { opacity: p });
+    });
+  });
+}
+</script>

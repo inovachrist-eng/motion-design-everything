@@ -20,7 +20,7 @@ export function pageUses(page: string, group: 'data' | 'media', id: string, valu
  * Runs before the author's page. The clock is the engine's own `seekTo`, defined later in the document:
  * the page only declares what to draw at a given second.
  */
-function runtime(this: void, given: { data: unknown; media: unknown; words: { w: string; start: number; end: number }[]; durationSec: number | null }) {
+function runtime(this: void, given: { data: unknown; media: unknown; words: { w: string; start: number; end: number }[]; startSec: number; durationSec: number | null }) {
   const plain = (s: string) => s.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, '');
   const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const draws: ((t: number) => void)[] = [];
@@ -42,7 +42,7 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
     enter: (t: number, start: number, sec = 0.5) => 1 - (1 - clamp((t - start) / sec)) ** 3,
     /** The same, soft at both ends: for what travels. */
     move: (t: number, start: number, sec = 0.8) => { const x = clamp((t - start) / sec); return x * x * (3 - 2 * x); },
-    /** Second at which the voice says the nth such word. */
+    /** Second of this scene at which the voice says the nth such word. */
     at: (word: string, nth = 1) => {
       const hit = given.words.filter((w) => plain(w.w) === plain(word))[nth - 1];
       if (!hit) throw new Error(`MDE.at: "${word}" (${nth}) is not in the transcript`);
@@ -53,7 +53,7 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
 }
 
 /** Reads the page of a `custom-tailwind` scene and gives it the project's data, pictures and spoken words. */
-export function loadScenePage(file: string, given: { data: Record<string, unknown>; assets: Record<string, string>; durationSec?: number | undefined }): string {
+export function loadScenePage(file: string, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined }): string {
   if (!fs.existsSync(file)) throw new Error(`Scene page not found: ${file}`);
   const page = fs.readFileSync(file, 'utf8');
   const media: Record<string, string> = {};
@@ -65,8 +65,8 @@ export function loadScenePage(file: string, given: { data: Record<string, unknow
     media[id] = `data:${mime};base64,${fs.readFileSync(src).toString('base64')}`;
   }
   const words = Object.values(given.data).filter(isTranscript)
-    .flatMap((t) => t.words.map((w) => ({ w: w.w, start: w.start / t.sampleRate, end: w.end / t.sampleRate })));
+    .flatMap((t) => t.words.map((w) => ({ w: w.w, start: w.start / t.sampleRate - given.startSec, end: w.end / t.sampleRate - given.startSec })));
   const data = Object.fromEntries(Object.entries(given.data).filter(([, v]) => !isTranscript(v)));
-  const json = JSON.stringify({ data, media, words, durationSec: given.durationSec ?? null }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
+  const json = JSON.stringify({ data, media, words, startSec: given.startSec, durationSec: given.durationSec ?? null }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
   return `<script>(${runtime.toString()})(${json})</script>\n${page}`;
 }

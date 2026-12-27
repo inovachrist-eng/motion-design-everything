@@ -1,0 +1,16 @@
+{
+  "sha256": "034e18053312fb1355b39b6477b61f435c5f7b94a24baf80a8f8c3e4452c5398",
+  "origin": "https://commons.wikimedia.org/wiki/File:Empty_street_during_the_coronavirus_pandemic_in_Marunouchi_Nakad%C5%8Dri_Street_Chiyoda_Tokyo_Japan_20200405_121643.jpg",
+  "author": "Pcs34560",
+  "license": "Public domain",
+  "attribution": "Photo : Pcs34560, Wikimedia Commons, domaine public (recadrée)",
+  "subjects": [
+    "rue vide",
+    "Tokyo"
+  ],
+  "burnedInText": false,
+  "logo": false,
+  "identifiablePeople": false,
+  "checkedBy": "vision-model",
+  "generated": false
+}

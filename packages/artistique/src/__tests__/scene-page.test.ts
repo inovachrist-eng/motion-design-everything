@@ -35,6 +35,9 @@ describe('scene page kept in its own file', () => {
     expect(MDE.media.photo).toMatch(/^data:image\/png;base64,/);
     expect(MDE.at('budget')).toBe(1.5);
     expect(() => MDE.at('absent')).toThrow(/absent/);
+    const later = project('MDE.at') as unknown as { scenes: Record<string, unknown>[] };
+    later.scenes.unshift({ id: 'avant', layout: 'cinema-title', title: 'Avant', durationSec: 1 });
+    expect(resolveMdeProject(later as never, { baseDir: dir }).spec.scenes[1]!.customHtml).toContain('"w":"budget,","start":0.5');
     const order: string[] = [];
     MDE.onTime((t: number) => order.push(`page ${t}`));
     window.seekTo = (t: number) => order.push(`moteur ${t}`);

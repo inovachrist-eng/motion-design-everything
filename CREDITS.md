@@ -32,7 +32,7 @@ Nous avons étudié ces projets avant d'écrire notre propre version. Le détail
 
 | Projet | Ce qu'il nous a appris | Licence |
 | --- | --- | --- |
-| [HyperFrames](https://github.com/heygen-com/hyperframes) | Des compétences chargées petit à petit par l'IA | Apache-2.0 |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | Des compétences chargées petit à petit par l’IA, et des idées de relecture : décrire l’image comme un inconnu, classer les défauts | Apache-2.0 |
 | [givemotion](https://github.com/givemotion/givemotion) | Le fichier `llms.txt`, qui présente le moteur à une IA | MIT |
 | [MotionCraft](https://github.com/ahmdd4vd/MotionCraft) | Des compétences découpées par métier | MIT |
 | [MotionForge](https://github.com/aykutucesai/motionforge) | La planche-contact et l'alerte sur les textes trop denses | MIT |

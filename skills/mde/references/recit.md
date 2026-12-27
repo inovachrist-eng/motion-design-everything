@@ -1,0 +1,39 @@
+# Récit et rythme
+
+## La voix
+
+1. Le texte écrit, s'il existe, fait foi pour l'orthographe ; l'audio fait foi pour le temps.
+2. Lancer `align-narration.py` avec `--text`. Il liste dans `differsFromScript` ce qui ne correspond pas : réécouter ces passages, puis corriger avec `--corrections`. Ne rien deviner.
+3. Voix de synthèse : `node scripts/tts-local.mjs --text … --out …`. Écrire comme on parle, 4,5 mots par seconde au plus, sans indication de mise en scène. Convertir en WAV 48 kHz avant l'alignement.
+4. Dans un film à voix, `say` recopie la voix mot pour mot, dans l'ordre, sans trou.
+
+## Découper
+
+- **Lire tout** avant d'écrire une scène. Trouver les retournements : ce sont les actes.
+- Une séquence = une question. Une scène = une idée, écrite dans `idea`. Un temps (`beat`) = 1,5 à 8 s.
+- Un documentaire long tient en 5 ou 6 actes ; un film de moins de 30 s n'en a qu'un.
+- **Première image :** le sujet se comprend en 2 s. Le titre, s'il y en a un, arrive grand et tôt.
+- **Dernière image :** elle conclut et reste au moins 2 s. Pas de générique qui n'a pas été demandé.
+
+## Du sens à l'image
+
+| `function` | Le spectateur doit… | Premier choix |
+| --- | --- | --- |
+| `figure` | retenir un chiffre | Le nombre seul, très grand, avec son unité lisible |
+| `comparison` | voir un écart | Barres à la même échelle |
+| `trend` | suivre une évolution | Courbe, avec le point important annoté |
+| `context` | se situer | Vraie photo ou vidéo |
+| `testimony` | entendre quelqu'un | Citation et source |
+| `mechanism` | comprendre un enchaînement | Schéma construit étape par étape |
+| `question` | se demander | Texte court, image calme |
+| `statement` | retenir une idée | Une phrase, une image tenue |
+| `rupture` | être surpris | Changement net d'échelle ou de lumière |
+
+## Rythme
+
+- L'objet apparaît **quand son mot est prononcé**, jamais plus de 0,2 s après.
+- Alterner dense et calme : pas plus de trois scènes denses de suite, un temps calme par minute.
+- Pas trois fois de suite la même composition ni la même transition.
+- Temps de lecture sans voix : 0,5 s + 0,3 s par mot.
+- Ne pas remplir un silence : laisser l'image vivre.
+- Ne pas écrire à l'écran la phrase entendue : écrire le mot, le chiffre ou le nom à retenir. Sous-titres seulement s'ils sont demandés, dans un `.srt` à côté.
