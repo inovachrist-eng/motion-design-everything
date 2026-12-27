@@ -6,7 +6,7 @@ use axum::http::{header, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ms_core::{CoreError, APP_VERSION};
+use ms_core::CoreError;
 use ms_films::{
     ChangeWorkspace, CreateFilm, CreatedFilm, Film, FilmDetail, FilmWorkspace, QueueSettings,
     QueueState, Render, RenderDetail, StartFilmRender, SystemState,
@@ -34,13 +34,13 @@ pub fn routes() -> Router<AppState> {
 }
 
 async fn system(State(s): State<AppState>) -> Json<SystemState> {
-    Json(s.queue.library().places().system_state(APP_VERSION).await)
+    Json(s.queue.library().places().system_state().await)
 }
 
 async fn fetch_browser(State(s): State<AppState>) -> Answer<SystemState> {
     let places = s.queue.library().places();
     places.fetch_browser().await.map_err(CoreError::Internal)?;
-    Ok(Json(places.system_state(APP_VERSION).await))
+    Ok(Json(places.system_state().await))
 }
 
 async fn workspace(State(s): State<AppState>) -> Json<FilmWorkspace> {

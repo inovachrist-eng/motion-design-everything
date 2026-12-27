@@ -113,7 +113,7 @@ Changement par rapport à l'ordre demandé : le portail passe du cinquième au p
 | Lot | État |
 | --- | --- |
 | 1 | Fait : portail embarqué, vrais films, types générés, origine contrôlée |
-| 2 | Paquet fabriqué et essayé par `.github/workflows/release.yml`. Reste : comparer les images avec celles du dépôt |
+| 2 | Paquet fabriqué et essayé par `.github/workflows/pipeline.yml`, publié par `release.yml`. Reste : comparer les images avec celles du dépôt |
 | 3 | File commune au portail et au MCP, pause, arrêt, reprise. Reste : mesurer 2 et 3 rendus simultanés, changer la priorité depuis le portail |
 | 4 | Six outils de projet ajoutés, par stdio. Reste : `/mcp` par le port, jetons, lecture seule, tri des anciens outils |
 | 5 à 8 | À faire |

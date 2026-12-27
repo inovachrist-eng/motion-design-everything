@@ -50,7 +50,20 @@ node scripts/make-package.mjs --program target/release/MotionStudio.exe --out pa
 node scripts/check-package.mjs paquet/MotionStudio
 ```
 
-La dernière commande se sert du paquet comme une personne neuve : lancer, créer un projet, le rendre avec une voix, contrôler la vidéo. GitHub Actions fait la même chose pour Windows et Linux.
+La dernière commande se sert du paquet comme une personne neuve : lancer, créer un projet, le rendre avec une voix, contrôler la vidéo.
+
+## Du code au téléchargement
+
+```mermaid
+flowchart LR
+  D[Départ] --> R[Programme Rust] & P[Portail] & M[Outils de l'IA] & V[Moteurs vidéo] & T[Documentation]
+  R & P & M & V & T --> F[Fabriquer<br/>Windows, Linux] --> E[Essayer<br/>Windows, Linux] --> A[Répéter la release] --> B[Bilan]
+  B -. sur main .-> L[Release]
+```
+
+- **Pipeline** (`.github/workflows/pipeline.yml`) tourne à chaque envoi. Les zips essayés restent 30 jours en bas de la page de l'exécution.
+- **Release** (`.github/workflows/release.yml`) publie, sans les refabriquer, les zips du dernier pipeline réussi sur `main`. Elle part toute seule, ou à la main : Actions, Release, « Run workflow ».
+- **La version** vient des messages de commit : `fix:` donne 0.1.1, `feat:` donne 0.2.0. `docs:`, `ci:` ou `refactor:` seuls ne publient rien. À la main, on peut choisir le niveau.
 
 ## Pour aller plus loin
 

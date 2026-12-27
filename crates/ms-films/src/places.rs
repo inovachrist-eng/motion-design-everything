@@ -176,7 +176,17 @@ impl Places {
         }
     }
 
-    pub async fn system_state(&self, version: &str) -> SystemState {
+    /// The release writes its number beside the program, once the program has been tried.
+    pub fn version(&self) -> String {
+        self.tools
+            .as_ref()
+            .and_then(|t| std::fs::read_to_string(t.with_file_name("version.txt")).ok())
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| ms_core::APP_VERSION.into())
+    }
+
+    pub async fn system_state(&self) -> SystemState {
         let (node, ffmpeg) = tokio::join!(
             self.known_tool("node", "--version"),
             self.known_tool("ffmpeg", "-version")
@@ -190,7 +200,7 @@ impl Places {
             path: browser,
         });
         SystemState {
-            version: version.into(),
+            version: self.version(),
             portable: self.tools.is_some(),
             tools,
             data_folder: self.data.to_string_lossy().into_owned(),
@@ -217,6 +227,9 @@ mod tests {
         assert_eq!(p.engine, home.join("moteur"));
         assert!(p.data.ends_with("MotionStudio") && !p.data.starts_with(&home));
         assert!(p.workspace.ends_with("Motion Studio") && p.others.is_empty());
+        assert_eq!(p.version(), ms_core::APP_VERSION);
+        std::fs::write(home.join("version.txt"), "1.2.3\n").unwrap();
+        assert_eq!(p.version(), "1.2.3");
         assert_eq!(p.tool("node"), node);
         assert_eq!(p.tool("ffmpeg"), PathBuf::from("ffmpeg"));
         std::fs::remove_dir_all(&home).unwrap();

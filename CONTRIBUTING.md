@@ -36,4 +36,4 @@ npm test
 node scripts/check-docs-drift.mjs --self-test
 ```
 
-Toute modification d'un contrat API, d'une migration SQLite, d'un outil MCP ou d'un Skill doit être accompagnée d'une mise à jour de `README.md` / `docs/*.md` (vérifiée automatiquement par `.github/workflows/docs-drift.yml`).
+Toute modification d'un contrat API, d'une migration SQLite, d'un outil MCP ou d'un Skill doit être accompagnée d'une mise à jour de `README.md` / `docs/*.md` (vérifiée automatiquement par `.github/workflows/pipeline.yml`).

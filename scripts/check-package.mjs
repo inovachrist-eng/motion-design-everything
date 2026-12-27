@@ -33,6 +33,8 @@ try {
   let health;
   for (let i = 0; i < 60 && !health; i++) { health = await fetch(`${site}/api/health`).then((r) => r.json(), () => undefined); if (!health) await sleep(500); }
   need(health?.db_ok, 'le programme répond');
+  need(health.version === fs.readFileSync(path.join(home, 'version.txt'), 'utf8').trim(), `version ${health.version}`);
+  need((await (await fetch(`${site}/api/metrics/live`)).json()).ram_total_mb > 0, 'le PC est mesuré');
   const page = await fetch(`${site}/films/adresse-directe`);
   need(page.ok && (await page.text()).includes('<div id="root">'), 'le portail est dans le programme');
   const system = await (await fetch(`${site}/api/system`)).json();

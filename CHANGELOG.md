@@ -9,6 +9,7 @@ Toutes les modifications notables de **Motion Studio** sont documentées dans ce
 - **Espace de travail** : un projet = un dossier, choisi dans les Réglages ou par l'outil MCP `workspace`. Le temporaire va dans le dossier de données du système.
 - **File des rendus** persistante, commune au portail et au MCP : pause, arrêt, reprise après redémarrage.
 - **Paquet à télécharger** pour Windows et Linux, essayé par GitHub Actions.
+- **Un seul pipeline**, du contrôle au paquet essayé, et une **release** à part, automatique ou manuelle, dont la version vient des commits.
 
 ### Corrigé
 - Une adresse comme `localhost.evil.com` passait le contrôle d'origine de l'API.

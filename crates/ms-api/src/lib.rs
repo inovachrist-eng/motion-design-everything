@@ -14,7 +14,7 @@ use ms_core::{
     new_id, CompareProjectsInput, ConnectExternalProjectInput, CoreError, CreateProjectInput,
     CreateSceneInput, CreateVideoInput, CreateWorkspaceInput, HealthResponse,
     RegisterSharedComponentInput, RenderProfile, StartRenderInput, SynthesizeTtsInput,
-    UpdateProjectInput, UpdateSceneInput, VideoComparisonPayload, APP_NAME, APP_VERSION,
+    UpdateProjectInput, UpdateSceneInput, VideoComparisonPayload, APP_NAME,
 };
 use ms_db::Database;
 use ms_films::{LiveMessage, Load, RenderQueue};
@@ -223,7 +223,7 @@ async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
             "degraded".into()
         },
         app: APP_NAME.into(),
-        version: APP_VERSION.into(),
+        version: state.queue.library().places().version(),
         bind_addr: state.bind_addr,
         uptime_secs: state.started_at.elapsed().as_secs(),
         db_ok,

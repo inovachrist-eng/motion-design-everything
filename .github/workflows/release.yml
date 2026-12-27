@@ -1,114 +1,78 @@
-name: Paquet à télécharger
+name: Release
 
-# A tag "v*" builds, tries, then publishes. By hand, or on a branch of the program: builds and tries only.
+# Publishes the package the pipeline has just tried on main. Nothing is built again.
+#   alone   : after each green pipeline on main, when a commit "feat:" or "fix:" is new
+#   by hand : Actions > Release > Run workflow, to choose the level
 on:
-  push:
-    tags: ['v*']
-    branches: ['logiciel/**']
+  workflow_run:
+    workflows: [Pipeline]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      niveau:
+        description: Quelle version publier ?
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
 
 concurrency:
-  group: paquet-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  group: release
+  cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 jobs:
-  fabriquer:
-    name: Fabriquer (${{ matrix.nom }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, nom: windows-x64, programme: MotionStudio.exe }
-          - { os: ubuntu-22.04, nom: linux-x64, programme: MotionStudio }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: npm ci
-      - name: Portail
-        run: npm run build:portail
-      - name: Programme, avec le portail dedans
-        run: cargo build --release -p ms-runtime
-      - name: Paquet
-        run: node scripts/make-package.mjs --program target/release/${{ matrix.programme }} --out paquet/MotionStudio
-      - name: Zip Windows
-        if: runner.os == 'Windows'
-        run: cd paquet && 7z a -tzip -mx=7 ../MotionStudio-${{ matrix.nom }}.zip MotionStudio
-      - name: Zip Linux (droits d'exécution gardés)
-        if: runner.os == 'Linux'
-        run: cd paquet && zip -qr9 ../MotionStudio-${{ matrix.nom }}.zip MotionStudio
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MotionStudio-${{ matrix.nom }}
-          path: MotionStudio-${{ matrix.nom }}.zip
-          compression-level: 0
-          retention-days: 14
-
-  essayer:
-    # A new computer: no repository beside the package, only the script that uses it.
-    name: Essayer (${{ matrix.nom }})
-    needs: fabriquer
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, nom: windows-x64 }
-          - { os: ubuntu-22.04, nom: linux-x64 }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: essai
-          sparse-checkout: scripts/check-package.mjs
-          sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v4
-        with:
-          name: MotionStudio-${{ matrix.nom }}
-      - name: Dézipper dans un dossier avec espace et accent
-        run: |
-          mkdir "Mon été" && cd "Mon été"
-          if [ "$RUNNER_OS" = Windows ]; then 7z x ../MotionStudio-${{ matrix.nom }}.zip >/dev/null; else unzip -q ../MotionStudio-${{ matrix.nom }}.zip; fi
-          ls -la MotionStudio
-      - name: S'en servir, de l'installation à la vidéo avec voix
-        run: node essai/scripts/check-package.mjs "Mon été/MotionStudio" --keep preuve
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: preuve-${{ matrix.nom }}
-          path: preuve
-          if-no-files-found: ignore
-
   publier:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: essayer
+    name: Publier
+    # Only what was pushed on main here: a contribution named "main" elsewhere does not count.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
+      - name: Choisir le dernier paquet réussi de main
+        id: paquet
+        env:
+          ID: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -z "$ID" ]; then
+            read -r ID SHA < <(gh run list --workflow pipeline.yml --branch main --event push --status success --limit 1 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')  || true
+          fi
+          [ -n "$ID" ] || { echo "::error::Aucun pipeline réussi sur main."; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.paquet.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
       - uses: actions/download-artifact@v4
         with:
           pattern: MotionStudio-*
           merge-multiple: true
-      - run: sha256sum MotionStudio-*.zip | tee SHA256SUMS
-      - run: gh release create "$GITHUB_REF_NAME" MotionStudio-*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Motion Studio $GITHUB_REF_NAME" --generate-notes
+          run-id: ${{ steps.paquet.outputs.id }}
+          github-token: ${{ github.token }}
+      - id: prepare
+        uses: ./.github/actions/preparer-release
+        with:
+          niveau: ${{ inputs.niveau || 'auto' }}
+      - name: Publier la version
+        if: steps.prepare.outputs.version != ''
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.prepare.outputs.version }}
+          SHA: ${{ steps.paquet.outputs.sha }}
+        run: |
+          gh release create "v$VERSION" MotionStudio-*.zip SHA256SUMS --target "$SHA" --title "Motion Studio $VERSION" --notes-file NOTES.md
+          echo "[Motion Studio $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION) est publiée." >> "$GITHUB_STEP_SUMMARY"
+      - name: Rien à publier
+        if: steps.prepare.outputs.version == ''
+        run: echo "Aucun commit feat ou fix depuis la dernière version." >> "$GITHUB_STEP_SUMMARY"

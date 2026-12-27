@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Builds the folder a person downloads, for the system it runs on.
- *   node scripts/make-package.mjs --program <MotionStudio[.exe]> --out <new folder>
+ *   node scripts/make-package.mjs --program <MotionStudio[.exe]> --out <new folder> [--version <text>]
  * Before: npm run build:portail, then cargo build --release -p ms-runtime (it carries the portal).
  */
 import { execFileSync } from 'node:child_process';
@@ -49,7 +49,7 @@ const put = (name, bytes, mode = 0o644) => {
 // 1. The engine: what Git follows, without the tests and what only serves development.
 const engine = path.join(out, 'moteur');
 const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json', 'portail/package.json', 'apps/render-worker/package.json'];
-const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\.test\.\w+$|__pycache__|start-dev|make-package|agent-bench/.test(f));
+const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|agent-bench/.test(f));
 for (const f of files) {
   fs.mkdirSync(path.dirname(path.join(engine, f)), { recursive: true });
   fs.copyFileSync(path.join(repo, f), path.join(engine, f));
@@ -86,6 +86,7 @@ put('licences/LISEZMOI.txt', `Motion Studio lance ces programmes à part, sans l
 fs.copyFileSync(program, path.join(out, win ? 'MotionStudio.exe' : 'MotionStudio'));
 if (!win) fs.chmodSync(path.join(out, 'MotionStudio'), 0o755);
 fs.copyFileSync(path.join(repo, 'LICENSE'), path.join(out, 'LICENSE.txt'));
+put('version.txt', `${value('version') ?? 'essai'}\n`);
 put('LISEZMOI.txt', win ? `Motion Studio
 
 1. Range ce dossier où tu veux, puis double-clique sur MotionStudio.exe.
