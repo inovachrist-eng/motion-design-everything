@@ -1,7 +1,7 @@
 # MDE v8 — Rendu hybride et Rive
 
 - Statut : **validé le 2026-12-26**. Les parties 1 à 4 le sont en partie : voir le [rapport du lot 2](LOT_2_REPORT.md).
-- Dépend de [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md) (format, IR, ticks). Les identifiants `V5-`, `V6-`, `RIV-`, `REN-` renvoient à [l'audit](../audit-v8/AUDIT_COMPLET.md).
+- Dépend de [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md) (format, IR, ticks). Les identifiants `V5-`, `V6-`, `RIV-`, `REN-` renvoient à [l'audit](../archives/audit-v8/AUDIT_COMPLET.md).
 
 ## 1. Le plateau 2.5D
 

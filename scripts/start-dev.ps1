@@ -1,12 +1,12 @@
 ﻿<#
 .SYNOPSIS
-    Démarre l'environnement de développement Motion Studio (Runtime Rust + Dashboard Vite).
+    Démarre l'environnement de développement Motion Studio (Runtime Rust + Portail Vite).
 
 .PARAMETER Only
-    Sous-ensemble de services à lancer : runtime, dashboard.
+    Sous-ensemble de services à lancer : runtime, portail.
 
 .PARAMETER SkipRuntimeWait
-    N'attend pas que le runtime Rust écoute sur le port 4789 avant de lancer le dashboard.
+    N'attend pas que le runtime Rust écoute sur le port 4789 avant de lancer le portail.
 
 .PARAMETER RuntimeTimeoutSec
     Délai maximum (en secondes) d'attente du démarrage du runtime. Défaut : 60.
@@ -19,7 +19,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('runtime', 'dashboard')]
+    [ValidateSet('runtime', 'portail')]
     [string[]]$Only,
 
     [switch]$SkipRuntimeWait,
@@ -35,7 +35,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$RootDir = $PSScriptRoot
+$RootDir = Split-Path -Parent $PSScriptRoot
 
 $Services = @(
     [PSCustomObject]@{
@@ -47,7 +47,7 @@ $Services = @(
         Url     = 'http://127.0.0.1:4789/api/health'
     }
     [PSCustomObject]@{
-        Key     = 'dashboard'
+        Key     = 'portail'
         Name    = 'Motion Studio Portail (Vite)'
         Dir     = Join-Path $RootDir 'portail'
         Command = 'npm run dev'

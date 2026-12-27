@@ -1,7 +1,7 @@
 # Refonte du skill MDE — phase 1, analyse
 
 Date : 2026-12-27. Point de départ : tag `v9`. Aucun skill n'a été modifié.
-Complète [l'audit des skills](../audit-v8/SKILLS_AUDIT.md) et [le plan v8](../architecture-v8/SKILLS_V8_BLUEPRINT.md), écrits avant la v9 et jamais appliqués.
+Complète [l'audit des skills](../audit-v8/SKILLS_AUDIT.md) et [le plan v8](../../architecture-v8/SKILLS_V8_BLUEPRINT.md), écrits avant la v9 et jamais appliqués.
 
 ## 1. Constats principaux
 

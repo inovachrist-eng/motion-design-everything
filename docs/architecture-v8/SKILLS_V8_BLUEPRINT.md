@@ -1,7 +1,7 @@
 # MDE v8 — Blueprint des skills
 
 - Statut : **validé le 2026-12-26**. Aucun skill n'a été créé, modifié ou retiré.
-- Suite de [SKILLS_AUDIT.md](../audit-v8/SKILLS_AUDIT.md) ; format et règles dans [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md).
+- Suite de [SKILLS_AUDIT.md](../archives/audit-v8/SKILLS_AUDIT.md) ; format et règles dans [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md).
 
 ## 1. Principes
 
@@ -199,7 +199,7 @@ Le dernier test tranche : un storyboard valide peut rester ennuyeux.
 
 ## 10. Devenir des skills actuels
 
-La décision par skill est au § 6 de [SKILLS_AUDIT.md](../audit-v8/SKILLS_AUDIT.md). Ordre prévu :
+La décision par skill est au § 6 de [SKILLS_AUDIT.md](../archives/audit-v8/SKILLS_AUDIT.md). Ordre prévu :
 
 1. Créer les nouveaux sans toucher aux anciens.
 2. Les tester sur l'extrait pilote.

@@ -1,0 +1,52 @@
+{
+  "version": "avec",
+  "suiteVersion": "1.0.0",
+  "commit": "bc73ce3ff59dd598fa5533ecc11666195e3c748b",
+  "summary": {
+    "tasks": 1,
+    "successRate": 1,
+    "validationErrors": null,
+    "mcpCalls": 0,
+    "tokensUsed": null,
+    "durationSec": null,
+    "visualScore": null,
+    "corrections": null,
+    "oneOffScripts": 6
+  },
+  "tasks": {
+    "vague-04": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "pageDelivered": true,
+        "pageWithoutErrors": true,
+        "fitsPhone": true
+      },
+      "validationErrors": null,
+      "oneOffScripts": 6,
+      "mcpCalls": 0,
+      "mcpFailures": 0,
+      "mcpWithinLimit": true,
+      "tokensUsed": null,
+      "durationSec": null,
+      "visualScore": null,
+      "film": null,
+      "page": {
+        "errors": [],
+        "brokenFiles": [],
+        "sidewaysScroll": [],
+        "kilobytes": 1507
+      },
+      "format": null,
+      "model": null,
+      "commit": "bc73ce3ff59dd598fa5533ecc11666195e3c748b",
+      "unmeasured": {
+        "validationErrors": "Aucun projet livré.",
+        "tokensUsed": "L'application n'a pas donné ce chiffre.",
+        "durationSec": "L'application n'a pas donné ce chiffre."
+      },
+      "judges": []
+    }
+  }
+}

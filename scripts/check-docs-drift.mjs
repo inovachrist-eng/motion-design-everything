@@ -50,7 +50,7 @@ export function evaluateDocsDrift(changedEntries, config = docMap) {
 
 function runSelfTest() {
   const passPureCss = evaluateDocsDrift([
-    { file: 'apps/dashboard/src/index.css', added: 400, deleted: 10 },
+    { file: 'portail/src/index.css', added: 400, deleted: 10 },
   ]);
   if (!passPureCss.ok) throw new Error('Self-test failed: pure CSS should return true');
 

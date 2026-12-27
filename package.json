@@ -10,17 +10,18 @@
   "scripts": {
     "dev:portail": "npm --workspace=@motion-studio/portail run dev",
     "build:portail": "npm --workspace=@motion-studio/portail run build",
-    "dev:dashboard": "npm --workspace=@motion-studio/dashboard run dev",
-    "build:dashboard": "npm --workspace=@motion-studio/dashboard run build",
-    "lint:dashboard": "npm --workspace=@motion-studio/dashboard run lint",
     "docs:sync": "node --experimental-strip-types scripts/build-motion-docs.mjs",
     "docs:check": "node --experimental-strip-types scripts/build-motion-docs.mjs --check"
   },
   "dependencies": {
+    "esbuild": "^0.28.0",
+    "gsap": "^3.15.1",
     "@rive-app/canvas-advanced": "^2.61.0",
     "msedge-tts": "^2.1.1",
     "playwright-core": "^1.66.1",
     "shiki": "^4.8.2",
-    "simple-icons": "^16.41.0"
+    "simple-icons": "^16.41.0",
+    "tailwindcss": "^4.3.5",
+    "zod": "^3.25.0"
   }
 }

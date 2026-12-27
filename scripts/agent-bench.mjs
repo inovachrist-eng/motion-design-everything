@@ -64,7 +64,7 @@ export function promptOf(task, dir, { withoutSkill = false } = {}) {
     `- Pour un outil MCP de MDE, passe toujours par : node scripts/agent-bench.mjs mcp ${rel} <outil> '<arguments json>'`,
     `- Personne ne répondra à une question : décide.`,
     `- Écris uniquement dans ${rel}. Ne modifie ni le moteur, ni les skills, ni Git.`,
-    `- N'ouvre pas entrainement/${library ? ' (sauf les médias cités)' : ''}, docs/refonte-mde/, benchmarks/ ni les autres dossiers de tmp/bench.`,
+    `- N'ouvre pas entrainement/${library ? ' (sauf les médias cités)' : ''}, docs/archives/, benchmarks/ ni les autres dossiers de tmp/bench.`,
     '- Ne télécharge rien et ne lance aucun autre agent.',
     '- L\'ordinateur est lent et a 8 Go de mémoire : lance un seul rendu à la fois.',
     '- Regarde ton résultat avant de finir. Réponds en cinq lignes au plus : ce qui est livré et ce qui reste imparfait.',

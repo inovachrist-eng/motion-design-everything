@@ -29,7 +29,7 @@ Ces fichiers ont été écrits par d'autres. Ils gardent leur licence d'origine.
 
 ## Les projets dont nous avons repris des idées
 
-Nous avons étudié ces projets avant d'écrire notre propre version. Le détail est dans [la recherche sur les moteurs externes](docs/research/external-motion-engines/README.md).
+Nous avons étudié ces projets avant d'écrire notre propre version. Le détail est dans [la recherche sur les moteurs externes](docs/archives/recherche/external-motion-engines/README.md).
 
 | Projet | Ce qu'il nous a appris | Licence |
 | --- | --- | --- |
