@@ -2,7 +2,7 @@
 
 ```text
 films/<nom-court>/
-  brief.md            la demande, l'idée en une phrase, les décisions
+  VISION.md           intention, public, ambiance, voulu, refusé, suppositions ; sources des faits
   film.json           le projet : seule source du film
   scene.html          les pages sur mesure, s'il y en a
   donnees/            les chiffres fournis, tels quels
@@ -25,3 +25,9 @@ Si l'utilisateur donne un autre dossier de sortie, le suivre en gardant ces noms
 ## Livrer
 
 Dire en quelques lignes : où est le film, sa durée, ce qui a été vérifié, ce qui reste imparfait, les crédits dus.
+
+## Quand Motion Studio est ouvert
+
+Un projet est un dossier, et le portail le montre tout de suite. Crée-le avec l'outil MCP `project_create` : il donne le chemin, avec `medias/`, `voix/` et `sorties/` déjà faits. `workspace` lit ou change le dossier où naissent les projets, seulement si la personne le demande.
+
+Lance le rendu avec `project_render`, puis suis-le avec `project_render_status` : c'est la file que voit la personne. Un film mené par la voix a besoin de `voix/voix.wav`. Les brouillons et les caches vont dans le dossier de données du programme, pas dans le projet.

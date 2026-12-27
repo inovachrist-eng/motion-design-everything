@@ -1,13 +1,14 @@
 # Historique des entraînements de MDE
 
-MDE progresse en refaisant un même film jusqu'à ce qu'il soit bon. Trois niveaux, trois buts différents.
+MDE progresse en refaisant un même film jusqu'à ce qu'il soit bon. Quatre niveaux, quatre buts différents.
 Seule la dernière version de chaque niveau garde sa vidéo. Les autres sont racontées ici.
 
 | Niveau | Sujet | Ce qu'on apprenait | Dernière version |
 | --- | --- | --- | --- |
 | 1 | Pourquoi l'IA réécrit tout en Rust | Expliquer une idée technique avec des schémas, au rythme d'une vidéo de référence | v4, 9 min 23 s |
-| 2 | Tailwind CSS v4, l'histoire d'une hérésie | Fabriquer un film court avec une marque, du code, des données et de vrais sites | v6, 1 min 16 s |
+| 2 | Tailwind CSS v4, l'histoire d'une hérésie | Fabriquer un film court avec une marque, du code, des données et de vrais sites | v8, 1 min 32 s |
 | 3 | La dette japonaise est-elle magique ? | Tenir un documentaire long avec de vraies images | v9, 12 min 51 s |
+| 4 | Le Bibliobus des Collines, en cinq chiffres | Faire un film avec le MCP seul, sans accès au code | v1, 20 s |
 
 ## Niveau 1 : l'explication technique
 
@@ -33,7 +34,9 @@ La référence montre un schéma nouveau toutes les trois à quatre secondes, su
 | v3 | Vidéo de 1 min 54 s, sous-titres incrustés | Rendu en 720p seulement. |
 | v4 | Même contenu en 1080p, sans sous-titres | Mieux rendre ne change pas la mise en scène. |
 | v5 | Palette de la marque écrite dans le projet, 12 scènes uniques | Une charte se décrit dans les données, pas dans le code. |
-| **v6** | Projet séparé en style, vision et scénario ; graphique ; sites réels | Des données et des captures réelles rendent le propos crédible. |
+| v6 | Projet séparé en style, vision et scénario ; graphique ; sites réels | Des données et des captures réelles rendent le propos crédible. |
+| v7 | Chiffres repris à la source (npm, Tailwind), titres lisibles, sous-titres, photos signalées comme générées par IA | Un chiffre à l'écran se vérifie avant le rendu : la v6 annonçait 5× au lieu de 3,8×. |
+| **v8** | Récit refait autour de l'histoire vraie de son créateur, 12 vraies vidéos, icônes calées sur la voix, une feuille de style qui traverse le film | La v7 était exacte mais sans vie : il faut des gens, une histoire, et une image par phrase. |
 
 **Reste à améliorer :** un titre blanc sur fond clair est illisible dans la scène de code. La scène 3D n'explique presque rien.
 
@@ -56,6 +59,16 @@ La référence montre un schéma nouveau toutes les trois à quatre secondes, su
 
 **À garder dans le skill :** une vraie image par idée, objets calés sur la voix, aperçu regardé avant chaque rendu.
 
+## Niveau 4 : le MCP seul
+
+| Version | Ce qui a été essayé | Ce qu'on en a retenu |
+| --- | --- | --- |
+| **v1** | Une IA neuve, hors du dépôt, avec les seuls outils MCP : 81 sur 100 | Le skill donné par le MCP suffit pour un film juste, avec une idée : la scène suivante est peinte dans un livre où l'on plonge. |
+
+**Ce que l'essai a corrigé dans MDE :** quand le PC est saturé, l'aperçu attend, puis dit pourquoi il s'arrête.
+
+**Ajouté au skill :** une foule trop dense devient une texture ; mieux vaut moins d'objets au premier plan, reconnaissables.
+
 ## Leçons communes
 
 1. **Un contrôle réussi ne prouve pas qu'un film est beau.** La v5 du niveau 3 et la v6 du niveau 2 n'avaient aucune erreur.
@@ -66,5 +79,6 @@ La référence montre un schéma nouveau toutes les trois à quatre secondes, su
 ## Droits
 
 - **Niveaux 1 et 3 :** la voix vient de la vidéo de référence. Ces films servent à l'entraînement et ne peuvent pas être publiés avec cette voix sans l'accord de son auteur.
-- **Niveau 2 :** la voix est une voix de synthèse. Il reste à noter l'origine et la licence de ses quatre photos.
+- **Niveau 2 :** les quatre photos sont générées par l'IA de Google (c'est écrit dans les fichiers) et le film le dit. Aucun texte de Microsoft n'autorise clairement la publication de la voix Edge : la version à montrer est sans voix, avec sous-titres.
+- **À montrer :** le niveau 2 sans voix, et un extrait muet de 40 s du niveau 3, sans portrait. Le niveau 1 reste en local.
 - Les projets JSON des niveaux 1 et 3 reprennent aussi ce texte. Ils restent sur l'ordinateur.

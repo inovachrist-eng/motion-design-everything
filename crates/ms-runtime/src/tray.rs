@@ -7,8 +7,8 @@ pub fn run_tray(url: String, shutdown_tx: tokio::sync::watch::Sender<bool>) {
         DispatchMessageW, GetMessageW, PostQuitMessage, TranslateMessage, MSG,
     };
 
-    let open_item = MenuItem::new("Open Motion Studio", true, None);
-    let quit_item = MenuItem::new("Quit Motion Studio", true, None);
+    let open_item = MenuItem::new("Ouvrir le portail", true, None);
+    let quit_item = MenuItem::new("Quitter", true, None);
     let open_id = open_item.id().clone();
     let quit_id = quit_item.id().clone();
 
@@ -38,7 +38,7 @@ pub fn run_tray(url: String, shutdown_tx: tokio::sync::watch::Sender<bool>) {
     let icon = Icon::from_rgba(rgba, 16, 16).expect("valid tray icon");
     let _tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
-        .with_tooltip("Motion Studio (Local Runtime)")
+        .with_tooltip("Motion Studio")
         .with_icon(icon)
         .build()
         .expect("build Windows tray icon");
@@ -53,12 +53,28 @@ pub fn run_tray(url: String, shutdown_tx: tokio::sync::watch::Sender<bool>) {
 
             while let Ok(event) = menu_rx.try_recv() {
                 if event.id == open_id {
-                    let _ = Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+                    let _ = Command::new("explorer").arg(&url).spawn();
                 } else if event.id == quit_id {
                     let _ = shutdown_tx.send(true);
                     PostQuitMessage(0);
                 }
             }
         }
+    }
+}
+
+/// The program has no console: what stops it is said in a window.
+#[cfg(target_os = "windows")]
+pub fn say_error(text: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (text, title) = (wide(text), wide("Motion Studio"));
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR,
+        );
     }
 }

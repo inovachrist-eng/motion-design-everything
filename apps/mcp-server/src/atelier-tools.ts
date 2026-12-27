@@ -1,0 +1,88 @@
+/**
+ * The atelier: the long memory shared by every project. The program keeps it as plain linked notes;
+ * these tools let the AI find what already exists, take it, and leave something better behind.
+ */
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { apiRequest } from './client.ts';
+import { ask, reply } from './workspace-tools.ts';
+
+const kind = z.enum(['composant', 'script', 'skill', 'son', 'image', 'style', 'lecon', 'modele']);
+const id = z.string().min(1);
+const at = (path: string) => `/api/atelier/items/${encodeURIComponent(path)}`;
+
+type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; needs: string[]; links: string[]; linked_by: string[]; adjustable?: boolean };
+/** What helps to choose, without the rest: a search is read often. */
+export const short = (c: Card, why?: string) => ({
+  id: c.id, kind: c.kind, name: c.name, summary: c.summary, state: c.state, uses: c.uses, life: Math.round(c.life * 100) / 100,
+  ...(c.good + c.bad ? { feedback: `${c.good} good, ${c.bad} bad` } : {}),
+  ...(c.adjustable ? { from_json: true } : {}),
+  ...(c.licence ? { licence: c.licence } : {}),
+  links: [...new Set([...c.needs, ...c.links, ...c.linked_by])],
+  ...(why ? { why } : {}),
+});
+
+type Rules = Record<string, { requis?: boolean; exemple?: unknown }>;
+/** The lines to put in film.json: what is required, filled with the examples of the component. */
+export const readyScene = (id: string, rules: Rules) => ({
+  use: id, props: Object.fromEntries(Object.entries(rules).filter(([, r]) => r.requis).map(([k, r]) => [k, r.exemple ?? null])),
+});
+
+/** What the atelier already has for these words. */
+export async function known(words: string, limit = 6, of?: string) {
+  const query = new URLSearchParams({ q: words, limit: String(limit), ...(of ? { kind: of } : {}) });
+  const found = await apiRequest<{ card: Card; why: string }[]>(`/api/atelier/search?${query}`);
+  return found.map((f) => short(f.card, f.why));
+}
+
+async function take(id: string, project: string) {
+  const taken = await apiRequest<{ project: string; items: { id: string; files: string[]; settings?: Rules | null }[] }>(`${at(id)}/take`, { method: 'POST', body: JSON.stringify({ project }) });
+  const settings = taken.items.find((i) => i.id === id)?.settings;
+  return { ...taken, items: taken.items.map(({ settings: _, ...i }) => i), ...(settings ? { scene: readyScene(id, settings), settings } : {}) };
+}
+
+export function registerAtelierTools(server: McpServer): void {
+  server.tool('atelier_search', 'Search the long memory shared by all projects: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.json: no code to read or write. Returns the closest items and those linked to them; without words, the liveliest ones.', {
+    query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
+  }, async ({ query, kind, limit }) => {
+    try {
+      return reply(await known(query ?? '', limit ?? 8, kind));
+    } catch (e) {
+      return reply({ ok: false, error: String(e instanceof Error ? e.message : e) }, true);
+    }
+  });
+
+  server.tool('atelier_read', 'Read one item: its note, files, links and what it gave in former films.', { id }, ({ id }) => ask(at(id)));
+
+  server.tool('atelier_save', 'Keep something worth reusing, made general (texts, colours and durations as props). Without id: a new item. With id: a better version of it; the former stays in versions/. Write [[id]] in the note to link related items. A component is <id>.tsx, whose default export takes { t } (seconds in the scene) and its settings, with reglages.json, which documents each one: { "titre": { "type": "texte", "role": "what it changes", "requis": true, "exemple": "…" }, "taille": { "type": "nombre", "role": "…", "defaut": 120, "min": 40 } }. Types: texte, nombre, seconde, couleur, oui-non, image, video, choix (choix: []), liste (de: {}), objet (champs: {}), element, libre. A sound or a picture needs its licence and origin: only keep what may be reused.', {
+    kind, name: z.string().min(1).max(60), summary: z.string().min(10).max(300).describe('What it does and when to use it'),
+    id: id.optional().describe('Item to improve'), words: z.array(z.string()).max(20).optional().describe('Words someone would search'),
+    needs: z.array(z.string()).max(20).optional().describe('Ids of items copied with it'),
+    note: z.string().max(40_000).optional().describe('Markdown: how to use it, props, limits, [[links]]'),
+    files: z.array(z.object({ path: z.string().min(1), content: z.string().optional(), from: z.string().optional().describe('Full path of a file of a project, to copy it') })).max(60).optional(),
+    licence: z.string().optional(), origin: z.string().optional().describe('Page it comes from'), project: z.string().optional(),
+  }, ({ note, ...rest }) => ask('/api/atelier', 'POST', { ...rest, body: note ?? '' }));
+
+  server.tool('atelier_use', 'Copy items and all they need into a project, under atelier/<id>/. Returns `scene`, ready to put in film.json, and `settings`, all that can be set: do not read the code to use it. The copy belongs to the project: change it freely.', {
+    id: id.optional(), ids: z.array(id).max(12).optional().describe('Several items at once'),
+    project_id: z.string().min(1).describe('Id of the project, or full path of its folder'),
+  }, async ({ id: one, ids, project_id }) => {
+    const wanted = [...new Set([...(one ? [one] : []), ...(ids ?? [])])];
+    if (!wanted.length) return reply({ ok: false, error: 'Give id or ids' }, true);
+    try {
+      const all = [];
+      for (const id of wanted) all.push(await take(id, project_id));
+      return reply(one && all.length === 1 ? all[0] : all);
+    } catch (e) {
+      return reply({ ok: false, error: String(e instanceof Error ? e.message : e) }, true);
+    }
+  });
+
+  server.tool('atelier_feedback', 'After watching the render: did this item serve the film well? A good result makes it trusted; a bad one needs a note saying why.', {
+    id, good: z.boolean(), note: z.string().max(1000).optional(), project: z.string().optional(),
+  }, ({ id, ...body }) => ask(`${at(id)}/feedback`, 'POST', body));
+
+  server.tool('atelier_tidy', 'Without id: what deserves a decision (duplicates, near items, disappointing, never used, broken links). Changes nothing. With id: put an item in the archive, or bring it back with archive false. Nothing is ever deleted.', {
+    id: id.optional(), archive: z.boolean().optional(), note: z.string().max(1000).optional(),
+  }, ({ id, archive, note }) => (id ? ask(`${at(id)}/archive`, 'POST', { archive: archive ?? true, note }) : ask('/api/atelier/tidy')));
+}

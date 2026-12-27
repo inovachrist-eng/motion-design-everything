@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { soundFile } from '../packages/artistique/src/sfx.ts';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -110,10 +111,10 @@ const ffmpegArgs = [
   '-i', '-',
   '-i', BEAT_WAV,
   '-i', VOICE_MP3,
-  '-i', path.join(SFX_DIR, 'impact-bass-1.mp3'),
-  '-i', path.join(SFX_DIR, 'whoosh-cinematic.mp3'),
-  '-i', path.join(SFX_DIR, 'impact-bass-2.mp3'),
-  '-i', path.join(SFX_DIR, 'chime.mp3'),
+  '-i', soundFile('impact-bass-1.mp3', SFX_DIR),
+  '-i', soundFile('whoosh-cinematic.mp3', SFX_DIR),
+  '-i', soundFile('impact-bass-2.mp3', SFX_DIR),
+  '-i', soundFile('chime.mp3', SFX_DIR),
   '-filter_complex',
   [
     '[1:a]volume=0.22[beat]',

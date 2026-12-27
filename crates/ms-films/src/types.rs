@@ -1,0 +1,362 @@
+//! What the portal receives. The TypeScript twins are written by `cargo test` (ts-rs):
+//! the portal cannot drift from this file.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+macro_rules! portal_types {
+    ($($item:item)*) => {
+        $(
+            #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+            #[ts(export, export_to = "../../../portail/src/services/api/types/")]
+            $item
+        )*
+    };
+}
+
+portal_types! {
+    /// The engine that draws a film.
+    #[serde(rename_all = "lowercase")]
+    pub enum FilmEngine { Page, Voix }
+
+    pub struct FilmVideo {
+        pub index: usize,
+        pub name: String,
+        #[ts(type = "number")]
+        pub size_bytes: u64,
+        #[ts(type = "number")]
+        pub updated_ms: u64,
+    }
+
+    pub struct Film {
+        pub id: String,
+        pub title: String,
+        /// Folder of the film, from the library folder that holds it.
+        pub folder: String,
+        pub engine: Option<FilmEngine>,
+        /// False when only a video is left: it can be watched, not rendered again.
+        pub can_render: bool,
+        pub scene_count: usize,
+        /// Known once the pictures of the film have been drawn.
+        pub duration_sec: Option<f64>,
+        #[ts(type = "number")]
+        pub updated_ms: u64,
+        /// Newest first.
+        pub videos: Vec<FilmVideo>,
+    }
+
+    pub struct FilmScene {
+        pub key: String,
+        pub title: String,
+        pub start_sec: Option<f64>,
+        pub duration_sec: Option<f64>,
+    }
+
+    pub struct FilmFile {
+        pub path: String,
+        pub is_dir: bool,
+        #[ts(type = "number")]
+        pub size_bytes: u64,
+    }
+
+    pub struct FilmDetail {
+        pub film: Film,
+        /// Full path on this computer.
+        pub path: String,
+        pub scenes: Vec<FilmScene>,
+        pub files: Vec<FilmFile>,
+        /// True when the folder holds more files than the list.
+        pub files_cut: bool,
+        pub renders: Vec<Render>,
+    }
+
+    #[serde(rename_all = "lowercase")]
+    pub enum RenderStatus { Queued, Running, Done, Failed, Cancelled }
+
+    pub struct Render {
+        pub id: String,
+        pub film_id: String,
+        pub film_title: String,
+        pub profile: String,
+        pub status: RenderStatus,
+        pub priority: i32,
+        pub progress: u8,
+        /// Code of the current step: `attente`, `navigateur`, `preparation`, `images`, `montage`, `termine`.
+        pub step: String,
+        pub output_name: String,
+        /// Words of the engine, for the person who must fix the film.
+        pub error: Option<String>,
+        pub created_at: String,
+        pub started_at: Option<String>,
+        pub finished_at: Option<String>,
+    }
+
+    pub struct RenderEvent {
+        pub at: String,
+        pub step: String,
+        pub detail: Option<String>,
+    }
+
+    pub struct RenderDetail {
+        pub render: Render,
+        pub events: Vec<RenderEvent>,
+    }
+
+    pub struct QueueState {
+        pub paused: bool,
+        pub max_renders: u8,
+        /// Computed for this computer; `max_renders` follows it until it is set by hand.
+        pub advised_renders: u8,
+        pub renders: Vec<Render>,
+    }
+
+    pub struct Tool {
+        /// `node`, `ffmpeg` or `navigateur`.
+        pub name: String,
+        pub version: Option<String>,
+        pub path: Option<String>,
+    }
+
+    pub struct SystemState {
+        pub version: String,
+        pub portable: bool,
+        pub tools: Vec<Tool>,
+        /// Database, caches and drafts of the program.
+        pub data_folder: String,
+        /// Folder of the engine, where the AI server is started from.
+        pub engine_folder: String,
+        pub ready: bool,
+    }
+
+    pub struct Load {
+        pub cpu_pct: f32,
+        #[ts(type = "number")]
+        pub ram_used_mb: u64,
+        #[ts(type = "number")]
+        pub ram_total_mb: u64,
+    }
+
+    /// What the WebSocket sends.
+    /// One at a time on the line: its size in memory does not matter.
+    #[allow(clippy::large_enum_variant)]
+    #[serde(tag = "type", content = "data", rename_all = "lowercase")]
+    pub enum LiveMessage { Metrics(Load), Render(Render), Queue(QueueState) }
+
+    /// The folder that holds the projects: one project is one folder.
+    pub struct FilmWorkspace {
+        pub path: String,
+        /// Folders whose films are shown too.
+        pub others: Vec<String>,
+    }
+
+    pub struct ChangeWorkspace {
+        pub path: String,
+    }
+
+    pub struct CreateFilm {
+        pub title: String,
+        /// What the person wants, in their words; kept in `VISION.md`.
+        pub idea: Option<String>,
+    }
+
+    pub struct CreatedFilm {
+        pub id: String,
+        pub path: String,
+    }
+
+    pub struct StartFilmRender {
+        /// `draft`, `preview` or `production`.
+        pub profile: Option<String>,
+        pub priority: Option<i32>,
+    }
+
+    pub struct QueueSettings {
+        pub paused: Option<bool>,
+        /// 0 goes back to the advised number.
+        pub max_renders: Option<u8>,
+    }
+
+    #[derive(Copy, Eq)]
+    #[serde(rename_all = "lowercase")]
+    pub enum AtelierKind { Composant, Script, Skill, Son, Image, Style, Lecon, Modele }
+
+    #[derive(Copy, Eq)]
+    #[serde(rename_all = "lowercase")]
+    pub enum AtelierState { Essai, Valide, Archive }
+
+    /// One thing kept from a project for the next ones.
+    pub struct AtelierCard {
+        pub id: String,
+        pub kind: AtelierKind,
+        pub name: String,
+        /// What it does and when to use it.
+        pub summary: String,
+        pub words: Vec<String>,
+        pub state: AtelierState,
+        pub version: u32,
+        /// Items copied with it.
+        pub needs: Vec<String>,
+        pub links: Vec<String>,
+        pub linked_by: Vec<String>,
+        pub uses: u32,
+        pub good: u32,
+        pub bad: u32,
+        #[ts(type = "number")]
+        pub last_ms: u64,
+        /// 1 serves now, 0 is forgotten.
+        pub life: f64,
+        /// A component set from the JSON of a film, without code to write.
+        pub adjustable: bool,
+        pub licence: Option<String>,
+        pub origin: Option<String>,
+    }
+
+    pub struct AtelierView {
+        pub path: String,
+        pub cards: Vec<AtelierCard>,
+    }
+
+    pub struct AtelierFound {
+        pub card: AtelierCard,
+        pub score: f64,
+        pub why: String,
+    }
+
+    pub struct AtelierEvent {
+        #[ts(type = "number")]
+        pub ms: u64,
+        pub act: String,
+        pub project: Option<String>,
+        pub note: Option<String>,
+    }
+
+    pub struct AtelierItem {
+        pub card: AtelierCard,
+        pub path: String,
+        pub body: String,
+        /// What a component accepts, from its `reglages.json`.
+        #[ts(type = "unknown")]
+        pub settings: Option<serde_json::Value>,
+        pub files: Vec<String>,
+        pub history: Vec<AtelierEvent>,
+    }
+
+    pub struct AtelierFile {
+        pub path: String,
+        /// The text of the file, or
+        pub content: Option<String>,
+        /// the full path of a file of a project, to copy.
+        pub from: Option<String>,
+    }
+
+    pub struct SaveAtelier {
+        /// Given: a new version of this item.
+        pub id: Option<String>,
+        pub kind: AtelierKind,
+        pub name: String,
+        pub summary: String,
+        #[serde(default)]
+        pub words: Vec<String>,
+        #[serde(default)]
+        pub needs: Vec<String>,
+        #[serde(default)]
+        pub body: String,
+        #[serde(default)]
+        pub files: Vec<AtelierFile>,
+        pub licence: Option<String>,
+        pub origin: Option<String>,
+        pub project: Option<String>,
+    }
+
+    pub struct AtelierSaved {
+        pub id: String,
+        pub path: String,
+        pub version: u32,
+        /// Items that say nearly the same: link them, or make one better instead.
+        pub near: Vec<String>,
+    }
+
+    pub struct TakeAtelier {
+        /// Id of the project.
+        pub project: String,
+    }
+
+    pub struct AtelierCopy {
+        pub id: String,
+        pub version: u32,
+        /// From the project folder.
+        pub files: Vec<String>,
+        /// What a component accepts in `props`.
+        #[ts(type = "unknown")]
+        pub settings: Option<serde_json::Value>,
+        /// The project had its own copy: it was left as it is.
+        pub already_there: bool,
+    }
+
+    pub struct AtelierTaken {
+        pub project: String,
+        pub items: Vec<AtelierCopy>,
+    }
+
+    pub struct AtelierFeedback {
+        pub good: bool,
+        pub note: Option<String>,
+        pub project: Option<String>,
+    }
+
+    pub struct ArchiveAtelier {
+        pub archive: bool,
+        pub note: Option<String>,
+    }
+
+    pub struct AtelierAdvice {
+        pub ids: Vec<String>,
+        pub problem: String,
+        pub advice: String,
+    }
+}
+
+impl AtelierKind {
+    pub const ALL: [Self; 8] = [
+        Self::Composant,
+        Self::Script,
+        Self::Skill,
+        Self::Son,
+        Self::Image,
+        Self::Style,
+        Self::Lecon,
+        Self::Modele,
+    ];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Composant => "composant",
+            Self::Script => "script",
+            Self::Skill => "skill",
+            Self::Son => "son",
+            Self::Image => "image",
+            Self::Style => "style",
+            Self::Lecon => "lecon",
+            Self::Modele => "modele",
+        }
+    }
+    pub fn folder(self) -> String {
+        format!("{}s", self.name())
+    }
+}
+
+impl AtelierState {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Essai => "essai",
+            Self::Valide => "valide",
+            Self::Archive => "archive",
+        }
+    }
+    pub fn from_name(name: Option<&str>) -> Self {
+        match name {
+            Some("valide") => Self::Valide,
+            Some("archive") => Self::Archive,
+            _ => Self::Essai,
+        }
+    }
+}

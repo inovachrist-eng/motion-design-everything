@@ -7,6 +7,7 @@ import type {
   TimelineRailSpec,
 } from './diagrams.ts';
 import type { SceneComposition } from './scene-graph.ts';
+import type { SceneUse } from './scene-use.ts';
 import type { SceneAudioSpec, TimelineSpec } from './timeline.ts';
 
 export interface TimedCue {
@@ -436,6 +437,11 @@ export interface ArtistiqueSceneSpec {
   customHtml?: string;
   /** Page of a `custom-tailwind` scene kept in its own file, next to the project. It receives `window.MDE`. */
   customHtmlRef?: string;
+  /** A ready component, set from here (see `scene-use.ts`). */
+  use?: string;
+  props?: Record<string, unknown>;
+  /** Several components, the first one at the back. */
+  layers?: SceneUse[];
 }
 
 export interface MdeSequenceSpec {

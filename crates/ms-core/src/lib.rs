@@ -22,6 +22,10 @@ mod tests {
     fn slugify_normalizes_text() {
         assert_eq!(slugify("Motion Studio 2026!"), "motion-studio-2026");
         assert_eq!(slugify("  Mon   Projet  "), "mon-projet");
+        assert_eq!(
+            slugify("Le pain lève, cœur doré"),
+            "le-pain-leve-coeur-dore"
+        );
     }
 
     #[test]

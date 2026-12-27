@@ -7,49 +7,49 @@
       "name": "Rust Runtime & Worker Host",
       "codePrefixes": ["crates/ms-runtime/", "crates/ms-worker-host/"],
       "severity": "mandatory",
-      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/OBSERVABILITY.md", "docs/DEVELOPMENT_CHECKLIST.md"]
+      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/OBSERVABILITY.md"]
     },
     {
       "name": "Local API & Core Contracts",
       "codePrefixes": ["crates/ms-api/", "crates/ms-core/"],
       "severity": "mandatory",
-      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/MCP_SPECIFICATION.md", "docs/DEVELOPMENT_CHECKLIST.md"]
+      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/MCP_SPECIFICATION.md"]
     },
     {
       "name": "SQLite Schema & Migrations",
       "codePrefixes": ["crates/ms-db/migrations/"],
       "severity": "mandatory",
-      "docs": ["docs/DATA_MODEL.md", "docs/DEVELOPMENT_CHECKLIST.md"]
+      "docs": ["docs/DATA_MODEL.md"]
     },
     {
       "name": "Windows Metrics & Observability",
       "codePrefixes": ["crates/ms-metrics/"],
       "severity": "recommended",
-      "docs": ["docs/OBSERVABILITY.md", "docs/PERFORMANCE_PLAN.md", "docs/DEVELOPMENT_CHECKLIST.md"]
+      "docs": ["docs/OBSERVABILITY.md", "docs/PERFORMANCE_PLAN.md"]
     },
     {
-      "name": "Dashboard & Portail Frontend",
-      "codePrefixes": ["apps/dashboard/src/", "portail/src/"],
+      "name": "Portail Frontend",
+      "codePrefixes": ["portail/src/"],
       "severity": "recommended",
-      "docs": ["README.md", "apps/dashboard/README.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT_CHECKLIST.md"]
+      "docs": ["README.md", "docs/ARCHITECTURE.md"]
     },
     {
       "name": "Video Engine & Scene Library",
       "codePrefixes": ["apps/render-worker/", "packages/video-engine/", "packages/scene-library/"],
       "severity": "mandatory",
-      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/PERFORMANCE_PLAN.md", "docs/DEVELOPMENT_CHECKLIST.md"]
+      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/PERFORMANCE_PLAN.md"]
     },
     {
       "name": "MCP Server & Shared Schemas",
       "codePrefixes": ["apps/mcp-server/", "packages/shared-schemas/"],
       "severity": "mandatory",
-      "docs": ["README.md", "docs/MCP_SPECIFICATION.md", "docs/DEVELOPMENT_CHECKLIST.md"]
+      "docs": ["README.md", "docs/MCP_SPECIFICATION.md"]
     },
     {
       "name": "AI Agent Skills",
       "codePrefixes": [".agents/skills/"],
       "severity": "mandatory",
-      "docs": ["docs/SKILLS_SPECIFICATION.md", "README.md", "docs/DEVELOPMENT_CHECKLIST.md"]
+      "docs": ["docs/SKILLS_SPECIFICATION.md", "README.md"]
     }
   ]
 }

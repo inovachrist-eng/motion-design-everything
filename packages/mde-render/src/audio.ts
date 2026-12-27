@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 import type { IrProject } from '../../mde-core/src/ir.ts';
 import type { Transcript } from '../../mde-core/src/schema.ts';
 import { secToTick, type Tick } from '../../mde-core/src/ticks.ts';
+import { soundFile } from '../../artistique/src/sfx.ts';
 import { generateSrt } from '../../artistique/src/subtitles.ts';
 
-/** Sounds already shipped with MDE (Pixabay Content License, see CREDITS.md next to them). */
+/** Recorded sounds of the repository (Pixabay Content License, see CREDITS.md next to them). The downloaded program computes its own. */
 const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../sfx');
 export type Sfx = 'whoosh-short' | 'pop' | 'click-soft';
 export interface SfxEvent { at: Tick; sfx: Sfx; gainDb: number }
@@ -40,7 +41,7 @@ const loaded = new Map<Sfx, Float32Array>();
 function samplesOf(sfx: Sfx): Float32Array {
   let s = loaded.get(sfx);
   if (!s) {
-    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(SFX_DIR, `${sfx}.mp3`), '-f', 'f32le', '-ac', '1', '-ar', '48000', '-'], { maxBuffer: 64 << 20 });
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', soundFile(`${sfx}.mp3`, SFX_DIR)!, '-f', 'f32le', '-ac', '1', '-ar', '48000', '-'], { maxBuffer: 64 << 20 });
     loaded.set(sfx, (s = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength))));
   }
   return s;

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFfprobeAudit } from '../../../scripts/audit-mp4.mjs';
-import { buildVideoEncoderArgs } from '../../../scripts/render-artistique.mjs';
+import { buildVideoEncoderArgs, computeAdaptiveConfig } from '../../../scripts/render-artistique.mjs';
 import {
   assertRolePermission,
   createAuditEntry,
@@ -76,6 +76,10 @@ describe('Motion Studio Master Plan — Steps 7, 9 & 10', () => {
     expect(buildVideoEncoderArgs('h264_qsv', prof, 2)).toContain('h264_qsv');
     expect(buildVideoEncoderArgs('h264_nvenc', prof, 2)).toContain('h264_nvenc');
     expect(buildVideoEncoderArgs('h264_amf', prof, 2)).toContain('h264_amf');
+    // A finished film is two steps finer on Intel's encoder than on libx264; a draft is not.
+    expect(buildVideoEncoderArgs('h264_qsv', prof, 2).at(-1)).toBe('16');
+    expect(buildVideoEncoderArgs('h264_qsv', { ...prof, preferHw: true }, 2).at(-1)).toBe('18');
+    expect(computeAdaptiveConfig(0.6).defaultConcurrency).toBeLessThanOrEqual(computeAdaptiveConfig(3.8).defaultConcurrency);
     const x264 = buildVideoEncoderArgs('libx264', prof, 2);
     expect(x264).toContain('libx264');
     expect(x264).toContain('-threads');

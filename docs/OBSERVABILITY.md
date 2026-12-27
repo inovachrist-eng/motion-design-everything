@@ -19,3 +19,6 @@ Le collecteur Rust (`crates/ms-metrics`) doit consommer **< 1,5 % CPU** et **< 2
 ## 4. Analyse Comparative & Assistant d'Optimisation
 - Comparaison automatique `V(n-1)` vs `V(n)` et avant/après optimisation (RAM pic, durée rendu, taille fichier, appels MCP).
 - Génération de recommandations structurées : **problème**, **mesures justificatives**, **gravité**, **cause probable**, **solution proposée**, **gain estimé**, **risque de régression**, **résultat après application**.
+
+## 5. Atelier
+Chaque élément garde son `journal.jsonl` : création, versions, usages par projet, bons et mauvais résultats, archivage. Un atelier de départ illisible est signalé dans le journal du programme, sans l'empêcher de démarrer.

@@ -1,0 +1,35 @@
+name: Préparer la release
+description: Calcule la version, l'écrit dans les zips déjà essayés, et fait les empreintes. Ne publie rien.
+inputs:
+  niveau:
+    description: auto, patch, minor ou major
+    default: auto
+outputs:
+  version:
+    description: La version, vide s'il n'y a rien à publier
+    value: ${{ steps.version.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      env:
+        NIVEAU: ${{ inputs.niveau }}
+      run: |
+        version=$(node scripts/next-version.mjs --level "$NIVEAU" --notes NOTES.md)
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+    - if: steps.version.outputs.version != ''
+      shell: bash
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        # The tried programs are not built again: only their version file changes.
+        mkdir -p MotionStudio && echo "$VERSION" > MotionStudio/version.txt
+        for zip in MotionStudio-windows-x64.zip MotionStudio-linux-x64.zip; do
+          zip -q "$zip" MotionStudio/version.txt
+          unzip -tq "$zip"
+          test "$(unzip -p "$zip" MotionStudio/version.txt)" = "$VERSION"
+        done
+        # The program must stay a program after the change.
+        unzip -Z MotionStudio-linux-x64.zip MotionStudio/MotionStudio | grep -q '^-rwx'
+        sha256sum MotionStudio-windows-x64.zip MotionStudio-linux-x64.zip | tee SHA256SUMS

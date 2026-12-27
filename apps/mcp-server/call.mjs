@@ -2,6 +2,7 @@
 /**
  * Calls the tools of this server from a terminal, through the protocol, one after the other.
  *   node apps/mcp-server/call.mjs <tool> '<json arguments>' [--images <folder>] [--follow]
+ * The arguments may be in a file: @arguments.json. The tool `list` prints the instructions and the tools.
  * --follow: after film_render, waits for the end and prints the progress.
  */
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const [tool, json = '{}'] = process.argv.slice(2);
 const images = process.argv.includes('--images') ? process.argv[process.argv.indexOf('--images') + 1] : undefined;
 const client = new Client({ name: 'mde-call', version: '1.0.0' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--experimental-strip-types', '--no-warnings', fileURLToPath(new URL('./src/index.ts', import.meta.url))], cwd: process.cwd(), stderr: 'inherit' }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--experimental-strip-types', '--no-warnings', fileURLToPath(new URL('./src/index.ts', import.meta.url))], cwd: process.cwd(), env: process.env, stderr: 'inherit' }));
 const call = async (name, args) => {
   const res = await client.callTool({ name, arguments: args }, undefined, { timeout: 20 * 60_000 });
   let n = 0;
@@ -23,7 +24,15 @@ const call = async (name, args) => {
   return text;
 };
 try {
-  const text = await call(tool, JSON.parse(json));
+  if (tool === 'list') {
+    const { tools } = await client.listTools();
+    console.log(client.getInstructions());
+    const names = json.startsWith('[') ? JSON.parse(json) : [];
+    for (const t of tools) if (!names.length || names.includes(t.name)) console.log(names.length ? JSON.stringify(t) : `- ${t.name}: ${t.description.split('. ')[0]}`);
+    await client.close();
+    process.exit(0);
+  }
+  const text = await call(tool, JSON.parse(json.startsWith('@') ? fs.readFileSync(json.slice(1), 'utf8') : json));
   console.log(text);
   const id = process.argv.includes('--follow') ? JSON.parse(text).job_id : undefined;
   for (let last = ''; id;) {

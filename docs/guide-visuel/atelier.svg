@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 480" width="1440" height="480" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
+<title id="t">L'atelier</title><desc id="d">Un réseau d'effets reliés entre eux ; Rythme et Dessin servent à beaucoup d'autres.</desc>
+<style>.m{font-family:Consolas,'SF Mono',Menlo,monospace;white-space:pre}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="1440" height="480" rx="18" fill="#f5f3ee" />
+<path d="M690 225 L960 110" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M690 225 L640 410" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M690 225 L900 385" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M690 225 L1060 310" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M690 225 L1180 150" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M690 225 L300 340" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M470 190 L640 410" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M470 190 L900 385" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M470 190 L300 340" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M470 190 L260 130" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M1060 310 L1180 150" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M960 110 L640 410" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M960 110 L900 385" stroke="#b9b4a6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="690" cy="225" r="35.96" fill="#17181c" stroke="#f5f3ee" stroke-width="6"/>
+<text x="690" y="286.96" font-size="22" fill="#17181c" font-weight="700" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Rythme</text>
+<circle cx="470" cy="190" r="29.759999999999998" fill="#17181c" stroke="#f5f3ee" stroke-width="6"/>
+<text x="470" y="245.76" font-size="22" fill="#17181c" font-weight="700" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Dessin</text>
+<circle cx="960" cy="110" r="28.52" fill="#e8501f" stroke="#f5f3ee" stroke-width="6"/>
+<text x="960" y="164.52" font-size="22" fill="#17181c" font-weight="600" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Grand chiffre</text>
+<circle cx="640" cy="410" r="28.52" fill="#e8501f" stroke="#f5f3ee" stroke-width="6"/>
+<text x="640" y="464.52" font-size="22" fill="#17181c" font-weight="600" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Foule comptée</text>
+<circle cx="900" cy="385" r="28.52" fill="#e8501f" stroke="#f5f3ee" stroke-width="6"/>
+<text x="900" y="439.52" font-size="22" fill="#17181c" font-weight="600" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Part allumée</text>
+<circle cx="300" cy="340" r="26.04" fill="#e8501f" stroke="#f5f3ee" stroke-width="6"/>
+<text x="300" y="392.04" font-size="22" fill="#17181c" font-weight="600" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Rue qui s'ouvre</text>
+<circle cx="260" cy="130" r="26.04" fill="#e8501f" stroke="#f5f3ee" stroke-width="6"/>
+<text x="260" y="182.04" font-size="22" fill="#17181c" font-weight="600" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Jours qui passent</text>
+<circle cx="1060" cy="310" r="28.52" fill="#e8501f" stroke="#f5f3ee" stroke-width="6"/>
+<text x="1060" y="364.52" font-size="22" fill="#17181c" font-weight="600" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Plans en profondeur</text>
+<circle cx="1180" cy="150" r="26.04" fill="#e8501f" stroke="#f5f3ee" stroke-width="6"/>
+<text x="1180" y="202.04" font-size="22" fill="#17181c" font-weight="600" text-anchor="middle" stroke="#f5f3ee" stroke-width="6" paint-order="stroke">Mots portés par la voix</text>
+</svg>

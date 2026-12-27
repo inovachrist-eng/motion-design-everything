@@ -1,4 +1,5 @@
 import { importsReadByPages } from './scene-page.ts';
+import { checkUses, placeUses, usesOf } from './scene-use.ts';
 import { contrastRatio, isDarkSurface } from './contrast-guard.ts';
 import { hydrateV6ToRuntime } from './mde-v6.ts';
 import { buildResolvedTokens } from './tokens-resolver.ts';
@@ -117,6 +118,7 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
     Boolean(rawSpec.macros) ||
     (rawSpec.scenes || []).some((s) => s.content !== undefined || Boolean(s.triggers?.length));
   const spec = needsV6Hydration ? hydrateV6ToRuntime(rawSpec) : rawSpec;
+  placeUses(spec.scenes);
   const issues: StrictValidationIssue[] = [];
   const seenIds = new Set<string | undefined>();
   const seenTitles = new Map<string, string | undefined>();
@@ -134,6 +136,13 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
   for (const scene of spec.scenes || []) {
     const dur = Number(scene.durationSec ?? scene.minDuration ?? 4);
     totalDurationSec += dur;
+
+    // 0. Settings of the components it is made of
+    if (opts.baseDir && usesOf(scene)) {
+      for (const p of checkUses(scene, spec.imports, opts.baseDir)) {
+        issues.push({ severity: 'error', code: 'COMPONENT_SETTING', sceneId: scene.id, message: `${p.path}: ${p.message}`, suggestion: p.fix });
+      }
+    }
 
     // 1. Unique ID
     if (seenIds.has(scene.id)) {

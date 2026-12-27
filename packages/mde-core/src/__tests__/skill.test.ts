@@ -8,7 +8,7 @@ import { loadProject } from '../node/load-project.ts';
 
 const repo = path.resolve(import.meta.dirname, '../../../..');
 const root = path.join(repo, '.agents/skills/mde');
-const own = ['SKILL.md', ...['recit', 'mise-en-scene', 'medias', 'qualite', 'fichiers', 'format', 'page'].map((n) => `references/${n}.md`), 'styles/editorial-tech.md'];
+const own = ['SKILL.md', ...['recit', 'mise-en-scene', 'direction', 'medias', 'interface', 'critique', 'moteurs', 'fichiers', 'format', 'page'].map((n) => `references/${n}.md`), 'styles/editorial-tech.md'];
 
 describe('the MDE skill', () => {
   it('stays short and links only to files that exist', () => {

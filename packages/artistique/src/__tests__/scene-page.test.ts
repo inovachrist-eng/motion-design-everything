@@ -2,8 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resolveMdeProject } from '../resolver.ts';
+import { collectSceneSfxEvents } from '../sfx.ts';
 import { validateMdeStrict } from '../validate.ts';
 import { validateMdeProjectMultilevel } from '../validator-v7.ts';
 
@@ -46,6 +48,32 @@ describe('scene page kept in its own file', () => {
     expect(order).toEqual(['moteur 2', 'page 2']);
     fail({ error: new Error('page cassée') });
     expect(() => window.seekTo(3)).toThrow('page cassée');
+  });
+
+  it('draws a clip second by second, waits for its picture, and refuses a second it does not have', async () => {
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=red:s=64x36:r=30:d=1', path.join(dir, 'clip.mp4')]);
+    const film = project('MDE.media.clip') as unknown as { imports: { assets: Record<string, unknown> } };
+    film.imports.assets.clip = { type: 'video', src: './clip.mp4' };
+    const { spec } = resolveMdeProject(film as never, { baseDir: dir });
+    const script = spec.scenes[0]!.customHtml!.match(/<script>([\s\S]*?)<\/script>/)![1]!;
+    const window: Record<string, any> = { addEventListener: () => {} };
+    class Image { src = ''; naturalWidth = 64; naturalHeight = 36; decode() { return Promise.resolve(); } }
+    vm.runInNewContext(script, { window, Image });
+    const { MDE } = window;
+    expect(MDE.media.clip).toMatchObject({ count: 30, fps: 30 });
+    const drawn: string[] = [];
+    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: (img: Image) => drawn.push(img.src.slice(-9)) }) };
+    MDE.onTime((t: number) => MDE.play(canvas, MDE.media.clip, t));
+    window.seekTo = () => {};
+    await window.seekTo(0.5);
+    expect(drawn).toEqual(['00016.jpg']);
+    expect(() => window.seekTo(1)).toThrow(/outside the clip/);
+    fs.rmSync(new URL(MDE.media.clip.url), { recursive: true, force: true });
+  }, 40_000);
+
+  it('plays the sounds named by the cues, once each', () => {
+    const scenes = [{ layout: 'custom-tailwind', cues: [{ atSec: 1 }] }, { layout: 'custom-tailwind', cues: [{ atSec: 0.5, sfx: 'pop-card' }], beats: [{ atSec: 0.5, sfx: 'pop-card' }, { atSec: 2, sfx: 'chime-ok' }] }];
+    expect(collectSceneSfxEvents(scenes as never, [4, 4]).map((e) => [e.timeSec, e.sfx])).toEqual([[4.5, 'pop-card'], [6, 'chime-ok']]);
   });
 
   it('still reports an import nobody reads, and a missing page', () => {

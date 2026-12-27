@@ -1,5 +1,9 @@
 //! Local HTTP/WebSocket/SSE API bound to 127.0.0.1.
 
+mod atelier;
+mod films;
+mod portal;
+
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderName, HeaderValue, StatusCode};
@@ -11,16 +15,15 @@ use ms_core::{
     new_id, CompareProjectsInput, ConnectExternalProjectInput, CoreError, CreateProjectInput,
     CreateSceneInput, CreateVideoInput, CreateWorkspaceInput, HealthResponse,
     RegisterSharedComponentInput, RenderProfile, StartRenderInput, SynthesizeTtsInput,
-    UpdateProjectInput, UpdateSceneInput, VideoComparisonPayload, APP_NAME, APP_VERSION,
+    UpdateProjectInput, UpdateSceneInput, VideoComparisonPayload, APP_NAME,
 };
 use ms_db::Database;
+use ms_films::{Atelier, LiveMessage, Load, RenderQueue};
 use ms_metrics::MetricsCollector;
 use ms_worker_host::RenderManager;
 use serde::Deserialize;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tower_http::services::{ServeDir, ServeFile};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -29,7 +32,8 @@ pub struct AppState {
     pub render_manager: Arc<RenderManager>,
     pub started_at: Instant,
     pub bind_addr: String,
-    pub dashboard_dist: Option<PathBuf>,
+    pub queue: RenderQueue,
+    pub atelier: Atelier,
 }
 
 pub fn build_router(state: AppState) -> Router {
@@ -80,26 +84,28 @@ pub fn build_router(state: AppState) -> Router {
         .route("/tts/voices", get(list_tts_voices))
         .route("/tts/synthesize", post(synthesize_tts_handler))
         .route("/audio/{filename}", get(serve_audio_file))
+        .merge(films::routes())
+        .merge(atelier::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             metrics_middleware,
         ));
 
-    let mut router = Router::new()
+    Router::new()
         .nest("/api", api_routes)
+        .fallback(portal::serve)
         .layer(middleware::from_fn(local_origin_guard))
         .layer(middleware::from_fn(request_id_middleware))
-        .with_state(state.clone());
+        .with_state(state)
+}
 
-    if let Some(dist_dir) = state.dashboard_dist {
-        if dist_dir.exists() {
-            let index = dist_dir.join("index.html");
-            let serve = ServeDir::new(dist_dir).not_found_service(ServeFile::new(index));
-            router = router.fallback_service(serve);
-        }
-    }
-
-    router
+/// True for a page served by this computer. The host is compared whole:
+/// `http://localhost.evil.com` begins like a local address and is not one.
+fn is_local_origin(origin: &str) -> bool {
+    origin
+        .strip_prefix("http://")
+        .and_then(|authority| authority.parse::<axum::http::uri::Authority>().ok())
+        .is_some_and(|a| !a.as_str().contains('@') && matches!(a.host(), "127.0.0.1" | "localhost"))
 }
 
 async fn request_id_middleware(req: Request, next: Next) -> Response {
@@ -150,9 +156,7 @@ async fn local_origin_guard(req: Request, next: Next) -> Response {
     }
     if let Some(origin) = req.headers().get(header::ORIGIN) {
         if let Ok(origin_str) = origin.to_str() {
-            let allowed = origin_str.starts_with("http://127.0.0.1")
-                || origin_str.starts_with("http://localhost");
-            if !allowed {
+            if !is_local_origin(origin_str) {
                 tracing::warn!(origin = %origin_str, "Blocked cross-site origin request");
                 return (
                     StatusCode::FORBIDDEN,
@@ -222,7 +226,7 @@ async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
             "degraded".into()
         },
         app: APP_NAME.into(),
-        version: APP_VERSION.into(),
+        version: state.queue.library().places().version(),
         bind_addr: state.bind_addr,
         uptime_secs: state.started_at.elapsed().as_secs(),
         db_ok,
@@ -294,25 +298,37 @@ async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl
 
 async fn handle_ws(mut socket: WebSocket, state: AppState) {
     let mut interval = tokio::time::interval(Duration::from_secs(2));
+    let mut news = state.queue.watch();
     loop {
-        tokio::select! {
+        let message = tokio::select! {
             _ = interval.tick() => {
-                let snap = state.metrics.snapshot();
-                if let Ok(payload) = serde_json::to_string(&serde_json::json!({
-                    "type": "metrics",
-                    "data": snap
-                })) {
-                    if socket.send(Message::Text(payload.into())).await.is_err() {
-                        break;
-                    }
-                }
+                let s = state.metrics.snapshot();
+                LiveMessage::Metrics(Load {
+                    cpu_pct: s.cpu_global_pct,
+                    ram_used_mb: s.ram_used_mb,
+                    ram_total_mb: s.ram_total_mb,
+                })
             }
+            // A page that fell behind gets the whole queue again.
+            told = news.recv() => match told {
+                Ok(message) => message,
+                Err(_) => match state.queue.state().await {
+                    Ok(whole) => LiveMessage::Queue(whole),
+                    Err(_) => break,
+                },
+            },
             msg = socket.recv() => {
                 match msg {
-                    Some(Ok(Message::Close(_))) | None => break,
-                    _ => {}
+                    Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                    _ => continue,
                 }
             }
+        };
+        let Ok(text) = serde_json::to_string(&message) else {
+            continue;
+        };
+        if socket.send(Message::Text(text.into())).await.is_err() {
+            break;
         }
     }
 }
@@ -629,15 +645,94 @@ mod tests {
 
     async fn test_router() -> Router {
         let db = Database::connect_in_memory().await.unwrap();
+        let root = std::env::temp_dir().join(format!("api-{}", new_id()));
+        let places = ms_films::Places::find(
+            &root.join("MotionStudio"),
+            Some(root.join("donnees")),
+            Some(root.join("films")),
+        );
+        let library = ms_films::Library::new(Arc::new(places));
         let state = AppState {
+            atelier: Atelier::new(library.places().atelier.clone(), library.clone()),
+            queue: RenderQueue::open(db.clone(), library).await.unwrap(),
             db,
             metrics: Arc::new(MetricsCollector::new()),
             render_manager: Arc::new(RenderManager::new(std::env::temp_dir())),
             started_at: Instant::now(),
             bind_addr: "127.0.0.1:4789".into(),
-            dashboard_dist: None,
         };
         build_router(state)
+    }
+
+    #[test]
+    fn only_whole_local_hosts_are_local() {
+        for ok in [
+            "http://127.0.0.1:4790",
+            "http://localhost",
+            "http://localhost:80",
+        ] {
+            assert!(is_local_origin(ok), "{ok}");
+        }
+        for no in [
+            "http://localhost.evil.com",
+            "http://127.0.0.1.evil.com",
+            "http://localhost@evil.com",
+            "https://evil.com",
+            "null",
+        ] {
+            assert!(!is_local_origin(no), "{no}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_project_is_created_listed_and_unknown_addresses_answer_properly() {
+        let app = test_router().await;
+        let ask = |method: Method, uri: &str, body: &str| {
+            Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_owned()))
+                .unwrap()
+        };
+        let made = app
+            .clone()
+            .oneshot(ask(
+                Method::POST,
+                "/api/films",
+                r#"{"title":"Mon pain","idea":null}"#,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(made.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(made.into_body(), 10_000)
+            .await
+            .unwrap();
+        let made: ms_films::CreatedFilm = serde_json::from_slice(&bytes).unwrap();
+        for (method, uri, body, status) in [
+            (Method::GET, format!("/api/films/{}", made.id), "", 200),
+            // Nothing to draw yet: refused with a reason, never a fake video.
+            (
+                Method::POST,
+                format!("/api/films/{}/renders", made.id),
+                r#"{"profile":null,"priority":null}"#,
+                400,
+            ),
+            (Method::GET, "/api/films/absent".into(), "", 404),
+            (
+                Method::PUT,
+                "/api/film-workspace".into(),
+                r#"{"path":"../ailleurs"}"#,
+                400,
+            ),
+            (Method::GET, "/api/nimporte".into(), "", 404),
+            (Method::GET, "/assets/absent.js".into(), "", 404),
+        ] {
+            let res = app.clone().oneshot(ask(method, &uri, body)).await.unwrap();
+            assert_eq!(res.status().as_u16(), status, "{uri}");
+        }
+        let _ =
+            std::fs::remove_dir_all(std::path::Path::new(&made.path).ancestors().nth(2).unwrap());
     }
 
     #[tokio::test]

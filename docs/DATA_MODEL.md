@@ -40,3 +40,13 @@
 - `metric_rollups` (`bucket_ts`, `granularity` ['1m'|'1h'], `scope`, `avg_cpu`, `max_ram_mb`, `avg_api_ms`, `renders_ok`, `renders_err`)
 - `agent_sessions` (`id`, `agent_name`, `workspace_id`, `project_id`, `mcp_calls`, `bytes_returned`, `tokens_in`, `tokens_out`, `started_at`, `ended_at`)
 - `optimization_recommendations` (`id`, `project_id`, `video_id`, `severity`, `problem`, `evidence_json`, `solution`, `estimated_gain`, `status`, `created_at`)
+
+## File des films (migration 0005)
+
+| Table | Rôle |
+| --- | --- |
+| `film_renders` | Un rendu demandé par le portail ou l'IA : film, qualité, priorité, état, progression, erreur, vidéo produite |
+| `film_render_events` | Les étapes d'un rendu et leur heure |
+| `settings` | Espace de travail, pause, nombre de rendus simultanés |
+
+Les films eux-mêmes ne sont pas en base : le dossier du projet est la seule vérité.

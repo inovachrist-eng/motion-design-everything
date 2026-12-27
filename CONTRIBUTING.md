@@ -3,10 +3,10 @@
 ## Démarrage local (Windows)
 
 ```powershell
-.\start-dev.ps1
+.\scripts\start-dev.ps1
 ```
 
-Options utiles : `-Only runtime`, `-Only dashboard`, `-DryRun`, `-Detach`.
+Options utiles : `-Only runtime`, `-Only portail`, `-DryRun`, `-Detach`.
 
 ## Vérifications obligatoires avant chaque PR / commit
 
@@ -17,7 +17,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-### Dashboard (`apps/dashboard`)
+### Portail (`portail`)
 ```powershell
 npm run lint
 npm run typecheck
@@ -36,4 +36,4 @@ npm test
 node scripts/check-docs-drift.mjs --self-test
 ```
 
-Toute modification d'un contrat API, d'une migration SQLite, d'un outil MCP ou d'un Skill doit être accompagnée d'une mise à jour de `README.md` / `docs/*.md` (vérifiée automatiquement par `.github/workflows/docs-drift.yml`).
+Toute modification d'un contrat API, d'une migration SQLite, d'un outil MCP ou d'un Skill doit être accompagnée d'une mise à jour de `README.md` / `docs/*.md` (vérifiée automatiquement par `.github/workflows/pipeline.yml`).

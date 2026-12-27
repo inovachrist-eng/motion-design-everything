@@ -8,7 +8,7 @@ import {
   inferCodeLanguage,
   highlightBlockWithShiki,
   renderCodeSurfaceShell,
-  ensureSfxLibrary,
+  ensureSfxLibrary, soundFile,
   collectSceneSfxEvents,
   runStaticQa,
 } from './index.ts';
@@ -108,6 +108,25 @@ describe('MDE v5 → v3 Editorial Tech Living Motion Engine', () => {
       voiceover: 'Test',
     };
     expect(compileSceneHtml(sVoxel, baseOpts)).toContain('art-voxel');
+  });
+
+  it('computes every recorded sound when the program does not carry them', () => {
+    const recorded = path.resolve(import.meta.dirname, '../../mde-render/sfx');
+    const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-sons-'));
+    const names = fs.readdirSync(recorded).filter((f) => f.endsWith('.mp3'));
+    expect(names.length).toBeGreaterThan(15);
+    for (const n of names) {
+      expect(soundFile(n, recorded, cache)).toBe(path.join(recorded, n));
+      const own = soundFile(n, path.join(cache, 'absent'), cache)!;
+      const wav = fs.readFileSync(own);
+      let peak = 0;
+      for (let i = 44; i < wav.length; i += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(i)));
+      expect(peak / 32767, n).toBeGreaterThan(0.35);
+      expect(peak / 32767, n).toBeLessThan(0.95);
+    }
+    expect(soundFile('inconnu.mp3', cache, cache)).toBeUndefined();
+    expect(soundFile('', cache, cache)).toBeUndefined();
+    fs.rmSync(cache, { recursive: true, force: true });
   });
 
   it('synthesizes offline PCM WAV SFX files and collects scene SFX events', () => {

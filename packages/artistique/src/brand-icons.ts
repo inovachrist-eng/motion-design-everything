@@ -171,7 +171,7 @@ export function searchAvailableIcons(query: string, limit = 12): Array<{ name: s
 export async function fetchIconifySvg(
   prefix: string,
   name: string,
-  cacheDir = path.resolve(process.cwd(), '.media-cache', 'icons'),
+  cacheDir = path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'icons'),
 ): Promise<string | null> {
   fs.mkdirSync(cacheDir, { recursive: true });
   const key = crypto.createHash('sha256').update(`${prefix}:${name}`).digest('hex').slice(0, 14);

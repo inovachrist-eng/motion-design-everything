@@ -1,6 +1,7 @@
 // node --test scripts/agent-bench.test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -50,4 +51,25 @@ test('a missing measure stays null and never counts as zero', () => {
   assert.equal(s.tokensUsed, null);
   assert.equal(s.mcpCalls, 3);
   assert.equal(s.successRate, 0.5);
+});
+
+test('a vague task gives the same prompt with and without the skill, except for the skill', () => {
+  const vague = read('benchmarks/vague-benchmark.json');
+  assert.ok(vague.tasks.length >= 5);
+  for (const v of vague.tasks) {
+    for (const f of v.inputs) assert.ok(fs.existsSync(path.join(root, 'benchmarks/inputs', v.id, f)), `${v.id}/${f}`);
+    const dir = path.join(root, 'tmp/bench/x', v.id);
+    const [bare, full] = [true, false].map((withoutSkill) => promptOf(v, dir, { withoutSkill }).split('\n'));
+    assert.equal(bare.length, full.length);
+    assert.deepEqual(bare.map((l, i) => (l === full[i] ? null : i)).filter((i) => i !== null), [1]);
+  }
+});
+
+test('with a built program, the agent is told nothing of this repository', () => {
+  const task = JSON.parse(fs.readFileSync(new URL('../benchmarks/precis-benchmark.json', import.meta.url), 'utf8')).tasks[0];
+  const dir = path.join(os.tmpdir(), 'essais', 'v', task.id);
+  const text = promptOf(task, dir, { mcpOnly: true, built: '/un/paquet' });
+  assert.ok(text.includes(`node "${dir.replaceAll('\\', '/')}/pont.mjs"`));
+  assert.ok(!/agent-bench|SKILL\.md|un\/paquet/.test(text));
+  assert.ok(!text.includes(path.resolve(import.meta.dirname, '..').replaceAll('\\', '/')));
 });

@@ -35,15 +35,29 @@ import {
 } from '../../../packages/component-registry/src/index.ts';
 import { validateMdeSpec } from '../../../packages/shared-schemas/src/index.ts';
 import { apiRequest, compactJson, paginate } from './client.ts';
+import { registerProjectFiles } from './project-files.ts';
 import { registerFilmTools } from './film-tools.ts';
 import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
+import { registerAtelierTools } from './atelier-tools.ts';
 import { registerWebTools } from './web-tools.ts';
+import { registerWorkspaceTools } from './workspace-tools.ts';
 
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, 'scripts');
+
+/** Said once at the connection: the short way, for an AI that knows nothing of this program. */
+const START = `Motion Studio makes films, seen live by the person in its portal. You need no terminal and no source code.
+Short way for a film:
+1. project_create: makes the folder, and returns the method to follow, the tastes of the person and what the atelier already has for this idea. Read it before writing.
+2. atelier_use with every item you want, in one call: ready scenes and their settings. Draw yourself what is missing.
+3. project_write: film.json, components and data in one call. It says what is wrong.
+4. project_preview: look at the film in one picture and answer the questions that come with it. Fix all you see in one project_write, look again.
+5. project_render, then project_render_status with wait_sec: returns the finished video in pictures.
+6. atelier_save and atelier_feedback: leave something better for the next film.
+To go further on one point (story, camera and 3D, pictures, web page, audit): get_skill with "mde/<page>"; "mde" is the whole method. Voice-led documentary: get_skill "mde/format", then the film_* tools. Pictures and videos: search_stock_media, download_media. Logos and icons: search_icons.`;
 
 interface AsyncMdeJob {
   job_id: string;
@@ -131,7 +145,12 @@ export function createMotionStudioMcpServer(): McpServer {
   const server = new McpServer({
     name: 'motion-studio',
     version: '0.1.0',
-  });
+  }, { instructions: START });
+
+  // First in the list: what most films need.
+  registerWorkspaceTools(server);
+  registerProjectFiles(server, REPO_ROOT);
+  registerAtelierTools(server);
 
   // --- Workspaces ---
   server.tool(
@@ -516,13 +535,14 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'preview_mde_scenes',
-    'Fast preview-only PNG capture for one or more scenes in an .mde.json file (skips MP4 encoding).',
+    'Look at a film before rendering it. Returns `sheet`, one light picture with every shot in reading order: look at it first, and open a full shot only to check a detail.',
     {
       mde_path: z.string().min(1),
       only_scenes: z.string().optional(),
       preview_dir: z.string().optional(),
+      at: z.array(z.number().min(0)).max(24).optional().describe('Seconds of each scene to look at'),
     },
-    async ({ mde_path, only_scenes, preview_dir }) => {
+    async ({ mde_path, only_scenes, preview_dir, at }) => {
       const args = [
         '--experimental-strip-types',
         path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
@@ -534,6 +554,7 @@ export function createMotionStudioMcpServer(): McpServer {
       ];
       if (only_scenes) args.push('--only-scenes', only_scenes);
       if (preview_dir) args.push('--preview-dir', preview_dir);
+      if (at?.length) args.push('--preview-at', at.join(','));
       const { stdout } = await execFileAsync(process.execPath, args, { timeout: 180_000 });
       return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
     },
@@ -696,7 +717,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'get_skill',
-    'Load the instructions of one specific Motion Studio skill on demand.',
+    'Load one guide: "mde/film" is enough for a short film; "mde" is the whole method, and names its other pages (mde/recit, mde/medias, mde/direction…).',
     { name: z.string().min(1) },
     async ({ name }) => {
       const { content } = loadSkillContent(name);

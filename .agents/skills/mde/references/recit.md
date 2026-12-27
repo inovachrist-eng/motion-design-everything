@@ -1,5 +1,17 @@
 # Récit et rythme
 
+## Trouver l'histoire
+
+Un sujet n'est pas une histoire. « Le café » est un sujet ; « une cerise que tout le monde jette devient ce que tout le monde attend le matin » est une histoire. Il faut quelqu'un ou quelque chose, qui veut ou subit, un obstacle, et un changement.
+
+1. **Chercher le vrai.** Lire la source première : le récit du créateur, le mode d'emploi, l'archive. Le détail qui surprend y est presque toujours, et il est meilleur que ce qu'on inventerait.
+2. **Écrire l'histoire en une phrase**, avec un « mais » ou un « pourtant ». Sans ce mot, il n'y a pas de tension.
+3. **Ouvrir sur une question ou une contradiction**, pas sur une définition. La réponse arrive tard.
+4. **Donner une raison à chaque scène :** elle répond à la précédente et en appelle une autre (« donc », « mais »). Si le lien est « et puis », couper ou déplacer.
+5. **Finir sur un retournement ou un écho du début**, pas sur un résumé.
+
+Un film sans voix raconte aussi : par l'ordre des images, un objet qui change, trois ou quatre mots à l'écran.
+
 ## La voix
 
 1. Le texte écrit, s'il existe, fait foi pour l'orthographe ; l'audio fait foi pour le temps.
@@ -13,7 +25,7 @@
 - Une séquence = une question. Une scène = une idée, écrite dans `idea`. Un temps (`beat`) = 1,5 à 8 s.
 - Un documentaire long tient en 5 ou 6 actes ; un film de moins de 30 s n'en a qu'un.
 - **Première image :** le sujet se comprend en 2 s. Le titre, s'il y en a un, arrive grand et tôt.
-- **Dernière image :** elle conclut et reste au moins 2 s. Pas de générique qui n'a pas été demandé.
+- **Dernière image :** elle conclut et reste au moins 2 s. Un générique seulement s'il doit créditer.
 
 ## Du sens à l'image
 

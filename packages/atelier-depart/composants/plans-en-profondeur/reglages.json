@@ -1,0 +1,6 @@
+{
+  "plans": {"type": "liste", "role": "Du plus loin au plus proche, trois suffisent", "requis": true, "min": 2, "max": 8, "de": {"type": "objet", "role": "Un plan", "champs": {"z": {"type": "nombre", "role": "Distance : 0 tout près, 900 très loin", "requis": true, "min": 0, "max": 2500}, "contenu": {"type": "element", "role": "Ce qu'on y voit : une image ou un autre composant", "requis": true}, "flou": {"type": "nombre", "role": "Flou en pixels", "defaut": 0, "min": 0, "max": 60}, "opacite": {"type": "nombre", "role": "Opacité", "defaut": 1, "min": 0, "max": 1}}}, "exemple": [{"z": 800, "contenu": {"use": "image", "props": {"src": "$assets.fond"}}}, {"z": 260, "contenu": {"use": "mots-portes-par-la-voix", "place": "centre", "props": {"phrase": "1997"}}}]},
+  "avance": {"type": "nombre", "role": "Distance parcourue par la caméra", "defaut": 170, "min": -600, "max": 900},
+  "derive": {"type": "nombre", "role": "Glissement de côté, en pixels", "defaut": 26, "min": -200, "max": 200},
+  "fond": {"type": "couleur", "role": "Couleur derrière tout", "defaut": "#0b0d12"}
+}

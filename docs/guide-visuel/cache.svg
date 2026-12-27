@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 305" width="1440" height="305" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
+<title id="t">Le cache des scènes</title><desc id="d">Quand une seule scène change, elle seule est redessinée.</desc>
+<style>.m{font-family:Consolas,'SF Mono',Menlo,monospace;white-space:pre}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="1440" height="305" rx="18" fill="#f5f3ee" />
+<text x="40" y="56" font-size="26" fill="#17181c" font-weight="700" text-anchor="start" >Tu corriges un mot dans la scène 3</text>
+<rect x="40" y="90" width="260" height="146" rx="10" fill="#14252f" /><text x="170" y="178" font-size="28" fill="#fff" font-weight="700" text-anchor="middle" >Scène 1</text>
+<text x="170" y="272" font-size="22" fill="#666a73" font-weight="400" text-anchor="middle" >reprise telle quelle</text>
+<rect x="316" y="90" width="260" height="146" rx="10" fill="#14252f" /><text x="446" y="178" font-size="28" fill="#fff" font-weight="700" text-anchor="middle" >Scène 2</text>
+<text x="446" y="272" font-size="22" fill="#666a73" font-weight="400" text-anchor="middle" >reprise telle quelle</text>
+<rect x="592" y="90" width="260" height="146" rx="10" fill="#e8501f" /><text x="722" y="178" font-size="28" fill="#fff" font-weight="700" text-anchor="middle" >Scène 3</text>
+<text x="722" y="272" font-size="22" fill="#17181c" font-weight="700" text-anchor="middle" >redessinée</text>
+<rect x="868" y="90" width="260" height="146" rx="10" fill="#14252f" /><text x="998" y="178" font-size="28" fill="#fff" font-weight="700" text-anchor="middle" >Scène 4</text>
+<text x="998" y="272" font-size="22" fill="#666a73" font-weight="400" text-anchor="middle" >reprise telle quelle</text>
+<rect x="1144" y="90" width="260" height="146" rx="10" fill="#14252f" /><text x="1274" y="178" font-size="28" fill="#fff" font-weight="700" text-anchor="middle" >Scène 5</text>
+<text x="1274" y="272" font-size="22" fill="#666a73" font-weight="400" text-anchor="middle" >reprise telle quelle</text>
+</svg>

@@ -5,6 +5,10 @@
  *
  *   node --experimental-strip-types scripts/bench-mde.mjs [--only 2d|3d|latency] [--passes 3] [--out report.json]
  *
+ *   … bench-mde.mjs --films sdk,a/film.json,b/film.json [--profile draft] [--chrome <path>] [--out report.json]
+ *       Real films, one after the other: peak memory, who holds it, and seconds per second of film.
+ *       `sdk` is the synthetic 2D film, made only of the engine's own layouts.
+ *
  * Each pass renders a short and a long version of the same film with an empty cache:
  * the difference isolates the cost per frame from the start-up cost.
  * Every render first waits for a quiet machine; the load it saw is kept in the report.
@@ -26,6 +30,8 @@ const arg = (name, fallback) => {
 const ONLY = arg('only', '');
 const PASSES = Math.max(1, Number(arg('passes', '3')));
 const OUT = arg('out', '');
+const FILMS = arg('films', '').split(',').filter(Boolean);
+if (arg('chrome', '')) process.env.CHROME_PATH = path.resolve(arg('chrome', ''));
 const PORT = Number(arg('port', '9480'));
 const FPS = 24;
 const SHORT_SEC = 4;
@@ -82,30 +88,34 @@ function film(kind, totalSec, audioTrack) {
   };
 }
 
-/** Samples the private memory of a process and all its descendants, about every two seconds. */
+/** Samples the private memory of a process and all its descendants, every second or two. */
 function startMemorySampler(rootPid) {
   const script =
     process.platform === 'win32'
       ? ['powershell', ['-NoProfile', '-NonInteractive', '-Command',
-          'while($true){ Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,PrivatePageCount | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.PrivatePageCount)" }; "--"; Start-Sleep -Milliseconds 2000 }']]
-      : ['sh', ['-c', 'while :; do ps -eo pid=,ppid=,rss= | awk \'{print $1,$2,$3*1024}\'; echo --; sleep 2; done']];
+          'while($true){ Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,PrivatePageCount,Name | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.PrivatePageCount) $($_.Name)" }; "--"; Start-Sleep -Milliseconds 1000 }']]
+      : ['sh', ['-c', 'while :; do ps -eo pid=,ppid=,rss=,comm= | awk \'{print $1,$2,$3*1024,$4}\'; echo --; sleep 2; done']];
   const child = spawn(script[0], script[1], { stdio: ['ignore', 'pipe', 'ignore'] });
   let buffer = '';
   let peak = 0;
+  let who = {};
   let samples = 0;
   child.stdout.on('data', (chunk) => {
     buffer += chunk;
     let cut;
     while ((cut = buffer.search(/--\r?\n/)) >= 0) {
-      const rows = buffer.slice(0, cut).trim().split(/\r?\n/).map((l) => l.trim().split(/\s+/).map(Number));
+      const rows = buffer.slice(0, cut).trim().split(/\r?\n/).map((l) => { const [pid, ppid, mem, ...name] = l.trim().split(/\s+/); return [Number(pid), Number(ppid), Number(mem), name.join(' ')]; });
       buffer = buffer.slice(buffer.indexOf('\n', cut) + 1);
       const children = new Map();
       const bytes = new Map();
-      for (const [pid, ppid, mem] of rows) {
+      const names = new Map();
+      for (const [pid, ppid, mem, name] of rows) {
+        names.set(pid, /chrome|shell/i.test(name) ? 'browser' : /ffmpeg/i.test(name) ? 'ffmpeg' : /node/i.test(name) ? 'engine' : 'other');
         bytes.set(pid, mem);
         children.set(ppid, [...(children.get(ppid) || []), pid]);
       }
       let total = 0;
+      const now = {};
       const seen = new Set();
       const stack = [rootPid];
       while (stack.length) {
@@ -113,15 +123,16 @@ function startMemorySampler(rootPid) {
         if (seen.has(pid)) continue;
         seen.add(pid);
         total += bytes.get(pid) || 0;
+        now[names.get(pid)] = (now[names.get(pid)] || 0) + (bytes.get(pid) || 0);
         stack.push(...(children.get(pid) || []));
       }
-      peak = Math.max(peak, total);
+      if (total > peak) { peak = total; who = now; }
       samples += 1;
     }
   });
   return () => {
     child.kill();
-    return { peakMb: Math.round(peak / 1048576), samples };
+    return { peakMb: Math.round(peak / 1048576), who: Object.fromEntries(Object.entries(who).map(([k, v]) => [k, Math.round(v / 1048576)])), samples };
   };
 }
 
@@ -155,21 +166,27 @@ function streamSec(file, stream) {
 
 async function renderOnce(work, kind, totalSec, label) {
   const dir = path.join(work, label);
-  const cache = path.join(dir, 'cache');
-  fs.mkdirSync(cache, { recursive: true });
+  fs.mkdirSync(dir, { recursive: true });
   const wav = path.join(dir, 'tone.wav');
   const tone = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=330:sample_rate=48000:duration=${totalSec}`, wav], { encoding: 'utf8' });
   if (tone.status !== 0) throw new Error(`FFmpeg tone failed: ${tone.stderr}`);
   const spec = path.join(dir, 'film.mde.json');
-  const out = path.join(dir, 'film.mp4');
   fs.writeFileSync(spec, JSON.stringify(film(kind, totalSec, wav)));
+  return renderSpec(work, spec, label, 'preview', totalSec);
+}
+
+async function renderSpec(work, spec, label, profile, totalSec) {
+  const dir = path.join(work, label);
+  const cache = path.join(dir, 'cache');
+  fs.mkdirSync(cache, { recursive: true });
+  const out = path.join(dir, 'film.mp4');
 
   const quiet = await waitForQuiet();
   const t0 = performance.now();
   const child = spawn(
     process.execPath,
     ['--experimental-strip-types', '--no-warnings', path.join(ROOT, 'scripts', 'render-artistique.mjs'),
-      '--spec', spec, '--out', out, '--profile', 'preview', '--cache-dir', cache, '--preview-dir', path.join(dir, 'preview'), '--port', String(PORT)],
+      '--spec', spec, '--out', out, '--profile', profile, '--cache-dir', cache, '--preview-dir', path.join(dir, 'preview'), '--port', String(PORT)],
     { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
   );
   let log = '';
@@ -185,9 +202,9 @@ async function renderOnce(work, kind, totalSec, label) {
   return {
     wallSec: round(wallSec), phases,
     outsidePhasesSec: round(wallSec - phases.prepareSec - phases.captureSec - phases.assembleSec),
-    loadBeforePct: quiet.loadPct, waitedSec: quiet.waitedSec, peakMb: mem.peakMb, memSamples: mem.samples, cacheMb: dirMb(cache),
+    loadBeforePct: quiet.loadPct, waitedSec: quiet.waitedSec, peakMb: mem.peakMb, peakHeldBy: mem.who, memSamples: mem.samples, cacheMb: dirMb(cache),
     videoSec: round(videoSec, 3), driftFrames: round(Math.abs(videoSec - streamSec(out, 'a:0')) * FPS, 2),
-    lengthErrorFrames: round(Math.abs(videoSec - totalSec) * FPS, 2),
+    lengthErrorFrames: round(Math.abs(videoSec - (totalSec ?? videoSec)) * FPS, 2),
   };
 }
 
@@ -205,11 +222,17 @@ const report = {
   machine: { cpu: os.cpus()[0]?.model.trim(), threads: os.cpus().length, ramGb: round(os.totalmem() / 2 ** 30, 1), freeGbAtStart: round(os.freemem() / 2 ** 30, 1) },
   profile: 'preview', passes: PASSES, budget: BUDGET, quiet: QUIET, results: {},
 };
-if (!ONLY || ONLY === 'latency') report.results.latency = benchLatency();
+if (!FILMS.length && (!ONLY || ONLY === 'latency')) report.results.latency = benchLatency();
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-bench-'));
 try {
-  for (const kind of ['2d', '3d']) {
+  for (const [i, spec] of FILMS.entries()) {
+    const profile = arg('profile', 'draft');
+    const r = spec === 'sdk' ? await renderOnce(work, '2d', LONG_SEC, `film-${i}`) : await renderSpec(work, path.resolve(spec), `film-${i}`, profile);
+    report.results[spec] = { ok: true, peakMb: r.peakMb, peakHeldBy: r.peakHeldBy, wallSec: r.wallSec, videoSec: r.videoSec, secPerFilmSec: round(r.wallSec / r.videoSec), cacheMb: r.cacheMb, phases: r.phases, loadBeforePct: r.loadBeforePct };
+    console.error(`[bench] ${spec}: ${r.peakMb} MB ${JSON.stringify(r.peakHeldBy)}, ${r.wallSec}s for ${r.videoSec}s`);
+  }
+  for (const kind of FILMS.length ? [] : ['2d', '3d']) {
     if (ONLY && ONLY !== kind) continue;
     await renderOnce(work, kind, SHORT_SEC, `${kind}-warmup`); // disk and shader caches, not counted
     const short = [];

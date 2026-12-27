@@ -11,7 +11,10 @@ Lire `.agents/skills/mde/SKILL.md` en entier, puis le suivre. Ce skill suffit : 
 - Médias et licences : `.agents/skills/mde/references/medias.md`
 - Page sur mesure : `.agents/skills/mde/references/page.md`
 - Format des fichiers, généré depuis le code : `.agents/skills/mde/references/format.md`
-- Contrôle : `.agents/skills/mde/references/qualite.md`
+- Direction visuelle : `.agents/skills/mde/references/direction.md`
+- Critique et amélioration : `.agents/skills/mde/references/critique.md`
+- Pages web et écrans : `.agents/skills/mde/references/interface.md`
+- Moteurs, commandes, MCP : `.agents/skills/mde/references/moteurs.md`
 - Dossiers et versions : `.agents/skills/mde/references/fichiers.md`
 - Exemples : `.agents/skills/mde/exemples/`
 

@@ -75,7 +75,7 @@ async function qa() {
   const { openStage } = await import('../packages/mde-stage/src/node/render.ts');
   const { inspectFilm } = await import('../packages/mde-qa/src/qa.ts');
   const film = readFilm(file);
-  const stage = await openStage({ files: film.files, credits: film.credits, plans: film.plans, cacheDir: path.resolve('.media-cache/mde8/clips') });
+  const stage = await openStage({ files: film.files, credits: film.credits, plans: film.plans, cacheDir: path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'mde8/clips') });
   try {
     const res = await stage.compile(film.input);
     if (!res.ir) { print(res); process.exitCode = 1; return; }
@@ -100,7 +100,7 @@ async function preview() {
   const { nearestFrame } = await import('../packages/mde-core/src/ticks.ts');
   const film = readFilm(file);
   const only = value('--scenes')?.split(',');
-  const stage = await openStage({ files: film.files, credits: film.credits, plans: film.plans, cacheDir: path.resolve('.media-cache/mde8/clips') });
+  const stage = await openStage({ files: film.files, credits: film.credits, plans: film.plans, cacheDir: path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'mde8/clips') });
   try {
     const res = await stage.compile(film.input);
     if (!res.ir) { print(res); process.exitCode = 1; return; }

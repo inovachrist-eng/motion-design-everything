@@ -1,7 +1,7 @@
 # MDE v8 — Architecture
 
 - Statut : **validé le 2026-12-26**. Aucun code v8 n'existe.
-- Date : 2026-12-26. S'appuie sur [AUDIT_COMPLET.md](../audit-v8/AUDIT_COMPLET.md) ; les identifiants `GOV-`, `V5-`, `V6-`, `RIV-`, `REN-`, `AUD-` y renvoient.
+- Date : 2026-12-26. S'appuie sur [AUDIT_COMPLET.md](../archives/audit-v8/AUDIT_COMPLET.md) ; les identifiants `GOV-`, `V5-`, `V6-`, `RIV-`, `REN-`, `AUD-` y renvoient.
 - Suite : [rendu et Rive](HYBRID_RENDER_AND_RIVE_SPEC.md), [skills](SKILLS_V8_BLUEPRINT.md), [feuille de route](ROADMAP_AND_MIGRATION.md).
 
 ## 1. Décisions

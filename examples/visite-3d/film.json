@@ -1,0 +1,207 @@
+{
+ "$schema": "mde/v5",
+ "schemaVersion": "5.0.0",
+ "title": "Visite en 3D",
+ "direction": {
+  "format": "16:9",
+  "theme": "light-editorial",
+  "fps": 30,
+  "syncMode": "fixed",
+  "voiceSource": "silent",
+  "captions": false,
+  "sfx": false
+ },
+ "scenes": [
+  {
+   "id": "monde",
+   "layout": "spatial-world",
+   "title": "Un monde en 3D",
+   "narrationMode": "silent",
+   "durationSec": 8,
+   "transition": {
+    "type": "cut",
+    "duration": 0
+   },
+   "cues": [
+    {
+     "atSec": 1.5
+    },
+    {
+     "atSec": 3.5
+    },
+    {
+     "atSec": 5.5
+    }
+   ],
+   "content": {
+    "zones": [
+     {
+      "key": "z1",
+      "kind": "tower-duel",
+      "startSec": 0,
+      "endSec": 8,
+      "fogHex": "#14252f",
+      "zenithHex": "#0b1620",
+      "horizonHex": "#2b4a5a",
+      "accentHex": "#e8501f"
+     }
+    ],
+    "cameraWaypoints": [
+     {
+      "atSec": 0,
+      "eye": [
+       0,
+       300,
+       1500
+      ],
+      "target": [
+       0,
+       240,
+       -300
+      ],
+      "fovDeg": 50
+     },
+     {
+      "atSec": 2.6,
+      "eye": [
+       -520,
+       340,
+       560
+      ],
+      "target": [
+       0,
+       230,
+       -300
+      ],
+      "fovDeg": 48,
+      "rollDeg": -2
+     },
+     {
+      "atSec": 5.2,
+      "eye": [
+       620,
+       420,
+       260
+      ],
+      "target": [
+       260,
+       200,
+       -900
+      ],
+      "fovDeg": 50,
+      "rollDeg": 2
+     },
+     {
+      "atSec": 8,
+      "eye": [
+       640,
+       470,
+       -560
+      ],
+      "target": [
+       860,
+       150,
+       -1500
+      ],
+      "fovDeg": 46,
+      "rollDeg": 0
+     }
+    ],
+    "meshes": [
+     {
+      "key": "arche",
+      "type": "portal-arch",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "enterSec": 0,
+      "colorHex": "#e8904a"
+     },
+     {
+      "key": "t1",
+      "type": "monolith-tower",
+      "position": [
+       -260,
+       0,
+       -520
+      ],
+      "enterSec": 0.5,
+      "width": 150,
+      "depth": 150,
+      "height": 260,
+      "dropFromY": 700,
+      "colorHex": "#7fa3b5"
+     },
+     {
+      "key": "t2",
+      "type": "monolith-tower",
+      "position": [
+       260,
+       0,
+       -520
+      ],
+      "enterSec": 0.9,
+      "width": 150,
+      "depth": 150,
+      "height": 460,
+      "dropFromY": 700,
+      "colorHex": "#e8501f"
+     },
+     {
+      "key": "anneau",
+      "type": "torus-ring-3d",
+      "position": [
+       900,
+       0,
+       -1500
+      ],
+      "enterSec": 4.2,
+      "radius": 320,
+      "segments": [
+       {
+        "frac": 0.7,
+        "colorHex": "#e8904a",
+        "extrudeY": 130
+       },
+       {
+        "frac": 0.3,
+        "colorHex": "#7fa3b5",
+        "extrudeY": 80
+       }
+      ]
+     }
+    ],
+    "shockwaves": [
+     {
+      "atSec": 1.4,
+      "center": [
+       260,
+       0,
+       -520
+      ],
+      "colorHex": "#e8904a"
+     }
+    ],
+    "callouts": [
+     {
+      "key": "n",
+      "position": [
+       260,
+       600,
+       -520
+      ],
+      "enterSec": 2.9,
+      "exitSec": 6.2,
+      "headline": "1 240 pains",
+      "subline": "chaque jour",
+      "size": "large",
+      "surface": "bare-dark",
+      "accentHex": "#e8904a"
+     }
+    ]
+   }
+  }
+ ]
+}

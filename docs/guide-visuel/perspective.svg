@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 490" width="1480" height="490" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
+<title id="t">La perspective</title><desc id="d">Deux pains de même taille : le plus proche occupe plus de place sur l'écran que le plus lointain.</desc>
+<style>.m{font-family:Consolas,'SF Mono',Menlo,monospace;white-space:pre}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="1480" height="490" rx="18" fill="#f5f3ee" />
+<text x="40" y="56" font-size="28" fill="#17181c" font-weight="700" text-anchor="start">Un écran est plat. Comment montrer la profondeur ?</text>
+<text x="40" y="90" font-size="22" fill="#5f636c" font-weight="400" text-anchor="start">Chaque point est relié à l'œil. Là où le trait coupe l'écran, on dessine le point.</text>
+<rect x="40" y="120" width="1400" height="340" rx="16" fill="#14252f" />
+<path d="M110 290 L820 195 M110 290 L820 385" stroke="#ff9468" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 9"/>
+<g transform="translate(650.0 118.0) scale(3.400)"><path d="M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z" fill="#c9803a"/><path d="M28 36 L38 62 M46 32 L54 60 M64 34 L72 58" stroke="#f6dcae" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+<line x1="470" x2="470" y1="242" y2="338" stroke="#ff9468" stroke-width="14" stroke-linecap="round"/>
+<path d="M110 290 L1290 195 M110 290 L1290 385" stroke="#8fb4c6" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 9"/>
+<g transform="translate(1120.0 118.0) scale(3.400)"><path d="M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z" fill="#7fa3b5"/><path d="M28 36 L38 62 M46 32 L54 60 M64 34 L72 58" stroke="#f6dcae" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+<line x1="470" x2="470" y1="261" y2="319" stroke="#8fb4c6" stroke-width="14" stroke-linecap="round"/>
+<path d="M470 150 V430" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M64 290 Q110 248 156 290 Q110 332 64 290 Z" fill="#fff"/><circle cx="118" cy="290" r="15" fill="#17181c"/>
+<text x="110" y="372" font-size="22" fill="#fff" font-weight="600" text-anchor="middle">l'œil</text>
+<text x="486" y="176" font-size="22" fill="#fff" font-weight="600" text-anchor="start">l'écran</text>
+<text x="820" y="432" font-size="22" fill="#ff9468" font-weight="600" text-anchor="middle">proche : grand à l'écran</text>
+<text x="1290" y="432" font-size="22" fill="#8fb4c6" font-weight="600" text-anchor="middle">loin : petit</text>
+</svg>
