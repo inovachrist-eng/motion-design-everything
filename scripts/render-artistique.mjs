@@ -773,7 +773,9 @@ async function main() {
       fps,
       audioRms: sceneRms,
     });
-    const sceneKey = sha256(`v7|${PROFILE_NAME}|${html}|${audio.audioHash}|${width}x${height}@${fps}`);
+    // The sound is inside the cached scene: another choice of sound is another scene.
+    const sfxTag = scene.transition?.sfx || spec.direction?.sfx === false ? `|sfx:${scene.transition?.sfx || 'none'}` : '';
+    const sceneKey = sha256(`v7|${PROFILE_NAME}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}`);
     const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
     const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
     const previewPath = path.join(PREVIEW_DIR, `scene-${String(idx + 1).padStart(2, '0')}.png`);
@@ -995,9 +997,10 @@ async function main() {
         }
 
         const previewFrame = Math.min(job.totalFrames - 1, Math.round(job.totalFrames * 0.72));
-        const sfxFile = job.scene.transition?.sfx || (job.idx === 0 ? 'impact-bass-1.mp3' : 'whoosh-cinematic.mp3');
+        // `sfx: false` silences the default sounds; one named by a scene is still played.
+        const sfxFile = job.scene.transition?.sfx || (spec.direction?.sfx === false ? '' : job.idx === 0 ? 'impact-bass-1.mp3' : 'whoosh-cinematic.mp3');
         const sfxPath = path.join(SFX_DIR, sfxFile);
-        const hasSfx = fs.existsSync(sfxPath);
+        const hasSfx = Boolean(sfxFile) && fs.existsSync(sfxPath);
         const delayMs = Math.round(VOICE_LEAD_IN * 1000);
         const durStr = job.exactDurationSec.toFixed(4);
 
