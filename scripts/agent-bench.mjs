@@ -76,6 +76,7 @@ export function promptOf(task, dir, { withoutSkill = false } = {}) {
     `Livre dans ${rel}/sortie :`, ...out.map((o) => `- ${o}`),
     '', 'Règles :',
     `- Pour un outil MCP de MDE, passe toujours par : node scripts/agent-bench.mjs mcp ${rel} <outil> '<arguments json>'`,
+    `- Le projet est le dossier ${path.join(dir, 'sortie').replaceAll('\\', '/')} : donne ce chemin comme project_id aux outils atelier_*.`,
     `- Personne ne répondra à une question : décide.`,
     `- Écris uniquement dans ${rel}. Ne modifie ni le moteur, ni les skills, ni Git.`,
     `- N'ouvre pas entrainement/${library ? ' (sauf les médias cités)' : ''}, docs/archives/, benchmarks/ ni les autres dossiers de tmp/bench.`,

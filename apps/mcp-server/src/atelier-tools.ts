@@ -11,14 +11,21 @@ const kind = z.enum(['composant', 'script', 'skill', 'son', 'image', 'style', 'l
 const id = z.string().min(1);
 const at = (path: string) => `/api/atelier/items/${encodeURIComponent(path)}`;
 
-type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; needs: string[]; links: string[]; linked_by: string[] };
+type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; needs: string[]; links: string[]; linked_by: string[]; adjustable?: boolean };
 /** What helps to choose, without the rest: a search is read often. */
 export const short = (c: Card, why?: string) => ({
   id: c.id, kind: c.kind, name: c.name, summary: c.summary, state: c.state, uses: c.uses, life: Math.round(c.life * 100) / 100,
   ...(c.good + c.bad ? { feedback: `${c.good} good, ${c.bad} bad` } : {}),
+  ...(c.adjustable ? { from_json: true } : {}),
   ...(c.licence ? { licence: c.licence } : {}),
   links: [...new Set([...c.needs, ...c.links, ...c.linked_by])],
   ...(why ? { why } : {}),
+});
+
+type Rules = Record<string, { requis?: boolean; exemple?: unknown }>;
+/** The lines to put in film.json: what is required, filled with the examples of the component. */
+export const readyScene = (id: string, rules: Rules) => ({
+  use: id, props: Object.fromEntries(Object.entries(rules).filter(([, r]) => r.requis).map(([k, r]) => [k, r.exemple ?? null])),
 });
 
 /** What the atelier already has for these words. */
@@ -29,7 +36,7 @@ export async function known(words: string, limit = 6, of?: string) {
 }
 
 export function registerAtelierTools(server: McpServer): void {
-  server.tool('atelier_search', 'Search the long memory shared by all projects: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. Returns the closest items and those linked to them; without words, the liveliest ones.', {
+  server.tool('atelier_search', 'Search the long memory shared by all projects: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.json: no code to read or write. Returns the closest items and those linked to them; without words, the liveliest ones.', {
     query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
   }, async ({ query, kind, limit }) => {
     try {
@@ -41,7 +48,7 @@ export function registerAtelierTools(server: McpServer): void {
 
   server.tool('atelier_read', 'Read one item: its note, files, links and what it gave in former films.', { id }, ({ id }) => ask(at(id)));
 
-  server.tool('atelier_save', 'Keep something worth reusing, made general (texts, colours and durations as props). Without id: a new item. With id: a better version of it; the former stays in versions/. Write [[id]] in the note to link related items. A component is a .tsx file whose default export takes { t } (seconds in the scene). A sound or a picture needs its licence and origin: only keep what may be reused.', {
+  server.tool('atelier_save', 'Keep something worth reusing, made general (texts, colours and durations as props). Without id: a new item. With id: a better version of it; the former stays in versions/. Write [[id]] in the note to link related items. A component is <id>.tsx, whose default export takes { t } (seconds in the scene) and its settings, with reglages.json, which documents each one: { "titre": { "type": "texte", "role": "what it changes", "requis": true, "exemple": "…" }, "taille": { "type": "nombre", "role": "…", "defaut": 120, "min": 40 } }. Types: texte, nombre, seconde, couleur, oui-non, image, video, choix (choix: []), liste (de: {}), objet (champs: {}), element, libre. A sound or a picture needs its licence and origin: only keep what may be reused.', {
     kind, name: z.string().min(1).max(60), summary: z.string().min(10).max(300).describe('What it does and when to use it'),
     id: id.optional().describe('Item to improve'), words: z.array(z.string()).max(20).optional().describe('Words someone would search'),
     needs: z.array(z.string()).max(20).optional().describe('Ids of items copied with it'),
@@ -50,9 +57,17 @@ export function registerAtelierTools(server: McpServer): void {
     licence: z.string().optional(), origin: z.string().optional().describe('Page it comes from'), project: z.string().optional(),
   }, ({ note, ...rest }) => ask('/api/atelier', 'POST', { ...rest, body: note ?? '' }));
 
-  server.tool('atelier_use', 'Copy an item and all it needs into a project, under atelier/<id>/. The copy belongs to the project: change it freely. A scene shows React with customHtmlRef "./scene.tsx", which may import "./atelier/<id>/<file>".', {
-    id, project_id: z.string().min(1),
-  }, ({ id, project_id }) => ask(`${at(id)}/take`, 'POST', { project: project_id }));
+  server.tool('atelier_use', 'Copy an item and all it needs into a project, under atelier/<id>/. Returns `scene`, ready to put in film.json, and `settings`, all that can be set: do not read the code to use it. The copy belongs to the project: change it freely.', {
+    id, project_id: z.string().min(1).describe('Id of the project, or full path of its folder'),
+  }, async ({ id, project_id }) => {
+    try {
+      const taken = await apiRequest<{ project: string; items: { id: string; files: string[]; settings?: Rules | null }[] }>(`${at(id)}/take`, { method: 'POST', body: JSON.stringify({ project: project_id }) });
+      const settings = taken.items.find((i) => i.id === id)?.settings;
+      return reply({ ...taken, items: taken.items.map(({ settings: _, ...i }) => i), ...(settings ? { scene: readyScene(id, settings), settings } : {}) });
+    } catch (e) {
+      return reply({ ok: false, error: String(e instanceof Error ? e.message : e) }, true);
+    }
+  });
 
   server.tool('atelier_feedback', 'After watching the render: did this item serve the film well? A good result makes it trusted; a bad one needs a note saying why.', {
     id, good: z.boolean(), note: z.string().max(1000).optional(), project: z.string().optional(),

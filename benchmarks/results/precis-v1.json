@@ -1,14 +1,14 @@
 {
   "version": "precis-v1",
   "suiteVersion": "1.0.0",
-  "commit": "347d6e47b015fe0483c71ffc387c87277834a678",
+  "commit": "8885230b71cc7cf2a458e30bbf695dd6ca6bec01",
   "summary": {
-    "tasks": 1,
+    "tasks": 2,
     "successRate": 1,
     "validationErrors": 0,
-    "mcpCalls": 5,
-    "tokensUsed": 201274,
-    "durationSec": 742,
+    "mcpCalls": 6,
+    "tokensUsed": 198819.5,
+    "durationSec": 846,
     "visualScore": 78,
     "corrections": null,
     "oneOffScripts": 0
@@ -64,6 +64,37 @@
           "note": "crédits trop petits, fenêtres redessinées plaquées, façade mal reliée au parlement"
         }
       ]
+    },
+    "precis-02": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "oneOffScripts": 0,
+      "mcpCalls": 7,
+      "mcpFailures": 1,
+      "mcpWithinLimit": true,
+      "tokensUsed": 196365,
+      "durationSec": 950,
+      "visualScore": null,
+      "film": {
+        "seconds": 20.021396,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v5",
+      "model": null,
+      "commit": "8885230b71cc7cf2a458e30bbf695dd6ca6bec01",
+      "unmeasured": {},
+      "judges": []
     }
   }
 }

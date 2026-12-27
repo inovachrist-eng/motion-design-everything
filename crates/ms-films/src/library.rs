@@ -315,14 +315,36 @@ impl Library {
     /// A file of a project, by its full path; anything else on the computer is refused.
     pub fn own_file(&self, path: &str) -> Result<PathBuf, CoreError> {
         let refused = || CoreError::PathNotAllowed(path.into());
+        let file = self.within(path)?;
+        file.is_file().then_some(file).ok_or_else(refused)
+    }
+
+    /// A project by its id, or by its folder even before its first file: where it is, and its name.
+    pub async fn folder(&self, project: &str) -> Result<(PathBuf, String), CoreError> {
+        if !Path::new(project).is_absolute() {
+            let e = self.entry(project).await?;
+            return Ok((e.dir, e.film.title));
+        }
+        let dir = self.within(project)?;
+        if !dir.is_dir() {
+            return Err(CoreError::PathNotAllowed(project.into()));
+        }
+        let name = title_from(&name_of(&dir));
+        // As it was given: the checked path has a form that Windows programs do not read well.
+        Ok((Path::new(project).components().collect(), name))
+    }
+
+    /// Inside one of the folders of projects, links followed; the folder itself is not a project.
+    fn within(&self, path: &str) -> Result<PathBuf, CoreError> {
+        let refused = || CoreError::PathNotAllowed(path.into());
         let file = Path::new(path).canonicalize().map_err(|_| refused())?;
         let mut roots = vec![self.workspace.lock().unwrap().clone()];
         roots.extend(self.places.others.iter().cloned());
         let own = roots
             .iter()
             .filter_map(|r| r.canonicalize().ok())
-            .any(|r| file.starts_with(r));
-        (own && file.is_file()).then_some(file).ok_or_else(refused)
+            .any(|r| file.starts_with(&r) && file != r);
+        own.then_some(file).ok_or_else(refused)
     }
 
     /// Another folder for the projects. Those of the old one stay where they are.

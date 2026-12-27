@@ -26,3 +26,5 @@ export function CartesEnOrbite({ t, cartes, etapes = [{ a: 0, devant: 0 }], rayo
     </div>
   );
 }
+
+export default CartesEnOrbite;

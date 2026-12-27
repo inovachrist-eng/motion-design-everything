@@ -17,4 +17,8 @@ needs: Array<string>, links: Array<string>, linked_by: Array<string>, uses: numb
 /**
  * 1 serves now, 0 is forgotten.
  */
-life: number, licence: string | null, origin: string | null, };
+life: number, 
+/**
+ * A component set from the JSON of a film, without code to write.
+ */
+adjustable: boolean, licence: string | null, origin: string | null, };

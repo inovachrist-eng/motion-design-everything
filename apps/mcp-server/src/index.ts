@@ -518,13 +518,14 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'preview_mde_scenes',
-    'Fast preview-only PNG capture for one or more scenes in an .mde.json file (skips MP4 encoding).',
+    'Look at a film before rendering it. Returns `sheet`, one light picture with every shot in reading order: look at it first, and open a full shot only to check a detail.',
     {
       mde_path: z.string().min(1),
       only_scenes: z.string().optional(),
       preview_dir: z.string().optional(),
+      at: z.array(z.number().min(0)).max(24).optional().describe('Seconds of each scene to look at'),
     },
-    async ({ mde_path, only_scenes, preview_dir }) => {
+    async ({ mde_path, only_scenes, preview_dir, at }) => {
       const args = [
         '--experimental-strip-types',
         path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
@@ -536,6 +537,7 @@ export function createMotionStudioMcpServer(): McpServer {
       ];
       if (only_scenes) args.push('--only-scenes', only_scenes);
       if (preview_dir) args.push('--preview-dir', preview_dir);
+      if (at?.length) args.push('--preview-at', at.join(','));
       const { stdout } = await execFileAsync(process.execPath, args, { timeout: 180_000 });
       return { content: [{ type: 'text', text: stdout.trim().split(/\r?\n/).pop() || '{}' }] };
     },

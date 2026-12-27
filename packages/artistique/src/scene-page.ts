@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readPage } from './scene-react.ts';
+import { checkUses, pageOfUses, usesOf, type SceneWithUse } from './scene-use.ts';
 import { extractFrames } from '../../mde-stage/src/node/frames.ts';
 
 /** Images above this size would make each scene page slow to open. */
@@ -25,7 +26,7 @@ export function pageUses(page: string, group: 'data' | 'media', id: string, valu
 
 /** Imports read by the pages of the scenes ("data.sales", "assets.shop"). A missing file is reported by the check of files. */
 export function importsReadByPages(
-  spec: { scenes?: { customHtmlRef?: string }[]; imports?: { assets?: Record<string, unknown>; data?: Record<string, string> } },
+  spec: { scenes?: SceneWithUse[]; imports?: { assets?: Record<string, unknown>; data?: Record<string, string> } },
   baseDir: string,
 ): Set<string> {
   const used = new Set<string>();
@@ -36,10 +37,14 @@ export function importsReadByPages(
       return [k, undefined] as const;
     }
   });
+  const pages: string[] = [];
   for (const ref of new Set((spec.scenes ?? []).flatMap((s) => s.customHtmlRef ?? []))) {
     const file = path.resolve(baseDir, ref);
-    if (!fs.existsSync(file)) continue;
-    const page = readPage(file, baseDir);
+    if (fs.existsSync(file)) pages.push(readPage(file, baseDir));
+  }
+  // One that is wrong is reported by its own check.
+  for (const s of spec.scenes ?? []) if (usesOf(s) && !checkUses(s, spec.imports, baseDir).length) pages.push(pageOfUses(s, spec.imports, baseDir));
+  for (const page of pages) {
     for (const k of Object.keys(spec.imports?.assets ?? {})) if (pageUses(page, 'media', k)) used.add(`assets.${k}`);
     for (const [k, value] of data) if (pageUses(page, 'data', k, value)) used.add(`data.${k}`);
   }
@@ -113,9 +118,9 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
 }
 
 /** Reads the page of a `custom-tailwind` scene and gives it the project's data, pictures and spoken words. */
-export function loadScenePage(file: string, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined; root?: string }): string {
-  if (!fs.existsSync(file)) throw new Error(`Scene page not found: ${file}`);
-  const page = readPage(file, given.root ?? path.dirname(file));
+export function loadScenePage(from: string | { page: string }, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined; root?: string }): string {
+  if (typeof from === 'string' && !fs.existsSync(from)) throw new Error(`Scene page not found: ${from}`);
+  const page = typeof from === 'string' ? readPage(from, given.root ?? path.dirname(from)) : from.page;
   const media: Record<string, string | { url: string; count: number; fps: number }> = {};
   for (const [id, src] of Object.entries(given.assets)) {
     if (!pageUses(page, 'media', id)) continue;

@@ -31,6 +31,7 @@ import {
 import { flattenProjectScenes, LEGACY_PAYLOAD_KEYS } from './migrator.ts';
 import { buildResolvedTokens } from './tokens-resolver.ts';
 import { importsReadByPages } from './scene-page.ts';
+import { checkUses, placeUses } from './scene-use.ts';
 import type { ArtistiqueSceneSpec, MdeProjectSpec } from './types.ts';
 
 export interface AudioBlueprintData {
@@ -143,6 +144,7 @@ export function validateMdeProjectMultilevel(
   const diagnostics: MdeDiagnostic[] = [];
 
   const flat = flattenProjectScenes(spec);
+  placeUses(flat.map((f) => f.scene));
   const totalDurationSec = flat.reduce((acc, f) => acc + Number(f.scene.durationSec ?? f.scene.minDuration ?? 4), 0);
 
   // Build vision act lookup map (supports both scene.key and scene.id)
@@ -328,6 +330,24 @@ export function validateMdeProjectMultilevel(
   for (const grp of ['assets', 'web', 'data', 'audio'] as const) {
     for (const k of Object.keys(spec.imports?.[grp] || {})) {
       if (rawBlob.includes(`${grp}.${k}`)) usedImports.add(`${grp}.${k}`);
+    }
+  }
+  // Scenes made of ready components: each setting is checked against what the component accepts.
+  for (const { scene } of opts.baseDir ? flat : []) {
+    for (const p of checkUses(scene, spec.imports, opts.baseDir!)) {
+      diagnostics.push(
+        createDiagnostic({
+          code: 'MDE_COMPONENT_SETTING',
+          severity: 'error',
+          layer: 'contract',
+          checkKind: 'deterministic_blocking',
+          file,
+          jsonPath: `$.scenes[${scene.key ?? scene.id}].${p.path}`,
+          message: `${p.path}: ${p.message}`,
+          suggestedFix: p.fix,
+          affectedDependencies: [],
+        }),
+      );
     }
   }
   // Scenes whose page is kept in its own file: the imports it reads count as used.

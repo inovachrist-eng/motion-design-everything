@@ -55,13 +55,10 @@ try {
 
   const film = await call('project_create', { title: 'Le pain lève', idea: 'Essai du paquet' });
   need(film.atelier?.length > 0, `l’atelier de départ propose : ${film.atelier?.map((a) => a.id).join(', ')}`);
-  need((await call('atelier_use', { id: 'mots-portes-par-la-voix', project_id: film.id })).items.length === 2, 'un composant de l’atelier entre dans le projet avec ce dont il a besoin');
-  fs.writeFileSync(path.join(film.path, 'fin.tsx'), `import { MotsPortes } from './atelier/mots-portes-par-la-voix/mots-portes-par-la-voix.tsx';
-export default function Fin({ t }: { t: number }) {
-  return <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#eef0ea', color: '#17201b' }}><MotsPortes t={t} phrase="Le pain respire" fort="respire" accent="#0f6b4a" /></div>;
-}`);
+  const taken = await call('atelier_use', { id: 'mots-portes-par-la-voix', project_id: film.path });
+  need(taken.items.length === 2 && taken.scene?.props.phrase, 'un composant de l’atelier entre dans le projet, avec une scène prête et ce dont il a besoin');
   const scene = (id, title, voiceover) => ({ id, layout: 'chapter-card', title, voiceover, content: { title } });
-  fs.writeFileSync(path.join(film.path, 'film.json'), JSON.stringify({ $schema: 'mde/v5', title: 'Le pain lève', direction: { format: '16:9', fps: 30, theme: 'light-editorial', syncMode: 'voice' }, scenes: [scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.'), { id: 'fin', layout: 'custom-tailwind', title: 'Fin', narrationMode: 'silent', durationSec: 2, customHtmlRef: './fin.tsx' }] }));
+  fs.writeFileSync(path.join(film.path, 'film.json'), JSON.stringify({ $schema: 'mde/v5', title: 'Le pain lève', direction: { format: '16:9', fps: 30, theme: 'light-editorial', syncMode: 'voice' }, scenes: [scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.'), { id: 'fin', title: 'Fin', narrationMode: 'silent', durationSec: 2, layers: [{ use: 'fond', props: { couleur: '#eef0ea' } }, { ...taken.scene, place: 'centre', style: { color: '#17201b' } }] }] }));
   await sleep(5200);
   const { id } = await call('project_render', { id: film.id, profile: 'draft' });
   let now;
@@ -86,7 +83,7 @@ export default function Fin({ t }: { t: number }) {
   need(fs.statSync(picture).size > 15_000, `l’image est dessinée (${fs.statSync(picture).size} octets)`);
   const react = path.join(work, 'react.png');
   execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-0.4', '-i', video, '-frames:v', '1', react]);
-  need(fs.statSync(react).size > 15_000, `la scène React est dessinée (${fs.statSync(react).size} octets)`);
+  need(fs.statSync(react).size > 15_000, `la scène réglée dans le JSON est dessinée (${fs.statSync(react).size} octets)`);
   need((await fetch(`${site}/api/films/${film.id}/picture?strip=true`)).ok, 'le portail montre le film');
   const keep = value('keep');
   if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.copyFileSync(video, path.join(keep, 'film.mp4')); fs.copyFileSync(picture, path.join(keep, 'image.png')); fs.copyFileSync(react, path.join(keep, 'react.png')); }

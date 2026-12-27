@@ -37,7 +37,7 @@ export const fr = {
     title: 'Atelier', intro: 'Ce que chaque film laisse au suivant.', network: 'Réseau de l’atelier', search: 'Chercher une idée', filter: 'Filtrer par type', open: 'Ouvrir le dossier', openItem: 'Ouvrir', asList: 'Liste', asNetwork: 'Réseau', close: 'Fermer la fiche',
     none: 'L’atelier attend son premier film', noneHelp: 'Quand ton IA crée un composant, trouve un bon son ou apprend une leçon, elle le garde ici. Le film suivant part avec.',
     found: 'Ce que ton IA trouverait', foundHelp: 'Classé par pertinence, puis par vivacité.', nothing: 'Rien pour ces mots. Ton IA créera du neuf.', advice: 'À décider', adviceHelp: 'L’atelier ne supprime rien tout seul.',
-    links: 'Relié à', note: 'Mode d’emploi', files: 'Fichiers', licence: 'Licence', history: 'Son histoire', archive: 'Archiver', restore: 'Remettre en service',
+    links: 'Relié à', note: 'Mode d’emploi', settings: 'Réglages', needed: 'à donner', byDefault: 'par défaut', files: 'Fichiers', licence: 'Licence', history: 'Son histoire', archive: 'Archiver', restore: 'Remettre en service',
     life: (n: number) => (n > 0.7 ? 'Très vivant' : n > 0.4 ? 'Vivant' : n > 0.1 ? 'S’efface' : 'Endormi'), uses: (n: number) => (n === 0 ? 'Jamais utilisé' : n === 1 ? 'Utilisé une fois' : `Utilisé ${n} fois`), version: (n: number) => `version ${n}`,
     kind: { composant: 'Composant', script: 'Script', skill: 'Savoir-faire', son: 'Son', image: 'Image', style: 'Style', lecon: 'Leçon', modele: 'Modèle' },
     kinds: { composant: 'Composants', script: 'Scripts', skill: 'Savoir-faire', son: 'Sons', image: 'Images', style: 'Styles', lecon: 'Leçons', modele: 'Modèles' },

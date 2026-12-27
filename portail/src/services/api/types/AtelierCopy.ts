@@ -6,6 +6,10 @@ export type AtelierCopy = { id: string, version: number,
  */
 files: Array<string>, 
 /**
+ * What a component accepts in `props`.
+ */
+settings: unknown, 
+/**
  * The project had its own copy: it was left as it is.
  */
 already_there: boolean, };

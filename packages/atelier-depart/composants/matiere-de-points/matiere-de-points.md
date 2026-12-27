@@ -11,8 +11,8 @@ origine: Motion Studio
 
 Chaque point vaut quelque chose. `parts` les range en groupes : l'œil compare des masses, pas des barres.
 
-```tsx
-<MatiereDePoints t={t} total={400} parts={[{ part: 0.7, couleur: '#ff6a3d' }, { part: 0.3, couleur: '#4b5563' }]} regroupe={1.6} />
+```json
+{ "use": "matiere-de-points", "props": { "total": 400, "regroupe": 1.6, "parts": [{ "part": 0.7, "couleur": "#ff6a3d" }, { "part": 0.3, "couleur": "#4b5563" }] } }
 ```
 
 Dire à l'écran ce que vaut un point. Remplace un histogramme quand le nombre compte plus que l'écart : [[montrer-plutot-que-lister]].

@@ -16,3 +16,5 @@ export function MotsPortes({ t, phrase, fort, moments, debut = 0.2, taille = 132
     </p>
   );
 }
+
+export default MotsPortes;

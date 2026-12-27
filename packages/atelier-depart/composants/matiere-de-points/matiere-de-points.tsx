@@ -30,3 +30,5 @@ export function MatiereDePoints({ t, total = 400, parts, regroupe = 1.5, largeur
     </svg>
   );
 }
+
+export default MatiereDePoints;

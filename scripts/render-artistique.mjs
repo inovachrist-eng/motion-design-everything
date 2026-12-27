@@ -35,6 +35,9 @@ function arg(name, fallback = '') {
   return idx >= 0 && process.argv[idx + 1] ? process.argv[idx + 1] : fallback;
 }
 
+/** A cut has no length: the next scene starts on its own first picture. */
+const transitionSec = (tr) => (tr.type === 'cut' ? 0 : Math.min(0.6, Math.max(0.2, Number(tr.duration ?? 0.4))));
+
 export function computeAdaptiveConfig() {
   const logicalCores = Math.max(1, os.availableParallelism ? os.availableParallelism() : os.cpus().length);
   const totalRamGb = os.totalmem() / 1024 ** 3;
@@ -785,6 +788,7 @@ async function main() {
   });
 
   const journalPath = OUT_MP4 ? path.join(path.dirname(OUT_MP4), 'render-journal.json') : '';
+  const shotsTaken = [];
   const uncached = PREVIEW_ONLY
     ? sceneJobs
     : sceneJobs.filter((j) => !fs.existsSync(j.mp4Path) || fs.statSync(j.mp4Path).size < 4096);
@@ -999,11 +1003,13 @@ async function main() {
               await waitVideosReady(sh.t);
               const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
               fs.writeFileSync(`${base}-${sh.tag}.png`, Buffer.from(pngData, 'base64'));
+              shotsTaken.push({ idx: job.idx, scene: job.scene.id ?? job.scene.key, t: sh.t, file: `${base}-${sh.tag}.png` });
             }
           } else {
             await waitVideosReady(Math.max(0.5, previewTime));
             const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
             fs.writeFileSync(job.previewPath, Buffer.from(pngData, 'base64'));
+            shotsTaken.push({ idx: job.idx, scene: job.scene.id ?? job.scene.key, t: Math.max(0.5, previewTime), file: job.previewPath });
           }
           continue;
         }
@@ -1243,6 +1249,13 @@ async function main() {
   if (!PREVIEW_ONLY) process.stderr.write('etape montage\n');
 
   if (PREVIEW_ONLY) {
+    // One light picture to look at, in reading order: each full one costs an AI as much as this sheet.
+    shotsTaken.sort((a, b) => a.idx - b.idx || a.t - b.t);
+    const sheet = path.join(PREVIEW_DIR, 'planche.jpg');
+    const columns = Math.min(3, shotsTaken.length);
+    const made = shotsTaken.length > 0 && spawnSync('ffmpeg', ['-v', 'error', '-y', ...shotsTaken.flatMap((s) => ['-i', s.file]), '-filter_complex',
+      `${shotsTaken.map((_, i) => `[${i}:v]`).join('')}concat=n=${shotsTaken.length}:v=1,scale=${format === '9:16' ? 340 : 512}:-2,tile=${columns}x${Math.ceil(shotsTaken.length / columns)}:padding=6[v]`,
+      '-map', '[v]', '-frames:v', '1', '-q:v', '3', sheet], { encoding: 'utf8' }).status === 0;
     console.log(
       JSON.stringify({
         ok: true,
@@ -1254,7 +1267,8 @@ async function main() {
         sceneCount: sceneJobs.length,
         concurrency: CONCURRENCY,
         ffmpegThreads: Number(FF_THREADS),
-        previews: sceneJobs.map((j) => j.previewPath),
+        ...(made ? { sheet, columns } : {}),
+        shots: shotsTaken.map(({ scene, t, file }) => ({ scene, t: Number(t.toFixed(2)), file })),
       }),
     );
     return;
@@ -1286,7 +1300,7 @@ async function main() {
       const tr = j.scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 };
       return {
         name: XFADE_MAP[tr.type] || 'dissolve',
-        dur: Math.min(0.6, Math.max(0.2, Number(tr.duration ?? 0.4))),
+        dur: transitionSec(tr),
       };
     });
     // Ensure every scene is long enough to safely slice bodies + overlap windows
@@ -1327,7 +1341,7 @@ async function main() {
         tmpFiles.push(bodyPath);
 
         // 2) Surgical re-encode ONLY of the tiny 2*trDur overlap window around the cut
-        if (i < jobs.length - 1) {
+        if (outCut > 0) {
           const nextJob = jobs[i + 1];
           const tr = trList[i];
           const tailStart = Math.max(0, job.exactDurationSec - tr.dur);
@@ -1403,10 +1417,17 @@ async function main() {
       const tr =
         batchJobs[i].scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 };
       const trName = XFADE_MAP[tr.type] || 'dissolve';
-      const trDur = Math.min(0.6, Math.max(0.2, Number(tr.duration ?? 0.4)));
+      const trDur = transitionSec(tr);
       const xfadeOffset = Math.max(0.1, offset - trDur);
       const outV = i === batchJobs.length - 1 ? 'vout' : `v${i}`;
       const outA = i === batchJobs.length - 1 ? 'aout' : `a${i}`;
+      if (trDur === 0) {
+        filters.push(`[${prevV}][${prevA}][nv${i}][na${i}]concat=n=2:v=1:a=1[${outV}][${outA}]`);
+        prevV = outV;
+        prevA = outA;
+        offset += batchJobs[i].exactDurationSec;
+        continue;
+      }
       filters.push(
         `[${prevV}][nv${i}]xfade=transition=${trName}:duration=${trDur.toFixed(2)}:offset=${xfadeOffset.toFixed(4)}[${outV}]`,
       );

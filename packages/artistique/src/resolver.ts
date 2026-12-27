@@ -6,6 +6,7 @@ import { resolveExternalTokensAndVision } from './contracts.ts';
 import { hydrateV6ToRuntime } from './mde-v6.ts';
 import { flattenProjectScenes } from './migrator.ts';
 import { loadScenePage } from './scene-page.ts';
+import { pageOfUses, placeUses, usesOf } from './scene-use.ts';
 import type { ArtistiqueChartSpec, ArtistiqueVideoSpec, MdeProjectSpec } from './types.ts';
 
 export interface ResolvedMdeContext {
@@ -124,9 +125,10 @@ export function resolveMdeProject(
   };
 
   let startSec = 0;
+  placeUses(spec.scenes);
   for (const scene of spec.scenes) {
-    if (scene.customHtmlRef && !scene.customHtml) {
-      scene.customHtml = loadScenePage(safeResolveLocal(opts.baseDir, scene.customHtmlRef, opts.repoRoot), {
+    if ((scene.customHtmlRef || usesOf(scene)) && !scene.customHtml) {
+      scene.customHtml = loadScenePage(scene.customHtmlRef ? safeResolveLocal(opts.baseDir, scene.customHtmlRef, opts.repoRoot) : { page: pageOfUses(scene, imports, opts.baseDir) }, {
         data: resolvedData,
         assets: resolvedAssets,
         startSec,

@@ -161,6 +161,60 @@ fn links_in(body: &str) -> Vec<String> {
         .collect()
 }
 
+/// What a component accepts, read by the engine and by the AI in place of its code.
+const SETTINGS: &str = "reglages.json";
+const SETTING_TYPES: [&str; 12] = [
+    "texte", "nombre", "seconde", "couleur", "oui-non", "image", "video", "choix", "liste",
+    "objet", "element", "libre",
+];
+
+fn settings_of(dir: &Path) -> Option<serde_json::Value> {
+    serde_json::from_str(&std::fs::read_to_string(dir.join(SETTINGS)).ok()?).ok()
+}
+
+/// A component is worth keeping when the next film can set it without reading its code.
+fn check_component(dir: &Path, id: &str) -> Result<(), CoreError> {
+    let how = "each setting is \"name\": { \"type\": …, \"role\": \"what it changes\", \"requis\": true, \"exemple\": … } or { …, \"defaut\": … }";
+    let text = std::fs::read_to_string(dir.join(SETTINGS))
+        .map_err(|_| invalid(format!("a component needs {SETTINGS}: {how}")))?;
+    let rules: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&text).map_err(|e| invalid(format!("{SETTINGS}: {e}. {how}")))?;
+    for (name, rule) in &rules {
+        let kind = rule["type"].as_str().unwrap_or_default();
+        if !SETTING_TYPES.contains(&kind) {
+            return Err(invalid(format!(
+                "{SETTINGS}, {name}: type is one of {}",
+                SETTING_TYPES.join(", ")
+            )));
+        }
+        if rule["role"].as_str().unwrap_or_default().trim().is_empty() {
+            return Err(invalid(format!("{SETTINGS}, {name}: say its role")));
+        }
+        if rule["requis"] == true && rule["exemple"].is_null() {
+            return Err(invalid(format!(
+                "{SETTINGS}, {name}: a required setting needs an exemple"
+            )));
+        }
+    }
+    let scenes: Vec<PathBuf> = list_dir(dir)
+        .into_iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "tsx" || e == "jsx"))
+        .collect();
+    let entry = scenes
+        .iter()
+        .find(|p| p.file_stem().is_some_and(|s| s == id))
+        .or(scenes.first().filter(|_| scenes.len() == 1))
+        .ok_or_else(|| invalid(format!("the component itself is in {id}.tsx")))?;
+    let code = std::fs::read_to_string(entry).map_err(io("read component"))?;
+    if !code.contains("export default") && !code.contains("as default") {
+        return Err(invalid(format!(
+            "{}: export the component by default",
+            name_of(entry)
+        )));
+    }
+    Ok(())
+}
+
 fn write_note(card: &AtelierCard, body: &str) -> String {
     // One line each: a line break would write another key.
     let one = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -328,6 +382,7 @@ impl Atelier {
                     bad: count("mal"),
                     last_ms: journal.last().map_or(0, |l| l.ms),
                     life: 0.0,
+                    adjustable: dir.join(SETTINGS).is_file(),
                     licence: one("licence"),
                     origin: one("origine"),
                     id: id.clone(),
@@ -392,6 +447,7 @@ impl Atelier {
                 .map(|p| relative(&item.dir, p))
                 .collect(),
             path: item.dir.to_string_lossy().into_owned(),
+            settings: settings_of(&item.dir),
             history: item
                 .journal
                 .iter()
@@ -436,7 +492,9 @@ impl Atelier {
             if asked.is_empty() {
                 found.insert(&c.id, (c.life, "le plus vivant".into()));
             } else if score > 0.0 {
-                let score = score / asked.len() as f64 * (0.3 + 0.7 * c.life);
+                // At equal words, what is set without code comes first.
+                let ease = if c.adjustable { 1.2 } else { 1.0 };
+                let score = score / asked.len() as f64 * (0.3 + 0.7 * c.life) * ease;
                 found.insert(&c.id, (score, format!("mots : {}", said.join(", "))));
             }
         }
@@ -581,6 +639,9 @@ impl Atelier {
         let fresh = self.root.join(format!(".nouveau-{}", ms_core::new_id()));
         std::fs::create_dir_all(&fresh).map_err(io("create folder"))?;
         let done = self.write_files(&fresh, &id, &ask.files).and_then(|()| {
+            if ask.kind == AtelierKind::Composant {
+                check_component(&fresh, &id)?;
+            }
             let card = AtelierCard {
                 id: id.clone(),
                 kind: ask.kind,
@@ -598,6 +659,7 @@ impl Atelier {
                 bad: 0,
                 last_ms: now_ms(),
                 life: 0.0,
+                adjustable: fresh.join(SETTINGS).is_file(),
                 licence: ask.licence.clone().filter(|v| !v.trim().is_empty()),
                 origin: ask.origin.clone().filter(|v| !v.trim().is_empty()),
             };
@@ -665,7 +727,7 @@ impl Atelier {
 
     /// Copies an item and all it needs in a project: the film stays whole if the atelier changes.
     pub async fn take(&self, id: &str, project: &str) -> Result<AtelierTaken, CoreError> {
-        let film = self.library.entry(project).await?;
+        let (dir, title) = self.library.folder(project).await?;
         let _turn = self.writing.lock().unwrap();
         let all = self.read();
         let mut order = Vec::new();
@@ -683,7 +745,7 @@ impl Atelier {
         let mut items = Vec::new();
         for id in order {
             let item = &all[&id];
-            let to = film.dir.join("atelier").join(&id);
+            let to = dir.join("atelier").join(&id);
             // A project may have changed its copy: it is never written over.
             let kept = to.exists();
             let note = item.dir.join(format!("{id}.md"));
@@ -694,7 +756,7 @@ impl Atelier {
                     std::fs::create_dir_all(target.parent().unwrap_or(&to)).map_err(io("copy"))?;
                     std::fs::copy(p, target).map_err(io("copy"))?;
                 }
-                Self::write_line(&item.dir, "utilise", Some(film.film.title.clone()), None)?;
+                Self::write_line(&item.dir, "utilise", Some(title.clone()), None)?;
             }
             items.push(AtelierCopy {
                 files: files
@@ -702,12 +764,14 @@ impl Atelier {
                     .map(|p| format!("atelier/{id}/{}", relative(&item.dir, p)))
                     .collect(),
                 version: item.card.version,
+                // Those of the copy: the project may have changed them.
+                settings: settings_of(&to),
                 already_there: kept,
                 id,
             });
         }
         Ok(AtelierTaken {
-            project: film.dir.to_string_lossy().into_owned(),
+            project: dir.to_string_lossy().into_owned(),
             items,
         })
     }
@@ -906,6 +970,25 @@ mod tests {
         card.needs = vec!["encre-et-papier".into()];
         card.body = "Va bien avec [[lecon-du-silence|le silence]].".into();
         card.files = vec![file("carte.tsx", "export default () => null")];
+        // Without its settings, the next film would have to read the code.
+        let refused = |rules: &str| {
+            let mut c = card.clone();
+            c.files.push(file("reglages.json", rules));
+            a.save(c).unwrap_err().to_string()
+        };
+        assert!(a
+            .save(card.clone())
+            .unwrap_err()
+            .to_string()
+            .contains("needs reglages.json"));
+        assert!(refused(r#"{"dos":{"type":"mot","role":"x"}}"#).contains("type is one of"));
+        assert!(refused(r#"{"dos":{"type":"texte"}}"#).contains("say its role"));
+        assert!(
+            refused(r#"{"dos":{"type":"texte","role":"Au dos","requis":true}}"#)
+                .contains("needs an exemple")
+        );
+        let rules = r#"{"dos":{"type":"texte","role":"Au dos","requis":true,"exemple":"Oui"}}"#;
+        card.files.push(file("reglages.json", rules));
         assert!(a
             .save(SaveAtelier {
                 files: vec![],
@@ -934,7 +1017,14 @@ mod tests {
         let taken = a.take("carte-qui-se-retourne", &film.id).await.unwrap();
         assert_eq!(
             taken.items[0].files,
-            ["atelier/carte-qui-se-retourne/carte.tsx"]
+            [
+                "atelier/carte-qui-se-retourne/carte.tsx",
+                "atelier/carte-qui-se-retourne/reglages.json"
+            ]
+        );
+        assert_eq!(
+            taken.items[0].settings.as_ref().unwrap()["dos"]["exemple"],
+            "Oui"
         );
         let copy = Path::new(&film.path).join("atelier/carte-qui-se-retourne/carte.tsx");
         assert!(
@@ -952,6 +1042,11 @@ mod tests {
                 .already_there
         );
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), "adapté au film");
+        // A folder is enough, as long as it is one of the person's projects.
+        let by_folder = a.take("encre-et-papier", &film.path).await.unwrap();
+        assert!(by_folder.items[0].already_there);
+        let out = std::env::temp_dir().to_string_lossy().into_owned();
+        assert!(a.take("encre-et-papier", &out).await.is_err());
 
         let good = AtelierFeedback {
             good: true,
@@ -962,12 +1057,15 @@ mod tests {
         assert_eq!((c.state, c.uses, c.good), (AtelierState::Valide, 1, 1));
 
         card.id = Some("carte-qui-se-retourne".into());
-        card.files = vec![file("carte.tsx", "v2")];
+        card.files = vec![
+            file("carte.tsx", "export default () => 2"),
+            file("reglages.json", rules),
+        ];
         assert_eq!(a.save(card).unwrap().version, 2);
         let d = a.detail("carte-qui-se-retourne").unwrap();
         assert_eq!(
             (d.card.state, d.card.uses, d.files.len()),
-            (AtelierState::Essai, 1, 1)
+            (AtelierState::Essai, 1, 2)
         );
         let old = Path::new(&d.path).join("versions/v1/carte.tsx");
         assert_eq!(
@@ -1047,6 +1145,9 @@ mod tests {
                 "{} is alone",
                 c.id
             );
+            if c.kind == AtelierKind::Composant {
+                check_component(&a.folder(Some(&c.id)).unwrap(), &c.id).unwrap();
+            }
         }
         assert_eq!(a.tidy().len(), 0, "{:?}", a.tidy());
         assert_eq!(

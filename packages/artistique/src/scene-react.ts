@@ -5,6 +5,8 @@ import { buildSync } from 'esbuild';
 
 const ENGINE = fileURLToPath(new URL('../../../', import.meta.url));
 const MODULES = path.join(ENGINE, 'node_modules');
+/** What the engine itself brings to a scene written in JSON. */
+export const PARTS = fileURLToPath(new URL('./scene-parts.jsx', import.meta.url));
 
 const REACT = /\.(tsx|jsx)$/i;
 const within = (dir: string, file: string) => { const r = path.relative(dir, file); return !r.startsWith('..') && !path.isAbsolute(r); };
@@ -18,8 +20,12 @@ const real = (p: string) => fs.realpathSync.native(p);
  */
 export function readPage(file: string, root: string): string {
   if (!REACT.test(file)) return fs.readFileSync(file, 'utf8');
+  return bundleScene(`React scene ${path.basename(file)}`, root, `import Scene from ${JSON.stringify(real(file).replaceAll('\\', '/'))};`);
+}
+
+/** Turns code that declares `Scene` into a page. `name` is what an error is about. */
+export function bundleScene(name: string, root: string, code: string): string {
   const home = real(root);
-  const entry = real(file);
   let built;
   try {
     built = buildSync({
@@ -27,11 +33,10 @@ export function readPage(file: string, root: string): string {
         contents: `import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import Scene from ${JSON.stringify(entry.replaceAll('\\', '/'))};
+${code}
 let broken;
 const root = createRoot(document.currentScript.previousElementSibling, { onUncaughtError: (e) => { broken = e; } });
-const MDE = window.MDE;
-MDE.onTime((t) => { flushSync(() => root.render(createElement(Scene, { t, MDE }))); if (broken) throw broken; });`,
+window.MDE.onTime((t) => { flushSync(() => root.render(createElement(Scene, { t, MDE: window.MDE }))); if (broken) throw broken; });`,
         resolveDir: home,
         loader: 'js',
       },
@@ -54,14 +59,14 @@ MDE.onTime((t) => { flushSync(() => root.render(createElement(Scene, { t, MDE })
     });
   } catch (e) {
     const errors = (e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors ?? [];
-    throw new Error(`React scene ${path.basename(file)}: ${errors.map((x) => `${x.text}${x.location ? ` (${x.location.file}:${x.location.line})` : ''}`).join(' ; ') || String(e)}`);
+    throw new Error(`${name}: ${errors.map((x) => `${x.text}${x.location ? ` (${x.location.file}:${x.location.line})` : ''}`).join(' ; ') || String(e)}`);
   }
   for (const input of Object.keys(built.metafile.inputs)) {
     if (input === '<stdin>') continue;
     const full = path.resolve(home, input);
-    if (!within(home, full) && !within(MODULES, full)) throw new Error(`React scene ${path.basename(file)}: "${input}" is outside the project`);
+    if (!within(home, full) && !within(MODULES, full) && path.relative(real(PARTS), full) !== '') throw new Error(`${name}: "${input}" is outside the project`);
   }
   // A closing tag inside a text of the code would end the script there.
-  const code = built.outputFiles[0]!.text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
-  return `<div style="position:fixed;inset:0"></div><script>${code}</script>`;
+  const script = built.outputFiles[0]!.text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+  return `<div style="position:fixed;inset:0"></div><script>${script}</script>`;
 }

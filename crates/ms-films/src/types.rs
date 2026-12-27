@@ -205,6 +205,8 @@ portal_types! {
         pub last_ms: u64,
         /// 1 serves now, 0 is forgotten.
         pub life: f64,
+        /// A component set from the JSON of a film, without code to write.
+        pub adjustable: bool,
         pub licence: Option<String>,
         pub origin: Option<String>,
     }
@@ -232,6 +234,9 @@ portal_types! {
         pub card: AtelierCard,
         pub path: String,
         pub body: String,
+        /// What a component accepts, from its `reglages.json`.
+        #[ts(type = "unknown")]
+        pub settings: Option<serde_json::Value>,
         pub files: Vec<String>,
         pub history: Vec<AtelierEvent>,
     }
@@ -281,6 +286,9 @@ portal_types! {
         pub version: u32,
         /// From the project folder.
         pub files: Vec<String>,
+        /// What a component accepts in `props`.
+        #[ts(type = "unknown")]
+        pub settings: Option<serde_json::Value>,
         /// The project had its own copy: it was left as it is.
         pub already_there: bool,
     }

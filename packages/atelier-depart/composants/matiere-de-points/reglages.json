@@ -1,0 +1,8 @@
+{
+  "parts": {"type": "liste", "role": "Un groupe par quantité comparée", "requis": true, "min": 1, "max": 6, "de": {"type": "objet", "role": "Un groupe", "champs": {"part": {"type": "nombre", "role": "Sa part, de 0 à 1", "requis": true, "min": 0, "max": 1}, "couleur": {"type": "couleur", "role": "Sa couleur", "requis": true}}}, "exemple": [{"part": 0.7, "couleur": "#ff6a3d"}, {"part": 0.3, "couleur": "#4b5563"}]},
+  "total": {"type": "nombre", "role": "Nombre de points", "defaut": 400, "min": 1, "max": 3000},
+  "regroupe": {"type": "seconde", "role": "Seconde où les groupes se forment", "defaut": 1.5},
+  "grain": {"type": "nombre", "role": "Diamètre d'un point", "defaut": 9, "min": 2, "max": 60},
+  "largeur": {"type": "nombre", "role": "Largeur du dessin", "defaut": 1920, "min": 200, "max": 3840},
+  "hauteur": {"type": "nombre", "role": "Hauteur du dessin", "defaut": 1080, "min": 200, "max": 3840}
+}

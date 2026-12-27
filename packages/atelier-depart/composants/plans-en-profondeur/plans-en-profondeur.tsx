@@ -22,3 +22,5 @@ export function PlansEnProfondeur({ t, duree, plans, avance = 170, derive = 26, 
     </div>
   );
 }
+
+export default PlansEnProfondeur;

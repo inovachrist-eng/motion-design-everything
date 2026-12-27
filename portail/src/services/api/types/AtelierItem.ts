@@ -2,4 +2,8 @@
 import type { AtelierCard } from "./AtelierCard";
 import type { AtelierEvent } from "./AtelierEvent";
 
-export type AtelierItem = { card: AtelierCard, path: string, body: string, files: Array<string>, history: Array<AtelierEvent>, };
+export type AtelierItem = { card: AtelierCard, path: string, body: string, 
+/**
+ * What a component accepts, from its `reglages.json`.
+ */
+settings: unknown, files: Array<string>, history: Array<AtelierEvent>, };

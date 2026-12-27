@@ -58,7 +58,7 @@ Lis seulement ce qui sert à la tâche.
 
 | Besoin | Fichier |
 | --- | --- |
-| Reprendre ce qui a déjà marché, écrire une scène en React, ranger pour la suite | [atelier](references/atelier.md) |
+| Reprendre ce qui a déjà marché, régler une scène depuis le JSON, ranger pour la suite | [atelier](references/atelier.md) |
 | Choisir une direction visuelle propre au sujet | [direction.md](references/direction.md) |
 | Trouver l'histoire, découper, rythmer, faire parler une voix | [recit.md](references/recit.md) |
 | Images, vidéos, icônes, recherche, droits | [medias.md](references/medias.md) |

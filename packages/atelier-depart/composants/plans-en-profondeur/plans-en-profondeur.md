@@ -11,12 +11,12 @@ origine: Motion Studio
 
 La caméra avance pendant toute la scène. Chaque plan a une distance `z` (0 au premier plan, 900 très loin) : l'écart fait le relief.
 
-```tsx
-<PlansEnProfondeur t={t} duree={6} plans={[
-  { z: 800, contenu: <Photo src={MDE.media.rue} /> },
-  { z: 260, flou: 1, contenu: <h1>1997</h1> },
-  { z: 0, flou: 5, contenu: <img src={MDE.media.premierPlan} /> },
-]} />
+```json
+{ "use": "plans-en-profondeur", "props": { "plans": [
+  { "z": 800, "contenu": { "use": "image", "props": { "src": "$assets.rue" } } },
+  { "z": 260, "contenu": { "use": "mots-portes-par-la-voix", "place": "centre", "props": { "phrase": "1997", "taille": 320 } } },
+  { "z": 0, "flou": 5, "contenu": { "use": "image", "props": { "src": "$assets.premierPlan" } } }
+] } }
 ```
 
 Trois plans suffisent. Le fond doit être une vraie image : voir [[de-vraies-images]]. Le texte se pose bien entre deux plans, avec [[mots-portes-par-la-voix]].

@@ -9,10 +9,10 @@ besoin: [rythme]
 origine: Motion Studio
 ---
 
-`moments` donne la seconde de chaque mot. Avec une voix : `phrase.split(' ').map((m) => MDE.at(m))`. Sans voix, ils se suivent toutes les 0,09 s.
+`moments` donne la seconde de chaque mot. Avec une voix : `"$voice.pain"`, un par mot. Sans voix, ils se suivent toutes les 0,09 s.
 
-```tsx
-<MotsPortes t={t} phrase="Le pain respire" fort="respire" taille={150} />
+```json
+{ "use": "mots-portes-par-la-voix", "place": "centre", "props": { "phrase": "Le pain respire", "fort": "respire", "taille": 150 } }
 ```
 
 Une phrase courte : sept mots au plus. Voir [[la-voix-commande]].

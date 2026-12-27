@@ -9,6 +9,7 @@ import { t } from '@locales/fr';
 import { api } from '@services/api/client';
 import type { AtelierCard } from '@services/api/types/AtelierCard';
 import { iconOf } from '../data/kinds';
+import { AtelierSettings } from './AtelierSettings';
 
 /** The note as written, its [[links]] ready to follow. */
 function Note({ text, known, onChoose }: { text: string; known: Map<string, AtelierCard>; onChoose: (id: string) => void }) {
@@ -60,6 +61,7 @@ export function AtelierDetail({ card, known, onChoose, onChanged }: { card: Atel
       {!item ? !error && <Bone className="h-32" /> : (
         <>
           {item.body && <section><h3 className="mb-2 text-sm font-semibold">{t.atelier.note}</h3><Note text={item.body} known={known} onChoose={onChoose} /></section>}
+          <AtelierSettings rules={item.settings} />
           {item.files.length > 0 && <section><h3 className="mb-2 text-sm font-semibold">{t.atelier.files}</h3><ul className="font-mono text-[0.8125rem] text-ink-soft">{item.files.map((f) => <li key={f} className="py-0.5 break-all">{f}</li>)}</ul></section>}
           {card.licence && <p className="text-sm text-ink-soft">{t.atelier.licence} : {card.licence}{card.origin && <span className="block break-all">{card.origin}</span>}</p>}
           <section><h3 className="mb-2 text-sm font-semibold">{t.atelier.history}</h3>

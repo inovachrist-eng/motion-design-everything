@@ -81,9 +81,11 @@ Mémoire reliée, commune à tous les projets. Les listes sont courtes : l'IA n'
 | --- | --- |
 | `atelier_search` | Chercher avant de créer ; rend au plus quelques fiches et la raison de chacune |
 | `atelier_read` | Lire une fiche en entier : mode d'emploi, fichiers, liens, histoire |
-| `atelier_use` | Copier un élément et ce dont il a besoin dans un projet |
-| `atelier_save` | Ranger ou améliorer un élément ; l'ancienne version est gardée |
+| `atelier_use` | Copier un élément et ce dont il a besoin dans un projet. Rend `scene`, prête pour film.json, et `settings` |
+| `atelier_save` | Ranger ou améliorer un élément ; l'ancienne version est gardée. Un composant sans `reglages.json` est refusé |
 | `atelier_feedback` | Dire si l'élément a donné un bon résultat |
 | `atelier_tidy` | Trouver doublons, liens cassés et éléments jamais utilisés, ou archiver |
+
+`preview_mde_scenes` rend `sheet`, une seule image légère avec tous les instants demandés (`at`).
 
 `project_create` rend aussi les fiches proches de l'idée du film.
