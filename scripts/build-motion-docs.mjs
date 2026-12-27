@@ -145,9 +145,11 @@ function main() {
   const formatText = buildFormat();
 
   if (CHECK) {
-    const curJson = fs.existsSync(jsonOut) ? fs.readFileSync(jsonOut, 'utf8') : '';
-    const curMd = fs.existsSync(mdOut) ? fs.readFileSync(mdOut, 'utf8') : '';
-    const curFormat = fs.existsSync(formatOut) ? fs.readFileSync(formatOut, 'utf8').replaceAll('\r\n', '\n') : '';
+    // Git may write Windows line ends: only the words count.
+    const current = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n') : '');
+    const curJson = current(jsonOut);
+    const curMd = current(mdOut);
+    const curFormat = current(formatOut);
     if (curJson !== jsonText || curMd !== mdText || curFormat !== formatText) {
       console.error('DRIFT DETECTED: Run `npm run docs:sync` to update catalog.json, catalog.llm.md and format.md.');
       process.exit(1);
