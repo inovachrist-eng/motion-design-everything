@@ -13,9 +13,13 @@
         [
           "v8",
           "v7"
+        ],
+        [
+          "v8",
+          "v6"
         ]
       ],
-      "source": "VISION.md : v8 aimé, v7 rejeté. Aucun avis écrit sur la v6.",
+      "source": "VISION.md : v8 aimé, v7 rejeté. La dernière version de chaque entraînement est celle qui a plu.",
       "results": [
         {
           "date": "2026-12-27",
