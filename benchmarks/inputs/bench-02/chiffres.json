@@ -1,0 +1,8 @@
+{ "note": "Entreprise et chiffres fictifs, écrits pour le benchmark.", "entreprise": "Atelier Nova", "annee": 2026,
+  "chiffres": [
+    { "valeur": 1240, "unite": "vélos réparés" },
+    { "valeur": 38, "unite": "tonnes de métal sauvées" },
+    { "valeur": 92, "unite": "% de clients satisfaits" },
+    { "valeur": 7, "unite": "ateliers ouverts" },
+    { "valeur": 3, "unite": "jours d'attente en moyenne" }
+  ] }

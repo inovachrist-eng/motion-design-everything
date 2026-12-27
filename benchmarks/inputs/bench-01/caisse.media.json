@@ -1,0 +1,15 @@
+{
+ "sha256": "a8c4426efe5fc569da038d3764327b121ff4f8cc2e1241d07a0d225eaab7f036",
+ "origin": "https://commons.wikimedia.org/wiki/File:Cash_register_Japan2007.JPG",
+ "author": "Kanesue",
+ "license": "Public domain",
+ "attribution": "Photo : Kanesue, Wikimedia Commons, Public domain (recadrée)",
+ "subjects": [
+  "caisse de supermarché"
+ ],
+ "burnedInText": false,
+ "logo": false,
+ "identifiablePeople": false,
+ "checkedBy": "vision-model",
+ "generated": false
+}

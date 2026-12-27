@@ -1,0 +1,17 @@
+{
+ "sha256": "a0ff354c2b895dac561349ec281a1868df220ef5fe524e261bf9e5697fc85356",
+ "origin": "https://commons.wikimedia.org/wiki/File:National_Diet_Building_-_Tokyo,_Japan_-_DSC06736.JPG",
+ "author": "Daderot",
+ "license": "CC0-1.0",
+ "attribution": "Photo : Daderot, Wikimedia Commons, CC0 (recadrée)",
+ "subjects": [
+  "parlement japonais",
+  "Tokyo",
+  "nuit"
+ ],
+ "checkedBy": "vision-model",
+ "burnedInText": false,
+ "logo": false,
+ "identifiablePeople": false,
+ "generated": false
+}

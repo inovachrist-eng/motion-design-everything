@@ -1,0 +1,232 @@
+{
+ "audioSha256": "4a4d94b49aaf984086460f501c6fc8a9990b169815db688d8651a5de157838e8",
+ "sampleRate": 48000,
+ "durationSamples": 986112,
+ "words": [
+  {
+   "w": "1994,",
+   "start": 10752,
+   "end": 38400,
+   "confidence": 0.714
+  },
+  {
+   "w": "Håkon",
+   "start": 89280,
+   "end": 103680,
+   "confidence": 0.614,
+   "reviewed": true
+  },
+  {
+   "w": "Wium",
+   "start": 103680,
+   "end": 112320,
+   "confidence": 0.258,
+   "reviewed": true
+  },
+  {
+   "w": "Lie",
+   "start": 112320,
+   "end": 123840,
+   "confidence": 0.729,
+   "reviewed": true
+  },
+  {
+   "w": "propose",
+   "start": 123840,
+   "end": 138240,
+   "confidence": 0.971
+  },
+  {
+   "w": "les",
+   "start": 138240,
+   "end": 149760,
+   "confidence": 0.904
+  },
+  {
+   "w": "feuilles",
+   "start": 149760,
+   "end": 161280,
+   "confidence": 0.978
+  },
+  {
+   "w": "de",
+   "start": 161280,
+   "end": 167040,
+   "confidence": 0.991
+  },
+  {
+   "w": "style.",
+   "start": 167040,
+   "end": 180480,
+   "confidence": 0.731
+  },
+  {
+   "w": "1996,",
+   "start": 235008,
+   "end": 253440,
+   "confidence": 0.982
+  },
+  {
+   "w": "la",
+   "start": 309120,
+   "end": 314880,
+   "confidence": 0.99
+  },
+  {
+   "w": "première",
+   "start": 314880,
+   "end": 327360,
+   "confidence": 0.961
+  },
+  {
+   "w": "version",
+   "start": 327360,
+   "end": 345600,
+   "confidence": 0.998
+  },
+  {
+   "w": "de",
+   "start": 345600,
+   "end": 354240,
+   "confidence": 0.995
+  },
+  {
+   "w": "CSS",
+   "start": 354240,
+   "end": 370560,
+   "confidence": 0.98
+  },
+  {
+   "w": "est",
+   "start": 370560,
+   "end": 384000,
+   "confidence": 0.956
+  },
+  {
+   "w": "publiée.",
+   "start": 384000,
+   "end": 404160,
+   "confidence": 0.992
+  },
+  {
+   "w": "1998,",
+   "start": 494400,
+   "end": 526080,
+   "confidence": 0.961
+  },
+  {
+   "w": "CSS2",
+   "start": 526080,
+   "end": 557760,
+   "confidence": 0.784
+  },
+  {
+   "w": "arrive.",
+   "start": 557760,
+   "end": 570240,
+   "confidence": 0.994
+  },
+  {
+   "w": "2017,",
+   "start": 630720,
+   "end": 648000,
+   "confidence": 0.993
+  },
+  {
+   "w": "les",
+   "start": 681600,
+   "end": 686400,
+   "confidence": 0.979
+  },
+  {
+   "w": "grilles",
+   "start": 686400,
+   "end": 696000,
+   "confidence": 0.939
+  },
+  {
+   "w": "CSS",
+   "start": 696000,
+   "end": 717120,
+   "confidence": 0.977
+  },
+  {
+   "w": "entrent",
+   "start": 717120,
+   "end": 732480,
+   "confidence": 0.817
+  },
+  {
+   "w": "dans",
+   "start": 732480,
+   "end": 740160,
+   "confidence": 0.999
+  },
+  {
+   "w": "les",
+   "start": 740160,
+   "end": 745920,
+   "confidence": 0.996
+  },
+  {
+   "w": "navigateurs.",
+   "start": 745920,
+   "end": 781440,
+   "confidence": 0.983
+  },
+  {
+   "w": "4",
+   "start": 830976,
+   "end": 838080,
+   "confidence": 0.871
+  },
+  {
+   "w": "dates",
+   "start": 838080,
+   "end": 852480,
+   "confidence": 0.869
+  },
+  {
+   "w": "et",
+   "start": 852480,
+   "end": 875520,
+   "confidence": 0.652
+  },
+  {
+   "w": "le",
+   "start": 875520,
+   "end": 880320,
+   "confidence": 0.999
+  },
+  {
+   "w": "web",
+   "start": 880320,
+   "end": 889920,
+   "confidence": 0.881
+  },
+  {
+   "w": "a",
+   "start": 889920,
+   "end": 895680,
+   "confidence": 0.986
+  },
+  {
+   "w": "changé",
+   "start": 895680,
+   "end": 912960,
+   "confidence": 0.997
+  },
+  {
+   "w": "de",
+   "start": 912960,
+   "end": 918720,
+   "confidence": 0.999
+  },
+  {
+   "w": "visage.",
+   "start": 918720,
+   "end": 940800,
+   "confidence": 0.996
+  }
+ ]
+}

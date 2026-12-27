@@ -1,0 +1,34 @@
+{
+  "$schema": "mde/v5",
+  "id": "debordement",
+  "title": "Atelier Nova",
+  "direction": {
+    "format": "16:9",
+    "theme": "light-editorial",
+    "fps": 30,
+    "captions": false
+  },
+  "scenes": [
+    {
+      "id": "ouverture",
+      "minDuration": 4,
+      "layout": "cinema-title",
+      "title": "Atelier Nova",
+      "subtitle": "Réparer plutôt que jeter"
+    },
+    {
+      "id": "promesse",
+      "minDuration": 4,
+      "layout": "custom-tailwind",
+      "title": "La promesse",
+      "html": "<div style=\"position:absolute;inset:0;background:#1f4d3a;color:#fff\"><h1 style=\"position:absolute;left:-260px;top:380px;font-size:150px;font-weight:800;white-space:nowrap\">Votre vélo repart pour dix ans, garanti</h1><p style=\"position:absolute;left:160px;top:1040px;font-size:48px\">Pièces de récupération, prix ferme</p></div>"
+    },
+    {
+      "id": "fin",
+      "minDuration": 4,
+      "layout": "cinema-title",
+      "title": "À demain à l'atelier",
+      "subtitle": "Lyon, Nantes, Lille"
+    }
+  ]
+}
