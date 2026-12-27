@@ -24,6 +24,7 @@ import { highlightBlockWithShiki } from '../packages/artistique/src/shiki.ts';
 import { collectSceneSfxEvents, ensureSfxLibrary } from '../packages/artistique/src/sfx.ts';
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
+import { findChrome } from '../packages/mde-stage/src/node/chrome.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -306,7 +307,7 @@ async function main() {
   const AUDIO_TRACK_ARG = arg('audio-track', '');
   const CHROME = arg(
     'chrome',
-    process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    findChrome(),
   );
   const BASE_PORT = Number(arg('port', '9231'));
   const adaptive = computeAdaptiveConfig();
@@ -319,7 +320,7 @@ async function main() {
   const VIDEO_ENCODER =
     encoderArg === 'auto' && !profile.preferHw ? 'libx264' : detectBestVideoEncoder(encoderArg);
   const GPU_TIER = arg('gpu-tier', adaptive.logicalCores <= 4 || adaptive.totalRamGb <= 9 ? 'low' : 'balanced');
-  const SFX_DIR = path.join(ROOT, '.agents', 'skills', 'media-use', 'audio', 'assets', 'sfx');
+  const SFX_DIR = path.join(ROOT, 'packages', 'mde-render', 'sfx');
   const GSAP_PATH = path.join(ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
 
   if (!SPEC_PATH || (!OUT_MP4 && !PREVIEW_ONLY)) {

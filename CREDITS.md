@@ -21,8 +21,9 @@ Ces fichiers ont été écrits par d'autres. Ils gardent leur licence d'origine.
 
 | Quoi | Où | Licence |
 | --- | --- | --- |
-| [HyperFrames](https://github.com/heygen-com/hyperframes) (HeyGen) : compétence sur les médias, dont les sons servent au rendu | `.agents/skills/media-use` | [Apache-2.0](licenses/hyperframes-LICENSE.txt) |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) (HeyGen) : compétence sur les médias | `.agents/skills/media-use` | [Apache-2.0](licenses/hyperframes-LICENSE.txt) |
 | [Impeccable](https://github.com/pbakaus/impeccable) (pbakaus) : compétence de design | `.agents/skills/impeccable` | [Apache-2.0](licenses/impeccable-LICENSE.txt), [notice](licenses/impeccable-NOTICE.md) |
+| Bruitages Pixabay, repris du skill ci-dessus | `packages/mde-render/sfx` | [Pixabay](packages/mde-render/sfx/CREDITS.md) |
 | Police EB Garamond | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-eb-garamond.txt) |
 | Police Inter | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-inter.txt) |
 

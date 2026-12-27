@@ -10,7 +10,7 @@ function esc(s: string): string {
 }
 
 /**
- * Smart language inference inspired by D:\CODAGE\mapper (extension + content heuristics).
+ * Smart language inference inspired by the Mapper project (extension + content heuristics).
  */
 export function inferCodeLanguage(hint?: string, code?: string): string {
   const f = (hint ?? '').toLowerCase();
@@ -101,7 +101,7 @@ export async function highlightBlockWithShiki(
 }
 
 /**
- * Reusable VS Code-grade CodeSurface inspired by D:\CODAGE\mapper (vscode-code-view.tsx).
+ * Reusable VS Code-grade CodeSurface inspired by the Mapper project (vscode-code-view.tsx).
  */
 export function renderCodeSurfaceShell(
   highlightedLinesHtml: string,

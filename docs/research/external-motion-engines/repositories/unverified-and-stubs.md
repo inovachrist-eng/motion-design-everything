@@ -4,7 +4,7 @@ Conformément à la règle stricte d'honnêteté de cette étude, **aucune URL G
 
 ## 1. `anthropics/motion-anything` → HTTP 404
 - L'URL fournie dans le brief (`https://github.com/anthropics/motion-anything`) retourne **HTTP 404**.
-- Le dépôt réel vérifié est **`nexu-io/motion-anything`** (`1220★`, `Apache-2.0`), analysé dans [motion-anything.md](file:///d:/CODAGE/motion_dising/docs/research/external-motion-engines/repositories/motion-anything.md).
+- Le dépôt réel vérifié est **`nexu-io/motion-anything`** (`1220★`, `Apache-2.0`), analysé dans [motion-anything.md](motion-anything.md).
 
 ## 2. `zoetrope/zoetrope` → Coquille (README uniquement)
 - **URL** : `https://github.com/zoetrope/zoetrope`

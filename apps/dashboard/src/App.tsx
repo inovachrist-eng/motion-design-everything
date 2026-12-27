@@ -541,13 +541,13 @@ export default function App() {
                   <input
                     value={compareA}
                     onChange={(e) => setCompareA(e.target.value)}
-                    placeholder="Chemin Projet A (ex. D:/CODAGE/projet-a)"
+                    placeholder="Chemin Projet A (ex. C:/Projets/projet-a)"
                     className="h-9 w-full rounded-[6px] border border-white/16 bg-[#090A0D] px-3 font-mono text-xs text-[#F3F4F6]"
                   />
                   <input
                     value={compareB}
                     onChange={(e) => setCompareB(e.target.value)}
-                    placeholder="Chemin Projet B (ex. D:/CODAGE/projet-b)"
+                    placeholder="Chemin Projet B (ex. C:/Projets/projet-b)"
                     className="h-9 w-full rounded-[6px] border border-white/16 bg-[#090A0D] px-3 font-mono text-xs text-[#F3F4F6]"
                   />
                   <button
@@ -940,7 +940,7 @@ export default function App() {
                   value={wsRoot}
                   onChange={(e) => setWsRoot(e.target.value)}
                   className="h-10 w-full rounded-[6px] border border-white/16 bg-[#090A0D] px-3 font-mono text-xs text-[#F3F4F6]"
-                  placeholder="D:/CODAGE/mes-projets"
+                  placeholder="C:/Projets"
                 />
               </div>
             </div>

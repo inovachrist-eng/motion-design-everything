@@ -29,7 +29,7 @@ motion-design-everything/
 │   ├── video-engine/           # Runtime Remotion commun (GSAP, Three.js, Lottie)
 │   ├── scene-library/          # Scènes, transitions et animations réutilisables
 │   └── component-registry/     # Composants normalisés + adaptateurs inter-projets
-├── skills/                     # 12 Skills Motion Studio + registry.json
+├── skills/                     # Skill MDE, autres skills et registry.json
 └── docs/                       # Spécifications, architecture et checklist vivante
 ```
 

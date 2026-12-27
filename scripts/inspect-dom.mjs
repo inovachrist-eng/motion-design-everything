@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { findChrome } from '../packages/mde-stage/src/node/chrome.ts';
 
 function arg(name, fallback = '') {
   const idx = process.argv.indexOf(`--${name}`);
@@ -20,7 +21,7 @@ export async function inspectHtmlDom(
   { width = 1920, height = 1080, seekTimes = [0.5, 4.0], port = 9245, chromePath } = {},
 ) {
   const CHROME =
-    chromePath || process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+    chromePath || findChrome();
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-inspect-'));
   const chrome = spawn(
     CHROME,
