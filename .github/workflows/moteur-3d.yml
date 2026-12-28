@@ -1,0 +1,99 @@
+name: Moteur 3D
+
+# A against B on the 3D scenes. Only for the branch where the engine is made; its job « comparer »
+# is meant to move into pipeline.yml, after « Contrôler · moteurs vidéo ».
+# These machines have no graphics card: only the gap between A and B counts, never the milliseconds.
+on:
+  push:
+    branches: ['moteur/3d-rapide']
+    paths:
+      - 'benchmarks/moteur-3d/**'
+      - 'packages/atelier-depart/composants/monde-3d/**'
+      - 'packages/mde-stage/src/node/**'
+      - 'crates/ms-scene/**'
+      - 'scripts/bench-3d*.mjs'
+      - '.github/workflows/moteur-3d.yml'
+  workflow_dispatch:
+    inputs:
+      a: { description: 'A : une variante, ou une variante@commit', default: reference }
+      b: { description: 'B : une variante, ou une variante@commit', default: allege }
+      scenes: { description: 'Scènes séparées par des virgules ; vide : toutes', default: '' }
+
+concurrency:
+  group: moteur-3d-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE: 24
+  A: ${{ inputs.a || 'reference' }}
+  B: ${{ inputs.b || 'allege' }}
+
+jobs:
+  scenes:
+    name: Choisir les scènes
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      liste: ${{ steps.l.outputs.liste }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        env: { VOULUES: '${{ inputs.scenes }}' }
+        run: |
+          if [ -n "$VOULUES" ]; then liste=$(jq -cRn --arg v "$VOULUES" '$v | split(",") | map(gsub("\\s"; "")) | map(select(test("^[a-z0-9-]+$")))')
+          else liste=$(ls benchmarks/moteur-3d/scenes | sed 's/\.json$//' | jq -cRn '[inputs]'); fi
+          echo "liste=$liste" >> "$GITHUB_OUTPUT"
+
+  comparer:
+    name: Comparer · ${{ matrix.scene }}
+    needs: scenes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: ${{ fromJSON(needs.scenes.outputs.liste) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: node --experimental-strip-types --no-warnings --test scripts/bench-3d.test.mjs
+      - name: A contre B
+        env: { SCENE: '${{ matrix.scene }}' }
+        run: node --experimental-strip-types --no-warnings scripts/bench-3d.mjs --a "$A" --b "$B" --scenes "$SCENE" --images 2 --passes 2 --out "banc/$SCENE"
+      - if: always()
+        env: { SCENE: '${{ matrix.scene }}' }
+        run: cat "banc/$SCENE/rapport.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: banc-${{ matrix.scene }}
+          path: banc
+          retention-days: 14
+
+  bilan:
+    name: Bilan A contre B
+    needs: comparer
+    if: always() && needs.comparer.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'banc-*', path: tout, merge-multiple: true }
+      - name: Un seul tableau
+        run: |
+          {
+            echo "## $A contre $B, toutes les scènes"
+            echo
+            echo "| Scène | A | B | Écart | Ressemblance | Verdict |"
+            echo "| --- | --- | --- | --- | --- | --- |"
+            jq -r '.scenes[] | "| \(.id) | \(.a.image) ms | \(.b.image) ms | **\(((.b.image / .a.image - 1) * 100) | round) %** | \(.ssim) | \(.verdict) |"' tout/*/rapport.json
+          } | tee bilan.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: bilan, path: 'bilan.md', retention-days: 30 }

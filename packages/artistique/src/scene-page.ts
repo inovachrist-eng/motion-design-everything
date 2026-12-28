@@ -113,6 +113,8 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
         canvas.getContext('2d')!.drawImage(img, 0, 0);
       }));
     },
+    /** The picture is taken only once this is done: for what a scene loads or prepares by itself. */
+    wait: (work: Promise<unknown>) => { pending.push(work.then(() => undefined)); },
     onTime: (draw: (t: number) => void) => { draws.push(draw); },
   };
 }
