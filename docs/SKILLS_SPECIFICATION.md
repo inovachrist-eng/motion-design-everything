@@ -26,7 +26,7 @@ Essai de référence : `precis-03`, un film fait avec le MCP seul (`benchmarks/r
 | --- | --- |
 | Agents qui lisent `.agents/skills` | `.agents/skills/mde/SKILL.md`, le guide lui-même |
 | Claude Code | `.claude/skills/mde/SKILL.md`, un renvoi de quelques lignes |
-| Client MCP | Sans rien demander : la méthode arrive avec `project_create`, les questions de critique avec `project_preview`, la livraison avec le film fini. Le reste par `get_skill("mde")` ou `get_skill("mde/camera")` |
+| Client MCP | L'essentiel arrive avec `project_create`, la méthode entière avec `get_skill("mde/methode")` ; sans rien demander, les questions de critique avec `project_preview`, la livraison avec le film fini. Le reste par `get_skill("mde")` ou `get_skill("mde/camera")` |
 | Autre IA | `llms.txt`, à la racine |
 
 Claude Code ne lit que `.claude/skills` : le renvoi reste donc nécessaire. Il ne contient aucune règle, et un test vérifie que sa description reste celle de l'original.

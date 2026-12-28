@@ -7,7 +7,7 @@ Document central. Il dit comment le savoir de MDE est rangé, d'où viennent ses
 | Niveau | Ce que l'IA reçoit | Quand |
 | --- | --- | --- |
 | 1 | La description de `mde` et le chemin court du MCP | toujours |
-| 2 | `SKILL.md` et `film.md`, donnés d'office par `project_create` | un film commence |
+| 2 | L'essentiel en dix lignes par `project_create`, puis `SKILL.md` et `film.md` d'un coup par `get_skill("mde/methode")` | un film commence |
 | 3 | Une page de `references/`, demandée par son nom | un besoin précis |
 | 4 | `VISION.md`, `REPRISE.md`, fiches de l'atelier, `film.json` | ce film-là |
 

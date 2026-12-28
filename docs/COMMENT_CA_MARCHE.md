@@ -104,7 +104,7 @@ Ce qui sert souvent reste en tête. Ce qui ne sert plus s'efface peu à peu des 
 
 | L'IA appelle | Ce qui se passe |
 | --- | --- |
-| `project_create` | Le dossier du film est créé ; l'IA reçoit la méthode, tes goûts et les effets proches du sujet |
+| `project_create` | Le dossier du film est créé ; l'IA reçoit l'essentiel de la méthode, tes goûts et les effets proches du sujet |
 | `atelier_use` | Les effets choisis sont copiés dans le film |
 | `project_write` | Les scènes sont écrites, puis contrôlées |
 | `project_preview` | L'IA **voit** son film à plusieurs instants, et corrige |

@@ -74,7 +74,7 @@ flowchart LR
 ## Pour aller plus loin
 
 - [Le plan du logiciel](docs/PLAN_LOGICIEL.md) : ce qui est fait, ce qui vient
-- [L'architecture](docs/ARCHITECTURE.md), [le moteur 3D](docs/architecture/moteur-3d.md), [les données](docs/DATA_MODEL.md), [les outils MCP](docs/MCP_SPECIFICATION.md)
+- [L'architecture](docs/ARCHITECTURE.md), [le moteur 3D](docs/architecture/moteur-3d.md), [les données](docs/DATA_MODEL.md), [les outils MCP](docs/MCP_SPECIFICATION.md), [la synthèse des critiques et de l'audit](docs/architecture/synthese-comportements.md)
 - [Le moteur des films longs](docs/architecture-v8/ARCHITECTURE_V8.md) et [sa mise en scène](docs/architecture-v8/V9_STAGING.md)
 - [L'historique](CHANGELOG.md)
 
