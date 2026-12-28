@@ -1,6 +1,7 @@
 //! One persisted queue, whoever asks. It never starts more renders than this computer can bear,
 //! and takes back after a restart what was not finished.
 
+use crate::journal::Journal;
 use crate::library::{Entry, Library};
 use crate::types::*;
 use ms_core::{new_id, now_utc_iso, CoreError};
@@ -34,6 +35,7 @@ pub struct RenderQueue {
     /// One pass at a time over the waiting renders.
     turn: Arc<tokio::sync::Mutex<()>>,
     live: broadcast::Sender<LiveMessage>,
+    journal: Journal,
     advised: u8,
 }
 
@@ -74,6 +76,7 @@ fn to_render(r: &SqliteRow) -> Render {
         priority: r.get("priority"),
         progress: r.get::<i64, _>("progress").clamp(0, 100) as u8,
         step: r.get("step"),
+        scene: r.get("scene"),
         output_name: r.get("output_name"),
         error: r.get("error"),
         created_at: r.get("created_at"),
@@ -94,6 +97,17 @@ fn read_progress(line: &str) -> Option<(&'static str, u8)> {
     let (done, total): (u64, u64) = (done.parse().ok()?, total.parse().ok()?);
     (total > 0).then(|| ("images", (5 + done.min(total) * 87 / total) as u8))
 }
+
+/// What the engine says of its scenes: `scene ouverture` when it starts one, `scene-prete ouverture` when it has it.
+fn read_scene(line: &str) -> Option<(&'static str, &str)> {
+    let (step, key) = line.split_once(' ')?;
+    let step = ["scene", "scene-prete"].into_iter().find(|s| *s == step)?;
+    let key = key.trim();
+    (!key.is_empty()).then_some((step, key))
+}
+
+/// The picture being drawn, shown by the portal while the render goes on.
+const LIVE_PICTURE: &str = "direct.jpg";
 
 /// The narration a voice-led film needs: the only sound of the folder, or the one named for it.
 fn narration(dir: &Path) -> Result<PathBuf, String> {
@@ -197,16 +211,18 @@ impl RenderQueue {
         sys.refresh_memory();
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
         let ram_gb = sys.total_memory() as f64 / 1_073_741_824.0;
-        sqlx::query("UPDATE film_renders SET status='queued', progress=0, step='attente' WHERE status='running'")
+        sqlx::query("UPDATE film_renders SET status='queued', progress=0, step='attente', scene='' WHERE status='running'")
             .execute(db.pool())
             .await
             .map_err(sql)?;
+        let live = broadcast::channel(256).0;
         let queue = Self {
+            journal: Journal::new(db.clone(), live.clone()),
             db,
             library,
             running: Arc::default(),
             turn: Arc::default(),
-            live: broadcast::channel(256).0,
+            live,
             advised: advised_renders(threads, ram_gb),
         };
         if let Some(dir) = queue.setting(WORKSPACE).await? {
@@ -223,11 +239,38 @@ impl RenderQueue {
         &self.library
     }
 
+    pub fn journal(&self) -> &Journal {
+        &self.journal
+    }
+
+    pub(crate) fn tell_all(&self, message: LiveMessage) {
+        let _ = self.live.send(message);
+    }
+
+    pub(crate) fn is_drawing(&self) -> bool {
+        !self.running.lock().unwrap().is_empty()
+    }
+
+    /// Where the engine leaves the picture it has just drawn; there only while the render goes on.
+    pub fn live_picture(&self, id: &str) -> Result<PathBuf, CoreError> {
+        let known = self.running.lock().unwrap().contains_key(id);
+        let file = self
+            .library
+            .places()
+            .data
+            .join("tmp")
+            .join(id)
+            .join(LIVE_PICTURE);
+        (known && file.is_file())
+            .then_some(file)
+            .ok_or_else(|| CoreError::NotFound(format!("live picture of render {id}")))
+    }
+
     pub fn watch(&self) -> broadcast::Receiver<LiveMessage> {
         self.live.subscribe()
     }
 
-    async fn setting(&self, key: &str) -> Result<Option<String>, CoreError> {
+    pub(crate) async fn setting(&self, key: &str) -> Result<Option<String>, CoreError> {
         sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
             .bind(key)
             .fetch_optional(self.db.pool())
@@ -235,7 +278,7 @@ impl RenderQueue {
             .map_err(sql)
     }
 
-    async fn keep_setting(&self, key: &str, value: &str) -> Result<(), CoreError> {
+    pub(crate) async fn keep_setting(&self, key: &str, value: &str) -> Result<(), CoreError> {
         sqlx::query("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
             .bind(key)
             .bind(value)
@@ -369,7 +412,10 @@ impl RenderQueue {
     }
 
     pub async fn add(&self, film_id: &str, ask: StartFilmRender) -> Result<Render, CoreError> {
-        let profile = ask.profile.unwrap_or_else(|| "preview".into());
+        let profile = match ask.profile {
+            Some(profile) => profile,
+            None => self.preferences().await?.profile,
+        };
         if !PROFILES.contains(&profile.as_str()) {
             return Err(CoreError::Validation(format!(
                 "profile must be one of {}",
@@ -422,7 +468,7 @@ impl RenderQueue {
         for r in self.running.lock().unwrap().values() {
             let _ = r.stop.send(true);
         }
-        let _ = sqlx::query("UPDATE film_renders SET status='queued', progress=0, step='attente' WHERE status='running'")
+        let _ = sqlx::query("UPDATE film_renders SET status='queued', progress=0, step='attente', scene='' WHERE status='running'")
             .execute(self.db.pool())
             .await;
         for _ in 0..50 {
@@ -524,6 +570,7 @@ impl RenderQueue {
             .map_err(|e| e.to_string())?;
         let project = entry.project.clone().ok_or("le projet du film a disparu")?;
         let places = self.library.places();
+        let wanted = self.preferences().await.unwrap_or_default();
         let tmp = places.data.join("tmp").join(id);
         std::fs::create_dir_all(&tmp).map_err(|e| format!("dossier temporaire : {e}"))?;
         let _clean = Clean(tmp.clone());
@@ -557,8 +604,17 @@ impl RenderQueue {
                 .arg(&draft)
                 .arg("--cache-dir")
                 .arg(places.data.join("cache/scenes-web"))
+                .args(["--max-cache-mb", &(wanted.cache_gb * 1024).to_string()])
                 .args(["--port", &(9331 + slot * 10).to_string()]);
         }
+        cmd.env("MDE_LIVE_PICTURE", tmp.join(LIVE_PICTURE)).env(
+            "MDE_POWER",
+            match wanted.power {
+                Power::Discret => "discret",
+                Power::Normal => "normal",
+                Power::Maximum => "maximum",
+            },
+        );
         cmd.args(["--profile", &render.profile])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -591,6 +647,18 @@ impl RenderQueue {
                 Ok(None) => break,
                 Err(_) => continue,
             };
+            if let Some((step, key)) = read_scene(line.trim()) {
+                let _ = self.note(id, step, Some(key)).await;
+                if step == "scene" {
+                    let _ = sqlx::query("UPDATE film_renders SET scene=? WHERE id=?")
+                        .bind(key)
+                        .bind(id)
+                        .execute(self.db.pool())
+                        .await;
+                }
+                let _ = self.tell(id).await;
+                continue;
+            }
             match read_progress(line.trim()) {
                 Some(now) if now != before => {
                     if now.0 != before.0 {
@@ -656,6 +724,12 @@ mod tests {
         );
         assert_eq!(read_progress("etape montage"), Some(("montage", 93)));
         assert_eq!(read_progress("image introuvable : a/b.jpg"), None);
+        assert_eq!(
+            read_scene("scene-prete le port"),
+            Some(("scene-prete", "le port"))
+        );
+        assert_eq!(read_scene("scene introuvable").map(|s| s.0), Some("scene"));
+        assert_eq!(read_scene("scenes 3"), None);
     }
 
     #[test]
@@ -709,7 +783,7 @@ mod tests {
     #[tokio::test]
     async fn two_films_asked_together_both_finish() {
         let (queue, root, _db) = queue_with(
-            "import fs from 'node:fs'; const a = process.argv; process.stderr.write('image 1/2\\n'); fs.writeFileSync(a[a.indexOf('--out') + 1], 'film');",
+            "import fs from 'node:fs'; const a = process.argv; process.stderr.write('scene un\\nimage 1/2\\nscene-prete un\\n'); fs.writeFileSync(a[a.indexOf('--out') + 1], 'film');",
         )
         .await;
         let films = queue.library().list().await.unwrap();
@@ -724,6 +798,55 @@ mod tests {
             assert_eq!((r.output_name.as_str(), r.progress), ("v01.mp4", 100));
         }
         assert_eq!(queue.library().list().await.unwrap()[0].videos.len(), 1);
+        let steps = queue.detail(&a.id).await.unwrap().events;
+        let ready: Vec<_> = steps.iter().filter(|e| e.step == "scene-prete").collect();
+        assert_eq!(ready[0].detail.as_deref(), Some("un"));
+        assert!(queue.live_picture(&a.id).is_err());
+
+        // What a person says of the video stays with the project.
+        let say = AddRemark {
+            at_sec: Some(1.5),
+            x: Some(1.4),
+            y: Some(0.5),
+            scene: None,
+            video: Some("v01.mp4".into()),
+            text: " trop sombre ".into(),
+        };
+        let film = &films[0].id;
+        let told = queue.add_remark(film, say.clone()).await.unwrap();
+        assert_eq!((told.text.as_str(), told.x), ("trop sombre", Some(1.0)));
+        let answer = ChangeRemark {
+            done: Some(true),
+            answer: Some("lampe plus forte".into()),
+        };
+        queue.change_remark(film, &told.id, answer).await.unwrap();
+        let kept = queue.library().detail(film, vec![]).await.unwrap().remarks;
+        assert_eq!((kept.len(), kept[0].done), (1, true));
+        let silent = AddRemark {
+            text: " ".into(),
+            ..say
+        };
+        assert!(queue.add_remark(film, silent).await.is_err());
+        queue.remove_remark(film, &told.id).await.unwrap();
+        assert!(queue.remove_remark(film, &told.id).await.is_err());
+
+        // One choice changes, the others stay.
+        let only = |ask: &str| serde_json::from_str::<ChangePreferences>(ask).unwrap();
+        let now = queue
+            .change_preferences(only(r#"{"language":"en"}"#))
+            .await
+            .unwrap();
+        assert_eq!((now.language.as_str(), now.cache_gb), ("en", 4));
+        queue
+            .change_preferences(only(r#"{"profile":"draft"}"#))
+            .await
+            .unwrap();
+        assert_eq!(queue.preferences().await.unwrap().language, "en");
+        assert!(queue
+            .change_preferences(only(r#"{"language":"xx"}"#))
+            .await
+            .is_err());
+        assert!(queue.clear_cache().await.is_ok());
         std::fs::remove_dir_all(&root).unwrap();
     }
 

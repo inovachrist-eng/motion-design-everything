@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CopyButton } from '@components/CopyButton';
 import { field } from '@components/field';
 import { PageHead } from '@components/PageHead';
-import { t } from '@locales/fr';
+import { t } from '@locales/index';
 import catalog from '../../../../../packages/artistique/catalog.json';
 
 const layouts = catalog.layouts;
@@ -29,7 +29,7 @@ export function LibraryBrowser() {
             <h2 className="font-title text-2xl">{title(layout.id)}</h2>
             <p className="mt-2 max-w-[68ch]">{layout.description}</p>
             <dl className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
-              {[[t.library.when, layout.whenToUse], [t.library.avoid, layout.avoidWhen], [t.library.fields, layout.requiredContentFields.join(', ')], [t.library.length, `${layout.durationSec.min} à ${layout.durationSec.max} s`]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-sm font-semibold">{k}</dt><dd className="mt-0.5 text-ink-soft">{v}</dd></div>)}
+              {[[t.library.when, layout.whenToUse], [t.library.avoid, layout.avoidWhen], [t.library.fields, layout.requiredContentFields.join(', ')], [t.library.length, t.library.range(layout.durationSec.min, layout.durationSec.max)]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-sm font-semibold">{k}</dt><dd className="mt-0.5 text-ink-soft">{v}</dd></div>)}
             </dl>
             <div className="mt-8 mb-3 flex items-center justify-between"><h3 className="font-semibold">{t.library.sample}</h3><CopyButton text={JSON.stringify(layout.sampleScene, null, 2)} label={t.connection.copy} /></div>
             <pre className="max-h-96 overflow-auto rounded-panel bg-[#0a0a0b] p-4 font-mono text-[0.8125rem] leading-relaxed text-zinc-100 ring-1 ring-line">{JSON.stringify(layout.sampleScene, null, 2)}</pre>

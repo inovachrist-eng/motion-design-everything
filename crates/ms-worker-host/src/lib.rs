@@ -13,6 +13,15 @@ use tokio::process::Command;
 use tokio::sync::watch;
 use tracing::{error, info};
 
+/// A tool started from here. The program has no console: without this flag, Windows opens a black window for each voice.
+pub(crate) fn quiet(tool: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(tool);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    cmd
+}
+
 #[derive(Clone)]
 pub struct RenderManager {
     data_dir: PathBuf,
@@ -312,7 +321,7 @@ async fn try_render_scene_artistique(
         RenderProfile::Production | RenderProfile::HighQuality => "production",
     };
 
-    let child = Command::new("node")
+    let child = quiet("node")
         .arg("--experimental-strip-types")
         .arg(&script)
         .arg("--spec")
@@ -360,7 +369,7 @@ async fn render_scene_ffmpeg(
     let bg = template_color(&scene.template_id);
     let lavfi = format!("color=c={bg}:s={width}x{height}:r={fps}:d={duration_secs:.3}");
 
-    let mut child = Command::new("ffmpeg")
+    let mut child = quiet("ffmpeg")
         .args([
             "-y",
             "-f",
@@ -422,7 +431,7 @@ async fn concat_segments_ffmpeg(
     }
     std::fs::write(&list_path, &list_content).map_err(|e| format!("write concat list: {e}"))?;
 
-    let mut child = Command::new("ffmpeg")
+    let mut child = quiet("ffmpeg")
         .args(["-y", "-f", "concat", "-safe", "0", "-i"])
         .arg(&list_path)
         .args(["-c", "copy", "-movflags", "+faststart"])

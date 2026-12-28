@@ -1,5 +1,5 @@
 import { CircleAlert } from 'lucide-react';
-import { t } from '@locales/fr';
+import { t } from '@locales/index';
 import { Button } from './Button';
 import { errorText } from './format';
 

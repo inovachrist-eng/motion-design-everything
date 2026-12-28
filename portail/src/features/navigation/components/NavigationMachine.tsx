@@ -1,12 +1,12 @@
 import { useLive } from '@hooks/useLive';
-import { t } from '@locales/fr';
+import { locale, t } from '@locales/index';
 
 /** How much of the computer is in use: the first question when a render feels slow. */
 export function NavigationMachine() {
   const { open, load } = useLive();
   const rows = load && [
     [t.machine.cpu, load.cpu_pct, `${Math.round(load.cpu_pct)} %`],
-    [t.machine.ram, (load.ram_used_mb / load.ram_total_mb) * 100, `${(load.ram_used_mb / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} / ${Math.round(load.ram_total_mb / 1024)} Go`],
+    [t.machine.ram, (load.ram_used_mb / load.ram_total_mb) * 100, `${(load.ram_used_mb / 1024).toLocaleString(locale, { maximumFractionDigits: 1 })} / ${Math.round(load.ram_total_mb / 1024)} ${t.units.gb}`],
   ] as const;
   return (
     <div className="mb-3 px-3 text-xs whitespace-nowrap text-ink-soft">

@@ -68,6 +68,101 @@ portal_types! {
         /// True when the folder holds more files than the list.
         pub files_cut: bool,
         pub renders: Vec<Render>,
+        pub remarks: Vec<Remark>,
+    }
+
+    /// A moment of a video, a place in its picture, and what the person thinks of it.
+    pub struct Remark {
+        pub id: String,
+        /// Second of the video; absent for a word on the whole.
+        pub at_sec: Option<f64>,
+        /// From 0 at the left to 1 at the right.
+        pub x: Option<f64>,
+        /// From 0 at the top to 1 at the bottom.
+        pub y: Option<f64>,
+        /// Key of the scene.
+        pub scene: Option<String>,
+        /// Name of the video that was watched.
+        pub video: Option<String>,
+        pub text: String,
+        /// What the AI did about it.
+        pub answer: Option<String>,
+        pub done: bool,
+        pub created_at: String,
+    }
+
+    pub struct AddRemark {
+        pub at_sec: Option<f64>,
+        pub x: Option<f64>,
+        pub y: Option<f64>,
+        pub scene: Option<String>,
+        pub video: Option<String>,
+        pub text: String,
+    }
+
+    pub struct ChangeRemark {
+        pub done: Option<bool>,
+        pub answer: Option<String>,
+    }
+
+    /// One step of the AI: the tool it used, on what, and what it found.
+    pub struct Activity {
+        #[ts(type = "number")]
+        pub id: i64,
+        #[ts(type = "number")]
+        pub ms: u64,
+        /// Program the AI works from, as it names itself.
+        pub client: String,
+        pub tool: String,
+        pub film_id: Option<String>,
+        pub words: String,
+        /// Items of the atelier it touched, the closest first.
+        pub items: Vec<String>,
+        pub ok: bool,
+    }
+
+    pub struct AddActivity {
+        pub client: Option<String>,
+        pub tool: String,
+        /// Id of the project, or full path of its folder.
+        pub project: Option<String>,
+        pub words: Option<String>,
+        pub items: Option<Vec<String>>,
+        pub ok: Option<bool>,
+    }
+
+    /// How much of the computer a render may take.
+    #[derive(Copy)]
+    #[serde(rename_all = "lowercase")]
+    pub enum Power { Discret, Normal, Maximum }
+
+    pub struct Preferences {
+        /// `fr` or `en`.
+        pub language: String,
+        pub power: Power,
+        /// Quality used when none is asked.
+        pub profile: String,
+        /// Room left to the scenes already drawn.
+        pub cache_gb: u32,
+        /// Opens the portal when the program starts.
+        pub open_portal: bool,
+        /// The AI looks at smaller pictures and groups its corrections.
+        pub ai_saving: bool,
+    }
+
+    /// What is absent stays as it is.
+    pub struct ChangePreferences {
+        pub language: Option<String>,
+        pub power: Option<Power>,
+        pub profile: Option<String>,
+        pub cache_gb: Option<u32>,
+        pub open_portal: Option<bool>,
+        pub ai_saving: Option<bool>,
+    }
+
+    pub struct CacheState {
+        #[ts(type = "number")]
+        pub bytes: u64,
     }
 
     #[serde(rename_all = "lowercase")]
@@ -83,6 +178,8 @@ portal_types! {
         pub progress: u8,
         /// Code of the current step: `attente`, `navigateur`, `preparation`, `images`, `montage`, `termine`.
         pub step: String,
+        /// Key of the scene being drawn.
+        pub scene: String,
         pub output_name: String,
         /// Words of the engine, for the person who must fix the film.
         pub error: Option<String>,
@@ -140,7 +237,15 @@ portal_types! {
     /// One at a time on the line: its size in memory does not matter.
     #[allow(clippy::large_enum_variant)]
     #[serde(tag = "type", content = "data", rename_all = "lowercase")]
-    pub enum LiveMessage { Metrics(Load), Render(Render), Queue(QueueState) }
+    pub enum LiveMessage {
+        Metrics(Load),
+        Render(Render),
+        Queue(QueueState),
+        Activity(Activity),
+        /// Id of the project whose remarks changed.
+        Remarks(String),
+        Preferences(Preferences),
+    }
 
     /// The folder that holds the projects: one project is one folder.
     pub struct FilmWorkspace {

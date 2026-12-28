@@ -1,6 +1,6 @@
+use crate::quiet;
 use ms_core::{new_id, CoreError, SynthesizeTtsInput, SynthesizeTtsOutput, TtsMode, TtsVoice};
 use std::path::Path;
-use tokio::process::Command;
 
 pub fn list_voices(mode_filter: Option<&str>, lang_filter: Option<&str>) -> Vec<TtsVoice> {
     let all = vec![
@@ -207,7 +207,7 @@ pub async fn synthesize_tts(
         TtsMode::External => "scripts/tts-external.mjs",
     };
 
-    let mut cmd = Command::new("node");
+    let mut cmd = quiet("node");
     cmd.arg(script)
         .arg("--text")
         .arg(text)

@@ -38,12 +38,15 @@ function arg(name, fallback = '') {
 /** A cut has no length: the next scene starts on its own first picture. */
 const transitionSec = (tr) => (tr.type === 'cut' ? 0 : Math.min(0.6, Math.max(0.2, Number(tr.duration ?? 0.4))));
 
-export function computeAdaptiveConfig(freeRamGb = os.freemem() / 1024 ** 3) {
+/** `power` is the share of the computer the person leaves to a render: discret, normal or maximum. */
+export function computeAdaptiveConfig(freeRamGb = os.freemem() / 1024 ** 3, power = 'normal') {
   const logicalCores = Math.max(1, os.availableParallelism ? os.availableParallelism() : os.cpus().length);
   const totalRamGb = os.totalmem() / 1024 ** 3;
   // A second scene at once costs about 500 MB and shortens the render, even on two cores: measured. Only when that memory is free now.
   const small = logicalCores <= 4 || totalRamGb <= 9;
-  const defaultConcurrency = small ? (logicalCores >= 4 && freeRamGb >= 2.5 ? 2 : 1) : Math.min(3, Math.floor(logicalCores / 2));
+  const roomForTwo = power === 'maximum' ? 1.5 : 2.5;
+  const usual = small ? (logicalCores >= 4 && freeRamGb >= roomForTwo ? 2 : 1) : Math.min(power === 'maximum' ? 4 : 3, Math.floor(logicalCores / 2));
+  const defaultConcurrency = power === 'discret' ? 1 : usual;
   const ffmpegThreads = Math.max(1, Math.min(2, Math.floor(logicalCores / 2)));
   return { logicalCores, totalRamGb: Number(totalRamGb.toFixed(1)), defaultConcurrency, ffmpegThreads };
 }
@@ -314,7 +317,8 @@ async function main() {
     findChrome(),
   );
   const BASE_PORT = Number(arg('port', '9231'));
-  const adaptive = computeAdaptiveConfig();
+  const POWER = process.env.MDE_POWER || 'normal';
+  const adaptive = computeAdaptiveConfig(undefined, POWER);
   const CONCURRENCY = Math.max(
     1,
     Math.min(4, Number(arg('concurrency', String(adaptive.defaultConcurrency)))),
@@ -809,6 +813,21 @@ async function main() {
     lastTold = Date.now();
     process.stderr.write(`image ${picturesDrawn}/${picturesToDraw}\n`);
   };
+  // The picture just drawn, for whoever watches the render. Written apart then renamed: never half a picture.
+  const LIVE_PICTURE = process.env.MDE_LIVE_PICTURE || '';
+  let lastShown = 0;
+  const showPicture = (jpeg) => {
+    if (!LIVE_PICTURE || Date.now() - lastShown < 1500) return;
+    lastShown = Date.now();
+    try {
+      fs.writeFileSync(`${LIVE_PICTURE}.part`, jpeg);
+      fs.renameSync(`${LIVE_PICTURE}.part`, LIVE_PICTURE);
+    } catch {
+      // Being read right now: the next one will do.
+    }
+  };
+  const tellScene = (what, job) => { if (!PREVIEW_ONLY) process.stderr.write(`${what} ${job.scene.id ?? job.scene.key ?? job.idx + 1}\n`); };
+  for (const job of PREVIEW_ONLY ? [] : sceneJobs.filter((j) => !uncached.includes(j))) tellScene('scene-prete', job);
 
   async function runWorker(workerIdx, queue) {
     const port = BASE_PORT + workerIdx;
@@ -1087,6 +1106,7 @@ async function main() {
           );
         }
 
+        tellScene('scene', job);
         const ff = spawn('ffmpeg', ffArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
         lowerPriority(ff.pid);
         let ffErr = '';
@@ -1134,6 +1154,7 @@ async function main() {
           lastJpegBuf = buf;
           await give(buf);
           tellPicture();
+          showPicture(buf);
         }
         ff.stdin.end();
         const code = await ffDone;
@@ -1142,6 +1163,7 @@ async function main() {
           throw new Error(`FFmpeg failed for scene ${job.idx + 1}: ${ffErr.slice(-500)}`);
         }
         fs.renameSync(tmpMp4Path, job.mp4Path);
+        tellScene('scene-prete', job);
         // Explicit GPU/WebGL/video/WASM cleanup between scenes to bound memory on 30-60 min docs
         await cdp('Runtime.evaluate', { expression: 'if (typeof window.__mdeDisposeScene === "function") window.__mdeDisposeScene();' }).catch(() => {});
       }

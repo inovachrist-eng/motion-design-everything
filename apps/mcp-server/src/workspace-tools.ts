@@ -18,6 +18,15 @@ export const ask = async (path: string, method = 'GET', body?: unknown) => {
   }
 };
 
+/** What the person chose in the portal, as an AI can follow it. */
+export async function wishesOf(): Promise<{ answer_in?: string; quality?: string; save_tokens?: string }> {
+  const p = await apiRequest<{ language: string; profile: string; ai_saving: boolean }>('/api/preferences');
+  return {
+    answer_in: p.language === 'en' ? 'English' : 'French', quality: p.profile,
+    ...(p.ai_saving ? { save_tokens: 'The person asked to spare tokens: one small preview after each group of corrections, no file read twice, short answers. Never skip the last look at the whole video.' } : {}),
+  };
+}
+
 export function registerWorkspaceTools(server: McpServer): void {
   server.tool('workspace', 'Read the folder where projects live, or change it by giving a full path. The folder is created when missing; existing projects are never moved.', {
     path: z.string().min(1).optional().describe('Full path of the new workspace. Leave out to read the current one.'),
@@ -32,12 +41,24 @@ export function registerWorkspaceTools(server: McpServer): void {
     // The project starts from what the former ones left. A memory that cannot be read does not stop it.
     const atelier = await known(`${title} ${idea ?? ''}`).catch(() => []);
     const film = JSON.parse(made.content[0]!.text) as { path: string };
-    return { content: [...reply({ ...film, atelier }).content, { type: 'text' as const, text: methodFor(path.dirname(film.path)) }] };
+    const wishes = await wishesOf().catch(() => ({}));
+    return { content: [...reply({ ...film, ...wishes, atelier }).content, { type: 'text' as const, text: methodFor(path.dirname(film.path)) }] };
   });
 
   server.tool('project_list', 'List the projects the portal shows, newest first, with their id, folder and finished videos.', {}, () => ask('/api/films'));
 
-  server.tool('project_get', 'Read one project: full path, scenes, files and renders.', { id: z.string().min(1) }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}`));
+  server.tool('project_remarks', 'What the person thinks of the video, left on the picture itself: second, place (x and y from 0 to 1), scene, words. Without remark_id: those still to do (all with every true). With remark_id: write in answer, in their language and in one sentence, what you changed; done true closes it.', {
+    id: z.string().min(1), every: z.boolean().optional(), remark_id: z.string().min(1).optional(), answer: z.string().max(1000).optional(), done: z.boolean().optional(),
+  }, async ({ id, every, remark_id, answer, done }) => {
+    const at = `/api/films/${encodeURIComponent(id)}/remarks`;
+    if (remark_id) return ask(`${at}/${encodeURIComponent(remark_id)}`, 'PATCH', { answer: answer ?? null, done: done ?? null });
+    const got = await ask(`/api/films/${encodeURIComponent(id)}`);
+    if (got.isError) return got;
+    const { remarks } = JSON.parse(got.content[0]!.text) as { remarks: { done: boolean }[] };
+    return reply(every ? remarks : remarks.filter((r) => !r.done));
+  });
+
+  server.tool('project_get', 'Read one project: full path, scenes, files, renders and the remarks of the person.', { id: z.string().min(1) }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}`));
 
   server.tool('project_render', 'Put a project in the render queue shared with the portal. Returns at once: follow it with project_render_status.', {
     id: z.string().min(1), profile: z.enum(['draft', 'preview', 'production']).optional(),

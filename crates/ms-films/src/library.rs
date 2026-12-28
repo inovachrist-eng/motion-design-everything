@@ -124,6 +124,17 @@ fn scenes_of(v: &Value) -> Vec<FilmScene> {
         .collect()
 }
 
+/// Two ways to write one folder, brought to the same text.
+fn same_text(p: &Path) -> String {
+    let text = p.to_string_lossy().replace('\\', "/");
+    let text = text.trim_start_matches("//?/").trim_end_matches('/');
+    if cfg!(windows) {
+        text.to_lowercase()
+    } else {
+        text.to_owned()
+    }
+}
+
 fn vision_title(p: &Path) -> Option<String> {
     let text = std::fs::read_to_string(p).ok()?;
     let title = text.lines().find_map(|l| l.strip_prefix("# "))?.trim();
@@ -466,6 +477,16 @@ impl Library {
             .ok_or_else(|| CoreError::NotFound(format!("film {id}")))
     }
 
+    /// The id of a project given by its id or by the path of its folder.
+    pub async fn known(&self, project: &str) -> Option<String> {
+        let folder = same_text(Path::new(project));
+        let scan = self.scan().await.ok()?;
+        let found = scan
+            .iter()
+            .find(|e| e.film.id == project || same_text(&e.dir) == folder);
+        found.map(|e| e.film.id.clone())
+    }
+
     pub async fn detail(&self, id: &str, renders: Vec<Render>) -> Result<FilmDetail, CoreError> {
         let e = self.entry(id).await?;
         let film = self.with_length(&e);
@@ -485,6 +506,7 @@ impl Library {
                 files,
                 files_cut,
                 renders,
+                remarks: crate::remarks::read(&e.dir),
             }
         })
         .await
@@ -525,6 +547,8 @@ mod tests {
         assert_eq!(d.scenes[1].start_sec, Some(4.0));
         assert_eq!(d.scenes[1].title, "b");
         assert!(d.files.iter().any(|f| f.path == "medias/pain/four.mp4"));
+        let folder = format!("{}/", dir.display());
+        assert_eq!(lib.known(&folder).await.as_ref(), Some(&films[0].id));
         assert!(lib.entry("absent").await.is_err());
 
         // Another workspace: a new project is a folder of its own, seen at once.

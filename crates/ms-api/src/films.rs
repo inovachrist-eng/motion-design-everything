@@ -4,12 +4,13 @@ use crate::{ApiError, AppState};
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderValue};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use ms_core::CoreError;
 use ms_films::{
-    ChangeWorkspace, CreateFilm, CreatedFilm, Film, FilmDetail, FilmWorkspace, QueueSettings,
-    QueueState, Render, RenderDetail, StartFilmRender, SystemState,
+    Activity, AddActivity, AddRemark, CacheState, ChangePreferences, ChangeRemark, ChangeWorkspace,
+    CreateFilm, CreatedFilm, Film, FilmDetail, FilmWorkspace, Preferences, QueueSettings,
+    QueueState, Remark, Render, RenderDetail, StartFilmRender, SystemState,
 };
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -28,9 +29,18 @@ pub fn routes() -> Router<AppState> {
         .route("/films/{id}/videos/{index}", get(video))
         .route("/films/{id}/open", post(open_folder))
         .route("/films/{id}/renders", post(add_render))
+        .route("/films/{id}/remarks", post(add_remark))
+        .route(
+            "/films/{id}/remarks/{remark}",
+            patch(change_remark).delete(remove_remark),
+        )
+        .route("/activity", get(activity).post(add_activity))
+        .route("/preferences", get(preferences).patch(change_preferences))
+        .route("/cache", get(cache).delete(clear_cache))
         .route("/queue", get(queue).patch(change_queue))
         .route("/renders/{id}", get(render))
         .route("/renders/{id}/cancel", post(cancel))
+        .route("/renders/{id}/picture", get(live_picture))
 }
 
 async fn system(State(s): State<AppState>) -> Json<SystemState> {
@@ -156,4 +166,82 @@ async fn render(State(s): State<AppState>, Path(id): Path<String>) -> Answer<Ren
 
 async fn cancel(State(s): State<AppState>, Path(id): Path<String>) -> Answer<Render> {
     Ok(Json(s.queue.cancel(&id).await?))
+}
+
+/// The picture being drawn. Asked again and again: never kept by the browser.
+async fn live_picture(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    req: Request,
+) -> Result<Response, ApiError> {
+    send_file(s.queue.live_picture(&id)?, req, "no-store").await
+}
+
+async fn add_remark(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(ask): Json<AddRemark>,
+) -> Answer<Remark> {
+    Ok(Json(s.queue.add_remark(&id, ask).await?))
+}
+
+async fn change_remark(
+    State(s): State<AppState>,
+    Path((id, remark)): Path<(String, String)>,
+    Json(ask): Json<ChangeRemark>,
+) -> Answer<Remark> {
+    Ok(Json(s.queue.change_remark(&id, &remark, ask).await?))
+}
+
+async fn remove_remark(
+    State(s): State<AppState>,
+    Path((id, remark)): Path<(String, String)>,
+) -> Answer<bool> {
+    s.queue.remove_remark(&id, &remark).await?;
+    Ok(Json(true))
+}
+
+#[derive(Deserialize)]
+struct ActivityAsk {
+    film: Option<String>,
+    limit: Option<i64>,
+}
+
+async fn activity(
+    State(s): State<AppState>,
+    Query(ask): Query<ActivityAsk>,
+) -> Answer<Vec<Activity>> {
+    let journal = s.queue.journal();
+    Ok(Json(
+        journal
+            .list(ask.film.as_deref(), ask.limit.unwrap_or(60))
+            .await?,
+    ))
+}
+
+async fn add_activity(State(s): State<AppState>, Json(ask): Json<AddActivity>) -> Answer<Activity> {
+    let film = match ask.project.as_deref().filter(|p| !p.is_empty()) {
+        Some(project) => s.queue.library().known(project).await,
+        None => None,
+    };
+    Ok(Json(s.queue.journal().add(ask, film).await?))
+}
+
+async fn preferences(State(s): State<AppState>) -> Answer<Preferences> {
+    Ok(Json(s.queue.preferences().await?))
+}
+
+async fn change_preferences(
+    State(s): State<AppState>,
+    Json(ask): Json<ChangePreferences>,
+) -> Answer<Preferences> {
+    Ok(Json(s.queue.change_preferences(ask).await?))
+}
+
+async fn cache(State(s): State<AppState>) -> Json<CacheState> {
+    Json(s.queue.cache().await)
+}
+
+async fn clear_cache(State(s): State<AppState>) -> Answer<CacheState> {
+    Ok(Json(s.queue.clear_cache().await?))
 }

@@ -126,27 +126,6 @@
   animation: breathe 1.6s ease-in-out infinite;
 }
 
-/* The network: it is born once, and light runs only along what is looked at. */
-@keyframes network-born {
-  from {
-    opacity: 0;
-    scale: 0.4;
-  }
-}
-.network-born {
-  animation: network-born 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
-@keyframes network-run {
-  to {
-    stroke-dashoffset: -100;
-  }
-}
-.network-out {
-  animation: network-run 1.9s linear infinite;
-}
-.network-in {
-  animation: network-run 1.9s linear infinite reverse;
-}
 @keyframes atelier-arrive {
   from {
     opacity: 0;
@@ -157,6 +136,13 @@
   animation: atelier-arrive 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* The person may ask for calm here, whatever their computer says. */
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { t } from '@locales/fr';
+import { t } from '@locales/index';
 
 export function PageHead({ title, children, aside }: { title: string; children?: React.ReactNode; aside?: React.ReactNode }) {
   useEffect(() => {

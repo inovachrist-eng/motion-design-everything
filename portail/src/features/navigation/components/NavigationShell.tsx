@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Button } from '@components/Button';
 import { useLive } from '@hooks/useLive';
-import { t } from '@locales/fr';
+import { t } from '@locales/index';
 import { NavigationMenu } from './NavigationMenu';
 
 /** The frame of every page: a menu that folds, or a drawer on a phone. */

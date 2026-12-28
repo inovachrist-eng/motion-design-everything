@@ -1,18 +1,25 @@
 /** The only place that talks to the program. */
+import type { Activity } from './types/Activity';
+import type { AddRemark } from './types/AddRemark';
 import type { ArchiveAtelier } from './types/ArchiveAtelier';
 import type { AtelierAdvice } from './types/AtelierAdvice';
 import type { AtelierCard } from './types/AtelierCard';
 import type { AtelierFound } from './types/AtelierFound';
 import type { AtelierItem } from './types/AtelierItem';
 import type { AtelierView } from './types/AtelierView';
+import type { CacheState } from './types/CacheState';
+import type { ChangePreferences } from './types/ChangePreferences';
+import type { ChangeRemark } from './types/ChangeRemark';
 import type { ChangeWorkspace } from './types/ChangeWorkspace';
 import type { CreatedFilm } from './types/CreatedFilm';
 import type { CreateFilm } from './types/CreateFilm';
 import type { Film } from './types/Film';
 import type { FilmDetail } from './types/FilmDetail';
 import type { FilmWorkspace } from './types/FilmWorkspace';
+import type { Preferences } from './types/Preferences';
 import type { QueueSettings } from './types/QueueSettings';
 import type { QueueState } from './types/QueueState';
+import type { Remark } from './types/Remark';
 import type { Render } from './types/Render';
 import type { RenderDetail } from './types/RenderDetail';
 import type { StartFilmRender } from './types/StartFilmRender';
@@ -63,6 +70,14 @@ export const api = {
   setQueue: (ask: QueueSettings) => call<QueueState>('/queue', 'PATCH', ask),
   render: (id: string) => call<RenderDetail>(`/renders/${at(id)}`),
   cancelRender: (id: string) => call<Render>(`/renders/${at(id)}/cancel`, 'POST'),
+  addRemark: (filmId: string, ask: AddRemark) => call<Remark>(`/films/${at(filmId)}/remarks`, 'POST', ask),
+  changeRemark: (filmId: string, id: string, ask: Partial<ChangeRemark>) => call<Remark>(`/films/${at(filmId)}/remarks/${at(id)}`, 'PATCH', ask),
+  removeRemark: (filmId: string, id: string) => call<boolean>(`/films/${at(filmId)}/remarks/${at(id)}`, 'DELETE'),
+  activity: (filmId?: string) => call<Activity[]>(`/activity?${new URLSearchParams({ limit: '80', ...(filmId ? { film: filmId } : {}) })}`),
+  preferences: () => call<Preferences>('/preferences'),
+  setPreferences: (ask: Partial<ChangePreferences>) => call<Preferences>('/preferences', 'PATCH', ask),
+  cache: () => call<CacheState>('/cache'),
+  clearCache: () => call<CacheState>('/cache', 'DELETE', undefined, 120_000),
   atelier: () => call<AtelierView>('/atelier'),
   atelierItem: (id: string) => call<AtelierItem>(`/atelier/items/${at(id)}`),
   searchAtelier: (q: string) => call<AtelierFound[]>(`/atelier/search?${new URLSearchParams({ q, limit: '20' })}`),
@@ -76,3 +91,5 @@ export const api = {
 /** `v` changes with the film, so an old picture is never shown for a new video. */
 export const pictureUrl = (film: Pick<Film, 'id' | 'updated_ms'>, strip = false) => `/api/films/${at(film.id)}/picture?strip=${strip}&v=${film.updated_ms}`;
 export const videoUrl = (filmId: string, index: number) => `/api/films/${at(filmId)}/videos/${index}`;
+/** The picture being drawn right now. `turn` asks for a newer one. */
+export const livePictureUrl = (renderId: string, turn: number) => `/api/renders/${at(renderId)}/picture?n=${turn}`;
