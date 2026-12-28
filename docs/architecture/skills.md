@@ -70,7 +70,7 @@ Regarder le film → trouver le plus faible → chercher dans l'atelier → corr
 
 ## Ce qui a changé le 28 décembre 2026
 
-- Six pages nouvelles : `animation`, `dessin`, `son`, `volume`, `recettes`, `defauts`.
+- Sept pages nouvelles : `animation`, `dessin`, `son`, `volume`, `recettes`, `defauts`, `scene-3d`.
 - Récit, direction et critique complétés : moment fort tiré d'un fait, tics d'écriture, sept pistes, essais sans mots et sans son.
 - Cinq petits skills du logiciel réunis en un seul, `logiciel-motion-studio`, avec toutes leurs règles.
 - Deux composants réglés en JSON, tirés du film « Dark in Nubia » : `photo-eclairee` et `signes-graves`.
@@ -80,8 +80,8 @@ Regarder le film → trouver le plus faible → chercher dans l'atelier → corr
 | Mesure | Avant | Après |
 | --- | --- | --- |
 | Skills au registre | 7 | 3 |
-| Lu d'office au début d'un film (guide, hors goûts), en caractères | 8 598 | 9 011 |
-| Pages à la demande | 13, 45 389 caractères | 19, 67 435 caractères |
+| Lu d'office au début d'un film (guide, hors goûts), en caractères | 8 598 | 8 952 dans le paquet |
+| Pages à la demande | 13, 45 389 caractères | 20, 72 873 caractères |
 | Temps par image 3D, huit lieux et les plans | 100 | 49 à 92 dans la page, 10 à 44 avec `scene-3d`, voir [moteur-3d.md](moteur-3d.md) |
 
 ## Ce qui n'est pas prouvé
