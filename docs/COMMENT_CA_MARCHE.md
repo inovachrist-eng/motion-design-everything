@@ -1,117 +1,77 @@
 <h1 align="center">Comment marche Motion Design Everything</h1>
 
 <p align="center">
-  Tu décris une vidéo. Ton ordinateur la dessine, image par image, et te rend un MP4.<br>
+  Tu décris une vidéo à ton IA. Ton ordinateur la dessine, image par image, et te rend un MP4.<br>
   Ce guide montre comment, sans rien connaître au code.
 </p>
 
 <p align="center">
-  <img src="guide-visuel/effet-foule.webp" width="49%" alt="Quelques pains en gros plan, puis la caméra recule : ils sont 1 240">
-  <img src="guide-visuel/effet-rue.webp" width="49%" alt="Une rue la nuit : sept boutiques s'allument l'une après l'autre">
+  <img src="guide-visuel/film-eau.webp" width="100%" alt="Un film court : des montagnes sous la neige, un voilier au soir, une jarre devant une maison, une palmeraie, une ville la nuit, puis les montagnes de nouveau">
 </p>
 
-<p align="center"><sub>Ces deux animations sortent du moteur de MDE. Tout y est calculé : aucune vidéo n'a été filmée.</sub></p>
+<p align="center"><sub>« Le chemin de l'eau », un vrai film de MDE. Rien n'a été filmé : chaque image est calculée. Ses fichiers sont dans <a href="../examples/le-chemin-de-l-eau/film.json">examples/le-chemin-de-l-eau</a>.</sub></p>
 
-<table align="center">
-  <tr>
-    <td><b>Comprendre</b><br><a href="#1-la-vue-densemble">1. La vue d'ensemble</a><br><a href="#2-les-sept-parties-et-leur-effet">2. Les sept parties et leur effet</a><br><a href="#3-sous-le-capot--rust-nodejs-et-le-sdk">3. Rust, Node.js et le SDK</a></td>
-    <td><b>Voir</b><br><a href="#4-comment-une-image-se-met-à-bouger">4. Comment une image bouge</a><br><a href="#5-les-effets-visuels">5. Les effets visuels</a><br><a href="#6-la-3d-et-la-caméra">6. La 3D et la caméra</a></td>
-    <td><b>Suivre</b><br><a href="#7-le-chemin-de-la-donnée-jusquau-film">7. Le chemin de la donnée</a><br><a href="#8-essayer">8. Essayer</a></td>
-  </tr>
-</table>
+| Tu veux | Va à |
+| --- | --- |
+| Comprendre en une minute | [L'essentiel](#lessentiel) |
+| T'en servir | [1. Commencer](#1-commencer) |
+| Savoir qui fait quoi | [2. Le studio](#2-le-studio--qui-fait-quoi) · [3. Les skills](#3-les-skills--le-métier-de-lia) |
+| Voir comment une image naît | [4. Le mouvement](#4-comment-une-image-se-met-à-bouger) · [5. Les effets](#5-les-effets-visuels) · [6. La 3D](#6-la-3d-et-la-caméra) · [7. Le trajet d'un chiffre](#7-le-trajet-dun-chiffre-jusquau-film) |
+| Ouvrir le capot | [8. Rust, Node.js et le SDK](#8-sous-le-capot--rust-nodejs-et-le-sdk) |
+| Une réponse rapide | [9. Questions fréquentes](#9-questions-fréquentes) · [Le petit dictionnaire](#le-petit-dictionnaire) |
 
-## 1. La vue d'ensemble
+## L'essentiel
+
+**1. Tu dis ce que tu veux voir.** Par exemple : « un village au bord du désert, le soir, et la caméra s'approche ».
+
+**2. L'IA l'écrit en quelques lignes**, dans un fichier que tu peux lire :
+
+```json
+{ "use": "scene-3d", "props": { "lieu": "village", "moment": "soir", "camera": "avance" } }
+```
+
+**3. MDE dessine.** Change un seul mot, `moment`, et la lumière change toute seule : `aube`, `jour`, `soir`, `nuit`.
+
+<p align="center"><img src="guide-visuel/heures-3d.webp" width="100%" alt="Le même village à l'aube, le jour, le soir et la nuit : la lumière, les ombres et le ciel changent"></p>
+
+**4. L'IA regarde le résultat, le critique et le corrige.** Puis MDE assemble les images et le son.
+
+**5. Tu regardes ton film** et tu demandes un changement avec tes mots. Seule la partie touchée est refaite.
+
+## 1. Commencer
+
+| Étape | Ce que tu fais |
+| --- | --- |
+| **1. Télécharger** | Prends le zip de ton système dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest) : environ 170 Mo pour Windows, 210 Mo pour Linux. Dézippe-le où tu veux |
+| **2. Ouvrir** | Double-clique sur `MotionStudio.exe` (sous Linux, `./MotionStudio --open` dans un terminal). L'icône MDE arrive près de l'heure ; clique dessus, puis sur « Ouvrir le portail » |
+| **3. Relier ton IA** | Dans le portail, page **Connexion IA**, choisis ton logiciel et copie ce qui est écrit. Claude Code, Codex, Cursor, VS Code et d'autres sont prêts |
+| **4. Demander** | Parle à ton IA comme à une personne |
+
+> [!NOTE]
+> Windows peut afficher « Windows a protégé votre ordinateur » : le programme n'est pas encore signé. Au premier lancement, il télécharge aussi le navigateur qui dessine les films (130 Mo, une seule fois).
+
+Une demande qui marche bien donne **le sujet, la durée et les faits** :
+
+> Fais-moi un film de 20 secondes sur ma boulangerie : 1 240 pains par jour, 7 boutiques, 92 % de clients satisfaits.
+
+Tu peux aussi être très court : « une vidéo sur mon pain ». L'IA choisit le reste et te dit ses choix. Ensuite, corrige avec tes mots : « plus lent au début », « la nuit plutôt que le jour ».
+
+## 2. Le studio : qui fait quoi
 
 <p align="center"><img src="guide-visuel/vue-ensemble.svg" width="100%" alt="Toi, l'IA et le portail parlent au programme, qui utilise l'atelier et les moteurs pour fabriquer le MP4"></p>
 
 Imagine un studio de cinéma :
 
-| Dans un studio | Dans MDE |
-| --- | --- |
-| Le client, qui a l'idée | **Toi** |
-| Le réalisateur, qui écrit les scènes | **L'IA**, par exemple Claude Code |
-| Le téléphone entre le réalisateur et le studio | **Le MCP**, la liste d'outils que l'IA peut utiliser |
-| L'école où le réalisateur a appris son métier | **Les skills** |
-| Le chef de plateau, qui organise tout | **Le programme** |
-| Les décors et accessoires déjà prêts | **L'atelier** |
-| Les caméras et la table de montage | **Les moteurs** |
-| La salle où tu regardes le résultat | **Le portail** |
-
-> [!NOTE]
-> Le film est dessiné et rangé **chez toi**. Deux choses passent par Internet : l'IA, qui répond en ligne, et la voix de synthèse Edge, si tu la choisis. Son texte est alors envoyé à Microsoft.
-
-## 2. Les sept parties et leur effet
-
-### Le portail : ta fenêtre sur le studio
-
-C'est une page ouverte dans ton navigateur. Tu y vois tes films, les rendus en cours, les voix et l'atelier.
-
-**Son effet :** tu suis le travail de l'IA sans lire une ligne de code.
-
-### Le MCP : les mains de l'IA
-
-Une IA seule ne sait que parler. Le MCP lui donne des outils : créer un projet, écrire une scène, regarder une image, lancer le rendu.
-
-<table>
-  <tr><th>L'IA appelle</th><th>Ce qui se passe</th></tr>
-  <tr><td><code>project_create</code></td><td>Le dossier du film est créé, avec un guide court et des effets proches du sujet</td></tr>
-  <tr><td><code>atelier_use</code></td><td>Les effets choisis sont copiés dans le film</td></tr>
-  <tr><td><code>project_write</code></td><td>Les scènes sont écrites, puis contrôlées</td></tr>
-  <tr><td><code>project_preview</code></td><td>L'IA <b>voit</b> son film à plusieurs instants, et corrige</td></tr>
-  <tr><td><code>project_render</code></td><td>Le film part dans la file des rendus</td></tr>
-  <tr><td><code>atelier_save</code></td><td>Ce qui a marché est gardé pour le prochain film</td></tr>
-</table>
-
-**Son effet :** une IA peut travailler sans connaître le code de MDE.
-
-### Les skills : le savoir-faire de l'IA
-
-Le MCP donne des **mains** à l'IA. Un **skill** lui donne le **métier** : un guide écrit, que l'IA lit avant de travailler. Celui des films s'appelle `mde`.
-
-<p align="center"><img src="guide-visuel/skills.svg" width="100%" alt="Une demande courte passe par le guide mde, qui n'ouvre que la page utile"></p>
-
-L'IA le reçoit **au bon moment**, même si elle n'a pas accès au code :
-
-| Quand | Ce que le MCP lui donne |
-| --- | --- |
-| **Le projet est créé** | La méthode, tes goûts et la liste des pages utiles |
-| **Elle regarde son film** | Cinq questions, celles d'un directeur artistique exigeant |
-| **Le film est fini** | La façon de te le présenter |
-
-Pour un point précis, comme la caméra ou le récit, elle demande la page avec `get_skill`.
-
-| L'avantage | Ce que ça change |
-| --- | --- |
-| **Peu de mots suffisent** | L'IA choisit seule la direction, l'histoire et le rythme, puis te dit ses choix |
-| **Elle se critique** | Elle regarde les vraies images, trouve le point faible et le corrige avant de te montrer |
-| **Elle reste honnête** | Aucun chiffre inventé, et chaque photo garde sa licence et son auteur |
-| **Elle dépense moins** | Pour un film court, le guide et une page suffisent : environ un quart du texte total |
-| **Tes goûts sont respectés** | Elle lit d'abord `VISION.md`, où sont notés tes choix |
-| **On l'améliore sans coder** | Un skill est du texte : une leçon ajoutée sert à tous les films suivants |
-
-<details>
-<summary><b>Les autres skills du projet</b></summary>
-
-<br>
-
-| Skill | À quoi il sert |
-| --- | --- |
-| `media-use` | Trouver ou préparer sons, images, voix et sous-titres |
-| `impeccable` | Dessiner et critiquer une page web |
-| `logiciel-motion-studio` | Travailler sur le code du logiciel : étudier un site, réutiliser, mesurer, documenter |
-| `artistique-sdk` | Entretenir l'ancien format de scènes |
-
-</details>
-
-**Son effet :** l'IA travaille comme un métier s'apprend : elle comprend, choisit, regarde et corrige.
-
-### Le programme : le chef de plateau
-
-Il reçoit les demandes de l'IA et du portail. Il les met dans une seule file, pour ne pas étouffer ton ordinateur.
-
-<p align="center"><img src="guide-visuel/file-des-rendus.svg" width="100%" alt="Un film demandé attend, est dessiné, puis il est fini ou échoué avec la raison"></p>
-
-**Son effet :** tu peux demander plusieurs films d'un coup. Sur un petit PC, ils passent un par un.
+| Dans un studio | Dans MDE | Ce que ça t'apporte |
+| --- | --- | --- |
+| Le client, qui a l'idée | **Toi** | Tu demandes avec tes mots |
+| Le réalisateur, qui écrit les scènes | **L'IA**, par exemple Claude Code | Tu n'écris pas de code |
+| L'école où il a appris | **Les skills** | Peu de mots suffisent |
+| Son téléphone vers le studio | **Le MCP**, la liste des outils de l'IA | L'IA crée, regarde et rend le film elle-même |
+| Le chef de plateau | **Le programme**, `MotionStudio.exe` | Il range les demandes dans une file, pour ne pas étouffer ton ordinateur |
+| Les décors déjà prêts | **L'atelier** | Le prochain film part de ce qui a déjà marché |
+| Les caméras et le montage | **Les moteurs** | Ils dessinent chaque image, en plat ou en 3D, et ajoutent le son |
+| La salle de projection | **Le portail**, une page de ton navigateur | Tu suis le travail en direct |
 
 ### Le film : une pile de calques
 
@@ -119,107 +79,66 @@ Un film est un fichier, `film.json`, qui liste des **scènes**. Une scène empil
 
 <p align="center"><img src="guide-visuel/calques.svg" width="100%" alt="Un fond, un objet et un texte se superposent pour donner l'image finale"></p>
 
-**Son effet :** on change un calque sans toucher aux autres.
-
-### L'atelier : la mémoire
-
-Chaque effet réussi y est rangé avec sa fiche et ses réglages. Les effets sont reliés entre eux : en trouver un mène à ceux qui vont avec.
-
-<p align="center"><img src="guide-visuel/atelier.svg" width="100%" alt="Réseau d'effets reliés ; Rythme et Dessin servent à beaucoup d'autres"></p>
-
-Ce qui sert souvent reste en tête. Ce qui ne sert plus s'efface peu à peu des recherches, sans être supprimé.
-
-**Son effet :** le prochain film part de ce qui marche déjà, au lieu de repartir de zéro.
-
-### Les moteurs : les caméras et le montage
-
-Un navigateur invisible dessine chaque image. Un outil appelé **FFmpeg** les colle à la suite et ajoute le son.
-
-Chaque scène finie est gardée en réserve :
+On change donc un calque sans toucher aux autres. Et quand une scène change, elle seule est redessinée :
 
 <p align="center"><img src="guide-visuel/cache.svg" width="100%" alt="Quand la scène 3 change, elle seule est redessinée"></p>
 
-**Son effet :** une petite correction ne fait pas tout recommencer.
+### La file : un film après l'autre
 
-## 3. Sous le capot : Rust, Node.js et le SDK
+<p align="center"><img src="guide-visuel/file-des-rendus.svg" width="100%" alt="Un film demandé attend, est dessiné, puis il est fini ou échoué avec la raison"></p>
 
-MDE est fait de deux mondes, chacun pour ce qu'il fait le mieux. **Rust** organise, **Node.js** dessine.
+Tu peux demander plusieurs films d'un coup. Sur un petit PC, ils passent un par un.
 
-<p align="center"><img src="guide-visuel/rust-et-node.svg" width="100%" alt="Rust demande un rendu à Node.js, qui répond avec l'avancement ; chacun a ses bibliothèques"></p>
+### L'atelier : la mémoire
 
-### Rust : le chef de plateau
+Chaque effet réussi y est rangé avec sa fiche et ses réglages. Les effets sont reliés : en trouver un mène à ceux qui vont avec.
 
-Rust est un langage qui donne des programmes rapides et légers. C'est lui, le fichier `MotionStudio.exe`.
+<p align="center"><img src="guide-visuel/atelier.svg" width="100%" alt="Réseau d'effets reliés ; Rythme et Dessin servent à beaucoup d'autres"></p>
 
-| L'avantage | Ce que ça change pour toi |
-| --- | --- |
-| **Léger** | Il occupe environ 23 Mo de mémoire au repos : il peut rester ouvert toute la journée |
-| **Un seul fichier** | Le portail est rangé dedans : pas de serveur web à installer |
-| **Solide** | Rust repère beaucoup d'erreurs avant même que le programme démarre |
-| **Il fait plusieurs choses à la fois** | Le portail répond pendant qu'un film se dessine |
-| **Il tient ses équipes** | Tu arrêtes un rendu : il ferme aussi le navigateur et FFmpeg, rien ne traîne |
-| **Il se souvient** | La file est enregistrée : elle survit à un redémarrage |
+Ce qui sert souvent reste en tête. Ce qui ne sert plus s'efface peu à peu des recherches, sans être supprimé. Une fiche n'est dite « a fait ses preuves » que si quelque chose le montre.
 
 <details>
-<summary><b>Les bibliothèques Rust, une par une</b></summary>
+<summary><b>Les outils que l'IA appelle, dans l'ordre</b></summary>
 
 <br>
 
-| Bibliothèque | Son rôle dans MDE |
+| L'IA appelle | Ce qui se passe |
 | --- | --- |
-| `axum` | Répond au portail et aux outils de l'IA, sur ton ordinateur seulement |
-| `tokio` | Mène plusieurs tâches en même temps |
-| `sqlx` et SQLite | Gardent la file, les rendus et les réglages |
-| `rust-embed` | Range le portail à l'intérieur du programme |
-| `sysinfo` | Mesure le processeur et la mémoire |
-| `tray-icon` | Affiche l'icône près de l'horloge |
-| `sha2` | Donne à un fichier une empreinte, pour savoir s'il a changé |
-| `ts-rs` | Écrit pour le portail la forme exacte des données, pour que les deux restent d'accord |
+| `project_create` | Le dossier du film est créé ; l'IA reçoit la méthode, tes goûts et les effets proches du sujet |
+| `atelier_use` | Les effets choisis sont copiés dans le film |
+| `project_write` | Les scènes sont écrites, puis contrôlées |
+| `project_preview` | L'IA **voit** son film à plusieurs instants, et corrige |
+| `project_render` | Le film part dans la file |
+| `atelier_save` | Ce qui a marché est gardé pour le prochain film |
 
 </details>
 
-### Node.js : l'équipe de tournage
+## 3. Les skills : le métier de l'IA
 
-Node.js fait tourner du JavaScript hors du navigateur. MDE l'a choisi pour une raison simple : **le web a déjà d'excellents outils de texte et d'animation**.
+Le MCP donne des **mains** à l'IA. Un **skill** lui donne le **métier** : un guide écrit, qu'elle lit avant de travailler. Celui des films s'appelle `mde`. Il a vingt pages, et l'IA n'ouvre que celles qui servent.
 
-Rust le démarre pour un rendu et l'arrête à la fin. Entre deux films, le moteur ne prend donc aucune mémoire.
+<p align="center"><img src="guide-visuel/skills.svg" width="100%" alt="Une demande courte passe par le guide mde, qui n'ouvre que la page utile parmi vingt"></p>
 
-<table>
-  <tr><th>Étape</th><th>Bibliothèque</th><th>Ce qu'elle fait</th></tr>
-  <tr><td rowspan="2"><b>Vérifier</b></td><td><code>zod</code></td><td>Refuse une demande mal remplie, et dit pourquoi</td></tr>
-  <tr><td><code>esbuild</code></td><td>Prépare en un instant les effets écrits en React</td></tr>
-  <tr><td rowspan="4"><b>Dessiner</b></td><td><code>react</code></td><td>Construit chaque effet comme une pièce à réglages</td></tr>
-  <tr><td><code>tailwindcss</code></td><td>Donne les couleurs, les tailles et les espaces</td></tr>
-  <tr><td><code>lucide</code>, <code>simple-icons</code></td><td>Fournissent les icônes et les logos</td></tr>
-  <tr><td><code>shiki</code></td><td>Colorie le code informatique montré à l'écran</td></tr>
-  <tr><td><b>Animer</b></td><td><code>gsap</code></td><td>Règle les entrées et les sorties dans les mises en page toutes prêtes</td></tr>
-  <tr><td><b>Parler</b></td><td><code>msedge-tts</code></td><td>Lit le texte à voix haute et donne la seconde de chaque mot</td></tr>
-  <tr><td><b>Filmer</b></td><td><code>playwright-core</code></td><td>Pilote un navigateur invisible, dans le moteur des longs documentaires</td></tr>
-  <tr><td><b>Écouter l'IA</b></td><td><code>@modelcontextprotocol/sdk</code></td><td>Présente les outils MCP à l'IA</td></tr>
-</table>
-
-FFmpeg n'est pas une bibliothèque : c'est un programme à part, que Node.js appelle pour monter la vidéo.
-
-### Le SDK Artistique : le traducteur
-
-Un **SDK** est une boîte à outils pour fabriquer quelque chose. Celui de MDE s'appelle **Artistique**. Il transforme quelques lignes en une image animée.
-
-<p align="center"><img src="guide-visuel/sdk.svg" width="100%" alt="Le SDK reçoit une description courte, la contrôle, en fait une page web, et cette page donne l'image de n'importe quel instant"></p>
-
-L'IA dit **quoi** montrer. Le SDK s'occupe du **comment**. Il accepte deux façons de travailler :
-
-| Façon | Ce que c'est | Pour quoi |
+| Ce qu'elle y apprend | Quelques pages | Ce que tu vois à l'écran |
 | --- | --- | --- |
-| **Les mises en page prêtes** | 29 modèles en 6 familles : édition, cinéma, données, code, 3D, capture de site | Aller vite |
-| **Les effets de l'atelier** | Des pièces à réglages, à combiner, avec tes propres dessins | Un film qui ne ressemble qu'à lui |
+| **Raconter** | récit, direction | Un début qui accroche, un moment fort, une fin |
+| **Faire bouger** | animation, caméra, mise en scène | Des gestes qui ont du poids, une caméra qui a une raison d'avancer |
+| **Dessiner** | dessin, volume, scène 3D | Des objets reconnaissables, une lumière choisie |
+| **Faire entendre** | son | Une voix claire et une musique qui lui laisse la place |
+| **Se corriger** | critique, défauts | L'IA regarde ses vraies images et corrige le point faible avant de te montrer |
 
-**Sa force : économiser la mémoire.** Il ne garde jamais tout le film ouvert.
+Elle reçoit le bon conseil **au bon moment**, même sans avoir accès au code :
 
-<p align="center"><img src="guide-visuel/memoire.svg" width="100%" alt="MDE garde une seule scène en mémoire et range les scènes finies sur le disque"></p>
+| Quand | Ce que MDE lui donne |
+| --- | --- |
+| **Le projet est créé** | La méthode, tes goûts et la liste des pages utiles |
+| **Elle regarde son film** | Les questions d'un directeur artistique exigeant |
+| **Le film est fini** | La façon de te le présenter |
 
-Une scène est dessinée, rangée sur le disque, puis oubliée. Sur quatre films d'essai, un rendu complet a pris entre 600 et 735 Mo au plus fort, navigateur compris, sur un PC de 8 Go. Un ordinateur plus puissant dessine plusieurs scènes à la fois, pour aller plus vite.
+Trois règles ne bougent jamais : aucun chiffre inventé, chaque photo garde sa licence et son auteur, et tes goûts, notés dans `VISION.md`, passent avant les siens.
 
-**Son effet :** l'IA écrit moins, se trompe moins, et un petit ordinateur suffit.
+> [!TIP]
+> Un skill est du texte. Une leçon ajoutée sert à tous les films suivants, sans toucher au code.
 
 ## 4. Comment une image se met à bouger
 
@@ -287,31 +206,68 @@ Le **grand chiffre** des quatre premiers est un neuvième effet, posé par-dessu
 
 ## 6. La 3D et la caméra
 
-<p align="center"><img src="guide-visuel/monde-3d.webp" width="100%" alt="La caméra avance vers une arche, tourne, passe près d'une tour puis arrive devant un grand anneau"></p>
+MDE a son propre moteur 3D. L'IA choisit un lieu, une heure et un mouvement de caméra, puis pose des objets. Pas besoin de Blender ni d'un autre logiciel.
 
-<p align="center"><sub>Un monde en 3D dessiné par MDE. La caméra vole dedans, sans aucune coupe.</sub></p>
+<p align="center"><img src="guide-visuel/lieux-3d.webp" width="100%" alt="Dix lieux : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village et forêt"></p>
+
+<p align="center"><sub>Les dix lieux de départ, tels quels : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village, forêt.</sub></p>
+
+| On peut changer | Par exemple |
+| --- | --- |
+| **L'heure** | aube, jour, soir, nuit |
+| **Le temps qu'il fait** | neige, pluie, poussière, braises, brume |
+| **Ce qu'on pose dedans** | 32 formes, d'une jarre à une maison, ou un modèle `.glb` trouvé ailleurs |
+| **La matière** | or, bois, marbre, eau, une photo à toi |
+| **La caméra** | elle avance, recule, monte, longe, tourne autour |
+
+### Pourquoi c'est rapide
+
+<p align="center"><img src="guide-visuel/triangles.svg" width="100%" alt="Avant, chaque point de l'image était cherché un par un ; maintenant la forme est faite de triangles préparés une fois"></p>
+
+C'est la méthode des jeux vidéo. Mesuré sur un portable à puce graphique intégrée, en 1920×1080, sans compter les titres ni l'encodage :
+
+| Scène | Avant | Maintenant |
+| --- | --- | --- |
+| Désert | 387 ms par image | **40 ms** |
+| Pyramides | 140 ms | **36 ms** |
+| Temple | 109 ms | **35 ms** |
+| Ville | 110 ms | **42 ms** |
+
+Dans un vrai film, les titres et l'encodage s'ajoutent : « Le chemin de l'eau » dure 24 secondes et a demandé environ deux minutes sur ce même PC.
+
+**Ce qu'il ne sait pas faire :** des visages de près, du texte en volume, de la fumée ou du tissu qui vole. Pour ça, une vraie photo ou une vraie vidéo est plus belle.
 
 ### Comment la profondeur tient sur un écran plat
 
 <p align="center"><img src="guide-visuel/perspective.svg" width="100%" alt="Deux pains de même taille : le plus proche occupe plus de place sur l'écran que le plus lointain"></p>
 
-C'est la **perspective**. MDE refait ce calcul pour chaque point et pour chaque image. Il ajoute ensuite la lumière et le brouillard, qui efface doucement ce qui est loin.
+C'est la **perspective**. MDE refait ce calcul pour chaque forme, à chaque image. Il ajoute ensuite la lumière et le brouillard, qui efface doucement ce qui est loin.
 
-### Quatre façons de faire du relief
+### Quelle profondeur choisir ?
 
-| Niveau | Ce que c'est | Où le trouver | Quand l'utiliser |
+| Niveau | Ce que c'est | Son nom dans MDE | Quand l'utiliser |
 | --- | --- | --- | --- |
-| **1. Les plans** | Des images plates, placées plus ou moins loin | `plans-en-profondeur` | Donner vie à une photo |
+| **1. Les plans** | Des images plates, plus ou moins loin | `plans-en-profondeur` | Donner vie à une photo |
 | **2. Les cartes** | Des cartes plates qui tournent dans l'espace | `cartes-en-orbite` | Présenter plusieurs choses |
-| **3. Les objets** | 16 petits objets en volume, construits pièce par pièce | Le moteur des longs documentaires | Montrer une idée : une maison, de l'argent, un vote |
-| **4. Le monde** | Un vrai espace, avec un sol, un ciel et 10 familles de formes | `spatial-world` | Voyager d'une idée à l'autre sans coupure |
+| **3. Les scènes 3D** | Un lieu en volume, avec ombres et reflets | `scene-3d` | Montrer ce qu'on ne peut pas filmer |
 
-Six des objets du niveau 3 :
+> [!TIP]
+> Plus de 3D ne veut pas dire plus beau. Le guide de MDE conseille d'abord une vraie photo découpée en plans. La 3D sert quand le **volume** ou le **voyage** apporte quelque chose.
+
+<details>
+<summary><b>Deux autres façons, plus anciennes</b></summary>
+
+<br>
+
+**Les petits objets** du moteur des longs documentaires, construits pièce par pièce. Il y en a 16, en voici six :
 
 <p align="center"><img src="guide-visuel/objets-3d.webp" width="80%" alt="Une maison, une usine, des pièces, des personnes, une balance et des marches se construisent en volume"></p>
 
-> [!TIP]
-> Plus de 3D ne veut pas dire plus beau. Le guide de MDE conseille d'abord une vraie photo découpée en plans. La vraie 3D sert quand le **volume** ou le **voyage** apporte quelque chose.
+**Le monde stylisé** `spatial-world`, fait de formes simples que la caméra traverse sans coupure :
+
+<p align="center"><img src="guide-visuel/monde-3d.webp" width="80%" alt="La caméra avance vers une arche, tourne, passe près d'une tour puis arrive devant un grand anneau"></p>
+
+</details>
 
 ### La caméra
 
@@ -321,7 +277,14 @@ Il n'y a pas de vraie caméra : c'est un point de vue calculé. Elle peut donc a
 
 **Avancer** et **zoomer** se ressemblent, mais regarde le pain. Quand la caméra avance, il grossit plus vite que la montagne : on se déplace. Quand elle zoome, tout grossit pareil : on reste sur place.
 
-### Diriger la caméra dans un monde 3D
+Pour une `scene-3d`, un mot suffit : `avance`, `monte`, `longe`, `orbite`. Pour un trajet précis, on pose des points de passage et MDE trace la courbe.
+
+<details>
+<summary><b>Diriger la caméra point par point</b></summary>
+
+<br>
+
+L'exemple vient du monde stylisé `spatial-world`. Une `scene-3d` suit la même idée avec `trajet`.
 
 On ne la pilote pas image par image. On pose quelques **points de passage**, et MDE trace une courbe douce entre eux.
 
@@ -342,23 +305,9 @@ Un point de passage s'écrit en une ligne :
 | `rollDeg` | L'inclinaison | Un peu de vitesse ou de tension |
 | `focusDist` | La distance nette | Les photos placées ailleurs deviennent floues |
 
-<details>
-<summary><b>La caméra dans chaque sorte de film</b></summary>
-
-<br>
-
-| Sorte de film | Ce que fait la caméra |
-| --- | --- |
-| **Effets de l'atelier** | Elle fait partie de l'effet : `avance` et `derive` dans `plans-en-profondeur`, le recul dans `foule-comptee` |
-| **Mises en page prêtes** | Elle entre dans la scène : de côté, d'en haut, d'en bas, en avant ou en arrière |
-| **Longs documentaires** | Elle voyage toute seule d'une idée à la suivante et cadre le sujet |
-| **Monde 3D** | Elle suit tes points de passage |
-
 </details>
 
-**Leur effet :** le spectateur ne regarde plus une suite de diapositives. Il a l'impression d'être quelque part.
-
-## 7. Le chemin de la donnée jusqu'au film
+## 7. Le trajet d'un chiffre jusqu'au film
 
 Suivons un seul nombre, **1 240 pains par jour**. La bille orange suit son trajet.
 
@@ -405,24 +354,103 @@ mon-film/
 
 </details>
 
-## 8. Essayer
+## 8. Sous le capot : Rust, Node.js et le SDK
 
-Pour lancer MDE depuis son code :
+Cette partie est pour les curieux. MDE est fait de deux mondes, chacun pour ce qu'il fait le mieux : **Rust** organise et dessine la 3D, **Node.js** dessine le reste.
 
-```powershell
-.\scripts\start-dev.ps1
-```
+<p align="center"><img src="guide-visuel/rust-et-node.svg" width="100%" alt="Rust demande un rendu à Node.js, qui répond avec l'avancement et appelle le moteur 3D pour les scènes en volume"></p>
 
-Le portail s'ouvre dans ton navigateur. Demande ensuite à ton IA, par exemple :
+### Rust : le chef de plateau et la 3D
 
-> Fais-moi un film de 20 secondes sur ma boulangerie : 1 240 pains par jour, 7 boutiques, 92 % de clients satisfaits. Regarde d'abord dans l'atelier.
+Rust est un langage qui donne des programmes rapides et légers. MDE en a deux : `MotionStudio.exe`, qui organise tout, et `moteur-3d.exe`, qui dessine les scènes en volume.
 
-Le film qui a servi à ce guide est dans [`examples/visite-des-effets/`](../examples/visite-des-effets/film.json), et le monde en 3D dans [`examples/visite-3d/`](../examples/visite-3d/film.json).
+| L'avantage | Ce que ça change pour toi |
+| --- | --- |
+| **Léger** | `MotionStudio.exe` occupe environ 23 Mo de mémoire au repos : il peut rester ouvert toute la journée |
+| **Un seul fichier** | Le portail est rangé dedans : pas de serveur web à installer |
+| **Solide** | Rust repère beaucoup d'erreurs avant même que le programme démarre |
+| **Il fait plusieurs choses à la fois** | Le portail répond pendant qu'un film se dessine |
+| **Il tient ses équipes** | Tu arrêtes un rendu : il ferme aussi le navigateur et FFmpeg, rien ne traîne |
+| **Il se souvient** | La file est enregistrée : elle survit à un redémarrage |
 
 <details>
-<summary><b>Le petit dictionnaire</b></summary>
+<summary><b>Les bibliothèques Rust, une par une</b></summary>
 
 <br>
+
+| Bibliothèque | Son rôle dans MDE |
+| --- | --- |
+| `axum` | Répond au portail et aux outils de l'IA, sur ton ordinateur seulement |
+| `tokio` | Mène plusieurs tâches en même temps |
+| `sqlx` et SQLite | Gardent la file, les rendus et les réglages |
+| `rust-embed` | Range le portail à l'intérieur du programme |
+| `sysinfo` | Mesure le processeur et la mémoire |
+| `tray-icon` | Affiche l'icône près de l'horloge |
+| `sha2` | Donne à un fichier une empreinte, pour savoir s'il a changé |
+| `wgpu` | Dans le moteur 3D : fait travailler la carte graphique, sous Windows comme sous Linux |
+| `ts-rs` | Écrit pour le portail la forme exacte des données, pour que les deux restent d'accord |
+
+</details>
+
+### Node.js : l'équipe de tournage
+
+Node.js fait tourner du JavaScript hors du navigateur. MDE l'a choisi pour une raison simple : **le web a déjà d'excellents outils de texte et d'animation**.
+
+Rust le démarre pour un rendu et l'arrête à la fin. Entre deux films, le moteur ne prend donc aucune mémoire.
+
+<table>
+  <tr><th>Étape</th><th>Bibliothèque</th><th>Ce qu'elle fait</th></tr>
+  <tr><td rowspan="2"><b>Vérifier</b></td><td><code>zod</code></td><td>Refuse une demande mal remplie, et dit pourquoi</td></tr>
+  <tr><td><code>esbuild</code></td><td>Prépare en un instant les effets écrits en React</td></tr>
+  <tr><td rowspan="4"><b>Dessiner</b></td><td><code>react</code></td><td>Construit chaque effet comme une pièce à réglages</td></tr>
+  <tr><td><code>tailwindcss</code></td><td>Donne les couleurs, les tailles et les espaces</td></tr>
+  <tr><td><code>lucide</code>, <code>simple-icons</code></td><td>Fournissent les icônes et les logos</td></tr>
+  <tr><td><code>shiki</code></td><td>Colorie le code informatique montré à l'écran</td></tr>
+  <tr><td><b>Animer</b></td><td><code>gsap</code></td><td>Règle les entrées et les sorties dans les mises en page toutes prêtes</td></tr>
+  <tr><td><b>Parler</b></td><td><code>msedge-tts</code></td><td>Lit le texte à voix haute et donne la seconde de chaque mot</td></tr>
+  <tr><td><b>Filmer</b></td><td><code>playwright-core</code></td><td>Pilote un navigateur invisible, dans le moteur des longs documentaires</td></tr>
+  <tr><td><b>Écouter l'IA</b></td><td><code>@modelcontextprotocol/sdk</code></td><td>Présente les outils MCP à l'IA</td></tr>
+</table>
+
+FFmpeg n'est pas une bibliothèque : c'est un programme à part, que Node.js appelle pour monter la vidéo.
+
+### Le SDK Artistique : le traducteur
+
+Un **SDK** est une boîte à outils pour fabriquer quelque chose. Celui de MDE s'appelle **Artistique**. Il transforme quelques lignes en une image animée.
+
+<p align="center"><img src="guide-visuel/sdk.svg" width="100%" alt="Le SDK reçoit une description courte, la contrôle, en fait une page web, et cette page donne l'image de n'importe quel instant"></p>
+
+L'IA dit **quoi** montrer. Le SDK s'occupe du **comment**. Il accepte deux façons de travailler :
+
+| Façon | Ce que c'est | Pour quoi |
+| --- | --- | --- |
+| **Les mises en page prêtes** | 29 modèles en 6 familles : édition, cinéma, données, code, 3D, capture de site | Aller vite |
+| **Les effets de l'atelier** | Des pièces à réglages, à combiner, avec tes propres dessins | Un film qui ne ressemble qu'à lui |
+
+**Sa force : économiser la mémoire.** Il ne garde jamais tout le film ouvert.
+
+<p align="center"><img src="guide-visuel/memoire.svg" width="100%" alt="MDE garde une seule scène en mémoire et range les scènes finies sur le disque"></p>
+
+Une scène est dessinée, rangée sur le disque, puis oubliée. Sur quatre films d'essai, sans 3D, un rendu complet a pris entre 600 et 735 Mo au plus fort, navigateur compris, sur un PC de 8 Go. Le moteur 3D en ajoute quand un film s'en sert : jusqu'à 724 Mo dans nos mesures. Un ordinateur plus puissant dessine plusieurs scènes à la fois, pour aller plus vite.
+
+**Son effet :** l'IA écrit moins, se trompe moins, et un petit ordinateur suffit.
+
+## 9. Questions fréquentes
+
+| Question | Réponse |
+| --- | --- |
+| **Combien de temps pour un film ?** | Cela dépend de l'ordinateur et du film. Exemple mesuré sur un portable de 8 Go sans carte graphique dédiée : un film 3D de 24 secondes, en 1920×1080, en environ deux minutes |
+| **Est-ce que tout reste chez moi ?** | Le film est dessiné et rangé chez toi. Passent par Internet : l'IA, si elle répond en ligne, la recherche de photos, et la voix Edge si tu la choisis (son texte est envoyé à Microsoft) |
+| **C'est payant ?** | MDE est gratuit et libre. L'IA que tu relies a son propre prix |
+| **Quel ordinateur faut-il ?** | Windows ou Linux. Un portable de 8 Go suffit, une carte graphique va plus vite. Sous Linux, la 3D demande un pilote Vulkan. Mac n'a jamais été essayé |
+| **Et si le résultat ne me plaît pas ?** | Dis-le avec tes mots. L'ancien film reste, le nouveau s'appelle `v02` |
+| **Où sont mes films ?** | Dans `Vidéos/Motion Studio`, un dossier par film. Tu peux changer d'endroit dans les Réglages |
+
+Pour lancer MDE depuis son code, au lieu du zip : `.\scripts\start-dev.ps1`, expliqué dans le [README](../README.md#travailler-sur-mde).
+
+Trois films à ouvrir et à copier : [le chemin de l'eau](../examples/le-chemin-de-l-eau/film.json) (3D), [la visite des effets](../examples/visite-des-effets/film.json) (la boulangerie de ce guide), [le monde stylisé](../examples/visite-3d/film.json).
+
+## Le petit dictionnaire
 
 | Mot | En clair |
 | --- | --- |
@@ -430,17 +458,17 @@ Le film qui a servi à ce guide est dans [`examples/visite-des-effets/`](../exam
 | **Scène** | Un moment du film, avec son décor |
 | **Calque** | Une couche de l'image, posée sur les autres |
 | **Composant** | Un effet tout prêt, avec des réglages |
-| **JSON** | Un fichier texte rangé, lisible par l'ordinateur et par toi |
 | **Skill** | Un guide que l'IA lit avant de travailler |
+| **MCP** | La liste d'outils qu'une IA peut utiliser |
+| **JSON** | Un fichier texte rangé, lisible par l'ordinateur et par toi |
+| **Moteur 3D** | Le programme qui dessine un lieu en volume, avec sa lumière |
+| **ms** | Une milliseconde : il y en a 1 000 dans une seconde |
 | **Perspective** | Ce qui est loin paraît plus petit |
 | **SDK** | Une boîte à outils pour fabriquer quelque chose |
-| **Rust** | Le langage du programme qui organise tout |
+| **Rust** | Le langage du programme et du moteur 3D |
 | **Node.js** | Ce qui fait tourner le moteur de dessin |
 | **Bibliothèque** | Du code déjà écrit par d'autres, qu'on réutilise |
-| **MCP** | La liste d'outils qu'une IA peut utiliser |
 | **FFmpeg** | L'outil qui transforme des images en vidéo |
 | **MP4** | Le fichier vidéo final, lisible partout |
 
-</details>
-
-Pour aller plus loin : [l'architecture](ARCHITECTURE.md), [les outils de l'IA](MCP_SPECIFICATION.md), [le plan du logiciel](PLAN_LOGICIEL.md).
+Pour aller plus loin : [l'architecture](ARCHITECTURE.md), [le moteur 3D](architecture/moteur-3d.md), [les skills](architecture/skills.md), [les outils de l'IA](MCP_SPECIFICATION.md), [le plan du logiciel](PLAN_LOGICIEL.md).

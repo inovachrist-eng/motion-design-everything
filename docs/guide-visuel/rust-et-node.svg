@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 520" width="1480" height="520" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
-<title id="t">Rust et Node.js</title><desc id="d">Rust demande un rendu à Node.js, qui répond avec l'avancement ; chacun a ses bibliothèques.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 640" width="1480" height="640" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
+<title id="t">Rust et Node.js</title><desc id="d">Rust demande un rendu à Node.js, qui répond avec l'avancement ; chacun a ses bibliothèques. Pour une scène en volume, Node.js appelle le moteur 3D, lui aussi en Rust.</desc>
 <style>.m{font-family:Consolas,'SF Mono',Menlo,monospace;white-space:pre}</style>
 <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect x="0" y="0" width="1480" height="520" rx="18" fill="#f5f3ee"/>
+<rect x="0" y="0" width="1480" height="640" rx="18" fill="#f5f3ee"/>
 <rect x="40" y="40" width="560" height="440" rx="22" fill="#17181c"/>
 <text x="76" y="96" font-size="40" fill="#fff" font-weight="700" text-anchor="start">Rust</text>
 <text x="76" y="130" font-size="22" fill="#b9bcc4" font-weight="400" text-anchor="start">le chef de plateau, toujours là</text>
@@ -29,6 +29,13 @@
 <text x="916" y="384" font-size="20" fill="#5f636c" font-weight="400" text-anchor="start">photographie chaque image</text>
 <text x="916" y="414" font-size="22" fill="#e8501f" font-weight="600" text-anchor="start" class="m">ffmpeg</text>
 <text x="916" y="440" font-size="20" fill="#5f636c" font-weight="400" text-anchor="start">monte la vidéo et le son</text>
+<rect x="40" y="510" width="1400" height="96" rx="22" fill="#14252f"/>
+<path d="M92 584 L132 530 L172 584 Z" fill="#c9803a"/><path d="M132 530 L172 584 L146 584 Z" fill="#8c5323"/>
+<text x="200" y="552" font-size="28" fill="#fff" font-weight="700" text-anchor="start">Le moteur 3D</text>
+<text x="200" y="584" font-size="21" fill="#dcdee3" font-weight="400" text-anchor="start">en Rust aussi ; Node.js l'appelle quand une scène est en volume</text>
+<text x="1090" y="552" font-size="22" fill="#ff9468" font-weight="600" text-anchor="start" class="m">wgpu</text>
+<text x="1090" y="584" font-size="20" fill="#dcdee3" font-weight="400" text-anchor="start">fait travailler la carte graphique</text>
+<path d="M1160 480 V500" stroke="#17181c" stroke-width="3" fill="none" stroke-linecap="round" marker-end="url(#a)"/>
 <path d="M612 190 H866" stroke="#17181c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
 <text x="740" y="172" font-size="22" fill="#17181c" font-weight="600" text-anchor="middle">« rends ce film »</text>
 <path d="M868 330 H614" stroke="#17181c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
