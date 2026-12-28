@@ -59,14 +59,17 @@ try {
   need((await client.listTools()).tools.some((t) => t.name === 'project_create'), 'les outils de l’IA sont servis');
 
   // The skill must travel with the program: an AI has nothing else to learn from.
-  const born = await ask('project_create', { title: 'Le pain lève', idea: 'Essai du paquet' });
+  const born = await ask('project_create', { title: 'Le pain lève', idea: 'Un titre en 3d, des particules' });
   const film = JSON.parse(born[0].text);
-  const method = born[1]?.text ?? '';
-  need(['## Décider seul', '## La vision', '## Ce qui ne se négocie pas', '# Faire un film court'].every((c) => method.includes(c)), `la méthode du skill arrive avec le projet (${method.length} caractères)`);
+  need(born[1]?.text.includes('mde/methode') && born[1].text.length < 9000, 'le projet commence par l’essentiel, et dit où est la suite');
+  const method = (await ask('get_skill', { name: 'mde/methode' }))[0].text;
+  need(['## Décider seul', '## La vision', '## Ce qui ne se négocie pas', '# Faire un film court'].every((c) => method.includes(c)), `la méthode du skill arrive en une demande (${method.length} caractères)`);
   const pages = [...new Set([...method.matchAll(/get_skill `(mde\/[a-z0-9-]+)`/g)].map((m) => m[1]))];
   for (const name of pages) await ask('get_skill', { name });
   need(pages.length > 9, `les ${pages.length} pages du skill s’ouvrent sans le dépôt`);
-  need(film.atelier?.length > 0, `l’atelier de départ propose : ${film.atelier?.map((a) => a.id).join(', ')}`);
+  need(Array.isArray(film.atelier) && film.atelier.length > 0, `l’atelier de départ propose : ${Array.isArray(film.atelier) ? film.atelier.map((a) => a.id).join(', ') : film.atelier}`);
+  need((await call('atelier_search', { query: 'hippopotame' })).say, 'l’atelier dit quand il n’a rien de proche');
+  need((await call('workspace', {})).program?.version, 'le programme dit sa version et son dossier');
   const taken = await call('atelier_use', { id: 'mots-portes-par-la-voix', project_id: film.path });
   need(taken.items.length === 2 && taken.scene?.props.phrase, 'un composant de l’atelier entre dans le projet, avec une scène prête et ce dont il a besoin');
   const scene = (id, title, voiceover) => ({ id, layout: 'chapter-card', title, voiceover, content: { title } });

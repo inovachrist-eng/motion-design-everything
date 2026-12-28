@@ -30,11 +30,15 @@ export const readyScene = (id: string, rules: Rules) => ({
   use: id, props: Object.fromEntries(Object.entries(rules).filter(([, r]) => r.requis).map(([k, r]) => [k, r.exemple ?? null])),
 });
 
+/** Under this, only a common word brought it: showing it would send the film the wrong way. */
+const NEAR = 0.25;
+export const NOTHING_NEAR = 'Rien de proche dans l’atelier : dessine-le toi-même, puis garde-le avec atelier_save. Autres mots possibles : le geste (éclater, tisser, couler, tourner) plutôt que le sujet.';
+
 /** What the atelier already has for these words. */
 export async function known(words: string, limit = 6, of?: string) {
   const query = new URLSearchParams({ q: words, limit: String(limit), ...(of ? { kind: of } : {}) });
-  const found = await apiRequest<{ card: Card; why: string }[]>(`/api/atelier/search?${query}`);
-  return found.map((f) => short(f.card, f.why));
+  const found = await apiRequest<{ card: Card; score: number; why: string }[]>(`/api/atelier/search?${query}`);
+  return found.filter((f) => !words.trim() || f.score >= NEAR).map((f) => short(f.card, f.why));
 }
 
 async function take(id: string, project: string) {
@@ -48,7 +52,8 @@ export function registerAtelierTools(server: McpServer): void {
     query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
   }, async ({ query, kind, limit }) => {
     try {
-      return reply(await known(query ?? '', limit ?? 8, kind));
+      const found = await known(query ?? '', limit ?? 8, kind);
+      return reply(found.length ? found : { found: [], say: NOTHING_NEAR });
     } catch (e) {
       return reply({ ok: false, error: String(e instanceof Error ? e.message : e) }, true);
     }

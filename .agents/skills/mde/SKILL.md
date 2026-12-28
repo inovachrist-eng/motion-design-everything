@@ -59,6 +59,8 @@ Parce que la confiance se perd une seule fois :
 | Besoin | Fichier |
 | --- | --- |
 | Un film court | [film.md](references/film.md) |
+| Showreel, bande démo, film mené par la musique | [showreel.md](references/showreel.md) |
+| Tous les réglages de film.json | [film-json.md](references/film-json.md) |
 | Reprendre ce qui a marché, ranger pour la suite | [atelier](references/atelier.md) |
 | Direction visuelle | [direction.md](references/direction.md) |
 | Histoire, découpage, voix | [recit.md](references/recit.md) |

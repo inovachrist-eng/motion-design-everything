@@ -41,13 +41,19 @@ export function loadSkillContent(asked: string): { entry: SkillRegistryEntry; co
   return { entry, content };
 }
 
+/** What an AI without the source code can use: a link becomes the page to ask for, and what needs the repository is left out. */
+export function forMcp(content: string): string {
+  return content
+    .replace(/\[([^\]]+)\]\((?:references\/)?([a-z0-9-]+)\.md\)/g, 'get_skill `mde/$2`')
+    .split(/\r?\n\r?\n/).filter((p) => !p.startsWith('Sans MCP, depuis le dépôt')).join('\n\n').trim();
+}
+
 /** One chapter of the skill, read from the guide itself: improving the guide improves what every AI receives. */
 export function skillChapter(title: string): string {
   const { content } = loadSkillContent('mde');
   const chapter = content.split(/\r?\n(?=## )/).find((c) => c.startsWith(`## ${title}`));
   if (!chapter) throw new Error(`Chapter not found in the mde skill: ${title}`);
-  // A link to a file means nothing through MCP: the page is asked by its name.
-  return chapter.replace(/\[([^\]]+)\]\(references\/([a-z0-9-]+)\.md\)/g, 'get_skill `mde/$2`').trim();
+  return forMcp(chapter);
 }
 
 /** The lasting tastes of the person: those of their workspace, else those of the repository. */
@@ -60,9 +66,22 @@ function tastes(workspace: string): string {
 export function methodFor(workspace: string): string {
   return [
     skillChapter('Décider seul'), skillChapter('La vision'), tastes(workspace), skillChapter('Ce qui ne se négocie pas'),
-    loadSkillContent('mde/film').content.replace(/\[([a-z0-9-]+)\.md\]\(\1\.md\)/g, 'get_skill `mde/$1`').trim(),
+    forMcp(loadSkillContent('mde/film').content),
     skillChapter('Où trouver le détail'),
   ].filter(Boolean).join('\n\n');
+}
+
+/** Said when a project is made: ten lines, then the page to ask for. */
+export function essentialFor(workspace: string): string {
+  return [`## L'essentiel
+1. Une idée par film : ce qu'on doit ressentir ou comprendre à la fin, en une phrase.
+2. L'atelier d'abord : \`atelier_use\` rend des scènes prêtes à régler. Si rien n'est proche, dessine : ce n'est pas un échec.
+3. Une image forte par scène, jamais une liste. L'objet du début revient à la fin, changé.
+4. Rien d'inventé : ni chiffre, ni avis, ni logo.
+5. Toute l'image se calcule depuis \`t\`, la seconde de la scène.
+6. \`project_write\`, \`project_preview\`, corriger, regarder encore, puis \`project_render\`.
+
+**Maintenant, une seule fois : get_skill \`mde/methode\`.** C'est la méthode entière et la façon d'écrire film.json. Pour un showreel ou un film mené par la musique, ajoute get_skill \`mde/showreel\`.`, tastes(workspace)].filter(Boolean).join('\n\n');
 }
 
 const looked = new Set<string>();

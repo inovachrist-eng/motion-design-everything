@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { checkFilm, fileIn, writeFiles } from './project-files.ts';
+import { atelierItemsOf, checkFilm, fileIn, shareCopy, strip, writeFiles } from './project-files.ts';
 
 let root: string;
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-projet-')); });
@@ -33,4 +33,24 @@ it('says at once what is wrong in film.json', () => {
   expect(checkFilm(root)).toMatchObject({ ok: false });
   writeFiles(root, [{ path: 'film.json', content: film({ couleur: '#102030' }) }]);
   expect(checkFilm(root)).toMatchObject({ ok: true, seconds: 3 });
+});
+
+it('finds the twelve pictures around a second, at the pace of the film', () => {
+  fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify({ direction: { fps: 60 }, scenes: [] }));
+  const at = strip(root, 1);
+  expect(at).toHaveLength(12);
+  expect(at[5]).toBeCloseTo(1, 5);
+  expect(at[1]! - at[0]!).toBeCloseTo(1 / 60, 5);
+  expect(strip(root, 0)[0]).toBe(0);
+});
+
+it('asks an opinion only on the items the film shows', () => {
+  for (const id of ['ruban-tisse', 'rythme', 'oublie']) fs.mkdirSync(path.join(root, 'atelier', id), { recursive: true });
+  fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify({ scenes: [{ layers: [{ use: 'ruban-tisse' }, { use: './moi.tsx' }] }] }));
+  fs.writeFileSync(path.join(root, 'moi.tsx'), "import { arrive } from './atelier/rythme/rythme.ts';");
+  expect(atelierItemsOf(root)).toEqual(['rythme', 'ruban-tisse'].sort());
+});
+
+it('shares only a finished video of the project', async () => {
+  await expect(shareCopy(root, '../v01.mp4', 10)).rejects.toThrow();
 });

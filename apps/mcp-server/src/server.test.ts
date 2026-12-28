@@ -45,6 +45,11 @@ describe('Motion Studio MCP Server helpers', () => {
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(a), client.connect(b)]);
     const call = async (name: string, args: object) => JSON.parse(((await client.callTool({ name, arguments: args as Record<string, unknown> })).content as { text: string }[])[0]!.text);
+    // An AI sees first which tools are for a film. None is left without a family.
+    const { tools } = await client.listTools();
+    expect(tools.length).toBeGreaterThanOrEqual(81);
+    for (const t of tools) expect(t.description, t.name).toMatch(/^\[[A-Z][^\]]+\] /);
+    expect(tools.filter((t) => t.description!.startsWith('[Film] ')).map((t) => t.name)).toEqual(expect.arrayContaining(['project_create', 'project_preview', 'project_share']));
     const list = await call('film_elements', {});
     expect(list.kinds).toContain('donut');
     expect(list.transitions).toHaveLength(8);

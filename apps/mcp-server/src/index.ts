@@ -38,8 +38,9 @@ import { apiRequest, compactJson, paginate } from './client.ts';
 import { registerProjectFiles } from './project-files.ts';
 import { registerFilmTools } from './film-tools.ts';
 import { tellEverything } from './journal.ts';
-import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
+import { forMcp, loadSkillContent, loadSkillRegistry, methodFor } from './skills-loader.ts';
 import { registerAtelierTools } from './atelier-tools.ts';
+import { nameFamilies } from './families.ts';
 import { registerWebTools } from './web-tools.ts';
 import { registerWorkspaceTools } from './workspace-tools.ts';
 
@@ -52,14 +53,14 @@ const SCRIPTS_DIR = path.join(REPO_ROOT, 'scripts');
 /** Said once at the connection: the short way, for an AI that knows nothing of this program. */
 const START = `Motion Studio makes videos of every kind (story, advert, explanation, social clip, title, loop, data, music), seen live by the person in its portal. You need no terminal and no source code.
 Short way for a video:
-1. project_create: makes the folder, and returns the method to follow, the tastes of the person and what the atelier already has for this idea. Read it before writing.
+1. project_create: makes the folder, and returns the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode", once: how to write the film. Read it before writing.
 2. atelier_use with every item you want, in one call: ready scenes and their settings. Draw yourself what is missing.
 3. project_write: film.json, components and data in one call. It says what is wrong.
 4. project_preview: look at the film in one picture and answer the questions that come with it. Fix all you see in one project_write, look again.
 5. project_render, then project_render_status with wait_sec: returns the finished video in pictures.
 6. atelier_save and atelier_feedback: leave something better for the next one.
 7. project_remarks: what the person pointed at in the picture, with its second and its scene. Read it whenever they ask for a change, correct, then answer each one.
-To go further on one point (story, camera and 3D, pictures, web page, audit): get_skill with "mde/<page>"; "mde" is the whole method. Voice-led documentary: get_skill "mde/format", then the film_* tools. Pictures and videos: search_stock_media, download_media. Logos and icons: search_icons.`;
+To go further on one point (story, camera and 3D, pictures, web page, audit): get_skill with "mde/<page>"; "mde" is the whole method. Showreel, pure motion or music-led film: get_skill "mde/showreel". All that film.json accepts: "mde/film-json". Every tool says its family first, between brackets: for a film, [Film], [Atelier] and [Method] are enough. Voice-led documentary: get_skill "mde/format", then the film_* tools. Pictures and videos: search_stock_media, download_media. Logos and icons: search_icons.`;
 
 interface AsyncMdeJob {
   job_id: string;
@@ -150,6 +151,7 @@ export function createMotionStudioMcpServer(): McpServer {
   }, { instructions: START });
 
   tellEverything(server);
+  nameFamilies(server);
 
   // First in the list: what most films need.
   registerWorkspaceTools(server);
@@ -721,11 +723,14 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'get_skill',
-    'Load one guide: "mde/film" is enough for a short film; "mde" is the whole method, and names its other pages (mde/recit, mde/medias, mde/direction…).',
+    'Load one guide: "mde/methode" is what a film needs, asked once before writing it (how to decide, the honesty rules, how to write film.json); "mde" is the whole method, and names its other pages (mde/recit, mde/medias, mde/direction…).',
     { name: z.string().min(1) },
     async ({ name }) => {
-      const { content } = loadSkillContent(name);
-      return { content: [{ type: 'text', text: content }] };
+      // The method with the tastes of the person: asked once, when a film begins.
+      const text = name === 'mde/methode'
+        ? methodFor(await apiRequest<{ path: string }>('/api/film-workspace').then((w) => w.path, () => ''))
+        : forMcp(loadSkillContent(name).content);
+      return { content: [{ type: 'text', text }] };
     },
   );
 
