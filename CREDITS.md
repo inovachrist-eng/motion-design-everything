@@ -39,12 +39,13 @@ Nous avons étudié ces projets avant d'écrire notre propre version. Le détail
 | [MotionForge](https://github.com/aykutucesai/motionforge) | La planche-contact et l'alerte sur les textes trop denses | MIT |
 | [ft-motion](https://github.com/imserhatdemir/ft-motion) | La planche-contact et les mouvements calculés | MIT |
 | [Genmotion](https://github.com/Afnanksalal/genmotion) | Les ressorts, les couleurs et le bruit reproductibles | MIT |
-| [Impeccable](https://github.com/pbakaus/impeccable) | L'exigence de finition visuelle | Apache-2.0 |
+| [Impeccable](https://github.com/pbakaus/impeccable) | L'exigence de finition visuelle, chercher hors du cliché, rendre plus fort sans ajouter d'effets | Apache-2.0 |
+| [Taste Skill](https://github.com/Leonxlnx/taste-skill) | Finir un dessin, le moment fort tiré d'un fait, les tics d'écriture des IA | MIT |
 | [skill-motion-graphic](https://github.com/hculap/skill-motion-graphic) | La critique notée, avec une règle pour s'arrêter | MIT |
 | [motion-design-skills](https://github.com/iart-ai/motion-design-skills) (iart-ai) | Un langage de mouvement par film | MIT |
 | [motion-design-skills](https://github.com/iamsaipreetham/motion-design-skills) (iamsaipreetham) | Des recettes par type de film, le tableau des défauts | MIT |
 
-Nous avons aussi étudié [Motion-graphics-skill](https://github.com/mattypark/Motion-graphics-skill), [Taste Skill](https://github.com/Leonxlnx/taste-skill), [Motion Anything](https://github.com/nexu-io/motion-anything), [Lumina](https://github.com/lumina-rs/lumina), [Motion Lab](https://github.com/berlinify/motion-lab) et [Marketing Videos](https://github.com/sub-level/marketing-videos). [Remotion](https://www.remotion.dev) a compté dans les premiers plans du projet, sans être utilisé par le moteur.
+Nous avons aussi étudié [Motion-graphics-skill](https://github.com/mattypark/Motion-graphics-skill), [Motion Anything](https://github.com/nexu-io/motion-anything), [Lumina](https://github.com/lumina-rs/lumina), [Motion Lab](https://github.com/berlinify/motion-lab) et [Marketing Videos](https://github.com/sub-level/marketing-videos). [Remotion](https://www.remotion.dev) a compté dans les premiers plans du projet, sans être utilisé par le moteur.
 
 ## Les langages qui ont inspiré le format MDE
 

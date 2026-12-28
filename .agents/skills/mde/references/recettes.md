@@ -27,6 +27,7 @@ Lire seulement celle qui sert. Chacune dit ce qui porte le film, ses chiffres, e
 ## Dessin à la main
 
 - Le trait vit : trois versions du même dessin, changées toutes les 2 à 4 images. Le fond change moins souvent, ou pas.
+- L'objet lui-même : [dessin.md](dessin.md).
 - Papier, hachures dans le sens de la forme, couleur qui déborde un peu. Poses franches, tenues, peu d'images entre deux.
 - *Erreur :* le tremblement partout, sans pose lisible.
 

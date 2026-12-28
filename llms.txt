@@ -16,6 +16,7 @@ Lire `.agents/skills/mde/SKILL.md` en entier, puis le suivre. Ce skill suffit : 
 - Pages web et écrans : `.agents/skills/mde/references/interface.md`
 - Moteurs, commandes, MCP : `.agents/skills/mde/references/moteurs.md`
 - Animer, courbes et durées : `.agents/skills/mde/references/animation.md`
+- Dessiner un objet, un décor, un personnage : `.agents/skills/mde/references/dessin.md`
 - Lumière, matière, 3D : `.agents/skills/mde/references/volume.md`
 - Recettes par type de film : `.agents/skills/mde/references/recettes.md`
 - Son : `.agents/skills/mde/references/son.md`

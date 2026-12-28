@@ -38,7 +38,7 @@ Regarder le film → trouver le plus faible → chercher dans l'atelier → corr
 
 ## Les six dépôts étudiés
 
-Étudiés le 27 et 28 décembre 2026, dans leur code et pas seulement leur présentation. Les quatre premiers ont été lus en entier. Pour Taste Skill et Impeccable, faits pour des sites web, seuls le guide principal et les pages sur le mouvement et la critique ont été lus.
+Étudiés le 27 et 28 décembre 2026, dans leur code et pas seulement leur présentation. Les quatre premiers ont été lus en entier. Taste Skill et Impeccable sont faits pour des sites web et très gros : ont été lus leur guide principal et, au moins pour leurs règles principales, les pages sur l'histoire, l'idée d'image, le dessin, l'écriture, le mouvement, la création, la critique et l'amplification. Leurs scripts, leurs bibliothèques de modèles et leurs pages propres au web n'ont pas été étudiés.
 
 | Dépôt | Licence | Sa force | Sa limite | Ce que MDE en tire |
 | --- | --- | --- | --- | --- |
@@ -46,8 +46,8 @@ Regarder le film → trouver le plus faible → chercher dans l'atelier → corr
 | [mattypark/Motion-graphics-skill](https://github.com/mattypark/Motion-graphics-skill) | aucune | fichier de reprise, voix d'abord | 54 Ko dans un seul fichier | des principes seulement, réécrits : `REPRISE.md`, ordre du son |
 | [iart-ai/motion-design-skills](https://github.com/iart-ai/motion-design-skills) | MIT | un langage de mouvement par film | beaucoup de pages proches | la phrase du mouvement, durées et distance, `animation.md` |
 | [iamsaipreetham/motion-design-skills](https://github.com/iamsaipreetham/motion-design-skills) | MIT | cinq recettes précises, tableau des défauts | les mêmes blocs répétés cinq fois | `recettes.md`, `volume.md`, `defauts.md` |
-| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT | refus du générique, comparaison à des pairs | sites web seulement | installé pour le web ; rien de repris pour les films |
-| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 | « un seul moment fort », contrôle sur images | sites web seulement | installé pour le web ; idée déjà présente dans MDE |
+| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT | refus du générique, comparaison à des pairs | sites web seulement | `dessin.md`, le moment fort tiré d'un fait, la chose qui voyage, les tics d'écriture. Installé pour le web |
+| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 | sept pistes hors du cliché, plus fort sans plus d'effets | sites web seulement | `direction.md`, essais rapides et « plus fort » dans `critique.md`. Installé pour le web |
 
 ### Comparaison
 
@@ -70,7 +70,8 @@ Regarder le film → trouver le plus faible → chercher dans l'atelier → corr
 
 ## Ce qui a changé le 28 décembre 2026
 
-- Cinq pages nouvelles : `animation`, `son`, `volume`, `recettes`, `defauts`.
+- Six pages nouvelles : `animation`, `dessin`, `son`, `volume`, `recettes`, `defauts`.
+- Récit, direction et critique complétés : moment fort tiré d'un fait, tics d'écriture, sept pistes, essais sans mots et sans son.
 - Cinq petits skills du logiciel réunis en un seul, `logiciel-motion-studio`, avec toutes leurs règles.
 - Deux composants réglés en JSON, tirés du film « Dark in Nubia » : `photo-eclairee` et `signes-graves`.
 - Une leçon mesurée : `shader-rapide-et-propre`.
@@ -79,8 +80,8 @@ Regarder le film → trouver le plus faible → chercher dans l'atelier → corr
 | Mesure | Avant | Après |
 | --- | --- | --- |
 | Skills au registre | 7 | 3 |
-| Lu d'office au début d'un film (guide, hors goûts), en caractères | 8 598 | 8 830 |
-| Pages à la demande | 13, 45 389 caractères | 18, 60 775 caractères |
+| Lu d'office au début d'un film (guide, hors goûts), en caractères | 8 598 | 9 011 |
+| Pages à la demande | 13, 45 389 caractères | 19, 67 435 caractères |
 | Temps par image 3D, huit lieux et les plans | 100 | 49 à 92, voir [moteur-3d.md](moteur-3d.md) |
 
 ## Ce qui n'est pas prouvé

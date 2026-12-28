@@ -47,6 +47,16 @@ Trois plans glissent à des vitesses différentes : fond 0,2, sujet 1, premier p
 
 Par ordre de force : la même forme au même endroit dans les deux images · un objet qui emporte le cadre · entrer dans un détail · la coupe franche sur un mot ou un coup · le fondu, pour le temps qui passe seulement. Garder la direction et la vitesse à travers la coupe : si l'image part à gauche, la suivante arrive en allant à gauche. L'œil doit déjà être au bon endroit.
 
+## Ouvrir le film
+
+Un seul mouvement sur le sujet lui-même, dans les premières secondes :
+
+- **Entrer** : la caméra avance vers une ouverture du sujet (porte, fenêtre, écran), et la scène suivante est dedans.
+- **Réduire** : l'image plein cadre devient un détail d'une plus grande.
+- **Écarter** : l'image naît entre deux mots et les pousse hors du cadre.
+- **Assembler** : les morceaux du vrai objet se rejoignent, un par mot.
+- **Tenir** : une image forte, immobile, une voix. Souvent le meilleur choix.
+
 ## Flou de mouvement
 
 Seulement quand un objet parcourt plus de 3 % du cadre par image. Le plus simple : un étirement dans le sens du geste, plus un flou léger. Moyenner plusieurs images par image finale est plus beau et multiplie le temps de rendu d'autant.

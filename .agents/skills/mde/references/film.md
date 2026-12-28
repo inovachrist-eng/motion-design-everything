@@ -42,7 +42,7 @@ Toute l'image se calcule depuis `t`, la seconde de la scène : ni minuterie, ni 
 
 - Chiffre ou mot principal 160 à 320 px et plus, texte 40 px au moins, crédit 30 px au moins. Marges de 96 px.
 - Une foule d'objets garde au premier plan quelques-uns qu'on reconnaît : trop petits, ils deviennent une texture.
-- Avant le code, une ligne par scène : ce qu'on comprend, l'image, ce qui change, ce qui mène à la suite.
+- Avant le code, une ligne par scène : ce qu'on comprend, l'image, ce qui change, ce qui mène à la suite. Un objet du début revient à la fin, changé. Le plus grand mouvement montre un vrai fait du sujet.
 - Entrer en 0,4 à 0,8 s, sortir plus vite, décaler de 0,08 s, s'arrêter 0,3 s avant le moment fort. Un objet posé a une ombre qui le touche. Plus loin : [animation.md](animation.md).
 - Un seul sujet, qui occupe les deux tiers du cadre. Une couleur vive, réservée à ce qu'il faut regarder. De l'air entre un chiffre et ses mots.
 - Quelque chose change toutes les 3 secondes, pour une raison. Un objet passe d'une scène à la suivante. Pas de rangées ni de traits décoratifs.
