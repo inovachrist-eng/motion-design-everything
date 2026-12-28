@@ -4,6 +4,19 @@ Toutes les modifications notables de **Motion Studio** sont documentées dans ce
 
 ## [Non publié]
 
+### Ajouté : le moteur 3D dessine plus que des lieux
+- **Points, traits et voiles de lumière**, jusqu'à des centaines de milliers, qui changent de forme : `scene-hdr` et `nuees` dans `film.json`.
+- **Métal, verre et reflets de lampes**, halo, flou de mouvement, arêtes fines, et une fonction WGSL à soi pour une forme.
+- **L'outil de son du MCP** et la recherche de l'atelier par technique.
+- **Plans très courts** : un plan sans voix sous 1,5 s donne un avertissement, plus un refus, et garde sa durée exacte.
+- **« Le point sur les i »**, une vidéo d'une minute en haut du README, qui montre ce que MDE sait faire.
+
+### Corrigé : les vidéos dans une scène
+- Le rendu final s'arrêtait, faute de pouvoir lire les images de la vidéo.
+- La première image était blanche.
+- Une image sur trois était montrée deux fois, et la suivante sautée.
+- Le MCP refusait d'écrire un fichier `.wgsl`.
+
 ### Ajouté
 - **Portail** refait et inclus dans l'exécutable : Accueil, Films, Rendus, Voix, Bibliothèque, Connexion IA, Réglages, en clair et en sombre.
 - **Espace de travail** : un projet = un dossier, choisi dans les Réglages ou par l'outil MCP `workspace`. Le temporaire va dans le dossier de données du système.

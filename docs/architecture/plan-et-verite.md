@@ -80,6 +80,14 @@ L'atelier d'abord, comme demandé. Une étape est finie quand sa preuve existe, 
 | 7 | `scene-3d` par défaut dès qu'il y a de la 3D | Une IA qui dessine sa 3D à la main doit dire pourquoi, avant |
 | 8 | Refaire un plan de Mercure avec ton moteur, puis décider du film | Comparaison des deux images et des deux temps |
 
+Étape 6, le 28 décembre : le moteur sait faire points, traits, voiles, halo, flou de mouvement et métal à reflets de lampes. Un produit vu de près a maintenant du métal et du verre, mais le film écrit à la main reste nettement plus beau : c'est l'avis de la personne, confirmé sur les images en pleine taille. J'avais d'abord écrit le contraire, à tort, d'après de petites vignettes. Le suivi est dans [plan-tokens-et-moteur.md](plan-tokens-et-moteur.md).
+
+Le même jour, un duel de trois scènes contre Three.js a montré que le moteur était mal optimisé. Corrigé : particules 3,5 fois plus rapides, anneau sans couture, or qui reflète, arêtes fines. La vidéo finie sort maintenant plus vite que Three.js sur les trois scènes, avec un seul passage par mesure ; le dessin seul reste plus lent sur deux. Chiffres : [moteur-3d.md](moteur-3d.md). Les plans fil de fer et particules de NEXORA sont refaits et attendent ton avis ; bords, lumière et fond ne sont pas commencés.
+
+Puis un vrai showreel de 10 secondes a été fait deux fois, avec le moteur et avec Three.js. Là, **Three.js gagne : 69 s contre 92 s.** Le flou de mouvement du moteur redessine tout jusqu'à dix fois. Le plan pour passer sous 35 s est écrit, pas commencé : [plan-moteur.md](plan-moteur.md).
+
+Le plan de la prochaine version, où une scène s'écrit au lieu d'être choisie dans une liste, est dans [mde-langage.md](mde-langage.md). Il n'est pas commencé. L'entraînement 5, une vidéo d'une minute faite par le MCP, a servi à trouver ce qui manque.
+
 Avant l'étape 3, le benchmark demandé le 28 décembre passe d'abord : [benchmark/README.md](../../benchmark/README.md). Il apporte aussi la preuve de l'étape 5. Le logiciel ne change pas pendant qu'on le mesure.
 
 ### Ce que l'étape 1 ne sait pas encore faire

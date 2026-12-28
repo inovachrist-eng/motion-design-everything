@@ -1,5 +1,20 @@
 # Motion Design Everything (MDE)
 
+<p align="center"><a href="docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i : une boule orange sert de point au i de chaque mot et traverse des lettres en 3D, dix lieux, de vraies vidéos et un zoom sans fin"></a></p>
+
+<p align="center"><b><a href="docs/guide-visuel/le-point-sur-les-i.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
+
+**« Le point sur les i »** a été faite par une IA avec MDE. Une boule orange est le point du i de chaque mot, et chaque mot montre une chose que MDE sait faire :
+
+| Mot | Ce qu'on y voit |
+| --- | --- |
+| point, vite | Dessin et typographie animés, calés sur la musique |
+| ligne, matière | Le moteur 3D : métal, marbre, bois, reflets, ombres |
+| brille | Un mot plat qui devient un volume, brille et se déforme (WebGL) |
+| ici | Le même mot dans dix lieux en 3D |
+| vie | De vraies vidéos, puis une méduse en 150 000 points de lumière |
+| infini, imagine | Un zoom sans fin, et le flou de mouvement |
+
 MDE fabrique des vidéos de motion design. Tu décris ta vidéo à une IA comme Claude Code, elle écrit le film, et MDE le dessine, l'anime et en fait un MP4. Un portail, ouvert dans ton navigateur, montre tes films et ce qui est en cours.
 
 Tout tourne sur ton ordinateur, sur `127.0.0.1`.

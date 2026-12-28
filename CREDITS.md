@@ -24,6 +24,7 @@ Ces fichiers ont été écrits par d'autres. Ils gardent leur licence d'origine.
 | [HyperFrames](https://github.com/heygen-com/hyperframes) (HeyGen) : compétence sur les médias | `.agents/skills/media-use` | [Apache-2.0](licenses/hyperframes-LICENSE.txt) |
 | [Impeccable](https://github.com/pbakaus/impeccable) (pbakaus) : compétence de design | `.agents/skills/impeccable` | [Apache-2.0](licenses/impeccable-LICENSE.txt), [notice](licenses/impeccable-NOTICE.md) |
 | Bruitages Pixabay, repris du skill ci-dessus. Absents du logiciel à télécharger, qui calcule les siens | `packages/mde-render/sfx` | [Pixabay](packages/mde-render/sfx/CREDITS.md) |
+| Deux plans de la vidéo « Le point sur les i » : un cerf-volant (Rajeev) et une fête (Mikhail), sur Pexels | `docs/guide-visuel/le-point-sur-les-i.mp4` | [Pexels](https://www.pexels.com/license/) |
 | Police EB Garamond | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-eb-garamond.txt) |
 | Police Inter | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-inter.txt) |
 | Police Bricolage Grotesque (`affiche.woff2`) | `packages/atelier-depart/scripts/polices` | [OFL](packages/atelier-depart/scripts/polices/OFL-affiche.txt) |
