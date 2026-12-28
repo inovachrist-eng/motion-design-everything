@@ -1,0 +1,49 @@
+<!doctype html><meta charset=utf8><link rel=icon href=data:,>
+<script type=importmap>{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type=module>
+// Des lettres en volume depuis une vraie police : le contour est lu dans l'image de la lettre, puis épaissi, arêtes adoucies.
+import * as T from 'three'; import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'; import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+const f = new FontFace('A', 'url(/polices/affiche.woff2)', { weight: '200 800', stretch: '75% 100%' }); document.fonts.add(await f.load());
+const EM = 1000, FONTE = `800 ${EM}px A`;
+const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+x.font = FONTE; const CAP = x.measureText('H').actualBoundingBoxAscent;
+function contours(l) {
+  x.font = FONTE; const m = x.measureText(l), g = 20, w = Math.ceil(m.actualBoundingBoxRight + m.actualBoundingBoxLeft) + 2 * g, h = Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 2 * g;
+  c.width = w; c.height = h; x.font = FONTE; x.fillText(l, g + m.actualBoundingBoxLeft, g + m.actualBoundingBoxAscent);
+  const d = x.getImageData(0, 0, w, h).data, v = (i, j) => d[(j * w + i) * 4 + 3] / 255 - .5, suite = new Map();
+  const cle = (p) => p[2];
+  // Marching squares : chaque case donne un bout de contour, l'intérieur à gauche.
+  for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
+    const a = v(i, j), b = v(i + 1, j), e = v(i + 1, j + 1), k = v(i, j + 1), n = (a > 0) | (b > 0) << 1 | (e > 0) << 2 | (k > 0) << 3; if (!n || n === 15) continue;
+    const H = [i + a / (a - b), j, `h${i},${j}`], D = [i + 1, j + b / (b - e), `v${i + 1},${j}`], B = [i + k / (k - e), j + 1, `h${i},${j + 1}`], G = [i, j + a / (a - k), `v${i},${j}`];
+    for (const [p, q] of { 1: [[G, H]], 2: [[H, D]], 3: [[G, D]], 4: [[D, B]], 5: [[G, H], [D, B]], 6: [[H, B]], 7: [[G, B]], 8: [[B, G]], 9: [[B, H]], 10: [[H, D], [B, G]], 11: [[B, D]], 12: [[D, G]], 13: [[D, H]], 14: [[H, G]] }[n]) suite.set(cle(p), [p, q]);
+  }
+  const boucles = [];
+  while (suite.size) { const [k0] = suite.keys(); let k = k0; const l2 = []; while (suite.has(k)) { const [p, q] = suite.get(k); suite.delete(k); l2.push([p[0], p[1]]); k = cle(q); } if (l2.length > 20) boucles.push(l2); }
+  const rdp = (p, e) => { if (p.length < 3) return p; const [a, b] = [p[0], p.at(-1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let m = 0, k = 0; for (let i = 1; i < p.length - 1; i++) { const d = Math.abs((b[0] - a[0]) * (a[1] - p[i][1]) - (a[0] - p[i][0]) * (b[1] - a[1])) / L; if (d > m) { m = d; k = i; } } return m > e ? [...rdp(p.slice(0, k + 1), e).slice(0, -1), ...rdp(p.slice(k), e)] : [a, b]; };
+  // Un coin lu dans des pixels est un tout petit pan coupé : il redevient un vrai coin.
+  const coins = (p) => { for (let i = 0; i < p.length && p.length > 3; i++) { const n = p.length, a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n], d = p[(i + 2) % n]; if (Math.hypot(c[0] - b[0], c[1] - b[1]) > 3) continue;
+    const u = [b[0] - a[0], b[1] - a[1]], v = [d[0] - c[0], d[1] - c[1]], z = u[0] * v[1] - u[1] * v[0], k = z ? ((c[0] - a[0]) * v[1] - (c[1] - a[1]) * v[0]) / z : 0, q = [a[0] + u[0] * k, a[1] + u[1] * k], m = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2];
+    p[i] = Math.hypot(q[0] - m[0], q[1] - m[1]) < 4 ? q : m; p.splice((i + 1) % n, 1); i = Math.max(-1, i - 2); } return p; };
+  const s = 1 / CAP;
+  return { avance: m.width * s, g: -m.actualBoundingBoxLeft * s, l: boucles.map((b) => { const m2 = b.length >> 1, p = [...rdp(b.slice(0, m2 + 1), .45).slice(0, -1), ...rdp([...b.slice(m2), b[0]], .45).slice(0, -1)]; return coins(p).map(([a, o]) => new T.Vector2((a - g) * s, (m.actualBoundingBoxAscent + g - o) * s)); }) };
+}
+const aire = (p) => T.ShapeUtils.area(p);
+window.lettre = async (l, epais = .3) => {
+  const k = contours(l), dehors = k.l.filter((p) => Math.abs(aire(p)) > 1e-4), grand = Math.sign(aire(dehors.reduce((a, b) => Math.abs(aire(a)) > Math.abs(aire(b)) ? a : b)));
+  const formes = dehors.filter((p) => Math.sign(aire(p)) === grand).map((p) => new T.Shape(p));
+  for (const t of dehors.filter((p) => Math.sign(aire(p)) !== grand)) { const o = formes.find((q) => T.ShapeUtils.area(q.getPoints()) && dedans(t[0], q.getPoints())); (o ?? formes[0]).holes.push(new T.Path(t)); }
+  let g = new T.ExtrudeGeometry(formes, { depth: epais - .05, bevelEnabled: true, bevelThickness: .025, bevelSize: .022, bevelOffset: -.022, bevelSegments: 3, curveSegments: 1 });
+  g.deleteAttribute('uv'); g = toCreasedNormals(g, .7);
+  // Une face plate reste plate : sans cela, ses grands triangles se voient dans la lumière.
+  { const p = g.attributes.position, n = g.attributes.normal, A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(); for (let i = 0; i < p.count; i += 3) { A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1).sub(A); C.fromBufferAttribute(p, i + 2).sub(A); B.cross(C).normalize(); if (Math.abs(B.z) > .999) for (let k = 0; k < 3; k++) n.setXYZ(i + k, 0, 0, Math.sign(B.z)); } }
+  g.computeBoundingBox(); const b = g.boundingBox;
+  const glb = await new GLTFExporter().parseAsync(new T.Mesh(g, new T.MeshStandardMaterial({ color: '#fff', roughness: .5, metalness: 0 })), { binary: true });
+  let s = ''; const o = new Uint8Array(glb); for (let i = 0; i < o.length; i += 32768) s += String.fromCharCode(...o.subarray(i, i + 32768));
+  return { lettre: l, avance: k.avance, gauche: k.g, large: b.max.x - b.min.x, bas: b.min.y, haut: b.max.y - b.min.y, epais: b.max.z - b.min.z, triangles: g.attributes.position.count / 3, glb: btoa(s) };
+};
+const dedans = (p, q) => { let r = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i].y > p.y !== q[j].y > p.y && p.x < (q[j].x - q[i].x) * (p.y - q[i].y) / (q[j].y - q[i].y) + q[i].x) r = !r; return r; };
+window.mot = (t) => { const k = document.createElement('canvas'); k.width = 2000; k.height = 700; const y = k.getContext('2d'); y.font = '800 640px A'; y.textAlign = 'center'; y.fillStyle = '#fff'; y.fillText(t, 1000, 350 + 640 * CAP / EM / 2); return k.toDataURL('image/png').split(',')[1]; };
+window.brut = (l) => contours(l).l.map((p) => [p.length, aire(p), p.slice(0, 16).map((q) => q.toArray().map((v) => +v.toFixed(3)))]);
+window.pret = 1;
+</script>

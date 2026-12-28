@@ -1,0 +1,21 @@
+plan, ms par image, ouverture, total ms
+1-weight.json  194.5500030517578  870  13629
+2-timing.json  518.9833374023438  716  33625
+3-flow.json  239.73333740234375  931  16348
+4-depth.json  232.0500030517578  884  16151
+5-claude.json  170.5  708  12176
+film entier 92655 ms
+mémoire au plus haut, Mo film-moteur.mjs {"moteur-3d.exe":902,"ffmpeg.exe":351}
+plan, ms par image, ouverture ms, instants mêlés
+1-weight  172  807  6.366666666666666
+2-timing  318  322  7.45
+3-flow  240  1056  1.3
+4-depth  180  768  6.466666666666667
+5-claude  105  446  4.3
+Chrome ouvert 3950 ms ; film entier 69126 ms
+mémoire au plus haut, Mo film-three.mjs {"chrome.exe":980}
+three sans flou 1-weight 23 ms
+three sans flou 2-timing 37 ms
+three sans flou 3-flow 68 ms
+three sans flou 4-depth 36 ms
+three sans flou 5-claude 21 ms

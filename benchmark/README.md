@@ -1,7 +1,7 @@
 # Benchmark MDE : plan de mesure et d'exécution
 
 Écrit le 28 décembre 2026. C'est le premier livrable demandé par [CONSIGNE.md](CONSIGNE.md), gardée mot pour mot.
-Rien n'a encore été mesuré sur les scénarios. MDE n'est pas modifié avant la fin des phases A, B et C.
+Un essai sur huit est mesuré : [NEXORA](baseline/B02/rapport.md). MDE n'est pas modifié avant la fin des phases A, B et C.
 
 ## 1. Ce que ce PC sait mesurer
 
@@ -81,8 +81,8 @@ Le pilote seul donnera le vrai chiffre. On décide de la suite après lui.
 | Étape | Contenu | État |
 | --- | --- | --- |
 | 1 | Plan, sujets, base SQLite, outil de mesure | **Fait** |
-| 2 | Figer la version, préparer les dossiers et le lanceur d'essai à partir de `scripts/agent-bench.mjs` | À faire |
-| 3 | Pilote A-B02, vérifier que chaque mesure arrive bien | À faire |
+| 2 | Figer la version (`c76963b`), préparer les dossiers : `preparer.mjs` et `regles.txt` | **Fait** |
+| 3 | Pilote A-B02 : [rapport](baseline/B02/rapport.md) | **Fait** |
 | 4 | A-B01 et A-B03 | À faire |
 | 5 | Phase B, puis C-vide et C-plein | À faire |
 | 6 | Causes, priorités P0 à P3, rapport final | À faire |

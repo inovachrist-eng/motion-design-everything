@@ -4,8 +4,9 @@
  *
  *   node benchmark/mesure.mjs reprendre                                  where the work stands, for a new session
  *   node benchmark/mesure.mjs essai <id> <phase> <scenario> <version> [conditions]
+ *   node benchmark/mesure.mjs figer <version>                            the version of every run not started yet
  *   node benchmark/mesure.mjs sonde <id> [secondes]                      CPU, RAM, GPU every 10 s, until Ctrl+C or the delay
- *   node benchmark/mesure.mjs importer <id> <transcript.jsonl>           real tokens, tools, compactions
+ *   node benchmark/mesure.mjs importer <id> <transcript.jsonl> [until]   real tokens, tools, compactions; until: an ISO time, when a person stepped in
  *   node benchmark/mesure.mjs valeur <id> <nom> <valeur|-> <unite> <mesure|estimation|indisponible> [preuve]
  *   node benchmark/mesure.mjs noter <id> <artistique|technique> <critere> <juge> <0-10> <preuve>
  *   node benchmark/mesure.mjs journal <demande|decision|constat|fait|reste> <texte>
@@ -45,7 +46,7 @@ function weigh(content) {
 }
 
 /** Reads a Claude Code transcript. A response is written in several lines: its last count is the right one. */
-export function readTranscript(text) {
+export function readTranscript(text, until = Infinity) {
   const tokens = new Map(), calls = new Map(), compactions = [], models = new Set();
   let first, last;
   for (const line of text.split('\n')) {
@@ -53,6 +54,7 @@ export function readTranscript(text) {
     try { o = JSON.parse(line); } catch { continue; }
     // Copies of a message kept for the provider have no date: the dated line is the real one.
     if (!o.timestamp || !['assistant', 'user', 'system'].includes(o.type)) continue;
+    if (Date.parse(o.timestamp) > until) break;
     first ??= o.timestamp; last = o.timestamp;
     if (o.subtype === 'compact_boundary') compactions.push({ at: o.timestamp, before: o.compactMetadata?.preTokens ?? null, after: o.compactMetadata?.postTokens ?? null });
     const m = o.message, u = m?.usage;
@@ -71,8 +73,8 @@ export function readTranscript(text) {
   return { tokens, calls, compactions, models: [...models], first, last };
 }
 
-export function importTranscript(db, id, text) {
-  const t = readTranscript(text);
+export function importTranscript(db, id, text, until) {
+  const t = readTranscript(text, until);
   if (!t.tokens.size) throw new Error('Aucun compte de tokens dans ce fichier.');
   db.exec('BEGIN');
   try {
@@ -140,8 +142,9 @@ async function main([cmd, ...a]) {
     const [id, phase, scenario, version, conditions] = a;
     const sha = crypto.createHash('sha256').update(fs.readFileSync(path.join(HERE, 'prompts', `${path.basename(scenario)}.txt`))).digest('hex');
     db.prepare('INSERT INTO essais (id, phase, scenario, version, conditions, prompt_sha) VALUES (?,?,?,?,?,?)').run(id, phase, scenario, version, conditions ?? null, sha);
-  } else if (cmd === 'sonde') await probe(db, a[0], Number(a[1] ?? 7200));
-  else if (cmd === 'importer') { importTranscript(db, a[0], fs.readFileSync(a[1], 'utf8')); show(report(db, a[0]).tokens); }
+  } else if (cmd === 'figer') db.prepare("UPDATE essais SET version = ? WHERE etat = 'prevu'").run(a[0]);
+  else if (cmd === 'sonde') await probe(db, a[0], Number(a[1] ?? 7200));
+  else if (cmd === 'importer') { importTranscript(db, a[0], fs.readFileSync(a[1], 'utf8'), a[2] ? Date.parse(a[2]) : undefined); show(report(db, a[0]).tokens); }
   else if (cmd === 'valeur') db.prepare('INSERT OR REPLACE INTO mesures VALUES (?,?,?,?,?,?)').run(a[0], a[1], a[2] === '-' ? null : Number(a[2]), a[3], a[4], a[5] ?? null);
   else if (cmd === 'noter') db.prepare('INSERT OR REPLACE INTO notes VALUES (?,?,?,?,?,?)').run(a[0], a[1], a[2], a[3], Number(a[4]), a[5]);
   else if (cmd === 'journal') db.prepare('INSERT OR IGNORE INTO journal (moment, genre, texte) VALUES (?,?,?)').run(now(), a[0], a[1]);

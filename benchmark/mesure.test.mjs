@@ -1,7 +1,7 @@
 // node --test benchmark/mesure.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { importTranscript, open, report } from './mesure.mjs';
+import { importTranscript, open, readTranscript, report } from './mesure.mjs';
 
 const line = (o) => JSON.stringify(o);
 const usage = (output, read = 100) => ({ input_tokens: 2, cache_creation_input_tokens: 10, cache_read_input_tokens: read, output_tokens: output });
@@ -25,6 +25,11 @@ test('real tokens are counted once and importing again changes nothing', () => {
   const r = report(db, 'e');
   assert.deepEqual([r.tokens.reponses, r.tokens.entree, r.tokens.cache_ecrit, r.tokens.cache_lu, r.tokens.sortie, r.tokens.pic_contexte], [2, 4, 20, 400, 57, 312]);
   assert.deepEqual([r.compactions, r.minutes, r.outils[0].outil, r.outils[0].erreurs, r.outils[0].secondes, r.outils[0].caracteres, r.outils[0].images], [1, 0.5, 'Read', 1, 4, 3, 1]);
+});
+
+test('what comes after a person stepped in is left out', () => {
+  const t = readTranscript(transcript, Date.parse('2026-12-28T10:00:10.000Z'));
+  assert.deepEqual([t.tokens.size, t.calls.size, t.last], [1, 1, '2026-12-28T10:00:05.000Z']);
 });
 
 test('an unknown run or an empty file is refused and leaves nothing', () => {
