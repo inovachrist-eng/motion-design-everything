@@ -1,0 +1,50 @@
+# Ce que le code montre et que personne n'écrit : un signe dans le code, puis les mots de la technique.
+# Un signe est cherché tel quel, sans tenir compte des majuscules. Les espaces du signe s'écrivent _.
+gl_pointsize particules points shader webgl
+gl.points particules points webgl
+instancedmesh instances copies volume
+getcontext('webgl shader webgl
+getcontext("webgl shader webgl
+getcontext('2d canvas dessin
+getcontext("2d canvas dessin
+fragcolor shader fragment
+void_mainimage shader fragment
+smin( metaballs fusion sdf liquide
+sdf( sdf forme
+raymarch raymarching sdf volume
+fbm( bruit fumee
+simplex bruit organique
+perlin bruit organique
+curl courant flux bruit
+bokeh flou profondeur
+bloom halo lumiere
+trail trainee mouvement
+strokedashoffset trace ligne
+stroke-dashoffset trace ligne
+getpointatlength trajet courbe
+clippath masque decoupe
+clip-path masque decoupe
+backdrop-filter verre flou
+feturbulence bruit deformation
+fedisplacementmap deformation
+mix-blend-mode melange
+rotatex( perspective volume
+rotatey( perspective volume
+preserve-3d perspective volume
+catmull courbe trajet
+bezier courbe trajet
+verlet corde physique
+spring( rebond physique
+measuretext texte lettre
+splittext lettre texte
+linegeometry ligne trait
+gl.lines ligne trait
+line_strip ligne trait
+tubegeometry tube trait volume
+extrudegeometry relief volume
+meshphysicalmaterial verre metal matiere
+meshstandardmaterial metal matiere
+shadowmap ombre volume
+d3-geo carte globe
+geojson carte
+fn_forme( nuee forme shader

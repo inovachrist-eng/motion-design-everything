@@ -647,6 +647,7 @@ impl Atelier {
                     name: p.name.clone(),
                     summary: p.summary.clone(),
                     state: AtelierState::Candidat,
+                    words: p.words.clone(),
                     links: p.links.clone(),
                     origin: Some(film.title.clone()),
                     ..blank()
@@ -1758,7 +1759,11 @@ mod tests {
                 scene.to_owned() + &"// chute\n".repeat(80),
             )
             .unwrap();
-            std::fs::write(dir.join("eau.ts"), "export const eau = 1;").unwrap();
+            std::fs::write(
+                dir.join("eau.ts"),
+                "export const eau = 'gl_PointSize = 2.; float d = smin(a, b, .3);';",
+            )
+            .unwrap();
             paths.push(dir);
         }
         library.refresh();
@@ -1784,6 +1789,9 @@ mod tests {
             .card
             .id
             .ends_with("goutte"));
+        // Its code draws particles, and nobody wrote it.
+        let by_craft = &a.search("particules metaballs", None, 2)[0];
+        assert!(by_craft.card.id.ends_with("goutte") && by_craft.score >= NEAR);
 
         // Another film starts from it, whole.
         let next = library

@@ -7,6 +7,7 @@ import { known, NOTHING_NEAR } from './atelier-tools.ts';
 import { apiRequest, compactJson } from './client.ts';
 import { atelierItemsOf, fileIn, folderOf, shareCopy, sheetOf } from './project-files.ts';
 import { analyseRhythm } from './rhythm.ts';
+import { soundOf } from './sound.ts';
 import { essentialFor, skillChapter } from './skills-loader.ts';
 
 export const reply = (x: unknown, isError = false) => ({ content: [{ type: 'text' as const, text: compactJson(x) }], isError });
@@ -103,6 +104,12 @@ export function registerWorkspaceTools(server: McpServer): void {
     megabytes: z.number().min(2).max(200).optional().describe('10 by default'),
   }, async ({ id, video, megabytes }) => {
     try { return reply(await shareCopy(await folderOf(id), video, megabytes ?? 10)); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
+  });
+
+  server.tool('check_sound', 'Check a sound without hearing it: loudness, peak, silences, an end cut short, and its shape as a row of digits (0 silent, 9 full), with what to correct. For the music before the render, or for the finished video. Do not write a script for that.', {
+    project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav or sorties/v01.mp4'),
+  }, async ({ project, path: name }) => {
+    try { return reply(await soundOf(fileIn(await folderOf(project), name))); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
   server.tool('analyze_rhythm', 'Hear the tempo of a piece of music: beats per minute, the second of each beat, and the strongest hits. Put bpm in direction.bpm of film.json: every component then receives temps, the beat of the film. bpm is null when no steady beat is heard.', {

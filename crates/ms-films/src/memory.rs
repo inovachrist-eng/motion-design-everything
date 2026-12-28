@@ -39,6 +39,8 @@ pub(crate) struct Piece {
     pub name: String,
     pub summary: String,
     pub body: String,
+    /// The techniques its code shows.
+    pub words: Vec<String>,
     pub ms: u64,
     /// The file and all it imports, by their place in the project.
     pub files: Vec<PathBuf>,
@@ -212,9 +214,14 @@ pub(crate) fn lived(e: &Entry, twin: bool) -> Option<Lived> {
         .map(|(p, text)| {
             let mut files = vec![p.clone()];
             let mut links = BTreeSet::new();
+            let mut words = BTreeSet::new();
             let mut at = 0;
             while at < files.len() && files.len() < 40 {
                 let text = std::fs::read_to_string(&files[at]).unwrap_or_default();
+                // What comes from the atelier is known there already.
+                if !files[at].starts_with(e.dir.join("atelier")) {
+                    words.extend(techniques_of(&text));
+                }
                 for i in imports_of(&files[at], &text) {
                     if i.starts_with(&e.dir) && !files.contains(&i) {
                         let place = i.strip_prefix(&e.dir).unwrap_or(&i);
@@ -246,6 +253,7 @@ pub(crate) fn lived(e: &Entry, twin: bool) -> Option<Lived> {
                 name: capital(&p.file_stem().unwrap_or_default().to_string_lossy()),
                 summary: first.map_or(made_for, |p| cut(p, 200)),
                 body: format!("{}\n\n{about}", said.join(" ")),
+                words: words.into_iter().map(str::to_owned).collect(),
                 ms: modified(p),
                 files,
                 links: links.into_iter().collect(),
@@ -266,6 +274,18 @@ pub(crate) fn lived(e: &Entry, twin: bool) -> Option<Lived> {
 /// How sure a tie is after `times` films where both served: 0.2, 0.36, 0.49…
 pub(crate) fn bond(times: u32) -> f64 {
     1.0 - 0.8_f64.powi(times as i32)
+}
+
+/// What is seen in the code and said nowhere: particles, masks, depth.
+fn techniques_of(text: &str) -> BTreeSet<&'static str> {
+    let text = text.to_lowercase();
+    include_str!("techniques.txt")
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| l.split_once(' '))
+        .filter(|(sign, _)| text.contains(&sign.replace('_', " ")) || text.contains(sign))
+        .flat_map(|(_, words)| words.split(' '))
+        .collect()
 }
 
 /// One line for each idea: a word in French or in English leads to the same place.

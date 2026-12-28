@@ -14,7 +14,7 @@ import { apiRequest, compactJson, useProgramTools } from './client.ts';
 import { questionsFor } from './skills-loader.ts';
 
 const run = promisify(execFile);
-const TEXT = /\.(json|tsx?|jsx|css|html|svg|md|txt|srt|csv)$/i;
+const TEXT = /\.(json|tsx?|jsx|wgsl|glsl|css|html|svg|md|txt|srt|csv)$/i;
 const COPY = /\.(png|jpe?g|webp|svg|mp4|webm|mov|mp3|wav|ogg|m4a|glb|json|csv|txt|srt)$/i;
 const PICTURE: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const MAX_TEXT = 60_000;
@@ -26,12 +26,16 @@ const picture = (file: string): Content => ({ type: 'image', data: fs.readFileSy
 const answer = async (work: () => Promise<Content[]>) => {
   try { return { content: await work() }; } catch (e) {
     const err = e as Error & { stderr?: string; killed?: boolean };
-    if (err.killed) return { content: [text({ ok: false, error: 'The computer is overloaded: this took too long and was stopped. Nothing is wrong in the film. Try again, with one or two scenes.' })], isError: true };
+    if (err.killed) return { content: [text({ ok: false, error: `Stopped after ${PATIENCE / 60_000} minutes, at this point: ${lastWords(err.stderr) || 'the browser had not started'}. The film may be right: try again with one scene (scenes) and two moments (at). get_system_metrics says whether the computer is busy.` })], isError: true };
     const said = (err.stderr?.trim() || err.message).split(/\r?\n/).filter((l) => !/^\s+at /.test(l)).join('\n');
     const closed = /fetch failed|aborted/i.test(said);
     return { content: [text({ ok: false, error: closed ? 'Motion Studio is not running. Start it, then try again.' : said.slice(-1500) })], isError: true };
   }
 };
+
+/** How long a preview may take before it is stopped. */
+const PATIENCE = 180_000;
+const lastWords = (said?: string) => said?.trim().split(/\r?\n/).filter((l) => !/^\s+at /.test(l)).pop()?.slice(0, 200);
 
 const inside = (root: string, file: string) => { const r = path.relative(root, file); return r !== '' && !r.startsWith('..') && !path.isAbsolute(r); };
 /** The folder of a project, from its id or its full path. A path must be in the workspace. */
@@ -109,6 +113,16 @@ export function strip(root: string, sec: number): number[] {
   return Array.from({ length: 12 }, (_, i) => (first + i) / pace);
 }
 
+/** A picture 960 wide at most: enough to judge it, three times lighter to read. */
+export async function light(file: string): Promise<Content> {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mde-image-')), 'image.jpg');
+  try {
+    await useProgramTools().catch(() => {});
+    await run('ffmpeg', ['-v', 'error', '-y', '-i', file, '-vf', "scale='min(960,iw)':-2", '-frames:v', '1', '-q:v', '3', out], { timeout: 30_000 });
+    return picture(out);
+  } catch { return picture(file); } finally { fs.rmSync(path.dirname(out), { recursive: true, force: true }); }
+}
+
 /** Twelve moments of a finished video in one light picture. */
 export async function sheetOf(video: string): Promise<Content> {
   const { stdout } = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]);
@@ -178,11 +192,11 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     return [text({ written: writeFiles(root, files), film: checkFilm(root) })];
   }));
 
-  server.tool('project_read', 'Read a file of a project. A picture is returned as a picture.', { project, path: z.string().min(1) }, ({ project, path: name }) => answer(async () => {
+  server.tool('project_read', 'Read a file of a project. A picture is returned as a picture, light enough to be looked at; full: true gives it whole, three times heavier, for a doubt on a detail.', { project, path: z.string().min(1), full: z.boolean().optional() }, ({ project, path: name, full }) => answer(async () => {
     const file = fileIn(await folderOf(project), name);
     if (PICTURE[path.extname(file).toLowerCase()]) {
       if (fs.statSync(file).size > 6_000_000) throw new Error(`${name}: picture too heavy to look at`);
-      return [picture(file)];
+      return [full ? picture(file) : await light(file)];
     }
     if (!TEXT.test(file)) throw new Error(`${name}: neither text nor picture`);
     const all = fs.readFileSync(file, 'utf8');
@@ -202,7 +216,7 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(repo, 'scripts', 'render-artistique.mjs'),
       '--spec', path.join(root, 'film.json'), '--preview-only', '--preview-dir', path.join(root, 'tmp', 'apercu'),
       ...(process.env.MDE_CACHE_DIR ? ['--cache-dir', path.join(process.env.MDE_CACHE_DIR, '..', 'scenes-web')] : []),
-      ...(at ? ['--preview-at', at.map((s) => Number(s.toFixed(4))).join(',')] : []), ...(scenes?.length ? ['--only-scenes', scenes.join(',')] : [])], { cwd: repo, timeout: 180_000, maxBuffer: 20e6 });
+      ...(at ? ['--preview-at', at.map((s) => Number(s.toFixed(4))).join(',')] : []), ...(scenes?.length ? ['--only-scenes', scenes.join(',')] : [])], { cwd: repo, timeout: PATIENCE, maxBuffer: 20e6 });
     const made = JSON.parse(stdout.trim().split(/\r?\n/).pop()!) as { sheet?: string; columns?: number; shots: { scene: string; t: number; file: string }[] };
     if (!made.sheet) throw new Error('The preview made no picture');
     return [text({ film, columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`) }), picture(made.sheet), { type: 'text', text: around ? 'Douze images qui se suivent. Le mouvement se lit-il ? Un saut, un arrêt, un écart inégal entre deux images se corrigent ici.' : questionsFor(root) }];

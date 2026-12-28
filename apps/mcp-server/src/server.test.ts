@@ -39,6 +39,25 @@ describe('Motion Studio MCP Server helpers', () => {
     expect(src).not.toContain('D:/CODAGE/');
   });
 
+  it('keeps the other tools one call away in light mode', async () => {
+    process.env.MDE_OUTILS = 'film';
+    try {
+      const server = createMotionStudioMcpServer();
+      const client = new Client({ name: 'test', version: '1.0.0' });
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      await Promise.all([server.connect(a), client.connect(b)]);
+      const names = async () => (await client.listTools()).tools.map((t) => t.name);
+      const few = await names();
+      expect(few.length).toBeLessThan(20);
+      expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'more_tools']));
+      const say = async (args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name: 'more_tools', arguments: args })).content as { text: string }[])[0]!.text);
+      const families = await say({}) as Record<string, string[]>;
+      for (const family of Object.keys(families)) await say({ family });
+      expect((await names()).length).toBeGreaterThanOrEqual(82);
+      await client.close();
+    } finally { delete process.env.MDE_OUTILS; }
+  }, 30_000);
+
   it('offers the long-film engine, and refuses a broken film with its reason', async () => {
     const server = createMotionStudioMcpServer();
     const client = new Client({ name: 'test', version: '1.0.0' });

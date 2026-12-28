@@ -54,9 +54,9 @@ const SCRIPTS_DIR = path.join(REPO_ROOT, 'scripts');
 const START = `Motion Studio makes videos of every kind (story, advert, explanation, social clip, title, loop, data, music), seen live by the person in its portal. You need no terminal and no source code.
 Short way for a video:
 1. project_create: makes the folder, and returns the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode", once: how to write the film. Read it before writing.
-2. atelier_use with every item you want, in one call: ready scenes and their settings. Draw yourself what is missing.
+2. atelier_use with every item you want, in one call: ready scenes, settings and how to use each. Light, particles, lines or 3D: scene-hdr and scene-3d in film.json (get_skill "mde/scene-hdr"), never a WebGL engine of your own.
 3. project_write: film.json, components and data in one call. It says what is wrong.
-4. project_preview: look at the film in one picture and answer the questions that come with it. Fix all you see in one project_write, look again.
+4. project_preview as early as possible, even with one scene: look at the film in one picture and answer the questions that come with it. Fix all you see in one project_write with edits, look again. check_sound for the music. About ten turns for a short film.
 5. project_render, then project_render_status with wait_sec: returns the finished video in pictures.
 6. atelier_save and atelier_feedback: leave something better for the next one.
 7. project_remarks: what the person pointed at in the picture, with its second and its scene. Read it whenever they ask for a change, correct, then answer each one.
@@ -151,7 +151,7 @@ export function createMotionStudioMcpServer(): McpServer {
   }, { instructions: START });
 
   tellEverything(server);
-  nameFamilies(server);
+  const putAside = nameFamilies(server);
 
   // First in the list: what most films need.
   registerWorkspaceTools(server);
@@ -1654,6 +1654,7 @@ export function createMotionStudioMcpServer(): McpServer {
   );
 
   registerFilmTools(server, REPO_ROOT);
+  putAside();
   return server;
 }
 

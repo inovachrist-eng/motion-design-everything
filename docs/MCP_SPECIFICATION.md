@@ -71,13 +71,14 @@ Un projet est un dossier. Ces outils passent par l'API locale : le portail et l'
 | --- | --- |
 | `workspace` | Lire ou changer le dossier où naissent les projets ; dit aussi quelle version répond, depuis quel dossier, et prévient si deux copies du programme se mélangent |
 | `project_create` | Créer le dossier d'un projet ; rend aussi l'essentiel en dix lignes, les goûts de la personne et les fiches proches de l'atelier, ou « rien de proche » |
-| `project_write` | Écrire ou corriger plusieurs fichiers en un appel, tout ou rien ; rend les erreurs de film.json. L'état d'avant reste dans `tmp/avant/`. `sorties/` et tout chemin hors du projet sont refusés |
+| `project_write` | Écrire ou corriger plusieurs fichiers en un appel, tout ou rien ; rend les erreurs de film.json. Texte, code et shaders (`.wgsl`, `.glsl`) sont acceptés. L'état d'avant reste dans `tmp/avant/`. `sorties/` et tout chemin hors du projet sont refusés |
 | `project_read` | Lire un texte ou voir une image du projet |
 | `project_preview` | Contrôler puis **voir** le film : une seule image avec tous les instants demandés, chacun avec sa scène et sa seconde. `around` rend douze images qui se suivent, pour juger un geste |
 | `project_list`, `project_get` | Lister les projets, lire un projet |
 | `project_render` | Mettre un projet dans la file |
 | `project_render_status` | Suivre ou arrêter un rendu ; `wait_sec` évite les appels répétés, et un rendu fini arrive avec douze images de la vidéo et la liste des éléments de l'atelier à noter |
 | `project_share` | Copie légère d'une vidéo finie, dans `partage/` : 10 Mo par défaut, l'original reste entier |
+| `check_sound` | Contrôler un son sans l'entendre : volume, crête, silences, fin coupée, et sa forme en chiffres de 0 à 9 |
 | `analyze_rhythm` | Tempo, battements et coups forts d'une musique du projet |
 
 Dans le logiciel téléchargé, le serveur prend FFmpeg, Node et le navigateur du programme (`/api/system`) : la personne n'a rien à installer. `check-package.mjs` le vérifie avec un PATH vide, jusqu'aux images rendues à l'IA.
