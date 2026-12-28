@@ -7,7 +7,6 @@ import type { Activity } from '@services/api/types/Activity';
 export function AtelierThoughts({ thoughts, current, onReplay }: { thoughts: Activity[]; current?: number; onReplay: (a: Activity) => void }) {
   return (
     <section aria-label={t.atelier.thoughts}>
-      <h2 className="mb-3">{t.atelier.thoughts}</h2>
       {!thoughts.length && <p className="text-sm text-ink-soft">{t.atelier.thoughtsNone}</p>}
       <ol className="flex flex-col gap-1">
         {thoughts.map((a) => (

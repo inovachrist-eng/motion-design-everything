@@ -37,7 +37,7 @@ export function NavigationShell() {
           <span className="font-title text-lg font-semibold">{t.app}</span>
         </div>
         {open === false && <p role="status" className="bg-bad-soft px-5 py-3 text-sm font-medium text-bad">{t.offline}</p>}
-        <main id="contenu" tabIndex={-1} className="mx-auto max-w-[1360px] px-4 py-7 outline-none sm:px-8 lg:px-10 lg:py-9"><Outlet /></main>
+        <main id="contenu" tabIndex={-1} className="mx-auto max-w-[1360px] px-4 py-7 outline-none has-data-full:max-w-none has-data-full:p-0 sm:px-8 lg:px-10 lg:py-9"><Outlet /></main>
       </div>
     </div>
   );

@@ -159,13 +159,10 @@ async fn run_server(
         queue.library().places().atelier.clone(),
         queue.library().clone(),
     );
-    let given = queue
-        .library()
-        .places()
-        .engine
-        .join("packages/atelier-depart");
-    if let Err(e) = atelier.start_with(&given) {
-        tracing::warn!(error = %e, "The first items of the atelier are not in place");
+    match atelier.part_from_library() {
+        Ok(0) => {}
+        Ok(n) => info!("{n} items of the library left the memory of the person"),
+        Err(e) => tracing::warn!(error = %e, "The library is still mixed with the memory"),
     }
     step("atelier ready");
 

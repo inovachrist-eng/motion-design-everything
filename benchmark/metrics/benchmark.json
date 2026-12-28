@@ -1,0 +1,215 @@
+{
+ "compactions": [],
+ "essais": [
+  {
+   "id": "A-B02",
+   "phase": "froid",
+   "scenario": "B02",
+   "version": "a figer",
+   "modele": null,
+   "conditions": "atelier vide, pilote",
+   "prompt_sha": "1ef452b04fef269609d26c2ab3ab84067db25ecf30b2826c469e15917992c10e",
+   "debut": null,
+   "fin": null,
+   "etat": "prevu",
+   "resultat": null
+  },
+  {
+   "id": "A-B01",
+   "phase": "froid",
+   "scenario": "B01",
+   "version": "a figer",
+   "modele": null,
+   "conditions": null,
+   "prompt_sha": "1d68b1ca807d6b1098d30c48b98f7bc023ff0d81cb7a1a3d233461abbe18c03b",
+   "debut": null,
+   "fin": null,
+   "etat": "prevu",
+   "resultat": null
+  },
+  {
+   "id": "A-B03",
+   "phase": "froid",
+   "scenario": "B03",
+   "version": "a figer",
+   "modele": null,
+   "conditions": null,
+   "prompt_sha": "1835686f25c0fbefc2ef830e8484bb403b5a6a16c7947e34d6c967184706b35c",
+   "debut": null,
+   "fin": null,
+   "etat": "prevu",
+   "resultat": null
+  },
+  {
+   "id": "B-B01",
+   "phase": "reutilisation",
+   "scenario": "B01",
+   "version": "a figer",
+   "modele": null,
+   "conditions": null,
+   "prompt_sha": "1d68b1ca807d6b1098d30c48b98f7bc023ff0d81cb7a1a3d233461abbe18c03b",
+   "debut": null,
+   "fin": null,
+   "etat": "prevu",
+   "resultat": null
+  },
+  {
+   "id": "B-B02",
+   "phase": "reutilisation",
+   "scenario": "B02",
+   "version": "a figer",
+   "modele": null,
+   "conditions": null,
+   "prompt_sha": "1ef452b04fef269609d26c2ab3ab84067db25ecf30b2826c469e15917992c10e",
+   "debut": null,
+   "fin": null,
+   "etat": "prevu",
+   "resultat": null
+  },
+  {
+   "id": "B-B03",
+   "phase": "reutilisation",
+   "scenario": "B03",
+   "version": "a figer",
+   "modele": null,
+   "conditions": null,
+   "prompt_sha": "1835686f25c0fbefc2ef830e8484bb403b5a6a16c7947e34d6c967184706b35c",
+   "debut": null,
+   "fin": null,
+   "etat": "prevu",
+   "resultat": null
+  },
+  {
+   "id": "C-vide",
+   "phase": "autre-projet",
+   "scenario": "C01",
+   "version": "a figer",
+   "modele": null,
+   "conditions": null,
+   "prompt_sha": "ed6a66aa8f390bf1b0b09b3044a53eacee73b7153f4f7d8c0453299a3d4f6de8",
+   "debut": null,
+   "fin": null,
+   "etat": "prevu",
+   "resultat": null
+  },
+  {
+   "id": "C-plein",
+   "phase": "autre-projet",
+   "scenario": "C01",
+   "version": "a figer",
+   "modele": null,
+   "conditions": null,
+   "prompt_sha": "ed6a66aa8f390bf1b0b09b3044a53eacee73b7153f4f7d8c0453299a3d4f6de8",
+   "debut": null,
+   "fin": null,
+   "etat": "prevu",
+   "resultat": null
+  }
+ ],
+ "journal": [
+  {
+   "id": 1,
+   "moment": "2026-12-28T11:01:26.434Z",
+   "genre": "demande",
+   "texte": "Faire le benchmark de CONSIGNE.md étape par étape, et garder les informations dans SQLite pour ne pas perdre le contexte.",
+   "clos": 0
+  },
+  {
+   "id": 2,
+   "moment": "2026-12-28T11:01:26.687Z",
+   "genre": "decision",
+   "texte": "Aucune modification de MDE avant la fin des phases A, B et C.",
+   "clos": 0
+  },
+  {
+   "id": 3,
+   "moment": "2026-12-28T11:01:27.103Z",
+   "genre": "decision",
+   "texte": "Pilote A-B02 (NEXORA) d'abord : seul sujet sans pièce déjà présente dans la bibliothèque livrée.",
+   "clos": 0
+  },
+  {
+   "id": 4,
+   "moment": "2026-12-28T11:01:27.314Z",
+   "genre": "decision",
+   "texte": "L'utilité de l'atelier se juge sur C-vide contre C-plein, même sujet et même version.",
+   "clos": 0
+  },
+  {
+   "id": 5,
+   "moment": "2026-12-28T11:01:27.547Z",
+   "genre": "decision",
+   "texte": "Un écart de moins de 20 % n'est pas appelé un gain. La note de la personne l'emporte sur celle d'un agent.",
+   "clos": 0
+  },
+  {
+   "id": 6,
+   "moment": "2026-12-28T11:01:27.774Z",
+   "genre": "constat",
+   "texte": "B01 et B03 partent aidés : la bibliothèque contient des pièces nées de Showreel et de Dark in Nubia.",
+   "clos": 0
+  },
+  {
+   "id": 7,
+   "moment": "2026-12-28T11:01:28.019Z",
+   "genre": "constat",
+   "texte": "agent_sessions et metric_samples ne sont jamais remplies par le programme ; l'atelier vit dans des fichiers.",
+   "clos": 0
+  },
+  {
+   "id": 8,
+   "moment": "2026-12-28T11:01:28.274Z",
+   "genre": "constat",
+   "texte": "Anciens essais, les neuf plus longs : 11 à 61 min, 1,9 à 5,9 M tokens lus en cache, 23 à 62 k produits chacun.",
+   "clos": 0
+  },
+  {
+   "id": 9,
+   "moment": "2026-12-28T11:01:28.502Z",
+   "genre": "fait",
+   "texte": "Étape 1 : plan (benchmark/README.md), sujets exacts, schema.sql, mesure.mjs contrôlé sur un ancien essai réel.",
+   "clos": 0
+  },
+  {
+   "id": 10,
+   "moment": "2026-12-28T11:01:28.731Z",
+   "genre": "fait",
+   "texte": "Nouvel atelier (mémoire vide, page refaite) terminé dans la branche refonte/comportements, sans commit ; Rust 69 tests verts.",
+   "clos": 0
+  },
+  {
+   "id": 11,
+   "moment": "2026-12-28T11:01:28.959Z",
+   "genre": "reste",
+   "texte": "Étape 2 : figer la version par un commit (accord de la personne nécessaire), préparer dossiers et lanceur.",
+   "clos": 0
+  },
+  {
+   "id": 12,
+   "moment": "2026-12-28T11:01:29.207Z",
+   "genre": "reste",
+   "texte": "Étape 3 : pilote A-B02, puis décider de la suite avec son vrai coût.",
+   "clos": 0
+  },
+  {
+   "id": 13,
+   "moment": "2026-12-28T11:01:29.445Z",
+   "genre": "reste",
+   "texte": "Après la mesure : remplir agent_sessions, essayer un index SQLite pour l'atelier.",
+   "clos": 0
+  },
+  {
+   "id": 14,
+   "moment": "2026-12-28T11:03:31.009Z",
+   "genre": "constat",
+   "texte": "Le test MCP « says at once what is wrong in film.json » dure 0,2 à 0,3 s seul, mais dépasse 5 s quand le PC est chargé : ne pas mesurer pendant une compilation.",
+   "clos": 0
+  }
+ ],
+ "machine": [],
+ "mesures": [],
+ "notes": [],
+ "outils": [],
+ "problemes": [],
+ "tokens": []
+}

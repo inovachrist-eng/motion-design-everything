@@ -11,12 +11,14 @@ const kind = z.enum(['composant', 'script', 'skill', 'son', 'image', 'style', 'l
 const id = z.string().min(1);
 const at = (path: string) => `/api/atelier/items/${encodeURIComponent(path)}`;
 
-type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; conditions?: string | null; limits?: string | null; proof?: string | null; needs: string[]; links: string[]; linked_by: string[]; adjustable?: boolean };
-/** What helps to choose, without the rest: a search is read often. */
+type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; conditions?: string | null; limits?: string | null; proof?: string | null; needs: string[]; links: string[]; linked_by: string[]; adjustable?: boolean; given?: boolean; origin?: string | null };
+/** What helps to choose, without the rest: a search is read often. `library` came with the program, the rest was learnt here. */
 export const short = (c: Card, why?: string) => ({
   id: c.id, kind: c.kind, name: c.name, summary: c.summary, state: c.state, uses: c.uses, life: Math.round(c.life * 100) / 100,
   ...(c.good + c.bad ? { feedback: `${c.good} good, ${c.bad} bad` } : {}),
   ...(c.adjustable ? { from_json: true } : {}),
+  ...(c.given ? { library: true } : {}),
+  ...(c.state === 'candidat' ? { made_for: c.origin ?? undefined } : {}),
   ...(c.conditions ? { conditions: c.conditions } : {}),
   ...(c.limits ? { limits: c.limits } : {}),
   ...(c.licence ? { licence: c.licence } : {}),
@@ -48,7 +50,7 @@ async function take(id: string, project: string) {
 }
 
 export function registerAtelierTools(server: McpServer): void {
-  server.tool('atelier_search', 'Search the long memory shared by all projects: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.json: no code to read or write. Returns the closest items and those linked to them; without words, the liveliest ones.', {
+  server.tool('atelier_search', 'Search the long memory of the person, which fills by itself from their projects, and the library of the program, in French or in English: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.json: no code to read or write. State candidat: written by hand for the project in made_for, never made general; take it to start from its code, then atelier_save with the same id once it serves any subject. Returns the closest items and those linked to them; without words, the liveliest ones.', {
     query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
   }, async ({ query, kind, limit }) => {
     try {

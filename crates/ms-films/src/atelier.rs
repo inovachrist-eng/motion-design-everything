@@ -1,11 +1,16 @@
-//! The long memory: components, scripts, skills, sounds, pictures, styles, lessons and models kept
-//! from one project to the next. Every item is a folder with a note `<id>.md`, whose `[[links]]`
+//! The long memory of the projects of a person. It starts empty and fills from the work itself:
+//! what was made by hand in a project is seen (`memory.rs`), what served twice is tied more tightly,
+//! what was looked for in vain is remembered. What comes with the program is a library beside it:
+//! it is found by the same search, and only its uses are written here.
+//!
+//! An item kept on purpose is a folder with a note `<id>.md`, whose `[[links]]`
 //! make the graph: Obsidian opens it as it is. The files are the only truth, nothing is in the database.
 //!
 //! Nothing is deleted here. What no longer serves fades: it is found less, then proposed for the
 //! archive. What a living item needs stays alive with it.
 
-use crate::library::{list_dir, name_of, Library};
+use crate::library::{list_dir, name_of, Library, Scan};
+use crate::memory::{bond, lived, meaning, Lived};
 use crate::types::*;
 use ms_core::CoreError;
 use serde::{Deserialize, Serialize};
@@ -21,7 +26,7 @@ const MAX_FILES: usize = 60;
 const MAX_BYTES: u64 = 64 << 20;
 const DAY_MS: f64 = 86_400_000.0;
 /// Words that say nothing about what is looked for.
-const EMPTY_WORDS: [&str; 44] = [
+const EMPTY_WORDS: [&str; 52] = [
     "avec",
     "pour",
     "dans",
@@ -67,7 +72,25 @@ const EMPTY_WORDS: [&str; 44] = [
     "duree",
     "court",
     "courte",
+    "show",
+    "into",
+    "this",
+    "that",
+    "too",
+    "over",
+    "its",
+    "cette",
 ];
+/// What the person's memory says of items it does not hold: their uses, their rest.
+const USES: &str = "usages";
+/// Looked for in vain, one line each.
+const GAPS: &str = "manques.jsonl";
+/// Copies of the library that former versions put in the memory. Kept, out of the way.
+const FORMER: &str = ".anciens";
+/// Under this, only a common word brought it.
+const NEAR: f64 = 0.25;
+/// A long demand is not worse than a short one: beyond this many words, more words cost nothing.
+const ENOUGH_WORDS: usize = 5;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Line {
@@ -87,13 +110,70 @@ struct Item {
     journal: Vec<Line>,
     /// Life without the help of the items that rely on it.
     own: f64,
+    from: Source,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Source {
+    /// Kept in the memory of the person.
+    Kept,
+    /// In the library of the program: never written there.
+    Given,
+    /// Made by hand in a project, with the files it needs.
+    Seen(Vec<PathBuf>),
+}
+
+impl Item {
+    /// Each file, and its place in a project that takes it.
+    fn files(&self) -> Vec<(PathBuf, String)> {
+        match &self.from {
+            Source::Seen(files) => files
+                .iter()
+                .map(|p| (p.clone(), relative(&self.dir, p)))
+                .collect(),
+            _ => files_of(&self.dir)
+                .into_iter()
+                .map(|p| (p.clone(), relative(&self.dir, &p)))
+                .collect(),
+        }
+    }
 }
 
 #[derive(Clone)]
 pub struct Atelier {
     root: PathBuf,
+    /// What comes with the program.
+    given: PathBuf,
     library: Library,
     writing: Arc<Mutex<()>>,
+    /// What the projects lived, from their last reading.
+    films: Arc<Mutex<Films>>,
+}
+
+/// The scan that was read, and what the projects of that scan lived.
+type Films = (Option<Scan>, Arc<Vec<Lived>>);
+
+/// Every item, and how much each pair served together.
+struct Mind {
+    items: BTreeMap<String, Item>,
+    bonds: BTreeMap<(String, String), f64>,
+}
+
+impl Mind {
+    fn force(&self, a: &str, b: &str) -> f64 {
+        let key = if a < b { (a, b) } else { (b, a) };
+        let learnt = self.bonds.get(&(key.0.to_owned(), key.1.to_owned()));
+        let written = self.items.get(a).map_or(0.0, |i| {
+            if i.card.needs.iter().any(|n| n == b) {
+                0.9
+            } else if i.card.links.iter().chain(&i.card.linked_by).any(|n| n == b) {
+                0.5
+            } else {
+                0.0
+            }
+        });
+        learnt.copied().unwrap_or(0.0).max(written)
+    }
 }
 
 fn now_ms() -> u64 {
@@ -108,6 +188,50 @@ fn io(what: &'static str) -> impl Fn(std::io::Error) -> CoreError {
     move |e| CoreError::Internal(format!("atelier, {what}: {e}"))
 }
 
+fn written_ms(file: &Path) -> u64 {
+    std::fs::metadata(file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(u64::MAX, |d| d.as_millis() as u64)
+}
+
+fn read_lines(file: &Path) -> Vec<Line> {
+    std::fs::read_to_string(file)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect()
+}
+
+fn blank() -> AtelierCard {
+    AtelierCard {
+        id: String::new(),
+        kind: AtelierKind::Script,
+        name: String::new(),
+        summary: String::new(),
+        words: vec![],
+        state: AtelierState::Essai,
+        version: 1,
+        needs: vec![],
+        links: vec![],
+        linked_by: vec![],
+        uses: 0,
+        good: 0,
+        bad: 0,
+        last_ms: 0,
+        life: 0.0,
+        adjustable: false,
+        licence: None,
+        origin: None,
+        conditions: None,
+        limits: None,
+        proof: None,
+        given: false,
+        films: vec![],
+    }
+}
+
 fn words_of(text: &str) -> BTreeSet<String> {
     ms_core::slugify(text)
         .split('-')
@@ -115,7 +239,7 @@ fn words_of(text: &str) -> BTreeSet<String> {
         .filter(|(whole, w)| {
             w.len() > 2 && !EMPTY_WORDS.contains(whole) && !EMPTY_WORDS.contains(w)
         })
-        .map(|(_, w)| w)
+        .map(|(whole, w)| meaning(whole).or_else(|| meaning(w)).unwrap_or(w))
         .map(str::to_owned)
         .collect()
 }
@@ -267,6 +391,7 @@ fn life(card: &AtelierCard, now: u64) -> f64 {
     let state = match card.state {
         AtelierState::Valide => 1.0,
         AtelierState::Essai => 0.7,
+        AtelierState::Candidat => 0.5,
         AtelierState::Archive => return 0.02,
     };
     let slow = match card.kind {
@@ -326,107 +451,284 @@ fn inside(path: &str) -> Result<PathBuf, CoreError> {
 impl Atelier {
     pub fn new(root: PathBuf, library: Library) -> Self {
         Self {
+            given: library.places().engine.join("packages/atelier-depart"),
             root,
             library,
             writing: Arc::default(),
+            films: Arc::default(),
         }
     }
 
-    /// The first items, given with the program. Each is placed once: one that the person removed
-    /// or changed is left as they want it.
-    pub fn start_with(&self, given: &Path) -> Result<(), CoreError> {
+    /// Reads the projects again when they changed: this is how the memory fills.
+    pub async fn look(&self) {
+        let Ok(scan) = self.library.entries().await else {
+            return;
+        };
+        let same = |old: &Option<Scan>| old.as_ref().is_some_and(|o| Arc::ptr_eq(o, &scan));
+        if same(&self.films.lock().unwrap().0) {
+            return;
+        }
+        let read = scan.clone();
+        let films = tokio::task::spawn_blocking(move || {
+            let twin = |e: &&crate::library::Entry| {
+                let same = |o: &&crate::library::Entry| o.film.title == e.film.title;
+                read.iter().filter(same).count() > 1
+            };
+            read.iter()
+                .filter_map(|e| lived(e, twin(&e)))
+                .collect::<Vec<_>>()
+        });
+        if let Ok(films) = films.await {
+            *self.films.lock().unwrap() = (Some(scan), Arc::new(films));
+        }
+    }
+
+    /// Former versions copied the library in the memory of the person. Those copies go in a folder
+    /// apart, with nothing lost: one that the person or the AI changed stays where it is.
+    pub fn part_from_library(&self) -> Result<usize, CoreError> {
         let _turn = self.writing.lock().unwrap();
         let list = self.root.join(".depart");
-        let placed = std::fs::read_to_string(&list).unwrap_or_default();
-        let mut placed: BTreeSet<String> = placed.lines().map(str::to_owned).collect();
-        let before = placed.len();
-        for kind in AtelierKind::ALL {
-            for from in list_dir(&given.join(kind.folder())) {
-                let id = name_of(&from);
-                let to = self.root.join(kind.folder()).join(&id);
-                if !placed.insert(id) || to.exists() {
+        let Ok(placed) = std::fs::read_to_string(&list) else {
+            return Ok(0);
+        };
+        let text =
+            |p: &Path| std::fs::read(p).map(|b| String::from_utf8_lossy(&b).replace("\r\n", "\n"));
+        let mut moved = 0;
+        for id in placed.lines().filter(|l| !l.is_empty()) {
+            for kind in AtelierKind::ALL {
+                let given = self.given.join(kind.folder()).join(id);
+                if !given.is_dir() {
                     continue;
                 }
-                std::fs::create_dir_all(&to).map_err(io("create folder"))?;
-                for file in list_dir(&from).iter().filter(|p| p.is_file()) {
-                    std::fs::copy(file, to.join(name_of(file))).map_err(io("copy"))?;
-                }
-                Self::write_line(&to, "cree", None, None)?;
-            }
-        }
-        if placed.len() > before {
-            let text: Vec<_> = placed.into_iter().collect();
-            std::fs::write(list, text.join("\n")).map_err(io("write list"))?;
-        }
-        Ok(())
-    }
-
-    fn read(&self) -> BTreeMap<String, Item> {
-        let now = now_ms();
-        let mut all = BTreeMap::new();
-        for kind in AtelierKind::ALL {
-            for dir in list_dir(&self.root.join(kind.folder())) {
-                let id = name_of(&dir);
-                let Ok(text) = std::fs::read_to_string(dir.join(format!("{id}.md"))) else {
+                let own = self.root.join(kind.folder()).join(id);
+                if !own.is_dir() {
+                    // The person had removed it: it stays out of their sight.
+                    self.write_use(id, "archive", None, None)?;
                     continue;
-                };
-                let (head, body) = read_note(&text);
-                let one = |k: &str| head.get(k).and_then(|v| v.first()).cloned();
-                let many = |k: &str| head.get(k).cloned().unwrap_or_default();
-                let journal: Vec<Line> = std::fs::read_to_string(dir.join(JOURNAL))
-                    .unwrap_or_default()
+                }
+                let journal = std::fs::read_to_string(own.join(JOURNAL)).unwrap_or_default();
+                let lines: Vec<Line> = journal
                     .lines()
                     .filter_map(|l| serde_json::from_str(l).ok())
                     .collect();
-                let count = |act: &str| journal.iter().filter(|l| l.act == act).count() as u32;
-                let needs: Vec<String> =
-                    many("besoin").iter().map(|n| ms_core::slugify(n)).collect();
-                let mut links = needs.clone();
-                links.extend(links_in(&body));
-                let mut seen = BTreeSet::from([id.clone()]);
-                links.retain(|l| seen.insert(l.clone()));
-                let (proof, good) = (one("preuve"), count("bien"));
-                let state = match AtelierState::from_name(one("etat").as_deref()) {
-                    // Said trusted, but nothing shows it: still a try.
-                    AtelierState::Valide if proof.is_none() && good == 0 => AtelierState::Essai,
-                    state => state,
+                let places = |dir: &Path| -> Vec<String> {
+                    files_of(dir).iter().map(|p| relative(dir, p)).collect()
                 };
+                // The former library is not always the one of today: a copy nobody wrote in since
+                // it was put there is not the work of the person either.
+                let put = lines.iter().find(|l| l.act == "cree").map_or(0, |l| l.ms);
+                let untouched = files_of(&own)
+                    .iter()
+                    .chain([&own.join(format!("{id}.md"))])
+                    .all(|f| written_ms(f) <= put + 5000);
+                let same = !lines.iter().any(|l| l.act == "version")
+                    && (untouched
+                        || (places(&own) == places(&given)
+                            && places(&own)
+                                .iter()
+                                .all(|f| text(&own.join(f)).ok() == text(&given.join(f)).ok())));
+                if !same {
+                    continue;
+                }
+                for l in lines.into_iter().filter(|l| l.act != "cree") {
+                    Self::add_line(&self.uses_of(id), &l)?;
+                }
+                let to = self.root.join(FORMER).join(kind.folder());
+                std::fs::create_dir_all(&to).map_err(io("create folder"))?;
+                std::fs::rename(&own, to.join(id)).map_err(io("move"))?;
+                moved += 1;
+            }
+        }
+        std::fs::create_dir_all(self.root.join(FORMER)).map_err(io("create folder"))?;
+        std::fs::rename(&list, self.root.join(FORMER).join("depart.txt")).map_err(io("move"))?;
+        for kind in AtelierKind::ALL {
+            // Only succeeds on an empty folder.
+            let _ = std::fs::remove_dir(self.root.join(kind.folder()));
+        }
+        Ok(moved)
+    }
+
+    fn uses_of(&self, id: &str) -> PathBuf {
+        self.root.join(USES).join(format!("{id}.jsonl"))
+    }
+
+    fn read_item(&self, dir: PathBuf, kind: AtelierKind, given: bool) -> Option<Item> {
+        let id = name_of(&dir);
+        let text = std::fs::read_to_string(dir.join(format!("{id}.md"))).ok()?;
+        let (head, body) = read_note(&text);
+        let one = |k: &str| head.get(k).and_then(|v| v.first()).cloned();
+        let many = |k: &str| head.get(k).cloned().unwrap_or_default();
+        let mut journal = if given {
+            vec![]
+        } else {
+            read_lines(&dir.join(JOURNAL))
+        };
+        journal.extend(read_lines(&self.uses_of(&id)));
+        journal.sort_by_key(|l| l.ms);
+        let needs: Vec<String> = many("besoin").iter().map(|n| ms_core::slugify(n)).collect();
+        let mut links = needs.clone();
+        links.extend(links_in(&body));
+        let mut seen = BTreeSet::from([id.clone()]);
+        links.retain(|l| seen.insert(l.clone()));
+        let proof = one("preuve");
+        let good = journal.iter().filter(|l| l.act == "bien").count();
+        let state = match AtelierState::from_name(one("etat").as_deref()) {
+            // Said trusted, but nothing shows it: still a try.
+            AtelierState::Valide if proof.is_none() && good == 0 => AtelierState::Essai,
+            // Its note is not ours to change: what the films said counts.
+            AtelierState::Essai if given && good > 0 => AtelierState::Valide,
+            state => state,
+        };
+        let card = AtelierCard {
+            name: one("nom").unwrap_or_else(|| id.clone()),
+            kind,
+            summary: one("resume").unwrap_or_default(),
+            words: many("mots"),
+            state,
+            version: one("version").and_then(|v| v.parse().ok()).unwrap_or(1),
+            needs,
+            links,
+            adjustable: dir.join(SETTINGS).is_file(),
+            licence: one("licence"),
+            origin: one("origine"),
+            conditions: one("conditions"),
+            limits: one("limites"),
+            proof,
+            given,
+            id,
+            ..blank()
+        };
+        let from = if given { Source::Given } else { Source::Kept };
+        Some(Item {
+            card,
+            dir,
+            body,
+            journal,
+            own: 0.0,
+            from,
+        })
+    }
+
+    fn read(&self) -> BTreeMap<String, Item> {
+        self.mind().items
+    }
+
+    fn mind(&self) -> Mind {
+        let now = now_ms();
+        let films = self.films.lock().unwrap().1.clone();
+        let mut all: BTreeMap<String, Item> = BTreeMap::new();
+        for (root, given) in [(&self.root, false), (&self.given, true)] {
+            for kind in AtelierKind::ALL {
+                for dir in list_dir(&root.join(kind.folder())) {
+                    // The person's own version comes before the one of the program.
+                    if !all.contains_key(&name_of(&dir)) {
+                        if let Some(item) = self.read_item(dir, kind, given) {
+                            all.insert(item.card.id.clone(), item);
+                        }
+                    }
+                }
+            }
+        }
+        for film in films.iter() {
+            for p in &film.made {
+                if all.contains_key(&p.id) {
+                    continue;
+                }
+                let mut journal = vec![Line {
+                    ms: p.ms,
+                    act: "vu".into(),
+                    project: Some(film.title.clone()),
+                    note: None,
+                }];
+                journal.extend(read_lines(&self.uses_of(&p.id)));
                 let card = AtelierCard {
-                    name: one("nom").unwrap_or_else(|| id.clone()),
-                    kind,
-                    summary: one("resume").unwrap_or_default(),
-                    words: many("mots"),
-                    state,
-                    version: one("version").and_then(|v| v.parse().ok()).unwrap_or(1),
-                    needs,
-                    links,
-                    linked_by: vec![],
-                    uses: count("utilise"),
-                    good,
-                    bad: count("mal"),
-                    last_ms: journal.last().map_or(0, |l| l.ms),
-                    life: 0.0,
-                    adjustable: dir.join(SETTINGS).is_file(),
-                    licence: one("licence"),
-                    origin: one("origine"),
-                    conditions: one("conditions"),
-                    limits: one("limites"),
-                    proof,
-                    id: id.clone(),
+                    id: p.id.clone(),
+                    kind: p.kind,
+                    name: p.name.clone(),
+                    summary: p.summary.clone(),
+                    state: AtelierState::Candidat,
+                    links: p.links.clone(),
+                    origin: Some(film.title.clone()),
+                    ..blank()
                 };
-                let own = life(&card, now);
                 all.insert(
-                    id,
+                    p.id.clone(),
                     Item {
                         card,
-                        dir,
-                        body,
+                        dir: film.dir.clone(),
+                        body: p.body.clone(),
                         journal,
-                        own,
+                        own: 0.0,
+                        from: Source::Seen(p.files.clone()),
                     },
                 );
             }
         }
+
+        // What was kept on purpose hangs from the project where it was learnt.
+        for item in all.values_mut() {
+            for film in films.iter() {
+                let there = |l: &Line| {
+                    l.project
+                        .as_ref()
+                        .is_some_and(|p| *p == film.id || *p == film.title)
+                };
+                if matches!(item.from, Source::Kept)
+                    && !film.used.contains(&item.card.id)
+                    && item.journal.iter().any(there)
+                {
+                    item.card.films.push(film.id.clone());
+                }
+            }
+        }
+
+        let mut together: BTreeMap<(String, String), u32> = BTreeMap::new();
+        for film in films.iter() {
+            for id in film.used.iter().chain(film.made.iter().map(|p| &p.id)) {
+                if let Some(i) = all.get_mut(id) {
+                    i.card.films.push(film.id.clone());
+                    i.card.last_ms = i.card.last_ms.max(film.ms);
+                }
+            }
+            let used: Vec<&String> = film.used.iter().filter(|u| all.contains_key(*u)).collect();
+            for (n, a) in used.iter().enumerate() {
+                for b in &used[n + 1..] {
+                    *together.entry(((*a).clone(), (*b).clone())).or_default() += 1;
+                }
+            }
+        }
+        for item in all.values_mut() {
+            let count = |act: &str| item.journal.iter().filter(|l| l.act == act).count() as u32;
+            let (uses, good, bad) = (count("utilise"), count("bien"), count("mal"));
+            let rest = item
+                .journal
+                .iter()
+                .rev()
+                .find(|l| l.act == "archive" || l.act == "retour")
+                .is_some_and(|l| l.act == "archive");
+            let c = &mut item.card;
+            // A film that shows it is a use, even when nobody told the program.
+            let shown = films.iter().filter(|f| f.used.contains(&c.id)).count() as u32;
+            (c.uses, c.good, c.bad) = (uses.max(shown), good, bad);
+            c.last_ms = c.last_ms.max(item.journal.last().map_or(0, |l| l.ms));
+            if rest && item.from != Source::Kept {
+                c.state = AtelierState::Archive;
+            }
+            item.own = life(&item.card, now);
+        }
+        // What disappoints ties nothing.
+        let trust = |id: &str| {
+            let c = &all[id].card;
+            (f64::from(2 * (c.good + 1)) / f64::from(c.good + c.bad + 2)).min(1.0)
+        };
+        let bonds = together
+            .into_iter()
+            .map(|((a, b), n)| {
+                let force = bond(n) * trust(&a).min(trust(&b));
+                ((a, b), force)
+            })
+            .collect();
+
         // What a living item relies on lives with it.
         let ties: Vec<(String, String, f64)> = all
             .values()
@@ -448,7 +750,7 @@ impl Atelier {
                 }
             }
         }
-        all
+        Mind { items: all, bonds }
     }
 
     fn get(&self, id: &str) -> Result<Item, CoreError> {
@@ -458,23 +760,52 @@ impl Atelier {
     }
 
     pub fn view(&self) -> AtelierView {
-        let mut cards: Vec<_> = self.read().into_values().map(|i| i.card).collect();
+        let mind = self.mind();
+        let films = self.films.lock().unwrap().1.clone();
+        let gaps = self.gaps(&mind);
+        let bonds = mind
+            .bonds
+            .iter()
+            .map(|((a, b), force)| AtelierBond {
+                a: a.clone(),
+                b: b.clone(),
+                force: *force,
+            })
+            .collect();
+        let known = |ids: &mut dyn Iterator<Item = &String>| -> Vec<String> {
+            ids.filter(|id| mind.items.contains_key(*id))
+                .cloned()
+                .collect()
+        };
+        let films = films
+            .iter()
+            .map(|f| AtelierFilm {
+                id: f.id.clone(),
+                title: f.title.clone(),
+                updated_ms: f.ms,
+                has_video: f.has_video,
+                made: known(&mut f.made.iter().map(|p| &p.id)),
+                used: known(&mut f.used.iter()),
+            })
+            .collect();
+        let mut cards: Vec<_> = mind.items.into_values().map(|i| i.card).collect();
         cards.sort_by(|a, b| b.life.total_cmp(&a.life));
         AtelierView {
             path: self.root.to_string_lossy().into_owned(),
             cards,
+            films,
+            bonds,
+            gaps,
         }
     }
 
     pub fn detail(&self, id: &str) -> Result<AtelierItem, CoreError> {
         let item = self.get(id)?;
+        let seen = matches!(item.from, Source::Seen(_));
         Ok(AtelierItem {
-            files: files_of(&item.dir)
-                .iter()
-                .map(|p| relative(&item.dir, p))
-                .collect(),
+            files: item.files().into_iter().map(|(_, rel)| rel).collect(),
             path: item.dir.to_string_lossy().into_owned(),
-            settings: settings_of(&item.dir),
+            settings: settings_of(&item.dir).filter(|_| !seen),
             history: item
                 .journal
                 .iter()
@@ -487,32 +818,96 @@ impl Atelier {
                     note: l.note.clone(),
                 })
                 .collect(),
-            body: item.body,
+            // The words of the whole film only help the search.
+            body: if seen {
+                item.body.split("\n\n").next().unwrap_or_default().into()
+            } else {
+                item.body
+            },
             card: item.card,
         })
     }
 
-    /// What helps for these words: the items that say them, then those linked to them.
+    /// Something was looked for and the memory had nothing: worth knowing for the next ones.
+    pub fn remember_gap(&self, words: &str, project: Option<String>) -> Result<(), CoreError> {
+        let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+        if words_of(&words).is_empty() {
+            return Ok(());
+        }
+        let _turn = self.writing.lock().unwrap();
+        std::fs::create_dir_all(&self.root).map_err(io("create folder"))?;
+        let line = Line {
+            ms: now_ms(),
+            act: "cherche".into(),
+            project,
+            note: Some(words.chars().take(240).collect()),
+        };
+        Self::add_line(&self.root.join(GAPS), &line)
+    }
+
+    /// Those that nothing answers today, the latest first.
+    fn gaps(&self, mind: &Mind) -> Vec<AtelierGap> {
+        let mut all: Vec<AtelierGap> = Vec::new();
+        for l in read_lines(&self.root.join(GAPS))
+            .into_iter()
+            .rev()
+            .take(200)
+        {
+            let Some(words) = l.note else { continue };
+            match all
+                .iter_mut()
+                .find(|g| words_of(&g.words) == words_of(&words))
+            {
+                Some(g) => g.times += 1,
+                None => all.push(AtelierGap {
+                    words,
+                    ms: l.ms,
+                    times: 1,
+                }),
+            }
+        }
+        all.truncate(24);
+        all.retain(|g| {
+            !Self::found(mind, &g.words, None, 1)
+                .first()
+                .is_some_and(|f| f.score >= NEAR)
+        });
+        all
+    }
+
+    /// What helps for these words: the items that say them, then those they wake up.
     pub fn search(&self, ask: &str, kind: Option<AtelierKind>, limit: usize) -> Vec<AtelierFound> {
-        let all = self.read();
+        Self::found(&self.mind(), ask, kind, limit)
+    }
+
+    fn found(mind: &Mind, ask: &str, kind: Option<AtelierKind>, limit: usize) -> Vec<AtelierFound> {
+        let all = &mind.items;
         let asked = words_of(ask);
         let mut found: HashMap<&str, (f64, String)> = HashMap::new();
         for item in all.values() {
             let c = &item.card;
+            // What a film tells is not what a piece of it does.
+            let story = if matches!(item.from, Source::Seen(_)) {
+                0.4
+            } else {
+                1.0
+            };
             let fields = [
                 (4.0, words_of(&format!("{} {}", c.name, c.id))),
                 (3.0, words_of(&c.words.join(" "))),
                 (2.0, words_of(&c.summary)),
-                (1.0, words_of(&item.body)),
+                (story, words_of(&item.body)),
             ];
             let mut said = Vec::new();
             let mut score = 0.0;
             for word in &asked {
-                let hit = fields
+                // The best place counts whole; said again elsewhere, it is more about this.
+                let mut hits = fields
                     .iter()
-                    .find(|(_, w)| w.iter().any(|w| same_word(w, word)));
-                if let Some((weight, _)) = hit {
-                    score += weight;
+                    .filter(|(_, w)| w.iter().any(|w| same_word(w, word)))
+                    .map(|(weight, _)| weight);
+                if let Some(best) = hits.next() {
+                    score += best + hits.sum::<f64>() * 0.1;
                     said.push(word.as_str());
                 }
             }
@@ -521,22 +916,49 @@ impl Atelier {
             } else if score > 0.0 {
                 // At equal words, what is set without code comes first.
                 let ease = if c.adjustable { 1.2 } else { 1.0 };
-                let score = score / asked.len() as f64 * (0.3 + 0.7 * c.life) * ease;
+                let words = asked.len().min(ENOUGH_WORDS.max(said.len())) as f64;
+                let score = score / words * (0.3 + 0.7 * c.life) * ease;
                 found.insert(&c.id, (score, format!("mots : {}", said.join(", "))));
             }
         }
         if !asked.is_empty() {
-            let direct: Vec<_> = found.iter().map(|(id, (s, _))| (*id, *s)).collect();
-            for (from, score) in direct {
-                let c = &all[from].card;
-                for to in c.links.iter().chain(&c.linked_by) {
-                    let Some(near) = all.get(to) else { continue };
-                    let given = score * 0.35 * (0.3 + 0.7 * near.card.life);
-                    let e = found
-                        .entry(&near.card.id)
-                        .or_insert_with(|| (0.0, format!("lié à {from}")));
-                    e.0 = e.0.max(given);
+            // What was found wakes its neighbours, which wake theirs, each time more weakly.
+            // One tied to everything wakes little: it says nothing about this demand.
+            let mut awake: Vec<(&str, f64)> = found.iter().map(|(id, (s, _))| (*id, *s)).collect();
+            for _ in 0..2 {
+                let mut next: Vec<(&str, f64)> = Vec::new();
+                for (from, score) in awake {
+                    let c = &all[from].card;
+                    let mut near: BTreeSet<&str> = c
+                        .links
+                        .iter()
+                        .chain(&c.linked_by)
+                        .map(String::as_str)
+                        .collect();
+                    for (a, b) in mind.bonds.keys() {
+                        if a == from {
+                            near.insert(b);
+                        } else if b == from {
+                            near.insert(a);
+                        }
+                    }
+                    let fan = 1.0 + 0.35 * (near.len().max(1) as f64).ln();
+                    for to in near {
+                        let Some((to, other)) = all.get_key_value(to) else {
+                            continue;
+                        };
+                        let given = score * 0.9 * mind.force(from, to) / fan
+                            * (0.3 + 0.7 * other.card.life);
+                        let e = found
+                            .entry(to.as_str())
+                            .or_insert_with(|| (0.0, format!("lié à {from}")));
+                        if given > e.0 {
+                            e.0 = given;
+                            next.push((to.as_str(), given));
+                        }
+                    }
                 }
+                awake = next;
             }
         }
         let mut out: Vec<AtelierFound> = found
@@ -565,7 +987,8 @@ impl Atelier {
         let mine = said(card);
         all.values()
             .map(|i| &i.card)
-            .filter(|c| c.id != card.id && c.kind == card.kind && c.state != AtelierState::Archive)
+            .filter(|c| c.id != card.id && c.kind == card.kind)
+            .filter(|c| !matches!(c.state, AtelierState::Archive | AtelierState::Candidat))
             .filter(|c| {
                 let other = said(c);
                 let both = mine.intersection(&other).count() as f64;
@@ -581,20 +1004,56 @@ impl Atelier {
         project: Option<String>,
         note: Option<String>,
     ) -> Result<(), CoreError> {
-        use std::io::Write;
         let line = Line {
             ms: now_ms(),
             act: act.into(),
             project,
             note: note.filter(|n| !n.trim().is_empty()),
         };
-        let text = serde_json::to_string(&line).map_err(|e| CoreError::Internal(e.to_string()))?;
+        Self::add_line(&dir.join(JOURNAL), &line)
+    }
+
+    fn add_line(file: &Path, line: &Line) -> Result<(), CoreError> {
+        use std::io::Write;
+        let text = serde_json::to_string(line).map_err(|e| CoreError::Internal(e.to_string()))?;
+        std::fs::create_dir_all(file.parent().unwrap_or(file)).map_err(io("create folder"))?;
         std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(dir.join(JOURNAL))
+            .open(file)
             .and_then(|mut f| writeln!(f, "{text}"))
             .map_err(io("write journal"))
+    }
+
+    fn write_use(
+        &self,
+        id: &str,
+        act: &str,
+        project: Option<String>,
+        note: Option<String>,
+    ) -> Result<(), CoreError> {
+        let line = Line {
+            ms: now_ms(),
+            act: act.into(),
+            project,
+            note: note.filter(|n| !n.trim().is_empty()),
+        };
+        Self::add_line(&self.uses_of(id), &line)
+    }
+
+    /// Beside the item when it is ours, in the memory when it belongs to the program or a project.
+    fn write_act(
+        &self,
+        item: &Item,
+        act: &str,
+        project: Option<String>,
+        note: Option<String>,
+    ) -> Result<(), CoreError> {
+        if item.from == Source::Kept {
+            Self::write_line(&item.dir, act, project, note)
+        } else {
+            self.write_use(&item.card.id, act, project, note)
+        }
     }
 
     /// Keeps something new, or a new version of `id`: the former one stays in `versions/`.
@@ -608,7 +1067,8 @@ impl Atelier {
             ),
             None => None,
         };
-        if before.is_some_and(|b| b.card.kind != ask.kind) {
+        // What was only seen in a project takes its true kind when it is made general.
+        if before.is_some_and(|b| b.card.kind != ask.kind && !matches!(b.from, Source::Seen(_))) {
             return Err(invalid("a new version keeps the kind of the former one"));
         }
         let id = ask
@@ -684,15 +1144,11 @@ impl Atelier {
                 words: ask.words.clone(),
                 // What is new has to prove itself again.
                 state: AtelierState::Essai,
-                version: before.map_or(1, |b| b.card.version + 1),
+                version: before
+                    .filter(|b| !matches!(b.from, Source::Seen(_)))
+                    .map_or(1, |b| b.card.version + 1),
                 needs: needs.clone(),
-                links: vec![],
-                linked_by: vec![],
-                uses: 0,
-                good: 0,
-                bad: 0,
                 last_ms: now_ms(),
-                life: 0.0,
                 adjustable: fresh.join(SETTINGS).is_file(),
                 licence: ask.licence.clone().filter(|v| !v.trim().is_empty()),
                 origin: ask.origin.clone().filter(|v| !v.trim().is_empty()),
@@ -701,10 +1157,11 @@ impl Atelier {
                 limits: kept(&ask.limits, |c| &c.limits),
                 // The proof of the former version proves nothing about this one.
                 proof: ask.proof.clone().filter(|v| !v.trim().is_empty()),
+                ..blank()
             };
             std::fs::write(fresh.join(format!("{id}.md")), write_note(&card, &ask.body))
                 .map_err(io("write note"))?;
-            if let Some(b) = before {
+            if let Some(b) = before.filter(|b| b.from == Source::Kept) {
                 let old = b.dir.join(VERSIONS).join(format!("v{}", b.card.version));
                 std::fs::create_dir_all(&old).map_err(io("keep version"))?;
                 for p in list_dir(&b.dir) {
@@ -787,20 +1244,21 @@ impl Atelier {
             let to = dir.join("atelier").join(&id);
             // A project may have changed its copy: it is never written over.
             let kept = to.exists();
-            let note = item.dir.join(format!("{id}.md"));
-            let files = files_of(&item.dir);
+            let files = item.files();
             if !kept {
-                for p in files.iter().chain([&note]) {
-                    let target = to.join(relative(&item.dir, p));
+                let note = format!("{id}.md");
+                let note = (item.dir.join(&note), note);
+                for (p, rel) in files.iter().chain([&note]).filter(|(p, _)| p.is_file()) {
+                    let target = to.join(rel);
                     std::fs::create_dir_all(target.parent().unwrap_or(&to)).map_err(io("copy"))?;
                     std::fs::copy(p, target).map_err(io("copy"))?;
                 }
-                Self::write_line(&item.dir, "utilise", Some(title.clone()), None)?;
+                self.write_act(item, "utilise", Some(title.clone()), None)?;
             }
             items.push(AtelierCopy {
                 files: files
                     .iter()
-                    .map(|p| format!("atelier/{id}/{}", relative(&item.dir, p)))
+                    .map(|(_, rel)| format!("atelier/{id}/{rel}"))
                     .collect(),
                 version: item.card.version,
                 // Those of the copy: the project may have changed them.
@@ -838,8 +1296,8 @@ impl Atelier {
             .flatten()
             .filter(|v| !v.trim().is_empty())
             .collect();
-        Self::write_line(&item.dir, act, ask.project, ask.note)?;
-        if ask.good && item.card.state == AtelierState::Essai {
+        self.write_act(&item, act, ask.project, ask.note)?;
+        if ask.good && item.card.state == AtelierState::Essai && item.from == Source::Kept {
             let mut item = item;
             if item.card.proof.is_none() && !seen.is_empty() {
                 item.card.proof = Some(format!("vu dans un film : {}", seen.join(", ")));
@@ -874,8 +1332,10 @@ impl Atelier {
         } else {
             (AtelierState::Essai, "retour")
         };
-        self.set_state(&item, state)?;
-        Self::write_line(&item.dir, act, None, ask.note)?;
+        if item.from == Source::Kept {
+            self.set_state(&item, state)?;
+        }
+        self.write_act(&item, act, None, ask.note)?;
         Ok(self.get(id)?.card)
     }
 
@@ -894,7 +1354,7 @@ impl Atelier {
         let mut same: BTreeMap<String, Vec<&Item>> = BTreeMap::new();
         for item in all
             .values()
-            .filter(|i| i.card.state != AtelierState::Archive)
+            .filter(|i| i.card.state != AtelierState::Archive && i.from == Source::Kept)
         {
             let c = &item.card;
             let id = || vec![c.id.clone()];
@@ -929,7 +1389,10 @@ impl Atelier {
                     format!("{days:.0} jours sans servir : archiver"),
                 );
             }
-            for other in Self::near(&all, c, 0.6).into_iter().filter(|o| *o > c.id) {
+            for other in Self::near(&all, c, 0.6)
+                .into_iter()
+                .filter(|o| *o > c.id || all[o].from != Source::Kept)
+            {
                 say(
                     vec![c.id.clone(), other],
                     "proches",
@@ -1182,13 +1645,20 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
+    fn with_library(a: &Atelier) -> Atelier {
+        Atelier {
+            given: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/atelier-depart"),
+            ..a.clone()
+        }
+    }
+
     #[test]
-    fn the_first_items_are_whole_and_never_come_back_once_removed() {
+    fn a_new_memory_is_empty_and_the_library_helps_without_filling_it() {
         let (root, a, _) = make();
-        let given = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/atelier-depart");
-        a.start_with(&given).unwrap();
+        assert!(a.view().cards.is_empty());
+        let a = with_library(&a);
         let cards = a.view().cards;
-        assert!(cards.len() >= 12);
+        assert!(cards.len() >= 12 && cards.iter().all(|c| c.given && c.uses == 0));
         for c in &cards {
             assert!((10..=300).contains(&c.summary.chars().count()), "{}", c.id);
             assert!(
@@ -1201,14 +1671,139 @@ mod tests {
             }
         }
         assert_eq!(a.tidy().len(), 0, "{:?}", a.tidy());
+        for words in ["montrer une quantité", "show a quantity"] {
+            assert_eq!(a.search(words, None, 3)[0].card.id, "matiere-de-points");
+        }
+        assert!(!a.root.join("composants").exists());
+        // Its uses are written in the memory, never in the library.
+        let good = AtelierFeedback {
+            good: true,
+            note: None,
+            project: Some("Le pain".into()),
+        };
+        let c = a.feedback("nuit-chaude", good).unwrap();
+        assert_eq!((c.state, c.good), (AtelierState::Valide, 1));
+        assert!(!a.given.join("styles/nuit-chaude").join(JOURNAL).exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn former_copies_of_the_library_leave_the_memory_and_nothing_is_lost() {
+        let (root, a, _) = make();
+        let a = with_library(&a);
+        let copy = |id: &str, more: &str| {
+            let (from, to) = (
+                a.given.join("styles").join(id),
+                a.root.join("styles").join(id),
+            );
+            std::fs::create_dir_all(&to).unwrap();
+            for f in list_dir(&from) {
+                std::fs::copy(&f, to.join(name_of(&f))).unwrap();
+            }
+            let lines = format!(
+                "{{\"ms\":1,\"act\":\"cree\"}}\n{{\"ms\":2,\"act\":\"utilise\",\"project\":\"Le pain\"}}\n{more}"
+            );
+            std::fs::write(to.join(JOURNAL), lines).unwrap();
+        };
+        copy("nuit-chaude", "");
+        copy("papier-du-matin", "{\"ms\":3,\"act\":\"version\"}\n");
+        // An older version of the library, put there and never opened since.
+        let old = a.root.join("scripts/rythme");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("rythme.md"), "---\nnom: Vieux rythme\n---\n").unwrap();
+        let line = format!("{{\"ms\":{},\"act\":\"cree\"}}\n", now_ms());
+        std::fs::write(old.join(JOURNAL), line).unwrap();
+        // The same, but written in by hand: its line is far older than its files.
+        let mine = a.root.join("scripts/dessin");
+        std::fs::create_dir_all(&mine).unwrap();
+        std::fs::write(mine.join("dessin.md"), "---\nnom: Mon dessin\n---\n").unwrap();
+        std::fs::write(mine.join(JOURNAL), "{\"ms\":1,\"act\":\"cree\"}\n").unwrap();
+        std::fs::write(
+            a.root.join(".depart"),
+            "nuit-chaude\npapier-du-matin\ngrand-chiffre\nrythme\ndessin",
+        )
+        .unwrap();
+        assert_eq!(a.part_from_library().unwrap(), 2);
+        let card = |id: &str| a.detail(id).unwrap().card;
+        assert!(card("nuit-chaude").given && card("nuit-chaude").uses == 1);
+        assert!(card("rythme").given && !card("dessin").given);
+        // Made better by the AI: it belongs to the person.
+        assert!(!card("papier-du-matin").given);
+        // Removed by the person: it does not come back.
+        assert_eq!(card("grand-chiffre").state, AtelierState::Archive);
+        assert!(a.root.join(FORMER).join("styles/nuit-chaude").is_dir());
+        assert_eq!(a.part_from_library().unwrap(), 0);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_project_teaches_by_itself_and_ties_grow_with_use() {
+        let (root, a, library) = make();
+        let a = with_library(&a);
+        let mut paths = Vec::new();
+        for title in ["Mercure", "Vif-argent"] {
+            let film = library
+                .create(&CreateFilm {
+                    title: title.into(),
+                    idea: Some("Un film de chrome liquide".into()),
+                })
+                .unwrap();
+            for id in ["rythme", "dessin"] {
+                a.take(id, &film.id).await.unwrap();
+            }
+            let dir = PathBuf::from(&film.path);
+            let scene = "import { arrive } from './atelier/rythme/rythme.ts';\nimport './atelier/dessin/dessin.ts';\nimport { eau } from './eau.ts';\n/** Une goutte de mercure qui tombe dans un bassin noir. */\nexport default function Goutte() { return null }\n";
+            std::fs::write(
+                dir.join("goutte.tsx"),
+                scene.to_owned() + &"// chute\n".repeat(80),
+            )
+            .unwrap();
+            std::fs::write(dir.join("eau.ts"), "export const eau = 1;").unwrap();
+            paths.push(dir);
+        }
+        library.refresh();
+        a.look().await;
+        let view = a.view();
+        assert_eq!(view.films.len(), 2);
+        let made = a.detail("mercure-goutte").unwrap();
+        assert_eq!(made.card.state, AtelierState::Candidat);
         assert_eq!(
-            a.search("montrer une quantité", None, 3)[0].card.id,
-            "matiere-de-points"
+            made.card.summary,
+            "Une goutte de mercure qui tombe dans un bassin noir."
         );
-        let gone = a.folder(Some("nuit-chaude")).unwrap();
-        std::fs::remove_dir_all(&gone).unwrap();
-        a.start_with(&given).unwrap();
-        assert!(!gone.exists());
+        assert!(made.files.iter().any(|f| f == "eau.ts"));
+        // Nobody said it was used: the films show it.
+        assert_eq!(a.detail("rythme").unwrap().card.uses, 2);
+        let tie = view
+            .bonds
+            .iter()
+            .find(|b| b.a == "dessin" && b.b == "rythme")
+            .unwrap();
+        assert!((tie.force - 0.36).abs() < 1e-9);
+        assert!(a.search("liquid mercury drop", None, 2)[0]
+            .card
+            .id
+            .ends_with("goutte"));
+
+        // Another film starts from it, whole.
+        let next = library
+            .create(&CreateFilm {
+                title: "Argent".into(),
+                idea: None,
+            })
+            .unwrap();
+        a.take("mercure-goutte", &next.id).await.unwrap();
+        assert!(Path::new(&next.path)
+            .join("atelier/mercure-goutte/eau.ts")
+            .is_file());
+        // The project it comes from is never written in.
+        assert!(!paths[0].join(JOURNAL).exists());
+
+        a.remember_gap("fumée volumétrique", None).unwrap();
+        a.remember_gap("fumée volumétrique", None).unwrap();
+        a.remember_gap("goutte de mercure", None).unwrap();
+        let gaps = a.view().gaps;
+        assert_eq!((gaps.len(), gaps[0].times), (1, 2));
         std::fs::remove_dir_all(&root).unwrap();
     }
 
