@@ -1,0 +1,5 @@
+{ "vue": { "position": [-15, 5.5, 25], "regard": [2, 5, -26], "focale": 1.35 }, "brume": 0.009, "nuages": 0.45, "sol": "collines", "atmosphere": "poussiere",
+  "objets": [
+    { "forme": "pyramide", "taille": 9, "position": [0, -0.5, -42], "repete": { "nombre": [11, 1, 8], "pas": [11, 0, 12], "position": 1.8, "taille": [0.68, 1.35], "vide": 0.22, "graine": 3 } },
+    { "forme": "rocher", "taille": 0.7, "position": [0, -0.2, -8], "repete": { "nombre": 40, "zone": [70, 50], "taille": [0.3, 1.8], "tourne": 180 } }
+  ] }

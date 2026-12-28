@@ -7,6 +7,8 @@
  *
  * A side is a file of `benchmarks/moteur-3d/variantes/`, that file as it was (`allege@origin/main`),
  * or drawn through another driver of the graphics card (`allege:gl`, `allege:vulkan`).
+ * `moteur` is the program of `crates/ms-scene` (cargo build --release -p ms-scene): a picture is then drawn, turned into
+ * video colours and handed over, which is what a film asks of it.
  * The sides take turns (A B B A), each in its own browser: what else the computer does weighs on both.
  * Writes rapport.json, rapport.md, rapport.html and the pictures. Exit code 1 when a picture is empty or a side fails;
  * with --strict, also when B is slower or looks different.
@@ -19,6 +21,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
+import { Engine3d } from '../packages/artistique/src/moteur-3d.ts';
 import { drawingFlags, findChrome } from '../packages/mde-stage/src/node/chrome.ts';
 import { ssim } from '../packages/mde-stage/src/node/compare.ts';
 
@@ -33,6 +36,8 @@ const OUT = path.resolve(arg('out', path.join(ROOT, 'tmp/banc-3d')));
 export const RULES = { gainPct: 5, ssim: 0.97, noisePct: 15 };
 
 export const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+/** The side that is not a page. */
+const ENGINE = 'moteur';
 const p95 = (xs) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * 0.95))];
 const round = (n, d = 1) => Number(n.toFixed(d));
 
@@ -57,6 +62,7 @@ function sceneList() {
 
 /** The code of a side as one script, from the working folder or from a commit. */
 async function sideCode(side, tmp) {
+  if (side === ENGINE) return ENGINE;
   const [name, ref] = side.split(':')[0].split('@');
   if (!/^[\w-]+$/.test(name)) throw new Error(`Variante illisible : ${side}`);
   let home = ROOT;
@@ -96,8 +102,44 @@ function browserMemory(profile) {
   return Math.round(all.filter((p) => mine.has(p.pid)).reduce((n, p) => n + p.kb, 0) / 1024);
 }
 
+/** The same, by the 3D engine: a run of pictures as in a film, then those that are compared. */
+async function turnEngine(scenes) {
+  const engine = await Engine3d.start();
+  const out = {};
+  try {
+    for (const scene of scenes) {
+      const at = performance.now();
+      await engine.ask({ ouvre: { scene: scene.monde, dossier: ROOT, largeur: 1920, hauteur: 1080, duree: scene.duree } });
+      await engine.ask({ image: 0 });
+      const first = performance.now() - at;
+      const run = Math.max(24, IMAGES * 6);
+      const start = performance.now();
+      const under = [];
+      for (let i = 0; i < run; i++) { under.push(engine.ask({ image: (scene.duree * i) / run })); if (under.length > 2) await under.shift(); }
+      await Promise.all(under);
+      const each = (performance.now() - start) / run;
+      const shots = [];
+      for (const [i, t] of scene.instants.entries()) {
+        const file = path.join(OUT, `${scene.id}-${i + 1}-moteur.jpg`);
+        await engine.ask({ photo: { t, fichier: file } });
+        shots.push(fs.readFileSync(file));
+      }
+      await engine.ask('ferme');
+      out[scene.id] = { first, draw: [each], capture: [0], bytes: Math.max(...shots.map((x) => x.length)), shots };
+    }
+    return { scenes: out, memory: engine.memory() };
+  } finally {
+    engine.stop();
+  }
+}
+
 /** One side draws every scene in a browser of its own. */
 async function turn(code, scenes, keep, driver) {
+  if (code === ENGINE) {
+    const made = await turnEngine(scenes);
+    if (keep) for (const s of scenes) s.instants.forEach((_, i) => fs.renameSync(path.join(OUT, `${s.id}-${i + 1}-moteur.jpg`), path.join(OUT, `${s.id}-${i + 1}-${keep}.jpg`)));
+    return made;
+  }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-banc-'));
   const chrome = findChrome();
   const flags = driver ? ['--enable-gpu', `--use-angle=${driver}`] : process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : drawingFlags(chrome);
@@ -147,13 +189,13 @@ function report(rows, info) {
   const total = (k) => rows.reduce((s, r) => s + r[k].image, 0);
   return `## Banc 3D : ${info.a} contre ${info.b}
 
-Toutes scènes ensemble : **${pct(total('a'), total('b'))}** par image. Mémoire du navigateur : ${info.memory.a} → ${info.memory.b} Mo.
+Toutes scènes ensemble : **${pct(total('a'), total('b'))}** par image. Mémoire : ${info.memory.a} → ${info.memory.b} Mo.
 
 | Scène | A | B | Écart | Première image | Ressemblance | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 ${rows.map(line).join('\n')}
 
-${info.noisy.length ? `Mesure instable sur : ${info.noisy.join(', ')}. Relance quand le PC est calme.\n\n` : ''}Une image = dessin et capture. ${info.gpu ? `Carte : ${info.gpu}.` : ''} ${process.env.CI ? 'Sans carte graphique : seuls les écarts comptent.' : ''}
+${info.noisy.length ? `Mesure instable sur : ${info.noisy.join(', ')}. Relance quand le PC est calme.\n\n` : ''}Une image = dessin et capture${[info.a, info.b].includes(ENGINE) ? ' ; pour le moteur, dessin et image prête à encoder' : ''}. ${info.gpu ? `Carte : ${info.gpu}.` : ''} ${process.env.CI ? 'Sans carte graphique : seuls les écarts comptent.' : ''}
 `;
 }
 
@@ -167,7 +209,8 @@ ${rows.map((r) => `<section><h2>${e(r.id)} : ${e(r.verdict)}</h2><p>${e(r.mesure
 
 async function main() {
   const [sideA, sideB] = [arg('a', 'reference'), arg('b', 'allege')];
-  const scenes = sceneList();
+  // A scene of flat plans belongs to the page: the engine has none.
+  const scenes = sceneList().filter((s) => s.monde || ![sideA, sideB].includes(ENGINE));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-banc-code-'));
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });

@@ -1,0 +1,6 @@
+{ "vue": { "position": [-1.9, 1.5, 4.7], "regard": [0.1, 1.55, 0], "focale": 1.6 }, "brume": 0.028, "nuages": 0.3, "sol": "dalles", "atmosphere": "poussiere",
+  "lumieres": [{ "position": [1.9, 2.5, 1.7], "couleur": "#ffcf94", "force": 0.8 }],
+  "objets": [
+    { "forme": "statue", "taille": 2.58 },
+    { "forme": "colonne", "taille": 6.4, "position": [0, 0, -10.4], "repete": { "nombre": [2, 1, 5], "pas": [6.8, 0, 3.6] } }
+  ] }

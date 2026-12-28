@@ -1,0 +1,5 @@
+{ "vue": { "position": [-7, 3.1, 13], "regard": [2, 1.6, -6], "focale": 1.35 }, "brume": 0.011, "nuages": 0.35, "sol": "dunes", "atmosphere": "poussiere",
+  "objets": [
+    { "role": "personnes", "forme": ["personne", "femme", "personne"], "taille": 1.75, "position": [-0.3, -0.05, -0.5], "tourne": 77, "marche": [0.32, 0], "repete": { "nombre": [4, 1, 1], "pas": [2.15, 0, 0.5], "position": 0.35, "taille": [0.94, 1.04] } },
+    { "forme": "rocher", "taille": 1.1, "position": [9, -0.25, -14], "repete": { "nombre": 9, "zone": [50, 34], "taille": [0.4, 2.2], "tourne": 180 } }
+  ] }

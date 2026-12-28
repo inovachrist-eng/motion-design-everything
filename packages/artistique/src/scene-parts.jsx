@@ -34,6 +34,12 @@ export function Video({ t, duree, src, debut = 0, centre = '50% 50%', zoom = 0 }
   return <canvas ref={canvas} style={{ ...fill, objectFit: 'cover', objectPosition: centre, transformOrigin: centre, transform: closer(t, duree, zoom) }} />;
 }
 
+/** Drawn by the 3D engine, under the page: the page only says what to draw. */
+export function Scene3d({ t, duree, ...scene }) {
+  window.__scene3d = scene;
+  return null;
+}
+
 export function Fond({ couleur, vers, angle = 180 }) {
   return <div style={{ ...fill, background: vers ? `linear-gradient(${angle}deg, ${couleur}, ${vers})` : couleur }} />;
 }

@@ -1,0 +1,19 @@
+[package]
+name = "ms-scene"
+version.workspace = true
+edition.workspace = true
+description = "Dessine une scène 3D décrite en JSON et la donne directement à l'encodeur vidéo"
+
+[[bin]]
+name = "moteur-3d"
+path = "src/main.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "dx12", "vulkan", "metal"] }
+bytemuck = { version = "1", features = ["derive"] }
+glam = { version = "0.30", features = ["bytemuck"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+gltf = { version = "1.4", default-features = false, features = ["import", "utils", "names"] }
+pollster = "0.4"

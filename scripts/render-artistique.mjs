@@ -24,6 +24,8 @@ import { highlightBlockWithShiki } from '../packages/artistique/src/shiki.ts';
 import { collectSceneSfxEvents, ensureSfxLibrary, soundFile } from '../packages/artistique/src/sfx.ts';
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
+import { Engine3d, engine3dMark, filesOf, findEngine3d, HOW_TO_GET, withFiles } from '../packages/artistique/src/moteur-3d.ts';
+import { scene3dOf } from '../packages/artistique/src/scene-use.ts';
 import { drawingFlags, findChrome } from '../packages/mde-stage/src/node/chrome.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -376,7 +378,7 @@ async function main() {
     }
   }
 
-  const { spec } = resolveMdeProject(rawSpec, {
+  const { spec, resolvedAssets } = resolveMdeProject(rawSpec, {
     baseDir: specDir,
     repoRoot: ROOT,
   });
@@ -753,6 +755,13 @@ async function main() {
   const tailwindCss = await buildTailwindCss(draftHtmls);
   phaseMarks.push(performance.now());
 
+  let mark = '';
+  const engineMark = () => {
+    const program = findEngine3d();
+    if (!program) throw new Error(`This film has a "scene-3d" but the 3D engine is not here. ${HOW_TO_GET}`);
+    return (mark ||= engine3dMark(program));
+  };
+
   // 3. Final scene HTML + SHA-256 cache key (advances rmsCursor by nominalFrames -> ZERO lip-sync drift!)
   let rmsCursor = 0;
   const sceneJobs = prepared.map(({ scene, idx, audio, totalFrames, exactDurationSec, nominalFrames, overlapOutFrames }) => {
@@ -785,7 +794,10 @@ async function main() {
     });
     // The sound is inside the cached scene: another choice of sound is another scene.
     const sfxTag = scene.transition?.sfx || spec.direction?.sfx === false ? `|sfx:${scene.transition?.sfx || 'none'}` : '';
-    const sceneKey = sha256(`v7|${PROFILE_NAME}|${VIDEO_ENCODER}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}`);
+    // A 3D scene depends on the program that draws it and on the files it opens.
+    const scene3d = scene3dOf(scene);
+    const mark3d = scene3d ? `|3d:${engineMark()}${filesOf(scene3d).map((k) => { const s = fs.statSync(resolvedAssets[k]); return `|${k}:${s.size}:${s.mtimeMs}`; }).join('')}` : '';
+    const sceneKey = sha256(`v7|${PROFILE_NAME}|${VIDEO_ENCODER}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}${mark3d}`);
     const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
     const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
     const previewPath = path.join(PREVIEW_DIR, `scene-${String(idx + 1).padStart(2, '0')}.png`);
@@ -917,6 +929,7 @@ async function main() {
       mobile: format === '9:16',
     });
 
+    let engine3d;
     captureDetail.chromeBootSec += (performance.now() - bootStart) / 1000;
 
     try {
@@ -1016,8 +1029,59 @@ async function main() {
           }));
         };
 
+        // A 3D scene: the engine draws it and feeds the encoder; the page is only laid over it, and photographed only when it changed.
+        const is3d = Boolean(scene3dOf(job.scene));
+        const page3d = async (t) => {
+          mustDraw(t, await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})`, awaitPromise: true }));
+          await engine3d.over3d(Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true })).data, 'base64'));
+        };
+        /** Asked once for the whole scene: each question to the page costs 100 ms while the graphics card draws. */
+        const changes3d = async () => {
+          const r = await cdp('Runtime.evaluate', { expression: `window.__changes3d(${job.totalFrames}, ${fps})`, awaitPromise: true, returnByValue: true });
+          mustDraw(0, r);
+          return new Set(r.result.value);
+        };
+        const open3d = async (ffmpeg = []) => {
+          engine3d ??= await Engine3d.start();
+          await cdp('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+          const read = await cdp('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => {
+            document.head.insertAdjacentHTML('beforeend', '<style>html,body,.art-stage{background:transparent!important}#art-bg-root{display:none!important}</style>');
+            window.__changes3d = async (count, fps) => {
+              const look = (e) => (e.tagName === 'SCRIPT' || e.id === 'art-bg-root' ? '' : e.cloneNode(false).outerHTML + [...e.childNodes].map((c) => (c.nodeType === 1 ? look(c) : c.nodeType === 3 ? c.data : '')).join(''));
+              const out = [];
+              for (let f = 0, last; f < count; f++) {
+                const work = window.seekTo(f / fps);
+                if (work) await work;
+                // What moves by itself, or is painted, cannot be compared: photographed each time.
+                const now = document.querySelector('.art-stage canvas,.art-stage video,.art-stage iframe') || document.getAnimations().length ? f : look(document.body);
+                if (now !== last) out.push(f);
+                last = now;
+              }
+              return out;
+            };
+            await window.seekTo(0);
+            await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+            return JSON.stringify(window.__scene3d);
+          })()` });
+          mustDraw(0, read);
+          const scene = withFiles(JSON.parse(read.result.value), resolvedAssets);
+          await engine3d.ask({ ouvre: { scene, dossier: specDir, largeur: width, hauteur: height, duree: job.exactDurationSec, ffmpeg } })
+            .catch((e) => { throw new Error(`Scene "${job.scene.key || job.scene.id}", 3D: ${e.message}`); });
+        };
+        const close3d = async () => {
+          await cdp('Emulation.setDefaultBackgroundColorOverride', {});
+          await engine3d.ask('ferme');
+        };
+        /** One full picture in a file. */
+        const photo = async (t, file) => {
+          if (is3d) { await page3d(t); await engine3d.ask({ photo: { t, fichier: path.resolve(file) } }); return; }
+          await waitVideosReady(t);
+          fs.writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+        };
+
         const previewTime = Math.min(job.exactDurationSec - 0.35, job.exactDurationSec * 0.72);
         if (PREVIEW_ONLY) {
+          if (is3d) await open3d();
           if (PREVIEW_MULTI) {
             const base = job.previewPath.replace(/\.png$/i, '');
             const shots = PREVIEW_AT.length ? PREVIEW_AT.filter((t) => t < job.exactDurationSec).map((t) => ({ tag: `t${t.toFixed(2).padStart(6, '0')}`, t })) : [
@@ -1026,17 +1090,14 @@ async function main() {
               { tag: 't90', t: Math.max(0.5, job.exactDurationSec * 0.9) },
             ];
             for (const sh of shots) {
-              await waitVideosReady(sh.t);
-              const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
-              fs.writeFileSync(`${base}-${sh.tag}.png`, Buffer.from(pngData, 'base64'));
+              await photo(sh.t, `${base}-${sh.tag}.png`);
               shotsTaken.push({ idx: job.idx, scene: job.scene.id ?? job.scene.key, t: sh.t, file: `${base}-${sh.tag}.png` });
             }
           } else {
-            await waitVideosReady(Math.max(0.5, previewTime));
-            const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
-            fs.writeFileSync(job.previewPath, Buffer.from(pngData, 'base64'));
+            await photo(Math.max(0.5, previewTime), job.previewPath);
             shotsTaken.push({ idx: job.idx, scene: job.scene.id ?? job.scene.key, t: Math.max(0.5, previewTime), file: job.previewPath });
           }
+          if (is3d) await close3d();
           continue;
         }
 
@@ -1051,8 +1112,7 @@ async function main() {
         const ffArgs = [
           '-y',
           '-threads', FF_THREADS,
-          '-f', 'image2pipe',
-          '-vcodec', 'mjpeg',
+          ...(is3d ? ['-f', 'rawvideo', '-pix_fmt', 'nv12', '-color_range', 'tv', '-colorspace', 'bt470bg', '-s', `${width}x${height}`] : ['-f', 'image2pipe', '-vcodec', 'mjpeg']),
           '-r', String(fps),
           '-i', '-',
         ];
@@ -1107,6 +1167,32 @@ async function main() {
         }
 
         tellScene('scene', job);
+        if (is3d) {
+          await open3d(['ffmpeg', '-v', 'error', ...ffArgs]);
+          const changed = await changes3d();
+          const before = [];
+          for (let f = 0; f < job.totalFrames; f++) {
+            const t = f / fps;
+            if (changed.has(f)) await page3d(t);
+            if (f === previewFrame) await engine3d.ask({ photo: { t, fichier: path.resolve(job.previewPath) } });
+            // The page prepares the next picture while this one is drawn.
+            before.push(engine3d.ask({ image: t }));
+            if (before.length > 2) await before.shift();
+            tellPicture();
+            if (LIVE_PICTURE && Date.now() - lastShown >= 1500) {
+              lastShown = Date.now();
+              const part = `${LIVE_PICTURE}.part.jpg`;
+              await engine3d.ask({ montre: path.resolve(part) });
+              // Being read right now: the next one will do.
+              try { fs.renameSync(part, LIVE_PICTURE); } catch { /* next */ }
+            }
+          }
+          await Promise.all(before);
+          await close3d();
+          fs.renameSync(tmpMp4Path, job.mp4Path);
+          tellScene('scene-prete', job);
+          continue;
+        }
         const ff = spawn('ffmpeg', ffArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
         lowerPriority(ff.pid);
         let ffErr = '';
@@ -1168,6 +1254,7 @@ async function main() {
         await cdp('Runtime.evaluate', { expression: 'if (typeof window.__mdeDisposeScene === "function") window.__mdeDisposeScene();' }).catch(() => {});
       }
     } finally {
+      engine3d?.stop();
       ws.close();
       chrome.kill();
       try {
@@ -1267,7 +1354,8 @@ async function main() {
     await startLocalMediaServer();
     try {
       const queue = [...uncached];
-      const workerCount = Math.min(CONCURRENCY, queue.length);
+      // Two 3D engines on a small graphics card take five times longer than one (measured: 51 s against 9 s).
+      const workerCount = Math.min(uncached.some((j) => scene3dOf(j.scene)) ? 1 : CONCURRENCY, queue.length);
       await Promise.all(Array.from({ length: workerCount }, (_, i) => runWorker(i, queue)));
     } finally {
       if (localServer) {
