@@ -41,7 +41,8 @@ try {
   need(system.portable && system.tools.every((t) => t.name === 'navigateur' || (t.version && t.path.startsWith(home))), `outils du paquet : ${system.tools.map((t) => `${t.name} ${t.version ?? ''}`).join(', ')}`);
 
   const ffmpeg = /^[\d.]+/.exec(system.tools.find((t) => t.name === 'ffmpeg').version)[0];
-  need(fs.readFileSync(path.join(home, 'licences', 'LISEZMOI.txt'), 'utf8').includes(`FFmpeg ${ffmpeg} `), `la licence nomme FFmpeg ${ffmpeg}`);
+  // « essai » alone: made with --tools-here, whose FFmpeg is the one of this computer. Never published.
+  if (health.version !== 'essai') need(fs.readFileSync(path.join(home, 'licences', 'LISEZMOI.txt'), 'utf8').includes(`FFmpeg ${ffmpeg} `), `la licence nomme FFmpeg ${ffmpeg}`);
   const named = fs.readFileSync(path.join(home, 'licences', 'Bibliotheques.txt'), 'utf8');
   need(['axum', 'wgpu', 'react', '@fontsource-variable/plus-jakarta-sans'].every((n) => named.includes(`\n${n} `)), 'les bibliothèques et les polices sont nommées');
   const sounds = fs.readdirSync(engine, { recursive: true }).map(String).filter((f) => !f.includes('node_modules') && /\.(mp3|ogg|m4a)$/i.test(f) && /[\\/]sfx[\\/]/.test(f));
