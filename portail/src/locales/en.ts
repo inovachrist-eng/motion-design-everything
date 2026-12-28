@@ -47,7 +47,7 @@ export const en: Words = {
   },
   connection: {
     title: 'Connect an AI', intro: 'Choose your program. It will create, draw and correct your videos, and you will see it all here.', search: 'Search a program', copy: 'Copy', seen: (when) => `Seen ${when}`, live: 'Connected', never: 'Not seen yet',
-    kinds: { editeur: 'Code editors', terminal: 'In a terminal', bureau: 'Applications', autre: 'Everything else' }, command: 'Paste this command in a terminal.', file: 'Add this to', fileMerge: 'The file already exists? Add only the “motion-studio” block.', click: 'Open this menu', then: 'Restart the program, then ask for a video.', keep: 'Motion Studio must stay open while the AI works.',
+    kinds: { editeur: 'Code editors', terminal: 'In a terminal', bureau: 'Applications', autre: 'Everything else' }, command: 'Paste this command in a terminal.', notFound: (who: string) => `“Command not found”? Paste this same line in a ${who} conversation: your AI will run it for you.`, moved: 'Motion Studio has moved to another folder.', movedHelp: (from: string) => `Your AI still looks for the former one (${from}). Copy the new connection below, then restart your program.`, file: 'Add this to', fileMerge: 'The file already exists? Add only the “motion-studio” block.', click: 'Open this menu', then: 'Restart the program, then ask for a video.', keep: 'Motion Studio must stay open while the AI works.',
     example: 'Make me a 30-second video about sourdough bread.', models: 'The model is up to you: Claude, GPT, Gemini, Mistral, Qwen, DeepSeek or a local one. It only has to know how to use tools.', waiting: 'Waiting for a first sign of your AI…', heard: (who) => `${who} is connected.`,
   },
   voice: {
@@ -58,16 +58,16 @@ export const en: Words = {
   },
   library: { title: 'Library', intro: 'Layouts ready to use. Copy an example and give it to your AI.', all: 'All', when: 'When to use it', avoid: 'When to avoid it', fields: 'What it needs', length: 'Advised length', range: (a, b) => `${a} to ${b} s`, sample: 'Example', search: 'Search a layout', none: 'No layout matches.' },
   atelier: {
-    title: 'Atelier', intro: 'The memory of your AI. It lights up where the AI is thinking.', network: 'Network of the atelier: drag to turn, wheel to come closer', search: 'Search an idea', filter: 'Filter by kind', open: 'Open the folder', openItem: 'Open', asList: 'List', asNetwork: 'Network', close: 'Close the item', center: 'See it all',
-    none: 'The atelier awaits its first creation', noneHelp: 'When your AI makes a component, finds a good sound or learns a lesson, it keeps it here. The next creation starts with it.',
+    title: 'Atelier', learnt: (n, films) => (n === 0 ? `Nothing learnt yet from your ${films === 1 ? 'creation' : `${films} creations`}.` : `${n === 1 ? 'One thing learnt' : `${n} things learnt`}, ${films === 1 ? 'one creation' : `${films} creations`}.`), network: 'Memory of the atelier: drag to move, wheel to come closer, take an item to pull it', search: 'Search an idea', filter: 'Filter by kind', open: 'Open the folder', openItem: 'Open', asList: 'List', asNetwork: 'Network', close: 'Close the item', center: 'See it all',
+    none: 'Your memory is empty', noneHelp: 'It fills by itself. From your first creation on, it keeps what your AI makes, what served and what was missing.', given: 'Lent by the library of the program', seenIn: 'In', made: 'Learnt here', used: 'Taken from the atelier', seeFilm: 'See the creation', libraryShow: 'Show the library', libraryHide: 'Hide the library', libraryHelp: 'The tools that come with the program. They are not part of your memory.', gaps: 'What it lacks', gapsHelp: 'Looked for by your AI, never found.', times: (n) => (n === 1 ? 'once' : `${n} times`),
     thoughts: 'Its train of thought', thoughtsNone: 'When your AI looks for an idea, you will see its path light up here.', thinking: 'Thinking', replay: 'See this path again', reached: (n) => (n === 0 ? 'nothing found' : n === 1 ? '1 idea found' : `${n} ideas found`),
-    found: 'What your AI would find', foundHelp: 'The closest first, then the liveliest.', nothing: 'Nothing for these words. Your AI will make something new.', advice: 'To decide', adviceHelp: 'The atelier never deletes anything by itself.',
+    found: 'What your AI would find', nothing: 'Nothing for these words. Your AI will make something new.', advice: 'To decide', adviceHelp: 'The atelier never deletes anything by itself.',
     links: 'Linked to', note: 'How to use it', knowledge: { conditions: 'When to use it', limits: 'Its limits', proof: 'What proves it' }, settings: 'Settings', needed: 'required', byDefault: 'by default', files: 'Files', licence: 'Licence', history: 'Its story', archive: 'Archive', restore: 'Bring back',
     life: (n) => (n > 0.7 ? 'Very alive' : n > 0.4 ? 'Alive' : n > 0.1 ? 'Fading' : 'Asleep'), uses: (n) => (n === 0 ? 'Never used' : n === 1 ? 'Used once' : `Used ${n} times`), version: (n) => `version ${n}`,
     kind: { composant: 'Component', script: 'Script', skill: 'Know-how', son: 'Sound', image: 'Picture', style: 'Style', lecon: 'Lesson', modele: 'Model' },
     kinds: { composant: 'Components', script: 'Scripts', skill: 'Know-how', son: 'Sounds', image: 'Pictures', style: 'Styles', lecon: 'Lessons', modele: 'Models' },
-    state: { essai: 'On trial', valide: 'Has proved itself', archive: 'Archived' },
-    act: { cree: 'Created', version: 'Improved', utilise: 'Used', bien: 'Good result', mal: 'Disappointing result', archive: 'Archived', retour: 'Brought back' },
+    state: { candidat: 'Seen in a creation', essai: 'On trial', valide: 'Has proved itself', archive: 'Archived' },
+    act: { cree: 'Created', vu: 'Written by hand', version: 'Improved', utilise: 'Used', bien: 'Good result', mal: 'Disappointing result', archive: 'Archived', retour: 'Brought back' },
     problem: { lien_casse: 'Link to a missing item', decevant: 'Often disappointing', jamais_servi: 'Never used', proches: 'Two items look alike', doublon: 'Identical files' },
   },
   settings: {

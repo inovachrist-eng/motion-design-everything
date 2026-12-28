@@ -24,4 +24,4 @@ Le collecteur Rust (`crates/ms-metrics`) doit consommer **< 1,5 % CPU** et **< 2
 Chaque appel d'outil de l'IA devient une ligne de `ai_activity`, envoyée au portail avec la scène en cours. Rien ne sort de l'ordinateur.
 
 ## 6. Atelier
-Chaque élément garde son `journal.jsonl` : création, versions, usages par projet, bons et mauvais résultats, archivage. Un atelier de départ illisible est signalé dans le journal du programme, sans l'empêcher de démarrer.
+Chaque élément garde son `journal.jsonl` : création, versions, usages par projet, bons et mauvais résultats, archivage. Au démarrage, une ligne `start:` par étape (dossiers, base, films, atelier) donne les millisecondes écoulées : un départ lent dit lui-même où il a attendu. Un atelier de départ illisible est signalé dans le journal du programme, sans l'empêcher de démarrer.

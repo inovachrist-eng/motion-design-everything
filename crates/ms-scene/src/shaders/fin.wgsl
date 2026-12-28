@@ -1,4 +1,4 @@
-struct Fin { ecran: vec4f, regle: vec4f, matrice: mat4x4f, net: vec4f };
+struct Fin { ecran: vec4f, regle: vec4f, matrice: mat4x4f, net: vec4f, plus: vec4f };
 @group(0) @binding(0) var<uniform> F: Fin;
 @group(0) @binding(1) var A: texture_2d<f32>;
 @group(0) @binding(2) var B: texture_2d<f32>;
@@ -33,22 +33,26 @@ fn monde(px: vec2i) -> vec3f { let t = vec2f(textureDimensions(P)); let q = F.ma
 @fragment fn vif(v: Plein) -> @location(0) vec4f {
   let d = 1. / vec2f(textureDimensions(A)); var c = vec3f(0.);
   for (var i = 0; i < 4; i++) { let o = vec2f(f32(i & 1) * 2. - 1., f32(i >> 1) * 2. - 1.); c += min(textureSampleLevel(A, lisse, v.uv + o * d * 2., 0.).rgb, vec3f(12.)); }
-  c = c * .25 * F.regle.x; let l = max(c.r, max(c.g, c.b)); return vec4f(c * S(.75, 2., l), 1.);
+  c = c * .25 * F.regle.x; let l = max(c.r, max(c.g, c.b)); return vec4f(c * max(S(.75, 2., l), F.plus.y), 1.);
 }
 fn flou(uv: vec2f, d: vec2f) -> vec4f { var c = textureSampleLevel(A, lisse, uv, 0.) * .2; var k = 1.; for (var i = 1; i < 7; i++) { let w = exp(-f32(i * i) * .07) * .2; c += (textureSampleLevel(A, lisse, uv + d * f32(i) * 1.5, 0.) + textureSampleLevel(A, lisse, uv - d * f32(i) * 1.5, 0.)) * w; k += 0.; } return c / 1.38; }
 @fragment fn flouH(v: Plein) -> @location(0) vec4f { return flou(v.uv, vec2f(1. / f32(textureDimensions(A).x), 0.)); }
 @fragment fn flouV(v: Plein) -> @location(0) vec4f { return flou(v.uv, vec2f(0., 1. / f32(textureDimensions(A).y))); }
 
 fn hasard(p: vec2f) -> f32 { var q = fract(p * vec2f(.1031, .1130)); q += dot(q, q.yx + 33.33); return fract((q.x + q.y) * q.x * 7.31); }
-fn loin(uv: vec2f) -> f32 { let t = vec2f(textureDimensions(P)); let z = textureLoad(P, vec2i(clamp(uv, vec2f(0.), vec2f(.9999)) * t), 0); let q = F.matrice * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), z, 1.); return distance(q.xyz / q.w, F.net.xyz); }
+fn loin(uv: vec2f) -> f32 { let t = vec2f(textureDimensions(P)); let z = textureLoad(P, vec2i(clamp(uv, vec2f(0.), vec2f(.9999)) * t), 0); if (F.plus.x > .5 && z >= 1.) { return F.regle.z; } let q = F.matrice * vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), z, 1.); return distance(q.xyz / q.w, F.net.xyz); }
 fn cercle(d: f32) -> f32 { return clamp(abs(d - F.regle.z) / max(d, .1) * F.ecran.w, 0., 1.) * 14.; }
 @fragment fn final_(v: Plein) -> @location(0) vec4f {
   var c = textureSampleLevel(A, lisse, v.uv, 0.).rgb;
   if (F.ecran.w > 0.) {
     // Le flou d'un objectif : un disque, plus large loin du point net.
-    let r0 = cercle(loin(v.uv)); var s = c; var w = 1.; let d = vec2f(F.ecran.y / F.ecran.x, 1.) / 1080.; let a0 = hasard(v.clip.xy) * 6.28;
-    for (var i = 1; i < 26; i++) { let a = f32(i) * 2.399 + a0 * .25; let r = sqrt(f32(i) / 26.) * 14.; let u = v.uv + vec2f(cos(a), sin(a)) * r * d; let ri = min(cercle(loin(u)), max(r0, cercle(loin(u)) * .6)); let k = S(r - 1.5, r + 1., ri); s += min(textureSampleLevel(A, lisse, u, 0.).rgb, vec3f(8.)) * k; w += k; }
-    c = s / w;
+    let r0 = cercle(loin(v.uv));
+    // Si rien n'est flou ici ni autour, l'image est déjà la bonne.
+    var plus = r0; if (F.plus.x > .5) { for (var i = 0; i < 8 && plus < 1.; i++) { let a = f32(i) * 2.399; let r = select(14., 7., (i & 1) == 1); plus = max(plus, cercle(loin(v.uv + vec2f(cos(a), sin(a)) * r * vec2f(F.ecran.y / F.ecran.x, 1.) / 1080.))); } } else { plus = 14.; }
+    if (plus >= 1.) {
+    var s = c; var w = 1.; let d = vec2f(F.ecran.y / F.ecran.x, 1.) / 1080.; let a0 = hasard(v.clip.xy) * 6.28;
+    for (var i = 1; i < 26; i++) { let a = f32(i) * 2.399 + a0 * .25; let r = sqrt(f32(i) / 26.) * 14.; let u = v.uv + vec2f(cos(a), sin(a)) * r * d; let cu = cercle(loin(u)); let ri = min(cu, max(r0, cu * .6)); let k = S(r - 1.5, r + 1., ri); s += min(textureSampleLevel(A, lisse, u, 0.).rgb, vec3f(8.)) * k; w += k; }
+    c = s / w; }
   }
   c *= F.regle.x; c += textureSampleLevel(B, lisse, v.uv, 0.).rgb * F.regle.y;
   let q = (v.uv - .5) * vec2f(1., .8); c *= 1. - .55 * dot(q, q);
@@ -58,10 +62,17 @@ fn cercle(d: f32) -> f32 { return clamp(abs(d - F.regle.z) / max(d, .1) * F.ecra
   let o = textureLoad(C, vec2i(v.uv * vec2f(textureDimensions(C))), 0);
   return vec4f(mix(clamp(c, vec3f(0.), vec3f(1.)), o.rgb, o.a), 1.);
 }
-// Les couleurs que l'encodeur attend : la clarté, puis deux écarts de couleur moitié moins fins.
-@fragment fn y(v: Plein) -> @location(0) vec4f { let c = textureLoad(A, vec2i(v.clip.xy), 0).rgb; return vec4f(dot(c, vec3f(.299, .587, .114)) * 219. / 255. + 16. / 255.); }
-@fragment fn uv(v: Plein) -> @location(0) vec4f {
-  let h = i32(F.ecran.y); let p = vec2i(v.clip.xy) - vec2i(0, h); let q = vec2i(p.x / 2 * 2, p.y * 2); var c = vec3f(0.);
-  for (var i = 0; i < 4; i++) { c += textureLoad(A, q + vec2i(i & 1, i >> 1), 0).rgb * .25; }
-  let l = dot(c, vec3f(.299, .587, .114)); return vec4f(select((c.b - l) / 1.772, (c.r - l) / 1.402, (p.x & 1) == 1) * 224. / 255. + 128. / 255.);
+// Une part de l'image, pour en faire la moyenne : le vrai flou de mouvement.
+@fragment fn part(v: Plein) -> @location(0) vec4f { return textureLoad(A, vec2i(v.clip.xy), 0); }
+
+// Le grand halo : l'image des lumières est réduite plusieurs fois, puis chaque taille s'ajoute à la plus fine. Rond et large, pour presque rien.
+@fragment fn descend(v: Plein) -> @location(0) vec4f {
+  let d = 1. / vec2f(textureDimensions(A)); var c = textureSampleLevel(A, lisse, v.uv, 0.) * 4.;
+  for (var i = 0; i < 4; i++) { c += textureSampleLevel(A, lisse, v.uv + d * vec2f(f32(i & 1) * 2. - 1., f32(i >> 1) * 2. - 1.), 0.); }
+  return c / 8.;
+}
+@fragment fn monte(v: Plein) -> @location(0) vec4f {
+  let d = .5 / vec2f(textureDimensions(A)); var c = vec4f(0.);
+  for (var i = 0; i < 4; i++) { let s = vec2f(f32(i & 1) * 2. - 1., f32(i >> 1) * 2. - 1.); c += textureSampleLevel(A, lisse, v.uv + d * s, 0.) * 2.; c += textureSampleLevel(A, lisse, v.uv + d * 2. * vec2f(select(0., s.x, i < 2), select(s.x, 0., i < 2)), 0.); }
+  return c / 12.;
 }

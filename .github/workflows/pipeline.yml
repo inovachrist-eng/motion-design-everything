@@ -80,6 +80,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '${{ env.NODE }}', cache: npm }
       - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm run typecheck --workspace @motion-studio/mcp-server
       - run: npm test --workspace @motion-studio/mcp-server
 

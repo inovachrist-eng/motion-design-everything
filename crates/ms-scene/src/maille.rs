@@ -1,5 +1,5 @@
 //! Des triangles : ce que la carte graphique dessine vite.
-use glam::{vec3, Mat3, Vec2, Vec3};
+use glam::{vec3, Mat3, Quat, Vec2, Vec3};
 
 /// Un coin de triangle. `m` choisit une des quatre matières de l'objet, `ao` dit s'il est dans un creux.
 #[repr(C)]
@@ -32,8 +32,14 @@ impl Maille {
     /// Quatre coins dans l'ordre, vus de face.
     pub fn quad(&mut self, c: [Vec3; 4], m: u32) {
         let n = (c[1] - c[0]).cross(c[3] - c[0]).normalize_or(Vec3::Y);
+        self.quad_doux(c.map(|p| (p, n)), m);
+    }
+    /// Quatre coins qui ont chacun leur normale : la lumière glisse de l'un à l'autre.
+    fn quad_doux(&mut self, c: [(Vec3, Vec3); 4], m: u32) {
         let uv = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y];
-        let k: Vec<u32> = (0..4).map(|j| self.sommet(c[j], n, uv[j], m)).collect();
+        let k: Vec<u32> = (0..4)
+            .map(|j| self.sommet(c[j].0, c[j].1, uv[j], m))
+            .collect();
         self.i.extend([k[0], k[1], k[2], k[0], k[2], k[3]]);
     }
     pub fn triangle(&mut self, c: [Vec3; 3], m: u32) {
@@ -72,6 +78,8 @@ impl Maille {
             p[axe] = demi[axe] * s[axe];
             centre + p
         };
+        // Un coin garde la normale de sa face : l'arête est ronde, et non une bande claire.
+        let rond = |s: Vec3, axe: usize| (coin(s, axe), Vec3::AXES[axe] * s[axe].signum());
         for axe in 0..3 {
             let (u, v) = ((axe + 1) % 3, (axe + 2) % 3);
             for sens in [-1.0f32, 1.0] {
@@ -97,8 +105,8 @@ impl Maille {
                 };
                 for a in [-1.0f32, 1.0] {
                     let (p, q) = (e(a, -1.), e(a, 1.));
-                    let c = [coin(p, u), coin(q, u), coin(q, v), coin(p, v)];
-                    self.quad(
+                    let c = [rond(p, u), rond(q, u), rond(q, v), rond(p, v)];
+                    self.quad_doux(
                         if sens * a > 0.0 {
                             [c[3], c[2], c[1], c[0]]
                         } else {
@@ -116,15 +124,15 @@ impl Maille {
                     if k & 2 == 0 { -1. } else { 1. },
                     if k & 4 == 0 { -1. } else { 1. },
                 );
-                let c = [coin(s, 0), coin(s, 1), coin(s, 2)];
-                self.triangle(
-                    if s.x * s.y * s.z > 0.0 {
-                        c
-                    } else {
-                        [c[0], c[2], c[1]]
-                    },
-                    m,
-                );
+                let k = [0, 1, 2].map(|a| {
+                    let (p, n) = rond(s, a);
+                    self.sommet(p, n, Vec2::ZERO, m)
+                });
+                self.i.extend(if s.x * s.y * s.z > 0.0 {
+                    k
+                } else {
+                    [k[0], k[2], k[1]]
+                });
             }
         }
     }
@@ -166,13 +174,41 @@ impl Maille {
     /// Un tube qui suit une ligne, chaque point avec son rayon.
     pub fn tube(&mut self, ligne: &[(Vec3, f32)], cotes: usize, m: u32) {
         let base = self.s.len() as u32;
+        let n = ligne.len();
+        // Une ligne qui revient à son départ : ses deux bouts regardent dans le même sens.
+        let ferme = n > 3 && ligne[0].0.distance(ligne[n - 1].0) < 1e-3 * ligne[0].1;
+        let sens = |k: usize| {
+            let (a, b) = match k {
+                0 if ferme => (n - 2, 1),
+                k if ferme && k == n - 1 => (n - 2, 1),
+                k => (k.saturating_sub(1), (k + 1).min(n - 1)),
+            };
+            (ligne[b].0 - ligne[a].0).normalize_or(Vec3::Y)
+        };
+        // Le tour de chaque point suit celui d'avant : repris de zéro, il pivoterait d'un coup et le tube aurait des coutures.
+        let mut d = sens(0);
+        let mut u = d
+            .cross(if d.x.abs() < 0.8 { Vec3::X } else { Vec3::Z })
+            .normalize();
+        let mut tours = Vec::with_capacity(n);
+        for k in 0..n {
+            let e = sens(k);
+            u = (Quat::from_rotation_arc(d, e) * u)
+                .reject_from(e)
+                .normalize_or(u);
+            d = e;
+            tours.push((d, u));
+        }
+        // Ce qui manque pour que la fin rejoigne le début est réparti tout du long.
+        let reste = if ferme {
+            let (d, u0) = tours[0];
+            u.cross(u0).dot(d).atan2(u.dot(u0))
+        } else {
+            0.
+        };
         for (k, &(p, r)) in ligne.iter().enumerate() {
-            let avant = ligne[k.saturating_sub(1)].0;
-            let apres = ligne[(k + 1).min(ligne.len() - 1)].0;
-            let d = (apres - avant).normalize_or(Vec3::Y);
-            let u = d
-                .cross(if d.x.abs() < 0.8 { Vec3::X } else { Vec3::Z })
-                .normalize();
+            let (d, u) = tours[k];
+            let u = Quat::from_axis_angle(d, reste * k as f32 / (n - 1) as f32) * u;
             let v = d.cross(u);
             for c in 0..=cotes {
                 let (s, o) = (c as f32 / cotes as f32 * std::f32::consts::TAU).sin_cos();
@@ -366,4 +402,33 @@ pub fn surface(bas: Vec3, haut: Vec3, pas: f32, f: &(dyn Fn(Vec3) -> (f32, u32) 
         }
     });
     m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Un tube dont la ligne change de direction, ou se referme, ne pivote jamais d'un coup : sinon il a des coutures et une fente.
+    #[test]
+    fn un_tube_n_a_pas_de_couture() {
+        let cotes = 28;
+        let anneau: Vec<_> = (0..=72)
+            .map(|k| k as f32 / 72. * std::f32::consts::TAU)
+            .map(|a| (vec3(a.cos(), a.sin(), 0.3 * (2. * a).sin()), 0.2))
+            .collect();
+        let mut m = Maille::default();
+        m.tube(&anneau, cotes, 0);
+        let tour = cotes + 1;
+        let normale = |k: usize| Vec3::from(m.s[k].n);
+        for k in 0..m.s.len() - tour {
+            let ecart = normale(k).dot(normale(k + tour));
+            assert!(ecart > 0.97, "couture au point {k} : {ecart}");
+        }
+        for c in 0..tour {
+            let (a, b) = (m.s[c].p, m.s[m.s.len() - tour + c].p);
+            assert!(
+                Vec3::from(a).distance(b.into()) < 1e-3,
+                "fente au point {c}"
+            );
+        }
+    }
 }

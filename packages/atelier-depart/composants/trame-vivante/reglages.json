@@ -1,0 +1,13 @@
+{
+  "image": {"type": "image", "role": "Une photo contrastée à montrer en points ; sans elle, une boule éclairée"},
+  "colonnes": {"type": "nombre", "role": "Points sur la largeur", "defaut": 64, "min": 16, "max": 160},
+  "debut": {"type": "nombre", "role": "Début ; négatif : déjà commencé", "defaut": 0, "min": -3, "max": 20},
+  "onde": {"type": "nombre", "role": "Temps que met l'onde à aller du centre au bord", "defaut": 0.9, "min": 0.1, "max": 5},
+  "revele": {"type": "nombre", "role": "Temps pour que l'image apparaisse", "defaut": 1, "min": 0.1, "max": 6},
+  "grossit": {"type": "seconde", "role": "Moment où les points grossissent jusqu'à tout couvrir ; sans lui, ils restent"},
+  "fond": {"type": "couleur", "role": "Fond", "defaut": "#ffc93c"},
+  "points": {"type": "couleur", "role": "Points", "defaut": "#17130f"},
+  "accent": {"type": "couleur", "role": "Points pendant l'onde", "defaut": "#ff3b1f"},
+  "pas": {"type": "nombre", "role": "Images mêlées pour le flou", "defaut": 4, "min": 1, "max": 16},
+  "obturateur": {"type": "nombre", "role": "Temps de pose du flou de mouvement, en secondes ; 0 pour aucun flou", "defaut": 0.0167, "min": 0, "max": 0.1}
+}

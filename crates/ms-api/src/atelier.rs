@@ -34,6 +34,7 @@ async fn aside<T: Send + 'static>(
     work: impl FnOnce(Atelier) -> Result<T, CoreError> + Send + 'static,
 ) -> Answer<T> {
     let atelier = s.atelier.clone();
+    atelier.look().await;
     let done = tokio::task::spawn_blocking(move || work(atelier))
         .await
         .map_err(|e| CoreError::Internal(format!("atelier: {e}")))?;
@@ -77,6 +78,7 @@ async fn take(
     Path(id): Path<String>,
     Json(ask): Json<TakeAtelier>,
 ) -> Answer<AtelierTaken> {
+    s.atelier.look().await;
     Ok(Json(s.atelier.take(&id, &ask.project).await?))
 }
 

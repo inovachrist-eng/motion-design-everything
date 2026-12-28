@@ -35,6 +35,7 @@ Un lieu tel quel, c'est le décor de tout le monde. Change au moins l'heure, la 
 | `nettete` | `{ "sur": [x, y, z], "flou": 1 }` : flou devant et derrière |
 | `personnes` | combien, dans un lieu qui en a |
 | `couleur`, `image` | pour le `studio` |
+| `fond`, `nuees`, `flou_mouvement`, `reflets` | un fond uni, des points et des traits de lumière, le flou de ce qui bouge, l'éclairage de studio : [scene-hdr.md](scene-hdr.md) |
 
 Les mètres : x à droite, y en haut, z vers la personne qui regarde. Une personne mesure 1,75.
 
@@ -50,8 +51,9 @@ Les mètres : x à droite, y en haut, z vers la personne qui regarde. Une person
 ```
 
 - **Formes** : `boite`, `sphere`, `cylindre`, `cone`, `tore`, `socle`, `photo`, `ecran`, `pyramide`, `pyramide-lisse`, `obelisque`, `colonne`, `portique`, `mur`, `escalier`, `statue`, `personne`, `femme`, `palmier`, `arbre`, `sapin`, `herbe`, `rocher`, `falaise`, `bateau`, `maison`, `maison-terre`, `batiment`, `tour`, `lampadaire`, `vase`, `feu`.
+- **Un objet de près**, en métal ou en verre : `profil`, `nom` et `suit`, dans [scene-hdr.md](scene-hdr.md).
 - **Un modèle fait ailleurs** : `fichier`, un `.glb` déclaré dans `imports.assets` avec le type `modele`. Vérifie sa licence.
-- **`taille`** : un nombre est la hauteur ; `[largeur, hauteur, profondeur]` étire.
+- **`taille`** : un nombre est la hauteur ; `[largeur, hauteur, profondeur]` étire. `position` est le milieu du bas de l'objet, même pour une sphère ou un `.glb` : pour placer son centre, retire la moitié de la hauteur.
 - **`matiere`** : `platre`, `mat`, `plastique`, `noir`, `sable`, `neige`, `gres`, `calcaire`, `granit`, `marbre`, `or`, `cuivre`, `metal`, `roche`, `pierre-grise`, `terre`, `eau`, `facade`, `montagne`, `image`, `ecran`, `lin`, `nuit`, `turquoise`, `rouge`, `bois`, `ecorce`, `feuille`, `herbe`, `prairie`, `rue`, `poli`, `flamme`, `lampe`, `tuile`, `dalles`, `peau`. À toi : `{ "nom": "mat", "couleur": "#c33", "brillance": 0.4, "reflet": 0.2, "relief": 0.1, "lueur": 0 }`. `couleur` seule teinte l'objet.
 - **Plusieurs** : `repete` avec `nombre` (ou `[x, y, z]`), `pas` en rang, `zone` au hasard, `rond` en cercle, `couloir` pour garder un passage, `graine` pour un autre hasard.
 - **Bouger** : `cles` (`[{ "a": 1, "position": […], "tourne": 90, "taille": 1.2 }, …]`), `toupie`, `flotte`, `marche` (mètres par seconde), `apparait`, et `de`, `a` pour ne montrer qu'un temps. `"$voice.mot"` cale un instant sur la voix.

@@ -109,6 +109,9 @@ async fn run_server(
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let bind_addr = format!("{DEFAULT_BIND_HOST}:{}", cli.port);
     let url = format!("http://{bind_addr}");
+    // A slow start says which step took the time, in the journal of the program.
+    let start = Instant::now();
+    let step = |what: &str| info!(ms = start.elapsed().as_millis() as u64, "start: {what}");
     // The port first: a second copy must not touch the database of the first.
     let listener = match TcpListener::bind(&bind_addr).await {
         Ok(l) => l,
@@ -134,7 +137,12 @@ async fn run_server(
     if places.engine.is_dir() {
         std::env::set_current_dir(&places.engine)?;
     }
+    if let Err(e) = places.remember_place() {
+        tracing::warn!(error = %e, "The folder of the program could not be remembered");
+    }
+    step("port and folders ready");
     let db = Database::connect(&data_dir.join("motion-studio.db")).await?;
+    step("database open");
     // The downloaded program draws at once: its browser comes while the person looks around.
     if places.tools.is_some() && places.browser().is_none() {
         let places = places.clone();
@@ -145,19 +153,18 @@ async fn run_server(
         });
     }
     let queue = RenderQueue::open(db.clone(), Library::new(Arc::new(places))).await?;
+    step("films and queue read");
 
     let atelier = ms_films::Atelier::new(
         queue.library().places().atelier.clone(),
         queue.library().clone(),
     );
-    let given = queue
-        .library()
-        .places()
-        .engine
-        .join("packages/atelier-depart");
-    if let Err(e) = atelier.start_with(&given) {
-        tracing::warn!(error = %e, "The first items of the atelier are not in place");
+    match atelier.part_from_library() {
+        Ok(0) => {}
+        Ok(n) => info!("{n} items of the library left the memory of the person"),
+        Err(e) => tracing::warn!(error = %e, "The library is still mixed with the memory"),
     }
+    step("atelier ready");
 
     let open_wanted = queue.preferences().await.is_ok_and(|p| p.open_portal);
     let state = AppState {

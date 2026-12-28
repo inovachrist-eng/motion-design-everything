@@ -12,7 +12,7 @@ pub struct Matiere {
     pub b: [f32; 4],
     /// Brillance, dureté du reflet, relief, lueur.
     pub c: [f32; 4],
-    /// Reflet du ciel, souplesse au vent, transparence à la lumière, libre.
+    /// Reflet du ciel, souplesse au vent, transparence à la lumière, rugosité (0 : tirée de la dureté du reflet).
     pub d: [f32; 4],
 }
 
@@ -32,6 +32,7 @@ pub struct Reglee {
     pub relief: Option<f32>,
     pub lueur: Option<f32>,
     pub finesse: Option<f32>,
+    pub rugosite: Option<f32>,
 }
 
 type Ligne = (
@@ -378,6 +379,51 @@ const MATIERES: &[Ligne] = &[
         [0., 0., 0.15, 0.],
         1.,
     ),
+    (
+        "graphite",
+        4.0,
+        [0.085, 0.088, 0.095],
+        [0.1, 0.104, 0.112],
+        [1.0, 90.0, 0.1, 0.0],
+        [0.85, 0.0, 0.0, 0.34],
+        1.,
+    ),
+    (
+        "chrome",
+        4.0,
+        [0.78, 0.8, 0.82],
+        [0.82, 0.84, 0.86],
+        [1.4, 200.0, 0.0, 0.0],
+        [0.9, 0.0, 0.0, 0.05],
+        1.,
+    ),
+    (
+        "brosse",
+        19.0,
+        [0.5, 0.51, 0.53],
+        [0.6, 0.61, 0.63],
+        [1.2, 60.0, 0.0, 0.0],
+        [0.85, 0.0, 0.0, 0.22],
+        1.,
+    ),
+    (
+        "laque",
+        0.0,
+        [0.01, 0.01, 0.012],
+        [0.012, 0.012, 0.014],
+        [0.6, 200.0, 0.0, 0.0],
+        [0.12, 0.0, 0.0, 0.07],
+        1.,
+    ),
+    (
+        "verre",
+        18.0,
+        [0.7, 0.85, 0.95],
+        [0.75, 0.9, 1.0],
+        [1.0, 300.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.03],
+        1.,
+    ),
 ];
 
 pub fn noms() -> Vec<&'static str> {
@@ -403,6 +449,9 @@ pub fn couleur(hex: &str) -> Result<Vec3, String> {
 }
 
 impl Matiere {
+    pub fn verre(&self) -> bool {
+        self.a[3] == 18.
+    }
     pub fn nommee(nom: &str) -> Option<Matiere> {
         MATIERES
             .iter()
@@ -442,6 +491,7 @@ impl Matiere {
         met(r.lueur, &mut m.c[3]);
         met(r.reflet, &mut m.d[0]);
         met(r.finesse, &mut m.b[3]);
+        met(r.rugosite.map(|r| r.clamp(0.02, 1.)), &mut m.d[3]);
         Ok(m)
     }
     /// Garde le grain, change la couleur : la nuance entre sombre et clair reste.

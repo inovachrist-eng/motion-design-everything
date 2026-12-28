@@ -1,12 +1,13 @@
 # L'atelier : ne pas repartir de zéro
 
-L'atelier garde ce que les films précédents ont appris : composants, scripts, sons, images, styles, leçons, modèles. Chaque élément a une fiche courte, reliée aux autres par `[[liens]]`.
+L'atelier est la mémoire de la personne : ce que ses films ont appris. Il est vide au départ et se remplit seul : le code écrit à la main dans un projet y apparaît, deux éléments montrés dans le même film se lient, une recherche sans réponse est retenue. À côté, la **bibliothèque** du logiciel prête ses composants (`library: true`) ; la même recherche trouve les deux, en français ou en anglais.
 
 ## Avant de créer
 
 1. `atelier_search` avec les mots du besoin (« quantité », « avant après », « relief »). `project_create` rend déjà les fiches proches de l'idée.
 2. `atelier_use` copie l'élément dans `atelier/` du projet et rend `scene`, à coller dans film.json, et `settings`, tout ce qui se règle. **Ne lis pas son code pour t'en servir.**
-3. `atelier_read` seulement pour une leçon, un style, ou un composant que tu veux changer.
+3. Une fiche `candidat` vient d'un projet passé (`made_for`), telle quelle : c'est un point de départ à relire, pas un composant fini. Si elle sert ici, rends-la générale puis `atelier_save` avec le même `id`.
+4. `atelier_read` seulement pour une leçon, un style, ou un composant que tu veux changer.
 
 ## Une scène faite de composants : du JSON, pas de code
 

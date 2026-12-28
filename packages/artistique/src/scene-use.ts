@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkScene3d } from './moteur-3d.ts';
+import { checkScene3d, withCode } from './moteur-3d.ts';
 import { bundleScene, PARTS } from './scene-react.ts';
 
 export interface SceneUse {
@@ -55,6 +55,9 @@ const BUILT_IN: Record<string, { name: string; settings: Record<string, Setting>
 
 /** Drawn by the 3D engine: it knows the names (places, shapes, materials) and refuses the wrong ones itself. */
 const SCENE_3D = 'scene-3d';
+/** The same engine, starting from the dark: light, points and lines instead of a place. */
+const SCENE_HDR = 'scene-hdr';
+const drawnIn3d = (use: string): boolean => use === SCENE_3D || use === SCENE_HDR;
 const free = (role: string, exemple?: unknown): Setting => ({ type: 'libre', role, ...(exemple === undefined ? {} : { exemple }) });
 BUILT_IN[SCENE_3D] = { name: 'Scene3d', settings: {
   lieu: { type: 'texte', role: 'Lieu tout prêt, que le reste change ou complète', exemple: 'temple' },
@@ -78,7 +81,12 @@ BUILT_IN[SCENE_3D] = { name: 'Scene3d', settings: {
   personnes: { type: 'nombre', role: 'Personnes du lieu', min: 0, max: 200 },
   couleur: { type: 'couleur', role: 'Couleur du studio' },
   image: { type: 'image', role: "Image posée dans le studio" },
+  fond: free('Fond uni ou dégradé, à la place du ciel', ['#05080f', '#010204']),
+  nuees: free('Points, traits ou voiles de lumière', [{ genre: 'traits', forme: 'circuit', nombre: 400, couleur: ['#0aa6d8', '#d8fbff'], cles: [{ a: 2, trace: 1 }], trace: 0 }]),
+  reflets: { type: 'nombre', role: 'Éclairage de studio pour le métal et le verre, 1 dans scene-hdr', min: 0, max: 2 },
+  flou_mouvement: { type: 'nombre', role: 'Flou de ce qui bouge, 0,5 est celui du cinéma', min: 0, max: 1 },
 } };
+BUILT_IN[SCENE_HDR] = { name: 'SceneHdr', settings: BUILT_IN[SCENE_3D]!.settings };
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isUse = (x: unknown): x is SceneUse => isObject(x) && typeof x.use === 'string';
@@ -91,7 +99,8 @@ export function usesOf(scene: SceneWithUse): SceneUse[] | undefined {
 /** What the 3D engine draws under this scene, as written in film.json. */
 export function scene3dOf(scene: SceneWithUse): Record<string, unknown> | undefined {
   const first = usesOf(scene)?.[0];
-  return first?.use === SCENE_3D ? (first.props ?? {}) : undefined;
+  if (!first || !drawnIn3d(first.use)) return undefined;
+  return first.use === SCENE_HDR ? { lieu: 'vide', ...first.props } : (first.props ?? {});
 }
 /** Such a scene needs no `layout`: this is the one that shows a page. */
 export function placeUses(scenes: SceneWithUse[] | undefined): void {
@@ -204,13 +213,14 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
   };
   let first3d = false;
   const node = (n: SceneUse, where: string): void => {
-    if (n.use === SCENE_3D) {
-      if (!first3d || n.place || n.style || n.de !== undefined || n.a !== undefined) say(`${where}.use`, '"scene-3d" fills the picture, behind everything else', 'Put it alone in the first layer, without place, style, de or a. One per scene: write the rest of the 3D in its "objets".');
+    if (drawnIn3d(n.use)) {
+      if (!first3d || n.place || n.style || n.de !== undefined || n.a !== undefined) say(`${where}.use`, `"${n.use}" fills the picture, behind everything else`, 'Put it alone in the first layer, without place, style, de or a. One per scene: write the rest of the 3D in its "objets".');
       first3d = false;
       const before = out.length;
       fields(n.props ?? {}, BUILT_IN[SCENE_3D]!.settings, `${where}.props`);
-      const wrong = out.length === before ? checkScene3d(plain(n.props ?? {})) : undefined;
-      if (wrong) say(`${where}.props`, wrong, 'The page "mde/scene-3d" of the method lists every name and setting.');
+      let wrong: string | undefined;
+      if (out.length === before) try { wrong = checkScene3d(plain(withCode(scene3dOf({ layers: [n] }), baseDir))); } catch (e) { wrong = (e as Error).message; }
+      if (wrong) say(`${where}.props`, wrong, `The page "mde/${n.use}" of the method lists every name and setting.`);
       return;
     }
     if (n.place && !PLACES.includes(n.place)) say(`${where}.place`, `"${n.place}" is not a place`, PLACES.join(', '));
@@ -272,7 +282,7 @@ export function pageOfUses(scene: SceneWithUse, imports: Imports, baseDir: strin
       of = `C${files.indexOf(file)}`;
       rules = settingsOf(n.use, file, baseDir);
     }
-    files3d = n.use === SCENE_3D;
+    files3d = drawnIn3d(n.use);
     return `createElement(Part, { key: ${count++}, of: ${of}, props: ${write(n.props ?? {}, rules && { type: 'objet', role: '', champs: rules })}, ${(['place', 'marge', 'style', 'de', 'a'] as const).filter((k) => n[k] !== undefined).map((k) => `${k}: ${write(n[k])}`).join(', ')} })`;
   };
   const drawn = (usesOf(scene) ?? []).map(writeNode);

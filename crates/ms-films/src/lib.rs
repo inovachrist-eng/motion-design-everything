@@ -3,6 +3,7 @@
 pub mod atelier;
 pub mod journal;
 pub mod library;
+mod memory;
 pub mod pictures;
 pub mod places;
 pub mod preferences;

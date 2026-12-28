@@ -1,6 +1,6 @@
 # Historique des entraînements de MDE
 
-MDE progresse en refaisant un même film jusqu'à ce qu'il soit bon. Quatre niveaux, quatre buts différents.
+MDE progresse en refaisant un même film jusqu'à ce qu'il soit bon. Cinq niveaux, cinq buts différents.
 Seule la dernière version de chaque niveau garde sa vidéo. Les autres sont racontées ici.
 
 | Niveau | Sujet | Ce qu'on apprenait | Dernière version |
@@ -9,6 +9,7 @@ Seule la dernière version de chaque niveau garde sa vidéo. Les autres sont rac
 | 2 | Tailwind CSS v4, l'histoire d'une hérésie | Fabriquer un film court avec une marque, du code, des données et de vrais sites | v8, 1 min 32 s |
 | 3 | La dette japonaise est-elle magique ? | Tenir un documentaire long avec de vraies images | v9, 12 min 51 s |
 | 4 | Le Bibliobus des Collines, en cinq chiffres | Faire un film avec le MCP seul, sans accès au code | v1, 20 s |
+| 5 | Le point sur les i | Montrer toutes les techniques de MDE autour d'une seule idée, par le MCP | v1, 1 min |
 
 ## Niveau 1 : l'explication technique
 
@@ -68,6 +69,16 @@ La référence montre un schéma nouveau toutes les trois à quatre secondes, su
 **Ce que l'essai a corrigé dans MDE :** quand le PC est saturé, l'aperçu attend, puis dit pourquoi il s'arrête.
 
 **Ajouté au skill :** une foule trop dense devient une texture ; mieux vaut moins d'objets au premier plan, reconnaissables.
+
+## Niveau 5 : toutes les techniques, une seule idée
+
+| Version | Ce qui a été essayé | Ce qu'on en a retenu |
+| --- | --- | --- |
+| **v1** | Une boule orange est le point du i de chaque mot, en toile 2D, moteur 3D, WebGL, vraies vidéos et 150 000 points | Un objet qui traverse tout tient ensemble des images très différentes. Le mot écrit ce que la technique fait. |
+
+**Ce que l'essai a corrigé dans MDE :** le MCP accepte d'écrire un fichier `.wgsl`. Une vidéo insérée dans une scène marche au rendu final, sans image blanche au début et sans saccade.
+
+**Ce qui manque encore :** un mot en volume, sa déformation, et des formules pour les sauts. Voir [mde-langage.md](../docs/architecture/mde-langage.md).
 
 ## Leçons communes
 

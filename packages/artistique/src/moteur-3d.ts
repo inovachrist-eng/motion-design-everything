@@ -106,5 +106,16 @@ export function withFiles(value: unknown, files: Record<string, string>): unknow
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withFiles(v, files)]));
   return value;
 }
+/** A shape written by hand may live in its own file, `"code": "./forme.wgsl"`: the engine receives its text. */
+export function withCode(value: unknown, baseDir: string): unknown {
+  if (Array.isArray(value)) return value.map((v) => withCode(v, baseDir));
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => {
+    if (k !== 'code' || typeof v !== 'string' || !/^\.\/[^\n]+\.wgsl$/.test(v)) return [k, withCode(v, baseDir)];
+    const file = path.resolve(baseDir, v);
+    if (path.relative(baseDir, file).startsWith('..') || !fs.existsSync(file)) throw new Error(`"code": the file ${v} is not in this project`);
+    return [k, fs.readFileSync(file, 'utf8')];
+  }));
+}
 /** The names behind the `$assets.name` of a scene. */
 export const filesOf = (value: unknown): string[] => [...JSON.stringify(value ?? null).matchAll(/"\$assets\.([^"]+)"/g)].map((m) => m[1]!);

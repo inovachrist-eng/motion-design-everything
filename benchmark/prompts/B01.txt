@@ -1,0 +1,3 @@
+Create a dynamic 15-second motion graphics video that demonstrates advanced motion design skills, in the style of a professional portfolio showreel. Aim for high production quality and a wide range of techniques.
+
+Add your scene descriptions below it. Ask for HTML/SVG animation in Claude Code, then keep refining until it matches your vision.

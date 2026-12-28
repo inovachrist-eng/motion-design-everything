@@ -1,11 +1,14 @@
 /** The workspace: one project is one folder. The program keeps it, so the portal and the AI always see the same films. */
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { known } from './atelier-tools.ts';
+import { known, NOTHING_NEAR } from './atelier-tools.ts';
 import { apiRequest, compactJson } from './client.ts';
-import { folderOf, sheetOf } from './project-files.ts';
-import { methodFor, skillChapter } from './skills-loader.ts';
+import { atelierItemsOf, fileIn, folderOf, shareCopy, sheetOf } from './project-files.ts';
+import { analyseRhythm } from './rhythm.ts';
+import { soundOf } from './sound.ts';
+import { essentialFor, skillChapter } from './skills-loader.ts';
 
 export const reply = (x: unknown, isError = false) => ({ content: [{ type: 'text' as const, text: compactJson(x) }], isError });
 export const ask = async (path: string, method = 'GET', body?: unknown) => {
@@ -27,12 +30,22 @@ export async function wishesOf(): Promise<{ answer_in?: string; quality?: string
   };
 }
 
-export function registerWorkspaceTools(server: McpServer): void {
-  server.tool('workspace', 'Read the folder where projects live, or change it by giving a full path. The folder is created when missing; existing projects are never moved.', {
-    path: z.string().min(1).optional().describe('Full path of the new workspace. Leave out to read the current one.'),
-  }, ({ path }) => (path ? ask('/api/film-workspace', 'PUT', { path }) : ask('/api/film-workspace')));
+const SERVER_FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const sameFolder = (a: string, b: string) => path.relative(path.resolve(a), path.resolve(b)) === '';
 
-  server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the method and the tastes of the person, how to make the film with these tools, and what the atelier already has for this idea. Then write with project_write: film.json, media in medias/, narration in voix/voix.wav.', {
+export function registerWorkspaceTools(server: McpServer): void {
+  server.tool('workspace', 'Read the folder where projects live, the version and the folder of the program that answers; or change that folder by giving a full path. The folder is created when missing; existing projects are never moved.', {
+    path: z.string().min(1).optional().describe('Full path of the new workspace. Leave out to read the current one.'),
+  }, async ({ path: chosen }) => {
+    const got = await (chosen ? ask('/api/film-workspace', 'PUT', { path: chosen }) : ask('/api/film-workspace'));
+    if (got.isError) return got;
+    // Two copies of the program may be on the disk: this says which one answers, and where this server runs from.
+    const program = await apiRequest<{ version: string; engine_folder: string; data_folder: string }>('/api/system')
+      .then((s) => ({ version: s.version, engine: s.engine_folder, data: s.data_folder, address: process.env.MOTION_STUDIO_API_URL ?? 'http://127.0.0.1:4789' }), () => null);
+    return reply({ ...JSON.parse(got.content[0]!.text) as object, program, this_server: SERVER_FOLDER, ...(program && !sameFolder(program.engine, SERVER_FOLDER) ? { warning: 'This server and the program that answers are two copies of Motion Studio. Connect again from the "Connexion IA" page of the portal.' } : {}) });
+  });
+
+  server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode" once, and write with project_write: film.json, media in medias/, narration in voix/voix.wav.', {
     title: z.string().min(1).max(120),
     idea: z.string().max(4000).optional().describe('What the user asked for, in their words. Kept in VISION.md.'),
   }, async ({ title, idea }) => {
@@ -42,7 +55,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     const atelier = await known(`${title} ${idea ?? ''}`).catch(() => []);
     const film = JSON.parse(made.content[0]!.text) as { path: string };
     const wishes = await wishesOf().catch(() => ({}));
-    return { content: [...reply({ ...film, ...wishes, atelier }).content, { type: 'text' as const, text: methodFor(path.dirname(film.path)) }] };
+    return { content: [...reply({ ...film, ...wishes, atelier: atelier.length ? atelier : NOTHING_NEAR }).content, { type: 'text' as const, text: essentialFor(path.dirname(film.path)) }] };
   });
 
   server.tool('project_list', 'List the projects the portal shows, newest first, with their id, folder and finished videos.', {}, () => ask('/api/films'));
@@ -60,7 +73,7 @@ export function registerWorkspaceTools(server: McpServer): void {
 
   server.tool('project_get', 'Read one project: full path, scenes, files, renders and the remarks of the person.', { id: z.string().min(1) }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}`));
 
-  server.tool('project_render', 'Put a project in the render queue shared with the portal. Returns at once: follow it with project_render_status.', {
+  server.tool('project_render', 'Put a project in the render queue shared with the portal. Returns at once: follow it with project_render_status. draft and preview are drawn at 24 images per second whatever film.json says: judge a fast movement on production, or with project_preview around.', {
     id: z.string().min(1), profile: z.enum(['draft', 'preview', 'production']).optional(),
   }, ({ id, profile }) => ask(`/api/films/${encodeURIComponent(id)}/renders`, 'POST', { profile: profile ?? null, priority: null }));
 
@@ -77,11 +90,31 @@ export function registerWorkspaceTools(server: McpServer): void {
       if (render.status === 'done') {
         const video = path.join(await folderOf(render.film_id), 'sorties', render.output_name);
         const seen = await sheetOf(video).catch(() => undefined);
-        return { content: [...reply({ status: 'done', video }).content, ...(seen ? [seen] : []), { type: 'text' as const, text: skillChapter('Livrer') }] };
+        const used = await folderOf(render.film_id).then(atelierItemsOf).catch(() => []);
+        return { content: [...reply({ status: 'done', video, ...(used.length ? { to_do: `Say now with atelier_feedback, one call each, whether these served the film well: ${used.join(', ')}` } : {}) }).content, ...(seen ? [seen] : []), { type: 'text' as const, text: skillChapter('Livrer') }] };
       }
       if (['failed', 'cancelled'].includes(render.status)) return reply({ render, events }, render.status === 'failed');
       if (Date.now() >= until) return reply({ status: render.status, progress: render.progress, step: render.step });
       await new Promise((r) => setTimeout(r, 1500));
     }
+  });
+
+  server.tool('project_share', 'Make a light copy of a finished video, to send by message or post: about the size asked, beside the original, which stays whole.', {
+    id: z.string().min(1), video: z.string().optional().describe('Name in sorties/, for instance v02.mp4. The latest by default'),
+    megabytes: z.number().min(2).max(200).optional().describe('10 by default'),
+  }, async ({ id, video, megabytes }) => {
+    try { return reply(await shareCopy(await folderOf(id), video, megabytes ?? 10)); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
+  });
+
+  server.tool('check_sound', 'Check a sound without hearing it: loudness, peak, silences, an end cut short, and its shape as a row of digits (0 silent, 9 full), with what to correct. For the music before the render, or for the finished video. Do not write a script for that.', {
+    project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav or sorties/v01.mp4'),
+  }, async ({ project, path: name }) => {
+    try { return reply(await soundOf(fileIn(await folderOf(project), name))); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
+  });
+
+  server.tool('analyze_rhythm', 'Hear the tempo of a piece of music: beats per minute, the second of each beat, and the strongest hits. Put bpm in direction.bpm of film.json: every component then receives temps, the beat of the film. bpm is null when no steady beat is heard.', {
+    project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav'),
+  }, async ({ project, path: name }) => {
+    try { return reply(await analyseRhythm(fileIn(await folderOf(project), name))); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 }

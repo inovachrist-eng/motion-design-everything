@@ -7,13 +7,23 @@ Document central. Il dit comment le savoir de MDE est rangé, d'où viennent ses
 | Niveau | Ce que l'IA reçoit | Quand |
 | --- | --- | --- |
 | 1 | La description de `mde` et le chemin court du MCP | toujours |
-| 2 | `SKILL.md` et `film.md`, donnés d'office par `project_create` | un film commence |
+| 2 | L'essentiel en dix lignes par `project_create`, puis `SKILL.md` et `film.md` d'un coup par `get_skill("mde/methode")` | un film commence |
 | 3 | Une page de `references/`, demandée par son nom | un besoin précis |
 | 4 | `VISION.md`, `REPRISE.md`, fiches de l'atelier, `film.json` | ce film-là |
 
 Une règle est écrite à un seul endroit. Un test refuse une page que `SKILL.md` n'annonce pas, ou qui dépasse 9 000 octets.
 
 ## La mémoire : l'atelier
+
+Vide à l'installation. Trois choses distinctes, trouvées par la même recherche :
+
+| Où | Contenu | Qui l'écrit |
+| --- | --- | --- |
+| La mémoire de la personne | fiches gardées, usages, recherches sans réponse | l'IA, et le programme |
+| Les projets | code écrit à la main, vu comme `candidat` | personne : le programme relit les dossiers |
+| La bibliothèque (`packages/atelier-depart`) | composants prêtés par le logiciel | ce dépôt ; jamais copiée dans la mémoire |
+
+La force d'un lien vient des films : 0,2 après un film commun, 0,36 après deux, 0,49 après trois. Un mauvais retour l'affaiblit. Une recherche réveille les voisins sur deux pas, et ce qui est relié à tout réveille peu.
 
 Une connaissance est une fiche `<type>s/<id>/<id>.md`, reliée par `[[liens]]`, lisible dans Obsidian. Son `id` ne change jamais.
 
@@ -22,7 +32,7 @@ Une connaissance est une fiche `<type>s/<id>/<id>.md`, reliée par `[[liens]]`, 
 | `nom`, `resume`, `mots` | ce que c'est, comment on le trouve |
 | `conditions`, `limites` | quand s'en servir, ce qu'il fait mal |
 | `besoin` | ce qui est copié avec lui |
-| `etat`, `preuve` | `essai` ou `valide` ; ce qui a été vu ou mesuré |
+| `etat`, `preuve` | `candidat`, `essai` ou `valide` ; ce qui a été vu ou mesuré |
 | `version`, `versions/` | l'ancienne version reste sur le disque |
 | `journal.jsonl` | usages, bons et mauvais résultats |
 

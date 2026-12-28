@@ -47,6 +47,16 @@ describe('MDE v7.1 Intelligent Sync, Moods, Diverging Bars & Anti-Monotony', () 
     expect(codes.has('VOICE_SOURCE_CONFLICT')).toBe(true);
   });
 
+  it('lets a fast montage through with one warning, and refuses a scene that lasts nothing', () => {
+    const film = (...secs: number[]) => validateMdeStrict({
+      title: 'Montage',
+      scenes: secs.map((durationSec, i) => ({ id: `p${i}`, layout: 'custom-tailwind', title: `Plan ${i}`, narrationMode: 'silent', durationSec, customHtml: '<div>x</div>' })),
+    } as never).issues.filter((i) => /SHORT|DURATION/.test(i.code));
+    expect(film(0.5, 0.5, 1, 4)).toEqual([expect.objectContaining({ severity: 'warn', code: 'NON_SPOKEN_SHORT', message: expect.stringContaining('"p0" 0.5s, "p1" 0.5s, "p2" 1s.') })]);
+    expect(film(2, 4)).toEqual([]);
+    expect(film(0)).toEqual([expect.objectContaining({ severity: 'error', code: 'SCENE_WITHOUT_DURATION' })]);
+  });
+
   it('renders a true centered-zero diverging bar chart for negative values', () => {
     const html = compileSceneHtml(
       {

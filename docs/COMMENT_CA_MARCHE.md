@@ -91,7 +91,9 @@ Tu peux demander plusieurs films d'un coup. Sur un petit PC, ils passent un par 
 
 ### L'atelier : la mémoire
 
-Chaque effet réussi y est rangé avec sa fiche et ses réglages. Les effets sont reliés : en trouver un mène à ceux qui vont avec.
+Il est vide quand tu installes le logiciel, et il se remplit tout seul. À chaque création, il retient ce que l'IA a fabriqué, ce qui a servi ensemble et ce qu'elle a cherché sans le trouver. Plus deux choses servent ensemble, plus leur lien est fort : en trouver une mène à l'autre.
+
+À côté, le logiciel prête sa bibliothèque d'effets prêts à l'emploi. Elle n'encombre pas ta mémoire : un effet n'y apparaît que lorsqu'un de tes films s'en est servi.
 
 <p align="center"><img src="guide-visuel/atelier.svg" width="100%" alt="Réseau d'effets reliés ; Rythme et Dessin servent à beaucoup d'autres"></p>
 
@@ -104,7 +106,7 @@ Ce qui sert souvent reste en tête. Ce qui ne sert plus s'efface peu à peu des 
 
 | L'IA appelle | Ce qui se passe |
 | --- | --- |
-| `project_create` | Le dossier du film est créé ; l'IA reçoit la méthode, tes goûts et les effets proches du sujet |
+| `project_create` | Le dossier du film est créé ; l'IA reçoit l'essentiel de la méthode, tes goûts et les effets proches du sujet |
 | `atelier_use` | Les effets choisis sont copiés dans le film |
 | `project_write` | Les scènes sont écrites, puis contrôlées |
 | `project_preview` | L'IA **voit** son film à plusieurs instants, et corrige |

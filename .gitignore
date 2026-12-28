@@ -69,6 +69,9 @@ entrainement/*
 !benchmarks/inputs/**/*.mp4
 !benchmarks/inputs/**/*.wav
 
+# The video at the top of the README
+!docs/guide-visuel/le-point-sur-les-i.mp4
+
 # Projects made with this copy: private to the person
 /films/
 

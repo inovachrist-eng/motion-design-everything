@@ -29,4 +29,12 @@ conditions: string | null, limits: string | null,
 /**
  * What was seen or measured: without it, nothing is called trusted.
  */
-proof: string | null, };
+proof: string | null, 
+/**
+ * Comes with the program: it was not learnt here.
+ */
+given: boolean, 
+/**
+ * Projects where it was born or served.
+ */
+films: Array<string>, };

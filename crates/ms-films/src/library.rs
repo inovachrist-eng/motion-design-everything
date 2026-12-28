@@ -43,7 +43,7 @@ pub struct Entry {
     pub videos: Vec<PathBuf>,
 }
 
-type Scan = Arc<Vec<Entry>>;
+pub(crate) type Scan = Arc<Vec<Entry>>;
 
 #[derive(Clone)]
 pub struct Library {
@@ -96,7 +96,7 @@ fn text_of(v: &Value, names: &[&str]) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn scenes_of(v: &Value) -> Vec<FilmScene> {
+pub(crate) fn scenes_of(v: &Value) -> Vec<FilmScene> {
     fn list<'a>(v: &'a Value, name: &str) -> impl Iterator<Item = &'a Value> {
         v.get(name).and_then(Value::as_array).into_iter().flatten()
     }
@@ -448,6 +448,11 @@ impl Library {
         .map_err(|e| CoreError::Internal(format!("read films: {e}")))?;
         *self.last.lock().unwrap() = Some((Instant::now(), scan.clone()));
         Ok(scan)
+    }
+
+    /// Every project with its folders, for what learns from them.
+    pub(crate) async fn entries(&self) -> Result<Scan, CoreError> {
+        self.scan().await
     }
 
     fn with_length(&self, e: &Entry) -> Film {

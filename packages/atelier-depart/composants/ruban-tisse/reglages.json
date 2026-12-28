@@ -1,0 +1,19 @@
+{
+  "mot": {"type": "texte", "role": "Le mot, court", "requis": true, "exemple": "DEPTH"},
+  "debut": {"type": "seconde", "role": "Début", "defaut": 0},
+  "depart": {"type": "nombre", "role": "Le ruban part tant de secondes après le début ; négatif : il est déjà en route", "defaut": 0, "min": -3, "max": 20},
+  "tisse": {"type": "nombre", "role": "Temps qu'il met à traverser", "defaut": 2, "min": 0.3, "max": 12},
+  "duree": {"type": "nombre", "role": "Temps du mouvement de caméra", "defaut": 4, "min": 0.5, "max": 20},
+  "elan": {"type": "nombre", "role": "La caméra recule d'un coup pendant ce temps au début ; 0 : aucun élan", "defaut": 0, "min": 0, "max": 3},
+  "tours": {"type": "nombre", "role": "Tours autour du mot", "defaut": 2.5, "min": 1, "max": 5},
+  "epaisseur": {"type": "nombre", "role": "Rayon du ruban", "defaut": 0.25, "min": 0.06, "max": 0.5},
+  "angle": {"type": "nombre", "role": "Ampleur du mouvement de caméra", "defaut": 1, "min": -2, "max": 2},
+  "couleurs": {"type": "liste", "role": "Couleurs du début à la tête du ruban", "min": 2, "max": 3, "defaut": ["#ff3b1f", "#ff8a1e", "#ffc93c"], "de": {"type": "couleur", "role": "Une couleur (#rrggbb)"}},
+  "lettres": {"type": "couleur", "role": "Face des lettres", "defaut": "#fff6e6"},
+  "tranche": {"type": "couleur", "role": "Côtés des lettres", "defaut": "#c9b9a2"},
+  "fond": {"type": "couleur", "role": "Mur, en haut", "defaut": "#2b37ff"},
+  "fondBas": {"type": "couleur", "role": "Mur, en bas", "defaut": "#1420b8"},
+  "police": {"type": "texte", "role": "Police : « MDE Affiche », « MDE Texte », « MDE Livre » ou une police du projet", "defaut": "MDE Affiche"},
+  "largeur": {"type": "nombre", "role": "Chasse des lettres : 75 étroit, 100 normal", "defaut": 86, "min": 75, "max": 100},
+  "obturateur": {"type": "nombre", "role": "Temps de pose du flou de mouvement, en secondes ; 0 pour aucun flou", "defaut": 0.0167, "min": 0, "max": 0.1}
+}

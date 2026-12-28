@@ -59,6 +59,8 @@ Parce que la confiance se perd une seule fois :
 | Besoin | Fichier |
 | --- | --- |
 | Un film court | [film.md](references/film.md) |
+| Showreel, bande démo, film mené par la musique | [showreel.md](references/showreel.md) |
+| Tous les réglages de film.json | [film-json.md](references/film-json.md) |
 | Reprendre ce qui a marché, ranger pour la suite | [atelier](references/atelier.md) |
 | Direction visuelle | [direction.md](references/direction.md) |
 | Histoire, découpage, voix | [recit.md](references/recit.md) |
@@ -66,6 +68,7 @@ Parce que la confiance se perd une seule fois :
 | Composer un cadre | [mise-en-scene.md](references/mise-en-scene.md) |
 | Caméra, relief, monde en 3D | [camera.md](references/camera.md) |
 | Un lieu, un objet, une foule en vraie 3D, sans code | [scene-3d.md](references/scene-3d.md) |
+| Lumière, milliers de points, traits qui se tracent, sans shader | [scene-hdr.md](references/scene-hdr.md) |
 | Courbes, durées, poids, enchaînements | [animation.md](references/animation.md) |
 | Dessiner un objet, un décor, un personnage | [dessin.md](references/dessin.md) |
 | Lumière, matière, personnages, 3D rapide | [volume.md](references/volume.md) |

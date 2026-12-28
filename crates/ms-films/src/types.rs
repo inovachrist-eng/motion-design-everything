@@ -222,6 +222,8 @@ portal_types! {
         pub data_folder: String,
         /// Folder of the engine, where the AI server is started from.
         pub engine_folder: String,
+        /// Folder of the engine at the last start, when it was another one: an AI connected then no longer finds it.
+        pub moved_from: Option<String>,
         pub ready: bool,
     }
 
@@ -287,7 +289,8 @@ portal_types! {
 
     #[derive(Copy, Eq)]
     #[serde(rename_all = "lowercase")]
-    pub enum AtelierState { Essai, Valide, Archive }
+    /// `candidat`: seen in a project, nobody has made it general yet.
+    pub enum AtelierState { Candidat, Essai, Valide, Archive }
 
     /// One thing kept from a project for the next ones.
     pub struct AtelierCard {
@@ -319,11 +322,46 @@ portal_types! {
         pub limits: Option<String>,
         /// What was seen or measured: without it, nothing is called trusted.
         pub proof: Option<String>,
+        /// Comes with the program: it was not learnt here.
+        pub given: bool,
+        /// Projects where it was born or served.
+        pub films: Vec<String>,
+    }
+
+    /// A project as the memory sees it.
+    pub struct AtelierFilm {
+        pub id: String,
+        pub title: String,
+        #[ts(type = "number")]
+        pub updated_ms: u64,
+        pub has_video: bool,
+        /// Written by hand for it.
+        pub made: Vec<String>,
+        /// Taken from elsewhere, and really shown.
+        pub used: Vec<String>,
+    }
+
+    /// Two items that served together. The more often, the stronger.
+    pub struct AtelierBond {
+        pub a: String,
+        pub b: String,
+        pub force: f64,
+    }
+
+    /// Looked for, and still not found.
+    pub struct AtelierGap {
+        pub words: String,
+        #[ts(type = "number")]
+        pub ms: u64,
+        pub times: u32,
     }
 
     pub struct AtelierView {
         pub path: String,
         pub cards: Vec<AtelierCard>,
+        pub films: Vec<AtelierFilm>,
+        pub bonds: Vec<AtelierBond>,
+        pub gaps: Vec<AtelierGap>,
     }
 
     pub struct AtelierFound {
@@ -462,6 +500,7 @@ impl AtelierKind {
 impl AtelierState {
     pub fn name(self) -> &'static str {
         match self {
+            Self::Candidat => "candidat",
             Self::Essai => "essai",
             Self::Valide => "valide",
             Self::Archive => "archive",

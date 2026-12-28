@@ -220,11 +220,25 @@ async fn activity(
 }
 
 async fn add_activity(State(s): State<AppState>, Json(ask): Json<AddActivity>) -> Answer<Activity> {
+    // Files were just written: the next reading must see them.
+    if matches!(ask.tool.as_str(), "project_write" | "atelier_use") {
+        s.queue.library().refresh();
+    }
     let film = match ask.project.as_deref().filter(|p| !p.is_empty()) {
         Some(project) => s.queue.library().known(project).await,
         None => None,
     };
-    Ok(Json(s.queue.journal().add(ask, film).await?))
+    let told = s.queue.journal().add(ask, film).await?;
+    // Looked for in vain: the memory keeps it, the window of steps forgets it.
+    if told.tool == "atelier_search" && told.ok && told.items.is_empty() {
+        let (atelier, step) = (s.atelier.clone(), told.clone());
+        let _ =
+            tokio::task::spawn_blocking(move || atelier.remember_gap(&step.words, step.film_id))
+                .await;
+    }
+    // An AI speaks to this program: its connection leads here again.
+    s.queue.library().places().forget_former_place();
+    Ok(Json(told))
 }
 
 async fn preferences(State(s): State<AppState>) -> Answer<Preferences> {

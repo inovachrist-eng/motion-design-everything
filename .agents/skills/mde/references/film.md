@@ -1,6 +1,6 @@
 # Faire un film court : la page qui suffit
 
-Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page suffisent. **N'ouvre un autre guide que pour un besoin précis** (le tableau « Où trouver le détail » du guide). Ne lis ni le code du moteur, ni celui des composants : les réglages et les messages d'erreur disent tout.
+Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page suffisent. **N'ouvre un autre guide que pour un besoin précis** (le tableau « Où trouver le détail » du guide). Ne lis ni le code du moteur, ni celui des composants : `atelier_use` rend le mode d'emploi, et les messages d'erreur disent le reste.
 
 ## 1. Prendre ce qui existe
 
@@ -21,11 +21,12 @@ Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page 
         { "use": "./enseigne.tsx", "de": 1.2, "props": { "couleur": "#e8b04a" } } ] } ] }
 ```
 
-- `use` : un élément de l'atelier, un composant à toi (`"./enseigne.tsx"`), ou `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`), `fond` (`couleur`, `vers`, `angle`), ou `scene-3d` : un lieu en vraie 3D (`lieu`, `moment`, `camera`…, voir [scene-3d.md](scene-3d.md)). Le premier calque est au fond.
+- `use` : un élément de l'atelier, un composant à toi (`"./enseigne.tsx"`), ou `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`), `fond` (`couleur`, `vers`, `angle`), ou `scene-3d` : un lieu en vraie 3D (`lieu`, `moment`, `camera`…, voir [scene-3d.md](scene-3d.md)), ou `scene-hdr` : lumière, milliers de points, traits qui se tracent, sur fond sombre ([scene-hdr.md](scene-hdr.md)). Le premier calque est au fond.
 - `place` : `centre`, `haut`, `bas`, `gauche`, `droite`, `haut-gauche`… avec `marge`. Sans `place`, plein cadre. `style` : du CSS. `de`, `a` : secondes où il est visible.
 - `"$data.ventes.paris.0"`, `"$assets.rue"`, `"$voice.budget"` (seconde où la voix dit ce mot). Ne recopie jamais un chiffre à la main.
-- Avec une voix : `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix/voix.wav"`, la transcription dans `imports.data`, la durée des scènes égale à celle de la voix. Un son : `"cues": [{ "atSec": 2.4, "sfx": "pop-card" }]` avec `"sfx": true` (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`).
+- Avec une voix : `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix/voix.wav"`, la transcription dans `imports.data`, la durée des scènes égale à celle de la voix. Sans voix, une musique gardée telle quelle : `"soundtrack": "./voix/musique.wav"`, et `"bpm": 128` pour que chaque composant reçoive `temps`. Un bruitage : `"cues": [{ "atSec": 2.4, "sfx": "pop-card" }]` avec `"sfx": true` (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`).
 - 20 s par scène au plus. Entre deux scènes : `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin`. Un texte présent pendant tout le film est un calque de chaque scène.
+- Tous les autres réglages : [film-json.md](film-json.md). Un showreel ou un film sans message : [showreel.md](showreel.md).
 
 ## 3. Dessiner sur mesure
 
@@ -36,7 +37,7 @@ export default function Enseigne({ t, duree, couleur }: { t: number; duree: numb
 }
 ```
 
-Toute l'image se calcule depuis `t`, la seconde de la scène : ni minuterie, ni hasard, ni transition CSS. `arrive(t, début, durée)` pour ce qui entre, `voyage` pour ce qui se déplace. Imports : le projet, `react`, `lucide-react`. Rien ne vient d'Internet.
+Toute l'image se calcule depuis `t`, la seconde de la scène : ni minuterie, ni hasard, ni transition CSS. `arrive(t, début, durée)` pour ce qui entre, `voyage` pour ce qui se déplace. `film` est la seconde du film entier, `temps` son battement. Imports : le projet, `react`, `lucide-react`. Rien ne vient d'Internet.
 
 ## 4. Lisible et vivant
 
@@ -51,9 +52,11 @@ Toute l'image se calcule depuis `t`, la seconde de la scène : ni minuterie, ni 
 
 Tout passe par le MCP : la personne suit le travail dans le portail.
 
-1. `project_write` : film.json, composants, données, en un seul appel ; il répond ce qui ne va pas. Ensuite, `edits` : seulement les mots qui changent.
-2. `project_preview` avec `at` (`[0.4, 1.5, 3]`) : tous les instants dans **une seule image légère**. Corrige tout d'un coup, regarde encore. `project_read` ouvre un instant en grand, pour un doute seulement.
-3. `project_render` en `production` quand l'image est bonne, puis `project_render_status` avec `wait_sec: 50` : il rend le film fini en douze images. `audit_mp4_output` avec `deep` pour le son et les images figées.
+**Vise dix tours.** Chaque tour relit toute la conversation : c'est ce qui coûte le plus. Mets dans un même envoi tout ce qui ne dépend pas de la réponse d'avant.
+
+1. `project_write` : film.json, composants, données, en un seul appel ; il répond ce qui ne va pas. **D'abord une version simple de toutes les scènes**, pour voir une image au bout de quelques minutes ; le détail vient après l'avoir vue. Ensuite, `edits` : seulement les mots qui changent, toutes les corrections d'un coup, jamais un script pour ça.
+2. `project_preview` avec `at` (`[0.4, 1.5, 3]`) : tous les instants dans **une seule image légère**. Chaque image porte sa scène et sa seconde. Corrige tout d'un coup, regarde encore. Pour juger un geste, `around: { scene, sec }` : douze images qui se suivent. `project_read` ouvre un instant seul, pour un doute seulement. La musique se contrôle avec `check_sound`.
+3. `project_render` en `production` quand l'image est bonne, puis `project_render_status` avec `wait_sec: 50` : il rend le film fini en douze images. `check_sound` sur la vidéo pour le son, `audit_mp4_output` avec `deep` pour les images figées. `project_share` fait une copie de 10 Mo à envoyer.
 4. `atelier_save` pour ce qui resservira, `atelier_feedback` sur ce que tu as pris.
 
 Range : `donnees/`, `medias/` avec leurs fiches, `voix/`, et `VISION.md` en dix lignes.

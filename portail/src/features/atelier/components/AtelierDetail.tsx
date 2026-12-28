@@ -8,7 +8,8 @@ import { useAsync } from '@hooks/useAsync';
 import { t } from '@locales/index';
 import { api } from '@services/api/client';
 import type { AtelierCard } from '@services/api/types/AtelierCard';
-import { colorOf, iconOf } from '../data/kinds';
+import type { AtelierFilm } from '@services/api/types/AtelierFilm';
+import { iconOf } from '../data/kinds';
 import { AtelierSettings } from './AtelierSettings';
 
 /** The note as written, its [[links]] ready to follow. */
@@ -28,7 +29,7 @@ function Note({ text, known, onChoose }: { text: string; known: Map<string, Atel
   );
 }
 
-export function AtelierDetail({ card, known, onChoose, onChanged }: { card: AtelierCard; known: Map<string, AtelierCard>; onChoose: (id?: string) => void; onChanged: () => void }) {
+export function AtelierDetail({ card, known, films, onChoose, onChanged }: { card: AtelierCard; known: Map<string, AtelierCard>; films: AtelierFilm[]; onChoose: (id?: string) => void; onChanged: () => void }) {
   const { id } = card;
   const { data, error, reload } = useAsync(useCallback(() => api.atelierItem(id), [id]));
   const open = useAction(useCallback(() => api.openAtelier(id), [id]));
@@ -38,20 +39,21 @@ export function AtelierDetail({ card, known, onChoose, onChanged }: { card: Atel
   const item = data?.card.id === id ? data : undefined;
   const learnt = (['conditions', 'limits', 'proof'] as const).flatMap((k) => (card[k] ? [[k, card[k]] as const] : []));
   const near = [...new Set([...card.needs, ...card.links, ...card.linked_by])].flatMap((l) => known.get(l) ?? []);
+  const from = films.filter((f) => card.films.includes(f.id));
   return (
-    <article key={id} style={{ '--k': colorOf[card.kind] } as React.CSSProperties} className="atelier-arrive flex flex-col gap-6">
+    <article key={id} className="flex flex-col gap-6">
       <header>
         <div className="mb-3 flex items-center gap-3">
-          <span className={`grid size-11 place-items-center rounded-full ${card.state === 'valide' ? 'bg-(--k) text-black' : 'text-(--k) ring-1 ring-(--k) dark:bg-black/30'}`}><Icon className="size-5" aria-hidden /></span>
-          <span className="text-sm text-ink-soft">{t.atelier.kind[card.kind]}<br />{t.atelier.state[card.state]}{card.version > 1 && `, ${t.atelier.version(card.version)}`}</span>
+          <span className={`grid size-11 place-items-center rounded-full ${card.given ? 'border border-line-strong' : 'bg-primary text-on-primary'}`}><Icon className="size-5" aria-hidden /></span>
+          <span className="text-sm text-ink-soft">{t.atelier.kind[card.kind]}<br />{card.given ? t.atelier.given : t.atelier.state[card.state]}{card.version > 1 && `, ${t.atelier.version(card.version)}`}</span>
           <Button kind="quiet" className="-mr-2 ml-auto self-start" aria-label={t.atelier.close} onClick={() => onChoose()}><X className="size-5" aria-hidden /></Button>
         </div>
         <h2 className="font-title text-2xl leading-tight break-words">{card.name}</h2>
         <p className="mt-2 text-ink-soft">{card.summary}</p>
       </header>
       <div>
-        <div className="mb-1.5 flex justify-between text-sm"><span className="font-semibold">{t.atelier.life(card.life)}</span><span className="text-ink-soft">{t.atelier.uses(card.uses)}</span></div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-sunken"><div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out" style={{ width: `${card.life * 100}%` }} /></div>
+        <p className="text-sm"><span className="font-semibold">{t.atelier.life(card.life)}.</span> <span className="text-ink-soft">{t.atelier.uses(card.uses)}.</span></p>
+        {from.length > 0 && <p className="mt-1 flex flex-wrap gap-x-3 text-sm"><span className="text-ink-soft">{t.atelier.seenIn}</span>{from.map((f) => <button key={f.id} type="button" onClick={() => onChoose(`film:${f.id}`)} className="font-medium underline decoration-line-strong underline-offset-4 hover:decoration-live">{f.title}</button>)}</p>}
       </div>
       <ErrorNotice error={error ?? move.error ?? open.error} retry={error ? reload : undefined} />
       {near.length > 0 && (

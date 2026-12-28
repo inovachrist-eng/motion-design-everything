@@ -57,12 +57,15 @@ export function importsReadByPages(
  * Runs before the author's page. The clock is the engine's own `seekTo`, defined later in the document:
  * the page only declares what to draw at a given second.
  */
-function runtime(this: void, given: { data: unknown; media: unknown; words: { w: string; start: number; end: number }[]; startSec: number; durationSec: number | null }) {
+function runtime(this: void, given: { data: unknown; media: unknown; words: { w: string; start: number; end: number }[]; startSec: number; durationSec: number | null; bpm: number | null }) {
   const plain = (s: string) => s.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, '');
   const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const draws: ((t: number) => void)[] = [];
   // Pictures of clips still being decoded: the engine photographs the page only once they are drawn.
-  let pending: Promise<void>[] = [];
+  // What an earlier call started and has not finished still counts: the page draws second 0 by itself before the engine asks for it.
+  const pending = new Set<Promise<void>>();
+  const hold = (work: Promise<void>) => { pending.add(work); work.then(() => pending.delete(work), () => {}); };
+  const settled = () => Promise.all(pending).catch((e) => { pending.clear(); throw e; });
   const shown = new WeakMap<HTMLCanvasElement, string>();
   const ready = new Map<string, Promise<HTMLImageElement>>();
   const picture = (url: string) => {
@@ -82,7 +85,7 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
   Object.defineProperty(window, 'seekTo', {
     configurable: true,
     get: () => engine,
-    set: (seek: (t: number) => void) => { engine = (t) => { if (broken) throw broken; pending = []; seek(t); for (const draw of draws) draw(t); return pending.length ? Promise.all(pending) : undefined; }; },
+    set: (seek: (t: number) => void) => { engine = (t) => { if (broken) throw broken; seek(t); for (const draw of draws) draw(t); return pending.size ? settled() : undefined; }; },
   });
   (window as unknown as { MDE: unknown }).MDE = {
     ...given,
@@ -102,27 +105,28 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
     },
     /** Draws a clip (`MDE.media.shop`) in a canvas at the given second of the clip. Past its end is an error, not a frozen picture. */
     play: (canvas: HTMLCanvasElement, clip: { url: string; count: number; fps: number }, sec: number) => {
-      const n = Math.floor(sec * clip.fps + 1e-6) + 1;
+      // The engine gives the second with four decimals: 0.0333 is still the second picture.
+      const n = Math.floor(sec * clip.fps + 4e-3) + 1;
       if (!clip?.url) throw new Error('MDE.play: this media is not a clip');
       if (n < 1 || n > clip.count) throw new Error(`MDE.play: second ${sec.toFixed(2)} is outside the clip (${(clip.count / clip.fps).toFixed(2)} s)`);
       const at = (i: number) => `${clip.url}${String(i).padStart(5, '0')}.jpg`;
       if (shown.get(canvas) === at(n)) return;
       shown.set(canvas, at(n));
       if (n < clip.count) picture(at(n + 1)).catch(() => {});
-      pending.push(picture(at(n)).then((img) => {
+      hold(picture(at(n)).then((img) => {
         if (shown.get(canvas) !== at(n)) return;
         if (canvas.width !== img.naturalWidth) { canvas.width = img.naturalWidth; canvas.height = img.naturalHeight; }
         canvas.getContext('2d')!.drawImage(img, 0, 0);
       }));
     },
     /** The picture is taken only once this is done: for what a scene loads or prepares by itself. */
-    wait: (work: Promise<unknown>) => { pending.push(work.then(() => undefined)); },
+    wait: (work: Promise<unknown>) => { hold(work.then(() => undefined)); },
     onTime: (draw: (t: number) => void) => { draws.push(draw); },
   };
 }
 
 /** Reads the page of a `custom-tailwind` scene and gives it the project's data, pictures and spoken words. */
-export function loadScenePage(from: string | { page: string }, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined; root?: string }): string {
+export function loadScenePage(from: string | { page: string }, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined; bpm?: number | undefined; root?: string }): string {
   if (typeof from === 'string' && !fs.existsSync(from)) throw new Error(`Scene page not found: ${from}`);
   const page = typeof from === 'string' ? readPage(from, given.root ?? path.dirname(from)) : from.page;
   const media: Record<string, string | { url: string; count: number; fps: number }> = {};
@@ -143,6 +147,6 @@ export function loadScenePage(from: string | { page: string }, given: { data: Re
   const words = Object.values(given.data).filter(isTranscript)
     .flatMap((t) => t.words.map((w) => ({ w: w.w, start: w.start / t.sampleRate - given.startSec, end: w.end / t.sampleRate - given.startSec })));
   const data = Object.fromEntries(Object.entries(given.data).filter(([, v]) => !isTranscript(v)));
-  const json = JSON.stringify({ data, media, words, startSec: given.startSec, durationSec: given.durationSec ?? null }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
+  const json = JSON.stringify({ data, media, words, startSec: given.startSec, durationSec: given.durationSec ?? null, bpm: given.bpm ?? null }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
   return `<script>(${runtime.toString()})(${json})</script>\n${page}`;
 }

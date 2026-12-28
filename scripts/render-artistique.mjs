@@ -24,7 +24,7 @@ import { highlightBlockWithShiki } from '../packages/artistique/src/shiki.ts';
 import { collectSceneSfxEvents, ensureSfxLibrary, soundFile } from '../packages/artistique/src/sfx.ts';
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
-import { Engine3d, engine3dMark, filesOf, findEngine3d, HOW_TO_GET, withFiles } from '../packages/artistique/src/moteur-3d.ts';
+import { Engine3d, engine3dMark, filesOf, findEngine3d, HOW_TO_GET, withCode, withFiles } from '../packages/artistique/src/moteur-3d.ts';
 import { scene3dOf } from '../packages/artistique/src/scene-use.ts';
 import { drawingFlags, findChrome } from '../packages/mde-stage/src/node/chrome.ts';
 
@@ -318,7 +318,8 @@ async function main() {
     'chrome',
     findChrome(),
   );
-  const BASE_PORT = Number(arg('port', '9231'));
+  // 0: the browser chooses a free port and says it. A fixed one could belong to another render, or to a browser left behind.
+  const BASE_PORT = Number(arg('port', '0'));
   const POWER = process.env.MDE_POWER || 'normal';
   const adaptive = computeAdaptiveConfig(undefined, POWER);
   const CONCURRENCY = Math.max(
@@ -329,7 +330,8 @@ async function main() {
   const encoderArg = arg('encoder', 'auto');
   const VIDEO_ENCODER =
     // For a finished film, only Intel's encoder was compared to libx264, picture against picture. The others stay for drafts.
-    encoderArg === 'auto' && !profile.preferHw ? detectBestVideoEncoder('auto', ['h264_qsv']) : detectBestVideoEncoder(encoderArg);
+    // Pictures to look at need no encoder: not looking for one saves half a second.
+    process.argv.includes('--preview-only') ? 'libx264' : encoderArg === 'auto' && !profile.preferHw ? detectBestVideoEncoder('auto', ['h264_qsv']) : detectBestVideoEncoder(encoderArg);
   const GPU_TIER = arg('gpu-tier', adaptive.logicalCores <= 4 || adaptive.totalRamGb <= 9 ? 'low' : 'balanced');
   const SFX_DIR = path.join(ROOT, 'packages', 'mde-render', 'sfx');
   const GSAP_PATH = path.join(ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
@@ -412,7 +414,7 @@ async function main() {
   }
   const HAS_MASTER_AUDIO = Boolean(AUDIO_TRACK && fs.existsSync(AUDIO_TRACK));
   let MASTER_RMS_ENVELOPE = [];
-  if (HAS_MASTER_AUDIO) {
+  if (HAS_MASTER_AUDIO && !(PREVIEW_ONLY && spec.direction?.soundtrack)) {
     const mDur = probeDurationSec(AUDIO_TRACK);
     console.log(`[audio] Master track active: ${AUDIO_TRACK} (${mDur.toFixed(2)}s)`);
     // Streaming PCM RMS extraction (O(1) RAM, handles 60+ min documentaries with zero 64MB ENOBUFS cap)
@@ -667,7 +669,7 @@ async function main() {
     const leadInSec = scene.leadInSec ?? VOICE_LEAD_IN;
     const tailSec = scene.tailSec ?? VOICE_TAIL;
     if (narrationMode === 'silent' || narrationMode === 'clip-audio') {
-      const rawDur = Math.max(1.5, Number(scene.durationSec || scene.minDuration || 4));
+      const rawDur = Number(scene.durationSec || scene.minDuration || 4);
       const totalFrames = Math.max(1, Math.ceil(rawDur * fps));
       const exactDurationSec = totalFrames / fps;
       return {
@@ -796,7 +798,7 @@ async function main() {
     const sfxTag = scene.transition?.sfx || spec.direction?.sfx === false ? `|sfx:${scene.transition?.sfx || 'none'}` : '';
     // A 3D scene depends on the program that draws it and on the files it opens.
     const scene3d = scene3dOf(scene);
-    const mark3d = scene3d ? `|3d:${engineMark()}${filesOf(scene3d).map((k) => { const s = fs.statSync(resolvedAssets[k]); return `|${k}:${s.size}:${s.mtimeMs}`; }).join('')}` : '';
+    const mark3d = scene3d ? `|3d:${engineMark()}|${sha256(JSON.stringify(withCode(scene3d, specDir)))}${filesOf(scene3d).map((k) => { const s = fs.statSync(resolvedAssets[k]); return `|${k}:${s.size}:${s.mtimeMs}`; }).join('')}` : '';
     const sceneKey = sha256(`v7|${PROFILE_NAME}|${VIDEO_ENCODER}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}${mark3d}`);
     const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
     const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
@@ -842,7 +844,7 @@ async function main() {
   for (const job of PREVIEW_ONLY ? [] : sceneJobs.filter((j) => !uncached.includes(j))) tellScene('scene-prete', job);
 
   async function runWorker(workerIdx, queue) {
-    const port = BASE_PORT + workerIdx;
+    const port = BASE_PORT ? BASE_PORT + workerIdx : 0;
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), `ms-chrome-${workerIdx}-`));
     const bootStart = performance.now();
 
@@ -880,9 +882,12 @@ async function main() {
     });
 
     async function waitForWsUrl() {
-      for (let i = 0; i < 120; i++) {
+      // The first start of the day may be long: Windows reads the whole browser before letting it run. As long as it lives, wait.
+      const until = Date.now() + 100_000;
+      while (Date.now() < until && chrome.exitCode === null) {
         try {
-          const res = await fetch(`http://127.0.0.1:${port}/json`);
+          const at = port || Number(fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+          const res = await fetch(`http://127.0.0.1:${at}/json`);
           const tabs = await res.json();
           const page = tabs.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
           if (page) return page.webSocketDebuggerUrl;
@@ -891,7 +896,7 @@ async function main() {
         }
         await new Promise((r) => setTimeout(r, 250));
       }
-      throw new Error(`Chrome worker ${workerIdx} CDP did not start on port ${port}: ${chromeErr.slice(-400)}`);
+      throw new Error(chrome.exitCode === null ? `The browser did not answer in 100 s. ${chromeErr.slice(-400)}` : `The browser closed by itself (code ${chrome.exitCode}): ${chromeErr.slice(-400)}`);
     }
 
     const wsUrl = await waitForWsUrl();
@@ -1064,8 +1069,8 @@ async function main() {
             return JSON.stringify(window.__scene3d);
           })()` });
           mustDraw(0, read);
-          const scene = withFiles(JSON.parse(read.result.value), resolvedAssets);
-          await engine3d.ask({ ouvre: { scene, dossier: specDir, largeur: width, hauteur: height, duree: job.exactDurationSec, ffmpeg } })
+          const scene = withCode(withFiles(JSON.parse(read.result.value), resolvedAssets), specDir);
+          await engine3d.ask({ ouvre: { scene, dossier: specDir, largeur: width, hauteur: height, duree: job.exactDurationSec, ips: fps, ffmpeg } })
             .catch((e) => { throw new Error(`Scene "${job.scene.key || job.scene.id}", 3D: ${e.message}`); });
         };
         const close3d = async () => {
@@ -1079,19 +1084,32 @@ async function main() {
           fs.writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
         };
 
+        /** The scene and the second, drawn apart: the sheet says which picture to correct, and the picture stays whole. */
+        const nameplate = async (words, file) => {
+          const out = file.replace(/\.png$/, '.nom.png');
+          await cdp('Runtime.evaluate', { expression: `(() => { const d = document.createElement('div'); d.id = 'mde-nom'; d.textContent = ${JSON.stringify(words)}; d.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:64px;z-index:2147483647;background:#000;color:#fff;font:600 40px/64px sans-serif;padding-left:16px;box-sizing:border-box;white-space:pre'; document.body.append(d); })()` });
+          const { data } = await cdp('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: baseDims.width, height: 64, scale: 1 } });
+          await cdp('Runtime.evaluate', { expression: `document.getElementById('mde-nom').remove()` });
+          fs.writeFileSync(out, Buffer.from(data, 'base64'));
+          return out;
+        };
+
         const previewTime = Math.min(job.exactDurationSec - 0.35, job.exactDurationSec * 0.72);
         if (PREVIEW_ONLY) {
           if (is3d) await open3d();
           if (PREVIEW_MULTI) {
             const base = job.previewPath.replace(/\.png$/i, '');
+            const labels = Boolean(PREVIEW_AT.length);
             const shots = PREVIEW_AT.length ? PREVIEW_AT.filter((t) => t < job.exactDurationSec).map((t) => ({ tag: `t${t.toFixed(2).padStart(6, '0')}`, t })) : [
               { tag: 't1', t: Math.min(1.0, job.exactDurationSec * 0.15) },
               { tag: 't50', t: job.exactDurationSec * 0.5 },
               { tag: 't90', t: Math.max(0.5, job.exactDurationSec * 0.9) },
             ];
             for (const sh of shots) {
-              await photo(sh.t, `${base}-${sh.tag}.png`);
-              shotsTaken.push({ idx: job.idx, scene: job.scene.id ?? job.scene.key, t: sh.t, file: `${base}-${sh.tag}.png` });
+              const file = `${base}-${sh.tag}.png`;
+              await photo(sh.t, file);
+              const scene = job.scene.id ?? job.scene.key;
+              shotsTaken.push({ idx: job.idx, scene, t: sh.t, file, ...(labels ? { label: await nameplate(`${scene}   ${sh.t.toFixed(2)} s`, file) } : {}) });
             }
           } else {
             await photo(Math.max(0.5, previewTime), job.previewPath);
@@ -1300,7 +1318,8 @@ async function main() {
           const p = reqUrl.searchParams.get('path') || '';
           const resolved = path.resolve(p);
           // A film may live outside the engine's folder: its own folder is allowed too.
-          const inside = [ROOT, path.dirname(path.resolve(SPEC_PATH)), CACHE_DIR].some((dir) => !path.relative(dir, resolved).startsWith('..') && !path.isAbsolute(path.relative(dir, resolved)));
+          // So is the folder where the pictures of its clips are cut: the program keeps it with its own data.
+          const inside = [ROOT, path.dirname(path.resolve(SPEC_PATH)), CACHE_DIR, ...(process.env.MDE_CACHE_DIR ? [path.resolve(process.env.MDE_CACHE_DIR)] : [])].some((dir) => !path.relative(dir, resolved).startsWith('..') && !path.isAbsolute(path.relative(dir, resolved)));
           if (inside && fs.existsSync(resolved)) {
             targetPath = resolved;
           }
@@ -1372,10 +1391,16 @@ async function main() {
     // One light picture to look at, in reading order: each full one costs an AI as much as this sheet.
     shotsTaken.sort((a, b) => a.idx - b.idx || a.t - b.t);
     const sheet = path.join(PREVIEW_DIR, 'planche.jpg');
-    const columns = Math.min(3, shotsTaken.length);
-    const made = shotsTaken.length > 0 && spawnSync('ffmpeg', ['-v', 'error', '-y', ...shotsTaken.flatMap((s) => ['-i', s.file]), '-filter_complex',
-      `${shotsTaken.map((_, i) => `[${i}:v]`).join('')}concat=n=${shotsTaken.length}:v=1,scale=${format === '9:16' ? 340 : 512}:-2,tile=${columns}x${Math.ceil(shotsTaken.length / columns)}:padding=6[v]`,
+    const columns = Math.min(shotsTaken.length > 9 ? 4 : 3, shotsTaken.length);
+    // Many pictures are for the movement, few for the detail: the sheet keeps about the same weight.
+    const wide = shotsTaken.length > 6 ? 400 : 512;
+    const named = shotsTaken.every((s) => s.label);
+    const inputs = shotsTaken.flatMap((s) => ['-i', s.file, ...(named ? ['-i', s.label] : [])]);
+    const cells = named ? `${shotsTaken.map((_, i) => `[${2 * i + 1}:v][${2 * i}:v]vstack[c${i}]`).join(';')};${shotsTaken.map((_, i) => `[c${i}]`).join('')}` : shotsTaken.map((_, i) => `[${i}:v]`).join('');
+    const made = shotsTaken.length > 0 && spawnSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex',
+      `${cells}concat=n=${shotsTaken.length}:v=1,scale=${format === '9:16' ? 340 : wide}:-2,tile=${columns}x${Math.ceil(shotsTaken.length / columns)}:padding=6[v]`,
       '-map', '[v]', '-frames:v', '1', '-q:v', '3', sheet], { encoding: 'utf8' }).status === 0;
+    for (const s of shotsTaken) if (s.label) fs.rmSync(s.label, { force: true });
     console.log(
       JSON.stringify({
         ok: true,
@@ -1741,6 +1766,8 @@ async function main() {
           '-map', '0:v:0',
           '-map', '1:a:0',
           '-c:v', 'copy',
+          // A soundtrack shorter than the film ends in silence: it never cuts the pictures.
+          ...(spec.direction?.soundtrack ? ['-af', 'apad'] : []),
           '-c:a', 'aac',
           '-b:a', '192k',
           '-ar', '48000',
