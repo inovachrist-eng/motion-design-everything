@@ -26,6 +26,7 @@ Ces fichiers ont été écrits par d'autres. Ils gardent leur licence d'origine.
 | Bruitages Pixabay, repris du skill ci-dessus. Absents du logiciel à télécharger, qui calcule les siens | `packages/mde-render/sfx` | [Pixabay](packages/mde-render/sfx/CREDITS.md) |
 | Police EB Garamond | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-eb-garamond.txt) |
 | Police Inter | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-inter.txt) |
+| Police Bricolage Grotesque (`affiche.woff2`) | `packages/atelier-depart/scripts/polices` | [OFL](packages/atelier-depart/scripts/polices/OFL-affiche.txt) |
 
 ## Les projets dont nous avons repris des idées
 
