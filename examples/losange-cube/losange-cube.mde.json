@@ -1,0 +1,18 @@
+{
+  "$schema": "mde/v5",
+  "schemaVersion": "5.0.0",
+  "title": "Le losange devient un cube",
+  "direction": { "format": "16:9", "theme": "dark-luxe", "fps": 30, "syncMode": "fixed", "voiceSource": "silent", "captions": false, "sfx": false },
+  "scenes": [
+    { "id": "losange", "title": "Le losange devient un cube", "durationSec": 2, "narrationMode": "silent",
+      "layers": [
+        { "use": "scene-3d", "props": {
+          "sol": "studio", "couleur": "#f4eee2", "eclat": 0.12, "flou_mouvement": 0.5,
+          "vue": { "position": [0, 2.8, 9], "regard": [0, 1.5, 0] },
+          "nuees": [
+            { "genre": "voile", "code": "./losange.wgsl", "nombre": 97, "fil": 96, "couleur": "#ff4d12", "opaque": 1, "brillance": 0.3 }
+          ]
+        } }
+      ] }
+  ]
+}

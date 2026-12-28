@@ -67,11 +67,29 @@ target/release/moteur-3d --help
 ### Comment une image se fait
 
 1. `scene.rs` lit le JSON, le complète par son lieu, refuse ce qui est faux, et place chaque chose à la seconde demandée.
-2. `rendu.rs` garde ce que la caméra voit, le plus proche d'abord, et dessine d'un coup les objets répétés : ombres du soleil en trois distances, ombre de la première lampe, reflet du sol, creux assombris, lumière, brume, ciel, halo, grain.
+2. `rendu/` garde ce que la caméra voit, le plus proche d'abord, et dessine d'un coup les objets répétés : ombres du soleil en trois distances, ombre de la première lampe, reflet du sol, creux assombris, lumière, brume, ciel, halo, grain.
 3. La carte pose par-dessus l'image de la page (titres, dessins), puis change les couleurs en couleurs de vidéo (NV12).
 4. L'image part vers FFmpeg par un fil à part. Trois images sont en route à la fois : la carte et l'encodeur travaillent en même temps.
 
 `scripts/render-artistique.mjs` garde un seul moteur ouvert pour tout le film (`packages/artistique/src/moteur-3d.ts`). La page dit une fois quelles images changent ; seules celles-là sont photographiées. La mémoire d'une scène dépend du programme et des fichiers qu'elle ouvre.
+
+### Comment le code est rangé
+
+Rust n'a pas d'héritage : un objet est une structure, et un comportement commun est un trait.
+
+| Fichier | Rôle | Pour ajouter |
+| --- | --- | --- |
+| `formes.rs` | les formes, une ligne par forme dans `FORMES` | une forme : une ligne et une fonction |
+| `matiere.rs` | les matières | une matière : une ligne ; un nouvel aspect : un genre dans `scene.wgsl` |
+| `nuee.rs` | points, traits, voiles | une forme : son nom, et sa fonction dans `nuee.wgsl` |
+| `rendu/passes.rs` | les étapes d'une image, chacune un objet qui suit le trait `Etape` | un effet : un objet, ajouté à la liste `ETAPES` |
+| `rendu/noyau.rs` | les programmes de la carte, gardés d'une scène à l'autre | |
+| `encodeur.rs` | les images vers FFmpeg | |
+| `service.rs` | les ordres reçus de Node, un par ligne | un ordre : une valeur de `Ordre` |
+
+Une étape dit quand elle se fait : à chaque part d'une image floue, ou seulement à la première ou à la dernière.
+
+Le compilateur récent de Microsoft prépare une scène en 1 s au lieu de 4 à 7. Il est cherché à côté du programme, puis dans le kit Windows, Edge et Chrome. `MDE_3D_DXC` en donne un autre. Sans lui, tout marche, plus lentement.
 
 ### Partout
 
@@ -104,8 +122,31 @@ Les images ne sont pas les mêmes points (ressemblance de 0,56 à 0,93) : elles 
 
 Dans un vrai film il faut ajouter l'encodage et les titres : compter 50 à 75 ms par image, et 90 ms pour chaque image où un titre bouge.
 
+### Face à Three.js
+
+Mesuré le 28 décembre 2026 sur le petit PC (HD 620), 90 images en 1080p, un passage par valeur. Three.js 0.188 avec WebGL 2, dans Chrome ; « sortie directe » encode dans la page, sans titres par-dessus.
+
+| Scène | Moteur avant | Moteur | Three.js, sortie directe | Three.js, photo de page |
+|---|---:|---:|---:|---:|
+| Studio : or, boule, socles | 5,0 s | 4,7 s | 6,5 s | 9,1 s |
+| 2 000 boîtes | 6,4 s | 6,5 s | 7,4 s | 10,9 s |
+| 300 000 points | 20,9 s | 8,1 s | 9,8 s | 12,7 s |
+
+Le temps est celui de la vidéo finie, démarrage compris. Le dessin seul reste plus rapide dans Three.js sur les deux premières scènes (12 et 22 ms contre 30 et 32 ms) ; il est égal sur les points (55 ms). Les deux mesures ne contiennent pas la même chose : celle du moteur comprend le retour de l'image vers le processeur.
+
+Sur un vrai film avec beaucoup de mouvement, c'est l'inverse : 92 s contre 69 s. Le flou de mouvement redessine tout jusqu'à dix fois. Mesures et suite : [plan-moteur.md](plan-moteur.md).
+
+Ce qui a compté :
+
+- Un point est calculé une fois, puis lu par ses quatre coins, au lieu de huit calculs. Il se dessine après l'image lissée, sans quatre échantillons par pixel, sauf si la scène a du verre ou un voile.
+- Une image d'avance suffit : avec trois, le pilote bloque par à-coups jusqu'à 80 ms et rien ne va plus vite.
+- Le tour d'un tube suit celui du point d'avant. Repris de zéro, il pivotait d'un coup : c'étaient les coutures de l'anneau.
+- Une surface mate ne cherche pas les lampes du studio dans son reflet.
+- Vulkan arrête toujours le programme sur ce pilote Intel : Direct3D 12 reste le choix sous Windows.
+
 ### Ce qu'il ne fait pas
 
+- L'éclairage de studio (`reflets`) coûte de 40 à 250 ms par image selon ce qui bouge de près, contre 40 pour un lieu.
 - Pas de texte en volume, pas d'eau qui coule, pas de fumée, pas de tissu.
 - Les personnes sont des silhouettes : de loin ou de dos.
 - Un modèle `.glb` arrive sans ses animations.

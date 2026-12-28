@@ -38,4 +38,4 @@ Un son trouvé garde sa licence et son adresse ([medias.md](medias.md)). Sans so
 
 ## Vérifier
 
-Écouter le début, chaque moment fort et la fin. Sans oreille, mesurer : volume par tranche d'une seconde, silences non voulus, fin non coupée. Écrire « non écouté » si personne n'a écouté.
+Écouter le début, chaque moment fort et la fin. Sans oreille, `check_sound` : volume, crête, silences, fin coupée, et la forme du son en une ligne de chiffres. Pas de script pour ça. Écrire « non écouté » si personne n'a écouté.

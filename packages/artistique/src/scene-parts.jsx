@@ -41,6 +41,11 @@ export function Scene3d({ t, duree, film, temps, ...scene }) {
   return null;
 }
 
+/** The same engine, from the dark. */
+export function SceneHdr(props) {
+  return Scene3d({ lieu: 'vide', ...props });
+}
+
 export function Fond({ couleur, vers, angle = 180 }) {
   return <div style={{ ...fill, background: vers ? `linear-gradient(${angle}deg, ${couleur}, ${vers})` : couleur }} />;
 }

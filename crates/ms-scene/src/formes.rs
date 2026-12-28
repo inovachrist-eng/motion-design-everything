@@ -69,6 +69,11 @@ pub const FORMES: &[(&str, &str, &[&str])] = &[
     ("lampadaire", "un lampadaire", &["noir", "lampe"]),
     ("vase", "un vase", &["terre"]),
     ("feu", "un feu de bois", &["bois", "flamme"]),
+    (
+        "profil",
+        "une pièce tournée : ton « profil » (rayon, hauteur) autour d'un axe, ronde ou carrée",
+        &["graphite"],
+    ),
 ];
 
 fn pas(a: f32, b: f32, x: f32) -> f32 {
@@ -383,6 +388,13 @@ pub fn forme(nom: &str, cotes: Option<Vec3>) -> Option<Maille> {
                 (d.min_element() * 0.04).min(0.03),
                 0,
             );
+        }
+        "profil" => {
+            return Some(profil(
+                &[[0., 0.], [0.5, 0.], [0.5, 0.3], [0., 0.3]],
+                0.,
+                0.03,
+            ))
         }
         "sphere" => boule(&mut m, 40, vec3(0., 0.5, 0.), 0, &|_| 0.5),
         "cylindre" => m.tour(
@@ -945,6 +957,78 @@ pub fn forme(nom: &str, cotes: Option<Vec3>) -> Option<Maille> {
     Some(m)
 }
 
+/// Chaque angle d'un profil devient un petit arrondi : c'est lui qui accroche la lumière d'un produit.
+fn arrondis(p: &[[f32; 2]], r: f32) -> Vec<Vec2> {
+    let p: Vec<Vec2> = p.iter().map(|q| Vec2::from(*q)).collect();
+    let mut out = vec![p[0]];
+    for w in p.windows(3) {
+        let (a, b, c) = (w[0], w[1], w[2]);
+        let (u, v) = (a - b, c - b);
+        let k = r.min(u.length() * 0.45).min(v.length() * 0.45);
+        if k < 1e-5 || u.normalize_or_zero().dot(v.normalize_or_zero()) < -0.999 {
+            out.push(b);
+            continue;
+        }
+        let (d, f) = (b + u.normalize() * k, b + v.normalize() * k);
+        out.extend((0..=8).map(|i| {
+            let t = i as f32 / 8.;
+            d.lerp(b, t).lerp(b.lerp(f, t), t)
+        }));
+    }
+    out.push(p[p.len() - 1]);
+    out
+}
+/// Un profil (rayon, hauteur), du bas vers le haut, qui tourne autour de l'axe. `carre` va du rond au carré aux coins doux.
+pub fn profil(p: &[[f32; 2]], carre: f32, arrondi: f32) -> Maille {
+    let mut m = Maille::default();
+    let p = arrondis(p, arrondi);
+    let puissance = 2. + 10. * carre * carre;
+    let cotes = 192usize;
+    // Le tour de la section : où il passe, et vers où il regarde.
+    let tour: Vec<(Vec2, Vec2)> = (0..=cotes)
+        .map(|k| {
+            let (s, c) = (k as f32 / cotes as f32 * TAU).sin_cos();
+            let q = vec2(s, c).map(|x| x.signum() * x.abs().powf(2. / puissance));
+            let n = q.map(|x| x.signum() * x.abs().powf(puissance - 1.));
+            (q, n.normalize())
+        })
+        .collect();
+    let seg: Vec<Vec2> = p
+        .windows(2)
+        .map(|w| vec2(w[1].y - w[0].y, w[0].x - w[1].x).normalize_or(Vec2::X))
+        .collect();
+    for k in 0..seg.len() {
+        let doux = |j: Option<usize>| {
+            j.and_then(|j| seg.get(j))
+                .filter(|n| n.dot(seg[k]) > 0.9)
+                .map_or(seg[k], |n| (*n + seg[k]).normalize())
+        };
+        let n = [doux(k.checked_sub(1)), doux(Some(k + 1))];
+        let base = m.s.len() as u32;
+        for (c, (q, dehors)) in tour.iter().enumerate() {
+            for e in 0..2 {
+                let r = p[k + e];
+                let v = vec3(
+                    dehors.x * n[e].x,
+                    n[e].y * q.dot(*dehors),
+                    dehors.y * n[e].x,
+                );
+                m.sommet(
+                    vec3(q.x * r.x, r.y, q.y * r.x),
+                    v.normalize_or(Vec3::Y),
+                    vec2(c as f32 / cotes as f32, r.y),
+                    0,
+                );
+            }
+        }
+        for c in 0..cotes as u32 {
+            let a = base + c * 2;
+            m.i.extend([a, a + 2, a + 3, a, a + 3, a + 1]);
+        }
+    }
+    m
+}
+
 /// La hauteur d'un terrain en un point.
 pub fn terrain(nom: &str, p: Vec2) -> f32 {
     match nom {
@@ -1056,6 +1140,7 @@ mod tests {
             "pyramide-lisse",
             "rocher",
             "colonne",
+            "profil",
         ] {
             let m = forme(nom, None).unwrap();
             let v: f32 = m

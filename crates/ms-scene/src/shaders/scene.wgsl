@@ -7,7 +7,7 @@ struct Entree {
 struct Sortie {
   @builtin(position) clip: vec4f,
   @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) lp: vec3f, @location(3) ln: vec3f, @location(4) uva: vec3f,
-  @location(5) @interpolate(flat, either) mat: u32, @location(6) @interpolate(flat, either) hasard: f32,
+  @location(7) sens: vec3f, @location(5) @interpolate(flat, either) mat: u32, @location(6) @interpolate(flat, either) hasard: f32,
 };
 fn pose(e: Entree) -> vec3f { let p = vec4f(e.p, 1.); return vec3f(dot(e.m0, p), dot(e.m1, p), dot(e.m2, p)); }
 fn vent(w: vec3f, mat: u32, v: f32, h: f32) -> vec3f {
@@ -20,6 +20,7 @@ fn vent(w: vec3f, mat: u32, v: f32, h: f32) -> vec3f {
   s.mat = e.mats[e.m]; s.hasard = e.ech.w;
   s.wp = vent(pose(e), s.mat, e.uv.y, e.ech.w);
   s.n = normalize(vec3f(dot(e.m0.xyz, e.n / (e.ech.xyz * e.ech.xyz)), dot(e.m1.xyz, e.n / (e.ech.xyz * e.ech.xyz)), dot(e.m2.xyz, e.n / (e.ech.xyz * e.ech.xyz))));
+  let tl = vec3f(e.p.z, 0., -e.p.x) + vec3f(1e-5, 0., 0.); s.sens = vec3f(dot(e.m0.xyz, tl), dot(e.m1.xyz, tl), dot(e.m2.xyz, tl));
   s.lp = e.p * e.ech.xyz; s.ln = e.n; s.uva = vec3f(e.uv, e.ao);
   s.clip = V.vp * vec4f(s.wp, 1.);
   return s;
@@ -57,6 +58,8 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
   if (V.miroir.y > .5 && v.wp.y < V.miroir.x - .03) { discard; }
   let m = M[v.mat];
   let rd0 = v.wp - V.ro.xyz; let dist = length(rd0); let rd = rd0 / dist; let t = V.ro.w;
+  // Un sol poli s'éteint au loin : là-bas, il n'y a plus que le fond.
+  if (STUDIO && M[v.mat].a.w == 14. && V.fond[0].w > .5 && length(v.wp.xz - V.studio.zw) >= V.studio.y) { return vec4f(fond(v.clip.xy / V.ecran.xy), 1.); }
   let lp = v.lp + v.hasard * 37.; let fin = m.b.w;
   var n = normalize(v.n); let genre = m.a.w;
   if (dot(n, rd) > .0 && (genre == 9. || genre == 11. || genre == 13. || genre == 10.)) { n = -n; }
@@ -88,8 +91,8 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
     let g = n3(lp * 70. * fin); let g2 = n3(lp * 24. * fin); let f = exp(-dist * .12);
     a = mix(m.a.rgb, m.b.rgb, S(.25, .8, g * .7 + g2 * .4)) + .07 * step(.90, h2(lp.xy * 260. * fin + floor(lp.z * 130.) * 7.)) * f * re;
     n = normalize(n + (n4(lp.xy * 24. * fin + lp.z * 9.).xyz - .5) * .24 * re * f);
-  } else if (genre == 4.) {
-    a = mix(m.a.rgb, m.b.rgb, n3(lp * 6.)); n = normalize(n + (n4(lp.xy * 34. + lp.z * 11.).xyz - .5) * .22 * re);
+  } else if (genre == 4. || genre == 19.) {
+    a = mix(m.a.rgb, m.b.rgb, n3(lp * 6.)); n = normalize(n + (n4(lp.xy * 34. + lp.z * 11.).xyz - .5) * .22 * re * select(1., .12, STUDIO));
   } else if (genre == 5.) {
     let f = exp(-dist * .008); let g = n3(lp * 2.2 * fin); let c = n3(lp * vec3f(1.2, 6., 1.2) * fin);
     a = mix(m.a.rgb, m.b.rgb, g * .7 + c * .35);
@@ -155,10 +158,34 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
 
   let e2 = v.clip.xy / V.ecran.xy;
   if (V.miroir.y < .5) { ao *= textureSampleLevel(creux, bord, e2, 0.).r; }
+  if (genre == 18.) {
+    // Le verre : presque rien de face, un miroir de côté. Ce qui est derrière reste visible.
+    if (!avant) { n = -n; } let f = miroitement(vec3f(.045), .04, max(dot(n, -rd), .02)); let r = reflect(rd, n);
+    var env = ciel(vec3f(r.x, abs(r.y), r.z)); if (STUDIO) { env = studio(r, .03, v.wp); } let bord2 = pow(1. - max(dot(n, -rd), 0.), 3.);
+    return vec4f(env * f * mix(vec3f(1.), vec3f(.75, .9, 1.25), .6) * (1. + m.d.x) + a * .05 * bord2, clamp(f.g + .06 + .5 * bord2, 0., .92));
+  }
+  if (STUDIO) {
+    if (!avant) { n = -n; }
+    let metal = select(0., 1., genre == 4. || genre == 19.); var rugueux = m.d.w;
+    if (rugueux <= 0.) { rugueux = mix(.92, clamp(pow(2. / (gl + 2.), .3), .08, .7), S(0., .35, sp)); }
+    if (genre == 6.) { rugueux = .06; }
+    // Un métal teinte ce qu'il reflète : sa couleur est plus franche que celle d'une peinture. Un gris reste gris.
+    if (metal > 0.) { a *= pow(a / max(a.r, max(a.g, a.b)), vec3f(.8)); }
+    var brosse = vec3f(0.);
+    if (genre == 19.) { brosse = normalize(cross(n, normalize(v.sens))); let rayon = length(v.lp.xz); rugueux *= .85 + .3 * h2(vec2f(rayon * 900., 3.)); a *= .93 + .14 * h2(vec2f(rayon * 1500., 9.)); }
+    var c = physique(n, rd, v.wp, a, clamp(rugueux, .02, 1.), metal, ao, ombreSoleil(v.wp, n0, dist), ombreLamp(v.wp, n0), brosse);
+    var loin = 1. - exp(-pow(dist * V.skyH.w, 1.4));
+    if (genre == 14. || genre == 6.) {
+      if (V.miroir.z > .5) { let u = e2 + vec2f(n.x - n0.x, n.z - n0.z) * .5; c = mix(c * .6, textureSampleLevel(reflet, bord, clamp(u, vec2f(.002), vec2f(.998)), 0.).rgb, (.10 + .90 * pow(1. - max(dot(n, -rd), 0.), 4.)) * miroite); }
+      loin = max(loin, S(.25, 1., length(v.wp.xz - V.studio.zw) / V.studio.y));
+    }
+    let derriere = select(min(ciel(normalize(vec3f(rd.x, max(rd.y, 0.) * .3 + .01, rd.z))), vec3f(1.1)), fond(e2), V.fond[0].w > .5);
+    return vec4f(max(mix(c + em, derriere, loin), vec3f(0.)), 1.);
+  }
   var c = a * V.sunC.w * mix(V.skyH.rgb, V.skyZ.rgb, .5 + .5 * n.y) * ao;
   // La lumière qui rebondit du sol.
   c += a * V.sunC.rgb * (.10 * max(dot(n, normalize(vec3f(-V.sun.x, .2, -V.sun.z))), 0.) + .05 * max(-n.y, 0.)) * ao;
-  let tg = select(vec3f(.6), a, genre == 4.);
+  let tg = select(vec3f(.6), a, genre == 4. || genre == 19.);
   let L = V.sun.xyz; let dl = dot(n, L); let bas = dot(n0, L);
   if (dl > 0. || m.d.z > 0.) {
     let s = ombreSoleil(v.wp, n0, dist);
@@ -166,8 +193,8 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
     // La feuille et le voile laissent passer un peu de jour.
     c += V.sunC.rgb * s * a * m.d.z * max(-dl, 0.) * .8 + V.sunC.rgb * s * a * m.d.z * pow(max(dot(rd, L), 0.), 6.) * .7;
   }
-  for (var i = 0; i < 4; i++) {
-    let lc = V.lampC[i].rgb; if (V.lampC[i].w < .5) { break; }
+  for (var i = 0; i < i32(V.nombre.x); i++) {
+    let lc = V.lampC[i].rgb;
     let d = V.lampP[i].xyz - v.wp; let d2 = dot(d, d); let l = d / sqrt(d2); let nl = dot(n, l); if (nl <= 0.) { continue; }
     var s = 1.; if (i == 0) { s = ombreLamp(v.wp, n0); }
     c += lc / (1. + d2) * s * (a * nl + sp * pow(max(dot(n, normalize(l - rd)), 0.), gl) * nl * tg);
@@ -179,13 +206,14 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
       env = textureSampleLevel(reflet, bord, clamp(u, vec2f(.002), vec2f(.998)), 0.).rgb;
       if (genre == 6.) { c += V.sunC.rgb * pow(max(dot(normalize(L - rd), n), 0.), 380.) * 7. * ombreSoleil(v.wp, n0, dist); } else { f = .05 + .95 * pow(1. - max(dot(n, -rd), 0.), 4.); }
     }
-    if (genre == 4.) { env = mix(env * mix(.55, 1.15, S(-.1, .9, r.y + n.x * .3)), V.skyH.rgb * .16, S(.12, -.3, r.y)); c = c * .30 + env * a * a * miroite * ao * 1.2; }
+    if (genre == 4. || genre == 19.) { env = mix(env * mix(.55, 1.15, S(-.1, .9, r.y + n.x * .3)), V.skyH.rgb * .16, S(.12, -.3, r.y)); c = c * .30 + env * a * a * miroite * ao * 1.2; }
     else if (genre == 6.) { c = mix(c, env, f * .94); }
     else { c = mix(c, env, clamp(f * miroite * 1.0, 0., 1.) * ao); }
   }
   c += em;
   let g = 1. - exp(-pow(dist * V.skyH.w, 1.4));
-  let fc = min(ciel(normalize(vec3f(rd.x, max(rd.y, 0.) * .3 + .01, rd.z))), vec3f(1.1));
+  var fc = min(ciel(normalize(vec3f(rd.x, max(rd.y, 0.) * .3 + .01, rd.z))), vec3f(1.1));
+  if (V.fond[0].w > .5) { fc = fond(e2); }
   c = mix(c, fc, g);
   return vec4f(max(c, vec3f(0.)), 1.);
 }
@@ -193,6 +221,7 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
 struct Plein { @builtin(position) clip: vec4f, @location(0) uv: vec2f };
 @vertex fn vsCiel(@builtin(vertex_index) i: u32) -> Plein { var s: Plein; let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2. - 1.; s.clip = vec4f(p, 1., 1.); s.uv = p; return s; }
 @fragment fn fsCiel(v: Plein) -> @location(0) vec4f {
+  if (V.fond[0].w > .5) { return vec4f(fond(vec2f(v.uv.x, -v.uv.y) * .5 + .5), 1.); }
   let q = V.inverse * vec4f(v.uv, 1., 1.); var d = normalize(q.xyz / q.w - V.ro.xyz);
   if (V.miroir.y > .5) { return vec4f(cielEntier(d), 1.); }
   // Sous l'horizon : la même brume que le sol lointain.

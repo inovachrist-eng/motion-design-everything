@@ -8,7 +8,7 @@ import { importsReadByPages } from '../scene-page.ts';
 import { resolveMdeProject } from '../resolver.ts';
 // @ts-expect-error -- plain JSX, bundled in the page
 import { Part, Scene, Scene3d } from '../scene-parts.jsx';
-import { filesOf, findEngine3d, withFiles } from '../moteur-3d.ts';
+import { filesOf, findEngine3d, withCode, withFiles } from '../moteur-3d.ts';
 import { checkUses, pageOfUses, scene3dOf, type SceneUse } from '../scene-use.ts';
 import { validateMdeProjectMultilevel } from '../validator-v7.ts';
 
@@ -64,6 +64,18 @@ describe('a scene set from the JSON', () => {
     expect(said([{ use: 'scene-3d', place: 'haut' }])).toMatch(/behind everything/);
     expect(said([{ use: 'scene-3d', props: { camera: 'vole', objets: [{ forme: 'photo', image: '$assets.perdu' }] } }])).toMatch(/props\.camera[\s\S]*"perdu" is not in imports/);
     if (findEngine3d()) expect(said([{ use: 'scene-3d', props: { objets: [{ forme: 'pagode' }] } }])).toMatch(/objets\[0\] : forme : « pagode »/);
+  }, 40_000);
+  it('starts a light scene from the dark, and reads a shape written by hand', () => {
+    const props = { nuees: [{ code: './forme.wgsl' }] };
+    const scene = { id: 'a', use: 'scene-hdr', props };
+    expect(scene3dOf(scene)).toMatchObject({ lieu: 'vide' });
+    expect(checkUses(scene, imports, dir)[0]?.message).toMatch(/forme\.wgsl is not in this project/);
+    fs.writeFileSync(path.join(dir, 'forme.wgsl'), 'fn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, t); }');
+    expect(checkUses(scene, imports, dir)).toEqual([]);
+    expect(pageOfUses(scene, imports, dir)).toContain('of: SceneHdr');
+    fs.writeFileSync(path.join(dir, 'forme.wgsl'), 'fn forme(k: f32, s: f32, t: f32) -> vec3f { return k; }');
+    if (findEngine3d()) expect(checkUses(scene, imports, dir)[0]?.message).toMatch(/« code » ne se lit pas/);
+    expect(() => withCode({ code: './../ailleurs.wgsl' }, dir)).toThrow(/not in this project/);
   }, 40_000);
   it('hands the 3D engine the settings of the scene and nothing else', () => {
     const page: { MDE: object; __scene3d?: object } = { MDE: { durationSec: 3, startSec: 2, bpm: 120 } };

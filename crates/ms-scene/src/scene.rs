@@ -1,7 +1,7 @@
 //! La scène commune : ce qu'une personne ou une IA écrit en JSON, et où chaque chose se trouve à un instant.
 use crate::formes::{self, hasard};
 use crate::matiere::{couleur, Matiere, MatiereDite};
-use glam::{vec2, vec3, Affine3A, EulerRot, Quat, Vec3};
+use glam::{vec2, vec3, Affine3A, EulerRot, Mat4, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
 pub type Trois = [f32; 3];
@@ -35,7 +35,15 @@ dite!(Scene {
     lieu: String, moment: String, vue: PointDeVue, camera: String, cadre: String, force: f32, trajet: Vec<CleCamera>,
     sol: String, eau: f32, objets: Vec<Objet>, lumieres: Vec<Lumiere>, soleil: Soleil, ciel: Ciel,
     brume: f32, nuages: f32, atmosphere: String, eclat: f32, nettete: Nettete, personnes: u32, couleur: String, image: String,
+    fond: UnOu<String, Vec<String>>, nuees: Vec<Nuee>, flou_mouvement: f32, reflets: f32,
 });
+impl Scene {
+    /// La force des reflets de studio. Un studio les a d'office : sans eux, l'or n'a rien à refléter.
+    pub fn reflets(&self) -> f32 {
+        self.reflets
+            .unwrap_or((self.sol.as_deref() == Some("studio")) as u32 as f32)
+    }
+}
 dite!(PointDeVue {
     position: Trois,
     regard: Trois,
@@ -80,6 +88,30 @@ dite!(Objet {
     forme: UnOu<String, Vec<String>>, fichier: String, position: Trois, taille: Nombre, tourne: Nombre,
     matiere: UnOu<MatiereDite, Vec<MatiereDite>>, couleur: UnOu<String, Vec<String>>, lueur: f32, image: String,
     repete: Repete, cles: Vec<Cle>, toupie: f32, flotte: f32, marche: [f32; 2], apparait: f32, de: f32, a: f32, pose: bool, role: String,
+    nom: String, suit: String, profil: Vec<[f32; 2]>, carre: f32, arrondi: f32,
+});
+
+// Des points, des traits ou un voile : voir `nuee.rs`.
+dite!(Nuee {
+    genre: String, forme: UnOu<String, Vec<String>>, code: String, image: String, nombre: u32, fil: u32, taille: f32,
+    couleur: UnOu<String, Vec<String>>, eclat: f32, opaque: f32, brillance: f32, position: Trois, tourne: Nombre, toupie: f32, grandeur: f32,
+    desordre: f32, souffle: f32, coule: f32, trace: f32, graine: f32, de: f32, a: f32, cles: Vec<CleNuee>, suit: String,
+    egal: f32, motif: UnOu<String, Vec<String>>, trou: UnOu<f32, Vec<f32>>, coin: f32, ecart: f32, balai: f32,
+});
+dite!(CleNuee {
+    a: f32,
+    ecart: f32,
+    balai: f32,
+    forme: String,
+    eclat: f32,
+    taille: f32,
+    desordre: f32,
+    souffle: f32,
+    trace: f32,
+    grandeur: f32,
+    position: Trois,
+    tourne: Nombre,
+    elan: String,
 });
 
 const LIEUX: &[(&str, &str)] = &[
@@ -93,6 +125,7 @@ const LIEUX: &[(&str, &str)] = &[
     ("studio", include_str!("../lieux/studio.json")),
     ("village", include_str!("../lieux/village.json")),
     ("foret", include_str!("../lieux/foret.json")),
+    ("vide", include_str!("../lieux/vide.json")),
 ];
 pub fn lieux() -> Vec<&'static str> {
     LIEUX.iter().map(|l| l.0).collect()
@@ -263,8 +296,30 @@ impl Prete {
         objets.extend(dite.objets.clone().unwrap_or_default());
         macro_rules! garde { ($($c:ident),*) => { Scene { objets: None, $($c: dite.$c.clone().or(base.$c.clone())),* } } }
         let mut scene = garde!(
-            lieu, moment, vue, camera, cadre, force, trajet, sol, eau, lumieres, soleil, ciel,
-            brume, nuages, atmosphere, eclat, nettete, personnes, couleur, image
+            lieu,
+            moment,
+            vue,
+            camera,
+            cadre,
+            force,
+            trajet,
+            sol,
+            eau,
+            lumieres,
+            soleil,
+            ciel,
+            brume,
+            nuages,
+            atmosphere,
+            eclat,
+            nettete,
+            personnes,
+            couleur,
+            image,
+            fond,
+            nuees,
+            flou_mouvement,
+            reflets
         );
         if dite.lieu.is_some() {
             scene.brume = base.brume;
@@ -316,10 +371,20 @@ impl Prete {
         // Ceux du lieu viennent d'abord ; la personne ne connaît que les siens.
         let du_lieu = objets.len() - dite.objets.as_ref().map_or(0, Vec::len);
         for (k, o) in objets.iter().enumerate() {
-            verifie(o).map_err(|e| match k.checked_sub(du_lieu) {
-                Some(k) => format!("objets[{k}] : {e}"),
-                None => format!("lieu, {} : {e}", o.role.as_deref().unwrap_or("objet")),
-            })?;
+            verifie(o)
+                .and_then(|()| suite(&objets, o.suit.as_deref()))
+                .map_err(|e| match k.checked_sub(du_lieu) {
+                    Some(k) => format!("objets[{k}] : {e}"),
+                    None => format!("lieu, {} : {e}", o.role.as_deref().unwrap_or("objet")),
+                })?;
+        }
+        for (k, n) in scene.nuees.iter().flatten().enumerate() {
+            n.verifie()
+                .and_then(|()| suite(&objets, n.suit.as_deref()))
+                .map_err(|e| format!("nuees[{k}] : {e}"))?;
+        }
+        for c in scene.fond.iter().flat_map(|f| f.tous()) {
+            couleur(&c).map_err(|e| format!("fond : {e}"))?;
         }
         let brume = if dite.lieu.is_some() {
             base.brume.unwrap_or(0.01) * dite.brume.unwrap_or(1.)
@@ -369,10 +434,11 @@ impl Prete {
                     f(&cles[i.saturating_sub(1)]),
                     f(&cles[(j + 1).min(cles.len() - 1)]),
                 );
-                let bord = |x: bool| if x { 0. } else { 0.5 };
+                // Deux points pareils à la suite : la caméra s'arrête vraiment, sans dépasser.
+                let bord = |x: bool| if x || a == b { 0. } else { 0.5 };
                 let (ma, mb) = (
-                    (b - avant) * bord(i == 0),
-                    (apres - a) * bord(j + 1 >= cles.len()),
+                    (b - avant) * bord(i == 0 || avant == a),
+                    (apres - a) * bord(j + 1 >= cles.len() || apres == b),
                 );
                 let (k2, k3) = (k * k, k * k * k);
                 a * (2. * k3 - 3. * k2 + 1.)
@@ -427,7 +493,10 @@ impl Prete {
             ) + de;
         o.ta += de * 0.8 + Vec3::Y * haut * 0.12;
         o.roll = souffle;
-        // Jamais dans le sol.
+        // Jamais dans le sol, quand il y en a un.
+        if self.scene.sol.as_deref() == Some("aucun") && self.scene.eau.is_none() {
+            return o;
+        }
         o.ro.y = o.ro.y.max(
             self.terrain(o.ro.x, o.ro.z)
                 .max(self.scene.eau.unwrap_or(-1e3))
@@ -441,19 +510,17 @@ impl Prete {
         if t < o.de.unwrap_or(-1.) || t > o.a.unwrap_or(f32::MAX) {
             return vec![];
         }
+        let Some(repere) = self.repere(o.suit.as_deref(), t) else {
+            return vec![];
+        };
         let base = Vec3::from(o.position.unwrap_or_default());
-        let pose = o.pose.unwrap_or(true);
+        let pose = o.pose.unwrap_or(true) && o.suit.is_none();
         let (mut dep, mut tour, mut gros) = (Vec3::ZERO, trois(&o.tourne), 1.0f32);
         if let Some(cles) = o.cles.as_ref().filter(|c| !c.is_empty()) {
             let temps: Vec<f32> = cles.iter().map(|k| k.a.unwrap_or(0.)).collect();
             let (i, k) = entre(&temps, t);
             let j = (i + 1).min(cles.len() - 1);
-            let k = match cles[j].elan.as_deref() {
-                Some("droit") => k,
-                Some("rebond") => ressort(k),
-                Some("lance") => k * k * k,
-                _ => k * k * (3. - 2. * k),
-            };
+            let k = elan(cles[j].elan.as_deref(), k);
             let p = |c: &Cle| c.position.map_or(Vec3::ZERO, |p| Vec3::from(p) - base);
             let r = |c: &Cle| {
                 if c.tourne.is_some() {
@@ -495,7 +562,7 @@ impl Prete {
                     tour.z.to_radians(),
                 );
                 out.push(Place {
-                    m: Affine3A::from_scale_rotation_translation(Vec3::splat(e), q, p),
+                    m: repere * Affine3A::from_scale_rotation_translation(Vec3::splat(e), q, p),
                     hasard: hasard(g + 1.7),
                     no: n,
                 });
@@ -504,8 +571,32 @@ impl Prete {
         out
     }
 
-    pub fn immobile(o: &Objet) -> bool {
-        o.cles.is_none()
+    /// L'objet que suit celui-ci, ou cette nuée.
+    fn meneur(&self, suit: Option<&str>) -> Option<&Objet> {
+        let nom = suit?;
+        self.objets.iter().find(|o| o.nom.as_deref() == Some(nom))
+    }
+    /// Où est posé celui qu'on suit. `None` : il n'est pas là.
+    fn repere(&self, suit: Option<&str>, t: f32) -> Option<Affine3A> {
+        match self.meneur(suit) {
+            Some(o) => self.places(o, t).first().map(|p| p.m),
+            None => Some(Affine3A::IDENTITY),
+        }
+    }
+    /// L'état d'une nuée, une fois posée sur ce qu'elle suit.
+    pub fn etat(&self, n: &Nuee, t: f32) -> crate::nuee::Etat {
+        let mut e = n.etat(t);
+        match self.repere(n.suit.as_deref(), t) {
+            Some(m) => e.monde = Mat4::from(m) * e.monde,
+            None => e.eclat = 0.,
+        }
+        e
+    }
+
+    pub fn immobile(&self, o: &Objet) -> bool {
+        self.meneur(o.suit.as_deref())
+            .is_none_or(|m| self.immobile(m))
+            && o.cles.is_none()
             && o.toupie.is_none()
             && o.flotte.is_none()
             && o.marche.is_none()
@@ -522,7 +613,15 @@ pub struct Place {
     pub no: usize,
 }
 
-fn trois(n: &Option<Nombre>) -> Vec3 {
+pub fn elan(nom: Option<&str>, k: f32) -> f32 {
+    match nom {
+        Some("droit") => k,
+        Some("rebond") => ressort(k),
+        Some("lance") => k * k * k,
+        _ => k * k * (3. - 2. * k),
+    }
+}
+pub fn trois(n: &Option<Nombre>) -> Vec3 {
     match n {
         Some(UnOu::Un(y)) => vec3(0., *y, 0.),
         Some(UnOu::Plusieurs(v)) => (*v).into(),
@@ -625,8 +724,32 @@ pub fn repartis(o: &Objet) -> Vec<(Vec3, f32, f32)> {
     out
 }
 
+/// Celui qu'on suit existe, et personne ne se suit en rond.
+fn suite(objets: &[Objet], suit: Option<&str>) -> Result<(), String> {
+    let mut nom = suit;
+    for _ in 0..=objets.len() {
+        let Some(n) = nom else { return Ok(()) };
+        nom = objets
+            .iter()
+            .find(|o| o.nom.as_deref() == Some(n))
+            .ok_or_else(|| {
+                format!(
+                    "« suit » : aucun objet n'a « nom »: « {n} ». Donne ce nom à l'objet à suivre"
+                )
+            })?
+            .suit
+            .as_deref();
+    }
+    Err("« suit » : ces objets se suivent en rond".into())
+}
+
 fn verifie(o: &Objet) -> Result<(), String> {
+    if o.profil.as_ref().is_some_and(|p| p.len() < 2) {
+        return Err("« profil » : au moins deux points [rayon, hauteur]".into());
+    }
     match (&o.forme, &o.fichier) {
+        // Un point invisible, que d'autres suivent.
+        (None, None) if o.nom.is_some() => {}
         (None, None) => {
             return Err("il manque « forme » (ou « fichier » pour un modèle .glb)".into())
         }
@@ -723,6 +846,7 @@ fn cadre_de(s: &Scene, objets: &[Objet]) -> Oeil {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::vec3a;
 
     #[test]
     fn chaque_lieu_se_lit_et_sa_camera_reste_au_dessus_du_sol() {
@@ -736,7 +860,7 @@ mod tests {
                 for t in [0., 3., 6.] {
                     let o = p.oeil(t);
                     assert!(
-                        o.ro.is_finite() && o.ro.y > p.terrain(o.ro.x, o.ro.z),
+                        o.ro.is_finite() && (nom == "vide" || o.ro.y > p.terrain(o.ro.x, o.ro.z)),
                         "{nom} {camera} : caméra sous le sol à {t} s"
                     );
                 }
@@ -746,17 +870,37 @@ mod tests {
 
     #[test]
     fn la_page_du_skill_nomme_tout_ce_que_le_moteur_connait() {
-        let page = include_str!("../../../.agents/skills/mde/references/scene-3d.md");
+        let page = concat!(
+            include_str!("../../../.agents/skills/mde/references/scene-3d.md"),
+            include_str!("../../../.agents/skills/mde/references/scene-hdr.md")
+        );
         let formes = formes::FORMES.iter().map(|f| f.0);
-        for nom in formes
-            .chain(lieux())
-            .chain(crate::matiere::noms())
-            .chain([SOLS, MOMENTS, CAMERAS, ATMOSPHERES].concat())
-        {
+        for nom in formes.chain(lieux()).chain(crate::matiere::noms()).chain(
+            [
+                SOLS,
+                MOMENTS,
+                CAMERAS,
+                ATMOSPHERES,
+                crate::nuee::GENRES,
+                crate::nuee::MOTIFS,
+                crate::nuee::FORMES,
+            ]
+            .concat(),
+        ) {
             assert!(
                 page.contains(&format!("`{nom}`")),
-                "scene-3d.md oublie {nom}"
+                "scene-3d.md et scene-hdr.md oublient {nom}"
             );
+        }
+        let hdr = include_str!("../../../.agents/skills/mde/references/scene-hdr.md");
+        for bloc in hdr.split("```json").skip(1) {
+            let film: serde_json::Value =
+                serde_json::from_str(bloc.split("```").next().unwrap()).unwrap();
+            let props = &film["layers"][0]["props"];
+            assert!(props["nuees"].is_array());
+            if let Err(e) = Prete::lire(&props.to_string(), 5.) {
+                panic!("exemple de scene-hdr.md : {e}")
+            }
         }
         let mut exemples = 0;
         for bloc in page.split("```json").skip(1) {
@@ -799,9 +943,32 @@ mod tests {
     }
 
     #[test]
+    fn deux_points_pareils_tiennent_la_camera_immobile() {
+        let p = Prete::lire(
+            r#"{"lieu":"vide","trajet":[{"a":0,"position":[5,1,2]},{"a":1,"position":[0,0,8]},{"a":2,"position":[0,0,8]},{"a":3,"position":[7,4,6]}]}"#,
+            3.,
+        )
+        .unwrap();
+        for t in [1., 1.3, 1.7, 2.] {
+            assert!((p.oeil(t).ro - vec3(0., 0., 8.)).length() < 1e-4);
+        }
+    }
+    #[test]
     fn le_trajet_passe_par_ses_points() {
         let p = Prete::lire(r#"{"trajet":[{"position":[0,2,10],"regard":[0,1,0]},{"position":[5,3,5]},{"position":[9,2,0]}]}"#, 6.).unwrap();
         assert!((p.oeil(3.).ro - vec3(5., 3., 5.)).length() < 1e-3);
         assert!((p.oeil(6.).ro - vec3(9., 2., 0.)).length() < 1e-3);
+    }
+
+    #[test]
+    fn ce_qui_suit_bouge_avec_son_meneur() {
+        let p = Prete::lire(r#"{"sol":"aucun","objets":[{"nom":"axe","cles":[{"a":0,"position":[0,0,0]},{"a":2,"position":[4,0,0]}]},{"forme":"boite","position":[0,1,0],"pose":false,"suit":"axe"}]}"#, 4.).unwrap();
+        let ou = |t| p.places(&p.objets[1], t)[0].m.translation;
+        assert!((ou(2.) - ou(0.) - vec3a(4., 0., 0.)).length() < 1e-4);
+        let faux = |j: &str| Prete::lire(j, 4.).err().unwrap_or_default();
+        assert!(faux(r#"{"objets":[{"forme":"boite","suit":"personne"}]}"#).contains("personne"));
+        assert!(
+            faux(r#"{"objets":[{"nom":"a","suit":"b"},{"nom":"b","suit":"a"}]}"#).contains("suit")
+        );
     }
 }
