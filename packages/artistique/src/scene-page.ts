@@ -57,7 +57,7 @@ export function importsReadByPages(
  * Runs before the author's page. The clock is the engine's own `seekTo`, defined later in the document:
  * the page only declares what to draw at a given second.
  */
-function runtime(this: void, given: { data: unknown; media: unknown; words: { w: string; start: number; end: number }[]; startSec: number; durationSec: number | null }) {
+function runtime(this: void, given: { data: unknown; media: unknown; words: { w: string; start: number; end: number }[]; startSec: number; durationSec: number | null; bpm: number | null }) {
   const plain = (s: string) => s.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, '');
   const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const draws: ((t: number) => void)[] = [];
@@ -122,7 +122,7 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
 }
 
 /** Reads the page of a `custom-tailwind` scene and gives it the project's data, pictures and spoken words. */
-export function loadScenePage(from: string | { page: string }, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined; root?: string }): string {
+export function loadScenePage(from: string | { page: string }, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined; bpm?: number | undefined; root?: string }): string {
   if (typeof from === 'string' && !fs.existsSync(from)) throw new Error(`Scene page not found: ${from}`);
   const page = typeof from === 'string' ? readPage(from, given.root ?? path.dirname(from)) : from.page;
   const media: Record<string, string | { url: string; count: number; fps: number }> = {};
@@ -143,6 +143,6 @@ export function loadScenePage(from: string | { page: string }, given: { data: Re
   const words = Object.values(given.data).filter(isTranscript)
     .flatMap((t) => t.words.map((w) => ({ w: w.w, start: w.start / t.sampleRate - given.startSec, end: w.end / t.sampleRate - given.startSec })));
   const data = Object.fromEntries(Object.entries(given.data).filter(([, v]) => !isTranscript(v)));
-  const json = JSON.stringify({ data, media, words, startSec: given.startSec, durationSec: given.durationSec ?? null }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
+  const json = JSON.stringify({ data, media, words, startSec: given.startSec, durationSec: given.durationSec ?? null, bpm: given.bpm ?? null }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
   return `<script>(${runtime.toString()})(${json})</script>\n${page}`;
 }

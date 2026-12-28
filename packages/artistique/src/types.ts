@@ -486,6 +486,7 @@ export interface MdeDirection {
   theme?: ArtistiqueTheme;
   mood?: ArtistiqueMood;
   fps?: number;
+  /** Beats per minute: components receive `temps`, the beat of the film. */
   bpm?: number;
   filmGrain?: number;
   syncMode?: 'voice' | 'fixed' | 'audioTrack';
@@ -501,6 +502,8 @@ export interface MdeDirection {
   strictSync?: boolean;
   voiceSource?: 'audioTrack' | 'tts' | 'silent';
   audioTrack?: string;
+  /** The sound of a film without a voice, kept as it is: no fade, no compression. */
+  soundtrack?: string;
   strictMotionRules?: {
     maxStaticHoldSec?: number;
     forbidLinearEasing?: boolean;

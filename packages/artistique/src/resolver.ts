@@ -133,6 +133,7 @@ export function resolveMdeProject(
         assets: resolvedAssets,
         startSec,
         durationSec: scene.durationSec,
+        bpm: spec.direction?.bpm,
         root: opts.baseDir,
       });
     }
@@ -223,6 +224,12 @@ export function resolveMdeProject(
         }
       }
     }
+    if (spec.direction.soundtrack) {
+      if (spec.direction.audioTrack) throw new Error('direction: give either soundtrack (music kept as it is) or audioTrack (the voice), not both');
+      spec.direction.audioTrack = spec.direction.soundtrack;
+      spec.direction.voiceSource = 'audioTrack';
+      spec.direction.syncMode = 'audioTrack';
+    }
     if (spec.direction.audioTrack) {
       const refResolved = resolveRef(spec.direction.audioTrack);
       if (refResolved) {
@@ -245,6 +252,8 @@ export function resolveMdeProject(
         : spec.direction.music.path;
       spec.music = { path: musicPath, volume: spec.direction.music.volume };
     }
+    // Written next to film.json, like every other file of the film.
+    if (spec.music?.path && !path.isAbsolute(spec.music.path)) spec.music.path = safeResolveLocal(opts.baseDir, spec.music.path, opts.repoRoot);
   }
 
   return { spec, resolvedAssets, resolvedWeb, resolvedData, resolvedAudio };

@@ -329,7 +329,8 @@ async function main() {
   const encoderArg = arg('encoder', 'auto');
   const VIDEO_ENCODER =
     // For a finished film, only Intel's encoder was compared to libx264, picture against picture. The others stay for drafts.
-    encoderArg === 'auto' && !profile.preferHw ? detectBestVideoEncoder('auto', ['h264_qsv']) : detectBestVideoEncoder(encoderArg);
+    // Pictures to look at need no encoder: not looking for one saves half a second.
+    process.argv.includes('--preview-only') ? 'libx264' : encoderArg === 'auto' && !profile.preferHw ? detectBestVideoEncoder('auto', ['h264_qsv']) : detectBestVideoEncoder(encoderArg);
   const GPU_TIER = arg('gpu-tier', adaptive.logicalCores <= 4 || adaptive.totalRamGb <= 9 ? 'low' : 'balanced');
   const SFX_DIR = path.join(ROOT, 'packages', 'mde-render', 'sfx');
   const GSAP_PATH = path.join(ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
@@ -412,7 +413,7 @@ async function main() {
   }
   const HAS_MASTER_AUDIO = Boolean(AUDIO_TRACK && fs.existsSync(AUDIO_TRACK));
   let MASTER_RMS_ENVELOPE = [];
-  if (HAS_MASTER_AUDIO) {
+  if (HAS_MASTER_AUDIO && !(PREVIEW_ONLY && spec.direction?.soundtrack)) {
     const mDur = probeDurationSec(AUDIO_TRACK);
     console.log(`[audio] Master track active: ${AUDIO_TRACK} (${mDur.toFixed(2)}s)`);
     // Streaming PCM RMS extraction (O(1) RAM, handles 60+ min documentaries with zero 64MB ENOBUFS cap)
@@ -1079,19 +1080,32 @@ async function main() {
           fs.writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
         };
 
+        /** The scene and the second, drawn apart: the sheet says which picture to correct, and the picture stays whole. */
+        const nameplate = async (words, file) => {
+          const out = file.replace(/\.png$/, '.nom.png');
+          await cdp('Runtime.evaluate', { expression: `(() => { const d = document.createElement('div'); d.id = 'mde-nom'; d.textContent = ${JSON.stringify(words)}; d.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:64px;z-index:2147483647;background:#000;color:#fff;font:600 40px/64px sans-serif;padding-left:16px;box-sizing:border-box;white-space:pre'; document.body.append(d); })()` });
+          const { data } = await cdp('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: baseDims.width, height: 64, scale: 1 } });
+          await cdp('Runtime.evaluate', { expression: `document.getElementById('mde-nom').remove()` });
+          fs.writeFileSync(out, Buffer.from(data, 'base64'));
+          return out;
+        };
+
         const previewTime = Math.min(job.exactDurationSec - 0.35, job.exactDurationSec * 0.72);
         if (PREVIEW_ONLY) {
           if (is3d) await open3d();
           if (PREVIEW_MULTI) {
             const base = job.previewPath.replace(/\.png$/i, '');
+            const labels = Boolean(PREVIEW_AT.length);
             const shots = PREVIEW_AT.length ? PREVIEW_AT.filter((t) => t < job.exactDurationSec).map((t) => ({ tag: `t${t.toFixed(2).padStart(6, '0')}`, t })) : [
               { tag: 't1', t: Math.min(1.0, job.exactDurationSec * 0.15) },
               { tag: 't50', t: job.exactDurationSec * 0.5 },
               { tag: 't90', t: Math.max(0.5, job.exactDurationSec * 0.9) },
             ];
             for (const sh of shots) {
-              await photo(sh.t, `${base}-${sh.tag}.png`);
-              shotsTaken.push({ idx: job.idx, scene: job.scene.id ?? job.scene.key, t: sh.t, file: `${base}-${sh.tag}.png` });
+              const file = `${base}-${sh.tag}.png`;
+              await photo(sh.t, file);
+              const scene = job.scene.id ?? job.scene.key;
+              shotsTaken.push({ idx: job.idx, scene, t: sh.t, file, ...(labels ? { label: await nameplate(`${scene}   ${sh.t.toFixed(2)} s`, file) } : {}) });
             }
           } else {
             await photo(Math.max(0.5, previewTime), job.previewPath);
@@ -1372,10 +1386,14 @@ async function main() {
     // One light picture to look at, in reading order: each full one costs an AI as much as this sheet.
     shotsTaken.sort((a, b) => a.idx - b.idx || a.t - b.t);
     const sheet = path.join(PREVIEW_DIR, 'planche.jpg');
-    const columns = Math.min(3, shotsTaken.length);
-    const made = shotsTaken.length > 0 && spawnSync('ffmpeg', ['-v', 'error', '-y', ...shotsTaken.flatMap((s) => ['-i', s.file]), '-filter_complex',
-      `${shotsTaken.map((_, i) => `[${i}:v]`).join('')}concat=n=${shotsTaken.length}:v=1,scale=${format === '9:16' ? 340 : 512}:-2,tile=${columns}x${Math.ceil(shotsTaken.length / columns)}:padding=6[v]`,
+    const columns = Math.min(shotsTaken.length > 9 ? 4 : 3, shotsTaken.length);
+    const named = shotsTaken.every((s) => s.label);
+    const inputs = shotsTaken.flatMap((s) => ['-i', s.file, ...(named ? ['-i', s.label] : [])]);
+    const cells = named ? `${shotsTaken.map((_, i) => `[${2 * i + 1}:v][${2 * i}:v]vstack[c${i}]`).join(';')};${shotsTaken.map((_, i) => `[c${i}]`).join('')}` : shotsTaken.map((_, i) => `[${i}:v]`).join('');
+    const made = shotsTaken.length > 0 && spawnSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex',
+      `${cells}concat=n=${shotsTaken.length}:v=1,scale=${format === '9:16' ? 340 : 512}:-2,tile=${columns}x${Math.ceil(shotsTaken.length / columns)}:padding=6[v]`,
       '-map', '[v]', '-frames:v', '1', '-q:v', '3', sheet], { encoding: 'utf8' }).status === 0;
+    for (const s of shotsTaken) if (s.label) fs.rmSync(s.label, { force: true });
     console.log(
       JSON.stringify({
         ok: true,
@@ -1741,6 +1759,8 @@ async function main() {
           '-map', '0:v:0',
           '-map', '1:a:0',
           '-c:v', 'copy',
+          // A soundtrack shorter than the film ends in silence: it never cuts the pictures.
+          ...(spec.direction?.soundtrack ? ['-af', 'apad'] : []),
           '-c:a', 'aac',
           '-b:a', '192k',
           '-ar', '48000',
