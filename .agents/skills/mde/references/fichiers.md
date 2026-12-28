@@ -8,6 +8,7 @@ films/<nom-court>/
   donnees/            les chiffres fournis, tels quels
   voix/               voix.wav, voix.txt, transcription.json
   medias/             images retenues, chacune avec sa fiche .media.json
+  REPRISE.md          si le travail s'arrête avant la fin (voir plus bas)
   sorties/            v01.mp4, v02.mp4… et les .srt
   tmp/                aperçus, essais, cache
 ```
@@ -21,6 +22,10 @@ Si l'utilisateur donne un autre dossier de sortie, le suivre en gardant ces noms
 - **Temporaires** : tout va dans `tmp/`, vidé après la livraison. Les morceaux de rendu se refont tout seuls.
 - **Ménage** : garder la dernière version et celle que l'utilisateur a validée. Pour supprimer autre chose, montrer la liste, vérifier qu'une copie existe, attendre l'accord.
 - **Git** : textes et JSON seulement. Ni vidéo, ni voix, ni image lourde, ni clé.
+
+## Reprendre un travail interrompu
+
+Dès qu'un film dépasse une séance, tenir `REPRISE.md`, **réécrit** à chaque étape finie, vingt lignes au plus : ce qui est fait et vérifié · la prochaine action, précise · ce qui reste ouvert · les décisions prises et leur raison. Celui qui reprend lit ce fichier et `VISION.md`, rien d'autre. Un travail fini n'en a plus besoin.
 
 ## Livrer
 

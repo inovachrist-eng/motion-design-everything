@@ -101,7 +101,8 @@ Mémoire reliée, commune à tous les projets. Les listes sont courtes : l'IA n'
 | `atelier_search` | Chercher avant de créer ; rend au plus quelques fiches et la raison de chacune |
 | `atelier_read` | Lire une fiche en entier : mode d'emploi, fichiers, liens, histoire |
 | `atelier_use` | Copier un ou plusieurs éléments (`ids`) et ce dont il a besoin dans un projet. Rend `scene`, prête pour film.json, et `settings` |
-| `atelier_save` | Ranger ou améliorer un élément ; l'ancienne version est gardée. Un composant sans `reglages.json` est refusé |
+| `project_remarks` | Lire ce que la personne a montré sur l'image (seconde, endroit, mots), puis répondre à chaque remarque |
+| `atelier_save` | Ranger ou améliorer un élément, avec ses conditions, ses limites et sa preuve ; l'ancienne version est gardée. Un composant sans `reglages.json` est refusé |
 | `atelier_feedback` | Dire si l'élément a donné un bon résultat |
 | `atelier_tidy` | Trouver doublons, liens cassés et éléments jamais utilisés, ou archiver |
 

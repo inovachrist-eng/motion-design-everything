@@ -32,7 +32,17 @@ Protéger d'abord : noter ce qui est fort et vérifier à la fin que c'est encor
 
 Pour un film, l'ordre des erreurs du validateur : structure, temps, espace, récit, style. Ne pas changer une règle ou un profil pour faire disparaître une alerte.
 
-## 4. Comparer
+## 4. Recommencer, et savoir s'arrêter
+
+À chaque tour, noter de 1 à 10, avec l'image qui le prouve : accroche · lisible sur un téléphone · mouvement · variété · composition · justesse · accord avec le son. Corriger les **trois plus basses**, regarder de nouveau.
+
+- Continuer tant qu'une note est sous 8. S'arrêter si deux tours de suite ne relèvent pas la plus basse : le problème est plus haut, dans l'idée ou la matière.
+- Ces notes servent à choisir quoi corriger. Elles ne se donnent pas à la personne comme une preuve.
+- Une scène n'est pas finie parce que son code marche : elle l'est quand son image a été regardée.
+
+De ce qu'on voit à sa cause : [defauts.md](defauts.md).
+
+## 5. Comparer
 
 Même instant, même taille, avant et après côte à côte. Si on hésite sur le gagnant, l'amélioration n'est pas suffisante. Dire ce qui reste imparfait, sans se donner de note.
 

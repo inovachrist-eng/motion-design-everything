@@ -94,6 +94,24 @@ Le banc dessine la même scène avec A (la référence) et B (le candidat), au m
 
 Une technique différente ne donne jamais les mêmes points. « À regarder » n'est donc pas un échec : c'est la planche A | B qui décide.
 
+## Premiers gains mesurés
+
+Traverser d'abord le vide en petit (variante `allege`), sur le PC de référence, le 27 et 28 décembre 2026. Une image = dessin et capture.
+
+| Scène | Avant | Après | Écart | Ressemblance |
+| --- | --- | --- | --- | --- |
+| pyramides | 197 ms | 96 ms | −51 % | 0,979 |
+| mer | 206 ms | 135 ms | −35 % | 0,976 |
+| plans | 92 ms | 61 ms | −33 % | 0,999 |
+| désert | 524 ms | 368 ms | −30 % | 0,947, à regarder |
+| studio | 125 ms | 92 ms | −27 % | 0,999 |
+| statue | 133 ms | 101 ms | −24 % | 0,974 |
+| montagnes (refaites, une seule passe) | 139 ms | 114 ms | −18 % | 0,990 |
+| ville | 107 ms | 97 ms | −9 % | 0,985 |
+| temple | 133 ms | 122 ms | −8 % | 0,979 |
+
+La cible de 40 ms n'est pas atteinte : c'est le travail des lots 2 à 6.
+
 ## Se servir du banc
 
 ```bash

@@ -11,7 +11,7 @@ export interface Vue {
   p?: readonly number[];
 }
 /** `pas` : essais le long d'un rayon ; `loin` : distance vue ; `prudence` : part du chemin parcourue à chaque essai. */
-export interface Lieu { formes: string; pas?: number; loin?: number; prudence?: number; pasOmbre?: number; ombreLoin?: number }
+export interface Lieu { formes: string; /** Les formes dessinent l'image entière elles-mêmes (`main`), sans monde ni caméra. */ page?: boolean; pas?: number; loin?: number; prudence?: number; pasOmbre?: number; ombreLoin?: number }
 export interface Options { largeur?: number; hauteur?: number; /** Traverse d'abord le vide en petit : la même image, plus vite. */ passeRapide?: boolean; image?: TexImageSource }
 export interface Toile { dessine(t: number, duree: number, vue: Vue): void; ferme(): void; rapide: boolean }
 
@@ -45,8 +45,8 @@ export function ouvreToile(toile: HTMLCanvasElement, lieu: Lieu, options: Option
   };
 
   // The quick pass keeps distances: it needs a picture made of decimal numbers. Without it, the drawing is the same, slower.
-  const rapide = options.passeRapide !== false && !!g.getExtension('EXT_color_buffer_float');
-  const grand = programme(`${BASE}${nombres}${rapide ? '#define RAPIDE\n' : ''}${lieu.formes}\n${RENDU}`);
+  const rapide = !lieu.page && options.passeRapide !== false && !!g.getExtension('EXT_color_buffer_float');
+  const grand = programme(`${BASE}${nombres}${rapide ? '#define RAPIDE\n' : ''}${lieu.formes}\n${lieu.page ? '' : RENDU}`);
   const petit = rapide ? programme(`${BASE}${nombres}${lieu.formes}\n${PASSE}`) : undefined;
 
   g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());

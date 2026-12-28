@@ -8,7 +8,8 @@ import { loadProject } from '../node/load-project.ts';
 
 const repo = path.resolve(import.meta.dirname, '../../../..');
 const root = path.join(repo, '.agents/skills/mde');
-const own = ['SKILL.md', ...['recit', 'mise-en-scene', 'direction', 'medias', 'interface', 'critique', 'moteurs', 'fichiers', 'format', 'page'].map((n) => `references/${n}.md`), 'styles/editorial-tech.md'];
+const pages = fs.readdirSync(path.join(root, 'references')).filter((f) => f.endsWith('.md'));
+const own = ['SKILL.md', ...pages.map((n) => `references/${n}`), 'styles/editorial-tech.md'];
 
 describe('the MDE skill', () => {
   it('stays short and links only to files that exist', () => {
@@ -19,6 +20,13 @@ describe('the MDE skill', () => {
         expect(link, file).not.toMatch(/^file:/);
         expect(fs.existsSync(path.resolve(root, path.dirname(file), link)), `${file} → ${link}`).toBe(true);
       }
+    }
+  });
+  it('has short pages, each one announced in the guide', () => {
+    const guide = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
+    for (const page of pages) {
+      expect(guide, page).toContain(`references/${page}`);
+      expect(fs.statSync(path.join(root, 'references', page)).size, page).toBeLessThan(9000);
     }
   });
   it('is found by Claude Code through a short pointer that says the same thing', () => {

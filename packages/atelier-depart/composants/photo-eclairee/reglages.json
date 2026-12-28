@@ -1,0 +1,12 @@
+{
+  "image": {"type": "image", "role": "La vraie photo, assez grande : 1600 pixels de large au moins", "requis": true, "exemple": "$assets.rue"},
+  "lampe": {"type": "choix", "role": "bougie : chaude et proche ; lune : froide, presque sans couleur ; jour : douce", "defaut": "bougie", "choix": ["bougie", "lune", "jour"]},
+  "de": {"type": "choix", "role": "Où la lumière commence", "defaut": "gauche", "choix": ["gauche", "droite", "haut", "bas", "centre", "haut-gauche", "haut-droite", "bas-gauche", "bas-droite"]},
+  "vers": {"type": "choix", "role": "Où elle finit : sur ce qu'il faut regarder", "defaut": "centre", "choix": ["gauche", "droite", "haut", "bas", "centre", "haut-gauche", "haut-droite", "bas-gauche", "bas-droite"]},
+  "centreX": {"type": "nombre", "role": "Le point de la photo à garder au milieu, de gauche (0) à droite (1)", "defaut": 0.5, "min": 0, "max": 1},
+  "centreY": {"type": "nombre", "role": "Le même point, de haut (0) en bas (1)", "defaut": 0.5, "min": 0, "max": 1},
+  "zoom": {"type": "nombre", "role": "1 montre la photo entière, 2 la moitié", "defaut": 1.05, "min": 1, "max": 5},
+  "avance": {"type": "nombre", "role": "Ce que la caméra gagne pendant la scène ; négatif, elle recule", "defaut": 0.08, "min": -1, "max": 1.5},
+  "relief": {"type": "nombre", "role": "Combien la matière accroche la lumière : 0 lisse, 1 rugueux", "defaut": 0.6, "min": 0, "max": 1.5},
+  "force": {"type": "nombre", "role": "Force de la lampe", "defaut": 1, "min": 0.2, "max": 2.5}
+}

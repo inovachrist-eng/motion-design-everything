@@ -5,6 +5,9 @@ resume: Un lieu en vraie 3D filmé par une caméra, en une ligne de JSON : dése
 mots: [3d, camera, decor, lieu, paysage, ville, desert, montagne, mer, temple, pyramide, statue, studio, produit, nuit, soir, cinema]
 etat: essai
 version: 1
+conditions: situer un lieu sans photo, ou poser un produit sur un socle ; cinq à huit secondes
+limites: lieux inventés, jamais présentés comme un vrai endroit ; 60 à 370 ms par image sur un petit PC
+preuve: huit lieux dessinés et regardés au banc d'essai le 28 décembre 2026, de 8 à 51 % plus rapides que la première version
 origine: Motion Studio
 ---
 
@@ -35,8 +38,9 @@ Un produit, une application ou une photo sur son socle :
 - Change le mouvement d'une scène à l'autre : `avance` entre dans une histoire, `monte` révèle, `longe` accompagne, `recule` conclut.
 - `soir` et `aube` donnent les plus belles ombres. `nuit` allume les fenêtres de la ville et la lampe du temple.
 - Cinq à huit secondes par scène. Le texte se pose bien avec [[mots-portes-par-la-voix]].
+- Pour écrire sa propre matière, `peinture.tsx` peint une image entière avec un shader : voir [[photo-eclairee]] et [[signes-graves]].
 
 ## Limites
 
-- Compte de 100 à 400 ms par image sur un petit PC. Pour un décor presque fixe, une photo dans [[plans-en-profondeur]] va dix fois plus vite.
+- Pour un décor presque fixe, une photo dans [[plans-en-profondeur]] va dix fois plus vite.
 - Les lieux sont inventés. Pour un vrai endroit, montre une vraie photo.

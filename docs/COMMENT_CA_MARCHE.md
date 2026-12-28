@@ -98,11 +98,7 @@ Pour un point précis, comme la caméra ou le récit, elle demande la page avec 
 | --- | --- |
 | `media-use` | Trouver ou préparer sons, images, voix et sous-titres |
 | `impeccable` | Dessiner et critiquer une page web |
-| `project-analysis` | Étudier un site existant : couleurs, style, composants |
-| `component-intelligence` | Repérer deux composants trop semblables |
-| `performance-optimization` | Mesurer avant et après une optimisation |
-| `token-efficiency` | Faire lire moins de texte à l'IA |
-| `documentation-maintenance` | Garder la documentation d'accord avec le code |
+| `logiciel-motion-studio` | Travailler sur le code du logiciel : étudier un site, réutiliser, mesurer, documenter |
 | `artistique-sdk` | Entretenir l'ancien format de scènes |
 
 </details>

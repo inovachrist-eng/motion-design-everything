@@ -314,6 +314,11 @@ portal_types! {
         pub adjustable: bool,
         pub licence: Option<String>,
         pub origin: Option<String>,
+        /// When to use it, and when not to.
+        pub conditions: Option<String>,
+        pub limits: Option<String>,
+        /// What was seen or measured: without it, nothing is called trusted.
+        pub proof: Option<String>,
     }
 
     pub struct AtelierView {
@@ -371,6 +376,11 @@ portal_types! {
         pub licence: Option<String>,
         pub origin: Option<String>,
         pub project: Option<String>,
+        /// When to use it, and when not to.
+        pub conditions: Option<String>,
+        pub limits: Option<String>,
+        /// What was seen or measured: without it, nothing is called trusted.
+        pub proof: Option<String>,
     }
 
     pub struct AtelierSaved {

@@ -16,6 +16,7 @@ Une charte, une référence ou une demande précise de la personne remplace ces 
 - **Un geste signature**, qu'on ne verrait pas ailleurs, présent du début à la fin. Dans le film Tailwind, une feuille de style lumineuse traverse tous les plans et finit par devenir le logo : elle fait le style *et* l'histoire.
 - **Une couleur qui commande**, tirée du sujet, avec un sens stable. Le reste se tait.
 - **Une typographie qui a un ton de voix.** La police du système est un choix possible, pas une absence de choix.
+- **Une façon de bouger**, écrite en une phrase ([animation.md](animation.md)).
 - **Une seule lumière.** Des images de sources différentes passent par le même traitement : contraste, teinte, grain.
 - **De la profondeur quand elle raconte :** le premier plan passe devant le texte, on traverse un chiffre, on entre dans une photo.
 

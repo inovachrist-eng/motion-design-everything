@@ -236,7 +236,13 @@ fn write_note(card: &AtelierCard, body: &str) -> String {
     if !card.needs.is_empty() {
         out += &format!("besoin: [{}]\n", list(&card.needs));
     }
-    for (key, value) in [("licence", &card.licence), ("origine", &card.origin)] {
+    for (key, value) in [
+        ("conditions", &card.conditions),
+        ("limites", &card.limits),
+        ("preuve", &card.proof),
+        ("licence", &card.licence),
+        ("origine", &card.origin),
+    ] {
         if let Some(v) = value {
             out += &format!("{key}: {}\n", one(v));
         }
@@ -367,24 +373,33 @@ impl Atelier {
                 links.extend(links_in(&body));
                 let mut seen = BTreeSet::from([id.clone()]);
                 links.retain(|l| seen.insert(l.clone()));
+                let (proof, good) = (one("preuve"), count("bien"));
+                let state = match AtelierState::from_name(one("etat").as_deref()) {
+                    // Said trusted, but nothing shows it: still a try.
+                    AtelierState::Valide if proof.is_none() && good == 0 => AtelierState::Essai,
+                    state => state,
+                };
                 let card = AtelierCard {
                     name: one("nom").unwrap_or_else(|| id.clone()),
                     kind,
                     summary: one("resume").unwrap_or_default(),
                     words: many("mots"),
-                    state: AtelierState::from_name(one("etat").as_deref()),
+                    state,
                     version: one("version").and_then(|v| v.parse().ok()).unwrap_or(1),
                     needs,
                     links,
                     linked_by: vec![],
                     uses: count("utilise"),
-                    good: count("bien"),
+                    good,
                     bad: count("mal"),
                     last_ms: journal.last().map_or(0, |l| l.ms),
                     life: 0.0,
                     adjustable: dir.join(SETTINGS).is_file(),
                     licence: one("licence"),
                     origin: one("origine"),
+                    conditions: one("conditions"),
+                    limits: one("limites"),
+                    proof,
                     id: id.clone(),
                 };
                 let own = life(&card, now);
@@ -634,6 +649,13 @@ impl Atelier {
             return Err(invalid(format!("{MAX_FILES} files at most")));
         }
 
+        let kept = |asked: &Option<String>, former: fn(&AtelierCard) -> &Option<String>| {
+            asked
+                .clone()
+                .filter(|v| !v.trim().is_empty())
+                .or_else(|| before.and_then(|b| former(&b.card).clone()))
+        };
+
         // Everything is written beside first: a refused file changes nothing.
         let dir = self.root.join(ask.kind.folder()).join(&id);
         let fresh = self.root.join(format!(".nouveau-{}", ms_core::new_id()));
@@ -662,6 +684,11 @@ impl Atelier {
                 adjustable: fresh.join(SETTINGS).is_file(),
                 licence: ask.licence.clone().filter(|v| !v.trim().is_empty()),
                 origin: ask.origin.clone().filter(|v| !v.trim().is_empty()),
+                // A new version that says nothing of its limits keeps those already learnt.
+                conditions: kept(&ask.conditions, |c| &c.conditions),
+                limits: kept(&ask.limits, |c| &c.limits),
+                // The proof of the former version proves nothing about this one.
+                proof: ask.proof.clone().filter(|v| !v.trim().is_empty()),
             };
             std::fs::write(fresh.join(format!("{id}.md")), write_note(&card, &ask.body))
                 .map_err(io("write note"))?;
@@ -794,8 +821,17 @@ impl Atelier {
             return Err(invalid("note: say what went wrong, for the next one"));
         }
         let act = if ask.good { "bien" } else { "mal" };
+        let seen: Vec<String> = [ask.project.clone(), ask.note.clone()]
+            .into_iter()
+            .flatten()
+            .filter(|v| !v.trim().is_empty())
+            .collect();
         Self::write_line(&item.dir, act, ask.project, ask.note)?;
         if ask.good && item.card.state == AtelierState::Essai {
+            let mut item = item;
+            if item.card.proof.is_none() && !seen.is_empty() {
+                item.card.proof = Some(format!("vu dans un film : {}", seen.join(", ")));
+            }
             self.set_state(&item, AtelierState::Valide)?;
         }
         Ok(self.get(id)?.card)
@@ -930,6 +966,9 @@ mod tests {
             licence: None,
             origin: None,
             project: None,
+            conditions: None,
+            limits: None,
+            proof: None,
         }
     }
     fn file(path: &str, content: &str) -> AtelierFile {
@@ -1158,6 +1197,46 @@ mod tests {
         std::fs::remove_dir_all(&gone).unwrap();
         a.start_with(&given).unwrap();
         assert!(!gone.exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_trusted_without_a_proof_and_its_limits_are_never_lost() {
+        let (root, a, _) = make();
+        let mut s = ask("Brume", AtelierKind::Lecon, "Ce que fait la brume au loin");
+        s.conditions = Some("un décor de plus de 60 m".into());
+        s.limits = Some("cache le relief si elle est forte".into());
+        a.save(s.clone()).unwrap();
+        // Written by hand: said trusted, with nothing to show.
+        let note = a.root.join("lecons/brume/brume.md");
+        let text = std::fs::read_to_string(&note).unwrap();
+        std::fs::write(&note, text.replace("etat: essai", "etat: valide")).unwrap();
+        assert_eq!(a.view().cards[0].state, AtelierState::Essai);
+
+        let good = AtelierFeedback {
+            good: true,
+            note: Some("relief lisible".into()),
+            project: Some("Nubie".into()),
+        };
+        let c = a.feedback("brume", good).unwrap();
+        assert_eq!(c.state, AtelierState::Valide);
+        assert_eq!(
+            c.proof.as_deref(),
+            Some("vu dans un film : Nubie, relief lisible")
+        );
+        assert_eq!(c.conditions.as_deref(), Some("un décor de plus de 60 m"));
+
+        // A better version keeps the limits, and has to prove itself.
+        s.id = Some("brume".into());
+        s.conditions = None;
+        s.limits = None;
+        a.save(s).unwrap();
+        let c = &a.view().cards[0];
+        assert_eq!(
+            c.limits.as_deref(),
+            Some("cache le relief si elle est forte")
+        );
+        assert_eq!((c.state, c.proof.clone()), (AtelierState::Essai, None));
         std::fs::remove_dir_all(&root).unwrap();
     }
 

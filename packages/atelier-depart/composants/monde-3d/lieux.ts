@@ -56,10 +56,10 @@ vec3 reflet(vec3 p,float m,vec3 r){if(m>13.5)return vec3(1.,.70,.36)*3.*P[0];if(
 #define PEAU if(m<11.5){float w=n2(p.xz*.55)*.6+n2(p.xz*2.1)*.4;float fl=S(.40,.62,w);n=normalize(n+vec3(n2(p.xz*5.+uT)-.5,0.,n2(p.zx*5.-uT)-.5)*mix(.13,.02,fl));a=vec3(.030,.034,.042);sp=.35;gl=50.;vec3 rr=reflect(rd,n);rr.y=abs(rr.y);float fr=.05+.95*pow(1.-max(dot(n,-rd),0.),4.);vec3 kk=ciel(rr);float qq=.2;for(int i=Z;i<30;i++){vec2 z=map(p+rr*qq);if(z.x<.01*qq){kk=reflet(p+rr*qq,z.y,rr);break;}qq+=z.x*.95;if(qq>70.)break;}EM+=kk*fr*mix(.35,1.,fl)*(.35+.65*P[0]);}else if(m<12.5){a=mix(vec3(.10,.105,.12),vec3(.22,.19,.17),h2(floor(p.xz/11.)+9.));EM+=fen(p,n0)*P[0]*1.7;sp=.4;gl=30.;}else if(m<13.5){a=vec3(.03);}else{EM+=vec3(1.,.70,.36)*(.4+6.*P[0]);}`,
   },
   montagnes: {
-    ro: [-10, 21, 46], ta: [6, 15, -40], foc: 1.45, sol: 14, brume: 0.0068, loin: 260, pas: 110, prudence: 0.75, ombreLoin: 60, pasOmbre: 18,
+    ro: [-10, 8, 34], ta: [4, 13, -60], foc: 1.4, sol: 6.5, brume: 0.0032, loin: 260, pas: 110, prudence: 0.75, ombreLoin: 60, pasOmbre: 18,
     formes: `
-float mo(vec2 p){float a=0.,s=1.,f=.021;for(int i=0;i<4;i++){float v=1.-abs(n2(p*f+float(i)*7.3)*2.-1.);a+=v*v*s;s*=.44;f*=2.13;p=R(.6)*p;}return a*25.*(.35+.65*S(4.,-60.,p.y+p.x*.2))-9.;}
-vec2 map(vec3 p){if(p.y>34.)return vec2(p.y-32.,11.);return U(vec2((p.y-mo(p.xz))*.55,11.),vec2(p.y-1.5+n2(p.xz*.3+uT*.2)*.02,9.));}
+float mo(vec2 p){float w=S(12.,-120.,p.y+p.x*.2);float a=0.,s=1.,f=.021;for(int i=0;i<4;i++){float v=1.-abs(n2(p*f+float(i)*7.3)*2.-1.);a+=v*v*s;s*=.44;f*=2.13;p=R(.6)*p;}return a*(8.+13.*w)-6.+1.*w;}
+vec2 map(vec3 p){if(p.y>36.)return vec2(p.y-34.,11.);return U(vec2((p.y-mo(p.xz))*.55,11.),vec2(p.y-1.5+n2(p.xz*.3+uT*.2)*.02,9.));}
 #define MIROIR vec3(.05,.07,.10)
 #define PEAU if(m>10.5){vec3 g=vec3(n2(p.xz*1.1),n2(p.xz*1.1+4.),n2(p.xz*1.1+9.))-.5;vec3 g2=vec3(n2(p.xz*4.3),n2(p.xz*4.3+4.),n2(p.xz*4.3+9.))-.5;float f=exp(-t*.012);n=normalize(n+g*.75+g2*.5*f);float ne=S(.50,.72,n0.y+(n2(p.xz*.6)-.5)*.35)*S(5.5,11.,p.y+n2(p.xz*.2)*4.);float he=S(.62,.85,n0.y)*S(9.,3.,p.y);a=mix(vec3(.13,.115,.11),vec3(.24,.21,.19),n2(p.xz*.8+p.y*.7));a=mix(a,vec3(.07,.11,.045),he);a=mix(a,vec3(.86,.90,.97),ne);sp=mix(.04,.25,ne);}`,
   },

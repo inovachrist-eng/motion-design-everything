@@ -36,6 +36,7 @@ export function AtelierDetail({ card, known, onChoose, onChanged }: { card: Atel
   const move = useAction(useCallback(async () => { await api.archiveAtelier(id, { archive: away, note: null }); onChanged(); reload(); }, [id, away, onChanged, reload]));
   const Icon = iconOf[card.kind];
   const item = data?.card.id === id ? data : undefined;
+  const learnt = (['conditions', 'limits', 'proof'] as const).flatMap((k) => (card[k] ? [[k, card[k]] as const] : []));
   const near = [...new Set([...card.needs, ...card.links, ...card.linked_by])].flatMap((l) => known.get(l) ?? []);
   return (
     <article key={id} style={{ '--k': colorOf[card.kind] } as React.CSSProperties} className="atelier-arrive flex flex-col gap-6">
@@ -61,6 +62,9 @@ export function AtelierDetail({ card, known, onChoose, onChanged }: { card: Atel
       {!item ? !error && <Bone className="h-32" /> : (
         <>
           {item.body && <section><h3 className="mb-2 text-sm font-semibold">{t.atelier.note}</h3><Note text={item.body} known={known} onChoose={onChoose} /></section>}
+          {learnt.length > 0 && (
+            <dl className="flex flex-col gap-3 text-sm">{learnt.map(([k, text]) => <div key={k}><dt className="font-semibold">{t.atelier.knowledge[k]}</dt><dd className="text-ink-soft">{text}</dd></div>)}</dl>
+          )}
           <AtelierSettings rules={item.settings} />
           {item.files.length > 0 && <section><h3 className="mb-2 text-sm font-semibold">{t.atelier.files}</h3><ul className="font-mono text-[0.8125rem] text-ink-soft">{item.files.map((f) => <li key={f} className="py-0.5 break-all">{f}</li>)}</ul></section>}
           {card.licence && <p className="text-sm text-ink-soft">{t.atelier.licence} : {card.licence}{card.origin && <span className="block break-all">{card.origin}</span>}</p>}

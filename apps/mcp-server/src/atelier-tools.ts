@@ -11,12 +11,14 @@ const kind = z.enum(['composant', 'script', 'skill', 'son', 'image', 'style', 'l
 const id = z.string().min(1);
 const at = (path: string) => `/api/atelier/items/${encodeURIComponent(path)}`;
 
-type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; needs: string[]; links: string[]; linked_by: string[]; adjustable?: boolean };
+type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; conditions?: string | null; limits?: string | null; proof?: string | null; needs: string[]; links: string[]; linked_by: string[]; adjustable?: boolean };
 /** What helps to choose, without the rest: a search is read often. */
 export const short = (c: Card, why?: string) => ({
   id: c.id, kind: c.kind, name: c.name, summary: c.summary, state: c.state, uses: c.uses, life: Math.round(c.life * 100) / 100,
   ...(c.good + c.bad ? { feedback: `${c.good} good, ${c.bad} bad` } : {}),
   ...(c.adjustable ? { from_json: true } : {}),
+  ...(c.conditions ? { conditions: c.conditions } : {}),
+  ...(c.limits ? { limits: c.limits } : {}),
   ...(c.licence ? { licence: c.licence } : {}),
   links: [...new Set([...c.needs, ...c.links, ...c.linked_by])],
   ...(why ? { why } : {}),
@@ -60,6 +62,8 @@ export function registerAtelierTools(server: McpServer): void {
     needs: z.array(z.string()).max(20).optional().describe('Ids of items copied with it'),
     note: z.string().max(40_000).optional().describe('Markdown: how to use it, props, limits, [[links]]'),
     files: z.array(z.object({ path: z.string().min(1), content: z.string().optional(), from: z.string().optional().describe('Full path of a file of a project, to copy it') })).max(60).optional(),
+    conditions: z.string().max(400).optional().describe('When to use it'), limits: z.string().max(400).optional().describe('What it does badly, or never tried'),
+    proof: z.string().max(400).optional().describe('What was seen or measured, where and when. Never a guess: without a proof it stays a try'),
     licence: z.string().optional(), origin: z.string().optional().describe('Page it comes from'), project: z.string().optional(),
   }, ({ note, ...rest }) => ask('/api/atelier', 'POST', { ...rest, body: note ?? '' }));
 

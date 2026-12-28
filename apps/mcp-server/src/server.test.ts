@@ -23,7 +23,8 @@ describe('Motion Studio MCP Server helpers', () => {
 
   it('loads the skill registry and resolves individual skills on demand', () => {
     const reg = loadSkillRegistry();
-    expect(reg.skills.length).toBeGreaterThanOrEqual(7);
+    expect(reg.skills.map((s) => s.name)).toEqual(['mde', 'logiciel-motion-studio', 'artistique-sdk']);
+    for (const s of reg.skills) expect(loadSkillContent(s.name).content, s.name).toContain(`name: ${s.name}`);
     const { entry, content } = loadSkillContent('mde');
     expect(entry.name).toBe('mde');
     expect(content).toContain('mde');

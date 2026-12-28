@@ -7,7 +7,7 @@ description: Ancien format de scènes de MDE (`@motion-studio/artistique`), util
 # Artistique SDK (`@motion-studio/artistique`)
 
 ## When to use
-Use this skill whenever creating a product presentation, explainer, tutorial, or long-form video (2 minutes to 1h+) through Motion Studio MCP.
+Only to maintain the code of `@motion-studio/artistique` or a site that already uses it. To make a video, use the `mde` skill.
 
 ## Why Artistique instead of raw HTML/Canvas
 - **Zero raw CSS or `<canvas>` boilerplate**: The SDK compiles real **Tailwind CSS v4** utilities and crisp **Lucide SVG icons** automatically.

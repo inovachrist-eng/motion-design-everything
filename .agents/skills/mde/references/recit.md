@@ -27,6 +27,14 @@ Un film sans voix raconte aussi : par l'ordre des images, un objet qui change, t
 - **Première image :** le sujet se comprend en 2 s. Le titre, s'il y en a un, arrive grand et tôt.
 - **Dernière image :** elle conclut et reste au moins 2 s. Un générique seulement s'il doit créditer.
 
+## La fiche d'une scène
+
+Une ligne par scène, avant de fabriquer. Si une case reste vide, la scène n'est pas prête :
+
+`ce qu'on comprend (une seule chose) · l'image · ce qui change · ce qui mène à la suivante · durée`
+
+La durée laisse le temps de lire **et** de regarder. Relire la colonne « ce qu'on comprend » de haut en bas : c'est le film. Marquer un seul moment fort, et ce qui le précède de calme.
+
 ## Du sens à l'image
 
 | `function` | Le spectateur doit… | Premier choix |

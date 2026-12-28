@@ -49,4 +49,13 @@
 | `film_render_events` | Les étapes d'un rendu et leur heure |
 | `settings` | Espace de travail, pause, nombre de rendus simultanés |
 
+## Le direct (migration 0006)
+
+| Table | Rôle |
+| --- | --- |
+| `ai_activity` | Ce que fait l'IA : heure, programme, outil, film, mots cherchés, éléments touchés, réussite |
+| `film_renders.scene` | La scène en cours de dessin |
+
+Les remarques de la personne sont dans le dossier du film (`retours.json`), pas en base : elles voyagent avec lui.
+
 Les films eux-mêmes ne sont pas en base : le dossier du projet est la seule vérité.
