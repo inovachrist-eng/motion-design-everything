@@ -9,6 +9,7 @@ function compare(a: Buffer, b: Buffer, filter: string, read: RegExp): string {
   try {
     const files = [a, b].map((picture, i) => { const f = path.join(dir, `${i}.${picture[0] === 0xff ? 'jpg' : 'png'}`); fs.writeFileSync(f, picture); return f; });
     const r = spawnSync('ffmpeg', ['-hide_banner', '-i', files[0]!, '-i', files[1]!, '-lavfi', filter, '-f', 'null', '-'], { encoding: 'utf8' });
+    if (r.error) throw new Error(`FFmpeg ne démarre pas : ${r.error.message}`);
     const m = read.exec(r.stderr);
     if (!m) throw new Error(`${filter} illisible : ${r.stderr.slice(-300)}`);
     return m[1]!;
