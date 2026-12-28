@@ -31,7 +31,7 @@ Le plus simple pour un film avec voix et musique : mélanger les deux avant, et 
 
 ## Une scène
 
-`id`, `title`, `durationSec` (20 au plus), `narrationMode` (`silent` sans voix), `cues` (moments forts : `{ "atSec": 1.2, "sfx": "pop-card" }`), `transition` (`type` : `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin` ; `duration`), et **un** des trois : `layers`, `use` + `props`, ou `customHtmlRef` (une page entière, [page.md](page.md)).
+`id`, `title`, `durationSec` (20 au plus ; sous 1,5 s sans voix, un simple avertissement : bon pour un montage rapide), `narrationMode` (`silent` sans voix), `cues` (moments forts : `{ "atSec": 1.2, "sfx": "pop-card" }`), `transition` (`type` : `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin` ; `duration`), et **un** des trois : `layers`, `use` + `props`, ou `customHtmlRef` (une page entière, [page.md](page.md)).
 
 Une scène fait un nombre entier d'images : à 60 images par seconde, une durée calée sur la musique s'arrondit au soixantième (1,875 s → 1,883333 s), et la suivante rattrape l'écart.
 

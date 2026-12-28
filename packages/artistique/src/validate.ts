@@ -124,6 +124,7 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
   const seenTitles = new Map<string, string | undefined>();
   const seenVoiceovers = new Map<string, string | undefined>();
   let totalDurationSec = 0;
+  const short: string[] = [];
 
   const theme = spec.direction?.theme || spec.theme || 'light-editorial';
   const isEditorial = theme === 'light-editorial';
@@ -297,16 +298,16 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
       }
     }
 
-    if (!isSpoken && dur < 1.5) {
+    if (!(dur > 0)) {
       issues.push({
         severity: 'error',
-        code: 'NON_SPOKEN_TOO_SHORT',
+        code: 'SCENE_WITHOUT_DURATION',
         sceneId: scene.id,
-        message: `Non-spoken scene "${scene.id}" lasts ${dur}s (< 1.5s).`,
-        suggestion: 'Set durationSec >= 1.5 so the clip or silence can breathe.',
+        message: `Scene "${scene.id}" lasts ${dur}s: it would never be seen.`,
+        suggestion: 'Set durationSec above 0.',
         fixSnippet: '{"durationSec": 4}',
       });
-    }
+    } else if (!isSpoken && dur < 1.5) short.push(`"${scene.id}" ${dur}s`);
 
     if (narrationMode === 'clip-audio') {
       const hasVideoBg =
@@ -528,6 +529,16 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
         suggestion: 'Vary visual worlds across acts (e.g. photo Ken Burns, WebGL shaders, dark spatial-3d, live browser-tour, background.sequence).',
       });
     }
+  }
+
+  // A fast montage is a choice, not a mistake: said once for the whole film.
+  if (short.length) {
+    issues.push({
+      severity: 'warn',
+      code: 'NON_SPOKEN_SHORT',
+      message: `Scenes without voice under 1.5s: ${short.slice(0, 8).join(', ')}${short.length > 8 ? ` and ${short.length - 8} more` : ''}.`,
+      suggestion: 'Right for a fast montage (no more than 3 flashes per second). Otherwise give them 1.5s or more, so the picture can be read.',
+    });
   }
 
   const errorCount = issues.filter((i) => i.severity === 'error').length;

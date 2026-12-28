@@ -143,7 +143,7 @@ export function compileToMdeIr(
     const mood = String(scene.mood || spec.direction?.theme || 'light-editorial');
     const tokens = buildResolvedTokens(basePalette, mood as any);
 
-    const nominalDurationSec = Math.max(1, Number(scene.durationSec ?? scene.minDuration ?? 4));
+    const nominalDurationSec = Number(scene.durationSec ?? scene.minDuration ?? 4);
     const nominalFrames = Math.max(1, Math.round(nominalDurationSec * fps));
 
     // Frame-exact overlap: ZERO overlap frames when next transition is "cut"!
