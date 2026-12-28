@@ -65,6 +65,7 @@ Parce que la confiance se perd une seule fois :
 | Images, vidéos, icônes, droits | [medias.md](references/medias.md) |
 | Composer un cadre | [mise-en-scene.md](references/mise-en-scene.md) |
 | Caméra, relief, monde en 3D | [camera.md](references/camera.md) |
+| Un lieu, un objet, une foule en vraie 3D, sans code | [scene-3d.md](references/scene-3d.md) |
 | Courbes, durées, poids, enchaînements | [animation.md](references/animation.md) |
 | Dessiner un objet, un décor, un personnage | [dessin.md](references/dessin.md) |
 | Lumière, matière, personnages, 3D rapide | [volume.md](references/volume.md) |

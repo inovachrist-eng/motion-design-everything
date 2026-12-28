@@ -4,7 +4,7 @@ Pourquoi une 3D paraît laide : une seule lumière blanche, tout de la même mat
 
 ## D'abord, faut-il de la 3D ?
 
-Un lieu : essayer `monde-3d` (atelier), réglé en une ligne. Une photo existe : la découper en plans, c'est plus vrai et bien plus rapide ([camera.md](camera.md)). Le reste de cette page sert quand on dessine soi-même.
+Un lieu, un objet, une foule : [scene-3d](scene-3d.md), réglée dans `film.json`, sans code et trois fois plus rapide que `monde-3d` de l'atelier. Une photo existe : la découper en plans, c'est plus vrai et bien plus rapide ([camera.md](camera.md)). Le reste de cette page sert quand on dessine soi-même.
 
 ## Lumière
 

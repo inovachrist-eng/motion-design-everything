@@ -11,6 +11,8 @@ preuve: huit lieux dessinés et regardés au banc d'essai le 28 décembre 2026, 
 origine: Motion Studio
 ---
 
+Pour un lieu en 3D, prends d'abord `scene-3d` (page `mde/scene-3d` de la méthode) : même réglages, trois fois plus rapide, plus riche. `monde-3d` reste pour une machine où le moteur 3D ne démarre pas, ou pour un lieu dans un coin de l'image.
+
 Choisis un lieu, une heure, un mouvement. Rien d'autre à écrire.
 
 ```json

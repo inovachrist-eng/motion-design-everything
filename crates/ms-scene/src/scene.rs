@@ -745,6 +745,33 @@ mod tests {
     }
 
     #[test]
+    fn la_page_du_skill_nomme_tout_ce_que_le_moteur_connait() {
+        let page = include_str!("../../../.agents/skills/mde/references/scene-3d.md");
+        let formes = formes::FORMES.iter().map(|f| f.0);
+        for nom in formes
+            .chain(lieux())
+            .chain(crate::matiere::noms())
+            .chain([SOLS, MOMENTS, CAMERAS, ATMOSPHERES].concat())
+        {
+            assert!(
+                page.contains(&format!("`{nom}`")),
+                "scene-3d.md oublie {nom}"
+            );
+        }
+        let mut exemples = 0;
+        for bloc in page.split("```json").skip(1) {
+            let bloc = bloc.split("```").next().unwrap().trim();
+            if bloc.starts_with("\"objets\"") {
+                let json = format!("{{{bloc}}}");
+                if let Err(e) = Prete::lire(&json, 5.) {
+                    panic!("{e}")
+                }
+                exemples += 1;
+            }
+        }
+        assert_eq!(exemples, 1);
+    }
+    #[test]
     fn une_erreur_dit_quoi_corriger() {
         let faux = |j: &str| {
             Prete::lire(j, 5.)

@@ -56,7 +56,7 @@ Regarder le film → trouver le plus faible → chercher dans l'atelier → corr
 | Direction | refuser le générique | styles prêts contre style tiré du sujet | déjà fort | le sujet décide ; une façon de bouger s'ajoute |
 | Récit | une idée par plan | | déjà fort | la fiche d'une scène |
 | Animation | courbes, décalage, anticipation | rebond libre contre rebond interdit | presque rien de chiffré | `animation.md` ; le ressort pour un seul objet |
-| 3D | lumière en trois points, ombre de contact | | caméra seulement | `volume.md`, `monde-3d` |
+| 3D | lumière en trois points, ombre de contact | | caméra seulement | `scene-3d.md`, `volume.md`, `monde-3d` |
 | Son | voix d'abord, montée puis coup | −14 contre −16 LUFS | une ligne | `son.md` ; entre −16 et −14 |
 | Défauts | tableau « on voit, cause, correction » | | dispersé | `defauts.md` |
 | Critique | revoir les images plusieurs fois | notes contre absence de note | cinq questions | notes pour choisir quoi corriger, jamais comme preuve |
@@ -82,7 +82,7 @@ Regarder le film → trouver le plus faible → chercher dans l'atelier → corr
 | Skills au registre | 7 | 3 |
 | Lu d'office au début d'un film (guide, hors goûts), en caractères | 8 598 | 9 011 |
 | Pages à la demande | 13, 45 389 caractères | 19, 67 435 caractères |
-| Temps par image 3D, huit lieux et les plans | 100 | 49 à 92, voir [moteur-3d.md](moteur-3d.md) |
+| Temps par image 3D, huit lieux et les plans | 100 | 49 à 92 dans la page, 10 à 44 avec `scene-3d`, voir [moteur-3d.md](moteur-3d.md) |
 
 ## Ce qui n'est pas prouvé
 

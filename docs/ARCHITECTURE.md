@@ -60,6 +60,7 @@ Toutes les bibliothèques installées dans `apps/dashboard` trouvent leur place 
 - [`docs/architecture/skills.md`](architecture/skills.md) : comment le savoir est rangé, et d'où il vient.
 - `packages/artistique/src/scene-react.ts` : une scène `.tsx` devient une page, dessinée à partir de `t`.
 - `packages/artistique/src/scene-use.ts` : une scène faite de composants réglés dans le JSON (`use`, `props`, `layers`). Chaque composant décrit ses réglages dans `reglages.json` ; ils sont contrôlés avant toute image.
+- `crates/ms-scene` : le programme `moteur-3d`, qui dessine les scènes `scene-3d` et les donne à FFmpeg. Voir [moteur-3d.md](architecture/moteur-3d.md).
 - `crates/ms-api/src/portal.rs` : le portail compilé, inclus dans l'exécutable.
 - Les types TypeScript de `portail/src/services/api/types/` sont écrits par `cargo test -p ms-films` ; la CI échoue s'ils diffèrent.
 

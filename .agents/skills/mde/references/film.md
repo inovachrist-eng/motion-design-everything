@@ -21,7 +21,7 @@ Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page 
         { "use": "./enseigne.tsx", "de": 1.2, "props": { "couleur": "#e8b04a" } } ] } ] }
 ```
 
-- `use` : un élément de l'atelier, un composant à toi (`"./enseigne.tsx"`), ou `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`), `fond` (`couleur`, `vers`, `angle`). Le premier calque est au fond.
+- `use` : un élément de l'atelier, un composant à toi (`"./enseigne.tsx"`), ou `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`), `fond` (`couleur`, `vers`, `angle`), ou `scene-3d` : un lieu en vraie 3D (`lieu`, `moment`, `camera`…, voir [scene-3d.md](scene-3d.md)). Le premier calque est au fond.
 - `place` : `centre`, `haut`, `bas`, `gauche`, `droite`, `haut-gauche`… avec `marge`. Sans `place`, plein cadre. `style` : du CSS. `de`, `a` : secondes où il est visible.
 - `"$data.ventes.paris.0"`, `"$assets.rue"`, `"$voice.budget"` (seconde où la voix dit ce mot). Ne recopie jamais un chiffre à la main.
 - Avec une voix : `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix/voix.wav"`, la transcription dans `imports.data`, la durée des scènes égale à celle de la voix. Un son : `"cues": [{ "atSec": 2.4, "sfx": "pop-card" }]` avec `"sfx": true` (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`).

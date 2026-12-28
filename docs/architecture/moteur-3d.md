@@ -1,7 +1,6 @@
 # Moteur 3D et 2,5D rapide
 
-Branche de travail : `moteur/3d-rapide`. État : plan écrit le 27 décembre 2026.
-Les lots 0 et 1 sont faits dans cette branche. **Les lots 2 à 7 attendent le feu vert de la personne** : aucun agent n'est lancé et aucune ligne du moteur Rust n'est écrite avant.
+Branche de travail : `moteur/3d-rapide`. État : plan écrit le 27 décembre 2026, moteur écrit et branché aux films le 28.
 
 ## But
 
@@ -36,7 +35,7 @@ demande ──► scène commune (caméra, lumières, objets, plans de photo)
         images dans la carte graphique ──► encodeur vidéo, sans passer par le JPEG
 ```
 
-Le film choisit la voie seul, scène par scène. La personne et l'IA décrivent ce qu'elles veulent voir, jamais la technique.
+La personne et l'IA décrivent ce qu'elles veulent voir, jamais la technique : une photo en plans, un lieu avec `scene-3d`, ou un calcul point par point dans un composant à soi.
 
 La scène commune est un fichier JSON lisible. Un modèle fait ailleurs y entre au format glTF, qu'il vienne de Blender, de Sketchfab ou d'un disque.
 
@@ -44,43 +43,74 @@ La scène commune est un fichier JSON lisible. Un modèle fait ailleurs y entre 
 
 Un lot est fini quand le banc d'essai le prouve : plus rapide **et** aussi beau (voir « La règle de qualité »).
 
-| Lot | Contenu | Gain attendu sur le dessin | État |
-| --- | --- | --- | --- |
-| 0 | Banc d'essai, comparaison A contre B, GitHub Actions de la branche | permet de savoir | fait |
-| 1 | Portail en direct, réglages de puissance, composants 3D prêts à l'emploi | moins d'essais ratés | fait |
-| 2 | Calcul point par point allégé : passe rapide en petit, objets hors champ sautés, bruit et relief préparés une fois | 40 à 60 % | attend |
-| 3 | Triangles et ombres dans la page actuelle (WebGL2) | 75 à 85 % | attend |
-| 4 | Décors presque fixes changés en plans 2,5D, tout seuls | 80 à 90 % sur ces scènes | attend |
-| 5 | Images données directement à l'encodeur, sans JPEG | 20 à 40 ms de moins par image | attend |
-| 6 | Moteur Rust (`crates/ms-scene`), avec `wgpu` | à mesurer contre le lot 3 | attend |
-| 7 | Import glTF, choix automatique de la voie, passerelles Blender facultatives | | attend |
+| Lot | Contenu | État |
+| --- | --- | --- |
+| 0 | Banc d'essai, comparaison A contre B | fait |
+| 1 | Portail en direct, réglages de puissance, composants 3D prêts à l'emploi | fait |
+| 2 | Calcul point par point allégé, pour `monde-3d` qui reste dans l'atelier | fait en partie : le vide est traversé en petit |
+| 3 | Triangles et ombres | fait, directement dans le moteur Rust et non dans la page |
+| 4 | Décors presque fixes changés en plans 2,5D, tout seuls | pas fait : à 36 ms par image, le besoin a presque disparu |
+| 5 | Images données directement à l'encodeur, sans JPEG | fait pour `scene-3d` |
+| 6 | Moteur Rust (`crates/ms-scene`), avec `wgpu` | fait |
+| 7 | Import glTF | fait ; passerelles Blender : pas faites, un `.glb` suffit |
 
-Les pourcentages sont des estimations. Seul le banc d'essai fait foi.
+## Le moteur Rust
 
-### Le moteur Rust (lot 6)
+`crates/ms-scene` donne un programme, `moteur-3d`. Un film s'en sert par le composant `scene-3d` ; la page [scene-3d.md](../../.agents/skills/mde/references/scene-3d.md) du skill dit tout ce qu'une scène accepte.
 
-Le même programme doit marcher partout. `wgpu` parle à Direct3D 12, Vulkan, Metal et OpenGL avec le même code, et se passe de carte graphique au besoin.
+```bash
+cargo build --release -p ms-scene
+target/release/moteur-3d --lieu temple --vers temple.mp4 --duree 4     # essayer sans film
+target/release/moteur-3d --help
+```
 
-Au premier lancement, il mesure la machine et choisit un niveau :
+### Comment une image se fait
+
+1. `scene.rs` lit le JSON, le complète par son lieu, refuse ce qui est faux, et place chaque chose à la seconde demandée.
+2. `rendu.rs` garde ce que la caméra voit, le plus proche d'abord, et dessine d'un coup les objets répétés : ombres du soleil en trois distances, ombre de la première lampe, reflet du sol, creux assombris, lumière, brume, ciel, halo, grain.
+3. La carte pose par-dessus l'image de la page (titres, dessins), puis change les couleurs en couleurs de vidéo (NV12).
+4. L'image part vers FFmpeg par un fil à part. Trois images sont en route à la fois : la carte et l'encodeur travaillent en même temps.
+
+`scripts/render-artistique.mjs` garde un seul moteur ouvert pour tout le film (`packages/artistique/src/moteur-3d.ts`). La page dit une fois quelles images changent ; seules celles-là sont photographiées. La mémoire d'une scène dépend du programme et des fichiers qu'elle ouvre.
+
+### Partout
+
+Direct3D 12 sous Windows, Vulkan sous Linux, Metal sous Mac (jamais essayé). Sans carte graphique, Windows en imite une : c'est lent, mais juste.
 
 | Niveau | Machine | Ce qui change |
 | --- | --- | --- |
-| Léger | sans carte graphique, ou 4 Go | ombres simples, moins de triangles, textures réduites |
-| Normal | puce intégrée comme la HD 620 | ombres douces, brume, reflets simples |
-| Large | carte dédiée | tout, et plusieurs scènes à la fois |
+| `leger` | sans carte graphique | ombres plus petites, sans creux assombris |
+| `normal` | puce intégrée comme la HD 620 | tout |
+| `large` | carte dédiée | ombres et reflets plus fins |
 
-Le film garde la même composition aux trois niveaux.
+`MDE_3D_NIVEAU` force un niveau, `MDE_3D_SANS_CARTE=1` se passe de la carte, `MDE_3D_CHRONO=1` dit le temps de chaque étape, `MDE_MOTEUR3D` donne un autre programme.
 
-Optimisations prévues, dans l'ordre où elles rapportent :
+### Mesuré
 
-1. ne dessiner que ce que la caméra voit (volumes englobants) ;
-2. dessiner en une fois les objets répétés (colonnes, foule, herbe) ;
-3. moins de triangles au loin ;
-4. ombres gardées tant que ni la lumière ni l'objet ne bougent ;
-5. réutiliser l'image précédente quand la caméra glisse à peine ;
-6. calculs d'une image répartis sur tous les cœurs.
+L'ancien dessin (`reference`) contre le moteur, le 28 décembre 2026, même PC, une passe, une image 1920×1080 prête à encoder :
 
-Le lot 6 commence par un essai d'une scène. Il continue seulement si l'essai bat le lot 3 d'au moins 20 %, ou s'il fonctionne là où la page web échoue.
+| Scène | Avant | Moteur | Écart |
+| --- | --- | --- | --- |
+| désert | 387 ms | 40 ms | −90 % |
+| pyramides | 140 ms | 36 ms | −75 % |
+| statue | 121 ms | 33 ms | −73 % |
+| mer | 135 ms | 38 ms | −72 % |
+| studio | 104 ms | 34 ms | −68 % |
+| temple | 109 ms | 35 ms | −67 % |
+| ville | 110 ms | 42 ms | −62 % |
+| montagnes | 114 ms | 50 ms | −56 % |
+
+Les images ne sont pas les mêmes points (ressemblance de 0,56 à 0,93) : elles ont été regardées côte à côte. La mémoire monte, de 223 à 724 Mo au plus.
+
+Dans un vrai film il faut ajouter l'encodage et les titres : compter 50 à 75 ms par image, et 90 ms pour chaque image où un titre bouge.
+
+### Ce qu'il ne fait pas
+
+- Pas de texte en volume, pas d'eau qui coule, pas de fumée, pas de tissu.
+- Les personnes sont des silhouettes : de loin ou de dos.
+- Un modèle `.glb` arrive sans ses animations.
+- Une `scene-3d` par scène, toujours au fond.
+- Linux demande un pilote Vulkan (`mesa-vulkan-drivers`).
 
 ## La règle de qualité
 
@@ -94,7 +124,7 @@ Le banc dessine la même scène avec A (la référence) et B (le candidat), au m
 
 Une technique différente ne donne jamais les mêmes points. « À regarder » n'est donc pas un échec : c'est la planche A | B qui décide.
 
-## Premiers gains mesurés
+## Premiers gains mesurés, dans la page
 
 Traverser d'abord le vide en petit (variante `allege`), sur le PC de référence, le 27 et 28 décembre 2026. Une image = dessin et capture.
 
@@ -110,7 +140,7 @@ Traverser d'abord le vide en petit (variante `allege`), sur le PC de référence
 | ville | 107 ms | 97 ms | −9 % | 0,985 |
 | temple | 133 ms | 122 ms | −8 % | 0,979 |
 
-La cible de 40 ms n'est pas atteinte : c'est le travail des lots 2 à 6.
+La cible de 40 ms est atteinte par le moteur Rust, pas par la page.
 
 ## Se servir du banc
 
@@ -118,6 +148,7 @@ La cible de 40 ms n'est pas atteinte : c'est le travail des lots 2 à 6.
 node --experimental-strip-types scripts/bench-3d.mjs                        # la référence contre « allege »
 node --experimental-strip-types scripts/bench-3d.mjs --a reference --b allege --scenes temple,mer
 node --experimental-strip-types scripts/bench-3d.mjs --a allege@origin/main --b allege   # avant contre maintenant
+node --experimental-strip-types scripts/bench-3d.mjs --a reference --b moteur             # la page contre le moteur Rust
 ```
 
 Le résultat est dans `tmp/banc-3d/` : `rapport.html` (les images côte à côte), `rapport.json`, `rapport.md`.
@@ -125,9 +156,7 @@ Une variante est un fichier de `benchmarks/moteur-3d/variantes/`. Une scène est
 
 ## GitHub Actions
 
-`.github/workflows/moteur-3d.yml` ne part que sur cette branche, ou à la main avec le choix de A et de B. Il dessine sans carte graphique : seuls les **rapports** entre A et B comptent, pas les millisecondes.
-
-Quand la branche sera fusionnée, la tâche `comparer` rejoindra `pipeline.yml` après « Contrôler · moteurs vidéo », et ce fichier sera supprimé.
+`pipeline.yml` essaie le moteur trois fois : ses tests, le banc `reference` contre `moteur` sur une machine Linux neuve (tâche « Contrôler · moteur 3D »), et une scène 3D dans le film que fabrique le paquet téléchargeable. Ces machines n'ont pas de carte graphique : seule la présence d'une image juste compte, pas les millisecondes.
 
 ## Travailler avec les agents
 

@@ -100,6 +100,30 @@ jobs:
       - run: python -B scripts/test_align_narration.py
       - run: npm run docs:check
 
+  moteur-3d:
+    name: Contrôler · moteur 3D
+    needs: depart
+    # No graphics card here: a software one draws. The pictures must be there; the milliseconds do not count.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers
+      - run: cargo build --release --locked -p ms-scene
+      - run: node --experimental-strip-types --no-warnings --test scripts/bench-3d.test.mjs
+      - name: L'ancien dessin contre le moteur
+        run: |
+          node --experimental-strip-types --no-warnings scripts/bench-3d.mjs --a reference --b moteur --scenes temple,studio --images 2 --passes 1 --out banc
+          cat banc/rapport.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: banc-3d, path: banc, retention-days: 14, if-no-files-found: ignore }
+
   documentation:
     name: Contrôler · documentation
     needs: depart
@@ -122,7 +146,7 @@ jobs:
 
   fabriquer:
     name: Fabriquer · ${{ matrix.nom }}
-    needs: [rust, portail, mcp, moteurs, documentation]
+    needs: [rust, portail, mcp, moteurs, moteur-3d, documentation]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -141,7 +165,7 @@ jobs:
       - run: npm ci
       - run: npm run build:portail
       - name: Programme, avec le portail dedans
-        run: cargo build --release -p ms-runtime
+        run: cargo build --release --locked -p ms-runtime -p ms-scene
       - name: Paquet
         run: node scripts/make-package.mjs --program target/release/${{ matrix.programme }} --out paquet/MotionStudio --version "essai-${{ github.run_number }}"
       - name: Zip (droits d'exécution gardés sous Linux)
@@ -183,6 +207,9 @@ jobs:
         run: |
           mkdir "Mon été" && cd "Mon été"
           if [ "$RUNNER_OS" = Windows ]; then 7z x ../MotionStudio-${{ matrix.nom }}.zip >/dev/null; else unzip -q ../MotionStudio-${{ matrix.nom }}.zip; fi
+      - name: Une carte graphique imitée pour Linux (Windows a la sienne)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers
       - name: S'en servir, de l'installation à la vidéo avec voix
         run: node essai/scripts/check-package.mjs "Mon été/MotionStudio" --keep preuve
       - uses: actions/upload-artifact@v4
@@ -213,7 +240,7 @@ jobs:
   bilan:
     name: Bilan
     if: always() && needs.depart.result != 'skipped'
-    needs: [depart, rust, portail, mcp, moteurs, documentation, fabriquer, essayer, repetition]
+    needs: [depart, rust, portail, mcp, moteurs, moteur-3d, documentation, fabriquer, essayer, repetition]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

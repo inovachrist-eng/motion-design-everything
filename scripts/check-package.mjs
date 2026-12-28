@@ -43,7 +43,7 @@ try {
   const ffmpeg = /^[\d.]+/.exec(system.tools.find((t) => t.name === 'ffmpeg').version)[0];
   need(fs.readFileSync(path.join(home, 'licences', 'LISEZMOI.txt'), 'utf8').includes(`FFmpeg ${ffmpeg} `), `la licence nomme FFmpeg ${ffmpeg}`);
   const named = fs.readFileSync(path.join(home, 'licences', 'Bibliotheques.txt'), 'utf8');
-  need(['axum', 'react', '@fontsource-variable/plus-jakarta-sans'].every((n) => named.includes(`\n${n} `)), 'les bibliothèques et les polices sont nommées');
+  need(['axum', 'wgpu', 'react', '@fontsource-variable/plus-jakarta-sans'].every((n) => named.includes(`\n${n} `)), 'les bibliothèques et les polices sont nommées');
   const sounds = fs.readdirSync(engine, { recursive: true }).map(String).filter((f) => !f.includes('node_modules') && /\.(mp3|ogg|m4a)$/i.test(f) && /[\\/]sfx[\\/]/.test(f));
   need(!sounds.length, `aucun son Pixabay dans le paquet${sounds.length ? ` : ${sounds[0]}` : ''}`);
   const sdk = createRequire(path.join(engine, 'apps', 'mcp-server', 'package.json'));
@@ -62,14 +62,14 @@ try {
   const film = JSON.parse(born[0].text);
   const method = born[1]?.text ?? '';
   need(['## Décider seul', '## La vision', '## Ce qui ne se négocie pas', '# Faire un film court'].every((c) => method.includes(c)), `la méthode du skill arrive avec le projet (${method.length} caractères)`);
-  const pages = [...new Set([...method.matchAll(/get_skill `(mde\/[a-z-]+)`/g)].map((m) => m[1]))];
+  const pages = [...new Set([...method.matchAll(/get_skill `(mde\/[a-z0-9-]+)`/g)].map((m) => m[1]))];
   for (const name of pages) await ask('get_skill', { name });
   need(pages.length > 9, `les ${pages.length} pages du skill s’ouvrent sans le dépôt`);
   need(film.atelier?.length > 0, `l’atelier de départ propose : ${film.atelier?.map((a) => a.id).join(', ')}`);
   const taken = await call('atelier_use', { id: 'mots-portes-par-la-voix', project_id: film.path });
   need(taken.items.length === 2 && taken.scene?.props.phrase, 'un composant de l’atelier entre dans le projet, avec une scène prête et ce dont il a besoin');
   const scene = (id, title, voiceover) => ({ id, layout: 'chapter-card', title, voiceover, content: { title } });
-  fs.writeFileSync(path.join(film.path, 'film.json'), JSON.stringify({ $schema: 'mde/v5', title: 'Le pain lève', direction: { format: '16:9', fps: 30, theme: 'light-editorial', syncMode: 'voice' }, scenes: [scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.'), { id: 'fin', title: 'Fin', narrationMode: 'silent', durationSec: 2, layers: [{ use: 'fond', props: { couleur: '#eef0ea' } }, { ...taken.scene, place: 'centre', style: { color: '#17201b' } }] }] }));
+  fs.writeFileSync(path.join(film.path, 'film.json'), JSON.stringify({ $schema: 'mde/v5', title: 'Le pain lève', direction: { format: '16:9', fps: 30, theme: 'light-editorial', syncMode: 'voice' }, scenes: [scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.'), { id: 'lieu', title: 'Lieu', narrationMode: 'silent', durationSec: 2, layers: [{ use: 'scene-3d', props: { lieu: 'village' } }, { use: 'fond', style: { opacity: 0.1 }, props: { couleur: '#201008' } }] }, { id: 'fin', title: 'Fin', narrationMode: 'silent', durationSec: 2, layers: [{ use: 'fond', props: { couleur: '#eef0ea' } }, { ...taken.scene, place: 'centre', style: { color: '#17201b' } }] }] }));
   await sleep(5200);
   const { id } = await call('project_render', { id: film.id, profile: 'draft' });
   let said, now;
@@ -100,9 +100,12 @@ try {
   const react = path.join(work, 'react.png');
   execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-0.4', '-i', video, '-frames:v', '1', react]);
   need(fs.statSync(react).size > 15_000, `la scène réglée dans le JSON est dessinée (${fs.statSync(react).size} octets)`);
+  const lieu = path.join(work, 'lieu.png');
+  execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-3', '-i', video, '-frames:v', '1', lieu]);
+  need(fs.statSync(lieu).size > 150_000, `la scène 3D est dessinée par le moteur du paquet (${fs.statSync(lieu).size} octets)`);
   need((await fetch(`${site}/api/films/${film.id}/picture?strip=true`)).ok, 'le portail montre le film');
   const keep = value('keep');
-  if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.copyFileSync(video, path.join(keep, 'film.mp4')); fs.copyFileSync(picture, path.join(keep, 'image.png')); fs.copyFileSync(react, path.join(keep, 'react.png')); }
+  if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.copyFileSync(video, path.join(keep, 'film.mp4')); fs.copyFileSync(picture, path.join(keep, 'image.png')); fs.copyFileSync(react, path.join(keep, 'react.png')); fs.copyFileSync(lieu, path.join(keep, 'lieu.png')); }
   console.log('Le paquet fonctionne.');
 } catch (e) {
   console.error(`ÉCHEC  ${e.message}\n--- journal du programme\n${log.join('').slice(-4000)}`);

@@ -11,7 +11,9 @@ it('gives the method, the tastes and the way to every page, without a link to a 
   fs.rmSync(workspace, { recursive: true, force: true });
   for (const part of ['## Décider seul', '## La vision', 'Jamais de violet.', '## Ce qui ne se négocie pas', '# Faire un film court', '## Où trouver le détail']) expect(method).toContain(part);
   expect(method).not.toMatch(/\]\([^)]*\.md\)/);
-  const pages = [...method.matchAll(/get_skill `(mde\/[a-z-]+)`/g)].map((m) => m[1]!);
+  const pages = [...method.matchAll(/get_skill `(mde\/[a-z0-9-]+)`/g)].map((m) => m[1]!);
+  expect(pages).toContain('mde/scene-3d');
+  expect(method).not.toMatch(/\]\([a-z0-9/-]+\.md\)/);
   expect(pages).toContain('mde/camera');
   for (const page of pages) expect(loadSkillContent(page).content.length).toBeGreaterThan(500);
 });

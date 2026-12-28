@@ -20,6 +20,8 @@ export function textsOf(lib) {
   if (texts.length) return texts;
   if (/\bMIT\b/.test(lib.license ?? '')) return [`Copyright (c) ${lib.authors || `the ${lib.name} authors`}\n\n${MIT}`];
   if (/\bApache-2\.0\b/.test(lib.license ?? '')) return [`Copyright ${lib.authors || `the ${lib.name} authors`}\n\nLicensed under the Apache License, Version 2.0: see LICENSE.txt beside the program.`];
+  // GSAP ships no licence file: the head of its code names the owner and the terms, free of charge, commercial use included.
+  if (lib.name === 'gsap') return [/\/\*![\s\S]*?\*\//.exec(fs.readFileSync(path.join(lib.dir, 'gsap-core.js'), 'utf8'))[0].replace(/^\/\*!\s*|\s*\*\/$|^ ?\* ?/gm, '').trim()];
   throw new Error(`${lib.name} ${lib.version} : aucun texte de licence (${lib.license ?? 'licence inconnue'})`);
 }
 
@@ -35,7 +37,7 @@ function crates() {
     // Tests and build tools do not go into the program.
     for (const d of nodes.get(id).deps) if (d.dep_kinds.some((k) => k.kind === null)) visit(d.pkg);
   };
-  visit(meta.packages.find((p) => p.name === 'ms-runtime').id);
+  for (const own of ['ms-runtime', 'ms-scene']) visit(meta.packages.find((p) => p.name === own).id);
   return [...seen].map((id) => packages.get(id)).filter((p) => p.source).map((p) => ({ name: p.name, version: p.version, license: p.license, authors: p.authors.join(', '), url: p.repository, dir: path.dirname(p.manifest_path) }));
 }
 

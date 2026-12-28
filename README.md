@@ -9,7 +9,7 @@ Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 | Dossier | Ce qu'on y trouve | Langage |
 | --- | --- | --- |
 | [`portail/`](portail) | **L'interface** : les pages que tu vois dans le navigateur | React |
-| [`crates/`](crates) | **Le programme** : sert le portail, l'API et l'icône, garde la file des rendus | Rust |
+| [`crates/`](crates) | **Le programme** : sert le portail, l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
 | [`.agents/skills/`](.agents/skills) | **Le savoir-faire** : comment faire un bon film. Le principal est [`mde`](.agents/skills/mde/SKILL.md) | Texte |
