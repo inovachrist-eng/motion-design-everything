@@ -47,7 +47,7 @@ export const en: Words = {
   },
   connection: {
     title: 'Connect an AI', intro: 'Choose your program. It will create, draw and correct your videos, and you will see it all here.', search: 'Search a program', copy: 'Copy', seen: (when) => `Seen ${when}`, live: 'Connected', never: 'Not seen yet',
-    kinds: { editeur: 'Code editors', terminal: 'In a terminal', bureau: 'Applications', autre: 'Everything else' }, command: 'Paste this command in a terminal.', file: 'Add this to', fileMerge: 'The file already exists? Add only the “motion-studio” block.', click: 'Open this menu', then: 'Restart the program, then ask for a video.', keep: 'Motion Studio must stay open while the AI works.',
+    kinds: { editeur: 'Code editors', terminal: 'In a terminal', bureau: 'Applications', autre: 'Everything else' }, command: 'Paste this command in a terminal.', notFound: (who: string) => `“Command not found”? Paste this same line in a ${who} conversation: your AI will run it for you.`, moved: 'Motion Studio has moved to another folder.', movedHelp: (from: string) => `Your AI still looks for the former one (${from}). Copy the new connection below, then restart your program.`, file: 'Add this to', fileMerge: 'The file already exists? Add only the “motion-studio” block.', click: 'Open this menu', then: 'Restart the program, then ask for a video.', keep: 'Motion Studio must stay open while the AI works.',
     example: 'Make me a 30-second video about sourdough bread.', models: 'The model is up to you: Claude, GPT, Gemini, Mistral, Qwen, DeepSeek or a local one. It only has to know how to use tools.', waiting: 'Waiting for a first sign of your AI…', heard: (who) => `${who} is connected.`,
   },
   voice: {

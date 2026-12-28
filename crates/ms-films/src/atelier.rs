@@ -21,7 +21,7 @@ const MAX_FILES: usize = 60;
 const MAX_BYTES: u64 = 64 << 20;
 const DAY_MS: f64 = 86_400_000.0;
 /// Words that say nothing about what is looked for.
-const EMPTY_WORDS: [&str; 38] = [
+const EMPTY_WORDS: [&str; 44] = [
     "avec",
     "pour",
     "dans",
@@ -60,6 +60,13 @@ const EMPTY_WORDS: [&str; 38] = [
     "veux",
     "afficher",
     "presenter",
+    // How long it lasts says nothing about what it shows.
+    "seconde",
+    "second",
+    "minute",
+    "duree",
+    "court",
+    "courte",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -104,13 +111,18 @@ fn io(what: &'static str) -> impl Fn(std::io::Error) -> CoreError {
 fn words_of(text: &str) -> BTreeSet<String> {
     ms_core::slugify(text)
         .split('-')
-        .filter(|w| w.len() > 2 && !EMPTY_WORDS.contains(w))
-        .map(|w| w.strip_suffix('s').filter(|w| w.len() > 3).unwrap_or(w))
+        .map(|w| (w, w.strip_suffix('s').filter(|w| w.len() > 3).unwrap_or(w)))
+        .filter(|(whole, w)| {
+            w.len() > 2 && !EMPTY_WORDS.contains(whole) && !EMPTY_WORDS.contains(w)
+        })
+        .map(|(_, w)| w)
         .map(str::to_owned)
         .collect()
 }
+/// The same word, or the same with another ending: `anime` and `animees`, not `reel` and `reelle`.
 fn same_word(a: &str, b: &str) -> bool {
-    a == b || (a.len().min(b.len()) >= 4 && (a.starts_with(b) || b.starts_with(a)))
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    a == b || (short.len() >= 5 && long.len() - short.len() <= 3 && long.starts_with(short))
 }
 
 /// `key: value`, `key: [a, b]`, or a list of `- a` lines, as Obsidian writes them.
@@ -1292,5 +1304,27 @@ mod tests {
             .all(|p| !name_of(p).starts_with('.')));
         drop(library);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_search_does_not_mistake_one_word_for_another() {
+        for (a, b) in [
+            ("anime", "animees"),
+            ("carte", "carte"),
+            ("explose", "exploser"),
+        ] {
+            assert!(same_word(a, b), "{a} {b}");
+        }
+        for (a, b) in [
+            ("reel", "reelle"),
+            ("vent", "vente"),
+            ("photo", "photosynthese"),
+        ] {
+            assert!(!same_word(a, b), "{a} {b}");
+        }
+        assert_eq!(
+            words_of("Un showreel de 15 secondes, une minute"),
+            BTreeSet::from(["showreel".to_owned()])
+        );
     }
 }

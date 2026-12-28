@@ -203,6 +203,40 @@ impl Places {
             .unwrap_or_else(|| ms_core::APP_VERSION.into())
     }
 
+    /// Files that remember where the program ran from: at this start, and before it moved.
+    fn started_from(&self) -> (PathBuf, PathBuf) {
+        (
+            self.data.join("dernier-dossier.txt"),
+            self.data.join("dossier-quitte.txt"),
+        )
+    }
+
+    /// To call once at the start. The commands given to an AI hold the full path of the engine:
+    /// when the folder moved, they lead nowhere, and only the program can know it.
+    pub fn remember_place(&self) -> std::io::Result<()> {
+        let (last, left) = self.started_from();
+        let now = self.engine.to_string_lossy();
+        if let Ok(before) = std::fs::read_to_string(&last) {
+            if before == now {
+                return Ok(());
+            }
+            std::fs::write(&left, before)?;
+        }
+        std::fs::create_dir_all(&self.data)?;
+        std::fs::write(&last, now.as_bytes())
+    }
+
+    /// Said until an AI has connected again from the new folder.
+    fn moved_from(&self) -> Option<String> {
+        let before = std::fs::read_to_string(self.started_from().1).ok()?;
+        (before != self.engine.to_string_lossy()).then_some(before)
+    }
+
+    /// The connection was made again: nothing more to say.
+    pub fn forget_former_place(&self) {
+        let _ = std::fs::remove_file(self.started_from().1);
+    }
+
     pub async fn system_state(&self) -> SystemState {
         let (node, ffmpeg) = tokio::join!(
             self.known_tool("node", "--version"),
@@ -222,6 +256,7 @@ impl Places {
             tools,
             data_folder: self.data.to_string_lossy().into_owned(),
             engine_folder: self.engine.to_string_lossy().into_owned(),
+            moved_from: self.moved_from(),
             ready,
         }
     }
@@ -260,5 +295,26 @@ mod tests {
         assert_eq!(p.engine, repo);
         assert_eq!(p.workspace, repo.join("films"));
         assert!(p.tools.is_none());
+    }
+
+    #[test]
+    fn a_moved_folder_is_noticed_until_the_connection_is_made_again() {
+        let home = std::env::temp_dir().join(format!("demenage-{}", ms_core::new_id()));
+        let at = |engine: &str| Places {
+            engine: home.join(engine),
+            ..Places::find(&home.join("x"), Some(home.join("data")), None)
+        };
+        at("ancien").remember_place().unwrap();
+        at("ancien").remember_place().unwrap();
+        assert_eq!(at("ancien").moved_from(), None);
+        at("nouveau").remember_place().unwrap();
+        at("nouveau").remember_place().unwrap();
+        let before = at("nouveau").moved_from();
+        assert!(before.is_some_and(|p| p.ends_with("ancien")));
+        // Put back where it was: the old commands work again.
+        assert_eq!(at("ancien").moved_from(), None);
+        at("nouveau").forget_former_place();
+        assert_eq!(at("nouveau").moved_from(), None);
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }

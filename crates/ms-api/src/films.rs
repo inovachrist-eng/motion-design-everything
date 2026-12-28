@@ -224,7 +224,10 @@ async fn add_activity(State(s): State<AppState>, Json(ask): Json<AddActivity>) -
         Some(project) => s.queue.library().known(project).await,
         None => None,
     };
-    Ok(Json(s.queue.journal().add(ask, film).await?))
+    let told = s.queue.journal().add(ask, film).await?;
+    // An AI speaks to this program: its connection leads here again.
+    s.queue.library().places().forget_former_place();
+    Ok(Json(told))
 }
 
 async fn preferences(State(s): State<AppState>) -> Answer<Preferences> {

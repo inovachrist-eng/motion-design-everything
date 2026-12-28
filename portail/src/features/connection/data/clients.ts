@@ -14,6 +14,9 @@ export interface Client {
   text: string;
 }
 
+/** Pasting again must work: the former server of the same name goes first, and its absence is not a failure. */
+const again = (remove: string, add: string) => `${remove}; ${add}`;
+
 const NAME = 'motion-studio';
 
 /** Each program has its own way to declare the same server. Checked in their documentation in December 2026. */
@@ -29,8 +32,8 @@ export function clientsFor(s: SystemState, apiUrl: string): Client[] {
   const usual = json({ mcpServers: { [NAME]: { command: node, args, env } } });
   const home = (path: string) => (windows ? `%USERPROFILE%\\${path.replaceAll('/', '\\')}` : `~/${path}`);
   return [
-    { id: 'claude-code', name: 'Claude Code', kind: 'terminal', said: /claude-code/i, way: 'command', text: `claude mcp add ${NAME} --scope user --env ${variable} -- ${started}` },
-    { id: 'codex', name: 'Codex (OpenAI)', kind: 'terminal', said: /codex/i, way: 'command', text: `codex mcp add ${NAME} --env ${variable} -- ${started}` },
+    { id: 'claude-code', name: 'Claude Code', kind: 'terminal', said: /claude-code/i, way: 'command', text: again(`claude mcp remove ${NAME} --scope user`, `claude mcp add ${NAME} --scope user --env ${variable} -- ${started}`) },
+    { id: 'codex', name: 'Codex (OpenAI)', kind: 'terminal', said: /codex/i, way: 'command', text: again(`codex mcp remove ${NAME}`, `codex mcp add ${NAME} --env ${variable} -- ${started}`) },
     { id: 'gemini', name: 'Gemini CLI', kind: 'terminal', said: /gemini/i, way: 'file', where: home('.gemini/settings.json'), text: usual },
     { id: 'opencode', name: 'OpenCode', kind: 'terminal', said: /opencode/i, way: 'file', where: home('.config/opencode/opencode.json'), text: json({ $schema: 'https://opencode.ai/config.json', mcp: { [NAME]: { type: 'local', command: [node, ...args], environment: env } } }) },
     { id: 'cursor', name: 'Cursor', kind: 'editeur', said: /cursor/i, way: 'file', where: home('.cursor/mcp.json'), text: usual },

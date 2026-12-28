@@ -222,6 +222,8 @@ portal_types! {
         pub data_folder: String,
         /// Folder of the engine, where the AI server is started from.
         pub engine_folder: String,
+        /// Folder of the engine at the last start, when it was another one: an AI connected then no longer finds it.
+        pub moved_from: Option<String>,
         pub ready: bool,
     }
 

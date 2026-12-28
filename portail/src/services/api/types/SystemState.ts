@@ -9,4 +9,8 @@ data_folder: string,
 /**
  * Folder of the engine, where the AI server is started from.
  */
-engine_folder: string, ready: boolean, };
+engine_folder: string, 
+/**
+ * Folder of the engine at the last start, when it was another one: an AI connected then no longer finds it.
+ */
+moved_from: string | null, ready: boolean, };
