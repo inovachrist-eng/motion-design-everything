@@ -23,6 +23,10 @@ struct CliArgs {
     open_browser: bool,
 }
 
+const USAGE: &str =
+    "MotionStudio [--port N] [--data-dir DOSSIER] [--workspace DOSSIER] [--headless] [--open]
+  --data-dir   données à part : rien n'est écrit dans celles de la personne";
+
 fn parse_args() -> CliArgs {
     let mut args = std::env::args().skip(1);
     let mut port = DEFAULT_PORT;
@@ -52,7 +56,15 @@ fn parse_args() -> CliArgs {
             }
             "--headless" => headless = true,
             "--open" => open_browser = true,
-            _ => {}
+            // Never start on a word that was not understood: it would open the person's real data.
+            other => {
+                let asked = matches!(other, "--help" | "-h");
+                if !asked {
+                    eprintln!("Option inconnue : {other}");
+                }
+                println!("{USAGE}");
+                std::process::exit(if asked { 0 } else { 2 });
+            }
         }
     }
 
@@ -147,6 +159,7 @@ async fn run_server(
         tracing::warn!(error = %e, "The first items of the atelier are not in place");
     }
 
+    let open_wanted = queue.preferences().await.is_ok_and(|p| p.open_portal);
     let state = AppState {
         db,
         metrics: Arc::new(MetricsCollector::new()),
@@ -160,7 +173,8 @@ async fn run_server(
     let app = build_router(state);
     info!("{APP_NAME} listening on {url}");
 
-    if cli.open_browser {
+    let asked = open_wanted && !cli.headless;
+    if cli.open_browser || asked {
         open_browser(&url);
     }
 

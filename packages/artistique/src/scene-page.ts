@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readPage } from './scene-react.ts';
-import { checkUses, pageOfUses, usesOf, type SceneWithUse } from './scene-use.ts';
+import { filesOf } from './moteur-3d.ts';
+import { checkUses, pageOfUses, usesOf, type SceneWithUse, scene3dOf } from './scene-use.ts';
 import { extractFrames } from '../../mde-stage/src/node/frames.ts';
 
 /** Images above this size would make each scene page slow to open. */
@@ -44,6 +45,7 @@ export function importsReadByPages(
   }
   // One that is wrong is reported by its own check.
   for (const s of spec.scenes ?? []) if (usesOf(s) && !checkUses(s, spec.imports, baseDir).length) pages.push(pageOfUses(s, spec.imports, baseDir));
+  for (const s of spec.scenes ?? []) for (const k of filesOf(scene3dOf(s))) used.add(`assets.${k}`);
   for (const page of pages) {
     for (const k of Object.keys(spec.imports?.assets ?? {})) if (pageUses(page, 'media', k)) used.add(`assets.${k}`);
     for (const [k, value] of data) if (pageUses(page, 'data', k, value)) used.add(`data.${k}`);
@@ -113,6 +115,8 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
         canvas.getContext('2d')!.drawImage(img, 0, 0);
       }));
     },
+    /** The picture is taken only once this is done: for what a scene loads or prepares by itself. */
+    wait: (work: Promise<unknown>) => { pending.push(work.then(() => undefined)); },
     onTime: (draw: (t: number) => void) => { draws.push(draw); },
   };
 }

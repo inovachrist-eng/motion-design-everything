@@ -1,0 +1,9 @@
+{ "vue": { "position": [-1.3, 1.75, 9.5], "regard": [0.5, 3.1, -9], "focale": 1.25 }, "brume": 0.02, "nuages": 0.3, "sol": "dalles", "atmosphere": "poussiere",
+  "lumieres": [{ "position": [0.8, 1.3, -7], "couleur": "#ffb765", "force": 1, "vacille": 0.15 }],
+  "objets": [
+    { "forme": "colonne", "taille": 7.6, "position": [0, 0, -11], "repete": { "nombre": [5, 1, 10], "pas": [4.4, 0, 4.4], "couloir": 1 } },
+    { "forme": "boite", "taille": [6.4, 1, 42], "position": [-6.6, 7.5, -11], "matiere": "gres" },
+    { "forme": "boite", "taille": [6.4, 1, 42], "position": [6.6, 7.5, -11], "matiere": "gres" },
+    { "forme": "vase", "taille": 0.7, "position": [0.8, 0, -7] },
+    { "forme": "boite", "taille": [26, 9, 1.4], "position": [0, 0, -36], "matiere": "gres" }
+  ] }

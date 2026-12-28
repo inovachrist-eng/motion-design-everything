@@ -7,11 +7,14 @@ Bouge la caméra quand « ça bouge parce que… » a une réponse : découvrir,
 | Ce qu'il faut montrer | Prends |
 | --- | --- |
 | Un lieu, une photo, une ambiance | `plans-en-profondeur` (atelier) : trois plans, le fond est une vraie image. Le premier choix |
+| Un désert, un temple, une ville, la mer, un studio de produit | `monde-3d` (atelier) : lieu, heure et mouvement en une ligne |
 | Plusieurs choses à présenter | `cartes-en-orbite` (atelier) |
 | Un objet qui illustre un mot, dans un long documentaire à voix | Les objets en volume : [format.md](format.md) |
 | Un volume, une échelle, un voyage sans coupure entre des idées | `spatial-world`, ci-dessous |
 
 Un film entièrement en 3D lasse : garde-la pour une ou deux scènes, et reviens au réel.
+
+Lumière, matière, personnages : [volume.md](volume.md).
 
 ## Le monde en 3D
 

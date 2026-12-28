@@ -6,4 +6,12 @@ export type SaveAtelier = {
 /**
  * Given: a new version of this item.
  */
-id: string | null, kind: AtelierKind, name: string, summary: string, words: Array<string>, needs: Array<string>, body: string, files: Array<AtelierFile>, licence: string | null, origin: string | null, project: string | null, };
+id: string | null, kind: AtelierKind, name: string, summary: string, words: Array<string>, needs: Array<string>, body: string, files: Array<AtelierFile>, licence: string | null, origin: string | null, project: string | null, 
+/**
+ * When to use it, and when not to.
+ */
+conditions: string | null, limits: string | null, 
+/**
+ * What was seen or measured: without it, nothing is called trusted.
+ */
+proof: string | null, };

@@ -4,12 +4,16 @@ MDE fabrique des vidéos de motion design. Tu décris ta vidéo à une IA comme 
 
 Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 
+<p align="center"><img src="docs/guide-visuel/lieux-3d.webp" width="100%" alt="Dix lieux dessinés par le moteur 3D de MDE : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village et forêt"></p>
+
+**Tu découvres MDE ?** Lis [Comment ça marche, en images](docs/COMMENT_CA_MARCHE.md), sans code. **Tu veux l'essayer ?** Prends le zip dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest).
+
 ## Où est quoi
 
 | Dossier | Ce qu'on y trouve | Langage |
 | --- | --- | --- |
 | [`portail/`](portail) | **L'interface** : les pages que tu vois dans le navigateur | React |
-| [`crates/`](crates) | **Le programme** : sert le portail, l'API et l'icône, garde la file des rendus | Rust |
+| [`crates/`](crates) | **Le programme** : sert le portail, l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
 | [`.agents/skills/`](.agents/skills) | **Le savoir-faire** : comment faire un bon film. Le principal est [`mde`](.agents/skills/mde/SKILL.md) | Texte |
@@ -28,7 +32,7 @@ Toi ──► portail (React) ──┐
 Claude Code ──► outils ───┘         (API et direct)
 ```
 
-L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché ; la page Atelier du portail montre ce réseau.
+L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché ; la page Atelier du portail montre ce réseau. Une fiche n'est dite validée que si quelque chose le prouve. Le rangement du savoir est décrit dans [skills.md](docs/architecture/skills.md).
 
 Le portail ne lit jamais un fichier lui-même : il passe toujours par l'API. Ses types sont générés depuis Rust (`portail/src/services/api/types/`), donc les deux ne peuvent pas se contredire.
 
@@ -47,7 +51,7 @@ Le portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Les
 
 ```powershell
 npm run build:portail
-cargo build --release -p ms-runtime
+cargo build --release -p ms-runtime -p ms-scene
 node scripts/make-package.mjs --program target/release/MotionStudio.exe --out paquet/MotionStudio
 node scripts/check-package.mjs paquet/MotionStudio
 ```
@@ -58,8 +62,8 @@ La dernière commande se sert du paquet comme une personne neuve : lancer, crée
 
 ```mermaid
 flowchart LR
-  D[Départ] --> R[Programme Rust] & P[Portail] & M[Outils de l'IA] & V[Moteurs vidéo] & T[Documentation]
-  R & P & M & V & T --> F[Fabriquer<br/>Windows, Linux] --> E[Essayer<br/>Windows, Linux] --> A[Répéter la release] --> B[Bilan]
+  D[Départ] --> R[Programme Rust] & P[Portail] & M[Outils de l'IA] & V[Moteurs vidéo] & D3[Moteur 3D] & T[Documentation]
+  R & P & M & V & D3 & T --> F[Fabriquer<br/>Windows, Linux] --> E[Essayer<br/>Windows, Linux] --> A[Répéter la release] --> B[Bilan]
   B -. sur main .-> L[Release]
 ```
 
@@ -69,9 +73,8 @@ flowchart LR
 
 ## Pour aller plus loin
 
-- **[Comment ça marche, en images](docs/COMMENT_CA_MARCHE.md)** : le guide pour débuter, sans code
 - [Le plan du logiciel](docs/PLAN_LOGICIEL.md) : ce qui est fait, ce qui vient
-- [L'architecture](docs/ARCHITECTURE.md), [les données](docs/DATA_MODEL.md), [les outils MCP](docs/MCP_SPECIFICATION.md)
+- [L'architecture](docs/ARCHITECTURE.md), [le moteur 3D](docs/architecture/moteur-3d.md), [les données](docs/DATA_MODEL.md), [les outils MCP](docs/MCP_SPECIFICATION.md)
 - [Le moteur des films longs](docs/architecture-v8/ARCHITECTURE_V8.md) et [sa mise en scène](docs/architecture-v8/V9_STAGING.md)
 - [L'historique](CHANGELOG.md)
 

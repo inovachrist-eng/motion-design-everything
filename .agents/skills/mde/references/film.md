@@ -1,6 +1,6 @@
 # Faire un film court : la page qui suffit
 
-Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page suffisent. **N'ouvre un autre guide que pour un besoin précis** : une voix à écrire ([recit.md](recit.md)), des images à chercher ([medias.md](medias.md)), une caméra ou de la 3D ([camera.md](camera.md)), un composant à ranger ([atelier.md](atelier.md)), un documentaire long ([moteurs.md](moteurs.md)). Ne lis ni le code du moteur, ni celui des composants : les réglages et les messages d'erreur disent tout.
+Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page suffisent. **N'ouvre un autre guide que pour un besoin précis** (le tableau « Où trouver le détail » du guide). Ne lis ni le code du moteur, ni celui des composants : les réglages et les messages d'erreur disent tout.
 
 ## 1. Prendre ce qui existe
 
@@ -21,7 +21,7 @@ Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page 
         { "use": "./enseigne.tsx", "de": 1.2, "props": { "couleur": "#e8b04a" } } ] } ] }
 ```
 
-- `use` : un élément de l'atelier, un composant à toi (`"./enseigne.tsx"`), ou `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`), `fond` (`couleur`, `vers`, `angle`). Le premier calque est au fond.
+- `use` : un élément de l'atelier, un composant à toi (`"./enseigne.tsx"`), ou `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`), `fond` (`couleur`, `vers`, `angle`), ou `scene-3d` : un lieu en vraie 3D (`lieu`, `moment`, `camera`…, voir [scene-3d.md](scene-3d.md)). Le premier calque est au fond.
 - `place` : `centre`, `haut`, `bas`, `gauche`, `droite`, `haut-gauche`… avec `marge`. Sans `place`, plein cadre. `style` : du CSS. `de`, `a` : secondes où il est visible.
 - `"$data.ventes.paris.0"`, `"$assets.rue"`, `"$voice.budget"` (seconde où la voix dit ce mot). Ne recopie jamais un chiffre à la main.
 - Avec une voix : `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix/voix.wav"`, la transcription dans `imports.data`, la durée des scènes égale à celle de la voix. Un son : `"cues": [{ "atSec": 2.4, "sfx": "pop-card" }]` avec `"sfx": true` (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`).
@@ -42,6 +42,8 @@ Toute l'image se calcule depuis `t`, la seconde de la scène : ni minuterie, ni 
 
 - Chiffre ou mot principal 160 à 320 px et plus, texte 40 px au moins, crédit 30 px au moins. Marges de 96 px.
 - Une foule d'objets garde au premier plan quelques-uns qu'on reconnaît : trop petits, ils deviennent une texture.
+- Avant le code, une ligne par scène : ce qu'on comprend, l'image, ce qui change, ce qui mène à la suite. Un objet du début revient à la fin, changé. Le plus grand mouvement montre un vrai fait du sujet.
+- Entrer en 0,4 à 0,8 s, sortir plus vite, décaler de 0,08 s, s'arrêter 0,3 s avant le moment fort. Un objet posé a une ombre qui le touche. Plus loin : [animation.md](animation.md).
 - Un seul sujet, qui occupe les deux tiers du cadre. Une couleur vive, réservée à ce qu'il faut regarder. De l'air entre un chiffre et ses mots.
 - Quelque chose change toutes les 3 secondes, pour une raison. Un objet passe d'une scène à la suivante. Pas de rangées ni de traits décoratifs.
 

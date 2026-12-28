@@ -8,6 +8,7 @@ members = [
     "crates/ms-analyzer",
     "crates/ms-worker-host",
     "crates/ms-films",
+    "crates/ms-scene",
     "crates/ms-api",
     "crates/ms-runtime",
 ]

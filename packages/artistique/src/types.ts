@@ -470,7 +470,7 @@ export interface MdeWebImport {
 }
 
 export interface MdeAssetImport {
-  type: 'image' | 'video' | 'audio';
+  type: 'image' | 'video' | 'audio' | 'modele';
   src: string;
 }
 

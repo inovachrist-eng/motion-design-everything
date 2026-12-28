@@ -29,7 +29,7 @@ function probeDurationSec(filePath) {
     const raw = execFileSync(
       'ffprobe',
       ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', windowsHide: true },
     );
     const val = parseFloat(raw.trim());
     return Number.isFinite(val) && val > 0 ? val : 0;
@@ -135,9 +135,10 @@ $synth.SetOutputToWaveFile('${tmpWav.replace(/\\/g, '\\\\')}')
 $synth.Speak('${safeText}')
 $synth.Dispose()
 `;
-  execFileSync('powershell.exe', ['-NoProfile', '-Command', psScript], { stdio: 'pipe' });
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', psScript], { stdio: 'pipe', windowsHide: true });
   execFileSync('ffmpeg', ['-y', '-i', tmpWav, '-c:a', 'libmp3lame', '-b:a', '192k', out], {
     stdio: 'pipe',
+    windowsHide: true,
   });
   fs.rmSync(tmpWav, { force: true });
   writeTiming([], []);

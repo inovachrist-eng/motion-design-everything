@@ -3,7 +3,7 @@
  * Builds the folder a person downloads, for the system it runs on.
  *   node scripts/make-package.mjs --program <MotionStudio[.exe]> --out <new folder> [--version <text>] [--tools-here]
  *   --tools-here: copies Node and FFmpeg of this computer instead of fetching them. To try a package, never to publish it.
- * Before: npm run build:portail, then cargo build --release -p ms-runtime (it carries the portal).
+ * Before: npm run build:portail, then cargo build --release -p ms-runtime -p ms-scene (the first carries the portal, the second draws in 3D).
  */
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -86,6 +86,9 @@ if (here) {
   for (const t of ['ffmpeg', 'ffprobe']) put(`outils/ffmpeg/bin/${t}${win ? '.exe' : ''}`, zlib.gunzipSync(await get(TOOLS[t])), 0o755);
   put('licences/FFmpeg-GPLv3.txt', await get(LICENSE));
 }
+// The 3D engine, built with the program and beside it.
+const engine3d = win ? 'moteur-3d.exe' : 'moteur-3d';
+put(`outils/moteur-3d/${engine3d}`, fs.readFileSync(path.join(path.dirname(program), engine3d)), 0o755);
 put('licences/Bibliotheques.txt', notices().text);
 put('licences/LISEZMOI.txt', `Motion Studio lance ces programmes à part, sans les modifier :
 
@@ -107,7 +110,7 @@ put('LISEZMOI.txt', win ? `Motion Studio
 
 1. Range ce dossier où tu veux, puis double-clique sur MotionStudio.exe.
    Windows peut afficher « Windows a protégé votre ordinateur » : le programme n'est pas encore signé.
-2. Une icône M apparaît près de l'heure. Clique dessus, puis sur « Ouvrir le portail ».
+2. L'icône MDE apparaît près de l'heure. Clique dessus, puis sur « Ouvrir le portail ».
 3. Dans le portail, ouvre « Connexion IA » et colle la commande dans un terminal.
 
 Au premier lancement, le navigateur qui dessine les films est téléchargé (130 Mo, une seule fois).

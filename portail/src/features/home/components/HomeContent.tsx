@@ -1,28 +1,40 @@
-import { ButtonLink } from '@components/Button';
-import { Bone, ErrorNotice } from '@components/Notice';
-import { PageHead } from '@components/PageHead';
+import { FolderPlus, Plug } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Button, ButtonLink } from '@components/Button';
+import { ErrorNotice } from '@components/Notice';
+import { CreationsCollection } from '@features/creations/components/CreationsCollection';
+import { CreationsCreate } from '@features/creations/components/CreationsCreate';
 import { useFilms } from '@hooks/useFilms';
-import { t } from '@locales/fr';
-import { HomeLatest } from './HomeLatest';
-import { HomeNow } from './HomeNow';
-import { HomeStage } from './HomeStage';
+import { useLive } from '@hooks/useLive';
+import { t } from '@locales/index';
+import { HomeHero } from './HomeHero';
+import { HomeLive } from './HomeLive';
+import { HomeSteps } from './HomeSteps';
 
+/** One page for all there is: what is being drawn, what is finished, what waits for a correction. */
 export function HomeContent() {
   const { data: films, error, reload } = useFilms();
-  const latest = films?.find((f) => f.videos.length > 0);
-  const others = films?.filter((f) => f !== latest && f.videos.length > 0).slice(0, 4) ?? [];
+  const { queue, activity } = useLive();
+  const create = useRef<HTMLDialogElement>(null);
+  useEffect(() => { document.title = `${t.home.title} · ${t.app}`; }, []);
+  const running = queue?.renders.find((r) => r.status === 'running');
+  const newcomer = films !== undefined && !films.some((f) => f.videos.length > 0);
+  const open = () => create.current?.showModal();
   return (
     <>
-      <PageHead title={t.home.title} />
-      <ErrorNotice error={error} retry={reload} />
-      <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div>
-          {!films && !error && <Bone className="aspect-video" />}
-          {latest && <HomeStage film={latest} />}
-          {films && !latest && <div className="max-w-xl"><h2 className="text-xl">{t.films.none}</h2><p className="mt-2 mb-6 text-ink-soft">{t.films.noneHelp}</p><ButtonLink kind="main" to="/films">{t.films.create}</ButtonLink></div>}
-        </div>
-        <div className="flex flex-col gap-10"><HomeNow />{others.length > 0 && <HomeLatest films={others} />}</div>
-      </div>
+      {running ? <HomeLive render={running} film={films?.find((f) => f.id === running.film_id)} /> : (
+        <HomeHero tall={newcomer}>
+          <h1 className="text-[clamp(2.1rem,4.4vw,3.6rem)] leading-[1.02]">{t.home.headline}</h1>
+          <p className="mt-4 max-w-[30rem] text-white/80">{t.home.lead}</p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <Button onClick={open} className="!border-transparent !bg-white !text-black hover:!bg-white/85"><FolderPlus className="size-4" aria-hidden />{t.creations.create}</Button>
+            {activity.length === 0 && <ButtonLink to="/connexion" className="!border-white/35 !bg-white/10 !text-white hover:!bg-white/20"><Plug className="size-4" aria-hidden />{t.home.connect}</ButtonLink>}
+          </div>
+        </HomeHero>
+      )}
+      <CreationsCreate ref={create} />
+      {newcomer && <HomeSteps />}
+      <div className="mt-10"><ErrorNotice error={error} retry={reload} /><CreationsCollection films={films} loading={!films && !error} onCreate={open} /></div>
     </>
   );
 }

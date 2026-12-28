@@ -75,11 +75,7 @@ describe('.agents/skills/registry.json — modular MDE ecosystem integrity', () 
     const names = new Set(reg.skills.map((s: { name: string }) => s.name));
 
     const required = [
-      'project-analysis',
-      'component-intelligence',
-      'performance-optimization',
-      'token-efficiency',
-      'documentation-maintenance',
+      'logiciel-motion-studio',
       'artistique-sdk',
       'mde',
     ];

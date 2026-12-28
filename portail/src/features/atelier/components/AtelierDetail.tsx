@@ -5,10 +5,10 @@ import { ago } from '@components/format';
 import { Bone, ErrorNotice } from '@components/Notice';
 import { useAction } from '@hooks/useAction';
 import { useAsync } from '@hooks/useAsync';
-import { t } from '@locales/fr';
+import { t } from '@locales/index';
 import { api } from '@services/api/client';
 import type { AtelierCard } from '@services/api/types/AtelierCard';
-import { iconOf } from '../data/kinds';
+import { colorOf, iconOf } from '../data/kinds';
 import { AtelierSettings } from './AtelierSettings';
 
 /** The note as written, its [[links]] ready to follow. */
@@ -36,12 +36,13 @@ export function AtelierDetail({ card, known, onChoose, onChanged }: { card: Atel
   const move = useAction(useCallback(async () => { await api.archiveAtelier(id, { archive: away, note: null }); onChanged(); reload(); }, [id, away, onChanged, reload]));
   const Icon = iconOf[card.kind];
   const item = data?.card.id === id ? data : undefined;
+  const learnt = (['conditions', 'limits', 'proof'] as const).flatMap((k) => (card[k] ? [[k, card[k]] as const] : []));
   const near = [...new Set([...card.needs, ...card.links, ...card.linked_by])].flatMap((l) => known.get(l) ?? []);
   return (
-    <article key={id} className="atelier-arrive flex flex-col gap-6">
+    <article key={id} style={{ '--k': colorOf[card.kind] } as React.CSSProperties} className="atelier-arrive flex flex-col gap-6">
       <header>
         <div className="mb-3 flex items-center gap-3">
-          <span className={`grid size-11 place-items-center rounded-full ${card.state === 'valide' ? 'bg-primary text-on-primary' : 'border border-line-strong'}`}><Icon className="size-5" aria-hidden /></span>
+          <span className={`grid size-11 place-items-center rounded-full ${card.state === 'valide' ? 'bg-(--k) text-black' : 'text-(--k) ring-1 ring-(--k) dark:bg-black/30'}`}><Icon className="size-5" aria-hidden /></span>
           <span className="text-sm text-ink-soft">{t.atelier.kind[card.kind]}<br />{t.atelier.state[card.state]}{card.version > 1 && `, ${t.atelier.version(card.version)}`}</span>
           <Button kind="quiet" className="-mr-2 ml-auto self-start" aria-label={t.atelier.close} onClick={() => onChoose()}><X className="size-5" aria-hidden /></Button>
         </div>
@@ -61,6 +62,9 @@ export function AtelierDetail({ card, known, onChoose, onChanged }: { card: Atel
       {!item ? !error && <Bone className="h-32" /> : (
         <>
           {item.body && <section><h3 className="mb-2 text-sm font-semibold">{t.atelier.note}</h3><Note text={item.body} known={known} onChoose={onChoose} /></section>}
+          {learnt.length > 0 && (
+            <dl className="flex flex-col gap-3 text-sm">{learnt.map(([k, text]) => <div key={k}><dt className="font-semibold">{t.atelier.knowledge[k]}</dt><dd className="text-ink-soft">{text}</dd></div>)}</dl>
+          )}
           <AtelierSettings rules={item.settings} />
           {item.files.length > 0 && <section><h3 className="mb-2 text-sm font-semibold">{t.atelier.files}</h3><ul className="font-mono text-[0.8125rem] text-ink-soft">{item.files.map((f) => <li key={f} className="py-0.5 break-all">{f}</li>)}</ul></section>}
           {card.licence && <p className="text-sm text-ink-soft">{t.atelier.licence} : {card.licence}{card.origin && <span className="block break-all">{card.origin}</span>}</p>}

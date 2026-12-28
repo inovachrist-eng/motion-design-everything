@@ -1,5 +1,7 @@
 # Skills de MDE
 
+Vue d'ensemble, comparaison avec d'autres projets et mesures : [architecture/skills.md](architecture/skills.md).
+
 ## Où ils sont
 
 Tout est dans `.agents/skills`. Le registre `.agents/skills/registry.json` donne la liste, lue aussi par le MCP (`list_skills`, `get_skill`).
@@ -8,7 +10,7 @@ Tout est dans `.agents/skills`. Le registre `.agents/skills/registry.json` donne
 | --- | --- |
 | `mde` | Faire un film, de l'idée au MP4. Le seul skill à utiliser pour cela |
 | `artistique-sdk` | Ancien format de scènes, encore utile au code et aux sites |
-| `project-analysis`, `component-intelligence`, `performance-optimization`, `token-efficiency`, `documentation-maintenance` | Concernent le logiciel Motion Studio, pas les films |
+| `logiciel-motion-studio` | Concerne le code du logiciel, pas les films. Réunit cinq anciens petits skills |
 
 Ce que les films apprennent ne va pas dans un skill, mais dans l'atelier (`atelier_*`) : voir `references/atelier.md` du skill `mde`.
 

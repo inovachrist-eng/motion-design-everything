@@ -5,7 +5,11 @@ export type Render = { id: string, film_id: string, film_title: string, profile:
 /**
  * Code of the current step: `attente`, `navigateur`, `preparation`, `images`, `montage`, `termine`.
  */
-step: string, output_name: string, 
+step: string, 
+/**
+ * Key of the scene being drawn.
+ */
+scene: string, output_name: string, 
 /**
  * Words of the engine, for the person who must fix the film.
  */

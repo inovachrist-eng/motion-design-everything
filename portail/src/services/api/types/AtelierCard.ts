@@ -21,4 +21,12 @@ life: number,
 /**
  * A component set from the JSON of a film, without code to write.
  */
-adjustable: boolean, licence: string | null, origin: string | null, };
+adjustable: boolean, licence: string | null, origin: string | null, 
+/**
+ * When to use it, and when not to.
+ */
+conditions: string | null, limits: string | null, 
+/**
+ * What was seen or measured: without it, nothing is called trusted.
+ */
+proof: string | null, };

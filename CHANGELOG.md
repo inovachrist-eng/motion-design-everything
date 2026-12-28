@@ -12,6 +12,15 @@ Toutes les modifications notables de **Motion Studio** sont documentées dans ce
 - **Un seul pipeline**, du contrôle au paquet essayé, et une **release** à part, automatique ou manuelle, dont la version vient des commits.
 - **Mentions de licence** des bibliothèques et des polices du programme, écrites dans le paquet et contrôlées.
 
+### Ajouté : la 3D et le savoir-faire
+- **Un moteur 3D à nous**, en Rust : `scene-3d` dans `film.json` donne un lieu, une heure, une caméra et des objets. De 387 à 40 ms par image sur le désert, de 109 à 35 ms sur le temple, sur un petit PC.
+- **Skill `mde`** : sept pages nouvelles (animation, dessin, son, volume, recettes, défauts, scène 3D), et le récit, la direction et la critique complétés.
+- **Guide « Comment ça marche »** refait : commencer, qui fait quoi, les skills, la 3D, les questions fréquentes.
+- **Exemple** `examples/le-chemin-de-l-eau` : un film court en 3D, à ouvrir et à copier.
+
+### Changé
+- Le fondu entre deux scènes est doux, sans grains. Un ancien film refait aura ces fondus.
+
 ### Ajouté : l'atelier
 - **Atelier** : une mémoire reliée, commune à tous les films. Composants, sons, styles, leçons et modèles y sont rangés avec leur mode d'emploi, leurs liens, leurs versions et leur histoire. Ce qui sert reste en avant, le reste s'efface sans être supprimé.
 - **Six outils MCP** (`atelier_*`) et treize premiers éléments fournis.

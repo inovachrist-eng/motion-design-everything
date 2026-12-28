@@ -2,6 +2,7 @@
 import type { Film } from "./Film";
 import type { FilmFile } from "./FilmFile";
 import type { FilmScene } from "./FilmScene";
+import type { Remark } from "./Remark";
 import type { Render } from "./Render";
 
 export type FilmDetail = { film: Film, 
@@ -12,4 +13,4 @@ path: string, scenes: Array<FilmScene>, files: Array<FilmFile>,
 /**
  * True when the folder holds more files than the list.
  */
-files_cut: boolean, renders: Array<Render>, };
+files_cut: boolean, renders: Array<Render>, remarks: Array<Remark>, };

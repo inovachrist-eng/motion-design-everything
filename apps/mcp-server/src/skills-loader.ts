@@ -33,7 +33,7 @@ export function loadSkillContent(asked: string): { entry: SkillRegistryEntry; co
   if (!entry) {
     throw new Error(`Skill not found: ${name}`);
   }
-  if (page !== undefined && !/^[a-z-]+$/.test(page)) throw new Error(`Page not found: ${asked}`);
+  if (page !== undefined && !/^[a-z0-9-]+$/.test(page)) throw new Error(`Page not found: ${asked}`);
   const skill = path.join(root, entry.path);
   const fullPath = page === undefined ? skill : path.join(path.dirname(skill), 'references', `${page}.md`);
   if (!fs.existsSync(fullPath)) throw new Error(`Page not found: ${asked}`);
@@ -47,7 +47,7 @@ export function skillChapter(title: string): string {
   const chapter = content.split(/\r?\n(?=## )/).find((c) => c.startsWith(`## ${title}`));
   if (!chapter) throw new Error(`Chapter not found in the mde skill: ${title}`);
   // A link to a file means nothing through MCP: the page is asked by its name.
-  return chapter.replace(/\[([^\]]+)\]\(references\/([a-z-]+)\.md\)/g, 'get_skill `mde/$2`').trim();
+  return chapter.replace(/\[([^\]]+)\]\(references\/([a-z0-9-]+)\.md\)/g, 'get_skill `mde/$2`').trim();
 }
 
 /** The lasting tastes of the person: those of their workspace, else those of the repository. */
@@ -60,7 +60,7 @@ function tastes(workspace: string): string {
 export function methodFor(workspace: string): string {
   return [
     skillChapter('Décider seul'), skillChapter('La vision'), tastes(workspace), skillChapter('Ce qui ne se négocie pas'),
-    loadSkillContent('mde/film').content.replace(/\[([a-z-]+)\.md\]\(\1\.md\)/g, 'get_skill `mde/$1`').trim(),
+    loadSkillContent('mde/film').content.replace(/\[([a-z0-9-]+)\.md\]\(\1\.md\)/g, 'get_skill `mde/$1`').trim(),
     skillChapter('Où trouver le détail'),
   ].filter(Boolean).join('\n\n');
 }

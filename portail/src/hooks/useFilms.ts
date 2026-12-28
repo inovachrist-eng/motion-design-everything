@@ -11,7 +11,7 @@ export function useFilms() {
 }
 
 export function useFilm(id: string) {
-  const { ended } = useLive();
+  const { ended, remarked } = useLive();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- same reason
-  return useAsync(useCallback(() => api.film(id), [id, ended]));
+  return useAsync(useCallback(() => api.film(id), [id, ended, remarked]));
 }

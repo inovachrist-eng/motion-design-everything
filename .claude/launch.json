@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "portail", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "-w", "portail", "--", "--port", "4790", "--strictPort"], "port": 4790, "env": { "MOTION_STUDIO_API_URL": "http://127.0.0.1:4799" } }
+  ]
+}

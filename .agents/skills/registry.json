@@ -1,12 +1,8 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "skills": [
-    { "name": "project-analysis", "status": "active", "version": "0.1.0", "path": ".agents/skills/project-analysis/SKILL.md" },
-    { "name": "component-intelligence", "status": "active", "version": "0.1.0", "path": ".agents/skills/component-intelligence/SKILL.md" },
-    { "name": "performance-optimization", "status": "active", "version": "0.1.0", "path": ".agents/skills/performance-optimization/SKILL.md" },
-    { "name": "token-efficiency", "status": "active", "version": "0.1.0", "path": ".agents/skills/token-efficiency/SKILL.md" },
-    { "name": "documentation-maintenance", "status": "active", "version": "0.1.0", "path": ".agents/skills/documentation-maintenance/SKILL.md" },
-    { "name": "artistique-sdk", "status": "active", "version": "0.2.0", "path": ".agents/skills/artistique-sdk/SKILL.md" },
-    { "name": "mde", "status": "active", "version": "2.0.0", "path": ".agents/skills/mde/SKILL.md" }
+    { "name": "mde", "status": "active", "version": "2.1.0", "path": ".agents/skills/mde/SKILL.md" },
+    { "name": "logiciel-motion-studio", "status": "active", "version": "1.0.0", "path": ".agents/skills/logiciel-motion-studio/SKILL.md" },
+    { "name": "artistique-sdk", "status": "active", "version": "0.2.1", "path": ".agents/skills/artistique-sdk/SKILL.md" }
   ]
 }

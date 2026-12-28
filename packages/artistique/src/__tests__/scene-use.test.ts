@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { importsReadByPages } from '../scene-page.ts';
-import { checkUses, pageOfUses } from '../scene-use.ts';
+import { filesOf, findEngine3d, withFiles } from '../moteur-3d.ts';
+import { checkUses, pageOfUses, scene3dOf, type SceneUse } from '../scene-use.ts';
 import { validateMdeProjectMultilevel } from '../validator-v7.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-use-'));
@@ -43,6 +44,21 @@ describe('a scene set from the JSON', () => {
     expect(page.match(/<\/script>/g)).toHaveLength(1);
     expect(pageOfUses({ id: 'b', use: 'carte', props: { titre: '$data.ventes.total' } }, imports, dir)).toMatch(/titre: String\(window\.MDE\.data\.ventes\.total\)/);
     expect([...importsReadByPages({ scenes: [scene], imports }, dir)].sort()).toEqual(['assets.rue', 'data.ventes']);
+  }, 40_000);
+  it('puts a 3D scene under the page, alone and first', () => {
+    const scene = { id: 'a', layers: [{ use: 'scene-3d', props: { lieu: 'temple', image: '$assets.rue', objets: [{ forme: 'photo', image: '$assets.rue', apparait: '$voice.budget' }] } }, { use: 'carte', props: { titre: 'Ici' } }] };
+    expect(checkUses(scene, imports, dir)).toEqual([]);
+    expect(scene3dOf(scene)).toMatchObject({ lieu: 'temple' });
+    expect(filesOf(scene3dOf(scene))).toEqual(['rue', 'rue']);
+    expect(withFiles(scene3dOf(scene), { rue: '/r.jpg' })).toMatchObject({ image: '/r.jpg', objets: [{ image: '/r.jpg' }] });
+    // The engine opens its files itself: the page only carries their names.
+    expect(pageOfUses(scene, imports, dir)).toContain('$assets.rue');
+    expect([...importsReadByPages({ scenes: [scene], imports }, dir)]).toEqual(['assets.rue']);
+    const said = (layers: SceneUse[]) => checkUses({ id: 'a', layers }, imports, dir).map((p) => `${p.path}: ${p.message}`).join('\n');
+    expect(said([{ use: 'fond', props: { couleur: '#000' } }, { use: 'scene-3d' }])).toMatch(/layers\[1\]\.use.*behind everything/);
+    expect(said([{ use: 'scene-3d', place: 'haut' }])).toMatch(/behind everything/);
+    expect(said([{ use: 'scene-3d', props: { camera: 'vole', objets: [{ forme: 'photo', image: '$assets.perdu' }] } }])).toMatch(/props\.camera[\s\S]*"perdu" is not in imports/);
+    if (findEngine3d()) expect(said([{ use: 'scene-3d', props: { objets: [{ forme: 'pagode' }] } }])).toMatch(/objets\[0\] : forme : « pagode »/);
   }, 40_000);
   it('is ready with the first components of the atelier, whose examples are right', () => {
     const given = path.resolve(import.meta.dirname, '../../../atelier-depart');

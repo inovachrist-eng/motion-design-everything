@@ -20,5 +20,8 @@ Le collecteur Rust (`crates/ms-metrics`) doit consommer **< 1,5 % CPU** et **< 2
 - Comparaison automatique `V(n-1)` vs `V(n)` et avant/après optimisation (RAM pic, durée rendu, taille fichier, appels MCP).
 - Génération de recommandations structurées : **problème**, **mesures justificatives**, **gravité**, **cause probable**, **solution proposée**, **gain estimé**, **risque de régression**, **résultat après application**.
 
-## 5. Atelier
+## 5. Direct
+Chaque appel d'outil de l'IA devient une ligne de `ai_activity`, envoyée au portail avec la scène en cours. Rien ne sort de l'ordinateur.
+
+## 6. Atelier
 Chaque élément garde son `journal.jsonl` : création, versions, usages par projet, bons et mauvais résultats, archivage. Un atelier de départ illisible est signalé dans le journal du programme, sans l'empêcher de démarrer.

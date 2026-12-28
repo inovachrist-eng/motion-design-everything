@@ -58,19 +58,26 @@ Parce que la confiance se perd une seule fois :
 
 | Besoin | Fichier |
 | --- | --- |
-| Faire un film court, du projet au MP4 | [film.md](references/film.md) |
-| Reprendre ce qui a déjà marché, régler une scène depuis le JSON, ranger pour la suite | [atelier](references/atelier.md) |
-| Choisir une direction visuelle propre au sujet | [direction.md](references/direction.md) |
-| Trouver l'histoire, découper, rythmer, faire parler une voix | [recit.md](references/recit.md) |
-| Images, vidéos, icônes, recherche, droits | [medias.md](references/medias.md) |
-| Composer un cadre et mettre en mouvement | [mise-en-scene.md](references/mise-en-scene.md) |
-| Bouger la caméra, donner du relief, un monde en 3D | [camera.md](references/camera.md) |
-| Page web ou écran : logique, états, mobile, vitesse | [interface.md](references/interface.md) |
-| Critiquer, auditer, comparer avant et après | [critique.md](references/critique.md) |
-| **Fabriquer un film ici** : moteurs, commandes, outils MCP | [moteurs.md](references/moteurs.md) |
-| Écrire une scène dessinée à la main (`window.MDE`) | [page.md](references/page.md) |
-| Écrire un film à voix `mde/v9` | [format.md](references/format.md) |
-| Ranger et livrer | [fichiers.md](references/fichiers.md) |
+| Un film court | [film.md](references/film.md) |
+| Reprendre ce qui a marché, ranger pour la suite | [atelier](references/atelier.md) |
+| Direction visuelle | [direction.md](references/direction.md) |
+| Histoire, découpage, voix | [recit.md](references/recit.md) |
+| Images, vidéos, icônes, droits | [medias.md](references/medias.md) |
+| Composer un cadre | [mise-en-scene.md](references/mise-en-scene.md) |
+| Caméra, relief, monde en 3D | [camera.md](references/camera.md) |
+| Un lieu, un objet, une foule en vraie 3D, sans code | [scene-3d.md](references/scene-3d.md) |
+| Courbes, durées, poids, enchaînements | [animation.md](references/animation.md) |
+| Dessiner un objet, un décor, un personnage | [dessin.md](references/dessin.md) |
+| Lumière, matière, personnages, 3D rapide | [volume.md](references/volume.md) |
+| Recettes : mots, schéma, chiffres, dessin, documentaire, produit, vertical | [recettes.md](references/recettes.md) |
+| Musique, bruitages, niveaux | [son.md](references/son.md) |
+| Page web ou écran | [interface.md](references/interface.md) |
+| Critiquer, comparer | [critique.md](references/critique.md) |
+| Un défaut vu, sa cause | [defauts.md](references/defauts.md) |
+| Moteurs, commandes, documentaire long | [moteurs.md](references/moteurs.md) |
+| Scène en page entière (`window.MDE`) | [page.md](references/page.md) |
+| Film à voix `mde/v9` | [format.md](references/format.md) |
+| Ranger, livrer, reprendre | [fichiers.md](references/fichiers.md) |
 
 ## Livrer
 

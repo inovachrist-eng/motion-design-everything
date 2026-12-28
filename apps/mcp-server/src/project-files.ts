@@ -15,7 +15,7 @@ import { questionsFor } from './skills-loader.ts';
 
 const run = promisify(execFile);
 const TEXT = /\.(json|tsx?|jsx|css|html|svg|md|txt|srt|csv)$/i;
-const COPY = /\.(png|jpe?g|webp|svg|mp4|webm|mov|mp3|wav|ogg|m4a|json|csv|txt|srt)$/i;
+const COPY = /\.(png|jpe?g|webp|svg|mp4|webm|mov|mp3|wav|ogg|m4a|glb|json|csv|txt|srt)$/i;
 const PICTURE: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const MAX_TEXT = 60_000;
 

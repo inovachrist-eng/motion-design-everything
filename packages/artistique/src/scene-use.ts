@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkScene3d } from './moteur-3d.ts';
 import { bundleScene, PARTS } from './scene-react.ts';
 
 export interface SceneUse {
@@ -52,6 +53,33 @@ const BUILT_IN: Record<string, { name: string; settings: Record<string, Setting>
   fond: { name: 'Fond', settings: { couleur: { type: 'couleur', role: 'Couleur', requis: true }, vers: { type: 'couleur', role: 'Seconde couleur, pour un dégradé' }, angle: { type: 'nombre', role: 'Angle du dégradé', defaut: 180 } } },
 };
 
+/** Drawn by the 3D engine: it knows the names (places, shapes, materials) and refuses the wrong ones itself. */
+const SCENE_3D = 'scene-3d';
+const free = (role: string, exemple?: unknown): Setting => ({ type: 'libre', role, ...(exemple === undefined ? {} : { exemple }) });
+BUILT_IN[SCENE_3D] = { name: 'Scene3d', settings: {
+  lieu: { type: 'texte', role: 'Lieu tout prêt, que le reste change ou complète', exemple: 'temple' },
+  moment: { type: 'choix', role: 'Lumière', choix: ['aube', 'jour', 'soir', 'nuit'] },
+  vue: free('Où est la caméra et ce qu’elle regarde, en mètres', { position: [0, 2, 12], regard: [0, 2, 0], focale: 1.6 }),
+  camera: { type: 'choix', role: 'Mouvement', choix: ['avance', 'recule', 'tourne', 'monte', 'longe', 'orbite', 'fixe'] },
+  cadre: { type: 'choix', role: 'Taille du plan', choix: ['large', 'moyen', 'proche'] },
+  force: { type: 'nombre', role: 'Ampleur du mouvement', min: 0, max: 3 },
+  trajet: free('Points de passage de la caméra', [{ a: 0, position: [0, 2, 20] }, { a: 4, position: [0, 2, 8] }]),
+  sol: { type: 'choix', role: 'Sol', choix: ['studio', 'poli', 'sable', 'dunes', 'collines', 'montagnes', 'herbe', 'neige', 'dalles', 'rue', 'terre', 'aucun'] },
+  eau: { type: 'nombre', role: "Hauteur de l'eau, en mètres" },
+  objets: free('Les choses de la scène', [{ forme: 'statue', taille: 6 }]),
+  lumieres: free('Lampes', [{ position: [0, 3, 2], couleur: '#ffb060', force: 2 }]),
+  soleil: free('Soleil', { cote: -40, hauteur: 20 }),
+  ciel: free('Couleurs du ciel', { haut: '#1a2a55', horizon: '#d08050' }),
+  brume: { type: 'nombre', role: 'Brume, 1 est celle du lieu', min: 0, max: 10 },
+  nuages: { type: 'nombre', role: 'Nuages', min: 0, max: 1 },
+  atmosphere: { type: 'choix', role: 'Ce qui vole', choix: ['neige', 'poussiere', 'braises', 'pluie'] },
+  eclat: { type: 'nombre', role: 'Halo des lumières', min: 0, max: 3 },
+  nettete: free('Flou devant et derrière un point', { sur: [0, 1, 0], flou: 1 }),
+  personnes: { type: 'nombre', role: 'Personnes du lieu', min: 0, max: 200 },
+  couleur: { type: 'couleur', role: 'Couleur du studio' },
+  image: { type: 'image', role: "Image posée dans le studio" },
+} };
+
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isUse = (x: unknown): x is SceneUse => isObject(x) && typeof x.use === 'string';
 
@@ -59,6 +87,11 @@ const isUse = (x: unknown): x is SceneUse => isObject(x) && typeof x.use === 'st
 export function usesOf(scene: SceneWithUse): SceneUse[] | undefined {
   if (Array.isArray(scene.layers)) return scene.layers;
   return typeof scene.use === 'string' ? [{ use: scene.use, ...(scene.props ? { props: scene.props } : {}) }] : undefined;
+}
+/** What the 3D engine draws under this scene, as written in film.json. */
+export function scene3dOf(scene: SceneWithUse): Record<string, unknown> | undefined {
+  const first = usesOf(scene)?.[0];
+  return first?.use === SCENE_3D ? (first.props ?? {}) : undefined;
 }
 /** Such a scene needs no `layout`: this is the one that shows a page. */
 export function placeUses(scenes: SceneWithUse[] | undefined): void {
@@ -159,7 +192,27 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
       if (rule.requis && given[k] === undefined) say(`${where}.${k}`, `"${k}" is missing`, `${rule.role}${rule.exemple !== undefined ? `. Example: ${JSON.stringify(rule.exemple)}` : ''}`);
     }
   };
+  /** The scene as the engine will read it, for its own check: a moment of the voice is any second, a file is only a name. */
+  const plain = (value: unknown): unknown => {
+    if (typeof value === 'string' && REF.test(value)) {
+      if (value.startsWith('$voice.')) return 1;
+      const found = follow(value, '');
+      return found?.known ? plain(found.value) : value;
+    }
+    if (Array.isArray(value)) return value.map(plain);
+    return isObject(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plain(v)])) : value;
+  };
+  let first3d = false;
   const node = (n: SceneUse, where: string): void => {
+    if (n.use === SCENE_3D) {
+      if (!first3d || n.place || n.style || n.de !== undefined || n.a !== undefined) say(`${where}.use`, '"scene-3d" fills the picture, behind everything else', 'Put it alone in the first layer, without place, style, de or a. One per scene: write the rest of the 3D in its "objets".');
+      first3d = false;
+      const before = out.length;
+      fields(n.props ?? {}, BUILT_IN[SCENE_3D]!.settings, `${where}.props`);
+      const wrong = out.length === before ? checkScene3d(plain(n.props ?? {})) : undefined;
+      if (wrong) say(`${where}.props`, wrong, 'The page "mde/scene-3d" of the method lists every name and setting.');
+      return;
+    }
     if (n.place && !PLACES.includes(n.place)) say(`${where}.place`, `"${n.place}" is not a place`, PLACES.join(', '));
     const built = Object.hasOwn(BUILT_IN, n.use) ? BUILT_IN[n.use] : undefined;
     let rules = built?.settings;
@@ -178,6 +231,7 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
   if (scene.layers && !uses.length) say('layers', 'layers is empty', 'Add at least one { "use": …, "props": … }.');
   uses.forEach((n, i) => {
     const where = scene.layers ? `layers[${i}]` : '';
+    first3d = i === 0;
     if (isUse(n)) node(n, where || 'scene'); else say(where, 'A layer needs "use"', '{ "use": "image", "props": { "src": "$assets.name" } }');
   });
   return out.map((p) => ({ ...p, path: p.path.replace(/^scene\./, '') }));
@@ -191,7 +245,10 @@ export function pageOfUses(scene: SceneWithUse, imports: Imports, baseDir: strin
   const files: string[] = [];
   let count = 0;
   const text = (x: unknown) => JSON.stringify(x);
+  /** Files of a 3D scene stay names: the engine opens them itself. */
+  let files3d = false;
   const write = (value: unknown, rule?: Setting): string => {
+    if (files3d && typeof value === 'string' && value.startsWith('$assets.')) return text(value);
     // A number of the data shown as a text: the component receives a text.
     if (rule?.type === 'texte' && (typeof value === 'number' || (typeof value === 'string' && REF.test(value)))) return `String(${write(value)})`;
     if (typeof value === 'string') {
@@ -215,6 +272,7 @@ export function pageOfUses(scene: SceneWithUse, imports: Imports, baseDir: strin
       of = `C${files.indexOf(file)}`;
       rules = settingsOf(n.use, file, baseDir);
     }
+    files3d = n.use === SCENE_3D;
     return `createElement(Part, { key: ${count++}, of: ${of}, props: ${write(n.props ?? {}, rules && { type: 'objet', role: '', champs: rules })}, ${(['place', 'marge', 'style', 'de', 'a'] as const).filter((k) => n[k] !== undefined).map((k) => `${k}: ${write(n[k])}`).join(', ')} })`;
   };
   const drawn = (usesOf(scene) ?? []).map(writeNode);

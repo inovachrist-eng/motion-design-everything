@@ -1,4 +1,4 @@
-import { t } from '@locales/fr';
+import { t } from '@locales/index';
 
 type Rules = Record<string, { type: string; role: string; requis?: boolean; defaut?: unknown }>;
 
