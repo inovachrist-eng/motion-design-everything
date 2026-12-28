@@ -1394,9 +1394,12 @@ async function main() {
     return;
   }
 
+  /** Scenes joined together are remembered with the way they are joined. */
+  const joinKey = (j) => `${j.sceneKey}:${JSON.stringify(j.scene.transition ?? spec.direction?.defaultTransition ?? null)}`;
   // 5. Merge scenes with Transitions v2 (surgical segment-only xfade when possible, fallback batch xfade)
   const XFADE_MAP = {
-    dissolve: 'dissolve',
+    // A soft cross-fade. The one FFmpeg calls « dissolve » scatters points at random: it looks like a fault.
+    dissolve: 'fade',
     fadeblack: 'fadeblack',
     smoothleft: 'smoothleft',
     smoothright: 'smoothright',
@@ -1419,7 +1422,7 @@ async function main() {
     const trList = jobs.slice(1).map((j) => {
       const tr = j.scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 };
       return {
-        name: XFADE_MAP[tr.type] || 'dissolve',
+        name: XFADE_MAP[tr.type] || 'fade',
         dur: transitionSec(tr),
       };
     });
@@ -1536,7 +1539,7 @@ async function main() {
     for (let i = 1; i < batchJobs.length; i++) {
       const tr =
         batchJobs[i].scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 };
-      const trName = XFADE_MAP[tr.type] || 'dissolve';
+      const trName = XFADE_MAP[tr.type] || 'fade';
       const trDur = transitionSec(tr);
       const xfadeOffset = Math.max(0.1, offset - trDur);
       const outV = i === batchJobs.length - 1 ? 'vout' : `v${i}`;
@@ -1651,7 +1654,7 @@ async function main() {
       }
       const slice = sceneJobs.slice(i, end);
       i = end;
-      const bHash = sha256(`vx7|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map((j) => j.sceneKey).join('|')}`);
+      const bHash = sha256(`vx8|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map(joinKey).join('|')}`);
       const bOut = path.join(CACHE_DIR, `vbatch-${bHash}.mp4`);
       if (!fs.existsSync(bOut) || fs.statSync(bOut).size < 4096) {
         mergeVideoBatchWithXfade(slice, bOut);
@@ -1757,7 +1760,7 @@ async function main() {
     const BATCH_SIZE = 4;
     for (let i = 0; i < sceneJobs.length; i += BATCH_SIZE) {
       const slice = sceneJobs.slice(i, i + BATCH_SIZE);
-      const batchHash = sha256(`v5|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map((j) => j.sceneKey).join('|')}`);
+      const batchHash = sha256(`v6|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map(joinKey).join('|')}`);
       const batchOut = path.join(CACHE_DIR, `batch-${batchHash}.mp4`);
       if (!fs.existsSync(batchOut) || fs.statSync(batchOut).size < 4096) {
         mergeBatchWithXfade(slice, batchOut);
