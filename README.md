@@ -1,8 +1,8 @@
 # Motion Design Everything (MDE)
 
-<p align="center"><a href="docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i : une boule orange sert de point au i de chaque mot et traverse des lettres en 3D, dix lieux, de vraies vidéos et un zoom sans fin"></a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i : une boule orange sert de point au i de chaque mot et traverse des lettres en 3D, dix lieux, de vraies vidéos et un zoom sans fin"></a></p>
 
-<p align="center"><b><a href="docs/guide-visuel/le-point-sur-les-i.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
+<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
 
 **« Le point sur les i »** a été faite par une IA avec MDE. Une boule orange est le point du i de chaque mot, et chaque mot montre une chose que MDE sait faire :
 

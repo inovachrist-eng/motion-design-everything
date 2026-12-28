@@ -1,6 +1,6 @@
 # Lumière, points et traits, sans écrire de shader
 
-`scene-hdr` est le moteur 3D de Motion Studio parti du noir : halo, flou de mouvement et flou d'objectif sont déjà là. **N'écris pas ton propre moteur WebGL** : il coûte des milliers de tokens et se dessine plus lentement. Quand il te manque une forme, écris-la seule, avec `code`.
+`scene-hdr` est le moteur 3D de Motion Studio parti du noir : halo, flou de mouvement et flou d'objectif sont déjà là. **N'écris pas ton propre moteur WebGL** : il coûte cher et va moins vite. Quand il te manque une forme, écris-la seule, avec `code`.
 
 ```json
 { "id": "naissance", "durationSec": 6, "narrationMode": "silent", "layers": [
@@ -85,9 +85,9 @@ Le lieu `vide` éclaire comme un studio photo : de grandes boîtes de lumière s
 
 - **`profil`** : une ligne `[rayon, hauteur]`, de bas en haut, tournée autour de l'axe vertical. `carre` de 0 (rond) à 1 (carré aux coins doux), `arrondi` adoucit les arêtes en mètres. Sans arête adoucie, rien ne brille.
 - **Matières d'objet** : `graphite`, `chrome`, `brosse` (métal brossé en rond), `laque`, `verre`. `rugosite` de 0 (miroir) à 1 dans `{ "nom": "chrome", "rugosite": 0.3 }`. Une bande de `lampe` avec `lueur` dessine un contour lumineux.
-- **`nom` et `suit`** : ce qui suit un objet bouge et tourne avec lui, nuées comprises. Un objet avec un `nom` et sans `forme` est un axe invisible : c'est lui qu'on tourne. Des pièces écartées qui se rejoignent avec `cles`, c'est une vue éclatée.
+- **`nom` et `suit`** : ce qui suit un objet bouge et tourne avec lui, nuées comprises. Un objet avec un `nom` et sans `forme` est un axe invisible : c'est lui qu'on tourne. Des pièces qui se rejoignent font une vue éclatée.
 - Une troisième couleur dans `fond` est une lueur au milieu : l'objet sombre s'en détache.
-- Un détail tous les quelques centimètres (gorge, bague, graduation en `traits`, logo gravé en `photo`) fait croire à l'objet. Une seule couleur de lumière.
+- Un détail tous les quelques centimètres (gorge, bague, graduation en `traits`, logo gravé en `photo`) fait croire à l'objet.
 
 ## Que ce soit beau
 
