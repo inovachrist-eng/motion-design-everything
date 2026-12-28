@@ -35,8 +35,8 @@ export function Video({ t, duree, src, debut = 0, centre = '50% 50%', zoom = 0 }
   return <canvas ref={canvas} style={{ ...fill, objectFit: 'cover', objectPosition: centre, transformOrigin: centre, transform: closer(t, duree, zoom) }} />;
 }
 
-/** Drawn by the 3D engine, under the page: the page only says what to draw. */
-export function Scene3d({ t, duree, ...scene }) {
+/** Drawn by the 3D engine, under the page: the page only says what to draw. The engine refuses a word it does not know: what every component receives stays here. */
+export function Scene3d({ t, duree, film, temps, ...scene }) {
   window.__scene3d = scene;
   return null;
 }

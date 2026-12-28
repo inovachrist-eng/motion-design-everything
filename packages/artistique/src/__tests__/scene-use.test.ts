@@ -1,9 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { importsReadByPages } from '../scene-page.ts';
 import { resolveMdeProject } from '../resolver.ts';
+// @ts-expect-error -- plain JSX, bundled in the page
+import { Part, Scene, Scene3d } from '../scene-parts.jsx';
 import { filesOf, findEngine3d, withFiles } from '../moteur-3d.ts';
 import { checkUses, pageOfUses, scene3dOf, type SceneUse } from '../scene-use.ts';
 import { validateMdeProjectMultilevel } from '../validator-v7.ts';
@@ -61,6 +65,17 @@ describe('a scene set from the JSON', () => {
     expect(said([{ use: 'scene-3d', props: { camera: 'vole', objets: [{ forme: 'photo', image: '$assets.perdu' }] } }])).toMatch(/props\.camera[\s\S]*"perdu" is not in imports/);
     if (findEngine3d()) expect(said([{ use: 'scene-3d', props: { objets: [{ forme: 'pagode' }] } }])).toMatch(/objets\[0\] : forme : « pagode »/);
   }, 40_000);
+  it('hands the 3D engine the settings of the scene and nothing else', () => {
+    const page: { MDE: object; __scene3d?: object } = { MDE: { durationSec: 3, startSec: 2, bpm: 120 } };
+    vi.stubGlobal('window', page);
+    const settings = { lieu: 'temple', camera: 'avance' };
+    renderToStaticMarkup(createElement(Scene, { t: 1 }, createElement(Part, { of: Scene3d, props: settings })));
+    expect(page.__scene3d).toEqual(settings);
+    let seen: object = {};
+    renderToStaticMarkup(createElement(Scene, { t: 1 }, createElement(Part, { of: (p: object) => { seen = p; return null; }, props: {} })));
+    expect(seen).toEqual({ t: 1, duree: 3, film: 3, temps: 6 });
+    vi.unstubAllGlobals();
+  });
   it('is ready with the first components of the atelier, whose examples are right', () => {
     const given = path.resolve(import.meta.dirname, '../../../atelier-depart');
     for (const kind of ['composants', 'scripts']) fs.cpSync(path.join(given, kind), path.join(dir, 'atelier'), { recursive: true });
