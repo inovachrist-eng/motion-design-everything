@@ -67,6 +67,15 @@ describe('scene page kept in its own file', () => {
     window.seekTo = () => {};
     await window.seekTo(0.5);
     expect(drawn).toEqual(['00016.jpg']);
+    // The page draws second 0 by itself; the engine asks for it right after and must still wait for the picture.
+    drawn.length = 0;
+    window.seekTo(0);
+    await window.seekTo(0);
+    expect(drawn).toEqual(['00001.jpg']);
+    // Seconds come with four decimals: no picture may be shown twice, none skipped.
+    drawn.length = 0;
+    for (let f = 0; f < 5; f++) await window.seekTo(Number((0.2 + f / 30).toFixed(4)));
+    expect(drawn).toEqual(['00007.jpg', '00008.jpg', '00009.jpg', '00010.jpg', '00011.jpg']);
     expect(() => window.seekTo(1)).toThrow(/outside the clip/);
     fs.rmSync(new URL(MDE.media.clip.url), { recursive: true, force: true });
   }, 40_000);
