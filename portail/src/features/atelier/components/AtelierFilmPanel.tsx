@@ -19,7 +19,7 @@ export function AtelierFilmPanel({ film, known, onChoose }: { film: AtelierFilm;
         <h2 className="font-title text-2xl leading-tight break-words">{film.title}</h2>
         <p className="mt-1 text-sm text-ink-soft">{ago(film.updated_ms)}</p>
       </header>
-      {parts.map(([title, cards]) => cards.length > 0 && <section key={title}><h3 className="mb-1 text-sm font-semibold">{title}</h3>{cards.map((c) => <AtelierCardRow key={c.id} card={c} onChoose={onChoose} />)}</section>)}
+      {parts.map(([title, cards]) => cards.length > 0 && <section key={title}><h3 className="mb-1 text-sm font-semibold">{title}</h3>{cards.map((c) => <AtelierCardRow key={c.id} card={c} films={[film]} onChoose={onChoose} />)}</section>)}
       <ButtonLink to={`/creations/${film.id}`} className="self-start">{t.atelier.seeFilm}</ButtonLink>
     </article>
   );

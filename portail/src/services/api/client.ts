@@ -80,6 +80,12 @@ export const api = {
   clearCache: () => call<CacheState>('/cache', 'DELETE', undefined, 120_000),
   atelier: () => call<AtelierView>('/atelier'),
   atelierItem: (id: string) => call<AtelierItem>(`/atelier/items/${at(id)}`),
+  /** Its code, to read. */
+  atelierText: async (card: Shown) => {
+    const res = await fetch(atelierFileUrl(card));
+    if (!res.ok) throw new Error(res.statusText);
+    return res.text();
+  },
   searchAtelier: (q: string) => call<AtelierFound[]>(`/atelier/search?${new URLSearchParams({ q, limit: '20' })}`),
   tidyAtelier: () => call<AtelierAdvice[]>('/atelier/tidy'),
   archiveAtelier: (id: string, ask: ArchiveAtelier) => call<AtelierCard>(`/atelier/items/${at(id)}/archive`, 'POST', ask),
@@ -88,6 +94,9 @@ export const api = {
   speak: (ask: SpeechAsk) => call<Speech>('/tts/synthesize', 'POST', ask, 180_000),
 };
 
+type Shown = Pick<AtelierCard, 'id' | 'show' | 'version'>;
+/** What shows an item best: its picture, its sound or its code. */
+export const atelierFileUrl = (card: Shown) => `/api/atelier/items/${at(card.id)}/file?${new URLSearchParams({ path: card.show ?? '', v: String(card.version) })}`;
 /** `v` changes with the film, so an old picture is never shown for a new video. */
 export const pictureUrl = (film: Pick<Film, 'id' | 'updated_ms'>, strip = false) => `/api/films/${at(film.id)}/picture?strip=${strip}&v=${film.updated_ms}`;
 export const videoUrl = (filmId: string, index: number) => `/api/films/${at(filmId)}/videos/${index}`;

@@ -1,4 +1,4 @@
-import { Crosshair, FolderOpen, Rows3, Search, Waypoints, X } from 'lucide-react';
+import { Crosshair, FolderOpen, LayoutGrid, Search, Waypoints, X } from 'lucide-react';
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@components/Button';
@@ -16,6 +16,7 @@ import { kinds } from '../data/kinds';
 import { AtelierCardRow } from './AtelierCardRow';
 import { AtelierDetail } from './AtelierDetail';
 import { AtelierFilmPanel } from './AtelierFilmPanel';
+import { AtelierGallery } from './AtelierGallery';
 import { AtelierNetwork, type Cover, type Thought } from './AtelierNetwork';
 import { AtelierThoughts } from './AtelierThoughts';
 
@@ -98,14 +99,14 @@ export function AtelierContent() {
           <h2 className="font-title text-3xl">{t.atelier.none}</h2><p className="mt-3 max-w-[46ch] text-ink-soft">{t.atelier.noneHelp}</p>
         </section>
       ) : asList
-        ? <ul className={`grid h-full content-start gap-x-8 overflow-auto px-4 pt-40 pb-24 sm:px-8 lg:pt-28 xl:grid-cols-2 ${panel ? 'lg:pr-[420px]' : ''}`}>{rows.map((r) => <li key={r.card.id}><AtelierCardRow card={r.card} onChoose={choose} /></li>)}</ul>
+        ? <div className={`h-full overflow-auto px-4 pt-40 pb-24 sm:px-8 lg:pt-28 ${panel ? 'lg:pr-[430px]' : ''}`}><AtelierGallery cards={rows.map((r) => r.card)} films={data.films} chosen={chosen} onChoose={choose} /></div>
         : <AtelierNetwork films={films} cards={shown} bonds={data.bonds} kept={kept} chosen={chosen} thought={thinking?.thought} cover={cover} whole={whole} onChoose={choose} onAway={setAway} />}
 
       <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-4 sm:px-8 sm:pt-6">
         <div><h1>{t.atelier.title}</h1>{!empty && <p className="mt-1 text-ink-soft">{t.atelier.learnt(learnt.length, films.length)}</p>}</div>
         <div className="pointer-events-auto flex max-w-full items-center gap-2">
           <label className="relative min-w-0"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-soft" aria-hidden /><input type="search" value={query} onChange={(e) => { setQuery(e.target.value); choose(); }} placeholder={t.atelier.search} aria-label={t.atelier.search} className={`${field} h-10 w-60 max-w-full py-0 pl-9`} /></label>
-          <Button className="px-3" aria-pressed={asList} aria-label={asList ? t.atelier.asNetwork : t.atelier.asList} title={asList ? t.atelier.asNetwork : t.atelier.asList} onClick={() => setAsList(!asList)}>{asList ? <Waypoints className="size-4" aria-hidden /> : <Rows3 className="size-4" aria-hidden />}</Button>
+          <Button className="px-3" aria-pressed={asList} aria-label={asList ? t.atelier.asNetwork : t.atelier.asList} title={asList ? t.atelier.asNetwork : t.atelier.asList} onClick={() => { if (!asList) setLent(true); setAsList(!asList); }}>{asList ? <Waypoints className="size-4" aria-hidden /> : <LayoutGrid className="size-4" aria-hidden />}</Button>
           <Button className="px-3" disabled={open.busy} onClick={() => open.run()} aria-label={t.atelier.open} title={`${t.atelier.open} : ${data.path}`}><FolderOpen className="size-4" aria-hidden /></Button>
         </div>
         <div className="pointer-events-auto w-full empty:hidden"><ErrorNotice error={open.error ?? search.error} /></div>
@@ -130,7 +131,7 @@ export function AtelierContent() {
         <aside key={chosen ?? (asked ? 'found' : 'thread')} aria-live="polite" className="atelier-arrive absolute inset-x-2 bottom-2 max-h-[50%] overflow-auto rounded-panel bg-surface p-5 shadow-lift lg:inset-x-auto lg:top-24 lg:right-4 lg:bottom-4 lg:max-h-none lg:w-[380px]">
           {card ? <AtelierDetail card={card} known={known} films={films} onChoose={choose} onChanged={reload} />
             : film ? <AtelierFilmPanel film={film} known={known} onChoose={choose} />
-              : asked ? <section><Head title={t.atelier.found} onClose={close} />{rows.length ? rows.map((r) => <AtelierCardRow key={r.card.id} card={r.card} why={r.why} onChoose={choose} />) : found && <p className="text-sm">{t.atelier.nothing}</p>}</section>
+              : asked ? <section><Head title={t.atelier.found} onClose={close} />{rows.length ? rows.map((r) => <AtelierCardRow key={r.card.id} card={r.card} films={data.films} why={r.why} onChoose={choose} />) : found && <p className="text-sm">{t.atelier.nothing}</p>}</section>
                 : (
                   <div className="flex flex-col gap-8">
                     <div><Head title={t.atelier.thoughts} onClose={close} /><AtelierThoughts thoughts={thoughts} current={thinking?.id} onReplay={(a) => { setAsList(false); setAgain({ id: a.id, thought: asThought(a), after: newest?.id }); }} /></div>

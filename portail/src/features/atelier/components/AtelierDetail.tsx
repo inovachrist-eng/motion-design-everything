@@ -10,6 +10,7 @@ import { api } from '@services/api/client';
 import type { AtelierCard } from '@services/api/types/AtelierCard';
 import type { AtelierFilm } from '@services/api/types/AtelierFilm';
 import { iconOf } from '../data/kinds';
+import { AtelierShow, Swatches } from './AtelierShow';
 import { AtelierSettings } from './AtelierSettings';
 
 /** The note as written, its [[links]] ready to follow. */
@@ -51,6 +52,8 @@ export function AtelierDetail({ card, known, films, onChoose, onChanged }: { car
         <h2 className="font-title text-2xl leading-tight break-words">{card.name}</h2>
         <p className="mt-2 text-ink-soft">{card.summary}</p>
       </header>
+      {/* Its summary was just read: a lesson has nothing more to show. */}
+      {card.kind !== 'lecon' && card.kind !== 'skill' && <div className="-mt-1 flex flex-col gap-3"><AtelierShow card={card} films={films} large />{card.kind === 'style' && <Swatches card={card} />}</div>}
       <div>
         <p className="text-sm"><span className="font-semibold">{t.atelier.life(card.life)}.</span> <span className="text-ink-soft">{t.atelier.uses(card.uses)}.</span></p>
         {from.length > 0 && <p className="mt-1 flex flex-wrap gap-x-3 text-sm"><span className="text-ink-soft">{t.atelier.seenIn}</span>{from.map((f) => <button key={f.id} type="button" onClick={() => onChoose(`film:${f.id}`)} className="font-medium underline decoration-line-strong underline-offset-4 hover:decoration-live">{f.title}</button>)}</p>}

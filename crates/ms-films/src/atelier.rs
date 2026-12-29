@@ -229,7 +229,50 @@ fn blank() -> AtelierCard {
         proof: None,
         given: false,
         films: vec![],
+        show: None,
+        colours: BTreeMap::new(),
     }
+}
+
+/// Drawn once for an item, to recognise it at a glance. It stays out of the projects that take it.
+fn is_preview(file: &str) -> bool {
+    matches!(file, "apercu.webp" | "apercu.jpg" | "apercu.png")
+}
+
+/// The file that shows an item best: a picture of it, then what it holds.
+fn shown(kind: AtelierKind, files: &[(PathBuf, String)]) -> Option<String> {
+    let ends = |ext: &[&str]| {
+        files
+            .iter()
+            .map(|(_, rel)| rel)
+            .find(|rel| {
+                Path::new(rel)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| ext.contains(&e.to_ascii_lowercase().as_str()))
+            })
+            .cloned()
+    };
+    let drawn = files.iter().map(|(_, rel)| rel).find(|rel| is_preview(rel));
+    drawn.cloned().or_else(|| match kind {
+        AtelierKind::Son => ends(&["mp3", "wav", "ogg", "m4a"]),
+        AtelierKind::Image => ends(&["webp", "jpg", "jpeg", "png", "svg"]),
+        AtelierKind::Composant | AtelierKind::Script => ends(&["tsx", "ts", "jsx", "js", "mjs"]),
+        _ => None,
+    })
+}
+
+/// The colours a style gives, each under its role. Anything else in the file is left alone.
+fn colours_of(dir: &Path) -> BTreeMap<String, String> {
+    let read = std::fs::read_to_string(dir.join("couleurs.json")).unwrap_or_default();
+    let all: BTreeMap<String, serde_json::Value> = serde_json::from_str(&read).unwrap_or_default();
+    all.into_iter()
+        .filter_map(|(role, v)| Some((role, v.as_str()?.to_owned())))
+        .filter(|(_, v)| {
+            v.strip_prefix('#')
+                .is_some_and(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        })
+        .collect()
 }
 
 fn words_of(text: &str) -> BTreeSet<String> {
@@ -599,14 +642,19 @@ impl Atelier {
             ..blank()
         };
         let from = if given { Source::Given } else { Source::Kept };
-        Some(Item {
+        let mut item = Item {
             card,
             dir,
             body,
             journal,
             own: 0.0,
             from,
-        })
+        };
+        item.card.show = shown(kind, &item.files());
+        if kind == AtelierKind::Style {
+            item.card.colours = colours_of(&item.dir);
+        }
+        Some(item)
     }
 
     fn read(&self) -> BTreeMap<String, Item> {
@@ -650,6 +698,13 @@ impl Atelier {
                     words: p.words.clone(),
                     links: p.links.clone(),
                     origin: Some(film.title.clone()),
+                    show: shown(
+                        p.kind,
+                        &p.files
+                            .iter()
+                            .map(|f| (f.clone(), relative(&film.dir, f)))
+                            .collect::<Vec<_>>(),
+                    ),
                     ..blank()
                 };
                 all.insert(
@@ -1245,7 +1300,8 @@ impl Atelier {
             let to = dir.join("atelier").join(&id);
             // A project may have changed its copy: it is never written over.
             let kept = to.exists();
-            let files = item.files();
+            let mut files = item.files();
+            files.retain(|(_, rel)| !is_preview(rel));
             if !kept {
                 let note = format!("{id}.md");
                 let note = (item.dir.join(&note), note);
@@ -1411,6 +1467,16 @@ impl Atelier {
             );
         }
         out
+    }
+
+    /// A file of an item, to show it. Only those the item says it has.
+    pub fn file(&self, id: &str, name: &str) -> Result<PathBuf, CoreError> {
+        let files = self.get(id)?.files();
+        files
+            .into_iter()
+            .find(|(_, rel)| rel == name)
+            .map(|(path, _)| path)
+            .ok_or_else(|| CoreError::NotFound(format!("file {name} of {id}")))
     }
 
     pub fn folder(&self, id: Option<&str>) -> Result<PathBuf, CoreError> {
@@ -1670,7 +1736,19 @@ mod tests {
             if c.kind == AtelierKind::Composant {
                 check_component(&a.folder(Some(&c.id)).unwrap(), &c.id).unwrap();
             }
+            // Each kind has something to show, and that file is really served.
+            if let Some(file) = &c.show {
+                assert!(a.file(&c.id, file).unwrap().is_file(), "{}", c.id);
+            }
+            match c.kind {
+                AtelierKind::Composant | AtelierKind::Script | AtelierKind::Son => {
+                    assert!(c.show.is_some(), "{} shows nothing", c.id);
+                }
+                AtelierKind::Style => assert_eq!(c.colours.len(), 5, "{}", c.id),
+                _ => {}
+            }
         }
+        assert!(a.file("rythme", "../polices/polices.ts").is_err());
         assert_eq!(a.tidy().len(), 0, "{:?}", a.tidy());
         for words in ["montrer une quantité", "show a quantity"] {
             assert_eq!(a.search(words, None, 3)[0].card.id, "matiere-de-points");

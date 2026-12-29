@@ -1,8 +1,9 @@
 //! The long memory: what one project leaves to the next.
 
-use crate::films::show_folder;
+use crate::films::{send_file, show_folder};
 use crate::{ApiError, AppState};
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query, Request, State};
+use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use ms_core::CoreError;
@@ -22,6 +23,7 @@ pub fn routes() -> Router<AppState> {
         .route("/atelier/tidy", get(tidy))
         .route("/atelier/open", post(open_all))
         .route("/atelier/items/{id}", get(detail))
+        .route("/atelier/items/{id}/file", get(file))
         .route("/atelier/items/{id}/open", post(open))
         .route("/atelier/items/{id}/take", post(take))
         .route("/atelier/items/{id}/feedback", post(feedback))
@@ -71,6 +73,22 @@ async fn save(State(s): State<AppState>, Json(ask): Json<SaveAtelier>) -> Answer
 
 async fn detail(State(s): State<AppState>, Path(id): Path<String>) -> Answer<AtelierItem> {
     aside(&s, move |a| a.detail(&id)).await
+}
+
+#[derive(Deserialize)]
+struct FileAsk {
+    path: String,
+}
+
+/// What an item looks or sounds like. Its address changes with its version: it is kept by the browser.
+async fn file(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(ask): Query<FileAsk>,
+    req: Request,
+) -> Result<Response, ApiError> {
+    let Json(path) = aside(&s, move |a| a.file(&id, &ask.path)).await?;
+    send_file(path, req, "private, max-age=3600").await
 }
 
 async fn take(

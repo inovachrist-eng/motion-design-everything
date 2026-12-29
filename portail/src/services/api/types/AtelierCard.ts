@@ -37,4 +37,12 @@ given: boolean,
 /**
  * Projects where it was born or served.
  */
-films: Array<string>, };
+films: Array<string>, 
+/**
+ * The file that shows it best, in its folder: its picture, its sound, else its code.
+ */
+show: string | null, 
+/**
+ * Colours of a style, by role: `fond`, `texte`, `accent`…
+ */
+colours: { [key in string]?: string }, };

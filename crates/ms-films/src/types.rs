@@ -2,6 +2,7 @@
 //! the portal cannot drift from this file.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 macro_rules! portal_types {
@@ -326,6 +327,10 @@ portal_types! {
         pub given: bool,
         /// Projects where it was born or served.
         pub films: Vec<String>,
+        /// The file that shows it best, in its folder: its picture, its sound, else its code.
+        pub show: Option<String>,
+        /// Colours of a style, by role: `fond`, `texte`, `accent`…
+        pub colours: BTreeMap<String, String>,
     }
 
     /// A project as the memory sees it.
