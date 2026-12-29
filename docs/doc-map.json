@@ -61,7 +61,7 @@
       "name": "MDE Language",
       "codePrefixes": ["crates/ms-mde-lang/"],
       "severity": "mandatory",
-      "docs": ["docs/architecture/mde-dsl.md", ".agents/skills/mde/references/film-mde.md"]
+      "docs": ["docs/architecture/mde-dsl.md", ".agents/skills/mde/references/film-mdsl.md"]
     }
   ]
 }

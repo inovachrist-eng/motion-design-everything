@@ -380,7 +380,7 @@ async function main() {
 
   const ALLOW_INVALID = process.argv.includes('--allow-invalid');
   const RESUME = process.argv.includes('--resume');
-  // film.json, or film.mde compiled by the MDE language.
+  // film.json, or film.mdsl compiled by the MDE language.
   let rawSpec;
   try {
     rawSpec = loadFilmSpec(SPEC_PATH, ROOT);

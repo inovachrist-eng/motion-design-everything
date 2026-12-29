@@ -37,11 +37,11 @@ it('says at once what is wrong in film.json', () => {
   expect(checkFilm(root)).toMatchObject({ ok: true, seconds: 3 });
 });
 
-it('keeps film.mde as the source of film.json', async () => {
+it('keeps film.mdsl as the source of film.json', async () => {
   expect(await compileFilm(root)).toBeNull();
-  expect(writeFiles(root, [{ path: 'film.mde', content: 'mde 5\nscene a 3s' }])).toEqual(['film.mde']);
-  expect(() => refuseHandEditOfMadeFilm(root, ['film.json'])).toThrow(/change film\.mde/);
-  expect(() => refuseHandEditOfMadeFilm(root, ['film.mde', 'titre.tsx'])).not.toThrow();
+  expect(writeFiles(root, [{ path: 'film.mdsl', content: 'mde 5\nscene a 3s' }])).toEqual(['film.mdsl']);
+  expect(() => refuseHandEditOfMadeFilm(root, ['film.json'])).toThrow(/change film\.mdsl/);
+  expect(() => refuseHandEditOfMadeFilm(root, ['film.mdsl', 'titre.tsx'])).not.toThrow();
 });
 
 it('finds the twelve pictures around a second, at the pace of the film', () => {

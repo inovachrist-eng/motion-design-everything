@@ -1,6 +1,6 @@
-# film.mde: the same film, in fewer words
+# film.mdsl: the same film, in fewer words
 
-`film.mde` is a short text that Motion Studio compiles into `film.json`. The words of the language are English (`scene`, `layer`, `object`, `let`, `for`…); every setting keeps its name from [film-json.md](film-json.md) (`sol`, `objets`, `matiere`…): only the way of writing changes. Any `film.json` is already a valid `film.mde`. When a project has `film.mde`, write that one: `film.json` is made from it, and a hand edit of `film.json` is refused.
+`film.mdsl` is a short text that Motion Studio compiles into `film.json`. The words of the language are English (`scene`, `layer`, `object`, `let`, `for`…); every setting keeps its name from [film-json.md](film-json.md) (`sol`, `objets`, `matiere`…): only the way of writing changes. Any `film.json` is already a valid `film.mdsl`. When a project has `film.mdsl`, write that one: `film.json` is made from it, and a hand edit of `film.json` is refused.
 
 ## Lines, not braces
 
@@ -73,7 +73,7 @@ layer scene-3d {
 - `template titre(texte, couleur = "#ffffff") { layer ./titre.tsx { texte $texte, couleur $couleur } }`, then `include titre { texte Bonjour }` wherever a `layer` could be written. A model can hold scenes, layers, objects or keys.
 - `for i in 0..12 { … }` (0 to 11), `for angle in [45, 135] { … }`.
 - `if $eclate { … } else { … }`.
-- `import ./commun.mde`: the `let` and `template` of another file of the project.
+- `import ./commun.mdsl`: the `let` and `template` of another file of the project.
 
 ## Calculations
 
@@ -84,7 +84,7 @@ Between parentheses, done before the render: `($i * 0.5s)`, `("plan-" + $i)`, `(
 Every error comes at once, with its line and what to write instead:
 
 ```text
-film.mde:3:30: erreur [nom-inconnu] $titre n'est pas défini
+film.mdsl:3:30: erreur [nom-inconnu] $titre n'est pas défini
  aide : vouliez-vous dire « $titres »
 ```
 
@@ -92,4 +92,4 @@ A key given twice in the same block is an error, not a silent replacement.
 
 ## Commands
 
-Through the MCP, `project_write` with `film.mde` compiles it and answers with the errors. From the repository: `cargo build --release -p ms-mde-lang`, then `target/release/mde-lang compile film.mde -o film.json`, `mde-lang check film.mde`, and `mde-lang decompile film.json -o film.mde` to turn an existing film into text: it checks that the text gives back exactly the same film.
+Through the MCP, `project_write` with `film.mdsl` compiles it and answers with the errors. From the repository: `cargo build --release -p ms-mde-lang`, then `target/release/mde-lang compile film.mdsl -o film.json`, `mde-lang check film.mdsl`, and `mde-lang decompile film.json -o film.mdsl` to turn an existing film into text: it checks that the text gives back exactly the same film.

@@ -1,6 +1,6 @@
 //! # Le langage MDE
 //!
-//! Un film s'écrit en texte court (`film.mde`) et se compile en `film.json`, le format que lisent
+//! Un film s'écrit en texte court (`film.mdsl`) et se compile en `film.json`, le format que lisent
 //! tous les moteurs de Motion Studio. Tout `film.json` est déjà un texte MDE valide ; l'inverse
 //! est assuré par [`decompile`], qui redonne exactement le même film.
 //!

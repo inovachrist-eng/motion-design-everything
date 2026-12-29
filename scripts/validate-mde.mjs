@@ -74,7 +74,7 @@ const report = validateMdeProjectMultilevel(raw, {
 });
 const jsMs = Number((performance.now() - t0).toFixed(3));
 
-const rustRes = validateWithRustCore(absSpec.endsWith('.mde') ? raw : absSpec, {
+const rustRes = validateWithRustCore(absSpec.endsWith('.mdsl') ? raw : absSpec, {
   strictKeys: STRICT_KEYS,
   audioDurationSec: AUDIO_DUR ? Number(AUDIO_DUR) : undefined,
   xfadeOverlapSec: Number(XFADE_OVERLAP) || 0,

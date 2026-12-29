@@ -14,7 +14,7 @@ import { apiRequest, compactJson, useProgramTools } from './client.ts';
 import { questionsFor } from './skills-loader.ts';
 
 const run = promisify(execFile);
-const TEXT = /\.(json|mde|tsx?|jsx|wgsl|glsl|css|html|svg|md|txt|srt|csv)$/i;
+const TEXT = /\.(json|mdsl|tsx?|jsx|wgsl|glsl|css|html|svg|md|txt|srt|csv)$/i;
 const COPY = /\.(png|jpe?g|webp|svg|mp4|webm|mov|mp3|wav|ogg|m4a|glb|json|csv|txt|srt)$/i;
 const PICTURE: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const MAX_TEXT = 60_000;
@@ -93,11 +93,11 @@ export function writeFiles(root: string, changes: Change[]): string[] {
 }
 
 /**
- * A film written in the MDE language: film.mde is the source, film.json is made from it by the program.
- * Returns what is wrong in film.mde, line by line, or null when film.json is up to date (or there is no film.mde).
+ * A film written in the MDE language: film.mdsl is the source, film.json is made from it by the program.
+ * Returns what is wrong in film.mdsl, line by line, or null when film.json is up to date (or there is no film.mdsl).
  */
 export async function compileFilm(root: string): Promise<Record<string, unknown> | null> {
-  const source = path.join(root, 'film.mde');
+  const source = path.join(root, 'film.mdsl');
   if (!fs.existsSync(source)) return null;
   const made = await apiRequest<{ ok: boolean; film: unknown; diagnostics: { severity: string; message: string; suggestion?: string; file: string; line: number; col: number }[] }>(
     '/api/langage/compile', { method: 'POST', body: JSON.stringify({ path: source }) });
@@ -107,14 +107,14 @@ export async function compileFilm(root: string): Promise<Record<string, unknown>
   return say('warning').length ? { warnings: say('warning').slice(0, 6) } : null;
 }
 
-/** film.json is made from film.mde when there is one: a change goes to film.mde, or it would be lost. */
+/** film.json is made from film.mdsl when there is one: a change goes to film.mdsl, or it would be lost. */
 export function refuseHandEditOfMadeFilm(root: string, names: string[]): void {
-  if (fs.existsSync(path.join(root, 'film.mde')) && names.some((n) => path.normalize(n) === 'film.json')) {
-    throw new Error('film.json is made from film.mde in this project: change film.mde instead, film.json follows.');
+  if (fs.existsSync(path.join(root, 'film.mdsl')) && names.some((n) => path.normalize(n) === 'film.json')) {
+    throw new Error('film.json is made from film.mdsl in this project: change film.mdsl instead, film.json follows.');
   }
 }
 
-/** Compiles film.mde when there is one, then says what prevents film.json from being drawn. */
+/** Compiles film.mdsl when there is one, then says what prevents film.json from being drawn. */
 export async function checkSource(root: string): Promise<Record<string, unknown>> {
   const lang = await compileFilm(root);
   if (lang && lang.ok === false) return lang;
@@ -209,10 +209,10 @@ export async function shareCopy(root: string, name: string | undefined, megabyte
 export function registerProjectFiles(server: McpServer, repo: string): void {
   const project = z.string().min(1).describe('Id of the project, or full path of its folder');
 
-  server.tool('project_write', 'Write the files of a project: film.json (or film.mde, the shorter MDE language: get_skill "mde/film-mde"), components, data, notes. Send all of them in one call; the answer says what is wrong in the film, with the line for film.mde. When film.mde exists, film.json is made from it: change film.mde. To change a file, prefer edits: only the words that change. To bring a picture, a voice or data from this computer, give from.', {
+  server.tool('project_write', 'Write the files of a project: film.json (or film.mdsl, the shorter MDE language: get_skill "mde/film-mdsl"), components, data, notes. Send all of them in one call; the answer says what is wrong in the film, with the line for film.mdsl. When film.mdsl exists, film.json is made from it: change film.mdsl. To change a file, prefer edits: only the words that change. To bring a picture, a voice or data from this computer, give from.', {
     project,
     files: z.array(z.object({
-      path: z.string().min(1).describe('In the project: film.json or film.mde, enseigne.tsx, donnees/ventes.json, medias/rue.jpg'),
+      path: z.string().min(1).describe('In the project: film.json or film.mdsl, enseigne.tsx, donnees/ventes.json, medias/rue.jpg'),
       content: z.string().max(400_000).optional().describe('The whole file'),
       edits: z.array(z.object({ old: z.string().min(1), new: z.string() })).max(60).optional().describe('Exact text to replace, there once in the file'),
       from: z.string().optional().describe('Full path of a media or data file to copy'),

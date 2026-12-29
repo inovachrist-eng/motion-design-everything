@@ -1,4 +1,4 @@
-//! Le langage MDE : compile un `film.mde` du dossier des films en film.json.
+//! Le langage MDE : compile un `film.mdsl` du dossier des films en film.json.
 
 use crate::{ApiError, AppState};
 use axum::extract::State;
@@ -14,7 +14,7 @@ pub fn routes() -> Router<AppState> {
 
 #[derive(Deserialize)]
 struct Ask {
-    /// Le chemin complet d'un fichier `.mde`, dans le dossier des films.
+    /// Le chemin complet d'un fichier `.mdsl`, dans le dossier des films.
     path: String,
 }
 
@@ -23,9 +23,9 @@ async fn compile(
     Json(ask): Json<Ask>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let file = PathBuf::from(&ask.path);
-    if file.extension().and_then(|e| e.to_str()) != Some("mde") {
+    if file.extension().and_then(|e| e.to_str()) != Some("mdsl") {
         return Err(
-            CoreError::Validation(format!("{} n'est pas un fichier .mde", ask.path)).into(),
+            CoreError::Validation(format!("{} n'est pas un fichier .mdsl", ask.path)).into(),
         );
     }
     let workspace = s.queue.library().workspace();
@@ -68,11 +68,11 @@ mod tests {
 
     #[test]
     fn answers_with_the_film_or_the_errors() {
-        let good = ms_mde_lang::compile_source("mde 5\nscene a 2s", "film.mde", None);
+        let good = ms_mde_lang::compile_source("mde 5\nscene a 2s", "film.mdsl", None);
         let a = answer(&good);
         assert_eq!(a["ok"], true);
         assert_eq!(a["film"]["scenes"][0]["durationSec"], 2.0);
-        let bad = ms_mde_lang::compile_source("fps 30\nfps 24", "film.mde", None);
+        let bad = ms_mde_lang::compile_source("fps 30\nfps 24", "film.mdsl", None);
         let b = answer(&bad);
         assert_eq!(b["ok"], false);
         assert_eq!(b["diagnostics"][0]["line"], 2.0);

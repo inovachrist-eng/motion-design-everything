@@ -76,7 +76,7 @@ fn nexora_rewritten_gives_the_same_film() {
         std::fs::read_to_string(root.join("benchmark/analysis/nexora-scene-hdr/film.json"))
             .unwrap();
     let reference = parse_json(&reference).unwrap();
-    let out = compile_file(&root.join("crates/ms-mde-lang/tests/films/nexora.mde")).unwrap();
+    let out = compile_file(&root.join("crates/ms-mde-lang/tests/films/nexora.mdsl")).unwrap();
     assert!(
         out.ok(),
         "{:?}",

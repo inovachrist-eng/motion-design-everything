@@ -4,11 +4,13 @@
 
 ## En bref
 
-- **Fait :** un langage texte, `film.mde`, compilé en Rust (`crates/ms-mde-lang`, aucune dépendance) en `film.json`. Tous les moteurs continuent de lire `film.json` : rien ne change pour le rendu.
-- **Les forces du JSON sont gardées par construction :** tout `film.json` est déjà un `film.mde` valide, et l'outil de migration réécrit n'importe quel `film.json` en texte MDE qui redonne exactement le même film. Vérifié sur les 16 films du dépôt (mesuré, test `corpus.rs`).
+- **Fait :** un langage texte, `film.mdsl`, compilé en Rust (`crates/ms-mde-lang`, aucune dépendance) en `film.json`. Tous les moteurs continuent de lire `film.json` : rien ne change pour le rendu.
+- **Les forces du JSON sont gardées par construction :** tout `film.json` est déjà un `film.mdsl` valide, et l'outil de migration réécrit n'importe quel `film.json` en texte MDE qui redonne exactement le même film. Vérifié sur les 16 films du dépôt (mesuré, test `corpus.rs`).
 - **Les faiblesses sont comblées :** valeurs nommées, modèles réutilisables, boucles, conditions, unités, calculs, commentaires, texte de plusieurs lignes, et des erreurs en français avec la ligne, la colonne et la correction proposée.
 - **Mesuré sur NEXORA :** 12 613 caractères de JSON deviennent 7 559 caractères de MDE (−40 %, sans commentaires ni indentation), et l'appareil photo, décrit deux fois dans le JSON, l'est une seule fois. Le texte se compile en un film identique au JSON d'origine (test `nexora_reecrit`).
 - **Pas encore mesuré :** le nombre de jetons et le taux de réussite avec de vraies IA, modestes et avancées. C'est l'essai 1 du protocole, plus bas.
+
+Les fichiers du langage portent l'extension `.mdsl`, choisie le 29 décembre 2026 : `.mde` est déjà prise par Microsoft Access et Archicad, et `.mdsl` n'apparaît dans aucune base d'extensions consultée.
 
 ## 1. Ce qu'est `mde.json` aujourd'hui
 
@@ -62,7 +64,7 @@ Le langage vise `mde/v5` : ses raccourcis (`scene`, `layer`, `object`…) en sui
 
 ### Les principes
 
-1. **Un sur-ensemble de JSON.** Un `film.json` est un `film.mde` valide. Les habitudes du JSON passent : deux-points, virgules, guillemets.
+1. **Un sur-ensemble de JSON.** Un `film.json` est un `film.mdsl` valide. Les habitudes du JSON passent : deux-points, virgules, guillemets.
 2. **Des mots du langage en anglais, les mêmes clés que `film.json`.** `scene`, `layer`, `object`, `swarm`, `light`, `waypoint`, `keyframe`, `let`, `template`, `include`, `for`, `if`, `else`, `default`, `import` sont en anglais (demandé le 29 décembre 2026). Les réglages gardent leur nom de `film.json`, car les moteurs les lisent ainsi : `sol`, `objets`, `durationSec` restent eux-mêmes.
 3. **Une instruction par ligne.** `clé valeur`. Plusieurs valeurs à la suite font une liste : `position 0 1.6 7`.
 4. **Des raccourcis selon l'endroit.** `scene` au premier niveau, `layer` dans une scène, `object` dans un calque 3D, `keyframe` dans un objet.
@@ -108,7 +110,7 @@ scene boule "La boule tombe" 4s {
 | W3 | `for`, `if` / `else`, calculs entre parenthèses | `for angle in [45, 135, 225, 315] { … position (0.93 * sin($angle)) 0.169 0 }` |
 | W4 | Unités converties et vérifiées | `4s`, `600ms`, `1.5min`, `20cm`, `90deg`, `1.57rad` ; `durationSec 4m` est signalé |
 | W5 | Commentaires | `// …` et `/* … */` |
-| W6 | Erreurs situées, et une carte de chaque valeur vers sa ligne | `film.mde:3:30: erreur [nom-inconnu] $titre n'est pas défini` + `aide : vouliez-vous dire « $titres »` |
+| W6 | Erreurs situées, et une carte de chaque valeur vers sa ligne | `film.mdsl:3:30: erreur [nom-inconnu] $titre n'est pas défini` + `aide : vouliez-vous dire « $titres »` |
 | W7 | Toutes les erreurs d'un coup, et un doublon est une erreur | `fps 30` puis `fps 24` : « « fps » est déjà donné dans ce bloc » |
 | W8 | Le code s'écrit tel quel entre accents graves, sur une ligne ou en bloc indenté avec le film | voir « Le code dans le film » |
 | W10 | `default scene { … }` et `default layer <use> { … }` | une ligne remplace la même clé répétée dans chaque scène |
@@ -117,7 +119,7 @@ scene boule "La boule tombe" 4s {
 
 `mde.json` accepte du code de plusieurs façons. Toutes passent dans le langage, sans changement pour les moteurs :
 
-| Dans `film.json` | Dans `film.mde` |
+| Dans `film.json` | Dans `film.mdsl` |
 | --- | --- |
 | Un composant à soi : `"use": "./enseigne.tsx"` | `layer ./enseigne.tsx { … }` |
 | Une page entière : `"customHtmlRef": "./scene.html"`, ou `"customHtml"` | `customHtmlRef ./scene.html`, ou le HTML en bloc |
@@ -141,7 +143,7 @@ Un code qui contient lui-même des accents graves, comme le JavaScript, s'ouvre 
 
 **Une limite voulue.** Un calcul entre parenthèses est fait à la compilation. Une formule que le moteur calcule à chaque image (`sin(t * 3.)`) reste un texte entre guillemets, comme aujourd'hui ; écrite entre parenthèses, l'erreur le dit. Le moteur saura les lire à l'étape 2 de [mde-langage.md](mde-langage.md).
 
-La référence complète, écrite pour les IA, est [film-mde.md](../../.agents/skills/mde/references/film-mde.md).
+La référence complète, écrite pour les IA, est [film-mdsl.md](../../.agents/skills/mde/references/film-mdsl.md).
 
 ## 6. Les trois étapes demandées
 
@@ -153,8 +155,8 @@ La référence complète, écrite pour les IA, est [film-mde.md](../../.agents/s
 | F2 | La sortie est toujours `film.json` | aucun moteur modifié |
 | F3, F4, F8 | Les clés de `film.json` restent les mêmes | le langage n'en invente aucune |
 | F5 | `$assets`, `$data`, `$voice` passent tels quels | test `quoted_words_stay_text` |
-| F6 | Les validateurs de toujours tournent sur le `film.json` produit | `validate-mde.mjs` donne le même rapport pour `ma-video.mde.json` et sa version `.mde` (vérifié à la main) |
-| F7 | `edits` marche sur `film.mde`, un texte comme un autre | `project_write` accepte `film.mde` |
+| F6 | Les validateurs de toujours tournent sur le `film.json` produit | `validate-mde.mjs` donne le même rapport pour `ma-video.mde.json` et sa version `.mdsl` (vérifié à la main) |
+| F7 | `edits` marche sur `film.mdsl`, un texte comme un autre | `project_write` accepte `film.mdsl` |
 | Migration | `mde-lang decompile` réécrit un `film.json` en texte, et vérifie lui-même qu'il redonne le même film | test `every_film_of_the_repository_comes_back_identical` |
 
 ### Étape 2 : combler les faiblesses (fait)
@@ -164,8 +166,8 @@ Le tableau de la partie 5. Chaque point a son test dans `crates/ms-mde-lang/test
 ### Étape 3 : aller plus loin (fait en partie)
 
 - **Fait :** `default`, `if` / `else`, `import` (limité au dossier du film), une carte de chaque valeur vers sa ligne (`--map`), les unités vérifiées selon la clé, la trigonométrie en degrés comme les angles du film.
-- **Fait :** le MCP. Une IA écrit `film.mde` avec `project_write` ; Motion Studio le compile en `film.json` (route `/api/langage/compile`) et répond avec les erreurs ligne par ligne. Écrire `film.json` à la main quand `film.mde` existe est refusé, pour ne pas perdre la modification au prochain passage.
-- **Fait :** `render-artistique.mjs` et `validate-mde.mjs` acceptent un `.mde` directement.
+- **Fait :** le MCP. Une IA écrit `film.mdsl` avec `project_write` ; Motion Studio le compile en `film.json` (route `/api/langage/compile`) et répond avec les erreurs ligne par ligne. Écrire `film.json` à la main quand `film.mdsl` existe est refusé, pour ne pas perdre la modification au prochain passage.
+- **Fait :** `render-artistique.mjs` et `validate-mde.mjs` acceptent un `.mdsl` directement.
 
 ## 7. Mesures
 
@@ -186,7 +188,7 @@ Contre le JSON tel qu'il est écrit dans le dépôt, indenté, l'écart est bien
 
 ## 8. Ce qui n'a pas été vérifié
 
-- **Le rendu vidéo.** Pas lancé : il dépend de ton PC. Le langage produit le même `film.json`, donc la même image ; le passage `film.mde` → MCP → Motion Studio → vidéo reste à essayer chez toi.
+- **Le rendu vidéo.** Pas lancé : il dépend de ton PC. Le langage produit le même `film.json`, donc la même image ; le passage `film.mdsl` → MCP → Motion Studio → vidéo reste à essayer chez toi.
 - **La route `/api/langage/compile` avec Motion Studio lancé.** Sa réponse est testée, pas l'appel HTTP réel depuis le MCP.
 - **La compilation Windows.** Le code n'utilise que la bibliothèque standard ; le pipeline GitHub le dira.
 - **Les IA.** Ni les jetons réels ni le taux de réussite des modèles modestes n'ont été mesurés.
@@ -196,6 +198,6 @@ Contre le JSON tel qu'il est écrit dans le dépôt, indenté, l'écart est bien
 1. **Essai 1, avant d'aller plus loin** : les dix tâches du protocole (créer une scène, corriger une erreur, modifier un long film…), en JSON et en MDE, avec un modèle modeste, un intermédiaire et un avancé, cinq fois chacune. Adopter le MDE par défaut s'il réduit les jetons d'au moins 25 % sans baisser la réussite d'aucun modèle.
 2. **Les formules du moteur** (étape 2 de [mde-langage.md](mde-langage.md)) : une syntaxe `= sin(t * 3.)` qui reste un texte pour `film.json`, mais vérifiée à la compilation.
 3. **`garantit`** (étape 7) : les promesses sur l'image, écrites dans le langage.
-4. **L'atelier en `.mde`** : un modèle sauvegardé s'importe d'un film à l'autre avec `import`.
+4. **L'atelier en `.mdsl`** : un modèle sauvegardé s'importe d'un film à l'autre avec `import`.
 5. **Des raccourcis pour le film à voix `mde/v9`** : `acte`, `sequence`, `beat`.
 6. **Un éditeur** : coloration et erreurs en direct dans VS Code et dans la fenêtre de Motion Studio.

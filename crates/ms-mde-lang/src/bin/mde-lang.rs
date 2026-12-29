@@ -1,4 +1,4 @@
-//! `mde-lang` : compiler un film.mde, le vérifier, ou relire un film.json en texte MDE.
+//! `mde-lang` : compiler un film.mdsl, le vérifier, ou relire un film.json en texte MDE.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -6,11 +6,11 @@ use std::process::ExitCode;
 use ms_mde_lang::{compile_file, decompile, parse_json, to_json, Diag, Value};
 
 const USAGE: &str = "Utilisation :
-  mde-lang compile <film.mde> [-o film.json] [--map film.map.json] [--json]
+  mde-lang compile <film.mdsl> [-o film.json] [--map film.map.json] [--json]
       Écrit film.json (sur la sortie standard sans -o). --json : les erreurs en JSON.
-  mde-lang check <film.mde> [--json]
+  mde-lang check <film.mdsl> [--json]
       Dit seulement ce qui ne va pas.
-  mde-lang decompile <film.json> [-o film.mde]
+  mde-lang decompile <film.json> [-o film.mdsl]
       Écrit le même film en texte MDE, et vérifie qu'il redonne exactement film.json.
   mde-lang mesure <film.json>...
       Compare la taille du JSON et du texte MDE, film par film.";

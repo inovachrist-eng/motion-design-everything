@@ -16,7 +16,7 @@ use crate::value::{join_key, Value};
 pub struct Output {
     pub value: Value,
     pub diags: Vec<Diag>,
-    /// Pour chaque élément de film.json, la ligne du texte qui l'a écrit : `scenes[0].layers[1]` → `film.mde:12:3`.
+    /// Pour chaque élément de film.json, la ligne du texte qui l'a écrit : `scenes[0].layers[1]` → `film.mdsl:12:3`.
     pub map: Vec<(String, String)>,
 }
 
@@ -218,7 +218,7 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
     }
 }
 
-/// Compile un fichier `.mde` : ses `importe` sont lus à partir de son dossier.
+/// Compile un fichier `.mdsl` : ses `importe` sont lus à partir de son dossier.
 pub fn compile_file(path: &Path) -> std::io::Result<Output> {
     let text = std::fs::read_to_string(path)?;
     let name = path
@@ -1794,7 +1794,7 @@ impl Compiler {
             self.error_at(
                 &at,
                 "import",
-                "« import » attend un fichier : import ./commun.mde".into(),
+                "« import » attend un fichier : import ./commun.mdsl".into(),
                 None,
             );
             return;

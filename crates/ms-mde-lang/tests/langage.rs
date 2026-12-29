@@ -3,7 +3,7 @@
 use ms_mde_lang::{compile_source, parse_json, to_json, Value};
 
 fn json(text: &str) -> String {
-    let out = compile_source(text, "film.mde", None);
+    let out = compile_source(text, "film.mdsl", None);
     assert!(
         out.ok(),
         "{}",
@@ -17,7 +17,7 @@ fn json(text: &str) -> String {
 }
 
 fn same(mde: &str, expected_json: &str) {
-    let got = compile_source(mde, "film.mde", None);
+    let got = compile_source(mde, "film.mdsl", None);
     assert!(
         got.ok(),
         "{}",
@@ -37,7 +37,7 @@ fn same(mde: &str, expected_json: &str) {
 }
 
 fn errors(text: &str) -> Vec<(String, u32)> {
-    compile_source(text, "film.mde", None)
+    compile_source(text, "film.mdsl", None)
         .diags
         .into_iter()
         .filter(|d| d.is_error())
@@ -46,7 +46,7 @@ fn errors(text: &str) -> Vec<(String, u32)> {
 }
 
 fn warnings(text: &str) -> Vec<String> {
-    compile_source(text, "film.mde", None)
+    compile_source(text, "film.mdsl", None)
         .diags
         .into_iter()
         .filter(|d| !d.is_error())
@@ -196,7 +196,7 @@ fn errors_say_where_and_what_to_do() {
     // Un nom inconnu, avec la correction proposée.
     let out = compile_source(
         "let couleur = #fff\nscene a { layer x { c $coleur } }",
-        "film.mde",
+        "film.mdsl",
         None,
     );
     let d = out
@@ -211,7 +211,7 @@ fn errors_say_where_and_what_to_do() {
         d.aide
     );
     // Une formule du moteur écrite comme un calcul : l'aide dit de la mettre entre guillemets.
-    let out = compile_source("tourne (sin(t * 3))", "film.mde", None);
+    let out = compile_source("tourne (sin(t * 3))", "film.mdsl", None);
     assert!(out.diags.iter().any(
         |d| d.code == "calcul" && d.aide.as_deref().unwrap_or_default().contains("guillemets")
     ));
@@ -251,23 +251,23 @@ c "4s""#,
 #[test]
 fn every_value_can_be_located_in_the_text() {
     let text = "scene a {\n  layer ./x.tsx {\n    texte Bonjour\n  }\n}\n";
-    let out = compile_source(text, "film.mde", None);
+    let out = compile_source(text, "film.mdsl", None);
     assert_eq!(
         out.locate("scenes[0].layers[0].props.texte"),
-        Some("film.mde:3:5")
+        Some("film.mdsl:3:5")
     );
     assert_eq!(
         out.locate("scenes[0].layers[0].props.inconnu"),
-        Some("film.mde:2:3")
+        Some("film.mdsl:2:3")
     );
-    assert_eq!(out.locate("scenes[0]"), Some("film.mde:1:1"));
+    assert_eq!(out.locate("scenes[0]"), Some("film.mdsl:1:1"));
 }
 
 #[test]
 fn raw_text_keeps_code_as_written() {
     let out = compile_source(
         "code `fn forme(k: f32) -> vec3f {\n  return vec3f(k);\n}`",
-        "film.mde",
+        "film.mdsl",
         None,
     );
     assert_eq!(
@@ -284,17 +284,17 @@ fn a_film_imports_only_from_its_own_folder() {
     let film = root.join("film");
     std::fs::create_dir_all(&film).unwrap();
     std::fs::write(
-        film.join("commun.mde"),
+        film.join("commun.mdsl"),
         "let accent = #ff4d12\ntemplate fond(c) { layer fond { couleur $c } }",
     )
     .unwrap();
-    std::fs::write(root.join("dehors.mde"), "let x = 1").unwrap();
+    std::fs::write(root.join("dehors.mdsl"), "let x = 1").unwrap();
     std::fs::write(
-        film.join("film.mde"),
-        "import ./commun.mde\nscene a { include fond { c $accent } }",
+        film.join("film.mdsl"),
+        "import ./commun.mdsl\nscene a { include fond { c $accent } }",
     )
     .unwrap();
-    let out = ms_mde_lang::compile_file(&film.join("film.mde")).unwrap();
+    let out = ms_mde_lang::compile_file(&film.join("film.mdsl")).unwrap();
     assert!(
         out.ok(),
         "{:?}",
@@ -304,8 +304,8 @@ fn a_film_imports_only_from_its_own_folder() {
         to_json(&out.value, false),
         r##"{"scenes":[{"id":"a","layers":[{"use":"fond","props":{"couleur":"#ff4d12"}}]}]}"##
     );
-    std::fs::write(film.join("film.mde"), "import ../dehors.mde").unwrap();
-    let out = ms_mde_lang::compile_file(&film.join("film.mde")).unwrap();
+    std::fs::write(film.join("film.mdsl"), "import ../dehors.mdsl").unwrap();
+    let out = ms_mde_lang::compile_file(&film.join("film.mdsl")).unwrap();
     assert!(out
         .diags
         .iter()
@@ -317,7 +317,7 @@ fn a_film_imports_only_from_its_own_folder() {
 fn injected_code_is_kept_exactly() {
     // Un bloc : le retrait de la fermeture est ôté, le reste est gardé tel quel.
     let text = "scene a {\n  layer scene-hdr {\n    swarm traits {\n      code ```\n        fn forme(k: f32, s: f32, t: f32) -> vec3f {\n          return vec3f(k, s, t);\n        }\n        ```\n    }\n  }\n}";
-    let out = compile_source(text, "film.mde", None);
+    let out = compile_source(text, "film.mdsl", None);
     assert!(
         out.ok(),
         "{:?}",

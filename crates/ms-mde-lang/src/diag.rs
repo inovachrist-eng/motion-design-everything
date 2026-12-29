@@ -26,7 +26,7 @@ impl Diag {
         self.severity == Severity::Error
     }
 
-    /// `film.mde:12:5: erreur [doublon] …`, puis la ligne du texte et un repère sous la faute.
+    /// `film.mdsl:12:5: erreur [doublon] …`, puis la ligne du texte et un repère sous la faute.
     pub fn render(&self, source: Option<&str>) -> String {
         let level = match self.severity {
             Severity::Error => "erreur",

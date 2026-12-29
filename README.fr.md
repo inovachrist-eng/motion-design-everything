@@ -47,7 +47,7 @@ MDE est aussi lui-même un serveur MCP : Claude Code et d'autres peuvent le pilo
 | --- | --- | --- |
 | [`crates/ms-app`](crates/ms-app) | **La fenêtre** : films, montage, discussion avec l'IA, ses outils et ses modèles, atelier, réglages | Rust (egui) |
 | [`crates/`](crates) | **Le programme** : ouvre la fenêtre, sert l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
-| [`crates/ms-mde-lang`](crates/ms-mde-lang) | **Le langage MDE** : `film.mde`, un texte court compilé en `film.json`. [Pourquoi et comment](docs/architecture/mde-dsl.md) | Rust |
+| [`crates/ms-mde-lang`](crates/ms-mde-lang) | **Le langage MDE** : `film.mdsl`, un texte court compilé en `film.json`. [Pourquoi et comment](docs/architecture/mde-dsl.md) | Rust |
 | [`portail/`](portail) | **L'ancien portail**, dans le navigateur : les voix et les mises en page y sont encore | React |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
