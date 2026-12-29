@@ -69,7 +69,8 @@ entrainement/*
 !benchmarks/inputs/**/*.mp4
 !benchmarks/inputs/**/*.wav
 
-# The video at the top of the README
+# The videos of the README
+!docs/guide-visuel/caret.mp4
 !docs/guide-visuel/le-point-sur-les-i.mp4
 
 # Projects made with this copy: private to the person
