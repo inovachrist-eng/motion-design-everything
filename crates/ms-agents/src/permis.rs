@@ -1198,9 +1198,13 @@ mod tests {
         let fait = std::os::windows::fs::symlink_file(d.join("film.promises.mdsl"), &nom);
         #[cfg(unix)]
         let fait = std::os::unix::fs::symlink(d.join("film.promises.mdsl"), &nom);
-        if fait.is_err() {
-            assert!(cfg!(windows));
-            eprintln!("no right to make a link to a file here: that part is not tried");
+        if let Err(e) = fait {
+            // Only Windows asks for a right here: elsewhere the link must be made.
+            #[cfg(unix)]
+            panic!("{e}");
+            #[cfg(windows)]
+            eprintln!("no right to make a link to a file here, that part is not tried: {e}");
+            #[cfg(windows)]
             return;
         }
         assert_eq!(niveau(&agit("edit", "notes.txt", &d)), 3);
