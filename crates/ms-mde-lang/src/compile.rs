@@ -160,6 +160,8 @@ struct Parsed {
     unit: Option<Unit>,
     line: u32,
     col: u32,
+    /// Un mot écrit sans guillemets, qui reste du texte : `studio`, `Bonjour`.
+    bare: bool,
 }
 
 pub struct Compiler {
@@ -510,6 +512,32 @@ impl Compiler {
         for p in &values {
             self.check_dim(&key, p, start.f);
         }
+        if values.len() >= 2 && values.iter().all(|p| p.bare) {
+            let words: Vec<String> = values
+                .iter()
+                .filter_map(|p| match &p.v {
+                    Value::Str(s) => Some(s.clone()),
+                    _ => None,
+                })
+                .collect();
+            let (l, co) = (values[0].line, values[0].col);
+            self.diag(
+                Severity::Warning,
+                start.f,
+                l,
+                co,
+                "mots-sans-guillemets",
+                format!(
+                    "« {key} » reçoit une liste de {} mots, pas un texte",
+                    words.len()
+                ),
+                Some(format!(
+                    "pour un texte : {key} \"{}\" ; pour une liste voulue : {key} [{}]",
+                    words.join(" "),
+                    words.join(", ")
+                )),
+            );
+        }
         let value = if values.len() == 1 {
             values
                 .into_iter()
@@ -608,7 +636,15 @@ impl Compiler {
     fn value(&mut self, c: &mut Cur, path: &str) -> Option<Parsed> {
         let t = self.token(c).clone();
         let (line, col) = (t.line, t.col);
-        let mk = |v, unit| Some(Parsed { v, unit, line, col });
+        let mk = |v, unit| {
+            Some(Parsed {
+                v,
+                unit,
+                line,
+                col,
+                bare: false,
+            })
+        };
         match t.tok {
             Tok::Str(s) => {
                 c.pos += 1;
@@ -637,9 +673,17 @@ impl Compiler {
                             }
                         }
                     }
-                    _ => Value::Str(w),
+                    _ => Value::Str(w.clone()),
                 };
-                mk(v, None)
+                let bare =
+                    matches!(v, Value::Str(_)) && w.chars().next().is_some_and(char::is_alphabetic);
+                Some(Parsed {
+                    v,
+                    unit: None,
+                    line,
+                    col,
+                    bare,
+                })
             }
             Tok::LBrace => {
                 c.pos += 1;
@@ -873,6 +917,29 @@ impl Compiler {
                     ("waypoint", "dans un layer scene-3d ou scene-hdr"),
                     ("keyframe", "dans un object ou un swarm"),
                 ];
+                // Les mots du langage sont anglais ; les réglages, eux, restent français.
+                let english: &[(&str, &str)] = &[
+                    ("calque", "layer"),
+                    ("objet", "object"),
+                    ("nuee", "swarm"),
+                    ("lumiere", "light"),
+                    ("cle", "keyframe"),
+                    ("passage", "waypoint"),
+                ];
+                if let Some((_, en)) = english.iter().find(|(k, _)| *k == w) {
+                    if kind != Kind::Generic && self.line_opens_block(c) {
+                        self.diag(
+                            Severity::Warning,
+                            c.f,
+                            self.token(c).line,
+                            self.token(c).col,
+                            "mot-du-langage",
+                            format!("« {w} » n'est pas un mot du langage : ce bloc devient une simple clé"),
+                            Some(format!("les mots du langage sont anglais : écrivez « {en} »")),
+                        );
+                    }
+                    return false;
+                }
                 let Some((_, place)) = elsewhere.iter().find(|(k, _)| *k == w) else {
                     return false;
                 };

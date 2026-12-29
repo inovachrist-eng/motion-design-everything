@@ -440,7 +440,12 @@ const LINE: usize = 100;
 
 /// `position 0 1.6 7` : quelques valeurs simples à la suite, sans crochets.
 fn inline_values(a: &[Value]) -> bool {
-    a.len() >= 2
+    // Des mots seuls à la suite se liraient comme un texte oublié entre guillemets : `[a, b]`.
+    let all_words = a.iter().all(|x| {
+        matches!(x, Value::Str(s) if scalar_text(x) == *s && s.chars().next().is_some_and(char::is_alphabetic))
+    });
+    !all_words
+        && a.len() >= 2
         && a.len() <= 8
         && a.iter()
             .all(|x| x.is_scalar() && !matches!(x, Value::Str(s) if s.contains('\n')))

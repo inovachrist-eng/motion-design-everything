@@ -37,7 +37,7 @@ Claude Code reads only `.claude/skills`: the pointer therefore remains necessary
 
 - `references/film.md` is enough for a short film: components, JSON, custom drawing, commands. The other pages are opened for a precise need. The AI rereads everything it has opened at each step: one page too many is paid for twenty times.
 - `SKILL.md` stays short; the detail goes in `references/`, read when needed.
-- `references/film-mdsl.md` describes `film.mdsl`, the same film in the MDE language: its words in English (`scene`, `layer`, `object`, `let`, `template`, `for`…), the settings named as in film.json, and code written in the film as a block kept exactly. `film.json` stays the method's default until the language has been measured with real AIs ([mde-dsl.md](architecture/mde-dsl.md), part 9).
+- `references/film-mdsl.md` opens with "Start here": a film that compiles as it is and eight rules, so that a small model writes a correct `film.mdsl` at the first try. It then describes `film.mdsl`, the same film in the MDE language: its words in English (`scene`, `layer`, `object`, `let`, `template`, `for`…), the settings named as in film.json, and code written in the film as a block kept exactly. `film.json` stays the method's default until the language has been measured with real AIs ([mde-dsl.md](architecture/mde-dsl.md), part 9).
 - Links are relative, never to a disk. A test checks it.
 - A rule is written in only one place.
 - `format.md` and `catalog.llm.md` are generated: `npm run docs:sync`.

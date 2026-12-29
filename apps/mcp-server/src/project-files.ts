@@ -102,7 +102,7 @@ export async function compileFilm(root: string): Promise<Record<string, unknown>
   const made = await apiRequest<{ ok: boolean; film: unknown; diagnostics: { severity: string; message: string; suggestion?: string; file: string; line: number; col: number }[] }>(
     '/api/langage/compile', { method: 'POST', body: JSON.stringify({ path: source }) });
   const say = (level: string) => made.diagnostics.filter((d) => d.severity === level).map((d) => `${d.file}:${d.line}:${d.col} ${d.message}${d.suggestion ? ` → ${d.suggestion}` : ''}`);
-  if (!made.ok) return { ok: false, errors: say('error').slice(0, 12), ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}) };
+  if (!made.ok) return { ok: false, errors: say('error').slice(0, 12), ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}), next: 'Correct film.mdsl at these lines. If an error is unclear: get_skill "mde/film-mdsl", the section "Start here".' };
   fs.writeFileSync(path.join(root, 'film.json'), `${JSON.stringify(made.film, null, 1)}\n`);
   return say('warning').length ? { warnings: say('warning').slice(0, 6) } : null;
 }

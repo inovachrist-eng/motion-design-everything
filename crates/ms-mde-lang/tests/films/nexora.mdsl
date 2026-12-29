@@ -195,7 +195,7 @@ scene architecture 3s {
     swarm traits { code ./trame.wgsl, nombre 68, fil 24, taille 0.0035, couleur #7f9bb4, eclat 0.1, egal 1 }
     swarm plaque {
       nombre 7
-      motif grille cercles rayons points
+      motif [grille, cercles, rayons, points]
       trou 0.64 0 0.64 0
       coin 0.34
       opaque 0.8
@@ -268,7 +268,7 @@ scene signature 3s {
     vue { position 0 0 4, regard 0 0 0, focale 1.6 }
     camera fixe
     swarm points {
-      forme code image
+      forme [code, image]
       code ./rainures.wgsl
       image $assets.mot
       nombre 60000

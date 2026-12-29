@@ -384,3 +384,62 @@ fn the_examples_of_the_readme_compile() {
         }
     }
 }
+
+/// Le film de « Start here », que les IA copient, se compile sans erreur ni avertissement.
+#[test]
+fn the_film_of_the_guide_compiles_without_warning() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../.agents/skills/mde/references/film-mdsl.md");
+    let text = std::fs::read_to_string(path)
+        .expect("film-mdsl.md")
+        .replace("\r\n", "\n");
+    let start = text.split("## Start here").nth(1).expect("Start here");
+    let block = start
+        .split("```mde\n")
+        .nth(1)
+        .and_then(|b| b.split("\n```").next())
+        .expect("un film");
+    let out = compile_source(block, "film.mdsl", None);
+    assert!(
+        out.diags.is_empty(),
+        "{:?}",
+        out.diags
+            .iter()
+            .map(|d| d.render(Some(block)))
+            .collect::<Vec<_>>()
+    );
+}
+
+/// Des mots seuls à la suite : une liste, avec un avertissement qui donne les deux écritures.
+#[test]
+fn words_without_quotes_are_reported() {
+    let out = compile_source(
+        "mde 5\nscene a \"A\" 1s {\n  layer ./t.tsx { texte Bonjour le monde, tags [a, b], position 0 1 2 }\n}",
+        "film.mdsl",
+        None,
+    );
+    let codes: Vec<&str> = out.diags.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["mots-sans-guillemets"]);
+    assert!(out.diags[0]
+        .aide
+        .as_deref()
+        .unwrap_or("")
+        .contains("\"Bonjour le monde\""));
+}
+
+/// Un mot français du langage d'avant : un avertissement qui donne le mot anglais.
+#[test]
+fn a_french_word_of_the_language_is_reported() {
+    let out = compile_source(
+        "mde 5\nscene a \"A\" 1s {\n  layer scene-3d { objet sphere { matiere laque } }\n}",
+        "film.mdsl",
+        None,
+    );
+    assert_eq!(out.diags.len(), 1);
+    assert_eq!(out.diags[0].code, "mot-du-langage");
+    assert!(out.diags[0]
+        .aide
+        .as_deref()
+        .unwrap_or("")
+        .contains("object"));
+}

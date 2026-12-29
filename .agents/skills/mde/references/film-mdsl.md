@@ -2,6 +2,43 @@
 
 `film.mdsl` is a short text that Motion Studio compiles into `film.json`. The words of the language are English (`scene`, `layer`, `object`, `let`, `for`…); every setting keeps its name from [film-json.md](film-json.md) (`sol`, `objets`, `matiere`…): only the way of writing changes. Any `film.json` is already a valid `film.mdsl`. When a project has `film.mdsl`, write that one: `film.json` is made from it, and a hand edit of `film.json` is refused.
 
+## Start here
+
+Copy this film, then change it. It compiles as it is.
+
+```mde
+mde 5
+title "Mon film"
+direction { format 16:9, fps 30, syncMode fixed, voiceSource silent, captions false, sfx false }
+
+scene ouverture "Ouverture" 4s {
+  narrationMode silent
+  layer scene-3d {
+    sol studio
+    vue { position 0 1.6 7, regard 0 1.3 0 }
+    object sphere {
+      matiere laque
+      keyframe 0s { position 0 5 0 }
+      keyframe 600ms { position 0 0 0, elan lance }
+    }
+  }
+  layer ./titre.tsx { de 0.8s, texte "Bonjour à tous" }
+}
+```
+
+Eight rules avoid nearly every error:
+
+1. **A text with spaces goes in quotes**: `texte "Bonjour à tous"`. Without quotes, `texte Bonjour à tous` is a list of three words, and a warning says so.
+2. **The words of the language are English**: `layer`, `object`, `keyframe`, `light`, `swarm`, `waypoint`. Never `calque`, `objet` or `cle`: a warning says so. The settings stay as in film.json: `sol`, `matiere`, `couleur`.
+3. **A scene is `scene <id> "<title>" <duration>`**: `scene ouverture "Ouverture" 4s {`.
+4. **One setting per line, or separated by commas**: `{ position 0 5 0, elan lance }`.
+5. **Several numbers make a list**: `position 0 1.6 7` is `[0, 1.6, 7]`.
+6. **A name is read with `$`**: `let accent = #ff4d12`, then `couleur $accent`. Inside a `for i in 0..3`, write `$i`.
+7. **Parentheses are computed before the render**: `($i * 0.5s)`. A formula with `t` that changes at each picture stays a text: `"sin(t * 3.) * 40."`.
+8. **Every `{` closes with `}`**, and a key appears once per block.
+
+When `project_write` answers with errors, each one gives the line, the column and the fix after `aide :`. Correct these lines only, then write again.
+
 ## Lines, not braces
 
 One setting per line: the key, then its value. Several values make a list. `//` starts a comment.

@@ -7,7 +7,7 @@
 - **Fait :** un langage texte, `film.mdsl`, compilé en Rust (`crates/ms-mde-lang`, aucune dépendance) en `film.json`. Tous les moteurs continuent de lire `film.json` : rien ne change pour le rendu.
 - **Les forces du JSON sont gardées par construction :** tout `film.json` est déjà un `film.mdsl` valide, et l'outil de migration réécrit n'importe quel `film.json` en texte MDE qui redonne exactement le même film. Vérifié sur les 16 films du dépôt (mesuré, test `corpus.rs`).
 - **Les faiblesses sont comblées :** valeurs nommées, modèles réutilisables, boucles, conditions, unités, calculs, commentaires, texte de plusieurs lignes, et des erreurs en français avec la ligne, la colonne et la correction proposée.
-- **Mesuré sur NEXORA :** 12 613 caractères de JSON deviennent 7 559 caractères de MDE (−40 %, sans commentaires ni indentation), et l'appareil photo, décrit deux fois dans le JSON, l'est une seule fois. Le texte se compile en un film identique au JSON d'origine (test `nexora_reecrit`).
+- **Mesuré sur NEXORA :** 12 613 caractères de JSON deviennent 7 567 caractères de MDE (−40 %, sans commentaires ni indentation), et l'appareil photo, décrit deux fois dans le JSON, l'est une seule fois. Le texte se compile en un film identique au JSON d'origine (test `nexora_reecrit`).
 - **Pas encore mesuré :** le nombre de jetons et le taux de réussite avec de vraies IA, modestes et avancées. C'est l'essai 1 du protocole, plus bas.
 
 Les fichiers du langage portent l'extension `.mdsl`, choisie le 29 décembre 2026 : `.mde` est déjà prise par Microsoft Access et Archicad, et `.mdsl` n'apparaît dans aucune base d'extensions consultée.
@@ -168,6 +168,8 @@ Le tableau de la partie 5. Chaque point a son test dans `crates/ms-mde-lang/test
 - **Fait :** `default`, `if` / `else`, `import` (limité au dossier du film), une carte de chaque valeur vers sa ligne (`--map`), les unités vérifiées selon la clé, la trigonométrie en degrés comme les angles du film.
 - **Fait :** le MCP. Une IA écrit `film.mdsl` avec `project_write` ; Motion Studio le compile en `film.json` (route `/api/langage/compile`) et répond avec les erreurs ligne par ligne. Écrire `film.json` à la main quand `film.mdsl` existe est refusé, pour ne pas perdre la modification au prochain passage.
 - **Fait :** `render-artistique.mjs` et `validate-mde.mjs` acceptent un `.mdsl` directement.
+- **Fait :** deux avertissements pour les petites IA : `mots-sans-guillemets` (`texte Bonjour le monde` donne une liste) et `mot-du-langage` (`objet` au lieu de `object`). Le guide `film-mdsl.md` commence par « Start here », un film à copier et huit règles, testé (`the_film_of_the_guide_compiles_without_warning`). Une extension VS Code colore les fichiers `.mdsl` : [editors/vscode-mdsl](../../editors/vscode-mdsl).
+- **La suite** (plan de fusion, ce que Rattle et Rust peuvent encore apporter, un rendu en Rust) : [mde-dsl-suite.md](mde-dsl-suite.md).
 - **Fait :** les README (anglais et français) montrent un `film.mdsl` complet. Le test `the_examples_of_the_readme_compile` les compile à chaque contrôle, sous Linux comme sous Windows, pour que la vitrine ne mente pas.
 
 ## 7. Mesures
@@ -182,7 +184,7 @@ Mesuré le 29 décembre 2026 avec `mde-lang mesure`, en caractères, avec les mo
 | `examples/visite-des-effets` | 4 940 | 3 986 | −19 % |
 | `examples/visite-3d` | 1 773 | 1 470 | −17 % |
 | NEXORA, migration automatique | 12 613 | 11 251 | −11 % |
-| **NEXORA, réécrit avec modèle et boucle** | 12 613 (tel qu'écrit) | 7 559 | **−40 %** |
+| **NEXORA, réécrit avec modèle et boucle** | 12 613 (tel qu'écrit) | 7 567 | **−40 %** |
 | Les 16 films | 181 488 | 161 376 | −11 % |
 
 Contre le JSON tel qu'il est écrit dans le dépôt, indenté, l'écart est bien plus grand (364 601 caractères contre 219 192 avec l'indentation). En jetons, ce sont des **estimations** : l'essai 1 les mesurera avec chaque modèle.
