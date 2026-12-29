@@ -1,6 +1,6 @@
 # Le langage MDE : la suite
 
-Écrit le 29 décembre 2026, à la demande de la personne. Trois parties : le plan pour fusionner `dsl-mde` avec la branche de travail, ce que Rattle et Rust peuvent encore apporter au langage, et une étude sur un rendu en Rust. **La partie 3 est une proposition : rien n'y est codé.** De la partie 2, l'ordre proposé a été codé le jour même, à la demande de la personne (voir « Fait le 29 décembre »). Le langage lui-même est décrit dans [mde-dsl.md](mde-dsl.md).
+Écrit le 29 décembre 2026, à la demande de la personne. Quatre parties : le plan pour fusionner `dsl-mde` avec la branche de travail, ce que Rattle et Rust peuvent encore apporter au langage, une étude sur un rendu en Rust, et une étude sur le SDK Artistique (`packages/artistique`). **Les parties 3 et 4 sont des propositions : rien n'y est codé.** De la partie 2, l'ordre proposé a été codé le jour même, à la demande de la personne (voir « Fait le 29 décembre »). Le langage lui-même est décrit dans [mde-dsl.md](mde-dsl.md).
 
 ## 1. Fusionner `dsl-mde` et `fix/v0.5.1-overhaul`
 
@@ -123,3 +123,58 @@ Chaque point se mesure comme le reste : moins de caractères écrits, moins d'er
 3. **Le texte en volume** (étape 5 de [mde-langage.md](mde-langage.md)) dans le moteur 3D, pour que les titres vivent dans les décors.
 
 Chaque étape se juge sur le même extrait de 10 secondes et le film d'entraînement 5, avec les images côte à côte. Aucun chiffre de cette partie n'est mesuré, sauf ceux marqués comme tels.
+
+## 4. Artistique : l'améliorer, et le passer en Rust ?
+
+« Artisque », dans la demande de la personne, est le SDK `@motion-studio/artistique` (`packages/artistique`). Le mot exact « artisque » n'apparaît nulle part dans le dépôt, et aucun dépôt de `inovachrist-eng` ne porte ce nom ni « artistique » (recherche GitHub du 29 décembre).
+
+### Ce qu'il est aujourd'hui
+
+56 fichiers TypeScript, environ 19 900 lignes (comptées le 29 décembre), 145 tests qui passent. Le serveur MCP et `scripts/render-artistique.mjs` l'utilisent. Il fait cinq métiers différents :
+
+| Métier | Fichiers principaux | Lignes (environ) |
+| --- | --- | --- |
+| **Lire et compléter le film** : versions anciennes, valeurs par défaut, jetons de style | `resolver.ts`, `ir.ts`, `migrator.ts`, `mde-v6.ts`, `tokens-resolver.ts` | 1 300 |
+| **Vérifier le film** | `validate.ts`, `validator-v7.ts`, `contracts.ts`, `contract-engine.ts`, `diagnostics.ts`, `contrast-guard.ts` | 2 400 |
+| **Calculer le mouvement** : courbes, physique, contraintes, caméra | `timeline.ts`, `physics.ts`, `kinematics-2d.ts`, `constraints.ts`, `camera.ts` | 1 200 |
+| **Écrire la page que Chrome dessine** : HTML, React, GSAP, Tailwind, code coloré | `compiler.ts`, `scene-page.ts`, `scene-react.ts`, `scene-use.ts`, `backgrounds.ts`, `shiki.ts` | 2 100 |
+| **Aider l'IA à créer** : pilote automatique, plans, modèles, styles, diagrammes, personnages | `autopilot.ts`, `planner.ts`, `archetypes.ts`, `templates.ts`, `style-packs.ts`, `vector-story.ts`, `diagrams.ts`… | 3 500 |
+
+Et `spatial-world-3d.ts` (1 270 lignes) dessine un monde 3D en WebGL écrit à la main, alors que le moteur Rust `ms-scene` fait aujourd'hui ce travail.
+
+### Ce qui ne va pas
+
+- **Le même format est vérifié à cinq endroits** : `validate.ts` et `validator-v7.ts` dans Artistique, `packages/mde-core` (TypeScript), `crates/ms-mde-core` (Rust) et maintenant `crates/ms-mde-lang`. Une règle ajoutée à l'un manque aux autres, et l'IA peut recevoir deux réponses différentes pour le même film.
+- **Les erreurs parlent de `film.json`, pas de `film.mdsl`** : « scène kerma, calque 3 ». Le langage sait pourtant quelle ligne a écrit chaque élément (`mde-lang compile --map`), mais Artistique ne s'en sert pas.
+- **Des noms de version dans les fichiers** (`validator-v7`, `mde-v6`, `autopilot-v54`) : on ne sait plus quelle partie est la règle d'aujourd'hui.
+- **Tout est exporté en bloc** (`index.ts`) : impossible de voir par les imports ce qui sert encore.
+
+### L'améliorer, même sans Rust
+
+1. **Les erreurs à la ligne du `.mdsl`** : quand le film vient de `film.mdsl`, chaque problème trouvé par Artistique est rapporté à la ligne qui l'a écrit, grâce à la carte du langage. C'est le plus utile pour l'IA, et c'est petit.
+2. **Un seul vérificateur** : garder une seule liste de règles, et faire des autres des appels à celle-là.
+3. **Retirer `spatial-world-3d.ts`** au profit de `scene-3d`, après avoir comparé les images des films qui l'utilisent.
+4. **Des noms sans version**, et des imports directs plutôt que le bloc `index.ts`.
+
+### Le passer en Rust ?
+
+**En partie, oui. En entier, non.**
+
+| Partie | En Rust ? | Pourquoi |
+| --- | --- | --- |
+| Lire et compléter le film | **Oui** | C'est le travail du langage (`ms-mde-lang`). La fenêtre Rust pourrait préparer un film sans Node |
+| Vérifier le film | **Oui, en premier** | Une seule vérification, dans le même crate que le langage : chaque erreur arrive avec sa ligne `.mdsl`, sa règle (`mde-lang explain`) et le même texte partout. `packages/mde-native` sait déjà appeler un programme Rust, avec un repli TypeScript |
+| Calculer le mouvement | **Oui, ensuite** | Des calculs purs, rapides en Rust, qui préparent les formules de l'étape 2 de [mde-langage.md](mde-langage.md) et peuvent nourrir `ms-scene` |
+| Écrire la page de Chrome | **Non** | React, GSAP, Tailwind et Shiki vivent en JavaScript ; les composants `.tsx` restent la porte de sortie du niveau 4 |
+| Aider l'IA à créer | **Pas maintenant** | Ce sont des choix d'auteur qui changent souvent ; TypeScript va plus vite pour les essayer |
+
+**Ce que ça ne changera pas** : la vitesse d'une vidéo. Artistique prépare chaque scène une fois ; le temps est passé à dessiner chaque image dans Chrome (mesuré : 90 ms de plus par image où un titre bouge) et dans le moteur 3D. Gagner du temps de rendu, c'est la partie 3, pas Artistique. Estimation : le passage en Rust des trois premières parties gagne en sûreté et en clarté, pas en minutes de rendu.
+
+### Les étapes proposées
+
+1. **Les erreurs d'Artistique à la ligne du `.mdsl`** (petit, sans Rust).
+2. **Une seule vérification en Rust** : porter les règles de `validate.ts` et `validator-v7.ts` dans le crate du langage, les appeler depuis TypeScript, et garder l'ancien code jusqu'à ce que les 16 films du dépôt et le banc donnent exactement les mêmes problèmes. Estimation : quelques jours.
+3. **La lecture et le mouvement en Rust**, avec des types TypeScript générés depuis Rust, comme ceux de l'ancien portail. Estimation : une à deux semaines.
+4. **Garder en TypeScript** la page de Chrome et l'aide à la création ; retirer `spatial-world-3d.ts` quand `scene-3d` le remplace sur les mêmes images.
+
+Chaque étape se juge sur les films du dépôt : mêmes problèmes trouvés, mêmes images, rien de perdu.
