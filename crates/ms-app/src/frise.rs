@@ -46,6 +46,10 @@ impl Ecran {
             }
         }
         let droite = Rect::from_min_max(pos2(place.left() + NOMS, place.top()), place.max);
+        // A film opens whole; a long one keeps pictures wide enough to be seen.
+        if self.zoom <= 0.0 {
+            self.zoom = ((droite.width() - 80.0) / self.film.duree().max(1.0)).clamp(4.0, 60.0);
+        }
         ui.scope_builder(egui::UiBuilder::new().max_rect(droite), |ui| {
             // The wheel moves along time; with Ctrl it comes closer, around the pointer.
             let (roue, pres) = ui.input(|i| (i.smooth_scroll_delta(), i.zoom_delta()));

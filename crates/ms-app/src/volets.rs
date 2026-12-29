@@ -129,12 +129,19 @@ impl Ecran {
                 t.doux,
             ));
             intertitre(ui, l("Ce que dit la voix", "What the voice says"), t);
-            let dit = if p.voix.is_empty() {
-                (l("Ce plan est muet.", "This scene is silent."), t.doux)
-            } else {
-                (p.voix.as_str(), t.encre)
+            let dit = self.film.dit(p);
+            let (mots, encre) = match (dit.is_empty(), self.film.onde.is_empty()) {
+                (false, _) => (dit.as_str(), t.encre),
+                (_, true) => (l("Ce plan est muet.", "This scene is silent."), t.doux),
+                _ => (
+                    l(
+                        "On entend l’enregistrement. Ses mots ne sont pas écrits.",
+                        "The recording is heard. Its words are not written.",
+                    ),
+                    t.doux,
+                ),
             };
-            ui.label(phrase(dit.0, 14.0, dit.1));
+            ui.label(phrase(mots, 14.0, encre));
             intertitre(
                 ui,
                 l(

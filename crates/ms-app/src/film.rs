@@ -28,6 +28,8 @@ pub struct Film {
     pub plans: Vec<Plan>,
     /// Highest point of the voice, `ONDE` times each second, from 0 to 1.
     pub onde: Vec<f32>,
+    /// The words of a recorded voice, and the second of the film where each begins.
+    mots: Vec<(f32, String)>,
     avant: Vec<String>,
     vu: Option<SystemTime>,
 }
@@ -111,6 +113,29 @@ fn onde(fichier: &Path) -> Option<Vec<f32>> {
     }
 }
 
+/// What was heard in the recording, word by word, when it was listened to.
+fn mots(dossier: &Path, v: &Value) -> Vec<(f32, String)> {
+    if v["direction"]["audioTrack"].is_null() {
+        return Vec::new();
+    }
+    let donnees = v["imports"]["data"].as_object().into_iter().flatten();
+    let lu = donnees
+        .filter(|(nom, _)| nom.ends_with("-mots"))
+        .filter_map(|(_, f)| std::fs::read(dossier.join(f.as_str()?)).ok())
+        .find_map(|b| serde_json::from_slice::<Value>(&b).ok())
+        .unwrap_or_default();
+    let rythme = lu["sampleRate"].as_f64().unwrap_or(1.0).max(1.0);
+    let liste = lu["words"].as_array().into_iter().flatten();
+    liste
+        .filter_map(|m| {
+            Some((
+                (m["start"].as_f64()? / rythme) as f32,
+                m["w"].as_str()?.to_owned(),
+            ))
+        })
+        .collect()
+}
+
 fn date(p: &Path) -> Option<SystemTime> {
     p.metadata().and_then(|m| m.modified()).ok()
 }
@@ -153,6 +178,7 @@ impl Film {
             texte: String::new(),
             plans: Vec::new(),
             onde: Vec::new(),
+            mots: Vec::new(),
             avant: Vec::new(),
             vu: None,
         }
@@ -167,8 +193,9 @@ impl Film {
             .unwrap_or("16:9")
             .to_owned();
         self.plans = plans(&v);
+        let dossier = self.fichier.parent().unwrap_or(Path::new("."));
+        self.mots = mots(dossier, &v);
         if self.onde.is_empty() {
-            let dossier = self.fichier.parent().unwrap_or(Path::new("."));
             self.onde = v["direction"]["audioTrack"]
                 .as_str()
                 .and_then(|p| onde(&dossier.join(p)))
@@ -176,6 +203,17 @@ impl Film {
         }
         self.texte = texte;
         Ok(())
+    }
+    /// What is said during a scene, written for it or heard in the recording.
+    pub fn dit(&self, p: &Plan) -> String {
+        if !p.voix.is_empty() {
+            return p.voix.clone();
+        }
+        let la = self
+            .mots
+            .iter()
+            .filter(|m| (p.debut..p.debut + p.duree).contains(&m.0));
+        la.map(|m| m.1.as_str()).collect::<Vec<_>>().join(" ")
     }
     /// Takes what an AI, or another program, wrote. True when the film is no longer the same.
     pub fn relis(&mut self) -> bool {
@@ -300,6 +338,22 @@ mod tests {
         );
         assert_eq!(f.plans[1].reperes, [3.0]);
         std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn a_recorded_voice_says_its_words_in_the_right_scene() {
+        let d = std::env::temp_dir().join(format!("ms-app-mots-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let mots = r#"{"sampleRate":100,"words":[{"w":"Bonjour","start":10},{"w":"toi","start":150},{"w":"demain","start":200}]}"#;
+        std::fs::write(d.join("m.json"), mots).unwrap();
+        let film = r#"{"direction":{"audioTrack":"./v.wav"},"imports":{"data":{"v-mots":"./m.json"}},"scenes":[{"id":"a","durationSec":2},{"id":"b","durationSec":3}]}"#;
+        std::fs::write(d.join("film.json"), film).unwrap();
+        let f = Film::ouvre(&d.join("film.json")).unwrap();
+        assert_eq!(
+            (f.dit(&f.plans[0]), f.dit(&f.plans[1])),
+            ("Bonjour toi".into(), "demain".into())
+        );
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

@@ -525,12 +525,12 @@ impl PageAtelier {
                 pos2((r.right() - 290.0).max(r.left() + 150.0), r.top() + 20.0),
                 pos2(r.right() - 24.0, r.top() + 58.0),
             );
-            ui.scope_builder(egui::UiBuilder::new().max_rect(champ), |ui| {
-                if chercher(ui, &mut self.cherche, t) {
-                    self.page_du_haut = true;
-                    self.entre();
-                }
-            });
+            // Beside the title: it takes no room of its own under it.
+            let mut coin = ui.new_child(egui::UiBuilder::new().max_rect(champ));
+            if chercher(&mut coin, &mut self.cherche, t) {
+                self.page_du_haut = true;
+                self.entre();
+            }
             let cartes = self.cartes.take().unwrap_or_default();
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
@@ -748,11 +748,11 @@ impl PageAtelier {
                 ui.add_space(4.0);
                 for (nom, v) in &regles {
                     let mut j = machine(nom.as_str(), 12.5, t.encre);
-                    let dit = v["dit"]
+                    // Their use is written in French only: in English, their kind is said.
+                    let dit = v["role"]
                         .as_str()
-                        .or(v["description"].as_str())
-                        .or(v["type"].as_str())
-                        .unwrap_or_default();
+                        .filter(|_| !style::anglais())
+                        .unwrap_or_else(|| sorte(v["type"].as_str().unwrap_or_default()));
                     let suite = phrase(format!("   {dit}"), 12.5, t.doux);
                     j.append(&suite.text, 0.0, suite.sections[0].format.clone());
                     ui.label(j);
@@ -802,6 +802,24 @@ fn chercher(ui: &mut Ui, mots: &mut String, t: &Teintes) -> bool {
             });
         });
     change
+}
+
+fn sorte(nom: &str) -> &str {
+    let (fr, en) = match nom {
+        "nombre" => (nom, "number"),
+        "couleur" => (nom, "colour"),
+        "seconde" => (nom, "second"),
+        "texte" => (nom, "text"),
+        "liste" => (nom, "list"),
+        "objet" => ("groupe", "group"),
+        "choix" => (nom, "choice"),
+        "element" => ("composant", "component"),
+        "libre" => (nom, "free"),
+        "video" => ("vidéo", "video"),
+        "oui-non" => ("oui ou non", "yes or no"),
+        _ => (nom, nom),
+    };
+    l(fr, en)
 }
 
 /// The five colours at work, as a film uses them.

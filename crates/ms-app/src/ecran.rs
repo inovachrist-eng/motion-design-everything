@@ -99,7 +99,8 @@ impl Ecran {
             temps: 0.0,
             lecture: false,
             choisi: 0,
-            zoom: 9.0,
+            // Chosen by the timeline, once it knows its width.
+            zoom: 0.0,
             volet: Volet::Plan,
             brouillon: (usize::MAX, String::new()),
             faute: None,
@@ -297,8 +298,8 @@ impl Ecran {
                         "This scene is not drawn yet.",
                     ),
                     l(
-                        "Demande à l’IA d’en faire une image.",
-                        "Ask the AI to make a picture of it.",
+                        "Demande une image à l’IA, ou clique sur « Faire la vidéo ».",
+                        "Ask the AI for a picture, or press “Make the video”.",
                     ),
                 )
             };
