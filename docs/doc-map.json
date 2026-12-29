@@ -46,12 +46,6 @@
       "docs": ["README.md", "docs/ARCHITECTURE.md"]
     },
     {
-      "name": "Video Engine & Scene Library",
-      "codePrefixes": ["apps/render-worker/", "packages/video-engine/", "packages/scene-library/"],
-      "severity": "mandatory",
-      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/PERFORMANCE_PLAN.md"]
-    },
-    {
       "name": "MCP Server & Shared Schemas",
       "codePrefixes": ["apps/mcp-server/", "packages/shared-schemas/"],
       "severity": "mandatory",

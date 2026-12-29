@@ -30,8 +30,6 @@ State: accepted on 27 December 2026. One commit per lot, one proof at the end of
 | `scripts/` | The commands |
 | `docs/`, `docs/archives/` | The explanations; the old plans |
 
-No other file imports them, so to be removed if you agree: `apps/render-worker`, `packages/media-engine`, `packages/scene-library`, `packages/video-engine`.
-
 ## Where the files go
 
 A project is a folder, with a single path to give to the AI:

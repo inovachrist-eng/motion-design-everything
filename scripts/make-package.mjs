@@ -54,7 +54,7 @@ const put = (name, bytes, mode = 0o644) => {
 // 1. The engine: what Git follows, without the tests, what only serves development, and the recorded sounds:
 // their licence (Pixabay) forbids handing them out as files. The engine computes its own, see soundFile().
 const engine = path.join(out, 'moteur');
-const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json', 'portail/package.json', 'apps/render-worker/package.json'];
+const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json', 'portail/package.json'];
 const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\/sfx\//.test(f) && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|icones|agent-bench|marque-version/.test(f));
 for (const f of files) {
   fs.mkdirSync(path.dirname(path.join(engine, f)), { recursive: true });
