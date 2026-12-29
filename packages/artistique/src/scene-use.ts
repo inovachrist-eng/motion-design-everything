@@ -231,7 +231,7 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
     let rules = built?.settings;
     if (!built) {
       const file = fileOf(n.use, baseDir);
-      if (!file) { say(`${where}.use`, `Component "${n.use}" is not in this project`, n.use.startsWith('./') ? 'Create this .tsx file next to film.json.' : `Bring it with atelier_use, or use ${Object.keys(BUILT_IN).join(', ')}, or a component of the project ("./name.tsx").`); return; }
+      if (!file) { say(`${where}.use`, `Component "${n.use}" is not in this project`, n.use.startsWith('./') ? 'Create this .tsx file next to film.mdsl.' : `Bring it with atelier_use, or use ${Object.keys(BUILT_IN).join(', ')}, or a component of the project ("./name.tsx").`); return; }
       try { rules = settingsOf(n.use, file, baseDir); } catch (e) { say(`${where}.use`, `The settings of "${n.use}" cannot be read: ${(e as Error).message}`, 'Correct its reglages.json.'); return; }
     }
     if (rules) fields(n.props ?? {}, rules, `${where}.props`);

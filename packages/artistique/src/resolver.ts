@@ -252,7 +252,7 @@ export function resolveMdeProject(
         : spec.direction.music.path;
       spec.music = { path: musicPath, volume: spec.direction.music.volume };
     }
-    // Written next to film.json, like every other file of the film.
+    // Written next to film.mdsl, like every other file of the film.
     if (spec.music?.path && !path.isAbsolute(spec.music.path)) spec.music.path = safeResolveLocal(opts.baseDir, spec.music.path, opts.repoRoot);
   }
 

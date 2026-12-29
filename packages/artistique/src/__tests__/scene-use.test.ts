@@ -130,7 +130,7 @@ describe('a film led by its music', () => {
     expect(spec.direction).toMatchObject({ audioTrack: path.join(dir, 'voix', 'musique.wav'), syncMode: 'audioTrack', voiceSource: 'audioTrack' });
     expect(spec.scenes[1]!.customHtml).toContain('"startSec":2,"durationSec":2,"bpm":120');
   }, 40_000);
-  it('finds the background music next to film.json, and refuses two sounds in the same place', () => {
+  it('finds the background music next to film.mdsl, and refuses two sounds in the same place', () => {
     expect(resolveMdeProject(film({ music: { path: './voix/musique.wav' } }) as never, { baseDir: dir }).spec.music?.path).toBe(path.join(dir, 'voix', 'musique.wav'));
     expect(() => resolveMdeProject(film({ soundtrack: './voix/musique.wav', audioTrack: './voix/musique.wav' }) as never, { baseDir: dir })).toThrow(/either soundtrack/);
   }, 40_000);
