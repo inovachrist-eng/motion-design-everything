@@ -34,11 +34,16 @@ pub struct AppState {
     pub bind_addr: String,
     pub queue: RenderQueue,
     pub atelier: Atelier,
+    /// Shows the window. Absent when the program runs without a screen.
+    pub window: Option<OpenWindow>,
 }
+/// Asks the desktop side of the program to show its window.
+pub type OpenWindow = Arc<dyn Fn() + Send + Sync>;
 
 pub fn build_router(state: AppState) -> Router {
     let api_routes = Router::new()
         .route("/health", get(health))
+        .route("/window", post(show_window))
         .route("/metrics/live", get(metrics_live))
         .route("/metrics/history", get(metrics_history))
         .route("/recommendations", get(list_recommendations))
@@ -223,6 +228,14 @@ impl IntoResponse for ApiError {
         )
             .into_response()
     }
+}
+
+/// A second copy of the program, or an AI, asks for the window.
+async fn show_window(State(state): State<AppState>) -> Json<serde_json::Value> {
+    if let Some(open) = &state.window {
+        open();
+    }
+    Json(serde_json::json!({ "shown": state.window.is_some() }))
 }
 
 async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
@@ -661,6 +674,7 @@ mod tests {
         );
         let library = ms_films::Library::new(Arc::new(places));
         let state = AppState {
+            window: None,
             atelier: Atelier::new(library.places().atelier.clone(), library.clone()),
             queue: RenderQueue::open(db.clone(), library).await.unwrap(),
             db,

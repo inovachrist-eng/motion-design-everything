@@ -2,12 +2,13 @@
 
 use crate::mouvement::{arrivee, eveil};
 use crate::reliees::Reliees;
-use crate::style::{dessin, ecris, icone, puce, texte, touche, Teintes};
+use crate::style::{dessin, ecris, icone, l, puce, texte, touche, Teintes};
 use eframe::egui::{
     self, pos2, vec2, Area, Color32, Context, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers,
     Popup, PopupCloseBehavior, Rect, RectAlign, Sense, TextEdit, Ui,
 };
 use ms_agents::ias::Ia;
+use ms_core::dis;
 
 pub enum Geste {
     Envoie(String),
@@ -76,7 +77,7 @@ fn qui(
     t: &Teintes,
 ) -> Option<Geste> {
     let mut geste = None;
-    let nom = ia.map_or("Choisir une IA", |i| i.nom);
+    let nom = ia.map_or(l("Choisir une IA", "Choose an AI"), |i| i.nom);
     let g = ui.painter().layout_job(texte(nom, 13.0, 600.0, t.encre));
     let (b, rep) = ui.allocate_exact_size(vec2(g.size().x + 50.0, 32.0), Sense::click());
     let vu = eveil(ui.ctx(), rep.id.with("vu"), rep.hovered());
@@ -106,7 +107,13 @@ fn qui(
         13.0,
         t.doux,
     );
-    touche(ui, &rep, &format!("IA : {nom}. Changer"), false, t);
+    touche(
+        ui,
+        &rep,
+        &dis!("IA : {nom}. Changer", "AI: {nom}. Change"),
+        false,
+        t,
+    );
     let cadre = Frame::new()
         .fill(t.surface)
         .corner_radius(14.0)
@@ -158,11 +165,17 @@ fn qui(
             };
             for i in r.pretes() {
                 let ici = ia.is_some_and(|a| a.nom == i.nom);
-                if ligne(ui, if ici { icone::FAIT } else { "" }, i.nom, i.maison, ici) {
+                if ligne(ui, if ici { icone::FAIT } else { "" }, i.nom, i.chez(), ici) {
                     geste = Some(Geste::Choisit(i));
                 }
             }
-            if ligne(ui, icone::PLUS, "Relier une autre IA", "", false) {
+            if ligne(
+                ui,
+                icone::PLUS,
+                l("Relier une autre IA", "Connect another AI"),
+                "",
+                false,
+            ) {
                 geste = Some(Geste::Modeles);
             }
         });
@@ -253,10 +266,18 @@ impl Barre {
                         };
                         let fin = |ui: &mut Ui, geste: &mut Option<Geste>| {
                             if occupe {
-                                if rond(ui, icone::ARRETER, "Arrêter l’IA", true, t) {
+                                if rond(
+                                    ui,
+                                    icone::ARRETER,
+                                    l("Arrêter l’IA", "Stop the AI"),
+                                    true,
+                                    t,
+                                ) {
                                     *geste = Some(Geste::Arrete);
                                 }
-                            } else if rond(ui, icone::ENVOYER, "Envoyer", !vide, t) || envoie {
+                            } else if rond(ui, icone::ENVOYER, l("Envoyer", "Send"), !vide, t)
+                                || envoie
+                            {
                                 *geste = Some(Geste::Envoie(String::new()));
                             }
                         };
@@ -277,9 +298,9 @@ impl Barre {
                             geste = qui(ui, ia, occupe, r, t);
                             if let Some(p) = ou.plan {
                                 let nom = if self.ce_plan {
-                                    format!("Plan « {p} »")
+                                    dis!("Plan « {p} »", "Scene “{p}”")
                                 } else {
-                                    "Tout le film".into()
+                                    l("Tout le film", "The whole film").into()
                                 };
                                 if puce(
                                     ui,
@@ -292,9 +313,10 @@ impl Barre {
                                     self.ce_plan,
                                     t,
                                 )
-                                .on_hover_text(
+                                .on_hover_text(l(
                                     "Dit à l’IA si ta demande vise ce plan ou tout le film",
-                                )
+                                    "Tells the AI whether you mean this scene or the whole film",
+                                ))
                                 .clicked()
                                 {
                                     self.ce_plan = !self.ce_plan;
@@ -305,8 +327,11 @@ impl Barre {
                                 |ui| {
                                     fin(ui, &mut geste);
                                     if let Some(m) = ou.montage {
-                                        if puce(ui, icone::MONTAGE, "Montage", m, t)
-                                            .on_hover_text("Ouvrir la frise et les réglages (M)")
+                                        if puce(ui, icone::MONTAGE, l("Montage", "Editing"), m, t)
+                                            .on_hover_text(l(
+                                                "Ouvrir la frise et les réglages (M)",
+                                                "Open the timeline and the settings (M)",
+                                            ))
                                             .clicked()
                                         {
                                             geste = Some(Geste::Montage(!m));
@@ -353,7 +378,7 @@ pub fn propose_montage(ctx: &Context, place: Rect, hauteur: f32, t: &Teintes) ->
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         let g = ui.painter().layout_job(texte(
-                            "Veux-tu passer en montage ?",
+                            l("Veux-tu passer en montage ?", "Switch to editing?"),
                             13.5,
                             580.0,
                             t.surface,
@@ -364,7 +389,7 @@ pub fn propose_montage(ctx: &Context, place: Rect, hauteur: f32, t: &Teintes) ->
                             egui::WidgetInfo::labeled(
                                 egui::Role::Label,
                                 true,
-                                "Veux-tu passer en montage ?",
+                                l("Veux-tu passer en montage ?", "Switch to editing?"),
                             )
                         });
                         ui.painter().galley(
@@ -382,10 +407,12 @@ pub fn propose_montage(ctx: &Context, place: Rect, hauteur: f32, t: &Teintes) ->
                             filet: t.encre.lerp_to_gamma(t.surface, 0.3),
                             ..*t
                         };
-                        if puce(ui, icone::MONTAGE, "Montage", true, &envers).clicked() {
+                        if puce(ui, icone::MONTAGE, l("Montage", "Editing"), true, &envers)
+                            .clicked()
+                        {
                             dit = Some(true);
                         }
-                        if puce(ui, "", "Plus tard", false, &envers).clicked() {
+                        if puce(ui, "", l("Plus tard", "Later"), false, &envers).clicked() {
                             dit = Some(false);
                         }
                     });

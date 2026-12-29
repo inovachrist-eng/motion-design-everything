@@ -3,8 +3,9 @@
 use crate::ecran::{heure, Ecran};
 use crate::film::{COURT, ONDE};
 use crate::mouvement::{est_calme, eveil, glisse, insiste, TRAJET, VITE};
-use crate::style::{chiffres, ecris, etiquette, texte, titre, touche, Teintes};
+use crate::style::{chiffres, ecris, etiquette, l, texte, titre, touche, Teintes};
 use eframe::egui::{self, epaint::RectShape, pos2, vec2, Color32, Rect, ScrollArea, Sense, Ui};
+use ms_core::dis;
 
 const NOMS: f32 = 76.0;
 const REGLE: f32 = 26.0;
@@ -32,11 +33,11 @@ impl Ecran {
         };
         let haut = [REGLE, REGLE + PLANS + VIDE + voix, REGLE + PLANS + VIDE];
         for (nom, y) in [
-            ("Plans", haut[0] + PLANS / 2.0),
-            ("Calques", haut[1] + CALQUE / 2.0 - 1.0),
-            ("Voix", haut[2] + VOIX / 2.0),
+            (l("Plans", "Scenes"), haut[0] + PLANS / 2.0),
+            (l("Calques", "Layers"), haut[1] + CALQUE / 2.0 - 1.0),
+            (l("Voix", "Voice"), haut[2] + VOIX / 2.0),
         ] {
-            if place.top() + y + 8.0 < place.bottom() && (nom != "Voix" || voix > 0.0) {
+            if place.top() + y + 8.0 < place.bottom() && (nom != l("Voix", "Voice") || voix > 0.0) {
                 ecris(
                     ui.painter(),
                     pos2(place.left() + 16.0, place.top() + y),
@@ -127,7 +128,13 @@ impl Ecran {
         let x = |s: f32| r.left() + s * zoom;
         let regle = Rect::from_min_size(r.min, vec2(r.width(), REGLE));
         let temps = ui.interact(regle, ui.scope_id().with("regle"), Sense::click_and_drag());
-        temps.widget_info(|| egui::WidgetInfo::slider(true, self.temps as f64, "Moment du film"));
+        temps.widget_info(|| {
+            egui::WidgetInfo::slider(
+                true,
+                self.temps as f64,
+                l("Moment du film", "Moment of the film"),
+            )
+        });
         if let Some(p) = temps.interact_pointer_pos() {
             self.lecture = false;
             self.va((p.x - r.left()) / zoom);
@@ -166,7 +173,7 @@ impl Ecran {
             touche(
                 ui,
                 &rep,
-                &format!("Plan {}, {}", p.cle, heure(p.duree)),
+                &dis!("Plan {}, {}", "Scene {}, {}", p.cle, heure(p.duree)),
                 ici,
                 t,
             );
@@ -220,7 +227,7 @@ impl Ecran {
                     egui::WidgetInfo::slider(
                         true,
                         p.duree as f64,
-                        format!("Durée du plan {}", p.cle),
+                        dis!("Durée du plan {}", "Length of scene {}", p.cle),
                     )
                 });
                 if prise.hovered() || prise.dragged() {
@@ -279,7 +286,7 @@ impl Ecran {
                     egui::WidgetInfo::labeled(
                         egui::Role::Button,
                         true,
-                        format!("Calque {}, plan {}", c.nom, p.cle),
+                        dis!("Calque {}, plan {}", "Layer {}, scene {}", c.nom, p.cle),
                     )
                 });
                 if calque.hovered() && ici {

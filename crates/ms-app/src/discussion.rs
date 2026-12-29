@@ -1,8 +1,10 @@
 //! The conversation with the AI that works on the film: what it says, and each thing it does.
 
 use crate::mains::Mains;
+use crate::style::l;
 use ms_agents::ias::Ia;
 use ms_agents::{conso, Choix, Conso, Demarrage, Etat, Evenement, Genre, Lien, Memoire, Ordre};
+use ms_core::dis;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -84,28 +86,28 @@ Réponds dans la langue de la personne, en peu de mots : ce que tu as fait, puis
 /// The name of a step, for a person.
 fn clair(nom: &str) -> String {
     match nom {
-        "voir_film" => "Regarde le film",
-        "lire_plan" => "Lit un plan",
-        "ecrire_plan" => "Écrit un plan",
-        "ecrire_film" => "Écrit le film",
-        "lire_fichier" | "Read" => "Lit un fichier",
-        "Write" => "Écrit un fichier",
-        "Edit" | "MultiEdit" => "Change un fichier",
-        "Glob" | "Grep" => "Cherche dans le projet",
-        "WebSearch" => "Cherche sur internet",
-        "WebFetch" => "Lit une page",
-        "Task" | "Agent" => "Confie une tâche",
-        "ecriture" => "Spécialiste de l’écriture",
-        "image" => "Spécialiste de l’image",
-        "son" => "Spécialiste du son",
-        "relecture" => "Relecture",
-        "get_skill" => "Lit le guide",
-        "project_get" => "Regarde le film",
-        "project_write" => "Écrit le film",
-        "project_preview" => "Dessine des images",
-        "project_render" => "Lance le rendu",
-        "check_sound" => "Écoute le son",
-        "atelier_search" => "Cherche dans l’atelier",
+        "voir_film" => l("Regarde le film", "Looks at the film"),
+        "lire_plan" => l("Lit un plan", "Reads a scene"),
+        "ecrire_plan" => l("Écrit un plan", "Writes a scene"),
+        "ecrire_film" => l("Écrit le film", "Writes the film"),
+        "lire_fichier" | "Read" => l("Lit un fichier", "Reads a file"),
+        "Write" => l("Écrit un fichier", "Writes a file"),
+        "Edit" | "MultiEdit" => l("Change un fichier", "Changes a file"),
+        "Glob" | "Grep" => l("Cherche dans le projet", "Searches the project"),
+        "WebSearch" => l("Cherche sur internet", "Searches the internet"),
+        "WebFetch" => l("Lit une page", "Reads a page"),
+        "Task" | "Agent" => l("Confie une tâche", "Hands over a task"),
+        "ecriture" => l("Spécialiste de l’écriture", "Writing specialist"),
+        "image" => l("Spécialiste de l’image", "Picture specialist"),
+        "son" => l("Spécialiste du son", "Sound specialist"),
+        "relecture" => l("Relecture", "Review"),
+        "get_skill" => l("Lit le guide", "Reads the guide"),
+        "project_get" => l("Regarde le film", "Looks at the film"),
+        "project_write" => l("Écrit le film", "Writes the film"),
+        "project_preview" => l("Dessine des images", "Draws pictures"),
+        "project_render" => l("Lance le rendu", "Starts the render"),
+        "check_sound" => l("Écoute le son", "Listens to the sound"),
+        "atelier_search" => l("Cherche dans l’atelier", "Searches the atelier"),
         _ => return nom.replace('_', " "),
     }
     .into()
@@ -120,18 +122,32 @@ pub fn resume(blocs: &[Bloc]) -> String {
             .count()
     };
     let mots: Vec<String> = [
-        (Genre::Lire, "lecture"),
-        (Genre::Chercher, "recherche"),
-        (Genre::Ecrire, "écriture"),
-        (Genre::Lancer, "commande"),
-        (Genre::Agent, "spécialiste"),
-        (Genre::Autre, "action"),
+        (Genre::Lire, l(["lecture", "lectures"], ["read", "reads"])),
+        (
+            Genre::Chercher,
+            l(["recherche", "recherches"], ["search", "searches"]),
+        ),
+        (
+            Genre::Ecrire,
+            l(["écriture", "écritures"], ["write", "writes"]),
+        ),
+        (
+            Genre::Lancer,
+            l(["commande", "commandes"], ["command", "commands"]),
+        ),
+        (
+            Genre::Agent,
+            l(
+                ["spécialiste", "spécialistes"],
+                ["specialist", "specialists"],
+            ),
+        ),
+        (Genre::Autre, ["action", "actions"]),
     ]
     .into_iter()
     .filter_map(|(g, nom)| match compte(g) {
         0 => None,
-        1 => Some(format!("1 {nom}")),
-        n => Some(format!("{n} {nom}s")),
+        n => Some(format!("{n} {}", nom[usize::from(n > 1)])),
     })
     .collect();
     if !mots.is_empty() {
@@ -147,7 +163,11 @@ pub fn resume(blocs: &[Bloc]) -> String {
             }
         })
         .sum();
-    format!("Réflexion de {} s", (pense.round() as u64).max(1))
+    dis!(
+        "Réflexion de {} s",
+        "Thought for {} s",
+        (pense.round() as u64).max(1)
+    )
 }
 
 impl Tour {
@@ -318,7 +338,7 @@ impl Discussion {
     }
     /// The sign-in goes on: the same question waits behind it.
     pub fn reprend(&mut self) {
-        self.attente = Some("Termine dans ton navigateur");
+        self.attente = Some(l("Termine dans ton navigateur", "Finish in your browser"));
         if let Some(t) = self.tours.last_mut() {
             t.a = None;
             t.blocs.retain(|b| !matches!(b, Bloc::Connexion(_)));

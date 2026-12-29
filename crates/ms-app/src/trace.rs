@@ -4,14 +4,15 @@ use crate::discussion::{resume, Bloc, Discussion, Tour};
 use crate::memoire;
 use crate::mouvement::{arrivee, est_calme, eveil};
 use crate::style::{
-    self, bouton, dessin, etiquette, icone, machine, miroite, phrase, riche, texte, titre, touche,
-    Teintes,
+    self, bouton, dessin, etiquette, icone, l, machine, miroite, phrase, riche, texte, titre,
+    touche, Teintes,
 };
 use eframe::egui::{
     self, collapsing_header::CollapsingState, epaint::QuadraticBezierShape, pos2, vec2, Color32,
     CornerRadius, Frame, Id, Margin, Pos2, Rect, ScrollArea, Sense, Stroke, Ui,
 };
 use ms_agents::{Choix, Etat, Genre, Ordre};
+use ms_core::dis;
 use serde_json::Value;
 
 /// What the person asked from the conversation.
@@ -249,7 +250,7 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
             etat: Etat::EnCours,
             ..
         }) if vivant => nom.clone(),
-        Some(Bloc::Pensee { a: None, .. }) if vivant => "Réfléchit".into(),
+        Some(Bloc::Pensee { a: None, .. }) if vivant => l("Réfléchit", "Thinking").into(),
         _ => resume(blocs),
     };
     let job = if vivant && !est_calme(ui.ctx()) {
@@ -279,7 +280,7 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
                     duree = format!("{} s", (a.unwrap_or(maintenant) - de).round() as u64);
                     Rang {
                         quoi: icone::PENSEE,
-                        nom: "Réflexion",
+                        nom: l("Réflexion", "Thought"),
                         sujet: &duree,
                         etat: if a.is_some() {
                             Etat::Fait
@@ -366,10 +367,15 @@ fn attend(ui: &mut Ui, b: &mut Bloc, nom_ia: &str, t: &Teintes) -> Option<Voulu>
             choix,
             dit,
         } => carte(ui, t, |ui| {
-            ui.label(texte("Je peux ?", 14.0, 640.0, t.encre));
+            ui.label(texte(l("Je peux ?", "May I?"), 14.0, 640.0, t.encre));
             ui.label(phrase(quoi.as_str(), 13.5, t.doux));
             if let Some(d) = dit {
-                ui.label(texte(format!("Ta réponse : {d}"), 13.0, 560.0, t.encre));
+                ui.label(texte(
+                    dis!("Ta réponse : {d}", "Your answer: {d}"),
+                    13.0,
+                    560.0,
+                    t.encre,
+                ));
                 return;
             }
             let mut pris = None;
@@ -390,12 +396,15 @@ fn attend(ui: &mut Ui, b: &mut Bloc, nom_ia: &str, t: &Teintes) -> Option<Voulu>
         }),
         Bloc::Connexion(moyens) => carte(ui, t, |ui| {
             ui.label(texte(
-                format!("{nom_ia} attend ta connexion."),
+                dis!(
+                    "{nom_ia} attend ta connexion.",
+                    "{nom_ia} is waiting for you to sign in."
+                ),
                 14.0,
                 640.0,
                 t.encre,
             ));
-            ui.label(phrase("Elle se fait dans ton navigateur. Motion Studio ne voit ni ton mot de passe, ni ton compte.", 13.5, t.doux));
+            ui.label(phrase(l("Elle se fait dans ton navigateur. Motion Studio ne voit ni ton mot de passe, ni ton compte.", "It happens in your browser. Motion Studio sees neither your password nor your account."), 13.5, t.doux));
             ui.horizontal_wrapped(|ui| {
                 // Keys have their own place, in Modèles.
                 for (i, m) in moyens
@@ -405,7 +414,8 @@ fn attend(ui: &mut Ui, b: &mut Bloc, nom_ia: &str, t: &Teintes) -> Option<Voulu>
                 {
                     if bouton(
                         ui,
-                        &m.nom.replace("Log in with", "Se connecter avec"),
+                        &m.nom
+                            .replace("Log in with", l("Se connecter avec", "Sign in with")),
                         i == 0,
                         t,
                     )
@@ -414,7 +424,7 @@ fn attend(ui: &mut Ui, b: &mut Bloc, nom_ia: &str, t: &Teintes) -> Option<Voulu>
                         voulu = Some(Voulu::SeConnecte(m.id.clone()));
                     }
                 }
-                if bouton(ui, "C’est fait, reprends", false, t).clicked() {
+                if bouton(ui, l("C’est fait, reprends", "Done, carry on"), false, t).clicked() {
                     voulu = Some(Voulu::Recommence);
                 }
             });
@@ -426,10 +436,10 @@ fn attend(ui: &mut Ui, b: &mut Bloc, nom_ia: &str, t: &Teintes) -> Option<Voulu>
                 ui.add(egui::Label::new(phrase(m.as_str(), 13.5, t.encre)).wrap());
             });
             ui.horizontal(|ui| {
-                if bouton(ui, "Réessayer", true, t).clicked() {
+                if bouton(ui, l("Réessayer", "Try again"), true, t).clicked() {
                     voulu = Some(Voulu::Recommence);
                 }
-                if bouton(ui, "Voir les modèles", false, t).clicked() {
+                if bouton(ui, l("Voir les modèles", "See the models"), false, t).clicked() {
                     voulu = Some(Voulu::Modeles);
                 }
             });
@@ -468,7 +478,7 @@ fn tour(
     let vivant = tour.a.is_none();
     if vivant && tour.blocs.is_empty() {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-        let mot = attente.map_or_else(|| format!("{nom_ia} arrive"), Into::into);
+        let mot = attente.map_or_else(|| dis!("{nom_ia} arrive", "{nom_ia} is coming"), Into::into);
         let job = if est_calme(ui.ctx()) {
             texte(&mot, 13.5, 560.0, t.doux)
         } else {
@@ -502,8 +512,9 @@ fn tour(
     if let (Some(c), false) = (&tour.conso, vivant) {
         let prix = c.cout.map_or(String::new(), |c| format!(", {c:.2} $"));
         ui.label(texte(
-            format!(
+            dis!(
                 "{} jetons lus, {} écrits{prix}",
+                "{} tokens read, {} written{prix}",
                 nombre(c.entree + c.cache),
                 nombre(c.sortie)
             ),
@@ -515,13 +526,21 @@ fn tour(
     voulu
 }
 
+/// A French number has a comma.
+pub fn virgule(n: String) -> String {
+    if style::anglais() {
+        n
+    } else {
+        n.replace('.', ",")
+    }
+}
 /// 1240 is « 1,2 k »: a size is felt, not counted.
 pub fn nombre(n: u64) -> String {
     let court = |v: f64, u: &str| {
         format!(
             "{} {u}",
             if v < 10.0 {
-                format!("{v:.1}").replace('.', ",")
+                virgule(format!("{v:.1}"))
             } else {
                 format!("{v:.0}")
             }
@@ -571,8 +590,14 @@ pub fn volet(
             .max_rect(r.shrink2(vec2(10.0, 8.0)))
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
         |ui| {
-            ferme =
-                style::bouton_icone(ui, icone::FERMER, "Fermer la discussion", false, t).clicked();
+            ferme = style::bouton_icone(
+                ui,
+                icone::FERMER,
+                l("Fermer la discussion", "Close the conversation"),
+                false,
+                t,
+            )
+            .clicked();
             if let Some(m) = &d.memoire {
                 if memoire::anneau(ui, m, vue.is_open(), t).clicked() {
                     vue.toggle(ui);
@@ -590,7 +615,7 @@ pub fn volet(
     }
     if d.tours.is_empty() {
         Frame::new().inner_margin(Margin::symmetric(20, 10)).show(ui, |ui| {
-            ui.label(phrase("Demande un changement dans la barre du bas. Chaque pas de l’IA s’affiche ici : ce qu’elle lit, ce qu’elle écrit, et à qui elle confie une tâche.", 14.0, t.doux));
+            ui.label(phrase(l("Demande un changement dans la barre du bas. Chaque pas de l’IA s’affiche ici : ce qu’elle lit, ce qu’elle écrit, et à qui elle confie une tâche.", "Ask for a change in the bar below. Each step of the AI shows here: what it reads, what it writes, and to whom it hands a task."), 14.0, t.doux));
         });
         return (None, ferme);
     }

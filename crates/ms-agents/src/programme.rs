@@ -1,6 +1,7 @@
 //! A program of the person, spoken to line by line.
 
 use crate::Ordre;
+use ms_core::{dis, langue::l};
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
@@ -86,9 +87,13 @@ impl Programme {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         sans_fenetre(&mut c);
-        let mut enfant = c
-            .spawn()
-            .map_err(|e| format!("{} ne démarre pas : {e}", programme.display()))?;
+        let mut enfant = c.spawn().map_err(|e| {
+            dis!(
+                "{} ne démarre pas : {e}",
+                "{} does not start: {e}",
+                programme.display()
+            )
+        })?;
         attache(&enfant);
         let (vers, de, erreurs) = (
             enfant.stdin.take(),
@@ -96,7 +101,11 @@ impl Programme {
             enfant.stderr.take(),
         );
         let (Some(vers), Some(de), Some(erreurs)) = (vers, de, erreurs) else {
-            return Err("Le programme de l'IA ne se laisse pas parler.".into());
+            return Err(l(
+                "Le programme de l'IA ne se laisse pas parler.",
+                "The program of the AI cannot be spoken to.",
+            )
+            .into());
         };
         let (envoi, recu) = channel();
         let lignes = envoi.clone();
@@ -151,9 +160,16 @@ impl Programme {
             .map(|p| p.trim().to_owned())
             .unwrap_or_default();
         if p.is_empty() {
-            "Le programme de l'IA s'est arrêté.".into()
+            l(
+                "Le programme de l'IA s'est arrêté.",
+                "The program of the AI stopped.",
+            )
+            .into()
         } else {
-            format!("Le programme de l'IA s'est arrêté : {p}")
+            dis!(
+                "Le programme de l'IA s'est arrêté : {p}",
+                "The program of the AI stopped: {p}"
+            )
         }
     }
 }

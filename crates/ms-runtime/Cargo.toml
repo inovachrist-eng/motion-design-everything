@@ -9,6 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
+ms-app = { path = "../ms-app" }
 ms-api = { path = "../ms-api" }
 ms-core = { path = "../ms-core" }
 ms-db = { path = "../ms-db" }
@@ -21,7 +22,7 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 tray-icon.workspace = true
-windows-sys.workspace = true
+windows-sys = { workspace = true, features = ["Win32_System_Threading"] }
 
 [build-dependencies]
 winresource = "0.1"

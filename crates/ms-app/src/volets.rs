@@ -2,8 +2,9 @@
 
 use crate::ecran::{alerte, heure, Ecran};
 use crate::mouvement::{eveil, glisse, TRAJET};
-use crate::style::{bouton, code, dessin, ecris, icone, phrase, texte, titre, touche, Teintes};
+use crate::style::{bouton, code, dessin, ecris, icone, l, phrase, texte, titre, touche, Teintes};
 use eframe::egui::{self, pos2, vec2, Color32, Rect, ScrollArea, Sense, TextEdit, Ui};
+use ms_core::dis;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Volet {
@@ -43,7 +44,7 @@ impl Ecran {
         );
         ui.painter().rect_filled(sol, 7.0, t.creux);
         for (i, (v, d, nom)) in [
-            (Volet::Plan, icone::REGLER, "Plan"),
+            (Volet::Plan, icone::REGLER, l("Plan", "Scene")),
             (Volet::Code, icone::CODE, "Code"),
         ]
         .into_iter()
@@ -101,7 +102,10 @@ impl Ecran {
     fn volet_plan(&mut self, ui: &mut Ui, t: &Teintes) {
         let Some(p) = self.film.plans.get(self.choisi) else {
             ui.label(texte(
-                "Ce film n’a pas encore de plan.",
+                l(
+                    "Ce film n’a pas encore de plan.",
+                    "This film has no scene yet.",
+                ),
                 14.0,
                 450.0,
                 t.doux,
@@ -112,8 +116,9 @@ impl Ecran {
             ui.add_space(8.0);
             ui.label(titre(&p.cle, 21.0, t.encre));
             ui.label(texte(
-                format!(
+                dis!(
                     "Plan {} sur {}, de {} à {}",
+                    "Scene {} of {}, from {} to {}",
                     self.choisi + 1,
                     self.film.plans.len(),
                     heure(p.debut),
@@ -123,14 +128,21 @@ impl Ecran {
                 450.0,
                 t.doux,
             ));
-            intertitre(ui, "Ce que dit la voix", t);
+            intertitre(ui, l("Ce que dit la voix", "What the voice says"), t);
             let dit = if p.voix.is_empty() {
-                ("Ce plan est muet.", t.doux)
+                (l("Ce plan est muet.", "This scene is silent."), t.doux)
             } else {
                 (p.voix.as_str(), t.encre)
             };
             ui.label(phrase(dit.0, 14.0, dit.1));
-            intertitre(ui, "Calques, du fond vers l’avant", t);
+            intertitre(
+                ui,
+                l(
+                    "Calques, du fond vers l’avant",
+                    "Layers, from back to front",
+                ),
+                t,
+            );
             for (k, c) in p.calques.iter().enumerate() {
                 let (r, rep) =
                     ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 30.0), Sense::hover());
@@ -151,9 +163,9 @@ impl Ecran {
                 );
                 let g = ui.painter().layout_job(texte(
                     if c.maison {
-                        "Fait pour ce film"
+                        l("Fait pour ce film", "Made for this film")
                     } else {
-                        "Bibliothèque"
+                        l("Bibliothèque", "Library")
                     },
                     12.5,
                     450.0,
@@ -171,7 +183,10 @@ impl Ecran {
     fn volet_code(&mut self, ui: &mut Ui, t: &Teintes) {
         if self.film.plans.is_empty() {
             ui.label(texte(
-                "Ce film n’a pas encore de plan.",
+                l(
+                    "Ce film n’a pas encore de plan.",
+                    "This film has no scene yet.",
+                ),
                 14.0,
                 450.0,
                 t.doux,
@@ -195,14 +210,14 @@ impl Ecran {
             .unwrap_or_default();
         ui.add_space(4.0);
         ui.label(texte(
-            format!("{fichier}, plan « {nom} »"),
+            dis!("{fichier}, plan « {nom} »", "{fichier}, scene “{nom}”"),
             13.0,
             550.0,
             t.doux,
         ));
         let change = self.brouillon.1 != self.film.code(de);
         if change {
-            self.faute = serde_json::from_str::<serde_json::Value>(&self.brouillon.1).err().map(|e| format!("Ligne {}, colonne {} : le code ne peut pas être lu. Le film garde sa dernière version.", e.line(), e.column()));
+            self.faute = serde_json::from_str::<serde_json::Value>(&self.brouillon.1).err().map(|e| dis!("Ligne {}, colonne {} : le code ne peut pas être lu. Le film garde sa dernière version.", "Line {}, column {}: the code cannot be read. The film keeps its last version.", e.line(), e.column()));
         }
         let bas = if change { 52.0 } else { 0.0 } + if self.faute.is_some() { 66.0 } else { 0.0 };
         let teintes = *t;
@@ -228,11 +243,11 @@ impl Ecran {
         if change {
             ui.horizontal(|ui| {
                 ui.add_enabled_ui(self.faute.is_none(), |ui| {
-                    if bouton(ui, "Appliquer au film", true, t).clicked() {
+                    if bouton(ui, l("Appliquer au film", "Apply to the film"), true, t).clicked() {
                         self.faute = self.film.change(de, &self.brouillon.1).err();
                     }
                 });
-                if bouton(ui, "Revenir au film", false, t).clicked() {
+                if bouton(ui, l("Revenir au film", "Go back to the film"), false, t).clicked() {
                     self.brouillon.1 = self.film.code(de);
                     self.faute = None;
                 }

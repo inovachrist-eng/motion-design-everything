@@ -2,13 +2,16 @@
 
 use crate::mouvement::{arrivee, eveil, glisse};
 use crate::reliees::{Etat, Reliees};
-use crate::style::{bouton, dessin, ecris, etiquette, icone, phrase, puce, texte, titre, Teintes};
+use crate::style::{
+    bouton, dessin, ecris, etiquette, icone, l, phrase, puce, texte, titre, Teintes,
+};
 use crate::trace::nombre;
 use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, Frame, Margin, Rect, ScrollArea, Sense, TextEdit, Ui,
 };
 use ms_agents::ias::{Ia, Parle, Porte, TOUTES};
 use ms_agents::{cles, conso, Avance};
+use ms_core::dis;
 use std::path::Path;
 
 const JOUR: u64 = 86_400_000;
@@ -71,14 +74,16 @@ fn par_jour(u: &[conso::Usage], maintenant: u64) -> [u64; JOURS] {
 
 fn etat(i: &Ia, e: &Etat) -> &'static str {
     match (i.porte(), e.prete(i), e.programme.is_some()) {
-        (Porte::Compte, true, _) if e.connectee == Some(false) => "pas connecté",
+        (Porte::Compte, true, _) if e.connectee == Some(false) => {
+            l("pas connecté", "not signed in")
+        }
         (Porte::Compte, true, _) if e.connectee == Some(true) => "connecté",
-        (Porte::Compte, true, _) => "trouvé sur ce PC",
+        (Porte::Compte, true, _) => l("trouvé sur ce PC", "found on this PC"),
         (Porte::Compte, ..) => "",
         (Porte::Ici, true, _) => "ouvert",
-        (Porte::Ici, _, true) => "installé, fermé",
+        (Porte::Ici, _, true) => l("installé, fermé", "installed, closed"),
         (Porte::Ici, ..) => "",
-        (Porte::Cle, true, _) => "clé gardée par Windows",
+        (Porte::Cle, true, _) => l("clé gardée par Windows", "key kept by Windows"),
         (Porte::Cle, ..) => "",
     }
 }
@@ -86,12 +91,27 @@ fn etat(i: &Ia, e: &Etat) -> &'static str {
 fn en_cours(a: Avance) -> String {
     let mo = |n: u64| n / 1_000_000;
     match a {
-        Avance::Telecharge(0, _) => "recherche du programme officiel".into(),
-        Avance::Telecharge(a, 0) => format!("téléchargement, {} Mo", mo(a)),
-        Avance::Telecharge(a, b) if a == b => "vérification du programme".into(),
-        Avance::Telecharge(a, b) => format!("téléchargement, {} sur {} Mo", mo(a), mo(b)),
-        Avance::Demarre => "ouverture de la connexion".into(),
-        Avance::Navigateur => "connexion à finir dans ton navigateur".into(),
+        Avance::Telecharge(0, _) => l(
+            "recherche du programme officiel",
+            "looking for the official program",
+        )
+        .into(),
+        Avance::Telecharge(a, 0) => dis!("téléchargement, {} Mo", "downloading, {} MB", mo(a)),
+        Avance::Telecharge(a, b) if a == b => {
+            l("vérification du programme", "checking the program").into()
+        }
+        Avance::Telecharge(a, b) => dis!(
+            "téléchargement, {} sur {} Mo",
+            "downloading, {} of {} MB",
+            mo(a),
+            mo(b)
+        ),
+        Avance::Demarre => l("ouverture de la connexion", "opening the sign-in").into(),
+        Avance::Navigateur => l(
+            "connexion à finir dans ton navigateur",
+            "finish signing in in your browser",
+        )
+        .into(),
     }
 }
 
@@ -123,7 +143,7 @@ impl PageModeles {
             ecris(
                 ui.painter(),
                 pos2(b.left(), b.top() + 40.0),
-                titre("Modèles", 32.0, t.encre),
+                titre(l("Modèles", "Models"), 32.0, t.encre),
             );
             let large = ui.available_width() - 24.0;
             let deux = large > 900.0;
@@ -164,9 +184,9 @@ impl PageModeles {
     ) {
         ui.set_width(large);
         for (porte, nom, aide) in [
-            (Porte::Compte, "Avec ton compte", "« Se connecter » ouvre ton navigateur. Ton mot de passe reste chez la marque, jamais ici."),
-            (Porte::Ici, "Sur ce PC", "Gratuit, et rien ne sort de ton ordinateur."),
-            (Porte::Cle, "Avec une clé", "Tu paies la marque selon ce que tu utilises. Windows garde ta clé, chiffrée."),
+            (Porte::Compte, l("Avec ton compte", "With your account"), l("« Se connecter » ouvre ton navigateur. Ton mot de passe reste chez la marque, jamais ici.", "“Sign in” opens your browser. Your password stays with the brand, never here.")),
+            (Porte::Ici, l("Sur ce PC", "On this PC"), l("Gratuit, et rien ne sort de ton ordinateur.", "Free, and nothing leaves your computer.")),
+            (Porte::Cle, l("Avec une clé", "With a key"), l("Tu paies la marque selon ce que tu utilises. Windows garde ta clé, chiffrée.", "You pay the brand for what you use. Windows keeps your key, encrypted.")),
         ] {
             ui.label(titre(nom, 17.0, t.encre));
             ui.add_space(3.0);
@@ -221,9 +241,9 @@ impl PageModeles {
         let avance = r.avance(ia.nom);
         let dit = avance.map_or_else(|| etat(ia, &e).to_owned(), en_cours);
         let suite = if dit.is_empty() {
-            ia.maison.to_owned()
+            ia.chez().to_owned()
         } else {
-            format!("{}, {}", ia.maison, dit)
+            format!("{}, {}", ia.chez(), dit)
         };
         let g = etiquette(
             ui.painter(),
@@ -252,17 +272,20 @@ impl PageModeles {
                         t.encre,
                     );
                     ui.add_space(26.0);
-                    ui.label(texte("Choisie", 13.0, 560.0, t.encre));
+                    ui.label(texte(l("Choisie", "Chosen"), 13.0, 560.0, t.encre));
                 }
                 if let Some(a) = avance {
-                    if puce(ui, "", "Annuler", false, t).clicked() {
+                    if puce(ui, "", l("Annuler", "Cancel"), false, t).clicked() {
                         r.annule(ia.nom);
                     }
                     if let (Avance::Navigateur, Parle::Claude, Some(p)) =
                         (a, ia.parle, &e.programme)
                     {
-                        if puce(ui, "", "Rien ne s’ouvre ?", false, t)
-                            .on_hover_text("Refait la connexion dans la fenêtre de Claude")
+                        if puce(ui, "", l("Rien ne s’ouvre ?", "Nothing opens?"), false, t)
+                            .on_hover_text(l(
+                                "Refait la connexion dans la fenêtre de Claude",
+                                "Signs in again in Claude’s own window",
+                            ))
                             .clicked()
                         {
                             r.annule(ia.nom);
@@ -274,14 +297,15 @@ impl PageModeles {
                 let compte = ia.porte() == Porte::Compte;
                 if compte && e.connectee != Some(true) && (prete || ia.paquet.is_some()) {
                     let aide = if prete {
-                        "Ouvre ton navigateur".to_owned()
+                        l("Ouvre ton navigateur", "Opens your browser").to_owned()
                     } else {
-                        format!(
+                        dis!(
                             "Télécharge le programme officiel de {}, puis ouvre ton navigateur",
-                            ia.maison
+                            "Downloads the official program of {}, then opens your browser",
+                            ia.chez()
                         )
                     };
-                    if puce(ui, "", "Se connecter", false, t)
+                    if puce(ui, "", l("Se connecter", "Sign in"), false, t)
                         .on_hover_text(aide)
                         .clicked()
                     {
@@ -292,19 +316,22 @@ impl PageModeles {
                 if !prise
                     && prete
                     && e.connectee != Some(false)
-                    && puce(ui, "", "Utiliser", false, t).clicked()
+                    && puce(ui, "", l("Utiliser", "Use"), false, t).clicked()
                 {
                     *choix = Some(Choix::Prend(ia));
                 }
                 match ia.porte() {
                     Porte::Cle if e.cle => {
-                        if puce(ui, "", "Oublier la clé", false, t).clicked() {
+                        if puce(ui, "", l("Oublier la clé", "Forget the key"), false, t).clicked()
+                        {
                             cles::oublie(ia.nom);
                             r.regarde(&ctx);
                         }
                     }
                     Porte::Cle if !ouverte => {
-                        if puce(ui, icone::CLE, "Ajouter la clé", false, t).clicked() {
+                        if puce(ui, icone::CLE, l("Ajouter la clé", "Add the key"), false, t)
+                            .clicked()
+                        {
                             self.cle = Some((ia.nom, String::new()));
                             self.faute = None;
                         }
@@ -312,14 +339,18 @@ impl PageModeles {
                     Porte::Compte | Porte::Ici
                         if !prete && e.programme.is_none() && ia.paquet.is_none() =>
                     {
-                        if puce(ui, icone::DEHORS, "L’installer", false, t)
+                        if puce(ui, icone::DEHORS, l("L’installer", "Install it"), false, t)
                             .on_hover_text(ia.page)
                             .clicked()
                         {
                             ctx.open_url(egui::OpenUrl::new_tab(ia.page));
                         }
                     }
-                    Porte::Ici if !prete && puce(ui, "", "Je l’ai ouvert", false, t).clicked() => {
+                    Porte::Ici
+                        if !prete
+                            && puce(ui, "", l("Je l’ai ouvert", "I have opened it"), false, t)
+                                .clicked() =>
+                    {
                         r.regarde(&ctx);
                     }
                     _ => {}
@@ -357,7 +388,7 @@ impl PageModeles {
                         .frame(Frame::new())
                         .background_color(Color32::TRANSPARENT)
                         .hint_text(texte(
-                            format!("Colle ta clé {}", ia.maison),
+                            dis!("Colle ta clé {}", "Paste your {} key", ia.chez()),
                             13.5,
                             430.0,
                             t.doux,
@@ -371,7 +402,7 @@ impl PageModeles {
                     }
                 });
             ui.add_enabled_ui(cle.trim().len() > 7, |ui| {
-                if bouton(ui, "Garder", true, t).clicked() {
+                if bouton(ui, l("Garder", "Keep"), true, t).clicked() {
                     match cles::garde(ia.nom, cle.trim()) {
                         Ok(()) => {
                             self.faute = None;
@@ -383,12 +414,18 @@ impl PageModeles {
                     fini = true;
                 }
             });
-            if bouton(ui, "Annuler", false, t).clicked() {
+            if bouton(ui, l("Annuler", "Cancel"), false, t).clicked() {
                 fini = true;
             }
-            if puce(ui, icone::DEHORS, "Où la trouver", false, t)
-                .on_hover_text(ia.page)
-                .clicked()
+            if puce(
+                ui,
+                icone::DEHORS,
+                l("Où la trouver", "Where to find it"),
+                false,
+                t,
+            )
+            .on_hover_text(ia.page)
+            .clicked()
             {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(ia.page));
             }
@@ -421,7 +458,14 @@ impl PageModeles {
                     return;
                 }
                 Some(None) => {
-                    ui.label(phrase("Je demande la liste de ses modèles.", 13.0, t.doux));
+                    ui.label(phrase(
+                        l(
+                            "Je demande la liste de ses modèles.",
+                            "Asking for the list of its models.",
+                        ),
+                        13.0,
+                        t.doux,
+                    ));
                     return;
                 }
                 Some(Some(Err(e))) => {
@@ -439,8 +483,11 @@ impl PageModeles {
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                    if puce(ui, "", "Son choix", modele.is_none(), t)
-                        .on_hover_text("La marque choisit le modèle")
+                    if puce(ui, "", l("Son choix", "Its choice"), modele.is_none(), t)
+                        .on_hover_text(l(
+                            "La marque choisit le modèle",
+                            "The brand chooses the model",
+                        ))
                         .clicked()
                     {
                         *choix = Some(Choix::Modele(None));
@@ -458,28 +505,28 @@ impl PageModeles {
     fn consommation(&self, ui: &mut Ui, t: &Teintes) {
         Frame::new().fill(t.surface).corner_radius(18.0).inner_margin(Margin::same(22)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(titre("Consommation", 17.0, t.encre));
+            ui.label(titre(l("Consommation", "Use"), 17.0, t.encre));
             ui.add_space(6.0);
             let maintenant = conso::maintenant();
             let jours = par_jour(&self.usages, maintenant);
             let recents: Vec<conso::Usage> = self.usages.iter().filter(|u| (maintenant / JOUR).saturating_sub(u.ms / JOUR) < JOURS as u64).cloned().collect();
             if recents.is_empty() {
-                let mots = if self.usages.is_empty() { "Rien pour l’instant. Dès qu’une IA répond ici, ses jetons lus et écrits se comptent, tels qu’elle les annonce." } else { "Rien ces quatorze derniers jours." };
+                let mots = if self.usages.is_empty() { l("Rien pour l’instant. Dès qu’une IA répond ici, ses jetons lus et écrits se comptent, tels qu’elle les annonce.", "Nothing yet. As soon as an AI answers here, the tokens it reads and writes are counted, as it reports them.") } else { l("Rien ces quatorze derniers jours.", "Nothing in the last fourteen days.") };
                 ui.label(phrase(mots, 13.5, t.doux));
                 return;
             }
             let total: u64 = jours.iter().sum();
             ui.label(titre(nombre(total), 34.0, t.encre));
-            ui.label(texte("jetons sur 14 jours", 13.0, 450.0, t.doux));
+            ui.label(texte(l("jetons sur 14 jours", "tokens over 14 days"), 13.0, 450.0, t.doux));
             ui.add_space(16.0);
             barres(ui, &jours, t);
             ui.add_space(18.0);
             for s in sommes(&recents) {
                 let (b, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
                 ecris(ui.painter(), pos2(b.left(), b.top() + 13.0), texte(&s.ia, 14.0, 600.0, t.encre));
-                ecris(ui.painter(), pos2(b.left(), b.top() + 32.0), texte(format!("{} lus, {} écrits", nombre(s.lus), nombre(s.ecrits)), 12.5, 450.0, t.doux));
-                let haut = s.cout.map_or("Prix non annoncé".to_owned(), |c| format!("{c:.2} $"));
-                for (mot, y, encre) in [(haut, 13.0, if s.cout.is_some() { t.encre } else { t.doux }), (format!("{} réponse{}", s.reponses, if s.reponses > 1 { "s" } else { "" }), 32.0, t.doux)] {
+                ecris(ui.painter(), pos2(b.left(), b.top() + 32.0), texte(dis!("{} lus, {} écrits", "{} read, {} written", nombre(s.lus), nombre(s.ecrits)), 12.5, 450.0, t.doux));
+                let haut = s.cout.map_or(l("Prix non annoncé", "Price not given").to_owned(), |c| format!("{c:.2} $"));
+                for (mot, y, encre) in [(haut, 13.0, if s.cout.is_some() { t.encre } else { t.doux }), (format!("{} {}", s.reponses, if s.reponses > 1 { l("réponses", "answers") } else { l("réponse", "answer") }), 32.0, t.doux)] {
                     let g = ui.painter().layout_job(texte(mot, 12.5, 480.0, encre));
                     ui.painter().galley(pos2(b.right() - g.size().x, b.top() + y - g.size().y / 2.0), g, encre);
                 }
@@ -528,9 +575,9 @@ fn barres(ui: &mut Ui, jours: &[u64; JOURS], t: &Teintes) {
     }
     let i = vise.unwrap_or(JOURS - 1);
     let quand = match JOURS - 1 - i {
-        0 => "aujourd’hui".into(),
-        1 => "hier".into(),
-        n => format!("il y a {n} jours"),
+        0 => l("aujourd’hui", "today").into(),
+        1 => l("hier", "yesterday").into(),
+        n => dis!("il y a {n} jours", "{n} days ago"),
     };
     let mot = format!("{} {quand}", nombre(jours[i]));
     let g = ui.painter().layout_job(texte(&mot, 12.0, 480.0, t.doux));
@@ -543,7 +590,11 @@ fn barres(ui: &mut Ui, jours: &[u64; JOURS], t: &Teintes) {
         egui::WidgetInfo::labeled(
             egui::Role::Image,
             true,
-            format!("Jetons des 14 derniers jours : {}", tous.join(", ")),
+            dis!(
+                "Jetons des 14 derniers jours : {}",
+                "Tokens of the last 14 days: {}",
+                tous.join(", ")
+            ),
         )
     });
 }

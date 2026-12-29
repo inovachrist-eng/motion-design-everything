@@ -1,31 +1,65 @@
 //! The window: its rail, its pages, the bar at the bottom, and the AI that answers.
 
-use crate::accueil::{Accueil, Suite};
+use crate::accueil::{Accueil, Suite, VIDEOS};
+use crate::atelier::{self, PageAtelier};
 use crate::barre::{self, Barre, Geste, Ou};
 use crate::discussion::{Discussion, Poste};
 use crate::ecran::Ecran;
 use crate::essai::{Essai, Pilote};
 use crate::modeles::{Choix, PageModeles};
+use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
+use crate::reglages::{self, Vue};
 use crate::reliees::Reliees;
-use crate::style::{self, bouton_icone, icone, Teintes};
+use crate::style::{self, bouton_icone, icone, l, Teintes};
 use crate::trace::{self, Voulu};
 use crate::volets::Volet;
-use eframe::egui::{self, vec2, Frame, Margin, Panel, Rect, Ui};
+use eframe::egui::{self, vec2, Frame, Margin, Panel, Rect, Ui, ViewportCommand};
 use ms_agents::ias::{nommee, Ia};
 use ms_agents::Ordre;
 use ms_films::Places;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+/// Holds the window from the rest of the program, whether it is open or not.
+#[derive(Clone, Default)]
+pub struct Poignee(Arc<Mutex<Option<egui::Context>>>);
+impl Poignee {
+    fn dis(&self, c: impl IntoIterator<Item = ViewportCommand>) -> bool {
+        // Taken out first: the window may ask for this same lock while it answers.
+        let Some(ctx) = self.0.lock().unwrap().clone() else {
+            return false;
+        };
+        for c in c {
+            ctx.send_viewport_cmd(c);
+        }
+        ctx.request_repaint();
+        true
+    }
+    /// Brings the window forward. False when there is none.
+    pub fn montre(&self) -> bool {
+        self.dis([ViewportCommand::Minimized(false), ViewportCommand::Focus])
+    }
+    /// The window is gone without having said so.
+    pub fn oublie(&self) {
+        *self.0.lock().unwrap() = None;
+    }
+    pub fn ferme(&self) -> bool {
+        self.dis([ViewportCommand::Close])
+    }
+}
 
 pub struct Ouverture {
-    /// Where things are on this computer.
-    pub places: Places,
+    pub moteur: Moteur,
+    pub poignee: Poignee,
+    /// The address of the former portal, when it is served.
+    pub portail: Option<String>,
     /// A film to open at once, and one picture for each of its scenes.
     pub film: Option<PathBuf>,
     pub images: Vec<PathBuf>,
     pub essai: Option<Essai>,
     pub clair: bool,
-    /// `modeles`, `plan` or `code`: what to show first.
+    /// `modeles`, `atelier`, `reglages`, `plan` or `code`: what to show first.
     pub montre: Option<String>,
     pub taille: [f32; 2],
 }
@@ -34,7 +68,9 @@ pub struct Ouverture {
 enum Page {
     Accueil,
     Creation,
+    Atelier,
     Modeles,
+    Reglages,
 }
 /// The question « montage? » is asked once a film, and again when an AI has changed it.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -55,7 +91,11 @@ struct Fenetre {
     ia: Option<&'static Ia>,
     modele: Option<String>,
     demande: Montage,
-    sombre: bool,
+    vue: Vue,
+    atelier: PageAtelier,
+    suivi: Suivi,
+    ffmpeg: PathBuf,
+    portail: Option<String>,
     mcp: Option<(String, Vec<String>)>,
     donnees: PathBuf,
     pilote: Option<Pilote>,
@@ -66,7 +106,7 @@ impl Fenetre {
         self.donnees.join("fenetre.json")
     }
     fn retiens(&self) {
-        let v = serde_json::json!({"ia": self.ia.map(|i| i.nom), "modele": self.modele, "sombre": self.sombre});
+        let v = serde_json::json!({"ia": self.ia.map(|i| i.nom), "modele": self.modele, "sombre": self.vue.sombre, "calme": self.vue.calme});
         let _ = std::fs::create_dir_all(&self.donnees)
             .and_then(|_| std::fs::write(self.reglages(), v.to_string()));
     }
@@ -95,7 +135,7 @@ impl Fenetre {
         titre: &str,
         images: Vec<PathBuf>,
     ) {
-        match Ecran::new(ctx, fichier, titre, images) {
+        match Ecran::new(ctx, fichier, titre, images, self.ffmpeg.clone()) {
             Ok(e) => {
                 self.demande = if e.film.plans.is_empty() {
                     Montage::Repondu
@@ -103,12 +143,19 @@ impl Fenetre {
                     Montage::Demande
                 };
                 self.ecran = Some(e);
+                self.suivi.regarde(fichier.parent().unwrap_or(fichier));
                 self.discussion.vide();
                 self.discute = false;
                 self.page = Page::Creation;
                 self.accueil.faute = None;
             }
-            Err(e) => self.accueil.faute = Some(format!("« {titre} » ne s’ouvre pas : {e}")),
+            Err(e) => {
+                self.accueil.faute = Some(if style::anglais() {
+                    format!("“{titre}” does not open: {e}")
+                } else {
+                    format!("« {titre} » ne s’ouvre pas : {e}")
+                });
+            }
         }
     }
     fn demande(&mut self, ctx: &egui::Context, mots: &str) {
@@ -139,8 +186,20 @@ impl Fenetre {
         self.discussion.demande(&p, mots, ou.as_deref(), ctx);
     }
     fn va(&mut self, p: Page) {
-        if p == Page::Modeles && self.page != p {
-            self.modeles.entre();
+        if self.page != p {
+            match p {
+                Page::Modeles => self.modeles.entre(),
+                Page::Atelier => self.atelier.entre(),
+                Page::Reglages => self.suivi.lis_systeme(),
+                Page::Accueil => self.accueil.relis(),
+                Page::Creation => {}
+            }
+            if self.page == Page::Atelier {
+                self.atelier.sors();
+            }
+        }
+        if let Some(e) = self.ecran.as_mut().filter(|_| p != Page::Creation) {
+            e.lecture = false;
         }
         self.page = p;
     }
@@ -151,13 +210,12 @@ impl Fenetre {
             if bouton_icone(
                 ui,
                 icone::ACCUEIL,
-                "Tes films",
+                l("Tes films", "Your films"),
                 self.page == Page::Accueil,
                 t,
             )
             .clicked()
             {
-                self.accueil.relis();
                 self.va(Page::Accueil);
             }
             let film = self.ecran.is_some();
@@ -165,18 +223,24 @@ impl Fenetre {
                 if bouton_icone(
                     ui,
                     icone::CREATION,
-                    "Le film ouvert",
+                    l("Le film ouvert", "The open film"),
                     self.page == Page::Creation,
                     t,
                 )
-                .on_disabled_hover_text("Ouvre d’abord un film.")
+                .on_disabled_hover_text(l("Ouvre d’abord un film.", "Open a film first."))
                 .clicked()
                 {
                     self.va(Page::Creation);
                 }
                 let la = self.page == Page::Creation && self.discute;
-                let rep = bouton_icone(ui, icone::IA, "Discuter avec l’IA", la, t)
-                    .on_disabled_hover_text("Ouvre d’abord un film.");
+                let rep = bouton_icone(
+                    ui,
+                    icone::IA,
+                    l("Discuter avec l’IA", "Talk with the AI"),
+                    la,
+                    t,
+                )
+                .on_disabled_hover_text(l("Ouvre d’abord un film.", "Open a film first."));
                 if self.discussion.occupe() {
                     ui.painter()
                         .circle_filled(rep.rect.right_top() + vec2(-7.0, 8.0), 3.5, t.vif);
@@ -188,8 +252,19 @@ impl Fenetre {
             });
             if bouton_icone(
                 ui,
+                icone::ATELIER,
+                l("Atelier", "Atelier"),
+                self.page == Page::Atelier,
+                t,
+            )
+            .clicked()
+            {
+                self.va(Page::Atelier);
+            }
+            if bouton_icone(
+                ui,
                 icone::MODELES,
-                "Modèles et consommation",
+                l("Modèles et consommation", "Models and use"),
                 self.page == Page::Modeles,
                 t,
             )
@@ -198,13 +273,30 @@ impl Fenetre {
                 self.va(Page::Modeles);
             }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
-                let (d, nom) = if self.sombre {
-                    (icone::SOLEIL, "Passer au thème clair")
+                if bouton_icone(
+                    ui,
+                    icone::REGLAGES,
+                    l("Réglages", "Settings"),
+                    self.page == Page::Reglages,
+                    t,
+                )
+                .clicked()
+                {
+                    self.va(Page::Reglages);
+                }
+                let (d, nom) = if self.vue.sombre {
+                    (
+                        icone::SOLEIL,
+                        l("Passer au thème clair", "Switch to the light theme"),
+                    )
                 } else {
-                    (icone::LUNE, "Passer au thème sombre")
+                    (
+                        icone::LUNE,
+                        l("Passer au thème sombre", "Switch to the dark theme"),
+                    )
                 };
                 if bouton_icone(ui, d, nom, false, t).clicked() {
-                    self.sombre = !self.sombre;
+                    self.vue.sombre = !self.vue.sombre;
                     self.retiens();
                 }
             });
@@ -250,9 +342,15 @@ impl Fenetre {
         let ou = Ou {
             place,
             aide: if creation {
-                "Que veux-tu changer dans ce film ?"
+                l(
+                    "Que veux-tu changer dans ce film ?",
+                    "What do you want to change in this film?",
+                )
             } else {
-                "Quel film veux-tu faire ?"
+                l(
+                    "Quel film veux-tu faire ?",
+                    "What film do you want to make?",
+                )
             },
             plan: plan.as_deref(),
             montage,
@@ -303,12 +401,23 @@ impl eframe::App for Fenetre {
     }
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let t = if self.sombre {
+        let (anglais, finie) = {
+            let mut e = self.suivi.etat();
+            let anglais = e.reglages.as_ref().map(|r| r.language == "en");
+            (anglais, e.finie.take())
+        };
+        if let Some(a) = anglais {
+            style::parle_anglais(a);
+        }
+        if finie.is_some() {
+            self.accueil.relis();
+        }
+        let t = if self.vue.sombre {
             style::SOMBRE
         } else {
             style::CLAIR
         };
-        style::habille(&ctx, &t, self.sombre);
+        style::habille(&ctx, &t, self.vue.sombre);
         self.reliees.recois();
         for (ia, fin) in std::mem::take(&mut self.reliees.finies) {
             let attend =
@@ -324,7 +433,7 @@ impl eframe::App for Fenetre {
                 Err(e) => {
                     if attend {
                         let mots = if e.is_empty() {
-                            "Connexion annulée.".into()
+                            l("Connexion annulée.", "Sign-in cancelled.").into()
                         } else {
                             e.clone()
                         };
@@ -353,7 +462,30 @@ impl eframe::App for Fenetre {
                 self.demande(&ctx, &idee);
             }
             Some(Suite::Ouvre(f)) => self.ouvre(&ctx, &f.fichier, &f.titre, vec![]),
+            Some(Suite::Montee(f)) => {
+                self.ouvre(&ctx, &f.fichier, &f.titre, vec![]);
+                // The silences are out. What to draw around the person is said to the AI, and stays theirs to change.
+                self.demande = Montage::Repondu;
+                self.barre.saisie = l(
+                    "Écoute ce que je dis et ajoute autour de moi du motion design qui l’explique. Garde ma voix et mon image telles quelles.",
+                    "Listen to what I say and add motion design around me that explains it. Keep my voice and my picture as they are.",
+                )
+                .into();
+            }
             None => {}
+        }
+        // A video dropped anywhere on the window is one to edit.
+        let depose = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_owned()));
+        if let Some(v) = depose {
+            let ext = v
+                .extension()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_lowercase();
+            if VIDEOS.contains(&ext.as_str()) {
+                self.va(Page::Accueil);
+                self.accueil.monte(v, &ctx);
+            }
         }
         let plat = |fond, marge| Frame::new().fill(fond).inner_margin(marge);
         Panel::left("menu")
@@ -392,19 +524,28 @@ impl eframe::App for Fenetre {
         match self.page {
             Page::Creation => {
                 if let Some(e) = &mut self.ecran {
-                    e.sombre = self.sombre;
+                    e.sombre = self.vue.sombre;
                     let montait = e.montage;
                     e.clavier(&ctx);
                     if e.montage != montait {
                         self.demande = Montage::Repondu;
                     }
                     e.suit(&ctx, self.discussion.occupe());
-                    place = e.montre(ui, self.barre.hauteur, &t);
+                    place = e.montre(ui, self.barre.hauteur, &self.suivi, &t);
+                    if let Some(mots) = e.a_dire.take() {
+                        self.barre.saisie = mots;
+                    }
                 }
                 self.bas(&ctx, place, &t);
             }
             Page::Accueil => {
                 let pied = self.barre.hauteur + 60.0;
+                let rendus = self
+                    .suivi
+                    .etat()
+                    .file
+                    .as_ref()
+                    .map_or(vec![], |f| f.renders.clone());
                 let suite = egui::CentralPanel::default()
                     .frame(plat(
                         t.page,
@@ -415,12 +556,43 @@ impl eframe::App for Fenetre {
                             bottom: 0,
                         },
                     ))
-                    .show(ui, |ui| self.accueil.page(ui, pied, &t))
+                    .show(ui, |ui| self.accueil.page(ui, pied, &rendus, &t))
                     .inner;
                 if let Some(Suite::Ouvre(f)) = suite {
                     self.ouvre(&ctx, &f.fichier, &f.titre, vec![]);
                 }
                 self.bas(&ctx, place, &t);
+            }
+            Page::Atelier => {
+                let suite = self.atelier.page(ui, self.ecran.is_some(), &t);
+                if let Some(atelier::Suite::Utilise(mots)) = suite {
+                    self.barre.saisie = mots;
+                    self.va(Page::Creation);
+                }
+            }
+            Page::Reglages => {
+                let mut vue = self.vue;
+                egui::CentralPanel::default()
+                    .frame(plat(
+                        t.page,
+                        Margin {
+                            left: 44,
+                            right: 24,
+                            top: 14,
+                            bottom: 0,
+                        },
+                    ))
+                    .show(ui, |ui| {
+                        reglages::page(ui, &self.suivi, &mut vue, self.portail.as_deref(), &t)
+                    });
+                if vue != self.vue {
+                    self.vue = vue;
+                    mouvement::calme(
+                        &ctx,
+                        vue.calme.unwrap_or_else(mouvement::moins_de_mouvement),
+                    );
+                    self.retiens();
+                }
             }
             Page::Modeles => {
                 let modele = self.modele.clone();
@@ -461,6 +633,8 @@ impl eframe::App for Fenetre {
                 && match self.page {
                     Page::Accueil => self.accueil.pret(),
                     Page::Creation => self.ecran.as_ref().is_none_or(|e| e.vues.pretes()),
+                    Page::Atelier => self.atelier.pret(),
+                    Page::Reglages => self.suivi.etat().systeme.is_some(),
                     Page::Modeles => true,
                 };
             p.image(&ctx, pret);
@@ -486,25 +660,41 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
     let vues = egui::ViewportBuilder::default()
         .with_inner_size(o.taille)
         .with_min_inner_size([960.0, 600.0])
-        .with_title("Motion Studio");
+        .with_title("Motion Studio")
+        .with_app_id("motion-studio");
+    // The dialogs of Linux speak through the program's own reactor.
+    let _la = o.moteur.rt.clone();
+    let _la = _la.enter();
+    let poignee = o.poignee.clone();
     let options = ms_style::reglages(vues);
-    eframe::run_native(
+    let fin = eframe::run_native(
         "motion-studio",
         options,
         Box::new(move |cc| {
             let ctx = &cc.egui_ctx;
             style::prepare(ctx);
-            mouvement::calme(ctx, mouvement::moins_de_mouvement());
-            let donnees = o.places.data.clone();
+            *o.poignee.0.lock().unwrap() = Some(ctx.clone());
+            let places = o.moteur.places().clone();
+            let donnees = places.data.clone();
             ms_agents::range_dans(donnees.join("ia"));
             let garde: serde_json::Value = std::fs::read(donnees.join("fenetre.json"))
                 .ok()
                 .and_then(|b| serde_json::from_slice(&b).ok())
                 .unwrap_or_default();
+            let vue = Vue {
+                sombre: !o.clair && garde["sombre"].as_bool().unwrap_or(true),
+                calme: garde["calme"].as_bool(),
+            };
+            mouvement::calme(ctx, vue.calme.unwrap_or_else(mouvement::moins_de_mouvement));
             let mut f = Fenetre {
                 page: Page::Accueil,
-                mcp: mcp(&o.places),
-                accueil: Accueil::new(ctx, o.places),
+                mcp: mcp(&places),
+                accueil: Accueil::new(ctx, o.moteur.clone()),
+                atelier: PageAtelier::new(ctx, o.moteur.clone()),
+                suivi: Suivi::new(o.moteur, ctx),
+                ffmpeg: places.tool("ffmpeg"),
+                portail: o.portail,
+                vue,
                 ecran: None,
                 discussion: Discussion::default(),
                 discute: false,
@@ -517,7 +707,6 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 ia: garde["ia"].as_str().and_then(nommee),
                 modele: garde["modele"].as_str().map(str::to_owned),
                 demande: Montage::Repondu,
-                sombre: !o.clair && garde["sombre"].as_bool().unwrap_or(true),
                 donnees,
                 pilote: o.essai.map(Pilote::new),
             };
@@ -527,6 +716,8 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
             }
             match (o.montre.as_deref(), &mut f.ecran) {
                 (Some("modeles"), _) => f.page = Page::Modeles,
+                (Some("atelier"), _) => f.va(Page::Atelier),
+                (Some("reglages"), _) => f.va(Page::Reglages),
                 (Some(v), Some(e)) => {
                     (e.montage, e.volet) = (true, Volet::nomme(Some(v)));
                     f.demande = Montage::Repondu;
@@ -536,5 +727,8 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
             Ok(Box::new(f))
         }),
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string());
+    // Closed: nothing may hold its memory any longer.
+    *poignee.0.lock().unwrap() = None;
+    fin
 }

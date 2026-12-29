@@ -4,6 +4,7 @@
 use crate::ias::{Ia, Parle, Porte};
 use crate::jauge::Jauge;
 use crate::{cles, debut, Conso, Demarrage, Etat, Evenement, Genre, Ordre, Voix, EQUIPE};
+use ms_core::{dis, langue::l};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -39,13 +40,23 @@ fn refus(ia: &Ia, code: u16, corps: &str) -> String {
         .or(v["message"].as_str())
         .unwrap_or(corps);
     match code {
-        401 | 403 => format!("{} refuse la clé. Vérifie-la dans Modèles.", ia.nom),
-        402 => format!("{} n'a plus de crédit.", ia.nom),
-        429 => format!(
-            "{} demande d'attendre : trop de demandes, ou plus de crédit.",
+        401 | 403 => dis!(
+            "{} refuse la clé. Vérifie-la dans Modèles.",
+            "{} refuses the key. Check it in Models.",
             ia.nom
         ),
-        _ => format!("{} répond {code} : {}", ia.nom, debut(mots.trim(), 220)),
+        402 => dis!("{} n'a plus de crédit.", "{} has no credit left.", ia.nom),
+        429 => dis!(
+            "{} demande d'attendre : trop de demandes, ou plus de crédit.",
+            "{} asks you to wait: too many requests, or no credit left.",
+            ia.nom
+        ),
+        _ => dis!(
+            "{} répond {code} : {}",
+            "{} answers {code}: {}",
+            ia.nom,
+            debut(mots.trim(), 220)
+        ),
     }
 }
 
@@ -123,8 +134,16 @@ fn place_dite(v: &Value, modele: &str) -> Option<u64> {
 }
 fn absent(ia: &Ia) -> String {
     match ia.porte() {
-        Porte::Ici => format!("{} est fermé. Ouvre-le, puis réessaie.", ia.nom),
-        _ => format!("{} ne répond pas. Vérifie ta connexion à internet.", ia.nom),
+        Porte::Ici => dis!(
+            "{} est fermé. Ouvre-le, puis réessaie.",
+            "{} is closed. Open it, then try again.",
+            ia.nom
+        ),
+        _ => dis!(
+            "{} ne répond pas. Vérifie ta connexion à internet.",
+            "{} does not answer. Check your internet connection.",
+            ia.nom
+        ),
     }
 }
 
@@ -257,7 +276,12 @@ impl Fil<'_> {
             if self.stop.load(Ordering::Relaxed) {
                 break;
             }
-            let l = l.map_err(|e| format!("La réponse s'est coupée : {e}"))?;
+            let l = l.map_err(|e| {
+                dis!(
+                    "La réponse s'est coupée : {e}",
+                    "The answer was cut off: {e}"
+                )
+            })?;
             let Some(v) = l
                 .strip_prefix("data:")
                 .and_then(|d| serde_json::from_str::<Value>(d.trim()).ok())
@@ -324,7 +348,7 @@ impl Fil<'_> {
             }
         }
         Err(
-            "L'IA tournait en rond : elle a été arrêtée. Précise ta demande, puis recommence."
+            l("L'IA tournait en rond : elle a été arrêtée. Précise ta demande, puis recommence.", "The AI was going round in circles: it was stopped. Say more precisely what you want, then try again.")
                 .into(),
         )
     }
@@ -389,8 +413,9 @@ pub fn mene(
 ) -> Result<(), String> {
     let cle = cles::lis(d.ia.nom);
     if d.ia.porte() == Porte::Cle && cle.is_none() {
-        return Err(format!(
+        return Err(dis!(
             "Il manque la clé de {}. Ajoute-la dans Modèles.",
+            "The key of {} is missing. Add it in Models.",
             d.ia.nom
         ));
     }
@@ -400,8 +425,9 @@ pub fn mene(
             .into_iter()
             .next()
             .ok_or_else(|| {
-                format!(
+                dis!(
                     "{} n'a aucun modèle. Ajoutes-en un, puis réessaie.",
+                    "{} has no model. Add one, then try again.",
                     d.ia.nom
                 )
             })?,

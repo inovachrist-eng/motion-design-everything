@@ -4,6 +4,7 @@
 //! nothing outside the folder of Motion Studio is touched.
 
 use base64::Engine;
+use ms_core::{dis, langue::l};
 use serde_json::Value;
 use sha2::{Digest, Sha512};
 use std::fs;
@@ -51,8 +52,19 @@ fn fiche(base: &str, paquet: &str, version: &str) -> Result<Value, String> {
     let dit = ureq::get(&adresse)
         .call()
         .and_then(|mut r| r.body_mut().read_to_string())
-        .map_err(|e| format!("Je n'arrive pas à joindre le site de la marque : {e}"))?;
-    serde_json::from_str(&dit).map_err(|_| "Le site de la marque a mal répondu.".into())
+        .map_err(|e| {
+            dis!(
+                "Je n'arrive pas à joindre le site de la marque : {e}",
+                "The site of the brand cannot be reached: {e}"
+            )
+        })?;
+    serde_json::from_str(&dit).map_err(|_| {
+        l(
+            "Le site de la marque a mal répondu.",
+            "The site of the brand gave a bad answer.",
+        )
+        .into()
+    })
 }
 
 pub fn pose(
@@ -61,9 +73,10 @@ pub fn pose(
     stop: &AtomicBool,
     avance: &dyn Fn(u64, u64),
 ) -> Result<PathBuf, String> {
-    let dossier = DOSSIER
-        .get()
-        .ok_or("Le dossier des programmes n'est pas choisi.")?;
+    let dossier = DOSSIER.get().ok_or(l(
+        "Le dossier des programmes n'est pas choisi.",
+        "The folder of the programs is not chosen.",
+    ))?;
     pose_de(REGISTRE, nom, paquet, dossier, stop, avance)
 }
 
@@ -75,12 +88,20 @@ fn pose_de(
     stop: &AtomicBool,
     avance: &dyn Fn(u64, u64),
 ) -> Result<PathBuf, String> {
-    let garde = |e: std::io::Error| format!("Je n'arrive pas à ranger le programme : {e}");
+    let garde = |e: std::io::Error| {
+        dis!(
+            "Je n'arrive pas à ranger le programme : {e}",
+            "The program cannot be put in its place: {e}"
+        )
+    };
     let principal = fiche(base, paquet.principal, "latest")?;
     // The newest package of Windows can be older than the one the brand stands behind.
     let version = principal["optionalDependencies"][paquet.windows]
         .as_str()
-        .ok_or("La marque ne publie plus ce programme pour Windows.")?;
+        .ok_or(l(
+            "La marque ne publie plus ce programme pour Windows.",
+            "The brand no longer publishes this program for Windows.",
+        ))?;
     let f = fiche(base, paquet.windows, version)?;
     let (Some(lien), Some(empreinte)) = (
         f["dist"]["tarball"].as_str(),
@@ -88,14 +109,18 @@ fn pose_de(
             .as_str()
             .and_then(|i| i.strip_prefix("sha512-")),
     ) else {
-        return Err(
-            "La marque ne donne pas d'empreinte pour ce programme : je ne l'installe pas.".into(),
-        );
+        return Err(l(
+            "La marque ne donne pas d'empreinte pour ce programme : je ne l'installe pas.",
+            "The brand gives no fingerprint for this program: it is not installed.",
+        )
+        .into());
     };
     if !lien.starts_with(base) {
-        return Err(
-            "Le programme vient d'une autre adresse que prévu : je ne l'installe pas.".into(),
-        );
+        return Err(l(
+            "Le programme vient d'une autre adresse que prévu : je ne l'installe pas.",
+            "The program comes from another address than expected: it is not installed.",
+        )
+        .into());
     }
 
     let travail = dossier.join(format!(".{nom}-{}", std::process::id()));
@@ -103,9 +128,12 @@ fn pose_de(
     fs::create_dir_all(&travail).map_err(garde)?;
     let fini = (|| {
         let archive = travail.join("paquet.tgz");
-        let r = ureq::get(lien)
-            .call()
-            .map_err(|e| format!("Le téléchargement n'a pas commencé : {e}"))?;
+        let r = ureq::get(lien).call().map_err(|e| {
+            dis!(
+                "Le téléchargement n'a pas commencé : {e}",
+                "The download did not start: {e}"
+            )
+        })?;
         let total = r.body().content_length().unwrap_or(0);
         let (mut de, mut vers) = (
             r.into_body().into_reader(),
@@ -116,9 +144,12 @@ fn pose_de(
             if stop.load(Ordering::Relaxed) {
                 return Err(String::new());
             }
-            let n = de
-                .read(&mut b)
-                .map_err(|e| format!("Le téléchargement s'est coupé : {e}"))?;
+            let n = de.read(&mut b).map_err(|e| {
+                dis!(
+                    "Le téléchargement s'est coupé : {e}",
+                    "The download was cut off: {e}"
+                )
+            })?;
             if n == 0 {
                 break;
             }
@@ -129,9 +160,11 @@ fn pose_de(
         }
         drop(vers);
         if base64::engine::general_purpose::STANDARD.encode(somme.finalize()) != empreinte {
-            return Err(
-                "Le programme reçu n'est pas celui que la marque a publié : je l'ai effacé.".into(),
-            );
+            return Err(l(
+                "Le programme reçu n'est pas celui que la marque a publié : je l'ai effacé.",
+                "The program received is not the one the brand published: it was erased.",
+            )
+            .into());
         }
         let contenu = travail.join("contenu");
         tar::Archive::new(flate2::read::GzDecoder::new(
@@ -140,7 +173,11 @@ fn pose_de(
         .unpack(&contenu)
         .map_err(garde)?;
         if plus_gros(&contenu, 3).is_none() {
-            return Err("Il n'y a pas de programme dans ce paquet.".into());
+            return Err(l(
+                "Il n'y a pas de programme dans ce paquet.",
+                "There is no program in this package.",
+            )
+            .into());
         }
         let place = dossier.join(nom);
         if place.exists() {
@@ -149,7 +186,7 @@ fn pose_de(
         fs::rename(&contenu, &place).map_err(garde)?;
         plus_gros(&place, 3)
             .map(|p| p.1)
-            .ok_or_else(|| "Le programme a disparu.".to_owned())
+            .ok_or_else(|| l("Le programme a disparu.", "The program has disappeared.").to_owned())
     })();
     let _ = fs::remove_dir_all(&travail);
     fini

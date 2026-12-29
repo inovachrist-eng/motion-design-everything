@@ -1,17 +1,19 @@
 //! The first page: the films of the person, each one a glass folder.
 
+use crate::moteur::Moteur;
 use crate::mouvement::est_calme;
-use crate::style::{ecris, phrase, texte, titre, Teintes};
+use crate::style::{self, bouton, ecris, l, miroite, phrase, texte, titre, Teintes};
 use crate::verre::{self, Dossier, Vue, VueLue};
-use eframe::egui::{pos2, vec2, Context, Mesh, Rect, ScrollArea, Sense, Ui};
-use ms_films::{pictures::drawn, CreateFilm, Library, Places};
+use eframe::egui::{self, pos2, vec2, Context, Mesh, Rect, ScrollArea, Sense, Ui};
+use ms_core::dis;
+use ms_films::{pictures::drawn, CreateFilm, RenderStatus};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::Arc;
 
 /// The ground of the folder, and what stands in it.
 const VUES: usize = 4;
+pub const VIDEOS: [&str; 6] = ["mp4", "mov", "mkv", "webm", "m4v", "avi"];
 
 #[derive(Clone)]
 pub struct Fiche {
@@ -29,11 +31,14 @@ enum Recu {
     Liste(Result<Vec<Fiche>, String>),
     Vues(String, Vec<VueLue>),
     Cree(Result<Fiche, String>),
+    Prete(Result<Fiche, String>),
 }
 pub enum Suite {
     Ouvre(Fiche),
     /// The project was just made for this idea.
     Commence(Fiche, String),
+    /// A video of the person, cut and ready for its drawings.
+    Montee(Fiche),
 }
 pub struct Accueil {
     demande: Sender<Demande>,
@@ -43,6 +48,10 @@ pub struct Accueil {
     /// The folder that opens, and since when.
     ouvre: Option<(usize, f64)>,
     idee: Option<String>,
+    /// The video being prepared, and since when.
+    prepare: Option<(String, f64)>,
+    moteur: Moteur,
+    envoi: Sender<Recu>,
     pub faute: Option<String>,
 }
 
@@ -88,9 +97,9 @@ fn fiche(e: &ms_films::library::Entry) -> Fiche {
         mots.push(duree(s));
     }
     mots.push(match plans {
-        0 => "pas encore de plan".into(),
-        1 => "1 plan".into(),
-        n => format!("{n} plans"),
+        0 => l("pas encore de plan", "no scene yet").into(),
+        1 => l("1 plan", "1 scene").into(),
+        n => dis!("{n} plans", "{n} scenes"),
     });
     Fiche {
         id: e.film.id.clone(),
@@ -100,14 +109,8 @@ fn fiche(e: &ms_films::library::Entry) -> Fiche {
     }
 }
 
-fn travaille(places: Places, demandes: Receiver<Demande>, envoi: Sender<Recu>, ctx: Context) {
-    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    else {
-        return;
-    };
-    let films = Library::new(Arc::new(places));
+fn travaille(m: Moteur, demandes: Receiver<Demande>, envoi: Sender<Recu>, ctx: Context) {
+    let (rt, films) = (&m.rt, m.queue.library());
     let liste = || -> Result<Vec<ms_films::library::Entry>, String> {
         rt.block_on(async {
             let mut l = Vec::new();
@@ -153,6 +156,71 @@ fn travaille(places: Places, demandes: Receiver<Demande>, envoi: Sender<Recu>, c
     }
 }
 
+fn prepare(m: &Moteur, video: &Path) -> Result<Fiche, String> {
+    let dit = |e: ms_core::CoreError| e.to_string();
+    let titre = video
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let idee = l("Une vidéo de moi, à monter.", "A video of me, to edit.");
+    let cree = m
+        .queue
+        .library()
+        .create(&CreateFilm {
+            title: titre.clone(),
+            idea: Some(idee.into()),
+        })
+        .map_err(dit)?;
+    for id in ["presentateur", "sous-titres"] {
+        m.rt.block_on(m.atelier.take(id, &cree.id)).map_err(dit)?;
+    }
+    let (places, dossier) = (m.places(), Path::new(&cree.path));
+    let mut c = crate::son::outil(&places.tool("node"));
+    c.args(["--experimental-strip-types", "--no-warnings"])
+        .arg(places.engine.join("scripts/prepare-video.mjs"))
+        .arg("--video")
+        .arg(video)
+        .arg("--project")
+        .arg(dossier)
+        .args(["--titre", &titre]);
+    let parole = places.data.join("parole");
+    if parole.join("chemin.json").is_file() {
+        c.arg("--parole").arg(parole);
+    }
+    let fin = c
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !fin.status.success() {
+        let mots = String::from_utf8_lossy(&fin.stderr);
+        return Err(mots
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("?")
+            .to_owned());
+    }
+    let dit: serde_json::Value = serde_json::from_slice(&fin.stdout).unwrap_or_default();
+    // One picture of each part, where the window looks for the drawn scenes: the person sees themselves at once.
+    let vues = dossier.join("tmp/apercu");
+    let _ = std::fs::create_dir_all(&vues);
+    for (i, p) in dit["passages"].as_array().into_iter().flatten().enumerate() {
+        let id = p["id"].as_str().unwrap_or_default();
+        let _ = crate::son::outil(&places.tool("ffmpeg"))
+            .args(["-v", "quiet", "-y", "-ss", "0.8", "-i"])
+            .arg(dossier.join(format!("medias/{id}.mp4")))
+            .args(["-frames:v", "1", "-vf", "scale=-2:720"])
+            .arg(vues.join(format!("scene-{:02}-{id}.png", i + 1)))
+            .status();
+    }
+    Ok(Fiche {
+        id: cree.id,
+        titre,
+        fichier: dossier.join("film.json"),
+        dessous: String::new(),
+    })
+}
+
 /// The first words of an idea name its project; the AI finds a better title later.
 fn nom_de(idee: &str) -> String {
     let mots: Vec<&str> = idee.split_whitespace().take(6).collect();
@@ -162,11 +230,11 @@ fn nom_de(idee: &str) -> String {
 }
 
 impl Accueil {
-    pub fn new(ctx: &Context, places: Places) -> Self {
+    pub fn new(ctx: &Context, moteur: Moteur) -> Self {
         let (demande, demandes) = channel();
         let (envoi, recu) = channel();
-        let c = ctx.clone();
-        std::thread::spawn(move || travaille(places, demandes, envoi, c));
+        let (m, e, c) = (moteur.clone(), envoi.clone(), ctx.clone());
+        std::thread::spawn(move || travaille(m, demandes, e, c));
         let a = Self {
             demande,
             recu,
@@ -174,6 +242,9 @@ impl Accueil {
             vues: HashMap::new(),
             ouvre: None,
             idee: None,
+            prepare: None,
+            moteur,
+            envoi,
             faute: None,
         };
         a.relis();
@@ -181,6 +252,20 @@ impl Accueil {
     }
     pub fn relis(&self) {
         let _ = self.demande.send(Demande::Liste);
+    }
+    /// Cuts the silences out of a video of the person, and writes the first film around it. No AI is needed for this.
+    pub fn monte(&mut self, video: PathBuf, ctx: &Context) {
+        if self.prepare.is_some() {
+            return;
+        }
+        let nom = video.file_stem().unwrap_or_default().to_string_lossy();
+        self.prepare = Some((nom.into_owned(), ctx.input(|i| i.time)));
+        self.faute = None;
+        let (m, envoi, ctx) = (self.moteur.clone(), self.envoi.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = envoi.send(Recu::Prete(prepare(&m, &video)));
+            ctx.request_repaint();
+        });
     }
     pub fn commence(&mut self, idee: &str) {
         self.idee = Some(idee.to_owned());
@@ -206,37 +291,78 @@ impl Accueil {
                         .collect();
                     self.vues.insert(id, Some(posees));
                 }
+                Recu::Prete(r) => {
+                    self.prepare = None;
+                    match r {
+                        Ok(f) => suite = Some(Suite::Montee(f)),
+                        Err(e) => {
+                            let quoi = l(
+                                "Ta vidéo n’a pas pu être préparée :",
+                                "Your video could not be prepared:",
+                            );
+                            self.faute = Some(format!("{quoi} {e}"));
+                        }
+                    }
+                    self.relis();
+                }
                 Recu::Cree(Ok(f)) => {
                     suite = self.idee.take().map(|i| Suite::Commence(f, i));
                     self.relis();
                 }
                 Recu::Cree(Err(e)) => {
-                    self.faute = Some(format!("Le projet n’a pas pu être créé : {e}"))
+                    self.faute = Some(dis!(
+                        "Le projet n’a pas pu être créé : {e}",
+                        "The project could not be created: {e}"
+                    ))
                 }
             }
         }
         suite
     }
 
-    pub fn page(&mut self, ui: &mut Ui, bas: f32, t: &Teintes) -> Option<Suite> {
+    pub fn page(
+        &mut self,
+        ui: &mut Ui,
+        bas: f32,
+        rendus: &[ms_films::Render],
+        t: &Teintes,
+    ) -> Option<Suite> {
         let ctx = ui.ctx().clone();
         let mut suite = None;
+        let mut voulue = None;
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 60.0), Sense::hover());
-            ecris(ui.painter(), pos2(r.left(), r.top() + 40.0), titre("Tes films", 32.0, t.encre));
+            ecris(ui.painter(), pos2(r.left(), r.top() + 40.0), titre(l("Tes films", "Your films"), 32.0, t.encre));
+            let droite = Rect::from_min_max(pos2(r.center().x, r.top() + 20.0), pos2(r.right() - 14.0, r.top() + 58.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(droite).layout(egui::Layout::right_to_left(egui::Align::Center)), |ui| {
+                if let Some((nom, _)) = &self.prepare {
+                    let mots = if style::anglais() {
+                        format!("I take the silences out of “{nom}”")
+                    } else {
+                        format!("Je retire les silences de « {nom} »")
+                    };
+                    ui.label(miroite(&mots, 14.0, ctx.input(|i| i.time), t));
+                    ctx.request_repaint_after(std::time::Duration::from_millis(40));
+                } else if bouton(ui, l("Monter une vidéo de moi", "Edit a video of me"), false, t)
+                    .on_hover_text(l("Choisis-la, ou dépose-la dans la fenêtre", "Choose it, or drop it in the window"))
+                    .clicked()
+                {
+                    voulue = rfd::FileDialog::new().add_filter(l("Vidéos", "Videos"), &VIDEOS).pick_file();
+                }
+            });
             let fiches = match &self.fiches {
                 None => return,
                 Some(Err(e)) => {
-                    ui.label(phrase(format!("Tes films n’ont pas pu être lus : {e}"), 14.0, t.mal));
+                    ui.label(phrase(dis!("Tes films n’ont pas pu être lus : {e}", "Your films could not be read: {e}"), 14.0, t.mal));
                     return;
                 }
                 Some(Ok(f)) if f.is_empty() => {
                     ui.add_space(ui.available_height() * 0.22);
                     ui.vertical_centered(|ui| {
-                        ui.label(titre("Ton premier film commence par une phrase.", 22.0, t.encre));
+                        ui.label(titre(l("Ton premier film commence par une phrase.", "Your first film starts with a sentence."), 22.0, t.encre));
                         ui.add_space(8.0);
-                        ui.label(phrase("Écris ton idée en bas. L’IA prépare le projet, et tu la regardes travailler.", 14.5, t.doux));
+                        ui.label(phrase(l("Écris ton idée en bas. L’IA prépare le projet, et tu la regardes travailler.", "Write your idea below. The AI sets up the project, and you watch it work."), 14.5, t.doux));
                     });
                     return;
                 }
@@ -255,7 +381,9 @@ impl Accueil {
                         }
                         let vues = self.vues.get(&f.id).and_then(Option::as_ref);
                         let ouvert = self.ouvre.is_some_and(|o| o.0 == i);
-                        let d = Dossier { titre: &f.titre, dessous: &f.dessous, vues: vues.map_or(&[], |v| v), ouvert, rang: i };
+                        let vif = rendus.iter().find(|r| r.film_id == f.id && r.status == RenderStatus::Running);
+                        let dessous = vif.map_or_else(|| f.dessous.clone(), |r| format!("{} {} %", l("Se dessine,", "Being drawn,"), r.progress));
+                        let d = Dossier { titre: &f.titre, dessous: &dessous, vues: vues.map_or(&[], |v| v), ouvert, rang: i };
                         let rep = verre::dossier(ui, un, &d, t);
                         if vues.is_none() && ui.is_rect_visible(rep.rect) && !self.vues.contains_key(&f.id) {
                             self.vues.insert(f.id.clone(), None);
@@ -270,6 +398,9 @@ impl Accueil {
             }
             ui.add_space(bas);
         });
+        if let Some(v) = voulue {
+            self.monte(v, &ctx);
+        }
         // What goes under the bar fades before it.
         let place = ui.max_rect();
         let voile = Rect::from_min_max(

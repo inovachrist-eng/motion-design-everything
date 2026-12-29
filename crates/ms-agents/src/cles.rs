@@ -2,6 +2,7 @@
 
 #[cfg(windows)]
 mod coffre {
+    use ms_core::langue::l;
     use windows_sys::Win32::Security::Credentials::{
         CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE,
         CRED_TYPE_GENERIC,
@@ -25,7 +26,11 @@ mod coffre {
         c.Persist = CRED_PERSIST_LOCAL_MACHINE;
         // SAFETY: every pointer above outlives the call, and Windows copies what they show.
         if unsafe { CredWriteW(&c, 0) } == 0 {
-            Err("Windows n'a pas gardé la clé.".into())
+            Err(l(
+                "Windows n'a pas gardé la clé.",
+                "Windows did not keep the key.",
+            )
+            .into())
         } else {
             Ok(())
         }
@@ -51,8 +56,13 @@ mod coffre {
 }
 #[cfg(not(windows))]
 mod coffre {
+    use ms_core::langue::l;
     pub fn garde(_: &str, _: &str) -> Result<(), String> {
-        Err("Le coffre à clés n'existe pour l'instant que sous Windows.".into())
+        Err(l(
+            "Le coffre à clés n'existe pour l'instant que sous Windows.",
+            "For now, keys can only be kept on Windows.",
+        )
+        .into())
     }
     pub fn lis(_: &str) -> Option<String> {
         None

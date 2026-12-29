@@ -35,6 +35,7 @@ pub struct Pilote {
 
 impl Pilote {
     pub fn new(essai: Essai) -> Self {
+        let _ = std::fs::create_dir_all(&essai.dossier);
         Self {
             essai,
             image: 0,

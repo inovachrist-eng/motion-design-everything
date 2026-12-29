@@ -7,6 +7,7 @@ use eframe::egui::{
     vec2, Color32, FontData, FontDefinitions, FontFamily, FontId, Painter, Pos2, Rect, Response,
     Role, Sense, Ui, WidgetInfo,
 };
+pub use ms_core::langue::{anglais, l, parle_anglais};
 
 #[derive(Clone, Copy)]
 pub struct Teintes {
@@ -84,6 +85,20 @@ pub mod icone {
     pub const DOUBLER: &str = "\u{e09e}";
     pub const VERS_AVANT: &str = "\u{e048}";
     pub const VERS_APRES: &str = "\u{e049}";
+    pub const MOINS: &str = "\u{e11c}";
+    pub const ATELIER: &str = "\u{e4fa}";
+    pub const REGLAGES: &str = "\u{e154}";
+    pub const COMPOSANT: &str = "\u{e2ad}";
+    pub const STYLE: &str = "\u{e1dd}";
+    pub const VIDEO: &str = "\u{e1a5}";
+    pub const SON: &str = "\u{e55a}";
+    pub const IMAGE: &str = "\u{e0f6}";
+    pub const LECON: &str = "\u{e1c2}";
+    pub const SKILL: &str = "\u{e05f}";
+    pub const MODELE: &str = "\u{e207}";
+    pub const COMMENTER: &str = "\u{e40c}";
+    pub const DOSSIER: &str = "\u{e247}";
+    pub const APPORTER: &str = "\u{e19e}";
 }
 
 /// One family for all words. It can be narrowed, so a name fits in a short scene, and its figures are all as wide,

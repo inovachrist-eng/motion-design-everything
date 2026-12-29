@@ -173,13 +173,15 @@ mod tests {
         ressort(&ctx, id, 0.0, 0.5);
         let mut plus_loin = 0.0f32;
         for i in 1..120 {
-            let _ = ctx.run_ui(
+            let mut vu = ctx.run_ui(
                 eframe::egui::RawInput {
                     time: Some(i as f64 / 60.0),
                     ..Default::default()
                 },
                 |ui| plus_loin = plus_loin.max(ressort(ui.ctx(), id, 1.0, 0.5)),
             );
+            // No graphics card takes the textures here.
+            vu.textures_delta.clear();
         }
         assert_eq!(ressort(&ctx, id, 1.0, 0.5), 1.0);
         assert!((1.0..1.1).contains(&plus_loin));

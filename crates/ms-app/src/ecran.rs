@@ -2,8 +2,11 @@
 
 use crate::film::{Film, Geste};
 use crate::images::Images;
+use crate::lecteur::Lecteur;
+use crate::moteur::Suivi;
 use crate::mouvement::{eveil, glisse, TRAJET};
-use crate::style::{self, bouton_icone, dessin, ecris, icone, puce, Teintes};
+use crate::rendu::Faits;
+use crate::style::{self, bouton_icone, dessin, ecris, icone, l, puce, Teintes};
 use crate::volets::Volet;
 use eframe::egui::{
     self, epaint::RectShape, pos2, vec2, Color32, Frame, Margin, Mesh, Panel, Rect, Sense, Ui,
@@ -34,6 +37,22 @@ pub(crate) struct Ecran {
     regarde: f64,
     /// The scenes no longer fall where the recorded voice says them.
     voix_a_cote: bool,
+    pub ffmpeg: PathBuf,
+    /// The newest video, and when it was made.
+    pub video: Option<(PathBuf, std::time::SystemTime)>,
+    pub voit_video: bool,
+    pub lecteur: Option<Lecteur>,
+    /// The last moment the player gave, and whether it was playing.
+    pub dernier: f32,
+    pub lisait: bool,
+    /// The picture that is being drawn for the video.
+    pub direct: Option<egui::TextureHandle>,
+    pub qualite: Option<String>,
+    pub commente: bool,
+    /// A place of the picture, from 0 to 1, and what is said of it.
+    pub note: Option<([f32; 2], String)>,
+    /// Words ready for the AI.
+    pub a_dire: Option<String>,
 }
 
 pub(crate) fn heure(t: f32) -> String {
@@ -62,6 +81,7 @@ impl Ecran {
         fichier: &Path,
         titre: &str,
         images: Vec<PathBuf>,
+        ffmpeg: PathBuf,
     ) -> Result<Self, String> {
         let film = if fichier.is_file() {
             Film::ouvre(fichier)?
@@ -91,7 +111,27 @@ impl Ecran {
             avant: (0, 0),
             regarde: 0.0,
             voix_a_cote: false,
+            ffmpeg,
+            video: None,
+            voit_video: false,
+            lecteur: None,
+            dernier: -1.0,
+            lisait: false,
+            direct: None,
+            qualite: None,
+            commente: false,
+            note: None,
+            a_dire: None,
         })
+    }
+    /// Width over height.
+    pub fn format(&self) -> f32 {
+        match self.film.format.as_str() {
+            "9:16" => 9.0 / 16.0,
+            "1:1" => 1.0,
+            "4:5" => 0.8,
+            _ => 16.0 / 9.0,
+        }
     }
     /// Goes to a moment; the scene that plays then is the one being worked on.
     pub fn va(&mut self, t: f32) {
@@ -145,7 +185,7 @@ impl Ecran {
         }
     }
 
-    fn tete(&mut self, ui: &mut Ui, t: &Teintes) {
+    fn tete(&mut self, ui: &mut Ui, s: &Suivi, f: &Faits, t: &Teintes) {
         let ctx = ui.ctx().clone();
         ui.horizontal_centered(|ui| {
             let r = ui.available_rect_before_wrap();
@@ -157,15 +197,22 @@ impl Ecran {
             let n = self.film.plans.len();
             if n > 0 {
                 let voix = if self.voix_a_cote {
-                    "   La voix n’a pas bougé avec les plans : elle sera à refaire."
+                    l(
+                        "   La voix n’a pas bougé avec les plans : elle sera à refaire.",
+                        "   The voice did not move with the scenes: it will have to be made again.",
+                    )
                 } else {
                     ""
                 };
                 let faits = format!(
-                    "{}   {}   {n} plan{}{voix}",
+                    "{}   {}   {n} {}{voix}",
                     heure(self.film.duree()),
                     self.film.format,
-                    if n > 1 { "s" } else { "" }
+                    if n > 1 {
+                        l("plans", "scenes")
+                    } else {
+                        l("plan", "scene")
+                    }
                 );
                 ecris(
                     ui.painter(),
@@ -174,8 +221,16 @@ impl Ecran {
                 );
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.commandes(ui, s, f, t);
                 if self.film.peut_annuler()
-                    && puce(ui, icone::ANNULER, "Annuler le changement", false, t).clicked()
+                    && puce(
+                        ui,
+                        icone::ANNULER,
+                        l("Annuler le changement", "Undo the change"),
+                        false,
+                        t,
+                    )
+                    .clicked()
                 {
                     self.annule(&ctx);
                 }
@@ -184,12 +239,7 @@ impl Ecran {
     }
 
     fn apercu(&mut self, ui: &mut Ui, place: Rect) -> Rect {
-        let format = match self.film.format.as_str() {
-            "9:16" => 9.0 / 16.0,
-            "1:1" => 1.0,
-            "4:5" => 0.8,
-            _ => 16.0 / 9.0,
-        };
+        let format = self.format();
         let large = place.width().min(place.height() * format).max(40.0);
         let image = Rect::from_center_size(place.center(), vec2(large, large / format));
         let p = ui.painter();
@@ -230,16 +280,26 @@ impl Ecran {
         if part < 1.0 && !self.lecture {
             montre(self.avant.0, 1.0);
         }
-        if montre(self.choisi, if self.lecture { 1.0 } else { part }).is_none() {
+        let film = self.lecteur.as_ref().filter(|_| self.voit_video);
+        let vue = self.direct.as_ref().or(film.and_then(Lecteur::image));
+        if let Some(v) = vue {
+            p.add(RectShape::filled(image, 12.0, Color32::WHITE).with_texture(v.id(), entier()));
+        } else if montre(self.choisi, if self.lecture { 1.0 } else { part }).is_none() {
             let (haut, bas) = if self.film.plans.is_empty() {
                 (
-                    "Ton film apparaîtra ici.",
-                    "Dis ce que tu veux dans la barre du bas : l’IA écrit les plans, un par un.",
+                    l("Ton film apparaîtra ici.", "Your film will appear here."),
+                    l("Dis ce que tu veux dans la barre du bas : l’IA écrit les plans, un par un.", "Say what you want in the bar below: the AI writes the scenes, one by one."),
                 )
             } else {
                 (
-                    "Ce plan n’est pas encore dessiné.",
-                    "Demande à l’IA d’en faire une image.",
+                    l(
+                        "Ce plan n’est pas encore dessiné.",
+                        "This scene is not drawn yet.",
+                    ),
+                    l(
+                        "Demande à l’IA d’en faire une image.",
+                        "Ask the AI to make a picture of it.",
+                    ),
                 )
             };
             style::ecris_au_centre(
@@ -265,16 +325,31 @@ impl Ecran {
             egui::WidgetInfo::labeled(
                 egui::Role::Button,
                 true,
-                if self.lecture { "Pause" } else { "Lire" },
+                if self.lecture {
+                    "Pause"
+                } else {
+                    l("Lire", "Play")
+                },
             )
         });
-        if rep.clicked() && !self.film.plans.is_empty() {
+        if self.commente {
+            if rep.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+            }
+            if let (true, Some(a)) = (rep.clicked(), rep.interact_pointer_pos()) {
+                let part = (a - image.min) / image.size();
+                self.note = Some(([part.x, part.y], String::new()));
+            }
+        } else if rep.clicked() && !self.film.plans.is_empty() {
             self.lecture = !self.lecture;
         }
         let dit = eveil(
             ui.ctx(),
             rep.id.with("dit"),
-            (rep.hovered() || rep.has_focus()) && !self.lecture && !self.film.plans.is_empty(),
+            (rep.hovered() || rep.has_focus())
+                && !self.lecture
+                && !self.commente
+                && !self.film.plans.is_empty(),
         );
         if dit > 0.01 {
             let p = ui.painter();
@@ -302,18 +377,28 @@ impl Ecran {
                 .max_rect(bas)
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
             |ui| {
-                if bouton_icone(ui, icone::AVANT, "Plan précédent", false, t).clicked() {
+                if bouton_icone(
+                    ui,
+                    icone::AVANT,
+                    l("Plan précédent", "Previous scene"),
+                    false,
+                    t,
+                )
+                .clicked()
+                {
                     self.va_au_plan(self.choisi.saturating_sub(1));
                 }
                 let (d, nom) = if self.lecture {
                     (icone::PAUSE, "Pause")
                 } else {
-                    (icone::LIRE, "Lire")
+                    (icone::LIRE, l("Lire", "Play"))
                 };
                 if bouton_icone(ui, d, nom, true, t).clicked() {
                     self.lecture = !self.lecture;
                 }
-                if bouton_icone(ui, icone::APRES, "Plan suivant", false, t).clicked() {
+                if bouton_icone(ui, icone::APRES, l("Plan suivant", "Next scene"), false, t)
+                    .clicked()
+                {
                     self.va_au_plan(self.choisi + 1);
                 }
                 ui.add_space(4.0);
@@ -356,7 +441,13 @@ impl Ecran {
             return;
         }
         let rep = ui.interact(r, ui.scope_id().with("onde"), Sense::click_and_drag());
-        rep.widget_info(|| egui::WidgetInfo::slider(true, self.temps as f64, "Moment du film"));
+        rep.widget_info(|| {
+            egui::WidgetInfo::slider(
+                true,
+                self.temps as f64,
+                l("Moment du film", "Moment of the film"),
+            )
+        });
         if let Some(p) = rep.interact_pointer_pos() {
             self.lecture = false;
             self.va((p.x - r.left()) / r.width() * duree);
@@ -432,10 +523,26 @@ impl Ecran {
     fn outils(&mut self, ui: &mut Ui, t: &Teintes) {
         let ctx = ui.ctx().clone();
         ui.spacing_mut().item_spacing.x = 2.0;
-        if bouton_icone(ui, icone::PLUS_PRES, "Agrandir la frise", false, t).clicked() {
+        if bouton_icone(
+            ui,
+            icone::PLUS_PRES,
+            l("Agrandir la frise", "Zoom in on the timeline"),
+            false,
+            t,
+        )
+        .clicked()
+        {
             self.zoom = (self.zoom * 1.4).min(120.0);
         }
-        if bouton_icone(ui, icone::PLUS_LOIN, "Réduire la frise", false, t).clicked() {
+        if bouton_icone(
+            ui,
+            icone::PLUS_LOIN,
+            l("Réduire la frise", "Zoom out of the timeline"),
+            false,
+            t,
+        )
+        .clicked()
+        {
             self.zoom = (self.zoom / 1.4).max(1.5);
         }
         ui.add_space(14.0);
@@ -447,17 +554,30 @@ impl Ecran {
             ui.add_enabled_ui(va, |ui| bouton_icone(ui, quoi, nom, false, t).clicked())
                 .inner
         };
-        if fait(ui, icone::RETIRER, "Retirer ce plan (Suppr)", n > 1) {
+        if fait(
+            ui,
+            icone::RETIRER,
+            l("Retirer ce plan (Suppr)", "Remove this scene (Del)"),
+            n > 1,
+        ) {
             self.monte(&ctx, Geste::Retire);
         }
-        if fait(ui, icone::DOUBLER, "Doubler ce plan", true) {
+        if fait(
+            ui,
+            icone::DOUBLER,
+            l("Doubler ce plan", "Duplicate this scene"),
+            true,
+        ) {
             self.monte(&ctx, Geste::Double);
         }
         let ici = self.temps - debut;
         if fait(
             ui,
             icone::MONTAGE,
-            "Finir ce plan à la tête de lecture",
+            l(
+                "Finir ce plan à la tête de lecture",
+                "End this scene at the playhead",
+            ),
             ici > crate::film::COURT && ici < duree - 0.02,
         ) {
             self.dure(&ctx, i, ici);
@@ -465,7 +585,10 @@ impl Ecran {
         if fait(
             ui,
             icone::VERS_APRES,
-            "Passer ce plan après le suivant",
+            l(
+                "Passer ce plan après le suivant",
+                "Move this scene after the next one",
+            ),
             i + 1 < n,
         ) {
             self.monte(&ctx, Geste::Apres);
@@ -473,7 +596,10 @@ impl Ecran {
         if fait(
             ui,
             icone::VERS_AVANT,
-            "Passer ce plan avant le précédent",
+            l(
+                "Passer ce plan avant le précédent",
+                "Move this scene before the previous one",
+            ),
             i > 0,
         ) {
             self.monte(&ctx, Geste::Avant);
@@ -553,13 +679,19 @@ impl Ecran {
     }
 
     /// Everything but the rail, the conversation and the bar. `pied`: height the bar takes. Gives where the film is.
-    pub fn montre(&mut self, ui: &mut Ui, pied: f32, t: &Teintes) -> Rect {
+    pub fn montre(&mut self, ui: &mut Ui, pied: f32, s: &Suivi, t: &Teintes) -> Rect {
         let ctx = ui.ctx().clone();
+        let faits = self.faits(&ctx, s);
+        let faute = s.etat().faute.take();
+        if faute.is_some() {
+            self.faute = faute;
+        }
+        self.joue_video(&ctx);
         self.vues.recois(&ctx);
         if !self.film.plans.is_empty() {
             self.vues.regarde(self.choisi);
         }
-        if self.lecture {
+        if self.lecture && !(self.voit_video && self.video.is_some()) {
             let fin = self.film.duree() - 0.02;
             let suite = self.temps + ctx.input(|i| i.stable_dt).min(0.1);
             self.va(suite);
@@ -616,7 +748,9 @@ impl Ecran {
                     pos2(centre.left() + 24.0, centre.top() + 8.0),
                     pos2(centre.right() - 14.0, centre.top() + 50.0),
                 );
-                ui.scope_builder(egui::UiBuilder::new().max_rect(tete), |ui| self.tete(ui, t));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(tete), |ui| {
+                    self.tete(ui, s, &faits, t)
+                });
                 let bas = centre.bottom() - pied - 28.0;
                 let barre = Rect::from_min_max(
                     pos2(centre.left() + 24.0, bas - 42.0),
@@ -627,6 +761,7 @@ impl Ecran {
                     pos2(centre.right() - 24.0, barre.top() - 10.0),
                 );
                 let image = self.apercu(ui, place);
+                self.retours(ui, image, s, &faits, t);
                 if !self.film.plans.is_empty() {
                     let l = image.width().max(560.0).min(barre.width());
                     self.transport(

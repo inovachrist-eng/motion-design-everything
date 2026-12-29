@@ -1,4 +1,4 @@
-//! Opens the window with its data apart: `cargo run -p ms-app --example ouvre -- [film.json] [--films DIR] [--images DIR] [--donnees DIR] [--essai DIR [--pas "x,y x,y! x,y!~mot"]] [--clair] [--montre modeles|plan|code] [--taille 1360x820]`
+//! Opens the window with its data apart: `cargo run -p ms-app --example ouvre -- [film.json] [--films DIR] [--images DIR] [--donnees DIR] [--essai DIR [--pas "x,y x,y! x,y!~mot"]] [--clair] [--montre modeles|atelier|reglages|plan|code] [--taille 1360x820]`
 
 use std::path::PathBuf;
 
@@ -50,8 +50,18 @@ fn main() {
         // Only the folder that was given: the projects of the person stay out of a trial.
         places.others.clear();
     }
+    let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+    let moteur = match rt.block_on(ms_app::Moteur::seul(places)) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    };
     let o = ms_app::Ouverture {
-        places,
+        moteur,
+        poignee: ms_app::Poignee::default(),
+        portail: None,
         film,
         images,
         essai: apres("--essai").map(|d| ms_app::Essai {

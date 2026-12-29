@@ -1,5 +1,6 @@
 //! What the window knows of a film: its text, its scenes on the clock, its sound.
 
+use crate::style::l;
 use crate::texte;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -210,7 +211,7 @@ impl Film {
     }
     /// Moves, doubles or removes a scene, and says which one to look at then.
     pub fn monte(&mut self, i: usize, g: Geste) -> Result<usize, String> {
-        let perdu = || "Ce plan n’existe plus.".to_owned();
+        let perdu = || l("Ce plan n’existe plus.", "This scene no longer exists.").to_owned();
         let (neuf, ici) = match g {
             Geste::Avant => (
                 texte::swapped(&self.texte, i.checked_sub(1).ok_or_else(perdu)?),
@@ -241,7 +242,7 @@ impl Film {
     pub fn dure(&mut self, i: usize, s: f32) -> Result<(), String> {
         let s = (s.max(COURT) * 100.0).round() / 100.0;
         let neuf = texte::with_value(&self.code(i), "durationSec", &format!("{s}"))
-            .ok_or("Ce plan n’existe plus.")?;
+            .ok_or(l("Ce plan n’existe plus.", "This scene no longer exists."))?;
         self.change(i, &neuf)
     }
     pub fn duree(&self) -> f32 {
@@ -260,7 +261,8 @@ impl Film {
     }
     /// Writes one scene. A film that would no longer be read is never written.
     pub fn change(&mut self, i: usize, scene: &str) -> Result<(), String> {
-        let neuf = texte::with_scene(&self.texte, i, scene).ok_or("Ce plan n’existe plus.")?;
+        let neuf = texte::with_scene(&self.texte, i, scene)
+            .ok_or(l("Ce plan n’existe plus.", "This scene no longer exists."))?;
         self.garde(neuf)
     }
     pub fn peut_annuler(&self) -> bool {

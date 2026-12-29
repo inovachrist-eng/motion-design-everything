@@ -3,6 +3,7 @@
 use crate::jauge::Jauge;
 use crate::programme::{Entree, Programme};
 use crate::{Avance, Choix, Conso, Demarrage, Etat, Evenement, Genre, Ordre, Voix};
+use ms_core::langue::l;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -177,7 +178,10 @@ pub fn mene(
     ordres: Receiver<Ordre>,
     dit: &Voix,
 ) -> Result<(), String> {
-    let programme = d.ia.trouve().ok_or("Ce programme n'est pas sur ce PC.")?;
+    let programme = d.ia.trouve().ok_or(l(
+        "Ce programme n'est pas sur ce PC.",
+        "This program is not on this PC.",
+    ))?;
     let args: Vec<String> = args.iter().map(|a| (*a).into()).collect();
     let mut p = Programme::lance(&programme, &args, &d.dossier, ordres)?;
     let mcp: Vec<Value> = d
@@ -223,7 +227,7 @@ pub fn mene(
                     let un = |o: &Value| Some(Choix { id: o["optionId"].as_str()?.into(), nom: o["name"].as_str()?.into(), oui: o["kind"].as_str().is_some_and(|k| k.starts_with("allow")) });
                     dit.dis(Evenement::Permission {
                         id: v["id"].clone(),
-                        quoi: v["params"]["toolCall"]["title"].as_str().unwrap_or("une action").into(),
+                        quoi: v["params"]["toolCall"]["title"].as_str().unwrap_or(l("une action", "an action")).into(),
                         choix: v["params"]["options"].as_array().into_iter().flatten().filter_map(un).collect(),
                     });
                 }

@@ -7,6 +7,7 @@ description = "Talks with the AI the person chose: its own program, a key, or a 
 [dependencies]
 base64 = "0.22"
 flate2 = "1"
+ms-core = { path = "../ms-core" }
 serde_json.workspace = true
 sha2.workspace = true
 tar = { version = "0.4", default-features = false }

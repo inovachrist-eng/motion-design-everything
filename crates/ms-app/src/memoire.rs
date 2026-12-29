@@ -3,17 +3,27 @@
 //! The parts are three depths of one ink, not three colours: here blue only says « now ». Pointing at one names it.
 
 use crate::mouvement::{arrivee, eveil, ressort};
-use crate::style::{bouton, ecris, etiquette, phrase, puce, texte, titre, touche, Teintes};
-use crate::trace::nombre;
+use crate::style::{bouton, ecris, etiquette, l, phrase, puce, texte, titre, touche, Teintes};
+use crate::trace::{nombre, virgule};
 use eframe::egui::{
     self, epaint::PathShape, pos2, vec2, Color32, Frame, Id, Margin, Rect, Response, Sense, Shape,
     Stroke, Ui,
 };
 use ms_agents::Memoire;
+use ms_core::dis;
 
 /// From here on, the person is told.
 const PLEINE: f32 = 0.8;
-const PARTS: [&str; 3] = ["Consigne et outils", "Ce que l’IA a lu", "La discussion"];
+fn parts() -> [&'static str; 3] {
+    l(
+        ["Consigne et outils", "Ce que l’IA a lu", "La discussion"],
+        [
+            "Instructions and tools",
+            "What the AI has read",
+            "The conversation",
+        ],
+    )
+}
 
 /// How full it is, from 0 to 1, when the AI says its size.
 fn plein(m: &Memoire) -> Option<f32> {
@@ -22,9 +32,9 @@ fn plein(m: &Memoire) -> Option<f32> {
 fn pour_cent(part: f32) -> String {
     let p = part * 100.0;
     match p {
-        p if p > 0.0 && p < 0.1 => "moins de 0,1 %".into(),
-        p if p > 0.0 && p < 9.95 => format!("{p:.1} %").replace('.', ","),
-        p => format!("{p:.0} %"),
+        p if p > 0.0 && p < 0.1 => l("moins de 0,1 %", "less than 0.1%").into(),
+        p if p > 0.0 && p < 9.95 => dis!("{} %", "{}%", virgule(format!("{p:.1}"))),
+        p => dis!("{:.0} %", "{:.0}%", p),
     }
 }
 fn encre_de(i: usize, t: &Teintes) -> Color32 {
@@ -70,12 +80,15 @@ pub fn anneau(ui: &mut Ui, m: &Memoire, ouvert: bool, t: &Teintes) -> Response {
         g,
         encre,
     );
-    let nom = format!("Mémoire de l’IA, {mot}");
+    let nom = dis!("Mémoire de l’IA, {mot}", "Memory of the AI, {mot}");
     touche(ui, &rep, &nom, ouvert, t);
     rep.on_hover_text(if ouvert {
-        "Refermer"
+        l("Refermer", "Close")
     } else {
-        "Ce qui remplit la mémoire de l’IA"
+        l(
+            "Ce qui remplit la mémoire de l’IA",
+            "What fills the memory of the AI",
+        )
     })
 }
 
@@ -104,13 +117,13 @@ pub fn detail(ui: &mut Ui, m: &Memoire, occupe: bool, t: &Teintes) -> bool {
             let (gros, suite) = match (vise, m.place) {
                 (Some(i), Some(p)) => (
                     nombre(m.parts[i]),
-                    format!("{} de sa mémoire", pour_cent(m.parts[i] as f32 / p as f32)),
+                    dis!("{} de sa mémoire", "{} of its memory", pour_cent(m.parts[i] as f32 / p as f32)),
                 ),
                 (Some(i), None) => (nombre(m.parts[i]), "jetons".into()),
-                (None, Some(p)) => (nombre(m.pris), format!("sur {} jetons", nombre(p))),
+                (None, Some(p)) => (nombre(m.pris), dis!("sur {} jetons", "of {} tokens", nombre(p))),
                 (None, None) => (
                     nombre(m.pris),
-                    "jetons, taille totale non annoncée".into(),
+                    l("jetons, taille totale non annoncée", "tokens, total size not given").into(),
                 ),
             };
             let a = ecris(
@@ -134,31 +147,31 @@ pub fn detail(ui: &mut Ui, m: &Memoire, occupe: bool, t: &Teintes) -> bool {
             ui.add_space(10.0);
             suivant = barre(ui, id, m, vise, t);
             ui.add_space(10.0);
-            for (i, nom) in PARTS.iter().enumerate() {
+            for (i, nom) in parts().iter().enumerate() {
                 if ligne(ui, id.with(i), nom, m.parts[i], encre_de(i, t), vise == Some(i), t) {
                     suivant = Some(i);
                 }
             }
             if let Some(p) = m.place {
                 let libre = p.saturating_sub(m.pris);
-                ligne(ui, id.with("libre"), "Libre", libre, t.filet, false, t);
+                ligne(ui, id.with("libre"), l("Libre", "Free"), libre, t.filet, false, t);
             }
             ui.add_space(10.0);
             let (mots, encre) = if alerte {
-                ("Bientôt pleine : le début de la discussion risque d’être oublié.", t.mal)
+                (l("Bientôt pleine : le début de la discussion risque d’être oublié.", "Nearly full: the start of the conversation may be forgotten."), t.mal)
             } else {
-                ("L’IA relit tout ceci à chaque demande. Le total vient d’elle, la répartition est estimée.", t.doux)
+                (l("L’IA relit tout ceci à chaque demande. Le total vient d’elle, la répartition est estimée.", "The AI reads all this again at each request. The total comes from it, the shares are estimated."), t.doux)
             };
             ui.label(phrase(mots, 12.5, encre));
             ui.add_space(8.0);
             ui.add_enabled_ui(!occupe, |ui| {
                 let b = if alerte {
-                    bouton(ui, "Repartir à neuf", true, t)
+                    bouton(ui, l("Repartir à neuf", "Start afresh"), true, t)
                 } else {
-                    puce(ui, "", "Repartir à neuf", false, t)
+                    puce(ui, "", l("Repartir à neuf", "Start afresh"), false, t)
                 };
                 neuf = b
-                    .on_hover_text("Le film reste. La discussion s’efface, et l’IA reprend avec une mémoire vide.")
+                    .on_hover_text(l("Le film reste. La discussion s’efface, et l’IA reprend avec une mémoire vide.", "The film stays. The conversation is cleared, and the AI starts again with an empty memory."))
                     .clicked();
             });
         });
@@ -195,7 +208,7 @@ fn barre(ui: &mut Ui, id: Id, m: &Memoire, vise: Option<usize>, t: &Teintes) -> 
             encre_de(i, t).gamma_multiply(1.0 - 0.62 * bas),
         ));
     }
-    let dits: Vec<String> = PARTS
+    let dits: Vec<String> = parts()
         .iter()
         .zip(m.parts)
         .map(|(p, n)| format!("{p} : {}", nombre(n)))

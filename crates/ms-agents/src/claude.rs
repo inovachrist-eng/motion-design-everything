@@ -3,6 +3,7 @@
 use crate::jauge::Jauge;
 use crate::programme::{Entree, Programme};
 use crate::{debut, Avance, Choix, Conso, Demarrage, Etat, Evenement, Genre, Ordre, Voix, EQUIPE};
+use ms_core::langue::l;
 use serde_json::{json, Map, Value};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -104,12 +105,16 @@ pub fn lis(v: &Value) -> Vec<Evenement> {
             {
                 e.push(Evenement::SeConnecter(vec![Choix {
                     id: "terminal".into(),
-                    nom: "Se connecter à Claude".into(),
+                    nom: l("Se connecter à Claude", "Sign in to Claude").into(),
                     oui: true,
                 }]));
             } else {
                 e.push(Evenement::Faute(if mots.is_empty() {
-                    "Claude s'est arrêté avant la fin.".into()
+                    l(
+                        "Claude s'est arrêté avant la fin.",
+                        "Claude stopped before the end.",
+                    )
+                    .into()
                 } else {
                     mots.into()
                 }));
@@ -188,7 +193,10 @@ fn equipe() -> Value {
 }
 
 pub fn mene(d: &Demarrage, ordres: Receiver<Ordre>, dit: &Voix) -> Result<(), String> {
-    let programme = d.ia.trouve().ok_or("Claude Code n'est pas sur ce PC.")?;
+    let programme = d.ia.trouve().ok_or(l(
+        "Claude Code n'est pas sur ce PC.",
+        "Claude Code is not on this PC.",
+    ))?;
     let mut args: Vec<String> = [
         "-p",
         "--verbose",
@@ -292,7 +300,11 @@ pub fn entre(
     if connecte(programme) == Some(true) {
         Ok(())
     } else {
-        Err("La connexion n'est pas allée au bout. Tu peux réessayer.".into())
+        Err(l(
+            "La connexion n'est pas allée au bout. Tu peux réessayer.",
+            "The sign-in did not finish. You can try again.",
+        )
+        .into())
     }
 }
 

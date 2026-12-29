@@ -3,6 +3,7 @@
 
 use crate::ias::{Ia, Parle};
 use crate::{acp, claude, pose};
+use ms_core::langue::l;
 use std::sync::atomic::AtomicBool;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,7 +24,13 @@ pub fn entre(ia: &Ia, stop: &AtomicBool, dit: &dyn Fn(Avance)) -> Result<(), Str
                 dit(Avance::Telecharge(a, b))
             })?
         }
-        _ => return Err("Ce programme n'est pas sur ce PC.".into()),
+        _ => {
+            return Err(l(
+                "Ce programme n'est pas sur ce PC.",
+                "This program is not on this PC.",
+            )
+            .into())
+        }
     };
     dit(Avance::Demarre);
     match ia.parle {

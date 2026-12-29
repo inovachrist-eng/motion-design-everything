@@ -323,6 +323,13 @@ fn claude_du_bureau() -> Option<PathBuf> {
 }
 
 impl Ia {
+    /// Who makes it, for a person.
+    pub fn chez(&self) -> &'static str {
+        match self.maison {
+            "Modèles ouverts" => ms_core::langue::l(self.maison, "Open models"),
+            m => m,
+        }
+    }
     const fn publie(mut self, principal: &'static str, windows: &'static str) -> Self {
         if cfg!(all(windows, target_arch = "x86_64")) {
             self.paquet = Some(Paquet { principal, windows });

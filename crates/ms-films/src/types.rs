@@ -300,6 +300,12 @@ portal_types! {
         pub name: String,
         /// What it does and when to use it.
         pub summary: String,
+        /// The same in English, when its note says them.
+        pub name_en: Option<String>,
+        pub summary_en: Option<String>,
+        pub conditions_en: Option<String>,
+        pub limits_en: Option<String>,
+        pub proof_en: Option<String>,
         pub words: Vec<String>,
         pub state: AtelierState,
         pub version: u32,

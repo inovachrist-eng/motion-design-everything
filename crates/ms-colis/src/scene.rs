@@ -347,7 +347,7 @@ mod tests {
                 time: Some(t),
                 ..Default::default()
             };
-            let _ = ctx.run_ui(entree, |ui| {
+            let mut vu = ctx.run_ui(entree, |ui| {
                 let p = ui.painter().clone();
                 if s.dessine(
                     ui.ctx(),
@@ -358,6 +358,8 @@ mod tests {
                     fini.get_or_insert(t);
                 }
             });
+            // No graphics card takes the textures here.
+            vu.textures_delta.clear();
             assert!(t >= 8.0 || s.la < DERNIERE);
             if vues.last() != Some(&s.lieu) {
                 vues.push(s.lieu);
