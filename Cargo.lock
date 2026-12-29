@@ -2791,6 +2791,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tar",
+ "tracing",
  "ureq",
  "windows-sys 0.59.0",
 ]
