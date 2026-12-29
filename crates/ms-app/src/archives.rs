@@ -92,6 +92,9 @@ mod tests {
                 etat: Etat::EnCours,
                 sujet: String::new(),
                 rendu: String::new(),
+                avec: String::new(),
+                de: 0.0,
+                a: None,
                 par: None,
             },
             Bloc::Permission {

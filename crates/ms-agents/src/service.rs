@@ -3,6 +3,7 @@
 
 use crate::ias::{Ia, Parle, Porte};
 use crate::jauge::Jauge;
+use crate::reglages;
 use crate::{
     cles, debut, Avis, Choix, Conso, Demande, Demarrage, Etat, Evenement, Genre, Image, Modele,
     Ordre, Rendu, Voix, EQUIPE,
@@ -646,12 +647,15 @@ impl Fil<'_> {
         } else {
             a.nom.clone()
         };
+        // The task of a specialist is already its subject.
+        let regle = if confie { None } else { reglages(&avec) };
         let pas = |nom, detail, etat| Evenement::Pas {
             id: id.clone(),
             nom,
             genre: Some(genre),
             etat,
             detail,
+            avec: regle.clone(),
             par: par.map(str::to_owned),
         };
         self.dit.dis(pas(Some(nom), sujet, Etat::EnCours));

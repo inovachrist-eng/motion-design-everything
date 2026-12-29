@@ -32,6 +32,12 @@ describe('free media', () => {
     expect(['CC0', 'Public domain', 'PD-US', 'CC BY 2.0', 'CC BY-SA 3.0', 'cc-by-sa-4.0', 'CC BY 3.0 fr'].map(freeLicense)).toEqual(['CC0', 'Public domain', 'Public domain', 'CC BY 2.0', 'CC BY-SA 3.0', 'CC BY-SA 4.0', 'CC BY 3.0']);
     for (const s of ['CC BY-NC 4.0', 'CC BY-NC-SA 2.0', 'CC BY-ND 4.0', 'GFDL', 'Fair use', 'All rights reserved', '', undefined]) expect(freeLicense(s), s).toBeUndefined();
   });
+  it('asks another catalogue when the one that was named is busy', async () => {
+    catalogue.answer = (u) => { if (u.hostname.includes('wikimedia')) throw new Error('commons is busy'); return { results: [] }; };
+    const r = await searchMedia('mer', { source: 'commons' });
+    expect(r.problems).toEqual(['commons: commons is busy']);
+    expect(catalogue.asked.map((a) => a.url.hostname)).toEqual(['commons.wikimedia.org', 'api.openverse.org']);
+  });
   it('brings back the file with a card that the film engine refuses until someone has looked', async () => {
     catalogue.answer = () => commons('/rue.jpg');
     const d = await save('Rue vide !');

@@ -17,6 +17,7 @@ beforeAll(async () => {
   const go = (to: () => string) => (_q: unknown, r: import('node:http').ServerResponse) => { r.writeHead(302, { location: to() }); r.end(); };
   w = await openWorld({
     '/ok': (_q, r) => r.end('bonjour'),
+    '/busy-once': (_q, r) => { if (w.seen.filter((s) => s.url === '/busy-once').length > 1) return void r.end('enfin'); r.writeHead(429, { 'retry-after': '0' }); r.end(); }, '/busy': (_q, r) => { r.writeHead(503, { 'retry-after': '600' }); r.end(); },
     '/to-secret': go(() => w.at('/admin', 'intranet.test')), '/to-ip': go(() => w.at('/admin', '127.0.0.1')), '/to-file': go(() => 'file:///C:/Windows/win.ini'), '/to-other': go(() => w.at('/ok', 'other.test')), '/loop': go(() => '/loop'),
     '/declared': (_q, r) => { r.writeHead(200, { 'content-length': '5000000' }); r.end(Buffer.alloc(5_000_000)); },
     '/endless': (_q, r) => { const t = setInterval(() => r.write(Buffer.alloc(100_000)), 1); r.on('close', () => clearInterval(t)); },
@@ -51,6 +52,11 @@ describe('the door to the Internet', () => {
     expect((await get('/ok', 'site.test', { guard })).body.toString()).toBe('bonjour');
     expect(asked).toBe(1);
     expect(w.secrets).toEqual([]);
+  });
+  it('asks a busy site again, and never waits for one that needs minutes', async () => {
+    expect((await get('/busy-once')).body.toString()).toBe('enfin');
+    await expect(get('/busy')).rejects.toThrow(/is busy/);
+    expect(w.seen.filter((s) => s.url === '/busy')).toHaveLength(1);
   });
   it('gives a key only to the site it was made for', async () => {
     w.seen.length = 0;

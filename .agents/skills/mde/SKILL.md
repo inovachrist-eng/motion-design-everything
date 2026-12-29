@@ -32,6 +32,24 @@ This vision comes before your tastes and before this guide. A strange choice is 
 
 **Improve** ("make it better"). First look at the existing work for real and say in one sentence what stops it from being good: it is often the idea or the story, rarely the margins. Act at that level. Keep the facts, the content and what the person likes.
 
+## The tools of Motion Studio first
+
+Pictures, sound, cutting out, measuring, rendering and exporting are done with its tools: the person follows them in the window, they can stop them, and the atelier learns from them. A script or a program started beside does the same work out of their sight.
+
+1. Look for the tool: the table below, `voir_outils` when it exists, or the list of the server. `atelier_search` before drawing something that was perhaps already drawn.
+2. It fails: read its message and correct the call. Most messages say what to change.
+3. No tool does it: write a component (`"./name.tsx"`), which the engine draws. It is not a detour.
+4. Really nothing: say which tool is missing and what you would run instead, and wait for a yes. Write it in `VISION.md`, under "Done beside the tools", with the reason. A refused command is never started again under another form.
+
+| To do | Tool |
+| --- | --- |
+| Look at the film | `project_preview`, `project_read` |
+| Make the video | `project_render`, then `project_render_status` |
+| Listen, check a video | `check_sound`, `audit_mp4_output` |
+| Learn from a video the person likes | `study_video`, then `atelier_save` (kind `skill`) |
+| A filmed video | `project_prepare_video` |
+| Find and bring back a picture | `search_stock_media`, `download_media` |
+
 ## Criticise yourself before showing
 
 The first draft is material, not a result. Look at the real render, not the code, with the eye of an art director who does not feel like being nice:
@@ -41,6 +59,8 @@ The first draft is material, not a result. Look at the real render, not the code
 3. **Why is this screen here?** If it does not move the story forward, it goes.
 4. **Is it alive?** People, places, gestures, real matter; or shapes and cards that replace what nobody went looking for.
 5. **What would the person say first?** They will say it. Fix it now.
+
+The window sends you pictures by itself after a change and after a video: at the beginning, in the middle, at the end, and several moments for a 3D scene. Look at each one, name its worst defect, correct, then deliver. From outside the window, ask for them yourself with `project_preview`.
 
 Then do at least one real improvement pass on the weakest point, and look again. A pass that only changes details when the idea is weak does not count.
 

@@ -1,5 +1,7 @@
 # Plan: MDE, software to download
 
+> Kept as history. The portal described here was replaced by the native window in 0.5.1: see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 State: accepted on 27 December 2026. One commit per lot, one proof at the end of each lot. Progress is in the table of lots.
 
 ## Decisions made

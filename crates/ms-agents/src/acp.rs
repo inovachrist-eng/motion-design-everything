@@ -3,6 +3,7 @@
 use crate::jauge::Jauge;
 use crate::permis::{self, Avis};
 use crate::programme::{Entree, Programme};
+use crate::reglages;
 use crate::{
     Avance, Choix, Conso, Demande, Demarrage, Etat, Evenement, Genre, Greffe, Image, Modele, Offre,
     Ordre, Voix,
@@ -211,6 +212,7 @@ pub fn lis(u: &Value) -> Option<Evenement> {
                     _ => Etat::EnCours,
                 },
                 detail: sortie.or(lieu),
+                avec: reglages(&u["rawInput"]),
                 par: None,
             })
         }
@@ -795,6 +797,7 @@ mod tests {
                 genre: None,
                 etat: Etat::Fait,
                 detail: Some("ok".into()),
+                avec: None,
                 par: None
             })
         );

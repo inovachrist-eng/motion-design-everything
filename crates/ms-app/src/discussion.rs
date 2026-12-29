@@ -31,6 +31,13 @@ pub enum Bloc {
         etat: Etat,
         sujet: String,
         rendu: String,
+        /// The settings it was called with.
+        #[serde(default)]
+        avec: String,
+        #[serde(default)]
+        de: f64,
+        #[serde(default)]
+        a: Option<f64>,
         par: Option<String>,
     },
     Permission {
@@ -292,25 +299,30 @@ impl Tour {
                 genre,
                 etat,
                 detail,
+                avec,
                 par,
             } => {
+                let fini = (etat != Etat::EnCours).then_some(t);
                 let connu = self.blocs.iter_mut().rev().find_map(|b| match b {
                     Bloc::Pas {
                         id: i,
                         nom,
                         genre,
                         etat,
-                        sujet,
                         rendu,
+                        avec,
+                        a,
                         ..
-                    } if *i == id => Some((nom, genre, etat, sujet, rendu)),
+                    } if *i == id => Some((nom, genre, etat, rendu, avec, a)),
                     _ => None,
                 });
-                if let Some((n, g, e, _, rendu)) = connu {
+                if let Some((n, g, e, rendu, regle, a)) = connu {
                     *n = nom.map_or_else(|| n.clone(), |n| clair(&n));
                     *g = genre.unwrap_or(*g);
                     *e = etat;
                     *rendu = detail.unwrap_or_else(|| std::mem::take(rendu));
+                    *regle = avec.unwrap_or_else(|| std::mem::take(regle));
+                    *a = a.or(fini);
                 } else {
                     let nom = clair(&nom.unwrap_or_else(|| "Travaille".into()));
                     self.blocs.push(Bloc::Pas {
@@ -320,6 +332,9 @@ impl Tour {
                         etat,
                         sujet: detail.unwrap_or_default(),
                         rendu: String::new(),
+                        avec: avec.unwrap_or_default(),
+                        de: t,
+                        a: fini,
                         par,
                     });
                 }
@@ -351,10 +366,12 @@ impl Tour {
             for b in &mut self.blocs {
                 if let Bloc::Pas {
                     etat: etat @ Etat::EnCours,
+                    a,
                     ..
                 } = b
                 {
                     *etat = Etat::Fait;
+                    *a = Some(t);
                 }
             }
         }
@@ -621,6 +638,7 @@ mod tests {
             genre: Some(genre),
             etat,
             detail: Some(detail.into()),
+            avec: Some("plan : 2".into()),
             par: None,
         }
     }
@@ -660,7 +678,7 @@ mod tests {
         assert_eq!(resume(&t.blocs), "1 lecture, 1 écriture");
         assert_eq!(resume(&t.blocs[..1]), "Réflexion de 3 s");
         assert!(
-            matches!(&t.blocs[1], Bloc::Pas { nom, sujet, rendu, etat: Etat::Fait, .. } if nom == "Lit un plan" && sujet == "plan 2" && rendu == "{}")
+            matches!(&t.blocs[1], Bloc::Pas { nom, sujet, rendu, avec, de, a: Some(a), etat: Etat::Fait, .. } if nom == "Lit un plan" && sujet == "plan 2" && rendu == "{}" && avec == "plan : 2" && a - de == 1.0)
         );
         t.ajoute(Evenement::Fini, 6.0);
         assert!(matches!(

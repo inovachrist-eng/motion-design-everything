@@ -45,7 +45,7 @@
 
 | Table | Role |
 | --- | --- |
-| `film_renders` | A render requested by the portal or the AI: film, quality, priority, state, progress, error, video produced |
+| `film_renders` | A render requested from the window or by the AI: film, quality, priority, state, progress, error, video produced |
 | `film_render_events` | The steps of a render and their time |
 | `settings` | Workspace, pause, number of simultaneous renders |
 

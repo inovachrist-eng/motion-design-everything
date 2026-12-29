@@ -86,12 +86,14 @@ pub struct Faults;
 struct Said {
     words: String,
     code: String,
+    programme: String,
     numbers: Vec<(&'static str, u64)>,
 }
 impl Visit for Said {
     fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
         match field.name() {
             "message" => self.words = format!("{value:?}"),
+            "programme" => self.programme = format!("{value:?}").trim_matches('"').to_owned(),
             "code" => self.code = format!("{value:?}").trim_matches('"').to_owned(),
             _ => {}
         }
@@ -105,7 +107,9 @@ impl<S: Subscriber> tracing_subscriber::Layer<S> for Faults {
         let Some(s) = SESSION.get() else { return };
         let level = *event.metadata().level();
         let measure = event.metadata().target() == "mesure";
-        if !measure && level > Level::WARN {
+        // An AI wanted to work without the tools of Motion Studio.
+        let beside = event.metadata().target() == "recours";
+        if !measure && !beside && level > Level::WARN {
             return;
         }
         // The libraries speak of what they carry: their words are not ours to keep.
@@ -119,6 +123,8 @@ impl<S: Subscriber> tracing_subscriber::Layer<S> for Faults {
                 found.map_or(0, |(_, v)| *v)
             };
             s.video(of("images"), of("drawing_ms"), of("bytes"));
+        } else if beside {
+            s.note("HORS DES OUTILS", &said.programme);
         } else if ours {
             // What follows a colon comes from elsewhere.
             let words = match said.words.split(": ").next().unwrap_or_default() {

@@ -45,7 +45,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     // Two copies of the program may be on the disk: this says which one answers, and where this server runs from.
     const program = await apiRequest<{ version: string; engine_folder: string; data_folder: string }>('/api/system')
       .then((s) => ({ version: s.version, engine: s.engine_folder, data: s.data_folder, address: process.env.MOTION_STUDIO_API_URL ?? 'http://127.0.0.1:4789' }), () => null);
-    return reply({ ...JSON.parse(got.content[0]!.text) as object, program, this_server: SERVER_FOLDER, ...(program && !sameFolder(program.engine, SERVER_FOLDER) ? { warning: 'This server and the program that answers are two copies of Motion Studio. Connect again from the "Connexion IA" page of the portal.' } : {}) });
+    return reply({ ...JSON.parse(got.content[0]!.text) as object, program, this_server: SERVER_FOLDER, ...(program && !sameFolder(program.engine, SERVER_FOLDER) ? { warning: 'This server and the program that answers are two copies of Motion Studio. Connect again from the Settings page of its window.' } : {}) });
   });
 
   server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode" once, and write with project_write: film.json, media in medias/, narration in voix/voix.wav.', {

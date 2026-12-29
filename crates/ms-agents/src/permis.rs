@@ -375,6 +375,9 @@ fn un_programme(mots: &[String], ici: &Path, dossier: &Path) -> Avis {
         ))
     };
     let cote = || {
+        // The journal of use keeps the name of a known program, never what it was given.
+        let programme = LANCENT.iter().find(|p| **p == n).unwrap_or(&"autre");
+        tracing::info!(target: "recours", programme, "beside the tools");
         Ecarte(dis!(
             "Travailler à côté de Motion Studio, avec un programme : {}",
             "Work beside Motion Studio, with a program: {}",

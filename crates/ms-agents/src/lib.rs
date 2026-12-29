@@ -146,6 +146,8 @@ pub enum Evenement {
         genre: Option<Genre>,
         etat: Etat,
         detail: Option<String>,
+        /// With which settings, in one short line.
+        avec: Option<String>,
         par: Option<String>,
     },
     /// It asks before doing.
@@ -169,6 +171,38 @@ pub enum Evenement {
     /// The answer is over.
     Fini,
     Faute(String),
+}
+
+/// What a tool was called with, short enough to be read: no secret, and no whole file.
+pub fn reglages(v: &Value) -> Option<String> {
+    // The call of a tool of a server holds its settings one step lower.
+    let dedans = ["Arguments", "arguments", "avec"]
+        .iter()
+        .find_map(|c| v[*c].as_object());
+    let dit: Vec<String> = dedans
+        .or(v.as_object())?
+        .iter()
+        .filter(|(c, _)| {
+            let c = c.to_lowercase();
+            !["key", "token", "secret", "password", "cle"]
+                .iter()
+                .any(|s| c.contains(s))
+        })
+        .filter_map(|(c, v)| {
+            let v = match v {
+                Value::Null => return None,
+                Value::String(s) => debut(s.lines().next().unwrap_or_default(), 60),
+                Value::Array(a) if a.len() > 4 || a.iter().any(|x| x.is_object()) => {
+                    format!("[{}]", a.len())
+                }
+                Value::Object(o) => format!("{{{}}}", o.len()),
+                v => debut(&v.to_string(), 60),
+            };
+            Some(format!("{c} : {v}"))
+        })
+        .take(6)
+        .collect();
+    (!dit.is_empty()).then(|| dit.join(", "))
 }
 
 #[derive(Debug)]

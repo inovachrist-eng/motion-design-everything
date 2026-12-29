@@ -548,8 +548,18 @@ impl Fenetre {
         let Some(e) = self.espaces.get_mut(self.ici) else {
             return;
         };
-        let (nom, auto) = (e.qui.ia.map(|i| i.nom), e.harnais.fait());
-        let (voulu, ferme) = trace::volet(ui, &mut e.discussion, nom, auto, t);
+        // The video goes on after the answer: its progress belongs to the conversation too.
+        let video = self.suivi.etat().rendu(&e.film).map(|r| {
+            let etape = crate::moteur::etape(r);
+            if r.progress == 0 {
+                etape
+            } else {
+                format!("{etape}, {} %", r.progress)
+            }
+        });
+        let auto = e.harnais.fait().map(str::to_owned).or(video);
+        let nom = e.qui.ia.map(|i| i.nom);
+        let (voulu, ferme) = trace::volet(ui, &mut e.discussion, nom, auto.as_deref(), t);
         if ferme {
             e.discute = false;
         }

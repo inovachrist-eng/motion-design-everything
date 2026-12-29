@@ -106,6 +106,9 @@ struct Rang<'a> {
     sujet: &'a str,
     etat: Etat,
     dessous: &'a str,
+    /// With what it was called, and for how many seconds.
+    avec: &'a str,
+    duree: f64,
     /// Done by a specialist, under the task he was given.
     sous: bool,
     pensee: bool,
@@ -115,7 +118,7 @@ fn rang(ui: &mut Ui, r: &Rang, id: Id, dernier: bool, t: &Teintes) {
     let la = arrivee(ui.ctx(), id.with("venu"), 0.0);
     ui.scope(|ui| {
         ui.multiply_opacity(la);
-        let ouvrable = !r.dessous.trim().is_empty();
+        let ouvrable = !(r.dessous.trim().is_empty() && r.avec.is_empty());
         let (b, rep) = ui.allocate_exact_size(
             vec2(ui.available_width(), RANG),
             if ouvrable {
@@ -158,23 +161,26 @@ fn rang(ui: &mut Ui, r: &Rang, id: Id, dernier: bool, t: &Teintes) {
             Etat::Rate => dessin(ui.painter(), place, icone::ALERTE, 15.0, t.mal),
             Etat::Fait => dessin(ui.painter(), place, r.quoi, 15.0, t.doux),
         }
+        // Under two seconds, a time is only noise.
+        let mut bord = b.right() - 34.0;
+        if r.duree >= 2.0 {
+            let mots = duree(r.duree);
+            let g = etiquette(ui.painter(), &mots, 12.0, 430.0, t.doux, 80.0);
+            bord -= g.size().x;
+            ui.painter()
+                .galley(pos2(bord + 6.0, y - g.size().y / 2.0), g, t.doux);
+        }
         let encre = if r.etat == Etat::Rate { t.mal } else { t.encre };
-        let g = etiquette(
-            ui.painter(),
-            r.nom,
-            13.0,
-            550.0,
-            encre,
-            b.right() - x - 36.0,
-        );
+        let g = etiquette(ui.painter(), r.nom, 13.0, 550.0, encre, bord - x - 2.0);
         let fin = x + 15.0 + g.size().x;
         ui.painter()
             .galley(pos2(x + 15.0, y - g.size().y / 2.0), g, encre);
-        let reste = b.right() - fin - 34.0;
-        if !r.sujet.is_empty() && reste > 24.0 {
+        let reste = bord - fin;
+        let sujet = if r.sujet.is_empty() { r.avec } else { r.sujet };
+        if !sujet.is_empty() && reste > 24.0 {
             let g = etiquette(
                 ui.painter(),
-                r.sujet.lines().next().unwrap_or_default(),
+                sujet.lines().next().unwrap_or_default(),
                 12.5,
                 430.0,
                 t.doux,
@@ -219,7 +225,13 @@ fn rang(ui: &mut Ui, r: &Rang, id: Id, dernier: bool, t: &Teintes) {
                             .stick_to_bottom(true)
                             .show(ui, |ui| ui.label(phrase(r.dessous.trim(), 12.5, t.doux)));
                     } else {
-                        rendu(ui, r.dessous, id, t);
+                        if !r.avec.is_empty() {
+                            ui.add(egui::Label::new(machine(r.avec, 11.5, t.doux)).wrap());
+                            ui.add_space(6.0);
+                        }
+                        if !r.dessous.trim().is_empty() {
+                            rendu(ui, r.dessous, id, t);
+                        }
                     }
                 });
         });
@@ -280,30 +292,31 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
     etat.show_body_unindented(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         for (i, bloc) in blocs.iter().enumerate() {
-            let duree;
             let r = match bloc {
-                Bloc::Pensee { mots, de, a } => {
-                    duree = format!("{} s", (a.unwrap_or(maintenant) - de).round() as u64);
-                    Rang {
-                        quoi: icone::PENSEE,
-                        nom: l("Réflexion", "Thought"),
-                        sujet: &duree,
-                        etat: if a.is_some() {
-                            Etat::Fait
-                        } else {
-                            Etat::EnCours
-                        },
-                        dessous: mots,
-                        sous: false,
-                        pensee: true,
-                    }
-                }
+                Bloc::Pensee { mots, de, a } => Rang {
+                    quoi: icone::PENSEE,
+                    nom: l("Réflexion", "Thought"),
+                    sujet: "",
+                    avec: "",
+                    duree: a.unwrap_or(maintenant) - de,
+                    etat: if a.is_some() {
+                        Etat::Fait
+                    } else {
+                        Etat::EnCours
+                    },
+                    dessous: mots,
+                    sous: false,
+                    pensee: true,
+                },
                 Bloc::Pas {
                     nom,
                     genre,
                     etat,
                     sujet,
                     rendu,
+                    avec,
+                    de,
+                    a,
                     par,
                     ..
                 } => Rang {
@@ -312,6 +325,12 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
                     sujet,
                     etat: *etat,
                     dessous: rendu,
+                    avec,
+                    duree: if *etat == Etat::EnCours {
+                        maintenant - de
+                    } else {
+                        a.map_or(0.0, |a| a - de)
+                    },
                     sous: par.is_some(),
                     pensee: false,
                 },
@@ -321,6 +340,8 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
                     sujet: m,
                     etat: Etat::Fait,
                     dessous: m,
+                    avec: "",
+                    duree: 0.0,
                     sous: false,
                     pensee: true,
                 },
@@ -531,10 +552,11 @@ fn tour(
     }
     if let (Some(c), false) = (&tour.conso, vivant) {
         let prix = c.cout.map_or(String::new(), |c| format!(", {c:.2} $"));
+        let temps = duree(tour.a.map_or(0.0, |a| a - tour.de));
         ui.label(texte(
             dis!(
-                "{} jetons lus, {} écrits{prix}",
-                "{} tokens read, {} written{prix}",
+                "{temps}, {} jetons lus, {} écrits{prix}",
+                "{temps}, {} tokens read, {} written{prix}",
                 nombre(c.entree + c.cache),
                 nombre(c.sortie)
             ),
@@ -570,6 +592,14 @@ pub fn nombre(n: u64) -> String {
         0..=999 => n.to_string(),
         1000..=999_499 => court(n as f64 / 1e3, "k"),
         _ => court(n as f64 / 1e6, "M"),
+    }
+}
+
+/// « 8 s », then « 2 min 05 ».
+fn duree(s: f64) -> String {
+    match s.max(0.0).round() as u64 {
+        s @ 0..=59 => format!("{s} s"),
+        s => format!("{} min {:02}", s / 60, s % 60),
     }
 }
 
@@ -785,6 +815,16 @@ pub fn volet(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_time_is_said_in_minutes_after_one() {
+        assert_eq!(
+            ["8 s", "2 min 05"],
+            [8.2, 125.0]
+                .map(super::duree)
+                .each_ref()
+                .map(String::as_str)
+        );
+    }
     #[test]
     fn sizes_are_short() {
         assert_eq!(

@@ -60,7 +60,7 @@ You can also be very short: "a video about my bread". The AI chooses the rest an
 
 ## 2. The studio: who does what
 
-<p align="center"><img src="guide-visuel/vue-ensemble.svg" width="100%" alt="You, the AI and the portal talk to the program, which uses the atelier and the engines to make the MP4"></p>
+<p align="center"><img src="guide-visuel/vue-ensemble.svg" width="100%" alt="You, the AI and the window talk to the program, which uses the atelier and the engines to make the MP4"></p>
 
 Imagine a film studio:
 
@@ -385,15 +385,13 @@ Rust is a language that gives fast and light programs. MDE has two: `MotionStudi
 | Library | Its role in MDE |
 | --- | --- |
 | `eframe` (egui) | Draws the window and its pages |
-| `axum` | Answers the AI's tools and the former portal, on your computer only |
+| `axum` | Answers the AI's tools, on your computer only |
 | `tokio` | Carries out several tasks at the same time |
 | `sqlx` and SQLite | Keep the queue, the renders and the settings |
-| `rust-embed` | Stores the former portal inside the program |
 | `sysinfo` | Measures the processor and the memory |
 | `tray-icon` | Shows the icon near the clock |
 | `sha2` | Gives a file a fingerprint, to know whether it has changed |
 | `wgpu` | In the 3D engine: puts the graphics card to work, on Windows as on Linux |
-| `ts-rs` | Writes for the portal the exact shape of the data, so that the two stay in agreement |
 
 </details>
 

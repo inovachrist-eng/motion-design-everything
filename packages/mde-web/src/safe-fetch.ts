@@ -10,6 +10,7 @@ import https from 'node:https';
 import net, { BlockList, type LookupFunction } from 'node:net';
 import { Transform, type Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import zlib from 'node:zlib';
 
 const NOT_PUBLIC_V4 = new BlockList();
@@ -65,12 +66,16 @@ export interface FetchOptions { maxBytes: number; timeoutMs?: number; headers?: 
 export interface Fetched { url: string; status: number; type: string; body: Buffer; bytes: number; sha256: string }
 const AGENT = 'mde-media-client/1.0';
 const REDIRECTS = 5;
+/** A site that is busy says so, and answers a moment later. */
+const BUSY = [429, 502, 503, 504];
+const TRIES = 3;
 
 export async function safeFetch(raw: string, options: FetchOptions): Promise<Fetched> {
   const guard = options.guard ?? PUBLIC_ONLY;
   const signal = AbortSignal.timeout(options.timeoutMs ?? 30_000);
   let url = parsePublicUrl(raw, guard);
   let headers = options.headers ?? {};
+  let tries = 1;
   for (let hop = 0; ; hop++) {
     const ips = await publicAddresses(url.hostname, guard);
     const lookup = ((_host: string, o: { all?: boolean }, done: (e: null, a: unknown, f?: number) => void) => {
@@ -92,6 +97,14 @@ export async function safeFetch(raw: string, options: FetchOptions): Promise<Fet
       url = next;
       continue;
     }
+    if (BUSY.includes(status) && tries < TRIES) {
+      res.destroy();
+      const asked = Number(res.headers['retry-after']);
+      const wait = Number.isFinite(asked) && asked > 0 ? asked * 1000 : 700 * tries;
+      // Longer than this, the person is better served by another source.
+      if (wait <= 8000) { tries++; hop--; await sleep(wait, undefined, { signal }).catch(() => { throw new Error(`Too slow: nothing complete from ${url.hostname} in time.`); }); continue; }
+    }
+    if (BUSY.includes(status)) { res.destroy(); throw new Error(`${url.hostname} is busy (HTTP ${status}). Try again in a minute, or use another source.`); }
     if (status < 200 || status > 299) { res.destroy(); throw new Error(`${url.hostname} answered HTTP ${status}.`); }
     return { url: url.href, status, type: String(res.headers['content-type'] ?? '').toLowerCase(), ...(await receive(res, options, signal)) };
   }

@@ -18,7 +18,7 @@ export interface MediaItem {
   restrictions?: string;
 }
 type Found = MediaItem & { file: string };
-export interface MediaSearch { kind?: MediaKind; source?: MediaSource; limit?: number; minWidth?: number; guard?: Guard }
+export interface MediaSearch { kind?: MediaKind; source?: MediaSource | undefined; /** Already asked, and silent. */ except?: MediaSource; limit?: number; minWidth?: number; guard?: Guard }
 
 /** The licences a published, monetised, edited film can use. Everything else is refused, unknown ones included. */
 export function freeLicense(raw: string | undefined): string | undefined {
@@ -96,13 +96,18 @@ async function searchOne(source: MediaSource, query: string, kind: MediaKind, li
   return (await fetchJson<{ results: OpenverseItem[] }>(`https://api.openverse.org/v1/${kind === 'image' ? 'images' : 'audio'}/?${q}`, undefined, guard)).results.flatMap((x) => openverseItem(x, kind));
 }
 
-/** Without a source: every catalogue that can answer, one result from each in turn. A silent catalogue is reported. */
+/** Without a source: every catalogue that can answer, one result from each in turn. A silent catalogue is reported, and the others answer in its place. */
 export async function searchMedia(query: string, options: MediaSearch = {}): Promise<{ items: MediaItem[]; problems: string[] }> {
   const kind = options.kind ?? 'image';
   const limit = Math.min(24, options.limit ?? 8);
   const sources: MediaSource[] = options.source ? [options.source] : ['commons', ...(kind === 'video' ? [] : ['openverse' as const]), ...(process.env.PEXELS_API_KEY && kind !== 'audio' ? ['pexels' as const] : [])];
+  const asked = sources.filter((s) => s !== options.except);
   const problems: string[] = [];
-  const lists = await Promise.all(sources.map((s) => searchOne(s, query, kind, limit, options.guard).catch((e: Error) => { problems.push(`${s}: ${e.message}`); return []; })));
+  const lists = await Promise.all(asked.map((s) => searchOne(s, query, kind, limit, options.guard).catch((e: Error) => { problems.push(`${s}: ${e.message}`); return []; })));
+  if (options.source && options.source !== 'pexels' && problems.length) {
+    const others = await searchMedia(query, { ...options, source: undefined, except: options.source });
+    return { items: others.items, problems: [...problems, ...others.problems] };
+  }
   const wide = lists.map((l) => l.filter((m) => m.kind === kind && (kind === 'audio' || !m.width || m.width >= (options.minWidth ?? 1000))));
   const items: Found[] = [];
   for (let i = 0; items.length < limit && wide.some((l) => i < l.length); i++) for (const l of wide) if (l[i] && items.length < limit && !items.some((x) => x.page === l[i]!.page)) items.push(l[i]!);
