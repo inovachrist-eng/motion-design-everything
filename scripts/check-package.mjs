@@ -108,13 +108,19 @@ try {
   execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-3', '-i', video, '-frames:v', '1', lieu]);
   need(fs.statSync(lieu).size > 150_000, `la scène 3D est dessinée par le moteur du paquet (${fs.statSync(lieu).size} octets)`);
   need((await fetch(`${site}/api/films/${film.id}/picture?strip=true`)).ok, 'le portail montre le film');
-  const keep = value('keep');
-  if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.copyFileSync(video, path.join(keep, 'film.mp4')); fs.copyFileSync(picture, path.join(keep, 'image.png')); fs.copyFileSync(react, path.join(keep, 'react.png')); fs.copyFileSync(lieu, path.join(keep, 'lieu.png')); }
   console.log('Le paquet fonctionne.');
 } catch (e) {
   console.error(`ÉCHEC  ${e.message}\n--- journal du programme\n${log.join('').slice(-4000)}`);
   process.exitCode = 1;
 } finally {
+  // Kept above all when it failed: a flat picture says why better than its size.
+  const keep = value('keep');
+  if (keep) {
+    fs.mkdirSync(keep, { recursive: true });
+    for (const name of fs.existsSync(work) ? fs.readdirSync(work, { recursive: true }).map(String) : []) {
+      if (/(^|[\\/])((image|react|lieu)\.png|[^\\/]+\.mp4|render-report\.json)$/.test(name) && !/scenes?[\\/]/.test(name)) fs.copyFileSync(path.join(work, name), path.join(keep, path.basename(name)));
+    }
+  }
   await client?.close();
   program.kill();
 }

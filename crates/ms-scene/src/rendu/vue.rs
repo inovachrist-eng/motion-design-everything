@@ -56,6 +56,10 @@ impl Atelier {
         }
         self.porteur.finish_and_recall_on_submit(&e);
         self.prets.push(e.finish());
+        if c.niveau.lissage == 1 {
+            // The imitated card of Linux reads a picture it has not finished when both travel together: black tiles.
+            c.queue.submit(self.prets.drain(..));
+        }
         if let Some(q) = &c.chrono {
             c.queue.submit(self.prets.drain(..));
             dit_chrono(c, q, &noms);
