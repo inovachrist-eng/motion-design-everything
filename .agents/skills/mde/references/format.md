@@ -1,6 +1,6 @@
 # The voiced film: `mde/v9`
 
-> Page generated from the code by `npm run docs:sync`. Do not edit it by hand. Complete example: [film.json](../exemples/voix/film.json).
+> Page generated from the code by `npm run docs:sync`. Do not edit it by hand. Complete example: [film.mdsl](../exemples/voix/film.mdsl).
 
 ## Structure
 

@@ -20,23 +20,38 @@ For a place in 3D, take `scene-3d` first (page `mde/scene-3d` of the method): sa
 
 Choose a place, a time of day, a movement. Nothing else to write.
 
-```json
-{ "use": "monde-3d", "props": { "lieu": "ville", "moment": "nuit", "camera": "avance" } }
+```mdsl
+layer monde-3d {
+  lieu ville
+  moment nuit
+  camera avance
+}
 ```
 
 With words on top, in layers:
 
-```json
-"layers": [
-  { "use": "monde-3d", "props": { "lieu": "montagnes", "moment": "aube", "camera": "monte" } },
-  { "use": "mots-portes-par-la-voix", "place": "bas", "props": { "phrase": "Tout commence ici" } }
-]
+```mdsl
+layer monde-3d {
+  lieu montagnes
+  moment aube
+  camera monte
+}
+layer mots-portes-par-la-voix {
+  place bas
+  phrase "Tout commence ici"
+}
 ```
 
 A product, an app or a photo on its pedestal:
 
-```json
-{ "use": "monde-3d", "props": { "lieu": "studio", "moment": "jour", "camera": "tourne", "image": "$assets.capture", "couleur": "#2f6f5e" } }
+```mdsl
+layer monde-3d {
+  lieu studio
+  moment jour
+  camera tourne
+  image $assets.capture
+  couleur #2f6f5e
+}
 ```
 
 ## What looks good

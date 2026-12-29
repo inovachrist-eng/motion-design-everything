@@ -55,16 +55,23 @@ fn warnings(text: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_json_film_is_already_a_mde_text() {
-    same(
-        r#"{ "$schema": "mde/v5", "scenes": [ { "id": "a", "durationSec": 2 } ] }"#,
-        r#"{ "$schema": "mde/v5", "scenes": [ { "id": "a", "durationSec": 2 } ] }"#,
+fn a_film_written_in_json_is_refused_once_with_its_rule() {
+    let whole = r#"{ "$schema": "mde/v5", "scenes": [ { "id": "a", "durationSec": 2 } ] }"#;
+    assert_eq!(errors(whole), [("json".to_string(), 1)]);
+    // Aussi au milieu d'un film : une clé suivie de deux-points.
+    assert_eq!(errors("fps 30\ntitle: \"Film\""), [("json".to_string(), 2)]);
+    assert_eq!(
+        errors("scene a \"A\" 2s {\n  \"layers\": [{ \"use\": \"./t.tsx\" }]\n}"),
+        [("json".to_string(), 2)]
     );
-    // Les habitudes du JSON passent : deux-points, virgules, guillemets sur les clés.
-    same(
-        "fps: 30,\n\"title\": \"Film\",",
-        r#"{ "fps": 30, "title": "Film" }"#,
-    );
+    // Les deux-points d'un type, d'un format ou d'un texte ne sont pas du JSON.
+    let fine = "extern ./t.tsx { texte: text }\nformat 16:9\nscene a \"A : B\" 2s { layer ./t.tsx { texte \"a: b\" } }";
+    assert_eq!(errors(fine), []);
+    // Un guillemet autour d'une clé nommée comme un mot du langage reste permis.
+    same("\"scene\" 3", r#"{ "scene": 3 }"#);
+    let rule = ms_mde_lang::explain::explain("json").expect("l'explication");
+    assert_eq!(errors(rule.wrong), [("json".to_string(), 1)]);
+    assert_eq!(errors(rule.right), []);
 }
 
 #[test]
@@ -352,15 +359,6 @@ fn injected_code_is_kept_exactly() {
         errors("code ```\nx\n  ```").first().map(|e| e.0.as_str()),
         Some("texte-ouvert")
     );
-    // Le texte relu redonne le même code, accents graves et retours à la ligne compris.
-    let film =
-        parse_json(r#"{ "a": "x\n  `y`\n```z\n", "b": ["l1\nl2", 1], "c": "\n\nfin" }"#).unwrap();
-    let back = parse_json(&ms_mde_lang::decompile(&film)).unwrap();
-    assert!(
-        back.same(&film),
-        "{}",
-        film.first_difference(&back, "").unwrap_or_default()
-    );
 }
 
 /// Les exemples `mdsl` des README se compilent : la vitrine dit vrai.
@@ -395,7 +393,7 @@ fn the_film_of_the_guide_compiles_without_warning() {
         .replace("\r\n", "\n");
     let start = text.split("## Start here").nth(1).expect("Start here");
     let block = start
-        .split("```mde\n")
+        .split("```mdsl\n")
         .nth(1)
         .and_then(|b| b.split("\n```").next())
         .expect("un film");

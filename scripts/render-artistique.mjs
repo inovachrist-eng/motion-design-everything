@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Motion Studio V5 Adaptive Chunked Renderer for @motion-studio/artistique & `.mde.json`.
+ * Motion Studio V5 Adaptive Chunked Renderer for @motion-studio/artistique: draws a film.mdsl.
  * - Hardware-aware adaptive concurrency (on <=4 threads or <=9GB RAM: 2 workers when 2.5 GB are free, else 1),
  *   capped FFmpeg `-threads`, and BELOW_NORMAL child priority so the host OS stays responsive.
  * - Profiles: `--profile draft|preview|production`, `--only-scenes id1,id2`, `--preview-only`.
@@ -369,7 +369,7 @@ async function main() {
 
   if (!SPEC_PATH || (!OUT_MP4 && !PREVIEW_ONLY)) {
     console.error(
-      'Usage: node --experimental-strip-types scripts/render-artistique.mjs --spec <spec.mde.json> --out <video.mp4> [--profile draft|preview|production] [--preview-only] [--only-scenes id1,id2]',
+      'Usage: node --experimental-strip-types scripts/render-artistique.mjs --spec <film.mdsl> --out <video.mp4> [--profile draft|preview|production] [--preview-only] [--only-scenes id1,id2]',
     );
     process.exit(2);
   }
@@ -380,7 +380,7 @@ async function main() {
 
   const ALLOW_INVALID = process.argv.includes('--allow-invalid');
   const RESUME = process.argv.includes('--resume');
-  // film.json, or film.mdsl compiled by the MDE language.
+  // film.mdsl, compiled by the MDE language; the program gives the file it already made from it.
   let rawSpec;
   try {
     rawSpec = loadFilmSpec(SPEC_PATH, ROOT);

@@ -2,6 +2,21 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.7.0]
+
+### Changed
+- **`film.mdsl` is the only format of a film.** You, the AI and the window write in it; `film.json` is an internal file the program makes for its engines.
+- The window shows, edits and undoes `film.mdsl`: what is wrong is said at its line.
+- `atelier_use` returns a scene in the MDE language, and a new project starts with its `film.mdsl`.
+- The AI of the window asks before it touches `film.promises.mdsl`, and can never write `film.json`.
+- `examples/caret` holds one film written both ways, in the MDE language and in JSON, and says why JSON was left. The JSON is only there to be compared.
+- `mde-lang` is delivered with the program: it needs nothing else to read a film.
+
+### Removed
+- **JSON is no longer accepted**, neither as `film.json` nor inside a `.mdsl`: the error says what to write. **A film made with 0.6.0 or before that has only a `film.json` no longer opens in 0.7.0.** Before updating, turn it into text with `mde-lang decompile film.json -o film.mdsl`, built from the repository at the tag `v0.6.0` (`cargo build --release -p ms-mde-lang`).
+- The commands that read or migrated old films: `mde-lang decompile` and `mesure`, `mde-migrate.mjs`, `merge-chapters.mjs`, `mde8.mjs migrate` and `check --legacy`.
+- Nine MCP tools that edited or migrated JSON: `patch_mde_scene`, `patch_mde_element`, `update_mde_timeline`, `apply_patch`, `rollback_mde_revision`, `refine_mde_scene`, `autofix_mde`, `upsert_chapter`, `migrate_mde_v5_to_v6`. `project_write` with `edits` does this work on the text.
+
 ## [0.6.0]
 
 ### Added

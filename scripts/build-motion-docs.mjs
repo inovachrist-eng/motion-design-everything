@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getComponentManifest } from '../packages/artistique/src/component-manifest.ts';
+import { sceneToMdsl } from '../packages/artistique/src/mdsl.ts';
 import { listLayouts } from '../packages/artistique/src/layout-registry.ts';
 import '../packages/artistique/src/vector-story.ts';
 import '../packages/artistique/src/metaphor-diagram.ts';
@@ -25,8 +26,8 @@ const CHECK = process.argv.includes('--check');
 
 function buildCatalog() {
   // A real scene for each layout, drawn once: its picture is in exemples/apercus.
-  const film = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages', 'artistique', 'exemples', 'film.json'), 'utf8'));
-  const examples = new Map(film.scenes.map((scene) => [scene.layout, scene]));
+  const film = fs.readFileSync(path.join(ROOT, 'packages', 'artistique', 'exemples', 'film.mdsl'), 'utf8').replace(/\r\n/g, '\n');
+  const examples = new Map([...film.matchAll(/^scene [\s\S]*?^\}$/gm)].map(([scene]) => [/^  layout (\S+)$/m.exec(scene)?.[1], scene]));
   const layouts = listLayouts()
     .map((l) => {
       const m = getComponentManifest(l.id);
@@ -44,7 +45,7 @@ function buildCatalog() {
         tokensUsed: l.tokensUsed || ['canvas', 'surface', 'ink', 'inkMuted', 'accent'],
         whenToUse: l.whenToUse || l.description,
         avoidWhen: l.avoidWhen || 'Avoid repeating the same layout more than twice consecutively.',
-        sampleScene: examples.get(l.id) || l.sampleScene || { key: `demo.${l.id}`, layout: l.id, title: l.id },
+        sampleScene: examples.get(l.id) || sceneToMdsl({ layout: l.id, title: l.id, ...l.sampleScene }, l.id),
       };
     })
     .sort((a, b) => a.family.localeCompare(b.family) || a.id.localeCompare(b.id));
@@ -93,7 +94,7 @@ function buildFormat() {
   });
   return `# The voiced film: \`mde/v9\`
 
-> Page generated from the code by \`npm run docs:sync\`. Do not edit it by hand. Complete example: [film.json](../exemples/voix/film.json).
+> Page generated from the code by \`npm run docs:sync\`. Do not edit it by hand. Complete example: [film.mdsl](../exemples/voix/film.mdsl).
 
 ## Structure
 

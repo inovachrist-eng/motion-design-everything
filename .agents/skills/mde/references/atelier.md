@@ -5,26 +5,39 @@ The atelier is the memory of the person: what their films have taught. It is emp
 ## Before creating
 
 1. `atelier_search` with the words of the need ("quantity", "before after", "depth"). `project_create` already returns the notes close to the idea.
-2. `atelier_use` copies the item into `atelier/` of the project and returns `scene`, to paste into film.json, and `settings`, everything that can be set. **Do not read its code to use it.**
+2. `atelier_use` copies the item into `atelier/` of the project and returns `scene`, to paste into film.mdsl, and `settings`, everything that can be set. **Do not read its code to use it.**
 3. A `candidat` note comes from a past project (`made_for`), as it was: it is a starting point to read again, not a finished component. If it serves here, make it general, then `atelier_save` with the same `id`.
 4. `atelier_read` only for a lesson, a style, or a component you want to change.
 
-## A scene made of components: JSON, not code
+## A scene made of components: settings, not code
 
-```json
-{ "id": "lieu", "title": "The place", "narrationMode": "silent", "durationSec": 5, "cues": [{ "atSec": 1.2 }],
-  "layers": [
-    { "use": "image", "props": { "src": "$assets.rue", "zoom": 0.08 } },
-    { "use": "mots-portes-par-la-voix", "place": "bas-gauche", "style": { "color": "#fff" }, "props": { "phrase": "$data.faits.titre", "fort": "empty", "taille": 180 } },
-    { "use": "./enseigne.tsx", "de": 1.2, "props": { "couleur": "#e8b04a" } }
-  ] }
+```mdsl
+scene lieu "The place" 5s {
+  narrationMode silent
+  cue 1.2s
+  layer image {
+    src $assets.rue
+    zoom 0.08
+  }
+  layer mots-portes-par-la-voix {
+    place bas-gauche
+    style { color #fff }
+    phrase $data.faits.titre
+    fort empty
+    taille 180
+  }
+  layer ./enseigne.tsx {
+    de 1.2
+    couleur #e8b04a
+  }
+}
 ```
 
-- A single component: `"use"` and `"props"` directly in the scene. Several: `"layers"`, the first one at the back.
+- One `layer` per component, the first one at the back.
 - `use`: an item of the atelier, a component of the project (`"./enseigne.tsx"`), or `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`, `centre`, `zoom`), `fond` (`couleur`, `vers`, `angle`).
 - `place`: `centre`, `haut`, `bas`, `gauche`, `droite`, `haut-gauche`… with `marge` (110 px). Without `place`, the component fills the picture. `style`: CSS. `de` and `a`: seconds between which it is visible.
 - Live values: `"$assets.nom"`, `"$data.ventes.paris.total"`, `"$voice.budget"` (second when the voice says this word, `#2` for the second time).
-- A setting of type `element` receives another component: `{ "use": …, "props": … }`.
+- A setting of type `element` receives another component: `{ use …, props { … } }`.
 
 The check of the film refuses an unknown, forgotten or wrong setting, and says what to write instead.
 

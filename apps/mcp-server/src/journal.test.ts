@@ -26,7 +26,7 @@ it('tells who does what, on which items, and never slows or breaks a tool', asyn
 });
 
 it('names files, never their content', () => {
-  expect(wordsOf('project_write', { files: [{ path: 'film.json', content: 'secret' }, { path: 'plans/a.tsx' }] })).toBe('film.json, plans/a.tsx');
+  expect(wordsOf('project_write', { files: [{ path: 'film.mdsl', content: 'secret' }, { path: 'plans/a.tsx' }] })).toBe('film.mdsl, plans/a.tsx');
   expect(itemsOf('atelier_use', { ids: ['a', 'b', 'a'] }, {})).toEqual(['a', 'b']);
   expect(itemsOf('project_read', { id: 'a' }, said([{ id: 'b' }]))).toEqual([]);
 });

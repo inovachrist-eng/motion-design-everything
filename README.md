@@ -60,7 +60,7 @@ The whole tour, in pictures and without code: [How it works](docs/COMMENT_CA_MAR
 
 ## The MDE language: `film.mdsl`
 
-A film is a short text. MDE compiles it into `film.json`, the format all the engines read. This one drops three orange balls one after the other, under a title:
+A film is a short text, `film.mdsl`, and nothing else: JSON is no longer accepted. MDE compiles it for its engines. This one drops three orange balls one after the other, under a title:
 
 ```mdsl
 mde 5
@@ -88,7 +88,9 @@ scene balls "Three balls fall" 4s {
 }
 ```
 
-These 23 lines give 92 lines of `film.json`. What the language adds:
+These 23 lines replace 92 lines of JSON. On a whole film the gap widens: "Caret", one minute long, takes 161 lines instead of 2,989. [The same film written both ways, and why we changed](examples/caret/README.md).
+
+What the language brings:
 
 | | |
 | --- | --- |
@@ -99,16 +101,14 @@ These 23 lines give 92 lines of `film.json`. What the language adds:
 | **Code inside** | Components (`./titre.tsx`), HTML, CSS and WGSL shaders, by path or between backquotes, kept exactly |
 | **Safe for AIs** | Typed parameters (`taille: number 40..200`), components described with `extern`, a warning for every name never read, `match`, `..$base`, and `mde-lang explain` for every error |
 | **Your promises** | `film.promises.mdsl` holds what you asked for (`max-duration 60s`, `format 9:16`). Every film is checked against it, and the AI cannot change it |
-| **Nothing breaks** | Any `film.json` is already a valid `film.mdsl`. `mde-lang decompile` turns an old film into text and checks that it gives back exactly the same film |
+| **One source** | `film.mdsl` is what you, the AI and the window all write. `film.json` is an internal file the program makes from it: nobody writes it, and a film left in JSON is refused with a clear message |
 
 ```powershell
 cargo run -p ms-mde-lang --bin mde-lang -- check film.mdsl
-cargo run -p ms-mde-lang --bin mde-lang -- compile film.mdsl -o film.json
-cargo run -p ms-mde-lang --bin mde-lang -- decompile film.json -o film.mdsl
 cargo run -p ms-mde-lang --bin mde-lang -- explain prop-inconnue
 ```
 
-You rarely run these yourself: when a project has a `film.mdsl`, the AI writes that file, and MDE compiles it each time the film is saved or previewed. Learn more: [the language, as the AI learns it](.agents/skills/mde/references/film-mdsl.md), and [why and how it was made](docs/architecture/mde-dsl.md) (in French). To write it by hand, [the VS Code extension](editors/vscode-mdsl) colours it and completes it.
+You rarely run these yourself: a new project already has its `film.mdsl`, the AI and the window write in it, and MDE compiles it each time the film is saved or previewed. Learn more: [the language, as the AI learns it](.agents/skills/mde/references/film-mdsl.md), and [why and how it was made](docs/architecture/mde-dsl.md) (in French). To write it by hand, [the VS Code extension](editors/vscode-mdsl) colours it and completes it.
 
 ## A workshop for the AI you choose
 
@@ -147,7 +147,7 @@ You ──► window (Rust) ────┐
                           ├──► Rust program, 127.0.0.1:4789 ──► render queue ──► engines ──► MP4
 Your AI ──► MCP tools ────┘         (API and live updates)
                │
-               └── film.mdsl ──► ms-mde-lang ──► film.json
+               └── film.mdsl ──► ms-mde-lang ──► engines
 ```
 
 The **atelier** (workshop) connects all the films: components, sounds, styles and lessons are kept in `Documents/Motion Studio/Atelier`, as simple files linked together like notes. Your AI searches it before creating and keeps there what worked; the Atelier page shows each thing as what it is: a picture, a sound to play, colours, code. An entry is only called validated if something proves it. How the knowledge is organised is described in [skills.md](docs/architecture/skills.md).
@@ -160,7 +160,7 @@ The window calls the program directly, without going through the network. What a
 | --- | --- | --- |
 | [`crates/ms-app`](crates/ms-app) | **The window**: films, editing, conversation with the AI, its tools and models, atelier, inspiration, voices, settings | Rust (egui) |
 | [`crates/`](crates) | **The program**: opens the window, serves the API and the icon, keeps the render queue. **The 3D engine** ([`ms-scene`](crates/ms-scene)) draws the scenes that have volume | Rust |
-| [`crates/ms-mde-lang`](crates/ms-mde-lang) | **The MDE language**: `film.mdsl`, a short text compiled into `film.json`, and the `mde-lang` command | Rust, no dependency |
+| [`crates/ms-mde-lang`](crates/ms-mde-lang) | **The MDE language**: `film.mdsl`, the only format of a film, compiled for the engines, and the `mde-lang` command | Rust, no dependency |
 | [`editors/vscode-mdsl`](editors/vscode-mdsl) | **Colours and snippets** for `film.mdsl` in VS Code, Cursor or Windsurf | JSON |
 | [`packages/`](packages) | **The video engines**: drawing, animation, checks, sound | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **The socket for AIs**: the tools Claude Code uses | TypeScript |
@@ -168,7 +168,7 @@ The window calls the program directly, without going through the network. What a
 | [`scripts/`](scripts) | **The commands**: render, check, speak, build the zip | JavaScript |
 | [`docs/`](docs) | The explanations. Old plans are in [`docs/archives/`](docs/archives) | Text |
 | [`benchmarks/`](benchmarks) | The tests that measure the quality of an AI's work | JSON |
-| [`schemas/`](schemas), [`examples/`](examples) | The film format, and examples | JSON |
+| [`schemas/`](schemas), [`examples/`](examples) | The internal format of the engines, and example films | JSON, MDE |
 
 Your projects and your test films (`films/`, `entrainement/`) stay on your computer and never go to GitHub. The database and the temporary files go in the system's data folder (`%LOCALAPPDATA%\MotionStudio` or `~/.local/share/MotionStudio`).
 
@@ -197,7 +197,7 @@ The rules are in [CONTRIBUTING.md](CONTRIBUTING.md). When an API, an MCP tool or
 ### Building the program to download
 
 ```powershell
-cargo build --release -p ms-runtime -p ms-scene -p ms-colis
+cargo build --release -p ms-runtime -p ms-scene -p ms-mde-lang -p ms-colis
 node scripts/make-package.mjs --program target/release/MotionStudio.exe --out paquet/MotionStudio
 node scripts/check-package.mjs paquet/MotionStudio
 ```

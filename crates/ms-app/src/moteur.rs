@@ -188,7 +188,7 @@ async fn veille(m: Moteur, etat: Arc<Mutex<Etat>>, ctx: Context) {
                 }
                 Ok(LiveMessage::Open(id)) => {
                     if let Ok(x) = m.queue.library().entry(&id).await {
-                        etat.lock().unwrap().a_ouvrir = Some((x.dir.join("film.json"), x.film.title));
+                        etat.lock().unwrap().a_ouvrir = Some((x.dir.join(ms_films::source::FILM), x.film.title));
                     }
                     None
                 }
@@ -198,7 +198,7 @@ async fn veille(m: Moteur, etat: Arc<Mutex<Etat>>, ctx: Context) {
                 Err(RecvError::Closed) => return,
             },
             _ = ecrit.tick() => {
-                let f = etat.lock().unwrap().ouvert.as_ref().map(|o| o.dossier.join("film.json"));
+                let f = etat.lock().unwrap().ouvert.as_ref().map(|o| o.dossier.join(ms_films::source::FILM));
                 let vu = f.and_then(|f| { let d = f.metadata().ok()?.modified().ok()?; Some((f, d)) });
                 if vu.is_some() && vu != lu {
                     lu = vu;

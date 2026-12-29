@@ -1,0 +1,74 @@
+$schema mde/v5
+title "Tout pareil"
+theme dark-editorial
+direction { strictSync true }
+
+scene m1 "Un" 3s {
+  layout chapter-card
+  voiceover Premier.
+  background #111111
+  transition { type fade }
+}
+
+scene m2 "Deux" 3s {
+  layout chapter-card
+  voiceover Deuxième.
+  background #111111
+  transition { type fade }
+}
+
+scene m3 "Trois" 3s {
+  layout chapter-card
+  voiceover Troisième.
+  background #111111
+  transition { type fade }
+}
+
+scene m4 "Quatre" 3s {
+  layout chapter-card
+  voiceover Quatrième.
+  background #111111
+  transition { type fade }
+}
+
+scene m5 "Cinq" 3s {
+  layout chapter-card
+  voiceover Cinquième.
+  background #111111
+  transition { type fade }
+}
+
+scene m6 "Six" 3s {
+  layout chapter-card
+  voiceover Sixième.
+  background #111111
+  transition { type fade }
+}
+
+scene m7 "Sept" 3s {
+  layout chapter-card
+  voiceover Septième.
+  background #111111
+  transition { type fade }
+}
+
+scene m8 "Huit" 3s {
+  layout chapter-card
+  voiceover Huitième.
+  background #111111
+  transition { type fade }
+}
+
+scene m9 "Neuf" 3s {
+  layout chapter-card
+  voiceover Neuvième.
+  background #111111
+  transition { type fade }
+}
+
+scene m10 "Dix" 3s {
+  layout chapter-card
+  voiceover Dixième.
+  background #111111
+  transition { type cut }
+}

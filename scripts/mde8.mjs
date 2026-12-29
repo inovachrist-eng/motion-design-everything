@@ -1,24 +1,22 @@
 #!/usr/bin/env node
 /**
  * MDE v8 command line.
- *   node --experimental-strip-types scripts/mde8.mjs check <project.json> [--json]
- *   node --experimental-strip-types scripts/mde8.mjs check --legacy <storyboard.json> [--json]
- *   node --experimental-strip-types scripts/mde8.mjs render <project.json> --audio <narration.wav> --out <film.mp4> [--profile draft|preview|production|final] [--no-sfx] [--replace]
- *   node --experimental-strip-types scripts/mde8.mjs qa <project.json> --out <folder> [--json]
- *   node --experimental-strip-types scripts/mde8.mjs preview <project.json> --out <folder> [--scenes a,b] [--json]
- *   node --experimental-strip-types scripts/mde8.mjs migrate <storyboard.json> --to v8 --out <new folder>
+ *   node --experimental-strip-types scripts/mde8.mjs check <film.mdsl> [--json]
+ *   node --experimental-strip-types scripts/mde8.mjs render <film.mdsl> --audio <narration.wav> --out <film.mp4> [--profile draft|preview|production|final] [--no-sfx] [--replace]
+ *   node --experimental-strip-types scripts/mde8.mjs qa <film.mdsl> --out <folder> [--json]
+ *   node --experimental-strip-types scripts/mde8.mjs preview <film.mdsl> --out <folder> [--scenes a,b] [--json]
  * Exit codes: 0 accepted, 1 refused, 2 wrong usage or unreadable file.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { compileProject, lintInputOf, migrateLegacy, readLegacy, registerShares } from '../packages/mde-core/src/index.ts';
+import { compileProject, lintInputOf, registerShares } from '../packages/mde-core/src/index.ts';
 import { loadProject } from '../packages/mde-core/src/node/load-project.ts';
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
 const value = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
-const file = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !['--to', '--out', '--audio', '--profile', '--scenes'].includes(all[i - 1]));
-const usage = () => { console.error('Usage : mde8.mjs check [--legacy] <fichier> [--json] | render <projet> --audio <wav> --out <mp4> [--profile draft|preview|production|final] [--no-sfx] [--replace] | qa <projet> --out <dossier> | migrate <fichier> --to v8 --out <nouveau dossier>'); process.exitCode = 2; };
+const file = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !['--out', '--audio', '--profile', '--scenes'].includes(all[i - 1]));
+const usage = () => { console.error('Usage : mde8.mjs check <film.mdsl> [--json] | render <film.mdsl> --audio <wav> --out <mp4> [--profile draft|preview|production|final] [--no-sfx] [--replace] | qa <film.mdsl> --out <dossier>'); process.exitCode = 2; };
 const pct = (v) => `${(v * 100).toFixed(1).replace('.', ',')} %`;
 
 function print({ ok, diagnostics, shares }) {
@@ -33,21 +31,6 @@ function print({ ok, diagnostics, shares }) {
     const where = [d.sceneKey, d.objectKey].filter(Boolean).join(' / ') || d.propertyPath || 'film entier';
     console.log(`\n${d.severity === 'error' ? 'ERREUR' : 'ALERTE'} ${d.code}${list.length > 1 ? ` (${list.length} fois, premier cas)` : ''}\n  Où      : ${where}\n  Cause   : ${d.rootCause}\n  À faire : ${d.suggestedFix}`);
   }
-}
-
-function migrate() {
-  const out = value('--out');
-  if (value('--to') !== 'v8' || !out) return usage();
-  if (fs.existsSync(out)) throw new Error(`Le dossier ${out} existe déjà : rien n'a été écrit.`);
-  const m = migrateLegacy(JSON.parse(fs.readFileSync(file, 'utf8')));
-  fs.mkdirSync(out, { recursive: true });
-  fs.writeFileSync(path.join(out, 'project.mde8.json'), `${JSON.stringify(m.project, null, 2)}\n`);
-  const by = new Map();
-  for (const n of m.notes) by.set(n.what, [...(by.get(n.what) ?? []), n]);
-  const lines = ['# Conversion vers mde/v8', '', `Source : \`${path.basename(file)}\` (inchangée).`, '', `- Scènes : ${m.scenes}`, `- Scènes dont les données sont reprises : ${m.recovered}`, `- Scènes réduites à leur titre : ${m.scenes - m.recovered}`, '', 'Ce brouillon est refusé par le compilateur tant que les « À compléter » restent.', '', '| À compléter | Scènes | Besoin |', '| --- | --- | --- |',
-    ...[...by].map(([what, list]) => `| ${what} | ${list.length > 6 ? `${list.length} scènes` : list.map((n) => n.sceneKey).filter(Boolean).join(', ') || 'projet'} | ${list[0].need} |`)];
-  fs.writeFileSync(path.join(out, 'MIGRATION.md'), `${lines.join('\n')}\n`);
-  console.log(`Écrit dans ${out} : project.mde8.json et MIGRATION.md (${m.recovered}/${m.scenes} scènes avec données reprises).`);
 }
 
 async function render() {
@@ -132,14 +115,13 @@ async function preview() {
 }
 
 try {
-  if (!file || !['check', 'migrate', 'render', 'qa', 'preview'].includes(argv[0])) usage();
-  else if (argv[0] === 'migrate') migrate();
+  if (!file || !['check', 'render', 'qa', 'preview'].includes(argv[0])) usage();
   else if (argv[0] === 'render') await render();
   else if (argv[0] === 'qa') await qa();
   else if (argv[0] === 'preview') await preview();
   else {
-    const res = flag('--legacy') ? readLegacy(JSON.parse(fs.readFileSync(file, 'utf8'))) : compileProject(loadProject(file));
-    print({ ok: res.ok, diagnostics: res.diagnostics, shares: res.shares ?? (res.ir && registerShares(lintInputOf(res.ir))) });
+    const res = compileProject(loadProject(file));
+    print({ ok: res.ok, diagnostics: res.diagnostics, shares: (res.ir && registerShares(lintInputOf(res.ir))) });
     process.exitCode = res.ok ? 0 : 1;
   }
 } catch (e) {

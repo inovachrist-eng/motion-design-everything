@@ -31,7 +31,6 @@ mod reliees;
 mod rendu;
 mod reseau;
 mod son;
-mod texte;
 mod trace;
 mod voix;
 mod volets;

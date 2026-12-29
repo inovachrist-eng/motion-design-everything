@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   autoDirectMdeSpec,
-  autofixMdeSpec,
   buildSceneFromIntent,
   estimateVoiceDurationSec,
   type SceneIntent,
@@ -42,40 +41,6 @@ describe('MDE v5.4 Small-Model Autopilot', () => {
     expect(spec.scenes[1].mood).toBe('dark-studio');
     expect(spec.scenes[4].mood).toBe('dark-studio');
     expect(validateMdeStrict(spec).ok).toBe(true);
-  });
-
-  it('autofixMdeSpec repairs duplicate IDs/titles/voiceovers, meta leaks, electric blues, orphan imports, and density', () => {
-    const broken = {
-      $schema: 'mde/v5',
-      title: 'Broken Small-Model Spec',
-      direction: { theme: 'light-editorial' as const },
-      imports: { assets: { unusedPic: { type: 'image' as const, src: './unused.jpg' } } },
-      scenes: [
-        {
-          id: 'dup',
-          layout: 'code' as const,
-          title: 'TODO Placeholder Same Title',
-          voiceover: 'Même voix.',
-          durationSec: 2,
-          background: { type: 'solid' as const, color: '#2563EB' },
-        },
-        {
-          id: 'dup',
-          layout: 'flow-diagram' as const,
-          title: 'TODO Placeholder Same Title',
-          voiceover: 'Même voix.',
-          durationSec: 8,
-        },
-      ],
-    };
-    const { spec, fixed, report } = autofixMdeSpec(broken);
-    expect(fixed.length).toBeGreaterThan(5);
-    expect(report.ok).toBe(true);
-    expect(spec.imports?.assets?.unusedPic).toBeUndefined();
-    expect(spec.scenes[0].id).not.toBe(spec.scenes[1].id);
-    expect(spec.scenes[0].title).not.toBe(spec.scenes[1].title);
-    expect(spec.scenes[0].voiceover).not.toBe(spec.scenes[1].voiceover);
-    expect(spec.scenes[1].cues?.length).toBeGreaterThanOrEqual(2);
   });
 
   it('buildSceneFromIntent builds valid compilable scenes for all 12 intents', () => {

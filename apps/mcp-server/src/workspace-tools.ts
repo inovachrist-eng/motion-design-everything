@@ -48,7 +48,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     return reply({ ...JSON.parse(got.content[0]!.text) as object, program, this_server: SERVER_FOLDER, ...(program && !sameFolder(program.engine, SERVER_FOLDER) ? { warning: 'This server and the program that answers are two copies of Motion Studio. Connect again from the Settings page of its window.' } : {}) });
   });
 
-  server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode" once, and write with project_write: film.json, media in medias/, narration in voix/voix.wav.', {
+  server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode" once, and write with project_write: film.mdsl (made with the project, still without a scene), media in medias/, narration in voix/voix.wav.', {
     title: z.string().min(1).max(120),
     idea: z.string().max(4000).optional().describe('What the user asked for, in their words. Kept in VISION.md.'),
   }, async ({ title, idea }) => {
@@ -78,7 +78,7 @@ export function registerWorkspaceTools(server: McpServer): void {
 
   server.tool('project_open', 'Put a project on the screen of the person, in its own tab of Motion Studio. Use it when they name another film than the one you work on. What is open stays open.', { id: ID }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}/show`, 'POST'));
 
-  server.tool('project_render', 'Put a project in the render queue of Motion Studio. Returns at once: follow it with project_render_status. draft and preview are drawn at 24 images per second whatever film.json says: judge a fast movement on production, or with project_preview around.', {
+  server.tool('project_render', 'Put a project in the render queue of Motion Studio. Returns at once: follow it with project_render_status. draft and preview are drawn at 24 images per second whatever film.mdsl says: judge a fast movement on production, or with project_preview around.', {
     id: ID, profile: z.enum(['draft', 'preview', 'production']).optional(),
   }, ({ id, profile }) => ask(`/api/films/${encodeURIComponent(id)}/renders`, 'POST', { profile: profile ?? null, priority: null }));
 
@@ -144,7 +144,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     try { return reply(await soundOf(fileIn(await folderOf(project), name))); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
-  server.tool('analyze_rhythm', 'Hear the tempo of a piece of music: beats per minute, the second of each beat, and the strongest hits. Put bpm in direction.bpm of film.json: every component then receives temps, the beat of the film. bpm is null when no steady beat is heard.', {
+  server.tool('analyze_rhythm', 'Hear the tempo of a piece of music: beats per minute, the second of each beat, and the strongest hits. Put bpm in direction.bpm of film.mdsl: every component then receives temps, the beat of the film. bpm is null when no steady beat is heard.', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav'),
   }, async ({ project, path: name }) => {
     try { return reply(await analyseRhythm(fileIn(await folderOf(project), name))); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }

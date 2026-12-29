@@ -24,22 +24,6 @@ const LAYOUT_TO_LEGACY_KEY: Record<string, keyof ArtistiqueSceneSpec> = {
   cta: 'cta',
 };
 
-const LEGACY_KEYS = [
-  'flowDiagram',
-  'cycleLoop',
-  'timelineRail',
-  'comparisonArena',
-  'codeDiff',
-  'code',
-  'chart',
-  'features',
-  'stats',
-  'quote',
-  'collage',
-  'cta',
-  'archetypeData',
-] as const;
-
 function interpolateValue(val: unknown, params: Record<string, unknown>): unknown {
   if (typeof val === 'string') {
     return val.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_, k) =>
@@ -55,35 +39,6 @@ function interpolateValue(val: unknown, params: Record<string, unknown>): unknow
     return out;
   }
   return val;
-}
-
-/**
- * Migrates an MDE v4/v5 project spec to unified MDE v6 format (`scene.content`).
- * Removes redundant legacy root payload keys once moved into `scene.content`.
- */
-export function migrateV5ToV6(raw: MdeProjectSpec): MdeProjectSpec {
-  const spec = structuredClone(raw);
-  spec.$schema = 'mde/v6';
-  spec.schemaVersion = '6.0.0';
-
-  for (const scene of spec.scenes || []) {
-    const preferredKey = scene.layout ? LAYOUT_TO_LEGACY_KEY[scene.layout] : undefined;
-    const candidateKey =
-      (preferredKey && scene[preferredKey] !== undefined ? preferredKey : undefined) ||
-      LEGACY_KEYS.find((k) => scene[k] !== undefined);
-
-    if (candidateKey && scene.content === undefined) {
-      const payload = scene[candidateKey];
-      if (Array.isArray(payload)) {
-        scene.content = { items: payload };
-      } else if (payload && typeof payload === 'object') {
-        scene.content = payload as Record<string, unknown>;
-      }
-      delete scene[candidateKey];
-    }
-  }
-
-  return spec;
 }
 
 /**
@@ -159,7 +114,7 @@ export function hydrateV6ToRuntime(raw: MdeProjectSpec): MdeProjectSpec {
 
 /**
  * Expands `spec.variants[]` into standalone hydrated specs for multi-format (`16:9`/`9:16`/`1:1`)
- * and multi-language (`i18n` / `i18nRef`) rendering from a single `.mde.json` source.
+ * and multi-language (`i18n` / `i18nRef`) rendering from a single film source.
  */
 export function expandVariants(
   raw: MdeProjectSpec,

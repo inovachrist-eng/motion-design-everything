@@ -1,5 +1,7 @@
 //! Une valeur JSON qui garde l'ordre des clés, sans dépendance.
 
+use crate::lexer::number;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Null,
@@ -207,5 +209,41 @@ fn write_json(v: &Value, pretty: bool, depth: usize, out: &mut String) {
                 out.push('}');
             }
         }
+    }
+}
+const VALUE_WORDS: [&str; 4] = ["true", "false", "null", "="];
+
+/// Un texte qu'on peut écrire sans guillemets.
+pub fn safe_word(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars().all(|c| {
+            !c.is_whitespace() && !c.is_control() && c != '\u{feff}' && !"{}[](),;\"`".contains(c)
+        })
+        && !s.starts_with("//")
+        && !s.starts_with("/*")
+        && !s.ends_with(':')
+        && s != ":"
+        && number(s).is_none()
+        && !VALUE_WORDS.contains(&s)
+        && (!s.starts_with('$') || reserved_ref(s))
+}
+
+fn reserved_ref(s: &str) -> bool {
+    ["$assets", "$data", "$voice"]
+        .iter()
+        .any(|p| s == *p || s.starts_with(&format!("{p}.")))
+}
+
+/// Une valeur comme on l'écrit dans le texte, en court, pour un message.
+pub fn short_text(v: &Value) -> String {
+    match v {
+        Value::Str(s) if safe_word(s) => s.clone(),
+        Value::Arr(a) if a.iter().all(Value::is_scalar) => {
+            let all: Vec<String> = a.iter().map(short_text).collect();
+            format!("[{}]", all.join(", "))
+        }
+        Value::Arr(_) => "[…]".into(),
+        Value::Obj(_) => "{ … }".into(),
+        other => to_json(other, false),
     }
 }

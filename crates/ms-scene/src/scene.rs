@@ -894,26 +894,36 @@ mod tests {
                 "scene-3d.md et scene-hdr.md oublient {nom}"
             );
         }
-        let hdr = include_str!("../../../.agents/skills/mde/references/scene-hdr.md");
-        for bloc in hdr.split("```json").skip(1) {
+        // Les exemples des deux pages passent par le langage, puis par le moteur.
+        let calque = |bloc: &str| -> serde_json::Value {
+            let lu = ms_mde_lang::compile_source(bloc, "film.mdsl", None);
+            assert!(lu.ok(), "{bloc}");
             let film: serde_json::Value =
-                serde_json::from_str(bloc.split("```").next().unwrap()).unwrap();
-            let props = &film["layers"][0]["props"];
+                serde_json::from_str(&ms_mde_lang::to_json(&lu.value, false)).unwrap();
+            film["scenes"][0]["layers"][0]["props"].clone()
+        };
+        let blocs = |page: &str| -> Vec<String> {
+            page.replace("\r\n", "\n")
+                .split("```mdsl\n")
+                .skip(1)
+                .map(|b| b.split("```").next().unwrap().to_owned())
+                .collect()
+        };
+        let hdr = include_str!("../../../.agents/skills/mde/references/scene-hdr.md");
+        for bloc in blocs(hdr) {
+            let props = calque(&bloc);
             assert!(props["nuees"].is_array());
             if let Err(e) = Prete::lire(&props.to_string(), 5.) {
                 panic!("exemple de scene-hdr.md : {e}")
             }
         }
         let mut exemples = 0;
-        for bloc in page.split("```json").skip(1) {
-            let bloc = bloc.split("```").next().unwrap().trim();
-            if bloc.starts_with("\"objets\"") {
-                let json = format!("{{{bloc}}}");
-                if let Err(e) = Prete::lire(&json, 5.) {
-                    panic!("{e}")
-                }
-                exemples += 1;
+        for bloc in blocs(page).iter().filter(|b| b.starts_with("object")) {
+            let props = calque(&format!("scene a 5s {{ layer scene-3d {{\n{bloc}\n}} }}"));
+            if let Err(e) = Prete::lire(&props.to_string(), 5.) {
+                panic!("{e}")
             }
+            exemples += 1;
         }
         assert_eq!(exemples, 1);
     }

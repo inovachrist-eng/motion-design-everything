@@ -4,7 +4,6 @@ import {
   formatFrenchTypography,
   getDimensions,
   highlightCodeLine,
-  patchMdeScene,
   renderLucideIcon,
   resolveMdeProject,
   runStaticQa,
@@ -12,7 +11,7 @@ import {
 import { assertSafePublicUrl } from '../../../scripts/capture-web.mjs';
 import { isPublicIp } from '../../mde-web/src/safe-fetch.ts';
 
-describe('@motion-studio/artistique V4 (.mde.json)', () => {
+describe('@motion-studio/artistique V4 (compiled film)', () => {
   it('renders crisp Lucide SVG icons and supports 16:9 / 9:16 dimensions', () => {
     const svg = renderLucideIcon('rocket', 24, '#2563EB');
     expect(svg).toContain('<svg');
@@ -90,7 +89,7 @@ describe('@motion-studio/artistique V4 (.mde.json)', () => {
     expect(diffHtml).toContain('styles.css (2012)');
   });
 
-  it('resolves .mde.json DI references without eval', () => {
+  it('resolves compiled film DI references without eval', () => {
     const resolved = resolveMdeProject(
       {
         $schema: 'mde/v4',
@@ -150,7 +149,7 @@ describe('@motion-studio/artistique V4 (.mde.json)', () => {
     expect(html).toContain('id="art-caption"');
   });
 
-  it('supports partial scene patching and static QA detection', () => {
+  it('finds what the static check must find', () => {
     const spec = {
       $schema: 'mde/v5',
       scenes: [
@@ -158,10 +157,6 @@ describe('@motion-studio/artistique V4 (.mde.json)', () => {
         { id: 's2', title: 'Suite', voiceover: 'Autre phrase.', mediaRef: 'web.missing' },
       ],
     };
-    const patched = patchMdeScene(spec, 's1', { title: 'Intro V2' });
-    expect(patched.changedFields).toEqual(['title']);
-    expect(patched.spec.scenes[0].title).toBe('Intro V2');
-
     const qa = runStaticQa(spec);
     expect(qa.ok).toBe(false);
     expect(qa.issues.some((i) => i.code === 'DEAD_SILENCE_RISK')).toBe(true);

@@ -76,9 +76,13 @@ try {
   need((await call('atelier_search', { query: 'hippopotame' })).say, 'l’atelier dit quand il n’a rien de proche');
   need((await call('workspace', {})).program?.version, 'le programme dit sa version et son dossier');
   const taken = await call('atelier_use', { id: 'mots-portes-par-la-voix', project_id: film.path });
-  need(taken.items.length === 2 && taken.scene?.props.phrase, 'un composant de l’atelier entre dans le projet, avec une scène prête et ce dont il a besoin');
-  const scene = (id, title, voiceover) => ({ id, layout: 'chapter-card', title, voiceover, content: { title } });
-  fs.writeFileSync(path.join(film.path, 'film.json'), JSON.stringify({ $schema: 'mde/v5', title: 'Le pain lève', direction: { format: '16:9', fps: 30, theme: 'light-editorial', syncMode: 'voice' }, scenes: [scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.'), { id: 'lieu', title: 'Lieu', narrationMode: 'silent', durationSec: 2, layers: [{ use: 'scene-3d', props: { lieu: 'village' } }, { use: 'fond', style: { opacity: 0.1 }, props: { couleur: '#201008' } }] }, { id: 'fin', title: 'Fin', narrationMode: 'silent', durationSec: 2, layers: [{ use: 'fond', props: { couleur: '#eef0ea' } }, { ...taken.scene, place: 'centre', style: { color: '#17201b' } }] }] }));
+  need(taken.items.length === 2 && taken.scene?.includes('phrase'), 'un composant de l’atelier entre dans le projet, avec une scène prête et ce dont il a besoin');
+  const scene = (id, title, voiceover) => `scene ${id} "${title}" {\n  layout chapter-card\n  voiceover "${voiceover}"\n  content { title "${title}" }\n}`;
+  const source = ['mde 5', 'title "Le pain lève"', 'direction { format 16:9, fps 30, theme light-editorial, syncMode voice }', scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.'),
+    'scene lieu "Lieu" 2s {\n  narrationMode silent\n  layer scene-3d { lieu village }\n  layer fond { style { opacity 0.1 }, couleur #201008 }\n}', taken.scene].join('\n\n');
+  need((await call('project_write', { project: film.path, files: [{ path: 'film.json', content: '{}' }] }).catch((e) => String(e))).includes?.('film.mdsl'), 'un film en JSON est refusé, avec ce qu’il faut écrire');
+  const wrote = await call('project_write', { project: film.path, files: [{ path: 'film.mdsl', content: source }] });
+  need(wrote.film?.ok !== false, `film.mdsl se compile${wrote.film?.ok === false ? ` : ${JSON.stringify(wrote.film).slice(0, 400)}` : ''}`);
   await sleep(5200);
   const { id } = await call('project_render', { id: film.id, profile: 'draft' });
   let said, now;

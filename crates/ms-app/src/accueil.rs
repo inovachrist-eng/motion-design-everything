@@ -6,6 +6,7 @@ use crate::style::{self, bouton, ecris, l, miroite, phrase, texte, titre, Teinte
 use crate::verre::{self, Dossier, Vue, VueLue};
 use eframe::egui::{self, pos2, vec2, Context, Mesh, Rect, ScrollArea, Sense, Ui};
 use ms_core::dis;
+use ms_films::source::{Script, FILM};
 use ms_films::{pictures::drawn, CreateFilm, RenderStatus};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -80,11 +81,8 @@ fn duree(s: f64) -> String {
 }
 
 fn fiche(e: &ms_films::library::Entry) -> Fiche {
-    let fichier = e.dir.join("film.json");
-    let v: serde_json::Value = std::fs::read(&fichier)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
+    let fichier = e.dir.join(FILM);
+    let v = Script::open(&fichier).map(|s| s.film).unwrap_or_default();
     let plans = v["scenes"]
         .as_array()
         .map_or(0, Vec::len)
@@ -147,7 +145,7 @@ fn travaille(m: Moteur, demandes: Receiver<Demande>, envoi: Sender<Recu>, ctx: C
                 Recu::Cree(fait.map(|c| Fiche {
                     id: c.id,
                     titre: quoi.title,
-                    fichier: Path::new(&c.path).join("film.json"),
+                    fichier: Path::new(&c.path).join(FILM),
                     dessous: String::new(),
                 }))
             }
@@ -219,7 +217,7 @@ fn prepare(m: &Moteur, video: &Path) -> Result<Fiche, String> {
     Ok(Fiche {
         id: cree.id,
         titre,
-        fichier: dossier.join("film.json"),
+        fichier: dossier.join(FILM),
         dessous: String::new(),
     })
 }

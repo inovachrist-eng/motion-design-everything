@@ -222,10 +222,12 @@ impl Ecran {
             550.0,
             t.doux,
         ));
-        let change = self.brouillon.1 != self.film.code(de);
-        if change {
-            self.faute = serde_json::from_str::<serde_json::Value>(&self.brouillon.1).err().map(|e| dis!("Ligne {}, colonne {} : le code ne peut pas être lu. Le film garde sa dernière version.", "Line {}, column {}: the code cannot be read. The film keeps its last version.", e.line(), e.column()));
+        if let Some(dit) = self.film.sans_code(de) {
+            ui.add_space(8.0);
+            ui.label(phrase(&dit, 13.5, t.doux));
+            return;
         }
+        let change = self.brouillon.1 != self.film.code(de);
         let bas = if change { 52.0 } else { 0.0 } + if self.faute.is_some() { 66.0 } else { 0.0 };
         let teintes = *t;
         ScrollArea::vertical()
@@ -235,7 +237,7 @@ impl Ecran {
                 let mut habit = |ui: &Ui, b: &dyn egui::TextBuffer, large: f32| {
                     ui.painter().layout_job(code(b.as_str(), &teintes, large))
                 };
-                ui.add(
+                let ecrite = ui.add(
                     TextEdit::multiline(&mut self.brouillon.1)
                         .code_editor()
                         .frame(egui::Frame::new())
@@ -243,6 +245,9 @@ impl Ecran {
                         .desired_width(f32::INFINITY)
                         .layouter(&mut habit),
                 );
+                if ecrite.changed() {
+                    self.faute = self.film.essaie(de, &self.brouillon.1);
+                }
             });
         if let Some(f) = self.faute.clone() {
             alerte(ui, &f, t);

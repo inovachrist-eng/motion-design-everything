@@ -1,7 +1,8 @@
 //! What the window knows of a film: its text, its scenes on the clock, its sound.
 
 use crate::style::l;
-use crate::texte;
+use ms_core::dis;
+use ms_films::source::{scenes, Fault, Script};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -19,12 +20,19 @@ pub struct Plan {
     pub calques: Vec<Calque>,
     /// Moments of the scene, in seconds of the film.
     pub reperes: Vec<f32>,
+    /// It has a title of its own, before its length.
+    titre: bool,
 }
 pub struct Film {
     pub fichier: PathBuf,
     pub titre: String,
     pub format: String,
+    /// film.mdsl, as it is written.
     pub texte: String,
+    /// What it gives once compiled, and where each scene is written.
+    lu: Script,
+    /// Why the film on the disk cannot be read in full.
+    pub faute: Option<String>,
     pub plans: Vec<Plan>,
     /// Highest point of the voice, `ONDE` times each second, from 0 to 1.
     pub onde: Vec<f32>,
@@ -75,6 +83,7 @@ fn plans(v: &Value) -> Vec<Plan> {
                     .filter_map(|c| c["atSec"].as_f64())
                     .map(|t| debut + t as f32)
                     .collect(),
+                titre: s["title"].is_string(),
             }
         })
         .collect()
@@ -164,12 +173,28 @@ impl Geste {
     }
 }
 
+/// The first fault, for the person: where it is, and what it says.
+fn dite(f: &Fault, ligne: usize) -> String {
+    dis!(
+        "Ligne {}, colonne {} : {}",
+        "Line {}, column {}: {}",
+        ligne,
+        f.col,
+        f.words
+    )
+}
+fn premiere(s: &Script) -> Option<String> {
+    let f = s.faults.first()?;
+    Some(format!("{} · {}", f.file, dite(f, f.line)))
+}
+
 impl Film {
+    /// A film with a fault opens too, with what could be read: the person, or their AI, must be able to correct it.
     pub fn ouvre(fichier: &Path) -> Result<Self, String> {
-        let texte = std::fs::read_to_string(fichier).map_err(|e| e.to_string())?;
+        let lu = Script::open(fichier)?;
         let mut f = Self::neuf(fichier, "Sans titre");
         f.vu = date(fichier);
-        f.lis(texte)?;
+        f.prends(lu);
         Ok(f)
     }
     /// A project whose film is not written yet.
@@ -179,6 +204,8 @@ impl Film {
             titre: titre.to_owned(),
             format: "16:9".into(),
             texte: String::new(),
+            lu: Script::of(String::new(), fichier),
+            faute: None,
             plans: Vec::new(),
             onde: Vec::new(),
             mots: Vec::new(),
@@ -188,8 +215,11 @@ impl Film {
             vu: None,
         }
     }
-    fn lis(&mut self, texte: String) -> Result<(), String> {
-        let v: Value = serde_json::from_str(&texte).map_err(|e| e.to_string())?;
+    fn lis(&self, texte: String) -> Script {
+        Script::of(texte, &self.fichier)
+    }
+    fn prends(&mut self, lu: Script) {
+        let v = &lu.film;
         if let Some(t) = v["title"].as_str() {
             self.titre = t.to_owned();
         }
@@ -197,17 +227,31 @@ impl Film {
             .as_str()
             .unwrap_or("16:9")
             .to_owned();
-        self.plans = plans(&v);
+        self.plans = plans(v);
         let dossier = self.fichier.parent().unwrap_or(Path::new("."));
-        self.mots = mots(dossier, &v);
+        self.mots = mots(dossier, v);
         if self.onde.is_empty() {
             self.onde = v["direction"]["audioTrack"]
                 .as_str()
                 .and_then(|p| onde(&dossier.join(p)))
                 .unwrap_or_default();
         }
-        self.texte = texte;
-        Ok(())
+        self.faute = premiere(&lu);
+        self.texte = lu.text.clone();
+        self.lu = lu;
+    }
+    /// Where a scene is written. One made by a loop or a template has no text of its own.
+    fn place(&self, i: usize) -> Result<std::ops::Range<usize>, String> {
+        let p = self.lu.places.get(i).ok_or_else(|| {
+            l("Ce plan n’existe plus.", "This scene no longer exists.").to_owned()
+        })?;
+        p.text.clone().ok_or_else(|| {
+            dis!(
+                "Ce plan vient d’une boucle, d’un modèle ou d’un autre fichier ({}). Il se change là, dans le texte du film, ou en le demandant à l’IA.",
+                "This scene comes from a loop, a template or another file ({}). It is changed there, in the text of the film, or by asking the AI.",
+                p.at
+            )
+        })
     }
     /// What is said during a scene, written for it or heard in the recording.
     pub fn dit(&self, p: &Plan) -> String {
@@ -233,23 +277,22 @@ impl Film {
             self.vu = d;
             return false;
         }
-        let avant = self.texte.clone();
         // Seen in the middle of a writing, it does not read yet: it will be looked at again.
-        if self.lis(neuf).is_err() {
+        let neuf = self.lis(neuf);
+        if !neuf.faults.is_empty() {
             return false;
         }
+        let avant = self.texte.clone();
         self.vu = d;
-        let morceaux = |t: &str| -> Vec<String> {
-            let s = texte::scenes(t).unwrap_or_default();
-            s.into_iter().map(|r| t[r].to_owned()).collect()
-        };
-        let vieux = morceaux(&avant);
-        self.touches = morceaux(&self.texte)
+        let valeurs = |s: &Script| s.film["scenes"].as_array().cloned().unwrap_or_default();
+        let vieux = valeurs(&self.lu);
+        self.touches = valeurs(&neuf)
             .iter()
             .enumerate()
             .filter(|(_, s)| !vieux.contains(s))
             .map(|(i, _)| i)
             .collect();
+        self.prends(neuf);
         if !avant.is_empty() {
             self.avant.push(avant);
             self.apres.clear();
@@ -257,25 +300,32 @@ impl Film {
         true
     }
     fn garde(&mut self, neuf: String) -> Result<(), String> {
-        let v: Value = serde_json::from_str(&neuf).map_err(|e| e.to_string())?;
-        std::fs::write(&self.fichier, &neuf).map_err(|e| e.to_string())?;
+        let neuf = self.lis(neuf);
+        if let Some(f) = premiere(&neuf) {
+            return Err(f);
+        }
+        neuf.write(&self.fichier)?;
         self.vu = date(&self.fichier);
-        self.avant.push(std::mem::replace(&mut self.texte, neuf));
+        self.avant.push(self.texte.clone());
         self.apres.clear();
-        self.plans = plans(&v);
+        self.prends(neuf);
         Ok(())
     }
     /// Moves, doubles or removes a scene, and says which one to look at then.
     pub fn monte(&mut self, i: usize, g: Geste) -> Result<usize, String> {
         let perdu = || l("Ce plan n’existe plus.", "This scene no longer exists.").to_owned();
-        let (neuf, ici) = match g {
-            Geste::Avant => (
-                texte::swapped(&self.texte, i.checked_sub(1).ok_or_else(perdu)?),
-                i - 1,
+        let ici = self.place(i)?;
+        let (neuf, vers) = match g {
+            Geste::Avant => {
+                let k = i.checked_sub(1).ok_or_else(perdu)?;
+                (scenes::swapped(&self.texte, &self.place(k)?, &ici), k)
+            }
+            Geste::Apres => (
+                scenes::swapped(&self.texte, &ici, &self.place(i + 1)?),
+                i + 1,
             ),
-            Geste::Apres => (texte::swapped(&self.texte, i), i + 1),
             Geste::Retire => (
-                texte::without_scene(&self.texte, i),
+                scenes::without(&self.texte, &ici),
                 i.min(self.plans.len().saturating_sub(2)),
             ),
             Geste::Double => {
@@ -286,33 +336,26 @@ impl Film {
                     .map(|k| format!("{cle}-{k}"))
                     .find(|n| !pris(n))
                     .unwrap_or_default();
-                let double = texte::with_value(&self.code(i), "id", &Value::from(nom).to_string())
-                    .ok_or_else(perdu)?;
-                (texte::with_scene_after(&self.texte, i, &double), i + 1)
+                let double = scenes::with_id(&self.code(i), &nom).ok_or_else(perdu)?;
+                (scenes::with_after(&self.texte, &ici, &double), i + 1)
             }
         };
-        self.garde(neuf.ok_or_else(perdu)?)?;
-        Ok(ici)
+        self.garde(neuf)?;
+        Ok(vers)
     }
     /// Takes a scene to another place, in one change.
     pub fn deplace(&mut self, de: usize, vers: usize) -> Result<(), String> {
-        let perdu = || l("Ce plan n’existe plus.", "This scene no longer exists.").to_owned();
-        let mut t = self.texte.clone();
-        let mut i = de;
-        while i != vers {
-            let gauche = if vers > i { i } else { i - 1 };
-            t = texte::swapped(&t, gauche).ok_or_else(perdu)?;
-            i = if vers > i { i + 1 } else { i - 1 };
-        }
         if de == vers {
             return Ok(());
         }
-        self.garde(t)
+        let neuf = scenes::moved(&self.texte, &self.place(de)?, &self.place(vers)?);
+        self.garde(neuf)
     }
     /// Gives a scene another length, in seconds.
     pub fn dure(&mut self, i: usize, s: f32) -> Result<(), String> {
-        let s = (s.max(COURT) * 100.0).round() / 100.0;
-        let neuf = texte::with_value(&self.code(i), "durationSec", &format!("{s}"))
+        let s = (f64::from(s.max(COURT)) * 100.0).round() / 100.0;
+        let ici = self.place(i)?;
+        let neuf = scenes::with_seconds(&self.texte[ici], s, self.plans[i].titre)
             .ok_or(l("Ce plan n’existe plus.", "This scene no longer exists."))?;
         self.change(i, &neuf)
     }
@@ -324,16 +367,36 @@ impl Film {
             .partition_point(|p| p.debut <= t)
             .saturating_sub(1)
     }
-    /// The text of one scene, as it is in the file.
+    /// The text of one scene, as it is in the file. Empty when a loop or a template writes it.
     pub fn code(&self, i: usize) -> String {
-        texte::scenes(&self.texte)
-            .and_then(|s| s.get(i).cloned())
-            .map_or_else(String::new, |r| self.texte[r].to_owned())
+        self.place(i)
+            .map_or_else(|_| String::new(), |r| self.texte[r].to_owned())
+    }
+    /// Why the text of a scene cannot be changed alone.
+    pub fn sans_code(&self, i: usize) -> Option<String> {
+        self.place(i).err()
+    }
+    /// What is wrong in a scene before it is written, at its line in the scene itself.
+    pub fn essaie(&self, i: usize, scene: &str) -> Option<String> {
+        let ici = match self.place(i) {
+            Ok(r) => r,
+            Err(e) => return Some(e),
+        };
+        let avant = self.texte[..ici.start].matches('\n').count();
+        let s = self.lis(scenes::with(&self.texte, &ici, scene));
+        let f = s.faults.first()?;
+        let dedans = f
+            .line
+            .checked_sub(avant)
+            .filter(|n| (1..=scene.lines().count()).contains(n));
+        Some(match dedans {
+            Some(n) => dite(f, n),
+            None => format!("{} · {}", f.file, dite(f, f.line)),
+        })
     }
     /// Writes one scene. A film that would no longer be read is never written.
     pub fn change(&mut self, i: usize, scene: &str) -> Result<(), String> {
-        let neuf = texte::with_scene(&self.texte, i, scene)
-            .ok_or(l("Ce plan n’existe plus.", "This scene no longer exists."))?;
+        let neuf = scenes::with(&self.texte, &self.place(i)?, scene);
         self.garde(neuf)
     }
     pub fn peut_annuler(&self) -> bool {
@@ -343,9 +406,16 @@ impl Film {
         !self.apres.is_empty()
     }
     fn remet(&mut self, t: String) -> Result<(), String> {
-        std::fs::write(&self.fichier, &t).map_err(|e| e.to_string())?;
+        let t = self.lis(t);
+        // It was on the disk before: it goes back there as it was, even with a fault.
+        if t.faults.is_empty() {
+            t.write(&self.fichier)?;
+        } else {
+            std::fs::write(&self.fichier, &t.text).map_err(|e| e.to_string())?;
+        }
         self.vu = date(&self.fichier);
-        self.lis(t)
+        self.prends(t);
+        Ok(())
     }
     pub fn annule(&mut self) -> Result<(), String> {
         let Some(avant) = self.avant.last().cloned() else {
@@ -374,9 +444,20 @@ mod tests {
     use super::*;
 
     fn essai(nom: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("ms-app-{}-{nom}.json", std::process::id()));
-        std::fs::write(&p, r#"{"title":"T","scenes":[{"id":"a","durationSec":2},{"id":"b","durationSec":3,"cues":[{"atSec":1}]}]}"#).unwrap();
+        let d = std::env::temp_dir().join(format!("ms-app-{}-{nom}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("film.mdsl");
+        let film =
+            "mde 5\ntitle T\n\n// Le début.\nscene a \"A\" 2s\n\nscene b 3s {\n  cue 1s\n}\n";
+        std::fs::write(&p, film).unwrap();
         p
+    }
+    fn range(p: &Path) {
+        std::fs::remove_dir_all(p.parent().unwrap()).unwrap();
+    }
+    fn noms(f: &Film) -> String {
+        let l: Vec<_> = f.plans.iter().map(|p| p.cle.clone()).collect();
+        l.join(" ")
     }
 
     #[test]
@@ -389,23 +470,22 @@ mod tests {
             (0, 0, 1, 1)
         );
         assert_eq!(f.plans[1].reperes, [3.0]);
-        std::fs::remove_file(p).unwrap();
+        range(&p);
     }
 
     #[test]
     fn a_recorded_voice_says_its_words_in_the_right_scene() {
-        let d = std::env::temp_dir().join(format!("ms-app-mots-{}", std::process::id()));
-        std::fs::create_dir_all(&d).unwrap();
+        let p = essai("mots");
         let mots = r#"{"sampleRate":100,"words":[{"w":"Bonjour","start":10},{"w":"toi","start":150},{"w":"demain","start":200}]}"#;
-        std::fs::write(d.join("m.json"), mots).unwrap();
-        let film = r#"{"direction":{"audioTrack":"./v.wav"},"imports":{"data":{"v-mots":"./m.json"}},"scenes":[{"id":"a","durationSec":2},{"id":"b","durationSec":3}]}"#;
-        std::fs::write(d.join("film.json"), film).unwrap();
-        let f = Film::ouvre(&d.join("film.json")).unwrap();
+        std::fs::write(p.with_file_name("m.json"), mots).unwrap();
+        let film = "mde 5\ndirection { audioTrack ./v.wav }\ndata v-mots ./m.json\nscene a 2s\nscene b 3s\n";
+        std::fs::write(&p, film).unwrap();
+        let f = Film::ouvre(&p).unwrap();
         assert_eq!(
             (f.dit(&f.plans[0]), f.dit(&f.plans[1])),
             ("Bonjour toi".into(), "demain".into())
         );
-        std::fs::remove_dir_all(d).unwrap();
+        range(&p);
     }
 
     #[test]
@@ -413,37 +493,45 @@ mod tests {
         let p = essai("change");
         let avant = std::fs::read_to_string(&p).unwrap();
         let mut f = Film::ouvre(&p).unwrap();
-        assert!(f.change(0, r#"{"id": "#).is_err());
+        // The line is that of the scene, not of the film.
+        let faute = f.essaie(1, "scene b 3s {\n  duree: 4\n}").unwrap();
+        assert!(faute.contains("2, "), "{faute}");
+        assert!(f.change(1, "scene b 3s {\n  duree: 4\n}").is_err());
         assert_eq!(std::fs::read_to_string(&p).unwrap(), avant);
-        f.change(0, r#"{"id":"a","durationSec":4}"#).unwrap();
+        assert!(f.essaie(0, "scene a 4s").is_none());
+        f.change(0, "scene a 4s").unwrap();
         assert_eq!(f.duree(), 7.0);
+        // What the engine reads follows, and is never what the person writes.
+        let fait = std::fs::read_to_string(p.with_file_name("film.json")).unwrap();
+        assert!(fait.contains("\"durationSec\":4"), "{fait}");
         f.annule().unwrap();
         assert_eq!(std::fs::read_to_string(&p).unwrap(), avant);
         f.refais().unwrap();
         assert!(f.duree() == 7.0 && !f.peut_refaire());
         f.annule().unwrap();
         f.dure(1, 1.0).unwrap();
-        assert!(!f.peut_refaire());
-        std::fs::remove_file(p).unwrap();
+        assert!(!f.peut_refaire() && f.code(1).starts_with("scene b 1s {"));
+        range(&p);
     }
 
     #[test]
     fn a_scene_is_moved_and_the_film_of_another_is_seen() {
         let p = essai("monte");
         let mut f = Film::ouvre(&p).unwrap();
-        let noms = |f: &Film| {
-            f.plans
-                .iter()
-                .map(|p| p.cle.clone())
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
         assert_eq!(f.monte(0, Geste::Apres), Ok(1));
         assert_eq!(noms(&f), "b a");
         assert_eq!(f.monte(1, Geste::Double), Ok(2));
         assert_eq!(noms(&f), "b a a-2");
+        f.deplace(2, 0).unwrap();
+        assert_eq!(noms(&f), "a-2 b a");
+        f.deplace(0, 2).unwrap();
+        assert_eq!(noms(&f), "b a a-2");
+        f.deplace(2, 1).unwrap();
+        assert_eq!(noms(&f), "b a-2 a");
+        f.annule().unwrap();
         assert_eq!(f.monte(0, Geste::Retire), Ok(0));
         assert_eq!(noms(&f), "a a-2");
+        assert!(f.texte.contains("// Le début.\nscene a "), "{}", f.texte);
         assert!(f.monte(0, Geste::Avant).is_err() && f.monte(1, Geste::Apres).is_err());
         f.deplace(0, 1).unwrap();
         assert_eq!(noms(&f), "a-2 a");
@@ -455,15 +543,34 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(30));
         let ecrit = f
             .texte
-            .replace("\"id\":\"a-2\",", "\"id\":\"a-2\",\"note\":1,");
+            .replace("scene a-2 \"A\" 2s", "scene a-2 \"A\" 2s { note 1 }");
         std::fs::write(&p, ecrit).unwrap();
         assert!(f.relis() && f.touches == [1]);
         f.annule().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(30));
-        std::fs::write(&p, r#"{"title":"N","scenes":[]}"#).unwrap();
+        std::fs::write(&p, "mde 5\ntitle N\n").unwrap();
         assert!(f.relis() && f.titre == "N" && f.plans.is_empty());
         f.annule().unwrap();
         assert_eq!(noms(&f), "a a-2");
-        std::fs::remove_file(p).unwrap();
+        range(&p);
+    }
+
+    #[test]
+    fn a_film_with_a_fault_opens_and_a_scene_of_a_loop_is_left_alone() {
+        let p = essai("boucle");
+        std::fs::write(
+            &p,
+            "mde 5\nscene a 1s\nfor i in 0..2 {\n  scene (\"b\" + $i) 1s\n}\n",
+        )
+        .unwrap();
+        let mut f = Film::ouvre(&p).unwrap();
+        assert_eq!(noms(&f), "a b0 b1");
+        let dit = f.dure(1, 3.0).unwrap_err();
+        assert!(dit.contains("film.mdsl:4"), "{dit}");
+        assert!(f.sans_code(1).is_some() && f.code(1).is_empty() && f.sans_code(0).is_none());
+        std::fs::write(&p, "mde 5\nscene a 1s\nfps: 30\n").unwrap();
+        let f = Film::ouvre(&p).unwrap();
+        assert!(noms(&f) == "a" && f.faute.unwrap().contains("film.mdsl"));
+        range(&p);
     }
 }

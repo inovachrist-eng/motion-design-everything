@@ -223,12 +223,13 @@ impl Library {
     /// sides of a scene in volume. A long film gives one moment for each scene, so that the sheet stays readable.
     pub async fn look(&self, film: &Path, scenes: usize) -> Result<PathBuf, CoreError> {
         let folder = film.parent().unwrap_or(film).join("tmp/apercu");
+        let made = crate::source::make(film)?;
         let _turn = ONE.acquire().await.map_err(|e| fail("pictures", e))?;
         let mut cmd = self.places().command("node");
         cmd.args(["--experimental-strip-types", "--no-warnings"])
             .arg(self.places().engine.join("scripts/render-artistique.mjs"))
             .arg("--spec")
-            .arg(film)
+            .arg(made)
             .args(["--preview-only", "--preview-dir"])
             .arg(&folder)
             .arg("--cache-dir")

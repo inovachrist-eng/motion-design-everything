@@ -67,6 +67,9 @@ jobs:
         with: { node-version: '${{ env.NODE }}', cache: npm }
       - run: npm ci
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: dtolnay/rust-toolchain@stable
+      # A film is read by the MDE language: nothing to download, a few seconds.
+      - run: cargo build --locked -p ms-mde-lang
       - run: npm run typecheck --workspace @motion-studio/mcp-server
       - run: npm test --workspace @motion-studio/mcp-server
 
@@ -82,6 +85,8 @@ jobs:
         with: { node-version: '${{ env.NODE }}', cache: npm }
       - run: npm ci
       - run: choco install ffmpeg --no-progress -y
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --locked -p ms-mde-lang
       - run: npx vitest run packages
       - run: node --test scripts/agent-bench.test.mjs scripts/bench-rendu.test.mjs scripts/render-artistique.test.mjs
       - run: python -B scripts/test_align_narration.py
@@ -153,7 +158,7 @@ jobs:
       - name: Programme
         run: |
           if [ "$RUNNER_OS" = Windows ]; then installeur="-p ms-colis"; fi
-          cargo build --release --locked -p ms-runtime -p ms-scene $installeur
+          cargo build --release --locked -p ms-runtime -p ms-scene -p ms-mde-lang $installeur
       - name: Paquet
         run: node scripts/make-package.mjs --program target/release/${{ matrix.programme }} --out paquet/MotionStudio --version "essai-${{ github.run_number }}"
       - name: Zip (un seul fichier à lancer sous Windows, droits d'exécution gardés sous Linux)

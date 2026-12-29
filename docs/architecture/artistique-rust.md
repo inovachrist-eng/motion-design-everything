@@ -31,7 +31,7 @@ Rien ne remplace le TypeScript tant que Rust ne trouve pas exactement la même c
 | 1 | La vérification de `validateMdeStrict` (`validate.ts`) en Rust, à la ligne du `.mdsl` | **Fait** (25 règles sur 27) |
 | 2 | Les deux règles restantes, `validator-v7.ts`, les films v6 | À faire |
 | 3 | Rust devient la référence ; TypeScript l'appelle (`packages/mde-native`), garde son code en repli | À faire |
-| 4 | Lire et compléter le film en Rust (`resolver.ts`, `ir.ts`, `migrator.ts`, `mde-v6.ts`, `tokens-resolver.ts`) | À faire |
+| 4 | Lire et compléter le film en Rust (`resolver.ts`, `ir.ts`, `flatten.ts`, `mde-v6.ts`, `tokens-resolver.ts`) | À faire |
 | 5 | Calculer le mouvement en Rust (`timeline.ts`, `physics.ts`, `kinematics-2d.ts`, `constraints.ts`, `camera.ts`) | À faire |
 
 ### Étape 1 : ce qui est fait
@@ -40,7 +40,7 @@ Rien ne remplace le TypeScript tant que Rust ne trouve pas exactement la même c
 - `PORTED` : les 25 codes portés. `NOT_YET` : ce qui ne l'est pas, avec la raison.
 - `compile_file` remplit `Output::checks` : les problèmes placés à la ligne qui les a écrits, grâce à la carte du langage. **Ils n'empêchent pas d'écrire film.json** : `Output::ok()` ne regarde que les erreurs du langage.
 - `mde-lang compile` les affiche après les erreurs du langage ; `mde-lang check` sort en erreur (code 1) s'il y en a une bloquante, comme le rendu. En `--json`, chacun porte `"stage": "render"`.
-- `/api/langage/compile` répond `{ ok, film, diagnostics, checks }`.
+- `/api/langage/compile` répond `{ ok, film, made, diagnostics, checks }` (`made` : le fichier interne écrit pour les moteurs).
 - Le MCP (`project_write`) : quand `validate.ts` refuse le film, la réponse ajoute `at` (`film.mdsl:9 DUPLICATE_VOICEOVER`) et la règle de chaque code sous `rules`. **`validate.ts` décide toujours** ; Rust ne donne que les lignes.
 - Chaque code a son explication en français dans `explain.rs` (`mde-lang explain DUPLICATE_VOICEOVER`).
 
@@ -91,7 +91,7 @@ Pour voir les problèmes d'un film à sa ligne : `cargo run -p ms-mde-lang --bin
 - **`docs/doc-map.json`** : un changement dans `crates/ms-mde-lang/`, `crates/ms-api/` ou `apps/mcp-server/` demande la mise à jour d'une des pages qu'il liste, sinon la CI refuse (`scripts/check-docs-drift.mjs`). Ce document est lié au module `artistique` et à `validate.ts`.
 - **Tests qui demandent Chrome** : sans Chrome, `npx vitest run packages` échoue dans `mde-render`, `mde-web`, `mde-qa` et `mde-stage`. Ce n'est pas lié à ce travail.
 - **Le PC de travail est petit** (2 cœurs, 8 Go) : une seule tâche lourde à la fois, pas de compilation pendant un rendu.
-- **`crates/ms-agents/src/permis.rs`** demande l'accord de la personne avant que l'IA de la fenêtre écrive, crée, renomme ou efface un `*.promises.mdsl`, ou écrive un `film.json` qui a un `film.mdsl` à côté. Le MCP, lui, refuse. Un `film.json` seul reste libre. Couverts : `..`, majuscules, liens, commandes. Limite : une IA qui n'annonce pas ses écritures à la fenêtre n'est pas arrêtée (voir [portail-rust.md](portail-rust.md)).
+- **`crates/ms-agents/src/permis.rs`** demande l'accord de la personne avant que l'IA de la fenêtre écrive, crée, renomme ou efface un `*.promises.mdsl`. Écrire un `film.json` est refusé, partout : le programme le fabrique. Le MCP refuse les deux. Couverts : `..`, majuscules, liens, commandes. Limite : une IA qui n'annonce pas ses écritures à la fenêtre n'est pas arrêtée (voir [portail-rust.md](portail-rust.md)).
 
 ## Version
 

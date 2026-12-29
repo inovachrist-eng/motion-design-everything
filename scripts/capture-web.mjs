@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Playwright-Core Web Explorer & Live Site Capture for Motion Studio V4/V5 (.mde.json).
+ * Playwright-Core Web Explorer & Live Site Capture for Motion Studio.
  * - Uses system Chrome binary (zero 300MB duplicate Chromium download).
  * - Every request of the page goes through the guarded proxy of packages/mde-web: public machines only.
  * - SHA-256 content-addressed caching in .media-cache/web/.

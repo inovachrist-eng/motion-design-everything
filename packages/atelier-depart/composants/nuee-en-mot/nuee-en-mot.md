@@ -19,8 +19,13 @@ origine: Motion Studio
 
 Cut to the next scene in the middle of the burst, not at the end: after it, the picture is empty. The word fills from left to right, it is read before it is finished.
 
-```json
-{"use": "nuee-en-mot", "props": {"mot": "FLOW", "forme": 1.5, "tient": 0.6, "eclate": 0.5}}
+```mdsl
+layer nuee-en-mot {
+  mot FLOW
+  forme 1.5
+  tient 0.6
+  eclate 0.5
+}
 ```
 
 See [[le-mot-est-l-acteur]].

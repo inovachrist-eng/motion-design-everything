@@ -1,19 +1,15 @@
-//! `mde-lang` : compiler un film.mdsl, le vérifier, ou relire un film.json en texte MDE.
+//! `mde-lang` : compiler un film.mdsl, ou le vérifier.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use ms_mde_lang::{compile_file, decompile, parse_json, to_json, Diag, Lang, Value};
+use ms_mde_lang::{compile_file, to_json, Diag, Lang, Value};
 
 const USAGE: &str = "Utilisation :
   mde-lang compile <film.mdsl> [-o film.json] [--map film.map.json] [--json]
       Écrit film.json (sur la sortie standard sans -o). --json : les erreurs en JSON.
   mde-lang check <film.mdsl> [--json]
       Dit seulement ce qui ne va pas. --json : sur la sortie standard.
-  mde-lang decompile <film.json> [-o film.mdsl]
-      Écrit le même film en texte MDE, et vérifie qu'il redonne exactement film.json.
-  mde-lang mesure <film.json>...
-      Compare la taille du JSON et du texte MDE, film par film.
   mde-lang explain <code>
       La règle derrière une erreur (doublon, type, prop-inconnue…), avec un exemple faux et un juste.
       Sans code : la liste des codes.
@@ -24,10 +20,6 @@ const USAGE_EN: &str = "Usage:
       Writes film.json (on the standard output without -o). --json: the errors in JSON.
   mde-lang check <film.mdsl> [--json]
       Only says what is wrong. --json: on the standard output.
-  mde-lang decompile <film.json> [-o film.mdsl]
-      Writes the same film as MDE text, and checks that it gives exactly film.json back.
-  mde-lang mesure <film.json>...
-      Compares the size of the JSON and of the MDE text, film by film.
   mde-lang explain <code>
       The rule behind an error (doublon, type, prop-inconnue…), with a wrong and a right example.
       Without a code: the list of codes.
@@ -81,8 +73,6 @@ fn main() -> ExitCode {
                 lang,
             )
         }
-        (Some("decompile"), Some(file)) => run_decompile(Path::new(file), opt("-o"), lang),
-        (Some("mesure"), Some(_)) => run_measure(&files, lang),
         (Some("explain"), code) => run_explain(code.map(|s| s.as_str()), lang),
         _ => {
             eprintln!("{}", if lang == Lang::En { USAGE_EN } else { USAGE });
@@ -192,118 +182,6 @@ fn run_compile(
         }
         None => print!("{text}"),
     }
-    ExitCode::SUCCESS
-}
-
-fn run_decompile(file: &Path, out: Option<String>, lang: Lang) -> ExitCode {
-    let text = match std::fs::read_to_string(file) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!(
-                "{}",
-                lang.say(&format!("impossible de lire {} : {e}", file.display()))
-            );
-            return ExitCode::from(1);
-        }
-    };
-    let value = match parse_json(&text) {
-        Ok(v) => v,
-        Err(d) => {
-            report(&d, &|_| Some(text.clone()), lang);
-            return ExitCode::from(1);
-        }
-    };
-    let mde = decompile(&value);
-    // La garantie de la migration : le texte redonne exactement le même film.
-    match parse_json(&mde) {
-        Ok(back) if back.same(&value) => {}
-        Ok(back) => {
-            let where_ = value.first_difference(&back, "").unwrap_or_default();
-            eprintln!(
-                "{}",
-                lang.say(&format!(
-                    "le texte produit ne redonne pas le même film : {where_}"
-                ))
-            );
-            return ExitCode::from(1);
-        }
-        Err(d) => {
-            report(&d, &|_| Some(mde.clone()), lang);
-            eprintln!(
-                "{}",
-                lang.say(
-                    "le texte produit ne se relit pas : c'est un défaut de mde-lang, à signaler."
-                )
-            );
-            return ExitCode::from(1);
-        }
-    }
-    match out {
-        Some(o) => {
-            if let Err(e) = std::fs::write(&o, mde) {
-                eprintln!("{}", lang.say(&format!("impossible d'écrire {o} : {e}")));
-                return ExitCode::from(1);
-            }
-        }
-        None => print!("{mde}"),
-    }
-    ExitCode::SUCCESS
-}
-
-fn run_measure(files: &[&String], lang: Lang) -> ExitCode {
-    let (mut tj, mut tm, mut tc, mut tf) = (0usize, 0usize, 0usize, 0usize);
-    // Les espaces en début de ligne coûtent peu de jetons : on compare aussi sans eux.
-    let flat = |s: &str| s.lines().map(|l| l.trim_start().len() + 1).sum::<usize>();
-    println!(
-        "{:<52} {:>8} {:>8} {:>8} {:>9} {:>6}",
-        "film", "json", "compact", "mde", "mde-plat", "gain"
-    );
-    for f in files {
-        let Ok(text) = std::fs::read_to_string(f) else {
-            eprintln!("{}", lang.say(&format!("impossible de lire {f} : ?")));
-            continue;
-        };
-        let Ok(value) = parse_json(&text) else {
-            eprintln!("{}", lang.say(&format!("{f} : pas un JSON valide")));
-            continue;
-        };
-        let mde = decompile(&value);
-        let compact = to_json(&value, false).len();
-        let fl = flat(&mde);
-        let gain = 100.0 * (1.0 - fl as f64 / compact as f64);
-        let name: String = f
-            .chars()
-            .rev()
-            .take(52)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
-        println!(
-            "{:<52} {:>8} {:>8} {:>8} {:>9} {:>5.0}%",
-            name,
-            text.len(),
-            compact,
-            mde.len(),
-            fl,
-            gain
-        );
-        tj += text.len();
-        tc += compact;
-        tm += mde.len();
-        tf += fl;
-    }
-    println!(
-        "{:<52} {:>8} {:>8} {:>8} {:>9} {:>5.0}%",
-        "total",
-        tj,
-        tc,
-        tm,
-        tf,
-        100.0 * (1.0 - tf as f64 / tc.max(1) as f64)
-    );
-    println!("En caractères. json : le fichier tel qu'il est écrit ; compact : sans aucun espace ; mde-plat : le texte MDE sans l'indentation.");
-    println!("gain : mde-plat contre le JSON compact. En jetons, c'est une estimation : à mesurer avec chaque modèle visé.");
     ExitCode::SUCCESS
 }
 

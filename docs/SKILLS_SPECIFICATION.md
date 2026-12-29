@@ -16,7 +16,7 @@ What the films teach does not go into a skill, but into the atelier (`atelier_*`
 
 The MCP reads these moments in the chapters of `SKILL.md`, by their title. Renaming a chapter makes `skills-loader.test.ts` fail: this is intended.
 
-A component is kept there with `reglages.json`, which describes each setting: the AI uses it from the film's JSON without reading its code. `references/moteurs.md` gives the commands and the sounds, to avoid digging through the engine.
+A component is kept there with `reglages.json`, which describes each setting: the AI uses it from `film.mdsl` without reading its code. `references/moteurs.md` gives the commands and the sounds, to avoid digging through the engine.
 
 Reference trial: `precis-03`, a film made with the MCP alone (`benchmarks/results/precis-v3.json`). A lesson from a trial is added in one line to the page concerned, like the one about crowds that are too dense in `film.md`.
 
@@ -35,10 +35,10 @@ Claude Code reads only `.claude/skills`: the pointer therefore remains necessary
 
 ## Writing rules
 
-- `references/film.md` is enough for a short film: components, JSON, custom drawing, commands. The other pages are opened for a precise need. The AI rereads everything it has opened at each step: one page too many is paid for twenty times.
+- `references/film.md` is enough for a short film: components, `film.mdsl`, custom drawing, commands. The other pages are opened for a precise need. The AI rereads everything it has opened at each step: one page too many is paid for twenty times.
 - `SKILL.md` stays short; the detail goes in `references/`, read when needed.
 - A method that serves one tool has its page, named by the answer of that tool: `video-filmee.md` for `project_prepare_video`, `image-etudiee.md` for `study_picture`. The AI opens it only when it holds the material.
-- `references/film-mdsl.md` opens with "Start here": a film that compiles as it is and ten rules, so that a small model writes a correct `film.mdsl` at the first try. `references/film-mdsl-safety.md` teaches types and `extern`, and says that `film.promises.mdsl` is never written by the AI; each page stays under 9,000 characters. It then describes `film.mdsl`, the same film in the MDE language: its words in English (`scene`, `layer`, `object`, `let`, `template`, `for`…), the settings named as in film.json, and code written in the film as a block kept exactly. `film.json` stays the method's default until the language has been measured with real AIs ([mde-dsl.md](architecture/mde-dsl.md), part 10). The page also says that `project_write` gives, under `at`, the lines of `film.mdsl` where the render would refuse the film.
+- `references/film-mdsl.md` opens with "Start here": a film that compiles as it is and ten rules, so that a small model writes a correct `film.mdsl` at the first try. `references/film-mdsl-safety.md` teaches types and `extern`, and says that `film.promises.mdsl` is never written by the AI; each page stays under 9,000 characters. It then describes the language: its words in English (`scene`, `layer`, `object`, `let`, `template`, `for`…), and code written in the film as a block kept exactly. `film.mdsl` is the only source of a film; `film.json` is made by the program. `references/film-json.md` is the dictionary of the settings, without any JSON to copy. The page also says that `project_write` gives, under `at`, the lines of `film.mdsl` where the render would refuse the film.
 - Links are relative, never to a disk. A test checks it.
 - A rule is written in only one place.
 - `format.md` and `catalog.llm.md` are generated: `npm run docs:sync`.

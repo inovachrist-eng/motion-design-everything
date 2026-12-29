@@ -13,12 +13,17 @@ origine: Motion Studio
 
 The camera moves forward during the whole scene. Each layer has a distance `z` (0 in the foreground, 900 very far): the gap makes the relief.
 
-```json
-{ "use": "plans-en-profondeur", "props": { "plans": [
-  { "z": 800, "contenu": { "use": "image", "props": { "src": "$assets.rue" } } },
-  { "z": 260, "contenu": { "use": "mots-portes-par-la-voix", "place": "centre", "props": { "phrase": "1997", "taille": 320 } } },
-  { "z": 0, "flou": 5, "contenu": { "use": "image", "props": { "src": "$assets.premierPlan" } } }
-] } }
+```mdsl
+layer plans-en-profondeur {
+  plans [
+    { z 800, contenu { use image, props { src $assets.rue } } }
+    {
+      z 260
+      contenu { use mots-portes-par-la-voix, place centre, props { phrase "1997", taille 320 } }
+    }
+    { z 0, flou 5, contenu { use image, props { src $assets.premierPlan } } }
+  ]
+}
 ```
 
 Three layers are enough. The background must be a real image: see [[de-vraies-images]]. Text sits well between two layers, with [[mots-portes-par-la-voix]].

@@ -17,8 +17,10 @@ preuve-en: technique drawn from "Dark in Nubia", rendered and looked at on 27 De
 origine: Motion Studio
 ---
 
-```json
-{ "use": "photo-eclairee", "props": { "image": "$assets.rue", "lampe": "bougie", "de": "bas-gauche", "vers": "centre" } }
+```mdsl
+layer photo-eclairee {
+  props { image $assets.rue, lampe bougie, de bas-gauche, vers centre }
+}
 ```
 
 - The light ends on what the sentence names. A single idea: finding it in the dark.

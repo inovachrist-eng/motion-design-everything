@@ -19,8 +19,12 @@ origine: Motion Studio
 
 With `grossit`, the screen ends in the colour `points`: give this same background to the next scene and the transition disappears.
 
-```json
-{"use": "trame-vivante", "props": {"image": "$assets.portrait", "colonnes": 72, "grossit": 2.4}}
+```mdsl
+layer trame-vivante {
+  image $assets.portrait
+  colonnes 72
+  grossit 2.4
+}
 ```
 
 See [[le-mot-est-l-acteur]].

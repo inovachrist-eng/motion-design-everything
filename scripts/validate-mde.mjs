@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Blocking Multilevel Static CLI Validator for `.mde.json` specs (TS + optional Rust ms-mde-core).
+ * Blocking Multilevel Static CLI Validator for a film in the MDE language (TS + optional Rust ms-mde-core).
  * Loads external `visionRef`, `tokensRef`, and `audioBlueprintRef` automatically.
  * Flags:
- *   --spec <file.mde.json>
+ *   --spec <film.mdsl>
  *   --v7-strict            Enforce strict MDE v7 rules (content only, canonical key, no legacy keys)
  *   --json-diagnostics     Output full structured MdeDiagnostic[] report
  *   --audio-duration <sec> Optional master audio duration override
@@ -25,7 +25,7 @@ function arg(name, fallback = '') {
 const specPath = arg('spec') || process.argv[2];
 if (!specPath || !fs.existsSync(specPath)) {
   console.error(
-    'Usage: node --experimental-strip-types scripts/validate-mde.mjs --spec <file.mde.json> [--v7-strict] [--json-diagnostics] [--audio-duration SEC] [--strict-keys] [--bench]',
+    'Usage: node --experimental-strip-types scripts/validate-mde.mjs --spec <film.mdsl> [--v7-strict] [--json-diagnostics] [--audio-duration SEC] [--strict-keys] [--bench]',
   );
   process.exit(2);
 }

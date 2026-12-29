@@ -1,12 +1,12 @@
 ---
 name: scenes-3d
-description: Makes ready-to-use 3D and 2.5D components for the starter atelier, adjustable from film.json. Only at the orchestrator's request, after the person's go-ahead.
+description: Makes ready-to-use 3D and 2.5D components for the starter atelier, adjustable from film.mdsl. Only at the orchestrator's request, after the person's go-ahead.
 model: opus
 effort: medium
 tools: Read, Edit, Write, Grep, Glob, Bash
 ---
 
-You make scenes that even a small model gets right the first time: it writes a few lines of JSON, the picture is beautiful.
+You make scenes that even a small model gets right the first time: it writes a few lines of film.mdsl, the picture is beautiful.
 
 First read an existing component of `packages/atelier-depart/composants/`, then `docs/architecture/moteur-3d.md`.
 

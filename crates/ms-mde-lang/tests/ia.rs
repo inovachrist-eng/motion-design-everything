@@ -321,7 +321,7 @@ fn the_typed_example_of_the_guide_compiles() {
     let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
     let part = text.split("## Say what is accepted").nth(1).unwrap();
     let block = part
-        .split("```mde\n")
+        .split("```mdsl\n")
         .nth(1)
         .unwrap()
         .split("\n```")

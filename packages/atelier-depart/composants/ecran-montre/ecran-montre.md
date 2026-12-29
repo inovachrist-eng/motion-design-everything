@@ -15,12 +15,17 @@ limites-en: hide the personal data of the capture before taking it
 origine: Motion Studio
 ---
 
-```json
-{ "layers": [
-  { "use": "fond", "props": { "couleur": "#e9e4da", "vers": "#c9c0b0" } },
-  { "use": "ecran-montre", "props": { "image": "$assets.rue", "appareil": "ordinateur", "regards": [{ "a": 1.6, "x": 0.3, "y": 0.4, "zoom": 2.2, "clic": true }, { "a": 4.5, "x": 0.5, "y": 0.5, "zoom": 1 }] } }
-] }
+```mdsl
+layer fond {
+  couleur #e9e4da
+  vers #c9c0b0
+}
+layer ecran-montre {
+  image $assets.rue
+  appareil ordinateur
+  regards [{ a 1.6, x 0.3, y 0.4, zoom 2.2, clic true }, { a 4.5, x 0.5, y 0.5, zoom 1 }]
+}
 ```
 
 - One look per sentence. Come back to the whole screen before going elsewhere, so as not to lose the viewer.
-- Beside [[presentateur]] on the left: `"x": 0.7, "taille": 0.5`. When the screen takes everything, the person goes to `bulle`.
+- Beside [[presentateur]] on the left: `x 0.7, taille 0.5`. When the screen takes everything, the person goes to `bulle`.

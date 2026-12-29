@@ -9,7 +9,7 @@ Central document. It says how MDE's knowledge is organised, where its ideas come
 | 1 | The description of `mde` and the MCP's short path | always |
 | 2 | The essentials in ten lines through `project_create`, then `SKILL.md` and `film.md` in one go through `get_skill("mde/methode")` | a film begins |
 | 3 | A page of `references/`, requested by its name | a precise need |
-| 4 | `VISION.md`, `REPRISE.md`, entries of the atelier, `film.json` | that film |
+| 4 | `VISION.md`, `REPRISE.md`, entries of the atelier, `film.mdsl` | that film |
 
 A rule is written in only one place. A test refuses a page that `SKILL.md` does not announce, or that exceeds 9,000 bytes.
 

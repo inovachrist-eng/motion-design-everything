@@ -14,7 +14,13 @@ fn repo() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
+/// Un film du dépôt est en `.mdsl`. Les mesures de `benchmark` gardent le fichier que le programme avait compilé.
 fn read(path: &Path) -> Value {
+    if path.extension().is_some_and(|e| e == "mdsl") {
+        let out = compile_file(path).unwrap();
+        assert!(out.ok(), "{} ne se compile pas", path.display());
+        return out.value;
+    }
     let text = std::fs::read_to_string(path).unwrap();
     parse_json(&text).unwrap_or_else(|_| panic!("{} ne se lit pas", path.display()))
 }

@@ -4,6 +4,7 @@
 use crate::style::l;
 use ms_agents::capacites::Auto;
 use ms_films::library::written;
+use ms_films::source::Script;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -58,8 +59,8 @@ pub struct Vu<'a> {
     pub faite: Option<&'a str>,
 }
 
-/// The faults of a film, out of the report of the engine. Warnings are left to the person.
-fn fautes(rapport: &str) -> Option<String> {
+/// The faults of a film, out of the report of the engine, each at its line of film.mdsl. Warnings are left to the person.
+fn fautes(rapport: &str, film: &Script) -> Option<String> {
     let v: Value =
         serde_json::from_str(rapport.get(rapport.find('{')?..=rapport.rfind('}')?)?).ok()?;
     let l: Vec<String> = v["issues"]
@@ -69,12 +70,9 @@ fn fautes(rapport: &str) -> Option<String> {
         .take(12)
         .map(|i| {
             let mot = |c: &str| i[c].as_str().unwrap_or_default();
-            format!(
-                "- {} {} ({})",
-                mot("message"),
-                mot("suggestion"),
-                mot("jsonPath")
-            )
+            let ou = mot("jsonPath");
+            let ou = film.line_of(ou).unwrap_or(ou);
+            format!("- {ou} : {} {}", mot("message"), mot("suggestion"))
         })
         .collect();
     (!l.is_empty()).then(|| l.join("\n"))
@@ -89,17 +87,25 @@ fn controle(
 ) -> Receiver<Result<(), String>> {
     let (envoi, recu) = channel();
     std::thread::spawn(move || {
+        let lu = Script::open(&film).and_then(|s| Ok((s.make(&film)?, s)));
+        let (fait, lu) = match lu {
+            Ok(l) => l,
+            Err(dit) => {
+                let _ = envoi.send(Err(dit));
+                return ctx.request_repaint();
+            }
+        };
         let mut c = Command::new(node);
         c.args(["--experimental-strip-types", "--no-warnings"])
             .arg(script)
             .arg("--spec")
-            .arg(film)
+            .arg(fait)
             .stdin(Stdio::null());
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
         // A check that cannot run says nothing: the film may be right.
         let r = c.output().ok().filter(|o| !o.status.success());
-        let r = r.and_then(|o| fautes(&String::from_utf8_lossy(&o.stdout)));
+        let r = r.and_then(|o| fautes(&String::from_utf8_lossy(&o.stdout), &lu));
         let _ = envoi.send(r.map_or(Ok(()), Err));
         ctx.request_repaint();
     });
@@ -273,10 +279,18 @@ mod tests {
 
     #[test]
     fn only_real_faults_go_back_to_the_ai() {
-        let r = r#"avant {"issues": [{"severity": "warn", "message": "vieux"}, {"severity": "error", "message": "Faux.", "suggestion": "Change.", "jsonPath": "$.a"}]}"#;
-        assert_eq!(fautes(r).unwrap(), "- Faux. Change. ($.a)");
-        assert_eq!(fautes(r#"{"issues": [{"severity": "warn"}]}"#), None);
-        assert_eq!(fautes("rien"), None);
+        let r = r#"avant {"issues": [{"severity": "warn", "message": "vieux"}, {"severity": "error", "message": "Faux.", "suggestion": "Change.", "jsonPath": "$.scenes[1]"}]}"#;
+        let film = Script::of(
+            "mde 5\nscene a 1s\nscene b 1s".into(),
+            Path::new("film.mdsl"),
+        );
+        let dit = fautes(r, &film).unwrap();
+        assert!(
+            dit.starts_with("- film.mdsl:3") && dit.ends_with(" : Faux. Change."),
+            "{dit}"
+        );
+        assert_eq!(fautes(r#"{"issues": [{"severity": "warn"}]}"#, &film), None);
+        assert_eq!(fautes("rien", &film), None);
     }
 
     fn calme() -> Vu<'static> {

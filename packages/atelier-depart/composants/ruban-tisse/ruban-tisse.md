@@ -21,8 +21,13 @@ The ribbon only changes side above and below the letters: it never goes through 
 
 What makes the volume beautiful here, to reuse elsewhere: smooth normals and no facet, a single light, a soft reflection, a shadow where the objects touch, the same shadow carried onto the wall.
 
-```json
-{"use": "ruban-tisse", "props": {"mot": "DEPTH", "tisse": 2.1, "duree": 3.3, "elan": 0.55}}
+```mdsl
+layer ruban-tisse {
+  mot DEPTH
+  tisse 2.1
+  duree 3.3
+  elan 0.55
+}
 ```
 
 See [[le-mot-est-l-acteur]].

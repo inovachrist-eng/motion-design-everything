@@ -1,0 +1,104 @@
+$schema mde/v9
+title "La rue du matin"
+transcriptRef ./transcription.json
+profile documentary.no-actor
+fps 24
+assets { rue { src ./medias/rue-vide.jpg, manifest ./medias/rue-vide.media.json } }
+acts [
+  {
+    key matin
+    sequences [
+      {
+        key installation
+        scenes [
+          {
+            key rue-vide
+            idea "Avant l'ouverture, il n'y a personne"
+            beats [
+              {
+                key arrivee
+                say "Ce matin, à Tokyo, la rue est vide."
+                function context
+                show [
+                  {
+                    key photo-rue
+                    kind photo
+                    asset rue
+                    must ["rue vide"]
+                    place full
+                    until scene
+                    exitMotion cut-with-scene
+                  }
+                  {
+                    key lieu
+                    kind text
+                    place main
+                    size title
+                    text Tokyo
+                    on Tokyo
+                    exitMotion cut-with-scene
+                  }
+                ]
+                camera { mode push, subject photo-rue, framing wide }
+              }
+            ]
+          }
+          {
+            key gestes
+            idea "Trois gestes dans l'ordre"
+            mood night
+            enter dive
+            beats [
+              {
+                key trois-gestes
+                say "On ouvre d'abord les boutiques, puis les terrasses, puis les parasols."
+                function mechanism
+                show [
+                  {
+                    key ordre
+                    kind flow
+                    place main
+                    exitMotion cut-with-scene
+                    nodes [
+                      { id boutiques, label Boutiques, icon store, on boutiques }
+                      { id terrasses, label Terrasses, icon users, on terrasses }
+                      { id parasols, label Parasols, icon umbrella, on parasols }
+                    ]
+                    links [[boutiques, terrasses], [terrasses, parasols]]
+                  }
+                ]
+                camera { mode track, subject ordre, framing wide }
+              }
+            ]
+          }
+          {
+            key attente
+            idea "Tout est prêt, on attend les gens"
+            mood accent
+            beats [
+              {
+                key passants
+                say "Il ne manque que les passants."
+                function statement
+                show [
+                  {
+                    key fin
+                    kind text
+                    place main
+                    size title
+                    text "On attend les passants"
+                    icon users
+                    art right
+                    mark passants
+                    exitMotion cut-with-scene
+                  }
+                ]
+                camera { mode push, subject fin, framing medium }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

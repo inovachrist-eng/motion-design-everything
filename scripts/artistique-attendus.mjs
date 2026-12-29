@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
+import { loadFilmSpec } from '../packages/mde-native/src/index.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'crates/ms-mde-lang/tests/artistique/attendus.json');
@@ -31,7 +32,7 @@ function films(dir, acc) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
       if (e.name !== 'node_modules' && e.name !== 'target') films(p, acc);
-    } else if (e.name === 'film.json' || e.name === 'projet.json' || e.name.endsWith('.mde.json')) acc.push(p);
+    } else if ((e.name.endsWith('.mdsl') && !e.name.endsWith('.promises.mdsl')) || (path.relative(root, dir).startsWith('benchmark') && (e.name === 'film.json' || e.name === 'projet.json' || e.name.endsWith('.mde.json')))) acc.push(p);
   }
   return acc;
 }
@@ -43,7 +44,7 @@ const hasPages = (s) =>
 
 const result = [];
 for (const file of DIRS.flatMap((d) => films(path.join(root, d), []))) {
-  const spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const spec = loadFilmSpec(file, root);
   if (!Array.isArray(spec.scenes) || (spec.$schema && spec.$schema !== 'mde/v5') || needsV6(spec)) continue;
   const report = validateMdeStrict(structuredClone(spec), { baseDir: path.dirname(file) });
   const pages = hasPages(spec);

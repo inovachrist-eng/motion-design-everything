@@ -1,13 +1,14 @@
 //! Finds the films: a folder that holds an MDE project, or videos an earlier project left.
 
 use crate::places::Places;
+use crate::source::{self, Script};
 use crate::types::*;
 use ms_core::CoreError;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 const DEPTH: usize = 4;
@@ -68,10 +69,10 @@ fn short_hash(text: &str) -> String {
     hex::encode(Sha256::digest(text.as_bytes()))[..16].to_string()
 }
 
-/// When a film was last written: its film.json, or a drawing beside it. A film can change without its film.json.
+/// When a film was last written: its film.mdsl, or a drawing beside it. A film can change without its film.mdsl.
 pub fn written(film: &Path) -> Option<std::time::SystemTime> {
-    const DRAWN: [&str; 9] = [
-        "tsx", "ts", "jsx", "js", "css", "html", "wgsl", "glsl", "json",
+    const DRAWN: [&str; 10] = [
+        "mdsl", "tsx", "ts", "jsx", "js", "css", "html", "wgsl", "glsl", "json",
     ];
     // What the program makes itself, or what is not a drawing.
     const ASIDE: [&str; 7] = [
@@ -95,6 +96,10 @@ pub fn written(film: &Path) -> Option<std::time::SystemTime> {
                 } else {
                     newest(&path, deep - 1)
                 };
+            }
+            // Made from the film: it comes after it.
+            if source::is_made(&name_of(&path)) {
+                return None;
             }
             let kind = path.extension()?.to_str()?;
             DRAWN.contains(&kind).then(|| m.modified().ok())?
@@ -145,13 +150,42 @@ fn has_ext(p: &Path, ext: &str) -> bool {
     p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
 }
 
-fn read_project(p: &Path) -> Option<Value> {
-    let text = std::fs::read_to_string(p).ok()?;
-    let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
-    let schema = v.get("$schema")?.as_str()?;
-    (schema.starts_with("mde/")
-        && (v.get("scenes").is_some() || v.get("acts").is_some() || v.get("chapters").is_some()))
-    .then_some(v)
+/// What a film gives, and whether it reads without a fault.
+type Read = (Value, bool);
+type Known = HashMap<PathBuf, ((u64, u64), (u64, u64), Arc<Read>)>;
+
+/// Compiled once for each version of its text: the list of the films is read every few seconds.
+fn read_project(p: &Path) -> Option<Arc<Read>> {
+    static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
+    // The second one changes when a file the film includes has changed it.
+    let now = (stamp(p), stamp(&source::made_file(p)));
+    if let Some((a, b, read)) = KNOWN.lock().unwrap().get(p) {
+        if (*a, *b) == now {
+            return Some(read.clone());
+        }
+    }
+    let s = Script::open(p).ok()?;
+    let read = Arc::new((s.film, s.faults.is_empty()));
+    let mut known = KNOWN.lock().unwrap();
+    known.insert(p.into(), (now.0, now.1, read.clone()));
+    Some(read)
+}
+
+/// The film of a folder: film.mdsl, or else the first file of the language that has scenes.
+fn project_of(files: &[PathBuf]) -> Option<(PathBuf, Arc<Read>)> {
+    let mut all: Vec<&PathBuf> = files
+        .iter()
+        .filter(|p| source::is_film(p) && stamp(p).0 < 20_000_000)
+        .collect();
+    all.sort_by_key(|p| {
+        let n = name_of(p);
+        (n != source::FILM, n.contains("pilot"), n)
+    });
+    all.into_iter().find_map(|p| {
+        let v = read_project(p)?;
+        let film = name_of(p) == source::FILM || !scenes_of(&v.0).is_empty();
+        film.then(|| (p.clone(), v))
+    })
 }
 
 fn text_of(v: &Value, names: &[&str]) -> Option<String> {
@@ -238,16 +272,6 @@ fn visit(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Entry>) {
     let all = list_dir(dir);
     let (dirs, files): (Vec<_>, Vec<_>) = all.into_iter().partition(|p| p.is_dir());
 
-    let mut projects: Vec<(PathBuf, Value)> = files
-        .iter()
-        .filter(|p| has_ext(p, "json") && stamp(p).0 < 20_000_000)
-        .filter_map(|p| read_project(p).map(|v| (p.clone(), v)))
-        .collect();
-    projects.sort_by_key(|(p, _)| {
-        let n = name_of(p);
-        (n != "film.json", n.contains("pilot"), n)
-    });
-
     let mut videos: Vec<PathBuf> = files
         .iter()
         .cloned()
@@ -260,12 +284,16 @@ fn visit(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Entry>) {
         .collect();
     videos.sort_by_key(|p| std::cmp::Reverse((stamp(p).1, stamp(p).0)));
 
-    let project = projects.into_iter().next();
+    let project = project_of(&files);
+    // Written before the language: its folder stays in the list, and the film says why it does not open.
+    let old = files.iter().find(|p| name_of(p) == source::MADE);
     let vision = files.iter().find(|p| name_of(p) == VISION);
-    if dir != root && (project.is_some() || !videos.is_empty() || vision.is_some()) {
+    if dir != root && (project.is_some() || old.is_some() || !videos.is_empty() || vision.is_some())
+    {
         let schema = project
             .as_ref()
-            .and_then(|(_, v)| v.get("$schema")?.as_str().map(str::to_owned));
+            .and_then(|(_, v)| v.0.get("$schema")?.as_str().map(str::to_owned));
+        let scene_count = project.as_ref().map_or(0, |(_, v)| scenes_of(&v.0).len());
         let folder = dir
             .strip_prefix(root)
             .unwrap_or(dir)
@@ -276,7 +304,7 @@ fn visit(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Entry>) {
                 id: id_of(dir),
                 title: project
                     .as_ref()
-                    .and_then(|(_, v)| text_of(v, &["title", "name"]))
+                    .and_then(|(_, v)| text_of(&v.0, &["title", "name"]))
                     .or_else(|| vision_title(vision?))
                     .or_else(|| {
                         videos
@@ -293,8 +321,9 @@ fn visit(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Entry>) {
                         FilmEngine::Page
                     }
                 }),
-                can_render: project.is_some(),
-                scene_count: project.as_ref().map_or(0, |(_, v)| scenes_of(v).len()),
+                // One with a fault can be asked for: the answer says where the fault is.
+                can_render: scene_count > 0 || project.as_ref().is_some_and(|(_, v)| !v.1),
+                scene_count,
                 duration_sec: None,
                 updated_ms: videos
                     .iter()
@@ -479,6 +508,7 @@ impl Library {
         }
         let idea = ask.idea.as_deref().unwrap_or_default().trim();
         std::fs::write(dir.join(VISION), format!("# {title}\n\n{idea}\n")).map_err(io)?;
+        std::fs::write(dir.join(source::FILM), source::first(&title)).map_err(io)?;
         self.refresh();
         Ok(CreatedFilm {
             id: id_of(&dir),
@@ -575,7 +605,7 @@ impl Library {
                     .project
                     .as_deref()
                     .and_then(read_project)
-                    .map_or_else(Vec::new, |v| scenes_of(&v)),
+                    .map_or_else(Vec::new, |v| scenes_of(&v.0)),
                 files,
                 files_cut,
                 renders,
@@ -595,8 +625,8 @@ mod tests {
     fn a_drawing_changed_alone_changes_the_film() {
         let dir = std::env::temp_dir().join(format!("written-{}", ms_core::new_id()));
         std::fs::create_dir_all(dir.join("sorties")).unwrap();
-        let film = dir.join("film.json");
-        std::fs::write(&film, "{}").unwrap();
+        let film = dir.join("film.mdsl");
+        std::fs::write(&film, "mde 5").unwrap();
         let first = written(&film);
         assert!(first.is_some());
         let later = first.unwrap() + Duration::from_secs(60);
@@ -606,6 +636,7 @@ mod tests {
         };
         date("sorties/v01.json");
         date("photo.jpg");
+        date("film.json");
         assert_eq!(written(&film), first, "what is made from the film");
         date("scene.tsx");
         assert_eq!(written(&film), Some(later));
@@ -619,11 +650,12 @@ mod tests {
         std::fs::create_dir_all(dir.join("sorties")).unwrap();
         std::fs::create_dir_all(dir.join("medias/pain")).unwrap();
         std::fs::write(
-            dir.join("film.json"),
-            r#"{"$schema":"mde/v5","title":"Le pain","scenes":[{"id":"a","title":"Pétrir","durationSec":4},{"id":"b","durationSec":6}]}"#,
+            dir.join("film.mdsl"),
+            "mde 5\ntitle \"Le pain\"\nscene a \"Pétrir\" 4s\nscene b 6s\n",
         )
         .unwrap();
         std::fs::write(dir.join("autre.json"), r#"{"x":1}"#).unwrap();
+        std::fs::write(dir.join("film.promises.mdsl"), "scene c 1s").unwrap();
         std::fs::write(dir.join("sorties/v01.mp4"), "x").unwrap();
         std::fs::write(dir.join("medias/pain/four.mp4"), "x").unwrap();
 
@@ -661,6 +693,18 @@ mod tests {
             (film.title.as_str(), film.can_render),
             ("Été à Nantes", false)
         );
+        // A new project already has its film, still empty.
+        let text = std::fs::read_to_string(Path::new(&a.path).join("film.mdsl")).unwrap();
+        assert!(text.contains("title \"Été à Nantes\""), "{text}");
+        assert!(!Path::new(&a.path).join("film.json").exists());
+
+        // Written in JSON, a film is in the list and cannot be rendered.
+        let old = other.join("avant");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("film.json"), "{\n\"scenes\": [{}]}").unwrap();
+        lib.refresh();
+        let e = lib.entry(&old.to_string_lossy()).await.unwrap();
+        assert!(e.project.is_none() && !e.film.can_render);
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

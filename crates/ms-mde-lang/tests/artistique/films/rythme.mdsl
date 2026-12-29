@@ -1,0 +1,55 @@
+$schema mde/v5
+title "Rythme strict"
+characters [{ id awa }]
+direction { strictSync true, audioTrack ./voix.mp3 }
+
+scene s1 "Un" 12s {
+  layout hero-stat
+  cue 1s { target "bars[0]" }
+  cue 2s { action focus }
+}
+
+scene s2 "Deux" 9s {
+  layout character-stage
+  dialogue [{ text Bonjour. }]
+  cue 1s { target x }
+  cue 4s { target y }
+}
+
+scene s3 "Trois" 9s {
+  layout character-stage
+  dialogue [{ text Salut. }]
+  cue 1s { attitude rire }
+  cue 5s { reveal null }
+}
+
+scene s4 "Quatre" 3s {
+  layout chapter-card
+}
+
+scene s5 "Cinq" 3s {
+  layout chapter-card
+}
+
+scene s6 "Six" 3s {
+  layout chapter-card
+}
+
+scene s7 "Sept" 3s {
+  layout chapter-card
+}
+
+scene s8 "Huit" 0s {
+  layout chapter-card
+}
+
+scene s9 "Neuf" {
+  layout chapter-card
+  durationSec abc
+}
+
+scene s10 "Dix" {
+  layout chapter-card
+  minDuration 3
+  transition { type cut }
+}

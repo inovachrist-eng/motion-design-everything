@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { getComponentManifest, getSceneContentBag, resolveSceneSlot } from './component-manifest.ts';
 import type { MdeTokensFile, MdeVisionFile } from './contracts.ts';
 import { type MdeValidationReport } from './diagnostics.ts';
-import { flattenProjectScenes } from './migrator.ts';
+import { flattenProjectScenes } from './flatten.ts';
 import { buildResolvedTokens, type ResolvedColorTokens } from './tokens-resolver.ts';
 import type { ArtistiqueFormat, ArtistiqueSceneSpec, MdeProjectSpec, SceneCueEvent } from './types.ts';
 import {

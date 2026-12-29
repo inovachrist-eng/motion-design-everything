@@ -15,11 +15,16 @@ limites-en: does not cut the person out; the drawing goes beside or in front, no
 origine: Motion Studio
 ---
 
-```json
-{ "layers": [
-  { "use": "fond", "props": { "couleur": "#12161c", "vers": "#05070a" } },
-  { "use": "presentateur", "props": { "video": "$assets.moi-1", "visage": { "x": 0.5, "y": 0.42 }, "cadres": [{ "a": 0, "cadre": "plein" }, { "a": 2.4, "cadre": "gauche" }] } }
-] }
+```mdsl
+layer fond {
+  couleur #12161c
+  vers #05070a
+}
+layer presentateur {
+  video $assets.moi-1
+  visage { x 0.5, y 0.42 }
+  cadres [{ a 0, cadre plein }, { a 2.4, cadre gauche }]
+}
 ```
 
 - Put a `fond` underneath: it appears as soon as the person makes room.

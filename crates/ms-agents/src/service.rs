@@ -561,6 +561,7 @@ impl Fil<'_> {
                 self.dit.dis(Evenement::Note(m));
                 return Ok(());
             }
+            Avis::Refus(m) => return Err(m),
             Avis::Ecarte(m) | Avis::Demande(m) => m,
         };
         if self.ouverts.contains(&quoi) {

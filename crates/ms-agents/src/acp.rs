@@ -675,6 +675,14 @@ pub fn mene(
                             }
                             m
                         }
+                        // Not a question: the person sees it was refused, the program goes on without it.
+                        (Avis::Refus(m), _) => {
+                            let non = reponse(options, "reject_once")
+                                .or_else(|| reponse(options, "reject_always"));
+                            dit.dis(Evenement::Note(dis!("Refusé. {}", "Refused. {}", m)));
+                            s.p.envoie(&permet(&v["id"], non))?;
+                            continue;
+                        }
                         (Avis::Oui, None) => outil.clone().unwrap_or_default(),
                         (Avis::Note(m) | Avis::Ecarte(m) | Avis::Demande(m), _) => m,
                     };

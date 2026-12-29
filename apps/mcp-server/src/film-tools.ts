@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { FUNCTIONS, objectSchema, PLACES } from '../../../packages/mde-core/src/schema.ts';
 import { MOODS, TRANSITIONS } from '../../../packages/mde-core/src/staging.ts';
 import { compactJson } from './client.ts';
+import { filmSource } from './film-source.ts';
 
 interface FilmJob { id: string; status: 'running' | 'completed' | 'refused' | 'failed' | 'cancelled'; out: string; started: number; finished?: number; done: number; total: number; result?: unknown; error?: string; child?: ChildProcess }
 const jobs = new Map<string, FilmJob>();
@@ -25,7 +26,7 @@ export function registerFilmTools(server: McpServer, repo: string): void {
     child.on('error', reject);
     child.on('close', (code) => resolve({ code: code ?? 2, out, err }));
   });
-  const project = z.string().min(1).describe('Path of the project JSON');
+  const project = z.string().min(1).transform((file, ctx) => { try { return filmSource(file); } catch (e) { ctx.addIssue({ code: 'custom', message: (e as Error).message }); return z.NEVER; } }).describe('Full path of the film.mdsl');
 
   server.tool('film_elements', 'List what an mde/v9 film can show: object kinds, places, scene moods, transitions, and icons drawn as solid objects.', {}, async () => {
     // The names are read from the drawing code: this list cannot drift from it.

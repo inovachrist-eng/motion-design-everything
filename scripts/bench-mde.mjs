@@ -5,7 +5,7 @@
  *
  *   node --experimental-strip-types scripts/bench-mde.mjs [--only 2d|3d|latency] [--passes 3] [--out report.json]
  *
- *   … bench-mde.mjs --films sdk,a/film.json,b/film.json [--profile draft] [--chrome <path>] [--out report.json]
+ *   … bench-mde.mjs --films sdk,a/film.mdsl,b/film.mdsl [--profile draft] [--chrome <path>] [--out report.json]
  *       Real films, one after the other: peak memory, who holds it, and seconds per second of film.
  *       `sdk` is the synthetic 2D film, made only of the engine's own layouts.
  *
@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { filmToMdsl } from '../packages/artistique/src/mdsl.ts';
 import { createLivePropSession } from '../packages/artistique/src/live-patch.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -170,8 +171,8 @@ async function renderOnce(work, kind, totalSec, label) {
   const wav = path.join(dir, 'tone.wav');
   const tone = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=330:sample_rate=48000:duration=${totalSec}`, wav], { encoding: 'utf8' });
   if (tone.status !== 0) throw new Error(`FFmpeg tone failed: ${tone.stderr}`);
-  const spec = path.join(dir, 'film.mde.json');
-  fs.writeFileSync(spec, JSON.stringify(film(kind, totalSec, wav)));
+  const spec = path.join(dir, 'film.mdsl');
+  fs.writeFileSync(spec, filmToMdsl(film(kind, totalSec, wav)));
   return renderSpec(work, spec, label, 'preview', totalSec);
 }
 

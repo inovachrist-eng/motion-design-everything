@@ -4,55 +4,25 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { getDimensions } from './compiler.ts';
 import { resolveRelativeAnchors } from './constraints.ts';
-import { expandVariants, hydrateV6ToRuntime, migrateV5ToV6 } from './mde-v6.ts';
+import { expandVariants, hydrateV6ToRuntime } from './mde-v6.ts';
 import { validateMdeStrict } from './validate.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 
 describe('MDE v6 Format (unified content, triggers, macros, variants/i18n, anchors, schema)', () => {
-  it('migrates v5 layouts to unified scene.content and validates cleanly after hydration', () => {
-    const v5 = {
-      $schema: 'mde/v5',
-      title: 'V5 Source',
+  it('reads a scene whose settings are all in scene.content', () => {
+    const v6 = {
+      $schema: 'mde/v6',
+      schemaVersion: '6.0.0',
+      title: 'One place for the settings',
       direction: { theme: 'mapper-editorial' as const, format: '16:9' as const },
       scenes: [
-        {
-          id: 's-flow',
-          layout: 'flow-diagram' as const,
-          title: 'Pipeline',
-          voiceover: 'Flux complet du moteur.',
-          flowDiagram: {
-            sources: [{ id: 'a', label: 'In' }],
-            target: { id: 'b', label: 'Out' },
-          },
-        },
-        {
-          id: 's-code',
-          layout: 'code' as const,
-          title: 'Code',
-          voiceover: 'Exemple de code.',
-          code: { filename: 'app.ts', lines: ['export const ok = true;'] },
-        },
-        {
-          id: 's-stats',
-          layout: 'stats' as const,
-          title: 'Stats',
-          voiceover: 'Résultats clés.',
-          stats: [{ icon: 'zap', value: '5x', label: 'Vitesse' }],
-        },
+        { id: 's-flow', layout: 'flow-diagram' as const, title: 'Pipeline', voiceover: 'Flux complet du moteur.', content: { sources: [{ id: 'a', label: 'In' }], target: { id: 'b', label: 'Out' } } },
+        { id: 's-code', layout: 'code' as const, title: 'Code', voiceover: 'Exemple de code.', content: { filename: 'app.ts', lines: ['export const ok = true;'] } },
+        { id: 's-stats', layout: 'stats' as const, title: 'Stats', voiceover: 'Résultats clés.', content: { items: [{ icon: 'zap', value: '5x', label: 'Vitesse' }] } },
       ],
     };
-
-    const v6 = migrateV5ToV6(v5);
-    expect(v6.$schema).toBe('mde/v6');
-    expect(v6.schemaVersion).toBe('6.0.0');
-    expect(v6.scenes[0].content).toBeDefined();
-    expect(v6.scenes[0].flowDiagram).toBeUndefined();
-    expect(v6.scenes[1].content).toBeDefined();
-    expect(v6.scenes[1].code).toBeUndefined();
-    expect(v6.scenes[2].content).toEqual({ items: [{ icon: 'zap', value: '5x', label: 'Vitesse' }] });
-    expect(v6.scenes[2].stats).toBeUndefined();
 
     // validateMdeStrict auto-hydrates v6
     expect(validateMdeStrict(v6).ok).toBe(true);

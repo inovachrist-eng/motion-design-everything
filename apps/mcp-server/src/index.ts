@@ -8,23 +8,19 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import {
-  applyTransactionalPatch,
-  autofixMdeSpec,
   buildSceneFromIntent,
   discoverLayouts,
   expandVariants,
+  filmToMdsl,
   getStylePack,
   instantiateTemplate,
   listStylePacks,
   listVideoTemplates,
-  migrateV5ToV6,
-  patchMdeScene,
-  patchSceneElement,
+  type MdeProjectSpec,
   queryMdeCapabilities,
   runStaticQa,
+  sceneToMdsl,
   searchAvailableIcons,
-  upsertKeyframe,
-  moveTrack,
   validateMdeProjectMultilevel,
   validateMdeStrict,
 } from '../../../packages/artistique/src/index.ts';
@@ -33,6 +29,7 @@ import {
   listComponents,
   searchComponentsByIntent,
 } from '../../../packages/component-registry/src/index.ts';
+import { loadFilmSpec } from '../../../packages/mde-native/src/index.ts';
 import { validateMdeSpec } from '../../../packages/shared-schemas/src/index.ts';
 import { apiRequest, compactJson, paginate } from './client.ts';
 import { registerProjectFiles } from './project-files.ts';
@@ -42,6 +39,7 @@ import { acceptEveryName } from './names.ts';
 import { forMcp, loadSkillContent, loadSkillRegistry, methodFor } from './skills-loader.ts';
 import { registerAtelierTools } from './atelier-tools.ts';
 import { nameFamilies } from './families.ts';
+import { filmSource } from './film-source.ts';
 import { registerWebTools } from './web-tools.ts';
 import { registerWorkspaceTools } from './workspace-tools.ts';
 import { registerVideoTools } from './video-tools.ts';
@@ -50,20 +48,23 @@ const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
+
+/** The film a .mdsl file gives. What is wrong in it is thrown with its line. */
+const readFilm = (file: string) => loadFilmSpec(filmSource(file), REPO_ROOT) as unknown as MdeProjectSpec;
 const SCRIPTS_DIR = path.join(REPO_ROOT, 'scripts');
 
 /** Said once at the connection: the short way, for an AI that knows nothing of this program. */
 const START = `Motion Studio makes videos of every kind (story, advert, explanation, social clip, title, loop, data, music), seen live by the person in its window. You need no terminal and no source code.
 Short way for a video:
 1. project_create: makes the folder, and returns the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode", once: how to write the film. Read it before writing.
-2. atelier_use with every item you want, in one call: ready scenes, settings and how to use each. Light, particles, lines or 3D: scene-hdr and scene-3d in film.json (get_skill "mde/scene-hdr"), never a WebGL engine of your own.
-3. project_write: film.json, components and data in one call. It says what is wrong.
+2. atelier_use with every item you want, in one call: ready scenes, settings and how to use each. Light, particles, lines or 3D: scene-hdr and scene-3d in film.mdsl (get_skill "mde/scene-hdr"), never a WebGL engine of your own.
+3. project_write: film.mdsl, components and data in one call. It says what is wrong, at its line. film.mdsl is the only source of the film, in the MDE language; JSON is refused.
 4. project_preview as early as possible, even with one scene: look at the film in one picture and answer the questions that come with it. Fix all you see in one project_write with edits, look again. check_sound for the music. About ten turns for a short film.
 5. project_render, then project_render_status with wait_sec: returns the finished video in pictures.
 6. atelier_save and atelier_feedback: leave something better for the next one.
 7. project_remarks: what the person pointed at in the picture, with its second and its scene. Read it whenever they ask for a change, correct, then answer each one.
 The person gives a video of THEMSELVES (talking to the camera) and wants motion design on it: project_create, then project_prepare_video, then get_skill "mde/video-filmee". They like the editing of a video they have: study_video.
-To go further on one point (story, camera and 3D, pictures, web page, audit): get_skill with "mde/<page>"; "mde" is the whole method. Showreel, pure motion or music-led film: get_skill "mde/showreel". All that film.json accepts: "mde/film-json". Every tool says its family first, between brackets: for a film, [Film], [Atelier] and [Method] are enough. Voice-led documentary: get_skill "mde/format", then the film_* tools. Pictures and videos: search_stock_media, download_media. Logos and icons: search_icons.`;
+To go further on one point (story, camera and 3D, pictures, web page, audit): get_skill with "mde/<page>"; "mde" is the whole method. Showreel, pure motion or music-led film: get_skill "mde/showreel". All the settings a film accepts: "mde/film-json". Every tool says its family first, between brackets: for a film, [Film], [Atelier] and [Method] are enough. Voice-led documentary: get_skill "mde/format", then the film_* tools. Pictures and videos: search_stock_media, download_media. Logos and icons: search_icons.`;
 
 interface AsyncMdeJob {
   job_id: string;
@@ -145,6 +146,18 @@ function startAsyncMdeRender(opts: {
   });
 
   return job;
+}
+
+/** A tool that starts a film never writes over one. */
+function newFilm(dir: string): void {
+  if (fs.existsSync(path.join(dir, 'film.mdsl'))) throw new Error(`${dir} already has its film.mdsl: change it, or give another folder.`);
+  fs.mkdirSync(dir, { recursive: true });
+}
+function writeNewFilm(dir: string, film: object, tokens: object): string {
+  const file = path.join(dir, 'film.mdsl');
+  fs.writeFileSync(path.join(dir, 'tokens.json'), JSON.stringify(tokens, null, 2));
+  fs.writeFileSync(file, filmToMdsl(film as never));
+  return file;
 }
 
 export function createMotionStudioMcpServer(): McpServer {
@@ -493,10 +506,10 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'validate_mde',
-    'Validate an .mde.json file (v4–v7) with multilevel static validation (syntax, semantic slots, temporal/audio, geometry, resources, capabilities, contracts).',
+    'Validate a film.mdsl with multilevel static validation (syntax, semantic slots, temporal/audio, geometry, resources, capabilities, contracts).',
     { mde_path: z.string().min(1), v7_strict: z.boolean().optional() },
     async ({ mde_path, v7_strict }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const raw = readFilm(mde_path);
       const baseDir = path.dirname(path.resolve(mde_path));
       const multi = validateMdeProjectMultilevel(raw, {
         file: path.basename(mde_path),
@@ -518,33 +531,6 @@ export function createMotionStudioMcpServer(): McpServer {
   );
 
   server.tool(
-    'patch_mde_scene',
-    'Apply a partial JSON patch to a single scene in an .mde.json file without rewriting the whole project.',
-    {
-      mde_path: z.string().min(1),
-      scene_id: z.string().min(1),
-      patch: z.record(z.string(), z.unknown()),
-    },
-    async ({ mde_path, scene_id, patch }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
-      const res = patchMdeScene(raw, scene_id, patch);
-      const schemaRes = validateMdeSpec(res.spec);
-      if (!schemaRes.ok) {
-        return { content: [{ type: 'text', text: compactJson({ ok: false, schema_errors: schemaRes.errors }) }] };
-      }
-      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
-      return {
-        content: [
-          {
-            type: 'text',
-            text: compactJson({ ok: true, scene_id: res.sceneId, changed_fields: res.changedFields }),
-          },
-        ],
-      };
-    },
-  );
-
-  server.tool(
     'preview_mde_scenes',
     'Look at a film before rendering it. Returns `sheet`, one light picture with every shot in reading order: look at it first, and open a full shot only to check a detail.',
     {
@@ -558,7 +544,7 @@ export function createMotionStudioMcpServer(): McpServer {
         '--experimental-strip-types',
         path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
         '--spec',
-        mde_path,
+        filmSource(mde_path),
         '--preview-only',
         '--profile',
         'draft',
@@ -573,7 +559,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'render_mde_project',
-    'Start a non-blocking async render of an .mde.json project (returns job_id immediately; poll with get_mde_render_status).',
+    'Start a non-blocking async render of a film.mdsl (returns job_id immediately; poll with get_mde_render_status).',
     {
       mde_path: z.string().min(1),
       output_path: z.string().min(1),
@@ -585,7 +571,7 @@ export function createMotionStudioMcpServer(): McpServer {
     },
     async ({ mde_path, output_path, profile, beat_path, preview_dir, concurrency, only_scenes }) => {
       const job = startAsyncMdeRender({
-        spec_path: mde_path,
+        spec_path: filmSource(mde_path),
         output_path,
         profile,
         beat_path,
@@ -728,7 +714,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'get_skill',
-    'Load one guide: "mde/methode" is what a film needs, asked once before writing it (how to decide, the honesty rules, how to write film.json); "mde" is the whole method, and names its other pages (mde/recit, mde/medias, mde/direction…).',
+    'Load one guide: "mde/methode" is what a film needs, asked once before writing it (how to decide, the honesty rules, how to write film.mdsl); "mde" is the whole method, and names its other pages (mde/recit, mde/medias, mde/direction…).',
     { name: z.string().min(1) },
     async ({ name }) => {
       // The method with the tastes of the person: asked once, when a film begins.
@@ -768,70 +754,6 @@ export function createMotionStudioMcpServer(): McpServer {
     },
   );
 
-  const mdeRevisionHistory = new Map<string, Array<{ revision: number; content: string }>>();
-
-  server.tool(
-    'apply_patch',
-    'Apply transactional differential patch operations to an .mde.json file with expectedRevision conflict protection and rollback history.',
-    {
-      mde_path: z.string().min(1),
-      expected_revision: z.number().int().min(0),
-      operations: z.array(
-        z.object({
-          op: z.enum(['add', 'update', 'remove']),
-          sceneId: z.string().min(1),
-          elementId: z.string().optional(),
-          element: z.record(z.string(), z.unknown()).optional(),
-          patch: z.record(z.string(), z.unknown()).optional(),
-        }),
-      ),
-    },
-    async ({ mde_path, expected_revision, operations }) => {
-      const rawText = fs.readFileSync(mde_path, 'utf8');
-      const raw = JSON.parse(rawText);
-      const res = applyTransactionalPatch(raw, {
-        expectedRevision: expected_revision,
-        operations: operations as never,
-      });
-      const schemaRes = validateMdeSpec(res.spec);
-      if (!schemaRes.ok) {
-        return { content: [{ type: 'text', text: compactJson({ ok: false, schema_errors: schemaRes.errors }) }] };
-      }
-      const hist = mdeRevisionHistory.get(mde_path) || [];
-      hist.push({ revision: res.revisionBefore, content: rawText });
-      mdeRevisionHistory.set(mde_path, hist.slice(-20));
-      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
-      return {
-        content: [
-          {
-            type: 'text',
-            text: compactJson({
-              ok: true,
-              revision_before: res.revisionBefore,
-              revision_after: res.revisionAfter,
-              applied_count: res.appliedCount,
-            }),
-          },
-        ],
-      };
-    },
-  );
-
-  server.tool(
-    'rollback_mde_revision',
-    'Rollback an .mde.json file to its previous recorded revision.',
-    { mde_path: z.string().min(1) },
-    async ({ mde_path }) => {
-      const hist = mdeRevisionHistory.get(mde_path);
-      if (!hist || hist.length === 0) {
-        return { content: [{ type: 'text', text: compactJson({ ok: false, error: 'No rollback history for this file.' }) }] };
-      }
-      const prev = hist.pop()!;
-      fs.writeFileSync(mde_path, prev.content, 'utf8');
-      return { content: [{ type: 'text', text: compactJson({ ok: true, restored_revision: prev.revision }) }] };
-    },
-  );
-
   server.tool(
     'get_component_spec',
     'Get full properties, defaults, constraints, animations, and examples for one MDE component.',
@@ -842,55 +764,6 @@ export function createMotionStudioMcpServer(): McpServer {
         return { content: [{ type: 'text', text: compactJson({ ok: false, error: `Component not found: ${component_id}` }) }] };
       }
       return { content: [{ type: 'text', text: compactJson(desc) }] };
-    },
-  );
-
-  server.tool(
-    'patch_mde_element',
-    'Modify a single Scene Graph element inside scene.composition.elements without rebuilding the whole scene.',
-    {
-      mde_path: z.string().min(1),
-      scene_id: z.string().min(1),
-      element_id: z.string().min(1),
-      patch: z.record(z.string(), z.unknown()),
-    },
-    async ({ mde_path, scene_id, element_id, patch }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
-      const res = patchSceneElement(raw, scene_id, element_id, patch);
-      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
-      return { content: [{ type: 'text', text: compactJson({ ok: true, scene_id, element_id }) }] };
-    },
-  );
-
-  server.tool(
-    'update_mde_timeline',
-    'Upsert a keyframe or shift a track in a scene timeline deterministically.',
-    {
-      mde_path: z.string().min(1),
-      scene_id: z.string().min(1),
-      target: z.string().min(1),
-      delta_sec: z.number().optional(),
-      property: z.enum(['opacity', 'x', 'y', 'scale', 'rotate', 'rotateX', 'rotateY', 'widthPct']).optional(),
-      keyframe: z
-        .object({
-          time: z.number().min(0),
-          value: z.number(),
-          easing: z.enum(['linear', 'easeIn', 'easeOut', 'easeInOut', 'backOut']).optional(),
-        })
-        .optional(),
-    },
-    async ({ mde_path, scene_id, target, delta_sec, property, keyframe }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
-      const scene = raw.scenes?.find((s: { id: string }) => s.id === scene_id);
-      if (!scene) {
-        return { content: [{ type: 'text', text: compactJson({ ok: false, error: `Scene not found: ${scene_id}` }) }] };
-      }
-      let tl = scene.timeline || { duration: 8, fps: 30, tracks: [] };
-      if (delta_sec !== undefined) tl = moveTrack(tl, target, delta_sec);
-      if (property && keyframe) tl = upsertKeyframe(tl, target, property, keyframe);
-      scene.timeline = tl;
-      fs.writeFileSync(mde_path, JSON.stringify(raw, null, 2), 'utf8');
-      return { content: [{ type: 'text', text: compactJson({ ok: true, scene_id, target, tracks: tl.tracks.length }) }] };
     },
   );
 
@@ -971,7 +844,7 @@ export function createMotionStudioMcpServer(): McpServer {
     'Blocking pre-render QA validator: rejects duplicate titles/voiceovers, meta-prompt leaks, off-token electric blues, orphan imports, missing cues on >6s scenes, and incomplete layout payloads.',
     { mde_path: z.string().min(1) },
     async ({ mde_path }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const raw = readFilm(mde_path);
       const report = validateMdeStrict(raw, { baseDir: path.dirname(path.resolve(mde_path)) });
       return {
         content: [
@@ -981,7 +854,7 @@ export function createMotionStudioMcpServer(): McpServer {
               ...report,
               next_step: report.ok
                 ? 'call render_contact_sheet to capture scene previews'
-                : 'call autofix_mde to repair validation errors automatically',
+                : 'correct film.mdsl where report.issues[] says, then check again',
             }),
           },
         ],
@@ -991,7 +864,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'list_style_packs',
-    'List curated WCAG-verified MDE Style Packs (tokens.mde.json presets) available for init_video_vision.',
+    'List curated WCAG-verified MDE Style Packs (colours, typefaces and movement) available for init_video_vision.',
     {},
     async () => ({
       content: [{ type: 'text', text: compactJson(listStylePacks()) }],
@@ -1000,11 +873,10 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'init_video_vision',
-    'Create a 3-file DI project scaffold (vision.mde.json + tokens.mde.json + empty storyboard.mde.json) tailored to the brief. Optional style_pack seeds tokens.mde.json.',
+    'Start a film with its look: film.mdsl without a scene yet, and tokens.json (colours, typefaces, movement) that it uses. Optional style_pack fills tokens.json.',
     {
       project_dir: z.string().min(1),
       title: z.string().min(1),
-      mode: z.enum(['documentary', 'keynote', 'product-demo', 'kinetic-editorial']).optional(),
       style_pack: z.string().optional(),
       accent: z.string().optional(),
       canvas: z.string().optional(),
@@ -1012,8 +884,8 @@ export function createMotionStudioMcpServer(): McpServer {
       font_display: z.string().optional(),
       font_body: z.string().optional(),
     },
-    async ({ project_dir, title, mode, style_pack, accent, canvas, surface_dark, font_display, font_body }) => {
-      fs.mkdirSync(path.join(project_dir, 'chapters'), { recursive: true });
+    async ({ project_dir, title, style_pack, accent, canvas, surface_dark, font_display, font_body }) => {
+      newFilm(project_dir);
       const pack = style_pack ? getStylePack(style_pack) : undefined;
       const baseColors = pack?.colors ?? {
         canvas: '#F5F5F6',
@@ -1056,18 +928,11 @@ export function createMotionStudioMcpServer(): McpServer {
         motion: baseMotion,
         safeZone: pack?.safeZone ?? { top: 64, right: 96, bottom: 64, left: 96 },
       };
-      const vision = {
-        mode: mode || 'documentary',
-        stylePack: pack?.id,
-        tokensRef: './tokens.mde.json',
-        acts: [],
-      };
       const storyboard = {
         $schema: 'mde/v5',
         schemaVersion: '5.0.0',
         title,
-        visionRef: './vision.mde.json',
-        tokensRef: './tokens.mde.json',
+        tokensRef: './tokens.json',
         direction: {
           format: '16:9',
           theme: pack?.theme || 'mapper-editorial',
@@ -1079,18 +944,16 @@ export function createMotionStudioMcpServer(): McpServer {
         },
         scenes: [],
       };
-      fs.writeFileSync(path.join(project_dir, 'tokens.mde.json'), JSON.stringify(tokens, null, 2));
-      fs.writeFileSync(path.join(project_dir, 'vision.mde.json'), JSON.stringify(vision, null, 2));
-      fs.writeFileSync(path.join(project_dir, 'storyboard.mde.json'), JSON.stringify(storyboard, null, 2));
+      const film = writeNewFilm(project_dir, storyboard, tokens);
       return {
         content: [
           {
             type: 'text',
             text: compactJson({
               ok: true,
-              project_dir,
+              film,
               style_pack: pack?.id ?? null,
-              next_step: 'call add_scene_by_intent or upsert_chapter to populate scenes',
+              next_step: 'write the scenes in film.mdsl, or call add_scene_by_intent',
             }),
           },
         ],
@@ -1119,29 +982,6 @@ export function createMotionStudioMcpServer(): McpServer {
   );
 
   server.tool(
-    'upsert_chapter',
-    'Write a modular chapter JSON inside <project_dir>/chapters/, merge into storyboard.mde.json, and run blocking validateMdeStrict.',
-    {
-      project_dir: z.string().min(1),
-      chapter_id: z.string().min(1),
-      scenes: z.array(z.record(z.string(), z.unknown())).min(1),
-    },
-    async ({ project_dir, chapter_id, scenes }) => {
-      const chapDir = path.join(project_dir, 'chapters');
-      fs.mkdirSync(chapDir, { recursive: true });
-      fs.writeFileSync(path.join(chapDir, `${chapter_id}.json`), JSON.stringify(scenes, null, 2));
-      const files = fs.readdirSync(chapDir).filter((f) => f.endsWith('.json')).sort();
-      const allScenes = files.flatMap((f) => JSON.parse(fs.readFileSync(path.join(chapDir, f), 'utf8')));
-      const sbPath = path.join(project_dir, 'storyboard.mde.json');
-      const sb = fs.existsSync(sbPath) ? JSON.parse(fs.readFileSync(sbPath, 'utf8')) : { $schema: 'mde/v5', scenes: [] };
-      sb.scenes = allScenes;
-      fs.writeFileSync(sbPath, JSON.stringify(sb, null, 2));
-      const report = validateMdeStrict(sb);
-      return { content: [{ type: 'text', text: compactJson({ ok: report.ok, chapter_id, totalScenes: allScenes.length, report }) }] };
-    },
-  );
-
-  server.tool(
     'render_contact_sheet',
     'Generate 1 preview PNG per scene (--preview-only) for mandatory visual inspection before launching a full 1080p render.',
     {
@@ -1155,7 +995,7 @@ export function createMotionStudioMcpServer(): McpServer {
         [
           '--experimental-strip-types',
           path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
-          '--spec', spec_path,
+          '--spec', filmSource(spec_path),
           '--out', path.join(preview_dir, 'unused.mp4'),
           '--profile', profile || 'production',
           '--preview-only',
@@ -1187,73 +1027,6 @@ export function createMotionStudioMcpServer(): McpServer {
     },
   );
 
-  server.tool(
-    'refine_mde_scene',
-    'Fast single-scene iteration loop: patch one scene, validate strictly, re-capture only that scene PNG (--only-scenes), and rebuild contact-sheet.png.',
-    {
-      mde_path: z.string().min(1),
-      scene_id: z.string().min(1),
-      patch: z.record(z.string(), z.unknown()),
-      preview_dir: z.string().min(1),
-      contact_sheet_out: z.string().optional(),
-      cols: z.number().int().min(1).max(8).optional(),
-    },
-    async ({ mde_path, scene_id, patch, preview_dir, contact_sheet_out, cols }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
-      const res = patchMdeScene(raw, scene_id, patch);
-      const strict = validateMdeStrict(res.spec);
-      if (!strict.ok) {
-        return { content: [{ type: 'text', text: compactJson({ ok: false, scene_id, report: strict }) }] };
-      }
-      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
-      await execFileAsync(
-        process.execPath,
-        [
-          '--experimental-strip-types',
-          path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
-          '--spec', mde_path,
-          '--out', path.join(preview_dir, 'unused.mp4'),
-          '--profile', 'draft',
-          '--preview-only',
-          '--only-scenes', scene_id,
-          '--preview-dir', preview_dir,
-        ],
-        { timeout: 120_000 },
-      );
-      const sheetOut = contact_sheet_out || path.join(path.dirname(preview_dir), 'contact-sheet.png');
-      const { stdout } = await execFileAsync(
-        process.execPath,
-        [
-          path.join(SCRIPTS_DIR, 'contact-sheet.mjs'),
-          '--dir', preview_dir,
-          '--out', sheetOut,
-          '--cols', String(cols ?? 4),
-        ],
-        { timeout: 60_000 },
-      );
-      let sheet: unknown = { outPath: sheetOut };
-      try {
-        sheet = JSON.parse(stdout.trim().split(/\r?\n/).pop() || '{}');
-      } catch {
-        // keep fallback
-      }
-      return {
-        content: [
-          {
-            type: 'text',
-            text: compactJson({
-              ok: true,
-              scene_id,
-              changed_fields: res.changedFields,
-              contact_sheet: sheet,
-              next_step: 'inspect contact-sheet.png, then call render_mde_project(profile="production")',
-            }),
-          },
-        ],
-      };
-    },
-  );
-
   // --- Small-Model Autopilot Tools (v5.4) ---
   server.tool(
     'list_templates',
@@ -1274,7 +1047,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'create_from_template',
-    'Scaffold a complete validated 3-file MDE v5 project from a curated template with autoDirector enabled.',
+    'Start a film from a curated template: a complete film.mdsl, and tokens.json (colours, typefaces, movement) that it uses.',
     {
       project_dir: z.string().min(1),
       template_id: z.string().min(1),
@@ -1284,7 +1057,7 @@ export function createMotionStudioMcpServer(): McpServer {
       format: z.enum(['16:9', '9:16']).optional(),
     },
     async ({ project_dir, template_id, title, topic, style_pack, format }) => {
-      fs.mkdirSync(path.join(project_dir, 'chapters'), { recursive: true });
+      newFilm(project_dir);
       const spec = instantiateTemplate(template_id, {
         title,
         topic,
@@ -1300,21 +1073,17 @@ export function createMotionStudioMcpServer(): McpServer {
         motion: pack?.motion ?? { enterEase: 'power3.out', panEase: 'power2.inOut' },
         safeZone: pack?.safeZone ?? { top: 64, right: 96, bottom: 64, left: 96 },
       };
-      const vision = { mode: 'documentary', templateId: template_id, tokensRef: './tokens.mde.json', acts: [] };
-      const sb = { ...spec, visionRef: './vision.mde.json', tokensRef: './tokens.mde.json' };
-      fs.writeFileSync(path.join(project_dir, 'tokens.mde.json'), JSON.stringify(tokens, null, 2));
-      fs.writeFileSync(path.join(project_dir, 'vision.mde.json'), JSON.stringify(vision, null, 2));
-      fs.writeFileSync(path.join(project_dir, 'storyboard.mde.json'), JSON.stringify(sb, null, 2));
+      const film = writeNewFilm(project_dir, { ...spec, tokensRef: './tokens.json' }, tokens);
       return {
         content: [
           {
             type: 'text',
             text: compactJson({
               ok: true,
-              project_dir,
+              film,
               template_id,
               scene_count: spec.scenes.length,
-              next_step: 'call produce_video_pipeline or validate_mde_strict on storyboard.mde.json',
+              next_step: 'call produce_video_pipeline or validate_mde_strict on film.mdsl',
             }),
           },
         ],
@@ -1324,7 +1093,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'add_scene_by_intent',
-    'Simple 5-field API for lightweight models: builds and appends a valid MDE v5 scene with auto duration, cues, motionVerb, and motionBlur.',
+    'Simple 5-field API for lightweight models: builds a valid scene and writes it at the end of film.mdsl, with auto duration, cues, motionVerb, and motionBlur.',
     {
       mde_path: z.string().min(1),
       intent: z.enum(['title', 'story', 'features', 'stats', 'compare', 'code', 'chart', 'flow', 'quote', '3d', 'web', 'outro']),
@@ -1348,7 +1117,7 @@ export function createMotionStudioMcpServer(): McpServer {
       accent: z.string().optional(),
     },
     async ({ mde_path, intent, title, voiceover, subtitle, items, code_lines, filename, url, author, accent }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const raw = readFilm(mde_path);
       const scene = buildSceneFromIntent({
         intent,
         title,
@@ -1361,10 +1130,15 @@ export function createMotionStudioMcpServer(): McpServer {
         author,
         accent,
       });
-      if (!Array.isArray(raw.scenes)) raw.scenes = [];
-      raw.scenes.push(scene);
-      fs.writeFileSync(mde_path, JSON.stringify(raw, null, 2), 'utf8');
-      const report = validateMdeStrict(raw, { baseDir: path.dirname(path.resolve(mde_path)) });
+      const taken = (Array.isArray(raw.scenes) ? raw.scenes : []).map((x) => (x as { id?: string }).id);
+      for (let i = 2, id = scene.id; taken.includes(scene.id); i++) scene.id = `${id}-${i}`;
+      const file = filmSource(mde_path);
+      const before = fs.readFileSync(file, 'utf8');
+      fs.writeFileSync(file, `${before.trimEnd()}\n\n${sceneToMdsl(scene as never)}\n`, 'utf8');
+      let film: ReturnType<typeof readFilm>;
+      // A film that no longer reads is not left behind.
+      try { film = readFilm(file); } catch (e) { fs.writeFileSync(file, before, 'utf8'); throw e; }
+      const report = validateMdeStrict(film as never, { baseDir: path.dirname(file) });
       return {
         content: [
           {
@@ -1377,34 +1151,7 @@ export function createMotionStudioMcpServer(): McpServer {
               report,
               next_step: report.ok
                 ? 'add more scenes or call produce_video_pipeline'
-                : 'call autofix_mde to repair validation errors',
-            }),
-          },
-        ],
-      };
-    },
-  );
-
-  server.tool(
-    'autofix_mde',
-    'Deterministically repair common LLM mistakes (duplicate IDs/titles/voiceovers, meta-prompt leaks, off-token blues, orphan imports, missing cues, dense narration, autoDirector defaults).',
-    { mde_path: z.string().min(1) },
-    async ({ mde_path }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
-      const res = autofixMdeSpec(raw);
-      fs.writeFileSync(mde_path, JSON.stringify(res.spec, null, 2), 'utf8');
-      return {
-        content: [
-          {
-            type: 'text',
-            text: compactJson({
-              ok: res.report.ok,
-              fixed_count: res.fixed.length,
-              fixed: res.fixed.slice(0, 20),
-              report: res.report,
-              next_step: res.report.ok
-                ? 'call produce_video_pipeline to preview contact-sheet.png'
-                : 'inspect remaining report.issues[].fixSnippet',
+                : 'correct film.mdsl where report.issues[] says',
             }),
           },
         ],
@@ -1414,7 +1161,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'produce_video_pipeline',
-    'All-in-one autopilot tool: runs autofix_mde -> validate_mde_strict -> preview-only PNG capture -> contact-sheet.png -> optional async MP4 render.',
+    'All-in-one autopilot tool: runs validate_mde_strict -> preview-only PNG capture -> contact-sheet.png -> optional async MP4 render.',
     {
       mde_path: z.string().min(1),
       preview_dir: z.string().min(1),
@@ -1424,10 +1171,9 @@ export function createMotionStudioMcpServer(): McpServer {
       cols: z.number().int().min(1).max(8).optional(),
     },
     async ({ mde_path, preview_dir, output_path, render, profile, cols }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
-      const fixedRes = autofixMdeSpec(raw);
-      fs.writeFileSync(mde_path, JSON.stringify(fixedRes.spec, null, 2), 'utf8');
-      if (!fixedRes.report.ok) {
+      const raw = readFilm(mde_path);
+      const report = validateMdeStrict(raw as never, { baseDir: path.dirname(filmSource(mde_path)) });
+      if (!report.ok) {
         return {
           content: [
             {
@@ -1435,9 +1181,8 @@ export function createMotionStudioMcpServer(): McpServer {
               text: compactJson({
                 ok: false,
                 stage: 'validate',
-                fixed_count: fixedRes.fixed.length,
-                report: fixedRes.report,
-                next_step: 'fix remaining report.issues[].fixSnippet and retry produce_video_pipeline',
+                report,
+                next_step: 'correct film.mdsl where report.issues[] says, then retry produce_video_pipeline',
               }),
             },
           ],
@@ -1448,7 +1193,7 @@ export function createMotionStudioMcpServer(): McpServer {
         [
           '--experimental-strip-types',
           path.join(SCRIPTS_DIR, 'render-artistique.mjs'),
-          '--spec', mde_path,
+          '--spec', filmSource(mde_path),
           '--out', output_path || path.join(preview_dir, 'unused.mp4'),
           '--profile', profile || 'draft',
           '--preview-only',
@@ -1475,7 +1220,7 @@ export function createMotionStudioMcpServer(): McpServer {
       }
       if (render && output_path) {
         const job = startAsyncMdeRender({
-          spec_path: mde_path,
+          spec_path: filmSource(mde_path),
           output_path,
           profile: profile || 'production',
           preview_dir,
@@ -1486,7 +1231,6 @@ export function createMotionStudioMcpServer(): McpServer {
               type: 'text',
               text: compactJson({
                 ok: true,
-                fixed_count: fixedRes.fixed.length,
                 contact_sheet: sheet,
                 job_id: job.job_id,
                 next_step: `poll get_mde_render_status(job_id="${job.job_id}"), then call audit_mp4_output(deep=true)`,
@@ -1501,39 +1245,8 @@ export function createMotionStudioMcpServer(): McpServer {
             type: 'text',
             text: compactJson({
               ok: true,
-              fixed_count: fixedRes.fixed.length,
               contact_sheet: sheet,
-              next_step: 'inspect contact-sheet.png, refine any scene with refine_mde_scene, or call produce_video_pipeline(render=true)',
-            }),
-          },
-        ],
-      };
-    },
-  );
-
-  server.tool(
-    'migrate_mde_v5_to_v6',
-    'Migrate an MDE v4/v5 .mde.json project to unified MDE v6 format (scene.content).',
-    {
-      in_path: z.string().min(1),
-      out_path: z.string().optional(),
-    },
-    async ({ in_path, out_path }) => {
-      const raw = JSON.parse(fs.readFileSync(in_path, 'utf8'));
-      const migrated = migrateV5ToV6(raw);
-      const target = out_path || in_path;
-      fs.mkdirSync(path.dirname(path.resolve(target)), { recursive: true });
-      fs.writeFileSync(target, JSON.stringify(migrated, null, 2), 'utf8');
-      return {
-        content: [
-          {
-            type: 'text',
-            text: compactJson({
-              ok: true,
-              out_path: target,
-              schema: migrated.$schema,
-              scene_count: migrated.scenes.length,
-              next_step: 'call validate_mde_strict on the migrated file',
+              next_step: 'inspect contact-sheet.png, correct film.mdsl, or call produce_video_pipeline(render=true)',
             }),
           },
         ],
@@ -1543,18 +1256,18 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'expand_mde_variants',
-    'Expand spec.variants[] (16:9 / 9:16 / 1:1 and i18n) from a single MDE v6 file into standalone render-ready .mde.json files.',
+    'Expand spec.variants[] (16:9 / 9:16 / 1:1 and i18n) from a single film.mdsl into films of their own, one .mdsl for each.',
     {
       mde_path: z.string().min(1),
       out_dir: z.string().min(1),
     },
     async ({ mde_path, out_dir }) => {
-      const raw = JSON.parse(fs.readFileSync(mde_path, 'utf8'));
+      const raw = readFilm(mde_path);
       const expanded = expandVariants(raw, { baseDir: path.dirname(path.resolve(mde_path)) });
       fs.mkdirSync(out_dir, { recursive: true });
       const outputs = expanded.map((item) => {
-        const filePath = path.join(out_dir, `${item.variantId}.mde.json`);
-        fs.writeFileSync(filePath, JSON.stringify(item.spec, null, 2), 'utf8');
+        const filePath = path.join(out_dir, `${item.variantId}.mdsl`);
+        fs.writeFileSync(filePath, filmToMdsl(item.spec as never), 'utf8');
         return { variant_id: item.variantId, format: item.format, lang: item.lang, path: filePath };
       });
       return {
@@ -1651,7 +1364,7 @@ export function createMotionStudioMcpServer(): McpServer {
           role: 'user',
           content: {
             type: 'text',
-            text: `Create an MDE v5 video about "${topic}" at ${mde_path}: 1) First call get_skill("mde") and apply its method and WCAG AA/AAA design rules (contrast >= 4.5:1, scrim >= 0.60 over photos, 60-30-10 color hierarchy, captions=false unless user explicitly requests subtitles), 2) Use $schema="mde/v5" with direction.syncMode="voice", 3) Call validate_mde, 4) Call preview_mde_scenes to visually inspect PNGs, 5) Patch any scene via patch_mde_scene or apply_patch, 6) Call render_mde_project(profile="production") and poll get_mde_render_status.`,
+            text: `Create a video about "${topic}" in ${mde_path} (a film.mdsl): 1) First call get_skill("mde") and apply its method and WCAG AA/AAA design rules (contrast >= 4.5:1, scrim >= 0.60 over photos, 60-30-10 color hierarchy, captions false unless user explicitly requests subtitles), 2) Write film.mdsl in the MDE language (get_skill "mde/film-mdsl") with direction { syncMode voice }, 3) Call validate_mde, 4) Call preview_mde_scenes to visually inspect PNGs, 5) Correct film.mdsl with project_write and edits, 6) Call render_mde_project(profile="production") and poll get_mde_render_status.`,
           },
         },
       ],

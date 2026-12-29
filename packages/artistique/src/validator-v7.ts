@@ -28,7 +28,7 @@ import {
   type MdeDiagnostic,
   type MdeValidationReport,
 } from './diagnostics.ts';
-import { flattenProjectScenes, LEGACY_PAYLOAD_KEYS } from './migrator.ts';
+import { flattenProjectScenes, LEGACY_PAYLOAD_KEYS } from './flatten.ts';
 import { buildResolvedTokens } from './tokens-resolver.ts';
 import { importsReadByPages } from './scene-page.ts';
 import { checkUses, placeUses } from './scene-use.ts';
@@ -137,7 +137,7 @@ export function validateMdeProjectMultilevel(
   spec: MdeProjectSpec,
   opts: MultilevelValidationOptions = {},
 ): MdeValidationReport {
-  const file = opts.file || 'storyboard.mde.json';
+  const file = opts.file || 'film.mdsl';
   const strictV7 = Boolean(opts.strictV7 || spec.$schema === 'mde/v7' || spec.schemaVersion === '7.0.0');
   const checkDisk = opts.checkFilesOnDisk !== false && Boolean(opts.baseDir);
   const probeDurs = opts.probeMediaDurations ?? checkDisk;
@@ -189,10 +189,10 @@ export function validateMdeProjectMultilevel(
         checkKind: 'heuristic_quality',
         file,
         jsonPath: '$.$schema',
-        message: `Schema "${spec.$schema}" is deprecated; migrate to "mde/v7" (7.0.0) using scripts/mde-migrate.mjs.`,
+        message: `Schema "${spec.$schema}" is older than "mde/v7".`,
         actual: spec.$schema,
         expected: 'mde/v7',
-        suggestedFix: 'Run: node --experimental-strip-types scripts/mde-migrate.mjs --in <file> --out <file> --to v7',
+        suggestedFix: 'Write `mde 7` at the top of film.mdsl.',
         affectedDependencies: [],
       }),
     );

@@ -55,7 +55,7 @@ describe('Motion Studio MCP Server helpers', () => {
       const say = async (args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name: 'more_tools', arguments: args })).content as { text: string }[])[0]!.text);
       const families = await say({}) as Record<string, string[]>;
       for (const family of Object.keys(families)) await say({ family });
-      expect((await names()).length).toBeGreaterThanOrEqual(82);
+      expect((await names()).length).toBeGreaterThanOrEqual(73);
       await client.close();
     } finally { delete process.env.MDE_OUTILS; }
   }, 30_000);
@@ -68,14 +68,19 @@ describe('Motion Studio MCP Server helpers', () => {
     const call = async (name: string, args: object) => JSON.parse(((await client.callTool({ name, arguments: args as Record<string, unknown> })).content as { text: string }[])[0]!.text);
     // An AI sees first which tools are for a film. None is left without a family.
     const { tools } = await client.listTools();
-    expect(tools.length).toBeGreaterThanOrEqual(81);
+    expect(tools.length).toBeGreaterThanOrEqual(72);
     for (const t of tools) expect(t.description, t.name).toMatch(/^\[[A-Z][^\]]+\] /);
     expect(tools.filter((t) => t.description!.startsWith('[Film] ')).map((t) => t.name)).toEqual(expect.arrayContaining(['project_create', 'project_preview', 'project_share', 'project_export']));
     const list = await call('film_elements', {});
     expect(list.kinds).toContain('donut');
     expect(list.transitions).toHaveLength(8);
     expect(list.solidIcons).toContain('landmark');
-    expect((await call('film_check', { project_path: 'no-such-film.json' })).ok).toBe(false);
+    expect((await call('film_check', { project_path: 'no-such-film.mdsl' })).ok).toBe(false);
+    // A film in JSON is refused by every tool that reads one, with the reason.
+    for (const [name, args] of [['film_check', { project_path: 'old/film.json' }], ['validate_mde', { mde_path: 'old/film.json' }]] as const) {
+      const said = ((await client.callTool({ name, arguments: args })).content as { text: string }[])[0]!.text;
+      expect(said, name).toMatch(/JSON is no longer accepted/);
+    }
     expect((await call('film_status', { job_id: 'ghost' })).ok).toBe(false);
     // The Internet tools refuse this computer, and only download what a catalogue vouches for.
     expect((await call('read_webpage', { url: 'http://127.0.0.1/' })).error).toMatch(/SSRF blocked/);

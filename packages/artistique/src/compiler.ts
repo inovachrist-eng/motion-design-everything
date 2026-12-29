@@ -326,7 +326,7 @@ function renderCodeLines(lines: string[]): string {
 }
 
 /**
- * Compiles one Artistique V5 (.mde.json) scene into self-contained HTML:
+ * Compiles one Artistique V5 (compiled film) scene into self-contained HTML:
  * - Zero per-frame SVG feTurbulence / Gaussian blur-3xl overhead (lightweight CSS radial-gradient).
  * - Editorial French typography (`text-wrap: balance`, non-breaking punctuation).
  * - Syntax highlighting + line numbers, readable bar chart labels, intentional browser-tour waypoints.

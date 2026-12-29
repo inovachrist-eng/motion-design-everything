@@ -6,7 +6,7 @@ The second page of the language, after [film-mdsl.md](film-mdsl.md). Read it whe
 
 Write these first: then a mistake stops at the line that makes it, before the render.
 
-```mde
+```mdsl
 extern ./titre.tsx { texte: text, couleur: color = #ffffff, taille: number 40..200 = 120 }
 
 template carte(titre: text, duree: time 1s..8s = 3s, ton: neon|papier = neon) {
@@ -23,7 +23,7 @@ template carte(titre: text, duree: time 1s..8s = 3s, ton: neon|papier = neon) {
 
 `film.promises.mdsl`, next to `film.mdsl`, holds what the person asked for and must stay true. **It is theirs: never write it.** `project_write` refuses it. When a promise should change, say which and why in your answer; the person writes it.
 
-```mde
+```mdsl
 promise "Moins d'une minute" { max-duration 60s }
 promise "Format vertical" { format 9:16 }
 promise "Le logo à la fin" { in-scene last, uses ./logo.tsx }

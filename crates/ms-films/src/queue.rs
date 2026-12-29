@@ -3,6 +3,7 @@
 
 use crate::journal::Journal;
 use crate::library::{Entry, Library};
+use crate::source::{self, Script};
 use crate::types::*;
 use ms_core::{new_id, now_utc_iso, CoreError};
 use ms_db::Database;
@@ -430,11 +431,10 @@ impl RenderQueue {
             )));
         }
         let entry = self.library.entry(film_id).await?;
-        if entry.project.is_none() {
-            return Err(CoreError::Validation(
-                "this film has no project file, only a video".into(),
-            ));
-        }
+        let Some(film) = &entry.project else {
+            return Err(CoreError::Validation(source::missing(&entry.dir)));
+        };
+        source::drawable(film)?;
         let id = new_id();
         let film_id = entry.film.id.as_str();
         sqlx::query("INSERT INTO film_renders(id, film_id, film_title, profile, priority, created_at) VALUES(?, ?, ?, ?, ?, ?)")
@@ -579,7 +579,12 @@ impl RenderQueue {
             .entry(&render.film_id)
             .await
             .map_err(|e| e.to_string())?;
-        let project = entry.project.clone().ok_or("le projet du film a disparu")?;
+        let project = entry
+            .project
+            .as_deref()
+            .ok_or_else(|| source::missing(&entry.dir))?;
+        // Before the browser and the engine: a fault in the text is said at once.
+        let project = Script::open(project)?.make(project)?;
         let places = self.library.places();
         let wanted = self.preferences().await.unwrap_or_default();
         let tmp = places.data.join("tmp").join(id);
@@ -772,8 +777,8 @@ mod tests {
         for n in ["un", "deux"] {
             std::fs::create_dir_all(root.join("films").join(n)).unwrap();
             std::fs::write(
-                root.join("films").join(n).join("film.json"),
-                format!(r#"{{"$schema":"mde/v5","title":"{n}","scenes":[]}}"#),
+                root.join("films").join(n).join("film.mdsl"),
+                format!("mde 5\ntitle {n}\nscene a 1s\n"),
             )
             .unwrap();
         }

@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
  * Draws one picture of each component of the starting library, from the example of its own note: `apercu.webp`, shown by the Atelier page.
- *   node scripts/atelier-apercus.mjs [id …]      (all those without a picture by default)
+ *   node --experimental-strip-types scripts/atelier-apercus.mjs [id …]      (all those without a picture by default)
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { filmToMdsl } from '../packages/artistique/src/mdsl.ts';
+import { loadFilmSpec } from '../packages/mde-native/src/index.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIVEN = path.join(ROOT, 'packages/atelier-depart');
@@ -21,6 +23,13 @@ const PROPS = { 'onde-sonore': { son: 0.6 }, 'sous-titres': { y: 0.5, taille: 11
 /** A layer that finishes a picture, or is read on one, needs that picture. */
 const BEHIND = { finition: 'rue', 'sous-titres': 'fond' };
 const SAID = ['Ma', 'voix,', 'mes', 'mots,', 'tout', 'de', 'suite.'];
+
+/** The layers an example of a note gives. */
+function read(example) {
+  const file = path.join(dir, 'exemple.mdsl');
+  fs.writeFileSync(file, `scene exemple 3s {\n${example}\n}\n`);
+  return loadFilmSpec(file, ROOT).scenes[0].layers;
+}
 
 const folder = path.join(GIVEN, 'composants');
 const asked = process.argv.slice(2);
@@ -45,8 +54,8 @@ try {
 
   const scenes = ids.map((id) => {
     const note = fs.readFileSync(path.join(folder, id, `${id}.md`), 'utf8');
-    const written = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(note)[1]);
-    const layers = (written.layers ?? [written]).map((l) => (l.use === id && PROPS[id] ? { ...l, props: { ...l.props, ...PROPS[id] } } : l));
+    const written = read(/```mdsl\r?\n([\s\S]*?)```/.exec(note)[1]);
+    const layers = written.map((l) => (l.use === id && PROPS[id] ? { ...l, props: { ...l.props, ...PROPS[id] } } : l));
     if (BEHIND[id]) layers.unshift({ use: 'image', props: { src: `$assets.${BEHIND[id]}` } });
     // Letters alone need a ground to be read on.
     const alone = !['fond', 'image', 'video', 'scene-3d', 'scene-hdr'].includes(layers[0].use) && !['carton', 'avant-apres'].includes(id);
@@ -56,7 +65,7 @@ try {
   // An import nobody uses is a mistake for the engine.
   const used = JSON.stringify(scenes);
   const kept = (group, all) => Object.fromEntries(Object.entries(all).filter(([k]) => used.includes(`$${group}.${k}`)));
-  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({ $schema: 'mde/v5', schemaVersion: '5.0.0', title: 'Aperçus', direction: { format: '16:9', theme: 'light-editorial', fps: 30, ...(spoken ? { syncMode: 'audioTrack', voiceSource: 'audioTrack', audioTrack: './voix.wav' } : { syncMode: 'fixed', voiceSource: 'silent' }), captions: false, sfx: false, bpm: 120 }, imports: { data: spoken ? { 'voix-mots': './voix-mots.json' } : {}, assets: kept('assets', assets) }, scenes }));
+  fs.writeFileSync(path.join(dir, 'film.mdsl'), filmToMdsl({ $schema: 'mde/v5', schemaVersion: '5.0.0', title: 'Aperçus', direction: { format: '16:9', theme: 'light-editorial', fps: 30, ...(spoken ? { syncMode: 'audioTrack', voiceSource: 'audioTrack', audioTrack: './voix.wav' } : { syncMode: 'fixed', voiceSource: 'silent' }), captions: false, sfx: false, bpm: 120 }, imports: { data: spoken ? { 'voix-mots': './voix-mots.json' } : {}, assets: kept('assets', assets) }, scenes }));
 
   // Those of the same moment are drawn in one opening of the browser.
   const moments = new Map();
@@ -64,7 +73,7 @@ try {
   await browser.close();
   for (const [at, group] of moments) {
     const out = path.join(dir, `vue-${at}`);
-    const drawn = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(ROOT, 'scripts/render-artistique.mjs'), '--spec', path.join(dir, 'film.json'), '--preview-only', '--preview-dir', out, '--preview-at', String(at), '--only-scenes', group.join(',')], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 26 });
+    const drawn = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(ROOT, 'scripts/render-artistique.mjs'), '--spec', path.join(dir, 'film.mdsl'), '--preview-only', '--preview-dir', out, '--preview-at', String(at), '--only-scenes', group.join(',')], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 26 });
     if (drawn.status !== 0) { console.error(`${group.join(', ')} : ${(drawn.stdout + drawn.stderr).trim().split(/\r?\n/).filter((l) => !/never referenced|deprecated/.test(l)).slice(-14).join('\n')}`); process.exitCode = 1; continue; }
     for (const id of group) {
       const n = String(ids.indexOf(id) + 1).padStart(2, '0');
