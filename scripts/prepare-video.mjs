@@ -365,7 +365,8 @@ export function filmOf(done, { titre = 'Ma vidéo', visage } = {}) {
     $schema: 'mde/v5', schemaVersion: '5.0.0', title: titre,
     direction: { format: done.format, theme: 'light-editorial', fps: FPS, syncMode: 'audioTrack', voiceSource: 'audioTrack', audioTrack: `./${done.voix}`, captions: false, sfx: false },
     imports: {
-      data: { ...(words ? { [`${name}-mots`]: `./voix/${name}-mots.json` } : {}), [`${name}-onde`]: `./${done.onde}` },
+      // Only what the scenes use: the engine refuses the rest. The drawing of the voice waits in donnees/.
+      data: words ? { [`${name}-mots`]: `./voix/${name}-mots.json` } : {},
       assets: Object.fromEntries(done.passages.map((p) => [p.id, { type: 'video', src: `./medias/${p.id}.mp4` }])),
     },
     scenes: done.passages.map((p, i) => ({

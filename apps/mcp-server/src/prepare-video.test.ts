@@ -1,6 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { validateMdeProjectMultilevel } from '../../../packages/artistique/src/validator-v7.ts';
 // @ts-expect-error -- plain JavaScript, run by itself too
-import { alignWords, combine, FPS, joinSound, onPictures, piecesOf, RATE, speech, spreadWords } from '../../../scripts/prepare-video.mjs';
+import { alignWords, combine, filmOf, FPS, joinSound, onPictures, piecesOf, RATE, speech, spreadWords } from '../../../scripts/prepare-video.mjs';
 
 /** A voice between silences, over the noise of a room. `parts`: seconds of silence, then of voice, and so on. */
 function recording(parts: number[], noise = 40, voice = 9000): Int16Array {
@@ -55,5 +59,21 @@ describe('the words of a filmed video', () => {
     expect(words).toHaveLength(6);
     for (const [i, w] of words.entries()) { const s = w.start / RATE; expect((s >= 1 && s <= 2) || (s >= 4 && s <= 5.5)).toBe(true); if (i) expect(w.start).toBeGreaterThan(words[i - 1]!.start); }
     expect(words[3]!.start / RATE).toBeCloseTo(4, 1);
+  });
+});
+
+describe('the film made from a filmed video', () => {
+  const done = (nombre: number) => ({ format: '16:9', voix: 'voix/moi.wav', onde: 'donnees/moi-onde.json', mots: { nombre }, passages: [{ id: 'moi-1', sec: 6, coupes: [2.5] }, { id: 'moi-2', sec: 4, coupes: [] }] });
+  it('can be drawn at once, with or without its words', () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-filme-'));
+    fs.mkdirSync(path.join(baseDir, 'voix'));
+    fs.writeFileSync(path.join(baseDir, 'voix/moi-mots.json'), JSON.stringify({ sampleRate: RATE, words: [{ w: 'Moi', start: 0, end: 9 }] }));
+    // The window copies what it needs of the library before it prepares the film.
+    for (const kind of ['composants', 'scripts']) fs.cpSync(path.join(import.meta.dirname, '../../../packages/atelier-depart', kind), path.join(baseDir, 'atelier'), { recursive: true });
+    for (const n of [0, 12]) {
+      const { diagnostics } = validateMdeProjectMultilevel(filmOf(done(n), { titre: 'Moi' }) as never, { baseDir, checkFilesOnDisk: false } as never);
+      expect(diagnostics.filter((d: { severity: string }) => d.severity === 'error').map((d: { code: string; message: string }) => `${d.code} ${d.message}`)).toEqual([]);
+    }
+    fs.rmSync(baseDir, { recursive: true });
   });
 });
