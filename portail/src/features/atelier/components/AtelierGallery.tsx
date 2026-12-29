@@ -2,7 +2,8 @@ import { t } from '@locales/index';
 import type { AtelierCard } from '@services/api/types/AtelierCard';
 import type { AtelierFilm } from '@services/api/types/AtelierFilm';
 import { kinds } from '../data/kinds';
-import { AtelierShow, saysItself } from './AtelierShow';
+import { saysItself } from '../data/pictures';
+import { AtelierShow } from './AtelierShow';
 
 /** Everything to see at once, kind by kind: what was learnt here first, then what the library lends. */
 export function AtelierGallery({ cards, films, chosen, className = '', onChoose }: { cards: AtelierCard[]; films: AtelierFilm[]; chosen?: string; className?: string; onChoose: (id: string) => void }) {

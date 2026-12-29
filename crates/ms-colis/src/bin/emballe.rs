@@ -1,8 +1,15 @@
 //! Makes the one file a person downloads: `emballe <MotionStudio-Installer.exe> <package folder> <version> <result.exe> [level]`
 
-use std::path::Path;
-
+#[cfg(not(windows))]
 fn main() {
+    eprintln!("L'installeur se fabrique sous Windows.");
+    std::process::exit(2);
+}
+
+#[cfg(windows)]
+fn main() {
+    use std::path::Path;
+
     let a: Vec<String> = std::env::args().skip(1).collect();
     let [outil, dossier, version, vers, reste @ ..] = &a[..] else {
         eprintln!(

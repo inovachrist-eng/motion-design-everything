@@ -3,22 +3,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAsync } from '@hooks/useAsync';
 import { useSeen } from '@hooks/useSeen';
 import { t } from '@locales/index';
-import { api, atelierFileUrl, pictureUrl } from '@services/api/client';
+import { api, atelierFileUrl } from '@services/api/client';
 import type { AtelierCard } from '@services/api/types/AtelierCard';
 import type { AtelierFilm } from '@services/api/types/AtelierFilm';
 import { iconOf } from '../data/kinds';
+import { PICTURE, pictureOf } from '../data/pictures';
 import { acts, heart, heights, inks, type Ink } from '../data/shows';
 
 interface Shown { card: AtelierCard; films: AtelierFilm[]; large?: boolean }
-const PICTURE = /\.(webp|jpe?g|png|svg)$/i;
 const fill = 'absolute inset-0 size-full';
-
-/** The picture that shows an item: its own, else that of the last film it served in. */
-export function pictureOf(card: AtelierCard, films: AtelierFilm[]): string | undefined {
-  if (card.show && PICTURE.test(card.show)) return atelierFileUrl(card);
-  const film = films.find((f) => f.has_video && card.films.includes(f.id));
-  return film && card.kind === 'composant' ? pictureUrl(film) : undefined;
-}
 
 const ink: Record<Ink, string> = { word: 'font-semibold text-ink', text: 'text-ink underline decoration-line-strong underline-offset-3', note: 'text-ink-soft italic', plain: 'text-ink-soft' };
 /** The code itself, from what it offers. It fades where the file goes on. */
@@ -105,9 +98,6 @@ function Said({ card, large }: { card: AtelierCard; large?: boolean }) {
     </div>
   );
 }
-
-/** Its summary is already written in the picture: no need to say it twice. */
-export const saysItself = (card: AtelierCard) => card.kind === 'lecon' || card.kind === 'skill';
 
 /** What an item looks, sounds or reads like. Each kind has its own way to be recognised at a glance. */
 export function AtelierShow({ card, films, large }: Shown) {

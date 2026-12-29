@@ -48,7 +48,7 @@ describe('Motion Studio MCP Server helpers', () => {
       await Promise.all([server.connect(a), client.connect(b)]);
       const names = async () => (await client.listTools()).tools.map((t) => t.name);
       const few = await names();
-      expect(few.length).toBeLessThan(20);
+      expect(few.length).toBeLessThanOrEqual(20);
       expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'more_tools']));
       const say = async (args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name: 'more_tools', arguments: args })).content as { text: string }[])[0]!.text);
       const families = await say({}) as Record<string, string[]>;

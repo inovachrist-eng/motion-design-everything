@@ -1,7 +1,7 @@
 import type { AtelierCard } from '@services/api/types/AtelierCard';
 import type { AtelierFilm } from '@services/api/types/AtelierFilm';
 import { iconOf } from '../data/kinds';
-import { pictureOf } from './AtelierShow';
+import { pictureOf } from '../data/pictures';
 
 /** One item in a list. Full: learnt here. Hollow: lent by the library. */
 export function AtelierCardRow({ card, films, why, onChoose }: { card: AtelierCard; films: AtelierFilm[]; why?: string; onChoose: (id: string) => void }) {
