@@ -368,7 +368,10 @@ fn injected_code_is_kept_exactly() {
 fn the_examples_of_the_readme_compile() {
     for readme in ["../../README.md", "../../README.fr.md"] {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(readme);
-        let text = std::fs::read_to_string(&path).expect("README");
+        // Sous Windows, git peut rendre le README avec des fins de ligne CRLF.
+        let text = std::fs::read_to_string(&path)
+            .expect("README")
+            .replace("\r\n", "\n");
         let blocks: Vec<&str> = text
             .split("```mdsl\n")
             .skip(1)

@@ -168,7 +168,7 @@ Le tableau de la partie 5. Chaque point a son test dans `crates/ms-mde-lang/test
 - **Fait :** `default`, `if` / `else`, `import` (limité au dossier du film), une carte de chaque valeur vers sa ligne (`--map`), les unités vérifiées selon la clé, la trigonométrie en degrés comme les angles du film.
 - **Fait :** le MCP. Une IA écrit `film.mdsl` avec `project_write` ; Motion Studio le compile en `film.json` (route `/api/langage/compile`) et répond avec les erreurs ligne par ligne. Écrire `film.json` à la main quand `film.mdsl` existe est refusé, pour ne pas perdre la modification au prochain passage.
 - **Fait :** `render-artistique.mjs` et `validate-mde.mjs` acceptent un `.mdsl` directement.
-- **Fait :** les README (anglais et français) montrent un `film.mdsl` complet. Le test `the_examples_of_the_readme_compile` les compile à chaque contrôle, pour que la vitrine ne mente pas.
+- **Fait :** les README (anglais et français) montrent un `film.mdsl` complet. Le test `the_examples_of_the_readme_compile` les compile à chaque contrôle, sous Linux comme sous Windows, pour que la vitrine ne mente pas.
 
 ## 7. Mesures
 
