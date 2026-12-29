@@ -77,7 +77,7 @@ it('gives the errors of the language with their line', async () => {
 
 it('hands the scene of the atelier in the MDE language', () => {
   const scene = readyScene('grand-chiffre', { valeur: { type: 'nombre', role: 'The number', requis: true, exemple: 92 }, taille: { type: 'nombre', role: 'Size' } } as never);
-  expect(scene).toBe('scene grand-chiffre "grand chiffre" 4s {\n  layer grand-chiffre {\n    valeur 92\n  }\n}');
+  expect(scene).toBe('scene grand-chiffre "grand chiffre" 4s {\n  narrationMode silent\n  layer grand-chiffre {\n    valeur 92\n  }\n}');
 });
 
 it('finds the twelve pictures around a second, at the pace of the film', () => {

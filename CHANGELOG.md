@@ -7,7 +7,7 @@ All notable changes to **Motion Studio** are documented in this file.
 ### Changed
 - **`film.mdsl` is the only format of a film.** You, the AI and the window write in it; `film.json` is an internal file the program makes for its engines.
 - The window shows, edits and undoes `film.mdsl`: what is wrong is said at its line.
-- `atelier_use` returns a scene in the MDE language, and a new project starts with its `film.mdsl`.
+- `atelier_use` returns a scene in the MDE language, accepted as it is, and a new project starts with its `film.mdsl`.
 - The AI of the window asks before it touches `film.promises.mdsl`, and can never write `film.json`.
 - `examples/caret` holds one film written both ways, in the MDE language and in JSON, and says why JSON was left. The JSON is only there to be compared.
 - `mde-lang` is delivered with the program: it needs nothing else to read a film.

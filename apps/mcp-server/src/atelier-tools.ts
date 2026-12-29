@@ -30,9 +30,9 @@ export const short = (c: Card, why?: string) => ({
 });
 
 type Rules = Record<string, { requis?: boolean; exemple?: unknown }>;
-/** The scene to put in film.mdsl: what is required, filled with the examples of the component. */
+/** The scene to put in film.mdsl: what is required, filled with the examples of the component. Silent, or every film would refuse it. */
 export const readyScene = (id: string, rules: Rules) => sceneToMdsl({
-  id, title: id.replaceAll('-', ' '), durationSec: 4,
+  id, title: id.replaceAll('-', ' '), durationSec: 4, narrationMode: 'silent',
   layers: [{ use: id, props: Object.fromEntries(Object.entries(rules).filter(([, r]) => r.requis).map(([k, r]) => [k, r.exemple ?? null])) }],
 });
 
@@ -112,7 +112,7 @@ export function registerAtelierTools(server: McpServer): void {
     licence: z.string().optional(), origin: z.string().optional().describe('Page it comes from'), project: z.string().optional(),
   }, ({ note, ...rest }) => ask('/api/atelier', 'POST', { ...rest, body: note ?? '' }));
 
-  server.tool('atelier_use', 'Copy items and all they need into a project, under atelier/<id>/. Returns all it takes to use them: `scene`, written in the MDE language and ready to put in film.mdsl, and `settings` for a component; `note`, `import` and `offers` (each function with what it takes) for a script. Never open the code to use it. The copy belongs to the project: change it freely.', {
+  server.tool('atelier_use', 'Copy items and all they need into a project, under atelier/<id>/. Returns all it takes to use them: `scene`, written in the MDE language and ready to put in film.mdsl (silent: to make it speak, write `voiceover "…"` in place of `narrationMode silent`), and `settings` for a component; `note`, `import` and `offers` (each function with what it takes) for a script. Never open the code to use it. The copy belongs to the project: change it freely.', {
     id: id.optional(), ids: z.array(id).max(12).optional().describe('Several items at once'),
     project_id: z.string().min(1).describe('Id of the project, or full path of its folder'),
   }, async ({ id: one, ids, project_id }) => {

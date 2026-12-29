@@ -114,9 +114,9 @@ try {
   need(fs.statSync(picture).size > 15_000, `l’image est dessinée (${fs.statSync(picture).size} octets)`);
   const react = path.join(work, 'react.png');
   execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-0.4', '-i', video, '-frames:v', '1', react]);
-  need(fs.statSync(react).size > 15_000, `la scène réglée dans le JSON est dessinée (${fs.statSync(react).size} octets)`);
+  need(fs.statSync(react).size > 15_000, `la scène réglée dans film.mdsl est dessinée (${fs.statSync(react).size} octets)`);
   const lieu = path.join(work, 'lieu.png');
-  execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-3', '-i', video, '-frames:v', '1', lieu]);
+  execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-5', '-i', video, '-frames:v', '1', lieu]);
   need(fs.statSync(lieu).size > 150_000, `la scène 3D est dessinée par le moteur du paquet (${fs.statSync(lieu).size} octets)`);
   need((await fetch(`${site}/api/films/${film.id}/picture?strip=true`)).ok, 'le programme montre le film');
   console.log('Le paquet fonctionne.');
