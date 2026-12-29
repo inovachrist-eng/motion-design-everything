@@ -1,6 +1,6 @@
-# Lumière, points et traits, sans écrire de shader
+# Light, points and lines, without writing a shader
 
-`scene-hdr` est le moteur 3D de Motion Studio parti du noir : halo, flou de mouvement et flou d'objectif sont déjà là. **N'écris pas ton propre moteur WebGL** : il coûte cher et va moins vite. Quand il te manque une forme, écris-la seule, avec `code`.
+`scene-hdr` is the 3D engine of Motion Studio starting from black: halo, motion blur and lens blur are already there. **Do not write your own WebGL engine**: it is expensive and slower. When a shape is missing, write that shape alone, with `code`.
 
 ```json
 { "id": "naissance", "durationSec": 6, "narrationMode": "silent", "layers": [
@@ -16,55 +16,55 @@
   { "use": "./titre.tsx", "de": 4 } ] }
 ```
 
-Seule dans le premier calque. Les mots se posent dans les calques suivants. Tous les réglages de [scene-3d.md](scene-3d.md) marchent aussi : `vue`, `trajet`, `camera`, `lumieres`, `objets` (boîtes, métal, modèles `.glb`), `brume`, `eclat` (le halo). Le lieu de départ s'appelle `vide`.
+Alone in the first layer. The words are laid in the next layers. All the settings of [scene-3d.md](scene-3d.md) work too: `vue`, `trajet`, `camera`, `lumieres`, `objets` (boxes, metal, `.glb` models), `brume`, `eclat` (the halo). The starting place is called `vide`.
 
-## Une nuée
+## A swarm (`nuees`)
 
-| Réglage | Valeurs |
+| Setting | Values |
 | --- | --- |
-| `genre` | `points`, `traits` (chacun une ligne), `voile` (une surface), `plaque` (une pile de plaques de verre gravées) |
-| `forme` | `sphere`, `anneau`, `helice`, `plan`, `vague`, `galaxie`, `tunnel`, `nuage`, `cube`, `meduse`, `flux`, `circuit`, `ruban`, `image`, `code`. Une liste, pour passer de l'une à l'autre avec `cles` |
-| `image` | `$assets.logo` : les points se rangent sur ses parties claires (clair sur noir ou transparent). Un mot, une marque, une silhouette |
-| `nombre`, `fil` | points (20 000, un million au plus), traits (400) et segments par trait (64), rangs du voile (97) |
-| `taille` | en mètres : 0,004 à 0,02 |
-| `couleur` | une, ou deux : du début à la fin du trait |
-| `eclat` | 1 se lit bien quel que soit le nombre ; au-dessus de 1,5 le halo monte |
-| `opaque` | 0 : lumière. 1 : matière, pour un voile éclairé par `lumieres` ou de l'encre sur un `fond` clair |
-| `brillance` | pour un voile opaque : 0 mat, 1 métal, qui reflète chaque lampe comme une grande boîte de lumière |
-| `position`, `tourne`, `toupie`, `grandeur` | une forme tient dans un rayon de 1 mètre environ |
-| `desordre`, `souffle` | éparpillement en mètres ; dérive vivante |
-| `trace` | part déjà dessinée, de 0 à 1 : la tête du trait est vive |
-| `coule` | impulsions qui courent le long des traits, par seconde |
-| `egal` | pour des traits : 1, tous de la même épaisseur et du même éclat. Un dessin technique ; sans lui, un fouillis vivant |
-| `de`, `a` | secondes où elle est là |
+| `genre` | `points`, `traits` (each one a line), `voile` (a surface), `plaque` (a stack of engraved glass plates) |
+| `forme` | `sphere`, `anneau`, `helice`, `plan`, `vague`, `galaxie`, `tunnel`, `nuage`, `cube`, `meduse`, `flux`, `circuit`, `ruban`, `image`, `code`. A list, to go from one to another with `cles` |
+| `image` | `$assets.logo`: the points settle on its light parts (light on black or transparent). A word, a brand, a silhouette |
+| `nombre`, `fil` | points (20,000, one million at most), lines (400) and segments per line (64), rows of the veil (97) |
+| `taille` | in metres: 0.004 to 0.02 |
+| `couleur` | one, or two: from the start to the end of the line |
+| `eclat` | 1 reads well whatever the number; above 1.5 the halo rises |
+| `opaque` | 0: light. 1: matter, for a veil lit by `lumieres` or ink on a light `fond` |
+| `brillance` | for an opaque veil: 0 matt, 1 metal, which reflects each lamp like a large light box |
+| `position`, `tourne`, `toupie`, `grandeur` | a shape fits in a radius of about 1 metre |
+| `desordre`, `souffle` | scattering in metres; living drift |
+| `trace` | part already drawn, from 0 to 1: the head of the line is bright |
+| `coule` | pulses that run along the lines, per second |
+| `egal` | for lines: 1, all of the same thickness and brightness. A technical drawing; without it, a living tangle |
+| `de`, `a` | seconds between which it is there |
 
-`cles` : `[{ "a": 2, "eclat": 0 }, …]` avec `forme`, `eclat`, `taille`, `desordre`, `souffle`, `trace`, `grandeur`, `position`, `tourne`, et `elan` (`doux`, `droit`, `rebond`, `lance`). Un réglage part de sa valeur de départ et rejoint chaque clé où il est écrit. Écris une clé pour le tenir avant de le changer.
+`cles`: `[{ "a": 2, "eclat": 0 }, …]` with `forme`, `eclat`, `taille`, `desordre`, `souffle`, `trace`, `grandeur`, `position`, `tourne`, and `elan` (`doux`, `droit`, `rebond`, `lance`). A setting starts from its initial value and reaches each key where it is written. Write a key to hold it before changing it.
 
-`flou_mouvement` vaut 0,5, comme au cinéma. Ce qui ne bouge pas ne coûte rien de plus.
+`flou_mouvement` is 0.5, as in cinema. What does not move costs nothing more.
 
-## Une forme à toi
+## A shape of your own
 
-`"code": "./creature.wgsl"`, un fichier du projet, ou le texte directement. Une seule fonction donne la place de chaque point, trait ou surface :
+`"code": "./creature.wgsl"`, a file of the project, or the text directly. A single function gives the place of each point, line or surface:
 
 ```wgsl
-fn forme(k: f32, s: f32, t: f32) -> vec3f { // k : lequel, de 0 à 1 ; s : où dessus, de 0 à 1 ; t : seconde de la scène
+fn forme(k: f32, s: f32, t: f32) -> vec3f { // k: which one, from 0 to 1; s: where on it, from 0 to 1; t: second of the scene
   let a = s * TOUR; let r = 1. + .2 * sin(a * 5. + t);
   return vec3f(cos(a) * r, (k - .5) * .4, sin(a) * r);
 }
 ```
 
-Prêts à servir dedans : `TOUR`, `S(a, b, x)` (passage doux), `n3(p)` (bruit), `hasard3(u32(k * 65536.), 1u)`. La même fonction sert aux trois genres : des points sur un `voile` presque transparent donnent un corps. Une faute est dite avant le rendu, avec sa ligne.
+Ready to use inside: `TOUR`, `S(a, b, x)` (smooth passage), `n3(p)` (noise), `hasard3(u32(k * 65536.), 1u)`. The same function serves the three kinds: points on an almost transparent `voile` give a body. A mistake is reported before the render, with its line.
 
-## Un plan technique, un fil de fer
+## A technical plan, a wireframe
 
-- **Des plaques** : `{ "genre": "plaque", "nombre": 7, "motif": ["grille", "cercles", "rayons", "points"], "trou": [0.64, 0, 0.64, 0], "coin": 0.34, "ecart": 0.42, "opaque": 0.8, "couleur": ["#93b4cc", "#19c8ee"] }`. Motifs : `grille`, `cercles`, `rayons`, `points`, `uni` ; `motif` et `trou` se répètent d'une plaque à l'autre, quatre au plus. Elles s'empilent sur l'axe z, demi-côté d'un mètre. Dans `cles` : `ecart` les ouvre, `trace` les fait naître du centre, `balai` (de -2,4 à 3,6) y passe une bande de lumière.
-- **Des traits qui se raccordent** : une forme en morceaux avec `code` et `"egal": 1`. Chaque morceau peut arriver d'ailleurs, puis prendre sa place.
-- **La lumière de chaque trait, ou de chaque point** : à côté de `forme`, une seconde fonction, `fn eclaire(k: f32, s: f32, t: f32) -> vec2f`. Le premier nombre va de la première à la deuxième couleur, le second multiplie l'éclat. C'est ainsi qu'une vague de lumière parcourt une architecture. Un éclat de 0 cache le point : un nuage en désordre peut s'éteindre dans un objectif et ressortir en trame.
-- Une longue focale (`focale` de 2,3, caméra à 9 ou 12 mètres) rend un dessin technique ; 1,6 de près le déforme. Traits de 0,0035, fond presque noir, une trame très pâle derrière.
+- **Plates**: `{ "genre": "plaque", "nombre": 7, "motif": ["grille", "cercles", "rayons", "points"], "trou": [0.64, 0, 0.64, 0], "coin": 0.34, "ecart": 0.42, "opaque": 0.8, "couleur": ["#93b4cc", "#19c8ee"] }`. Patterns: `grille`, `cercles`, `rayons`, `points`, `uni`; `motif` and `trou` repeat from one plate to the next, four at most. They stack on the z axis, half-side of one metre. In `cles`: `ecart` opens them, `trace` makes them grow from the centre, `balai` (from -2.4 to 3.6) sweeps a band of light over them.
+- **Lines that join**: a shape in pieces with `code` and `"egal": 1`. Each piece can come from elsewhere, then take its place.
+- **The light of each line, or of each point**: beside `forme`, a second function, `fn eclaire(k: f32, s: f32, t: f32) -> vec2f`. The first number goes from the first to the second colour, the second multiplies the brightness. This is how a wave of light runs through an architecture. A brightness of 0 hides the point: a cloud in disorder can go out in a lens and come out again as a grid.
+- A long focal length (`focale` of 2.3, camera at 9 or 12 metres) renders a technical drawing; 1.6 up close distorts it. Lines of 0.0035, background almost black, a very pale grid behind.
 
-## Un vrai objet : métal, verre, lumière de studio
+## A real object: metal, glass, studio light
 
-Le lieu `vide` éclaire comme un studio photo : de grandes boîtes de lumière se reflètent dans les matières. `reflets` en règle la force (1 ; 0 l'éteint) et s'écrit aussi dans un autre lieu ; le sol `studio` les a déjà. `flou_mouvement` y vaut 0,5 : `0` pour des particules nettes au point près. Un appareil, un flacon, une montre se font en quelques lignes, sans modèle :
+The place `vide` lights like a photo studio: large light boxes reflect in the materials. `reflets` sets their strength (1; 0 turns it off) and can also be written in another place; the ground `studio` already has them. `flou_mouvement` is 0.5 there: `0` for particles sharp to the point. A camera, a bottle, a watch are made in a few lines, without a model:
 
 ```json
 { "id": "produit", "durationSec": 4, "narrationMode": "silent", "layers": [
@@ -83,16 +83,16 @@ Le lieu `vide` éclaire comme un studio photo : de grandes boîtes de lumière s
   } } ] }
 ```
 
-- **`profil`** : une ligne `[rayon, hauteur]`, de bas en haut, tournée autour de l'axe vertical. `carre` de 0 (rond) à 1 (carré aux coins doux), `arrondi` adoucit les arêtes en mètres. Sans arête adoucie, rien ne brille.
-- **Matières d'objet** : `graphite`, `chrome`, `brosse` (métal brossé en rond), `laque`, `verre`. `rugosite` de 0 (miroir) à 1 dans `{ "nom": "chrome", "rugosite": 0.3 }`. Une bande de `lampe` avec `lueur` dessine un contour lumineux.
-- **`nom` et `suit`** : ce qui suit un objet bouge et tourne avec lui, nuées comprises. Un objet avec un `nom` et sans `forme` est un axe invisible : c'est lui qu'on tourne. Des pièces qui se rejoignent font une vue éclatée.
-- Une troisième couleur dans `fond` est une lueur au milieu : l'objet sombre s'en détache.
-- Un détail tous les quelques centimètres (gorge, bague, graduation en `traits`, logo gravé en `photo`) fait croire à l'objet.
+- **`profil`**: a line `[radius, height]`, from bottom to top, turned around the vertical axis. `carre` from 0 (round) to 1 (square with soft corners), `arrondi` softens the edges in metres. Without a softened edge, nothing shines.
+- **Object materials**: `graphite`, `chrome`, `brosse` (metal brushed in circles), `laque`, `verre`. `rugosite` from 0 (mirror) to 1 in `{ "nom": "chrome", "rugosite": 0.3 }`. A strip of `lampe` with `lueur` draws a luminous outline.
+- **`nom` and `suit`**: what follows an object moves and turns with it, swarms included. An object with a `nom` and without a `forme` is an invisible axis: that is what you turn. Parts that join make an exploded view.
+- A third colour in `fond` is a glow in the middle: the dark object stands out from it.
+- A detail every few centimetres (groove, ring, graduation in `traits`, logo engraved with `photo`) makes the object believable.
 
-## Que ce soit beau
+## Making it beautiful
 
-- Un sujet, et de la vraie profondeur : quelques points gros et flous tout près de la caméra, une poussière au loin.
-- Deux couleurs au plus, plus une chaude pour ce qu'il faut regarder.
-- Laisse du noir. Si tout brille, plus rien ne brille : un `eclat` de 0,4 à 1 pour ce qui entoure, plus de 1,5 pour une seule chose. Une couleur vive et trop d'éclat donnent du blanc.
-- Des traits serrés deviennent une tache : 200 à 500 se lisent, 1 500 non.
-- La caméra avance pendant que la forme change : c'est ce qui donne le poids.
+- One subject, and real depth: a few large blurred points very close to the camera, dust far away.
+- Two colours at most, plus a warm one for what must be looked at.
+- Leave some black. If everything shines, nothing shines any more: an `eclat` of 0.4 to 1 for what surrounds, more than 1.5 for a single thing. A bright colour and too much brightness give white.
+- Tight lines become a blot: 200 to 500 can be read, 1,500 cannot.
+- The camera moves forward while the shape changes: that is what gives the weight.

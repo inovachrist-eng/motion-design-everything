@@ -1,14 +1,14 @@
-# Contribuer à Motion Studio
+# Contributing to Motion Studio
 
-## Démarrage local (Windows)
+## Local start (Windows)
 
 ```powershell
 .\scripts\start-dev.ps1
 ```
 
-Options utiles : `-Only runtime`, `-Only portail`, `-DryRun`, `-Detach`.
+Useful options: `-Only runtime`, `-Only portail`, `-DryRun`, `-Detach`.
 
-## Vérifications obligatoires avant chaque PR / commit
+## Checks required before every PR / commit
 
 ### Rust
 ```powershell
@@ -17,7 +17,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-### Portail (`portail`)
+### Portal (`portail`)
 ```powershell
 npm run lint
 npm run typecheck
@@ -25,15 +25,15 @@ npm test
 npm run build
 ```
 
-### Serveur MCP (`apps/mcp-server`)
+### MCP server (`apps/mcp-server`)
 ```powershell
 npm run typecheck
 npm test
 ```
 
-### Dérive documentaire
+### Documentation drift
 ```powershell
 node scripts/check-docs-drift.mjs --self-test
 ```
 
-Toute modification d'un contrat API, d'une migration SQLite, d'un outil MCP ou d'un Skill doit être accompagnée d'une mise à jour de `README.md` / `docs/*.md` (vérifiée automatiquement par `.github/workflows/pipeline.yml`).
+Any change to an API contract, a SQLite migration, an MCP tool or a Skill must come with an update of `README.md` / `docs/*.md` (checked automatically by `.github/workflows/pipeline.yml`).

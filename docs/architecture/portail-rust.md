@@ -1,126 +1,126 @@
-# Du portail web à une application Rust
+# From the web portal to a Rust application
 
-Décidé par la personne le 29 décembre 2026 : l'interface passe entièrement en Rust. Elle doit d'abord égaler le portail, puis le dépasser.
-Ce fichier tient l'état. La fenêtre s'ouvre par un programme d'essai (`crates/ms-app`, exemple `ouvre`) ; elle n'est pas encore dans le programme installé.
+Decided by the person on 29 December 2026: the interface moves entirely to Rust. It must first equal the portal, then go beyond it.
+This file holds the state. The window is opened by a test program (`crates/ms-app`, example `ouvre`); it is not yet in the installed program.
 
-## Pourquoi
+## Why
 
-Aujourd'hui, le programme (`crates/ms-runtime`) est déjà en Rust, avec son icône dans la zone des icônes masquées. Il pèse 12 Mo (mesuré le 29 décembre, fenêtre absente). Mais il montre son interface dans le navigateur de la personne.
+Today, the program (`crates/ms-runtime`) is already in Rust, with its icon in the hidden icons area. It weighs 12 MB (measured on 29 December, without the window). But it shows its interface in the person's browser.
 
-| Ouvert en même temps | Aujourd'hui | Avec l'application Rust | Et avec Claude lancé depuis l'application |
+| Open at the same time | Today | With the Rust application | And with Claude started from the application |
 | --- | ---: | ---: | ---: |
-| Brave | 720 Mo | 0 | 0 |
-| Motion Studio | 250 Mo | 50 à 150 Mo | 50 à 150 Mo |
-| Claude | 1 200 Mo | 1 200 Mo | 200 à 600 Mo |
-| **Total** | **2 170 Mo** | **1 250 à 1 350 Mo** | **250 à 750 Mo** |
+| Brave | 720 MB | 0 | 0 |
+| Motion Studio | 250 MB | 50 to 150 MB | 50 to 150 MB |
+| Claude | 1,200 MB | 1,200 MB | 200 to 600 MB |
+| **Total** | **2,170 MB** | **1,250 to 1,350 MB** | **250 to 750 MB** |
 
-La première colonne vient de la personne. Les autres sont des **estimations**, à remplacer par des mesures à l'étape 1. Mesuré le même jour : la fenêtre de Claude tient 983 Mo et son moteur 595 Mo, avec sept processus de moteur ouverts.
-Le rendu garde son navigateur invisible pour dessiner les films : cette mémoire-là ne change pas.
+The first column comes from the person. The others are **estimates**, to be replaced by measurements at step 1. Measured the same day: Claude's window takes 983 MB and its engine 595 MB, with seven engine processes open.
+The render keeps its invisible browser to draw the films: that memory does not change.
 
-## Où ça en est, le 29 décembre 2026
+## Where it stands, on 29 December 2026
 
-L'outil est **egui** (`eframe` 0.38.1). Slint n'a pas été mesuré : la comparaison prévue à l'étape 1 n'a donc pas été faite en entier.
+The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison planned at step 1 was therefore not fully done.
 
-| Partie | État |
+| Part | State |
 | --- | --- |
-| Accueil, chaque film en dossier de verre | Écrit |
-| Espace de travail : le film prend la place, la barre de discussion est en bas | Écrit |
-| Montage à la demande : frise, déplacer, doubler, raccourcir, retirer un plan, tirer sa fin | Écrit. La voix enregistrée ne suit pas les plans |
-| Discussion : réflexion, étapes, sous-agents, permission, connexion | Écrit |
-| Page Modèles : 30 IA, clés, modèles, consommation | Écrit |
-| Connexion en un clic : le navigateur s'ouvre, le programme manquant s'installe | Écrit pour Claude, ChatGPT, Copilot, Grok et OpenCode ; Antigravity, déjà installé, se connecte pareil. Gemini, Cursor, Kimi, Vibe et Qwen renvoient à leur page |
-| Jauge de mémoire de l'IA, dans la conversation | Écrit |
-| Lecture de la vraie vidéo avec le son | Pas commencé. On voit une image par plan |
-| Atelier, Voix, Bibliothèque, Réglages, anglais | Pas commencé |
-| Fenêtre dans `ms-runtime`, fermeture vers l'icône masquée | Pas commencé |
+| Home, each film as a glass folder | Written |
+| Workspace: the film takes the space, the chat bar is at the bottom | Written |
+| Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end | Written. The recorded voice does not follow the shots |
+| Chat: thinking, steps, sub-agents, permission, connection | Written |
+| Models page: 30 AIs, keys, models, usage | Written |
+| One-click connection: the browser opens, the missing program is installed | Written for Claude, ChatGPT, Copilot, Grok and OpenCode; Antigravity, already installed, connects the same way. Gemini, Cursor, Kimi, Vibe and Qwen send to their own page |
+| Gauge of the AI's memory, in the conversation | Written |
+| Playing the real video with sound | Not started. One picture per shot is shown |
+| Atelier, Voices, Library, Settings, English | Not started |
+| Window in `ms-runtime`, closing to the hidden icon | Not started |
 
-Les IA sont dans `crates/ms-agents`, sans fenêtre : trois portes (`acp.rs`, `claude.rs`, `service.rs`), un seul langage d'événements. Antigravity parle ACP avec `agy acp`, vérifié sur le PC jusqu'à sa demande de connexion.
+The AIs are in `crates/ms-agents`, without a window: three doors (`acp.rs`, `claude.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
 
-**« Se connecter »** (`porte.rs`, `pose.rs`). Si le programme de la marque manque, l'application prend le paquet officiel sur npm, à la version que le paquet principal désigne, vérifie son empreinte SHA-512, puis le range dans `ia/` du dossier de données. Sans empreinte juste, rien n'est gardé. Le programme ouvre ensuite le navigateur ; seul « connecté » revient à l'application. Il s'arrête avec la fenêtre. Il n'y a pas encore de mise à jour de ces programmes.
+**"Se connecter"** (Connect) (`porte.rs`, `pose.rs`). If the brand's program is missing, the application takes the official package on npm, at the version named by the main package, checks its SHA-512 fingerprint, then stores it in `ia/` in the data folder. Without a correct fingerprint, nothing is kept. The program then opens the browser; only "connected" comes back to the application. It stops with the window. There is no update of these programs yet.
 
-**La jauge** (`jauge.rs`, `memoire.rs`). Le total et la taille viennent de l'IA : `modelUsage` pour Claude, `usage_update` pour ACP, la liste des modèles pour les services. La répartition est estimée d'après les mots passés par l'application, et l'écran le dit. À partir de 80 %, elle propose de repartir à neuf. Un prix n'est montré que si l'IA l'annonce.
+**The gauge** (`jauge.rs`, `memoire.rs`). The total and the size come from the AI: `modelUsage` for Claude, `usage_update` for ACP, the list of models for the services. The breakdown is estimated from the words that went through the application, and the screen says so. From 80%, it offers to start afresh. A price is shown only if the AI announces it.
 
-## Règles
+## Rules
 
-- L'application est une nouvelle partie du même programme : `crates/ms-app`, lancée par `ms-runtime`. Elle appelle `ms-films` directement, sans passer par le réseau.
-- Le serveur local et les outils MCP restent tous. Ce que fait une IA de l'extérieur se voit dans la fenêtre au même moment.
-- Fermer la fenêtre la détruit et rend sa mémoire. L'icône reste, les rendus continuent. Seul « Quitter » arrête tout.
-- L'ancien portail reste utilisable jusqu'à ce que la personne accepte le dernier écran.
-- Le cycle de travail de chaque écran est dans `.claude/rules/interface.md` : photo, écriture, impeccable, anti-slop, comparaison, avis.
+- The application is a new part of the same program: `crates/ms-app`, started by `ms-runtime`. It calls `ms-films` directly, without going through the network.
+- The local server and the MCP tools all stay. What an AI does from outside is seen in the window at the same moment.
+- Closing the window destroys it and gives back its memory. The icon stays, the renders continue. Only "Quitter" (Quit) stops everything.
+- The old portal stays usable until the person accepts the last screen.
+- The working cycle of each screen is in `.claude/rules/interface.md`: photo, writing, impeccable, anti-slop, comparison, opinion.
 
-## Étapes
+## Steps
 
-| | Contenu | Fini quand |
+| | Content | Finished when |
 | --- | --- | --- |
-| 1 | **Essai qui choisit l'outil.** La même page Accueil, simple, avec egui et avec Slint : polices du portail, image arrondie, ombre, défilement, une surface du moteur 3D | Mémoire ouverte et fermée, démarrage, fluidité et ressemblance mesurés sur le petit PC. Un seul outil reste |
-| 2 | **La fenêtre.** Navigation, thème clair et sombre, deux langues, clavier, icône masquée, une seule copie à la fois | Fermer puis rouvrir dix fois ne fait pas grossir la mémoire |
-| 3 | **Accueil et Réglages** | Acceptés par la personne |
-| 4 | **Création.** Vidéo avec le son, dessin en direct, remarques sur l'image, frise de montage, code du film, versions | Une remarque arrive à l'IA ; un plan change par la frise ou par le code |
-| 5 | **Les IA** : chat, connexion directe, clés d'API, modèles sur ce PC, sous-agents | Un film de dix secondes fait sans sortir de l'application, avec une IA de chaque porte |
-| 6 | **Voix, Bibliothèque, Atelier** et son réseau vivant | Acceptés ; le réseau reste fluide |
-| 7 | **Dépasser** : voir plus bas, puis retirer l'ancien portail | Avis de la personne |
+| 1 | **Trial that chooses the tool.** The same simple Home page, with egui and with Slint: the portal's fonts, rounded picture, shadow, scrolling, a surface of the 3D engine | Memory open and closed, startup, smoothness and likeness measured on the small PC. Only one tool remains |
+| 2 | **The window.** Navigation, light and dark theme, two languages, keyboard, hidden icon, a single copy at a time | Closing then reopening ten times does not make the memory grow |
+| 3 | **Home and Settings** | Accepted by the person |
+| 4 | **Creation.** Video with sound, live drawing, remarks on the picture, editing timeline, code of the film, versions | A remark reaches the AI; a shot changes through the timeline or through the code |
+| 5 | **The AIs**: chat, direct connection, API keys, models on this PC, sub-agents | A ten-second film made without leaving the application, with one AI from each door |
+| 6 | **Voices, Library, Atelier** and its living network | Accepted; the network stays smooth |
+| 7 | **Going beyond**: see below, then remove the old portal | The person's opinion |
 
-## Les parties difficiles
+## The difficult parts
 
-| Partie | Pourquoi | Première idée |
+| Part | Why | First idea |
 | --- | --- | --- |
-| La vidéo et son son | Aucun des deux outils ne la lit seul : à vérifier | Le lecteur de Windows (Media Foundation), image envoyée à la carte graphique |
-| L'accueil animé | Écrit avec GSAP et des dessins SVG | Le refaire avec `ms-scene`, en vraie 3D |
-| Le réseau de l'atelier | 365 lignes de dessin | Le calcul (`living-graph.ts`) se traduit ; le dessin va à la carte graphique |
-| La qualité du texte | Le navigateur y excelle | Comparée à l'étape 1, en petit et en grand |
-| Les lecteurs d'écran et le clavier | Donnés par le navigateur | AccessKit, à vérifier dans les deux outils |
+| The video and its sound | Neither of the two tools plays it alone: to be checked | The Windows player (Media Foundation), picture sent to the graphics card |
+| The animated home | Written with GSAP and SVG drawings | Redo it with `ms-scene`, in real 3D |
+| The atelier's network | 365 lines of drawing | The computation (`living-graph.ts`) can be translated; the drawing goes to the graphics card |
+| The quality of the text | The browser excels at it | Compared at step 1, small and large |
+| Screen readers and the keyboard | Given by the browser | AccessKit, to be checked in both tools |
 
-## Les IA dans l'application
+## The AIs in the application
 
-Demandé le 29 décembre 2026 : les vingt IA les plus utilisées, reliées directement ou par API, avec une discussion claire et des sous-agents. L'application reste pilotable de l'extérieur par le MCP, comme aujourd'hui.
+Requested on 29 December 2026: the twenty most used AIs, connected directly or by API, with a clear chat and sub-agents. The application can still be driven from outside through the MCP, as today.
 
-Trois portes, un seul chat :
+Three doors, a single chat:
 
-| Porte | Qui paie | Pour qui | Comment |
+| Door | Who pays | For whom | How |
 | --- | --- | --- | --- |
-| **Directe** | L'abonnement de la personne | Claude, Codex (ChatGPT), Gemini, Copilot, Cursor, Grok, Kimi, Mistral Vibe, OpenCode, Junie, Kiro, Cline | Le programme de chaque marque, déjà installé et connecté par la personne, lancé par le protocole ouvert ACP |
-| **Par clé d'API** | À l'usage | OpenAI, Anthropic, Google, DeepSeek, Qwen, Kimi, Z.ai (GLM), MiniMax, Mistral, xAI, Meta, Groq, OpenRouter | Deux formes de message suffisent : celle d'OpenAI et celle d'Anthropic |
-| **Sur ce PC** | Rien | LM Studio, Ollama | Même forme qu'OpenAI, adresse locale |
+| **Direct** | The person's subscription | Claude, Codex (ChatGPT), Gemini, Copilot, Cursor, Grok, Kimi, Mistral Vibe, OpenCode, Junie, Kiro, Cline | Each brand's program, already installed and connected by the person, started through the open protocol ACP |
+| **By API key** | Per use | OpenAI, Anthropic, Google, DeepSeek, Qwen, Kimi, Z.ai (GLM), MiniMax, Mistral, xAI, Meta, Groq, OpenRouter | Two message shapes are enough: OpenAI's and Anthropic's |
+| **On this PC** | Nothing | LM Studio, Ollama | Same shape as OpenAI, local address |
 
-- Un modèle qui ne sait pas appeler d'outils ne peut pas faire de film : il est montré comme tel, pas caché.
-- Une clé se tape dans l'application et va dans le coffre de Windows. Jamais dans un fichier, un journal ou un film.
-- L'application ne demande, ne lit et ne garde jamais un mot de passe ou un jeton d'abonnement. Anthropic interdit à un logiciel tiers de proposer la connexion claude.ai sans accord : relire ses règles avant de distribuer la porte directe pour Claude.
-- Antigravity : `agy acp` le lance dans l'application, et `agy mcp add` lui donne les outils de Motion Studio de l'extérieur.
+- A model that cannot call tools cannot make a film: it is shown as such, not hidden.
+- A key is typed in the application and goes into the Windows vault. Never in a file, a journal or a film.
+- The application never asks for, reads or keeps a password or a subscription token. Anthropic forbids third-party software from offering the claude.ai connection without an agreement: reread its rules before distributing the direct door for Claude.
+- Antigravity: `agy acp` starts it in the application, and `agy mcp add` gives it Motion Studio's tools from outside.
 
-**Le chef d'orchestre.** Pour les portes « clé » et « sur ce PC », l'application tient elle-même la boucle : méthode du skill `mde`, outils du serveur MCP, budget de tokens, arrêt à tout moment.
-Les sous-agents ont un rôle, un contexte court et des outils limités : écriture, image, son, relecture. Ils écrivent chacun leur scène, jamais la même. Sur 8 Go, un seul rendu à la fois, quel que soit leur nombre.
+**The conductor.** For the "key" and "on this PC" doors, the application runs the loop itself: method of the `mde` skill, tools of the MCP server, token budget, stop at any moment.
+The sub-agents have a role, a short context and limited tools: writing, picture, sound, review. Each writes its own scene, never the same one. On 8 GB, a single render at a time, whatever their number.
 
-## L'écran Création
+## The Creation screen
 
-Refait le 29 décembre à la demande de la personne : le premier essai, avec la frise et un panneau toujours ouverts, ne lui plaisait pas.
+Redone on 29 December at the person's request: they did not like the first attempt, with the timeline and a panel always open.
 
-| Zone | Contenu |
+| Zone | Content |
 | --- | --- |
-| Centre | Le film, dans toute la place, avec la lumière du plan derrière lui |
-| Bas | La barre de discussion, la même sur l'accueil |
-| Gauche | L'icône de l'IA ouvre la conversation |
-| En montage | La frise vient d'en bas, le plan et son code viennent de droite. L'application propose ce mode à l'ouverture d'un film et après un changement de l'IA |
+| Centre | The film, in the whole space, with the light of the shot behind it |
+| Bottom | The chat bar, the same as on the home page |
+| Left | The AI's icon opens the conversation |
+| When editing | The timeline comes from below, the shot and its code come from the right. The application offers this mode when a film is opened and after a change by the AI |
 
-- Le code suit le plan choisi : cliquer un plan montre ses lignes. Une faute se dit sous sa ligne, et le film garde sa dernière version juste.
-- Chaque geste de l'IA est une ligne courte qui se déplie. Un changement montre avant et après, et s'annule.
-- Un changement fait à la main et un changement de l'IA passent par le même chemin : mêmes contrôles, même retour en arrière.
+- The code follows the chosen shot: clicking a shot shows its lines. A mistake is stated under its line, and the film keeps its last correct version.
+- Each action of the AI is a short line that unfolds. A change shows before and after, and can be undone.
+- A change made by hand and a change by the AI go through the same path: same checks, same way back.
 
-## Idées prises à « Aqui Studio »
+## Ideas taken from "Aqui Studio"
 
-Vidéo montrée par la personne : une application de montage faite par un créateur, reliée à son abonnement d'IA.
+Video shown by the person: an editing application made by a creator, connected to his AI subscription.
 
-| Son idée | Chez nous |
+| His idea | With us |
 | --- | --- |
-| Styles montrés par de vraies vidéos, avec une phrase et « pour quoi c'est fait » | La Bibliothèque devient des styles qu'on regarde bouger, choisis avant d'écrire |
-| Coller le lien d'une vidéo pour en tirer un style | Étudier une vidéo **de la personne** ou libre, garder rythme, cadrage et textes, puis effacer la copie. Jamais recopier une œuvre |
-| Trois tâches en haut de l'accueil : à monter, à publier, échouée | L'accueil dit ce qui attend la personne : retours à lire, rendu fini, rendu échoué |
-| Banque de sons à écouter puis choisir | Nos bruitages et musiques libres, avec leur licence |
-| « Agent connecté » toujours visible | L'IA reliée, en bas du menu |
+| Styles shown through real videos, with a sentence and "what it is made for" | The Library becomes styles you watch moving, chosen before writing |
+| Paste the link of a video to draw a style from it | Study a video that is **the person's own** or free to use, keep rhythm, framing and text, then delete the copy. Never copy a work |
+| Three tasks at the top of the home page: to edit, to publish, failed | The home page says what is waiting for the person: feedback to read, render finished, render failed |
+| Sound bank to listen to, then choose | Our free sound effects and music, with their licence |
+| "Agent connected" always visible | The connected AI, at the bottom of the menu |
 
-## Dépasser le portail
+## Going beyond the portal
 
-- Le dessin en cours montré directement, au lieu d'une photo toutes les 1,5 seconde.
-- L'avancement du rendu sur l'icône de la barre des tâches, et une annonce de Windows quand c'est fini.
-- Glisser une image, un son ou un modèle 3D dans la fenêtre pour l'ajouter au film.
-- Le moteur 3D dans l'interface elle-même, pas seulement dans les films.
-- Une ouverture en moins d'une seconde : à mesurer.
+- The drawing in progress shown directly, instead of a photo every 1.5 seconds.
+- The progress of the render on the taskbar icon, and a Windows notification when it is finished.
+- Drag a picture, a sound or a 3D model into the window to add it to the film.
+- The 3D engine in the interface itself, not only in the films.
+- Opening in less than a second: to be measured.

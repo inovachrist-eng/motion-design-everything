@@ -2,12 +2,14 @@
 nom: De vraies images
 type: lecon
 resume: Le manque de photos est le premier reproche : chercher des images et des vidéos réelles avant de dessiner
-mots: [photo, video, media, images, reel]
+nom-en: Real images
+resume-en: The lack of photos is the first complaint: look for real images and videos before drawing
+mots: [photo, video, media, images, reel, picture, footage, real, stock]
 etat: essai
 version: 1
 origine: Motion Studio
 ---
 
-Un film fait de formes et de cartes paraît vide, même bien animé. Avant d'écrire les scènes, lister ce que la voix nomme (un lieu, un geste, un objet, une personne) et chercher une image réelle pour chacun avec `search_stock_media`.
+A film made of shapes and cards looks empty, even well animated. Before writing the scenes, list what the voice names (a place, a gesture, an object, a person) and look for a real image for each with `search_stock_media`.
 
-Garder la licence avec le fichier. Une image forte vaut mieux que quatre moyennes. Elle prend vie avec [[plans-en-profondeur]].
+Keep the licence with the file. One strong image is better than four average ones. It comes alive with [[plans-en-profondeur]].

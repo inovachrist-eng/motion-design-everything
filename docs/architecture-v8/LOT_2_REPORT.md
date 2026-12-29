@@ -1,44 +1,44 @@
-# Lot 2 — Rapport
+# Lot 2: Report
 
-Date : 2026-12-26. Branche : `mde-v8/lot-2`. **Les trois critères mesurables sont atteints. Le quatrième, « meilleure que la v5 », est validé par l'utilisateur le 2026-12-26.**
+Date: 2026-12-26. Branch: `mde-v8/lot-2`. **The three measurable criteria are met. The fourth, "better than v5", was approved by the user on 2026-12-26.**
 
-| Critère | Résultat |
+| Criterion | Result |
 |---|---|
-| Aucune coupe dans la séquence | 0 détectée sur 25 s, et caméra vérifiée image par image sur une séquence de test |
-| Objet porté à ≤ 1 px | Oui, mesuré dans Chrome juste avant et à l'arrivée |
-| Rendu continu = rendu segmenté (≥ 50 dB) | 603 images : 397 identiques, minimum 73,9 dB |
-| Séquence jugée meilleure que la v5 | Oui, « c'est déjà mieux » |
+| No cut in the sequence | 0 detected over 25 s, and camera checked frame by frame on a test sequence |
+| Carried object at ≤ 1 px | Yes, measured in Chrome just before and on arrival |
+| Continuous render = segmented render (≥ 50 dB) | 603 frames: 397 identical, minimum 73.9 dB |
+| Sequence judged better than v5 | Yes, "it is already better" |
 
-Rendu : 57,6 s pour 603 images en 1080p, soit 0,096 s par image (un seul passage, profil unique, i5-7300U).
+Render: 57.6 s for 603 frames in 1080p, which is 0.096 s per frame (a single run, a single profile, i5-7300U).
 
-## La séquence
+## The sequence
 
-`entrainement/3/v8/` (ignoré par Git, sur ce disque seulement) : `project.mde8.json`, `paradoxe-v8.mp4`, `comparaison-v5-v8.mp4`.
+`entrainement/3/v8/` (ignored by Git, on this disk only): `project.mde8.json`, `paradoxe-v8.mp4`, `comparaison-v5-v8.mp4`.
 
-1,3 million de milliards de yens → 7 260 Md€ → barre du Japon, puis France → parlement japonais → schéma dette / PIB = 207 %.
+1.3 million billion yen → €7,260bn → bar of Japan, then France → Japanese parliament → debt / GDP diagram = 207%.
 
-- Narration réelle, 25,1 s, 9 beats, chaque entrée calée sur un mot.
-- France : 3 460 Md€ fin 2025 ([Insee](https://www.insee.fr/fr/statistiques/8955019)). Japon : chiffre de la narration, non recoupé.
-- Photo : Daderot, Wikimedia Commons, CC0, recadrée pour écarter des enseignes. Contenu vérifié par une IA : confirmation humaine attendue.
+- Real narration, 25.1 s, 9 beats, each entrance timed to a word.
+- France: €3,460bn at the end of 2025 ([Insee](https://www.insee.fr/fr/statistiques/8955019)). Japan: figure from the narration, not cross-checked.
+- Photo: Daderot, Wikimedia Commons, CC0, reframed to leave out shop signs. Content checked by an AI: human confirmation awaited.
 
-## Livré
+## Delivered
 
-- `packages/mde-stage` : plateau (position, mouvement et dessin séparés), *magic move*, travelling, clips image par image, mesure réelle des textes, rendu et encodage.
-- Genres dessinés : `number`, `text`, `quote`, `bar-chart`, `line-chart`, `flow`, `clip`, `photo`. Tout autre genre arrête le rendu avec un message.
-- `mde8.mjs render`. Il refuse une narration différente de celle qui a été alignée, et un film qui n'a pas le bon nombre d'images.
+- `packages/mde-stage`: stage (position, movement and drawing separated), *magic move*, tracking shot, clips frame by frame, real measurement of the texts, render and encoding.
+- Kinds drawn: `number`, `text`, `quote`, `bar-chart`, `line-chart`, `flow`, `clip`, `photo`. Any other kind stops the render with a message.
+- `mde8.mjs render`. It refuses a narration different from the one that was aligned, and a film that does not have the right number of frames.
 
-## Ce que le moteur a refusé pendant ce lot
+## What the engine refused during this lot
 
-- « 207 % » cité dans une phrase où il n'est pas dit.
-- Un zoom avant suivi d'un recul : deux inversions en 10 s. Le zoom a été retiré, la règle n'a pas bougé.
+- "207 %" quoted in a sentence where it is not said.
+- A zoom in followed by a move back: two reversals in 10 s. The zoom was removed, the rule did not move.
 
-Tests : 227 TypeScript réussis, dont 11 nouveaux ; `docs:check` sans erreur.
+Tests: 227 TypeScript passed, including 11 new ones; `docs:check` without errors.
 
-## Limites
+## Limits
 
-- `clip`, `quote` et `line-chart` sont testés mais pas encore montrés dans un vrai passage.
-- La vitesse de la caméra revient à zéro entre deux mouvements ; la reprise de vitesse prévue au § 2 de la spécification n'est pas faite.
-- Le cadrage est contrôlé à l'arrivée, pas sur toute la trajectoire. Contraste et masquage : lot 3.
-- `rack` ne produit pas encore de mise au point.
-- Une seule apparence, définie dans `theme.ts` ; `tokensRef` n'est pas encore lu.
-- Pas de bruitages ni de musique. La reprise après un arrêt viendra au lot 3.
+- `clip`, `quote` and `line-chart` are tested but not yet shown in a real passage.
+- The camera speed goes back to zero between two movements; the carrying over of speed planned in § 2 of the specification is not done.
+- The framing is checked on arrival, not over the whole trajectory. Contrast and hiding: lot 3.
+- `rack` does not produce a focus effect yet.
+- A single look, defined in `theme.ts`; `tokensRef` is not read yet.
+- No sound effects and no music. Resuming after a stop will come in lot 3.

@@ -1,12 +1,12 @@
-# Fonctionnalités à adopter (P0 / P1)
+# Features to adopt (P0 / P1)
 
-Chaque fonctionnalité retenue résout un besoin réel de MDE avec une complexité faible et zéro nouvelle dépendance lourde.
+Each feature retained solves a real need of MDE with low complexity and zero new heavy dependency.
 
-| Priorité | Fonctionnalité | Inspiration | Implémentation MDE | Impact |
+| Priority | Feature | Inspiration | MDE implementation | Impact |
 |---|---|---|---|---|
-| **P0** | **`llms.txt` racine (< 50 lignes)** + ressource MCP `motion://llms.txt` | `givemotion` | `llms.txt` + `apps/mcp-server/src/index.ts` | Découverte instantanée du moteur par n'importe quel agent IA. |
-| **P0** | **Écosystème de skills modulaires `skills/mde/`** | `hyperframes`, `MotionCraft` | `skills/mde/SKILL.md` + `references/` + 5 sous-skills (`composition`, `animation`, `vector-design`, `storytelling`, `quality-control`) | Routage progressif sans saturer le contexte LLM. |
-| **P0** | **Planche-contact (`contact-sheet`)** | `motionforge`, `ft-motion` | `scripts/contact-sheet.mjs` + outil MCP `build_contact_sheet` | Inspection visuelle en une seule image avant rendu 1080p. |
-| **P0** | **Alignement automatique de fin audio (`apad` + `-t`)** | Audit interne MDE (`v5`/`v6`) | `scripts/render-artistique.mjs` (branche concat finale non-beat) | Élimine la dérive audio/vidéo résiduelle sur les exports longs. |
-| **P1** | **Primitives physiques & perceptuelles** | `genmotion`, `ft-motion` | `packages/artistique/src/physics.ts` (`solveSpring`, `mixOklabHex`, `seededNoise`) | Transitions de couleur perceptuelles (OKLab), ressorts exacts, bruit 100 % déterministe. |
-| **P1** | **Alerte `TEXT_DENSITY_HIGH` (> 4.5 mots/s)** | `motionforge` (`textcheck.mjs`) | `packages/artistique/src/validate.ts` (warning non bloquant) | Protège la lisibilité et le rythme sans bloquer les cas éditoriaux spéciaux. |
+| **P0** | **Root `llms.txt` (< 50 lines)** + MCP resource `motion://llms.txt` | `givemotion` | `llms.txt` + `apps/mcp-server/src/index.ts` | Instant discovery of the engine by any AI agent. |
+| **P0** | **Modular skill ecosystem `skills/mde/`** | `hyperframes`, `MotionCraft` | `skills/mde/SKILL.md` + `references/` + 5 sub-skills (`composition`, `animation`, `vector-design`, `storytelling`, `quality-control`) | Progressive routing without saturating the LLM context. |
+| **P0** | **Contact sheet (`contact-sheet`)** | `motionforge`, `ft-motion` | `scripts/contact-sheet.mjs` + MCP tool `build_contact_sheet` | Visual inspection in a single picture before a 1080p render. |
+| **P0** | **Automatic alignment of the end of the audio (`apad` + `-t`)** | Internal MDE audit (`v5`/`v6`) | `scripts/render-artistique.mjs` (final non-beat concat branch) | Eliminates the residual audio/video drift on long exports. |
+| **P1** | **Physical & perceptual primitives** | `genmotion`, `ft-motion` | `packages/artistique/src/physics.ts` (`solveSpring`, `mixOklabHex`, `seededNoise`) | Perceptual colour transitions (OKLab), exact springs, 100% deterministic noise. |
+| **P1** | **Alert `TEXT_DENSITY_HIGH` (> 4.5 words/s)** | `motionforge` (`textcheck.mjs`) | `packages/artistique/src/validate.ts` (non-blocking warning) | Protects readability and rhythm without blocking the special editorial cases. |

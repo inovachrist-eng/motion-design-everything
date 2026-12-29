@@ -1,76 +1,76 @@
-# Crédits
+# Credits
 
-Nous sommes à l'ère de l'IA. Motion Design Everything (MDE) n'est pas né de rien : il a été construit avec des IA, avec des logiciels libres, et en s'inspirant du travail d'autres personnes. Cette page dit ce qui vient d'où.
+We are in the age of AI. Motion Design Everything (MDE) did not come from nothing: it was built with AIs, with free software, and by drawing on other people's work. This page says what comes from where.
 
-Un nom cité ici ne veut pas dire que son auteur soutient MDE ou y participe.
+A name listed here does not mean that its author supports MDE or takes part in it.
 
-## Les IA qui ont aidé
+## The AIs that helped
 
-| IA | Créée par |
+| AI | Made by |
 | --- | --- |
-| [Claude](https://claude.com) (avec Claude Code) | Anthropic |
+| [Claude](https://claude.com) (with Claude Code) | Anthropic |
 | [ChatGPT](https://chatgpt.com) | OpenAI |
 | [DeepSeek](https://www.deepseek.com) | DeepSeek |
 | [Antigravity](https://antigravity.google) | Google |
 
-La direction, les choix et la validation viennent de l'auteur du projet, [inovachrist-eng](https://github.com/inovachrist-eng).
+The direction, the choices and the validation come from the author of the project, [inovachrist-eng](https://github.com/inovachrist-eng).
 
-## Ce qui est copié dans ce dépôt
+## What is copied in this repository
 
-Ces fichiers ont été écrits par d'autres. Ils gardent leur licence d'origine.
+These files were written by others. They keep their original licence.
 
-| Quoi | Où | Licence |
+| What | Where | Licence |
 | --- | --- | --- |
-| [HyperFrames](https://github.com/heygen-com/hyperframes) (HeyGen) : compétence sur les médias | `.agents/skills/media-use` | [Apache-2.0](licenses/hyperframes-LICENSE.txt) |
-| [Impeccable](https://github.com/pbakaus/impeccable) (pbakaus) : compétence de design | `.agents/skills/impeccable` | [Apache-2.0](licenses/impeccable-LICENSE.txt), [notice](licenses/impeccable-NOTICE.md) |
-| Bruitages Pixabay, repris du skill ci-dessus. Absents du logiciel à télécharger, qui calcule les siens | `packages/mde-render/sfx` | [Pixabay](packages/mde-render/sfx/CREDITS.md) |
-| Deux plans de la vidéo « Le point sur les i » : un cerf-volant (Rajeev) et une fête (Mikhail), sur Pexels | `docs/guide-visuel/le-point-sur-les-i.mp4` | [Pexels](https://www.pexels.com/license/) |
-| Police EB Garamond | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-eb-garamond.txt) |
-| Police Inter | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-inter.txt) |
-| Police Bricolage Grotesque (`affiche.woff2`) | `packages/atelier-depart/scripts/polices` | [OFL](packages/atelier-depart/scripts/polices/OFL-affiche.txt) |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) (HeyGen): skill about media | `.agents/skills/media-use` | [Apache-2.0](licenses/hyperframes-LICENSE.txt) |
+| [Impeccable](https://github.com/pbakaus/impeccable) (pbakaus): design skill | `.agents/skills/impeccable` | [Apache-2.0](licenses/impeccable-LICENSE.txt), [notice](licenses/impeccable-NOTICE.md) |
+| Pixabay sound effects, taken from the skill above. Not in the software to download, which computes its own | `packages/mde-render/sfx` | [Pixabay](packages/mde-render/sfx/CREDITS.md) |
+| Two shots of the video "Le point sur les i": a kite (Rajeev) and a party (Mikhail), from Pexels | `docs/guide-visuel/le-point-sur-les-i.mp4` | [Pexels](https://www.pexels.com/license/) |
+| EB Garamond font | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-eb-garamond.txt) |
+| Inter font | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-inter.txt) |
+| Bricolage Grotesque font (`affiche.woff2`) | `packages/atelier-depart/scripts/polices` | [OFL](packages/atelier-depart/scripts/polices/OFL-affiche.txt) |
 
-## Les projets dont nous avons repris des idées
+## The projects whose ideas we reused
 
-Nous avons étudié ces projets avant d'écrire notre propre version. Le détail est dans [la recherche sur les moteurs externes](docs/archives/recherche/external-motion-engines/README.md).
+We studied these projects before writing our own version. The detail is in [the research on external engines](docs/archives/recherche/external-motion-engines/README.md).
 
-| Projet | Ce qu'il nous a appris | Licence |
+| Project | What it taught us | Licence |
 | --- | --- | --- |
-| [HyperFrames](https://github.com/heygen-com/hyperframes) | Des compétences chargées petit à petit par l’IA, et des idées de relecture : décrire l’image comme un inconnu, classer les défauts | Apache-2.0 |
-| [givemotion](https://github.com/givemotion/givemotion) | Le fichier `llms.txt`, qui présente le moteur à une IA | MIT |
-| [MotionCraft](https://github.com/ahmdd4vd/MotionCraft) | Des compétences découpées par métier | MIT |
-| [MotionForge](https://github.com/aykutucesai/motionforge) | La planche-contact et l'alerte sur les textes trop denses | MIT |
-| [ft-motion](https://github.com/imserhatdemir/ft-motion) | La planche-contact et les mouvements calculés | MIT |
-| [Genmotion](https://github.com/Afnanksalal/genmotion) | Les ressorts, les couleurs et le bruit reproductibles | MIT |
-| [Impeccable](https://github.com/pbakaus/impeccable) | L'exigence de finition visuelle, chercher hors du cliché, rendre plus fort sans ajouter d'effets | Apache-2.0 |
-| [Taste Skill](https://github.com/Leonxlnx/taste-skill) | Finir un dessin, le moment fort tiré d'un fait, les tics d'écriture des IA | MIT |
-| [skill-motion-graphic](https://github.com/hculap/skill-motion-graphic) | La critique notée, avec une règle pour s'arrêter | MIT |
-| [motion-design-skills](https://github.com/iart-ai/motion-design-skills) (iart-ai) | Un langage de mouvement par film | MIT |
-| [motion-design-skills](https://github.com/iamsaipreetham/motion-design-skills) (iamsaipreetham) | Des recettes par type de film, le tableau des défauts | MIT |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | Skills loaded little by little by the AI, and review ideas: describe the picture as a stranger would, rank the defects | Apache-2.0 |
+| [givemotion](https://github.com/givemotion/givemotion) | The `llms.txt` file, which introduces the engine to an AI | MIT |
+| [MotionCraft](https://github.com/ahmdd4vd/MotionCraft) | Skills split by trade | MIT |
+| [MotionForge](https://github.com/aykutucesai/motionforge) | The contact sheet and the warning about text that is too dense | MIT |
+| [ft-motion](https://github.com/imserhatdemir/ft-motion) | The contact sheet and computed movements | MIT |
+| [Genmotion](https://github.com/Afnanksalal/genmotion) | Reproducible springs, colours and noise | MIT |
+| [Impeccable](https://github.com/pbakaus/impeccable) | High standards of visual finish, looking beyond the cliché, making things stronger without adding effects | Apache-2.0 |
+| [Taste Skill](https://github.com/Leonxlnx/taste-skill) | Finishing a drawing, the strong moment drawn from a fact, the writing tics of AIs | MIT |
+| [skill-motion-graphic](https://github.com/hculap/skill-motion-graphic) | The scored critique, with a rule for stopping | MIT |
+| [motion-design-skills](https://github.com/iart-ai/motion-design-skills) (iart-ai) | One language of movement per film | MIT |
+| [motion-design-skills](https://github.com/iamsaipreetham/motion-design-skills) (iamsaipreetham) | Recipes by type of film, the table of defects | MIT |
 
-Nous avons aussi étudié [Motion-graphics-skill](https://github.com/mattypark/Motion-graphics-skill), [Motion Anything](https://github.com/nexu-io/motion-anything), [Lumina](https://github.com/lumina-rs/lumina), [Motion Lab](https://github.com/berlinify/motion-lab) et [Marketing Videos](https://github.com/sub-level/marketing-videos). [Remotion](https://www.remotion.dev) a compté dans les premiers plans du projet, sans être utilisé par le moteur.
+We also studied [Motion-graphics-skill](https://github.com/mattypark/Motion-graphics-skill), [Motion Anything](https://github.com/nexu-io/motion-anything), [Lumina](https://github.com/lumina-rs/lumina), [Motion Lab](https://github.com/berlinify/motion-lab) and [Marketing Videos](https://github.com/sub-level/marketing-videos). [Remotion](https://www.remotion.dev) counted in the first plans of the project, without being used by the engine.
 
-## Les langages qui ont inspiré le format MDE
+## The languages that inspired the MDE format
 
-- **[Rust](https://www.rust-lang.org)** : chaque objet a un propriétaire et une durée de vie. Dans MDE, rien ne reste à l'écran sans raison.
-- **[TypeScript](https://www.typescriptlang.org)** : des types stricts, pour refuser une erreur avant le rendu.
+- **[Rust](https://www.rust-lang.org)**: every object has an owner and a lifetime. In MDE, nothing stays on screen without a reason.
+- **[TypeScript](https://www.typescriptlang.org)**: strict types, to refuse an error before the render.
 
-## Les styles qui nous ont inspirés
+## The styles that inspired us
 
-- Les documentaires et explications d'**Arte**, de **Vox** et de **Kurzgesagt**.
-- L'effet *Magic Move* de **Keynote**, d'Apple.
+- The documentaries and explainers of **Arte**, **Vox** and **Kurzgesagt**.
+- The *Magic Move* effect of Apple's **Keynote**.
 
-## Les technologies utilisées
+## The technologies used
 
-**Langages :** Rust, TypeScript, JavaScript, Python, HTML, CSS et SQL.
+**Languages:** Rust, TypeScript, JavaScript, Python, HTML, CSS and SQL.
 
-**Image et animation**
+**Picture and animation**
 
-| Technologie | Licence |
+| Technology | Licence |
 | --- | --- |
-| [Chrome](https://www.google.com/chrome/), qui dessine chaque image | Logiciel de Google |
+| [Chrome](https://www.google.com/chrome/), which draws every frame | Google software |
 | [Playwright](https://playwright.dev) | Apache-2.0 |
-| [FFmpeg](https://ffmpeg.org) | LGPL ou GPL, selon la version installée |
-| [GSAP](https://gsap.com) | [Licence GSAP, gratuite](https://gsap.com/standard-license) |
+| [FFmpeg](https://ffmpeg.org) | LGPL or GPL, depending on the installed version |
+| [GSAP](https://gsap.com) | [GSAP licence, free of charge](https://gsap.com/standard-license) |
 | [Three.js](https://threejs.org) | MIT |
 | [Motion](https://github.com/motiondivision/motion) | MIT |
 | [Rive](https://rive.app) | MIT |
@@ -80,43 +80,43 @@ Nous avons aussi étudié [Motion-graphics-skill](https://github.com/mattypark/M
 | [Simple Icons](https://simpleicons.org) | CC0-1.0 |
 | [Shiki](https://github.com/shikijs/shiki) | MIT |
 
-**Voix**
+**Voice**
 
-| Technologie | Licence |
+| Technology | Licence |
 | --- | --- |
-| [MsEdgeTTS](https://github.com/Migushthe2nd/MsEdgeTTS), avec les voix de Microsoft Edge | MIT |
-| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (SYSTRAN), avec le modèle Whisper d'OpenAI | MIT |
-| [whisper.cpp](https://github.com/ggml-org/whisper.cpp), avec le modèle Whisper d'OpenAI. Téléchargé seulement si la personne le demande | MIT |
+| [MsEdgeTTS](https://github.com/Migushthe2nd/MsEdgeTTS), with the voices of Microsoft Edge | MIT |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (SYSTRAN), with OpenAI's Whisper model | MIT |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp), with OpenAI's Whisper model. Downloaded only if the person asks for it | MIT |
 
-**Interface et outils**
+**Interface and tools**
 
-| Technologie | Licence |
+| Technology | Licence |
 | --- | --- |
-| [React](https://react.dev) et [React Router](https://github.com/remix-run/react-router) | MIT |
+| [React](https://react.dev) and [React Router](https://github.com/remix-run/react-router) | MIT |
 | [Vite](https://vite.dev), [Vitest](https://vitest.dev), [esbuild](https://github.com/evanw/esbuild), [ESLint](https://eslint.org) | MIT |
 | [Zod](https://zod.dev) | MIT |
-| [SDK du Model Context Protocol](https://modelcontextprotocol.io) | MIT |
-| [Node.js](https://nodejs.org) et [SQLite](https://sqlite.org) | Voir leurs sites |
+| [Model Context Protocol SDK](https://modelcontextprotocol.io) | MIT |
+| [Node.js](https://nodejs.org) and [SQLite](https://sqlite.org) | See their sites |
 
-**Application de bureau**
+**Desktop application**
 
-| Technologie | Licence |
+| Technology | Licence |
 | --- | --- |
-| [egui](https://github.com/emilk/egui) et [wgpu](https://github.com/gfx-rs/wgpu) | MIT ou Apache 2.0 |
-| [ureq](https://github.com/algesten/ureq), [flate2](https://github.com/rust-lang/flate2-rs), [tar](https://github.com/alexcrichton/tar-rs) et [base64](https://github.com/marshallpierce/rust-base64) | MIT ou Apache 2.0 |
-| [windows-rs](https://github.com/microsoft/windows-rs), [zstd-rs](https://github.com/gyscos/zstd-rs) et [winresource](https://github.com/BenjaminRi/winresource), pour l'installeur | MIT ou Apache 2.0, BSD 3 clauses, MIT |
-| [self-replace](https://github.com/mitsuhiko/self-replace), pour la désinstallation | Apache 2.0 |
-| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), les lettres de la page d'installation | SIL OFL 1.1 |
-| [Instrument Sans](https://github.com/Instrument/instrument-sans), la police des mots | SIL OFL 1.1 |
-| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), la police du code | SIL OFL 1.1 |
-| [Lucide](https://lucide.dev), les icônes | ISC |
+| [egui](https://github.com/emilk/egui) and [wgpu](https://github.com/gfx-rs/wgpu) | MIT or Apache 2.0 |
+| [ureq](https://github.com/algesten/ureq), [flate2](https://github.com/rust-lang/flate2-rs), [tar](https://github.com/alexcrichton/tar-rs) and [base64](https://github.com/marshallpierce/rust-base64) | MIT or Apache 2.0 |
+| [windows-rs](https://github.com/microsoft/windows-rs), [zstd-rs](https://github.com/gyscos/zstd-rs) and [winresource](https://github.com/BenjaminRi/winresource), for the installer | MIT or Apache 2.0, BSD 3-Clause, MIT |
+| [self-replace](https://github.com/mitsuhiko/self-replace), for uninstalling | Apache 2.0 |
+| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), the lettering of the installation page | SIL OFL 1.1 |
+| [Instrument Sans](https://github.com/Instrument/instrument-sans), the font for words | SIL OFL 1.1 |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), the font for code | SIL OFL 1.1 |
+| [Lucide](https://lucide.dev), the icons | ISC |
 
-**Côté Rust :** Tokio, Axum, Tower, SQLx, Serde, tracing, sysinfo, tray-icon et windows-sys. La liste complète est dans [Cargo.toml](Cargo.toml).
+**On the Rust side:** Tokio, Axum, Tower, SQLx, Serde, tracing, sysinfo, tray-icon and windows-sys. The full list is in [Cargo.toml](Cargo.toml).
 
-## Les images des films
+## The pictures in the films
 
-Les photos viennent de [Wikimedia Commons](https://commons.wikimedia.org) et les vidéos de [Pexels](https://www.pexels.com). Le crédit de chaque image s'affiche dans le film.
+The photos come from [Wikimedia Commons](https://commons.wikimedia.org) and the videos from [Pexels](https://www.pexels.com). The credit of each picture is shown in the film.
 
-## Il manque quelqu'un ?
+## Is someone missing?
 
-Si ton travail nous a servi et que ton nom n'est pas ici, [ouvre un signalement](https://github.com/inovachrist-eng/motion-design-everything/issues). Nous l'ajouterons.
+If your work helped us and your name is not here, [open an issue](https://github.com/inovachrist-eng/motion-design-everything/issues). We will add it.

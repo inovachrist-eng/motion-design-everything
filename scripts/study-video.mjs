@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Reads how a video is made: its cuts, its pace, its colours, its movement. Not what it says, and nothing is copied from it.
- *   node scripts/study-video.mjs --video <fichier> --project <dossier> [--nom reference] [--de s] [--a s]
+ *   node scripts/study-video.mjs --video <file> --project <folder> [--nom reference] [--de s] [--a s]
  * Writes `donnees/style.json` (colours, rhythm, texts), which the film reads with $data.style.…, and a sheet of its shots in tmp/.
  */
 import { execFile, spawn } from 'node:child_process';
@@ -103,18 +103,18 @@ async function framesOf(file, from, sec) {
   const { stdout } = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height,avg_frame_rate', '-of', 'json', file]);
   const { streams, format } = JSON.parse(stdout);
   const video = streams.find((s) => s.codec_type === 'video');
-  if (!video) throw new Error('Ce fichier n’a pas d’image.');
+  if (!video) throw new Error('This file has no picture.');
   const [n, d] = video.avg_frame_rate.split('/').map(Number);
   const own = n / d || 30;
   // Beyond thirty pictures a second, a cut is not seen better.
   const fps = own > 31 ? own / 2 : own;
   const total = Math.min(sec ?? Infinity, Number(format.duration) - from);
-  if (total > 600) throw new Error('Dix minutes au plus à la fois : choisis avec « de » et « a ».');
+  if (total > 600) throw new Error('Ten minutes at most at once: choose with "from" and "to" (--de, --a).');
   const child = spawn('ffmpeg', ['-v', 'error', '-nostdin', '-ss', String(from), '-t', String(total), '-i', file, '-an', '-vf', `fps=${fps},scale=${W}:${H}:flags=area`, '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1']);
   const parts = []; let said = '';
   child.stdout.on('data', (x) => parts.push(x)); child.stderr.on('data', (x) => { said += x; });
   const code = await new Promise((done, fail) => { child.on('error', fail); child.on('close', done); });
-  if (code !== 0) throw new Error(`Cette vidéo ne se lit pas : ${said.trim().split(/\r?\n/).pop() ?? code}`);
+  if (code !== 0) throw new Error(`This video cannot be read: ${said.trim().split(/\r?\n/).pop() ?? code}`);
   const all = Buffer.concat(parts);
   const frames = Array.from({ length: Math.floor(all.length / SIZE) }, (_, i) => all.subarray(i * SIZE, (i + 1) * SIZE));
   return { frames, fps, taille: [video.width, video.height], son: streams.some((s) => s.codec_type === 'audio') };
@@ -122,10 +122,10 @@ async function framesOf(file, from, sec) {
 
 export async function studyVideo({ video, project, nom = 'reference', de = 0, a }) {
   const file = path.resolve(video);
-  if (!fs.existsSync(file)) throw new Error(`Vidéo introuvable : ${video}`);
+  if (!fs.existsSync(file)) throw new Error(`Video not found: ${video}`);
   const from = Math.max(0, Number(de));
   const { frames, fps, taille, son } = await framesOf(file, from, a === undefined ? undefined : Number(a) - from);
-  if (frames.length < 10) throw new Error('Ce passage est trop court pour être étudié.');
+  if (frames.length < 10) throw new Error('This passage is too short to be studied.');
   const { cuts, moves } = cutsOf(frames, fps);
   const starts = [0, ...cuts];
   const shots = starts.map((s, i) => ({ de: round(from + s / fps), sec: round(((starts[i + 1] ?? frames.length) - s) / fps) }));
@@ -154,7 +154,7 @@ export async function studyVideo({ video, project, nom = 'reference', de = 0, a 
   const at = pick.map((s) => Math.round((s.de - from + s.sec / 2) * fps));
   await run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(from), '-i', file, '-an', '-vf', `fps=${fps},select='${at.map((n) => `eq(n,${n})`).join('+')}',scale=${tall ? '200:-2' : '360:-2'},tile=${across}x${Math.ceil(pick.length / across)}:padding=6`, '-frames:v', '1', '-fps_mode', 'vfr', '-q:v', '4', sheet], { maxBuffer: 1 << 24 });
   return {
-    ok: true, resume: `${shots.length} plan${shots.length > 1 ? 's' : ''} en ${round(frames.length / fps, 1)} s, un changement toutes les ${String(round((frames.length / fps) / shots.length, 1)).replace('.', ',')} s`,
+    ok: true, resume: `${shots.length} shot${shots.length > 1 ? 's' : ''} in ${round(frames.length / fps, 1)} s, a change every ${round((frames.length / fps) / shots.length, 1)} s`,
     taille, son, couleurs, rythme, plans: shots.slice(0, 40).map((s) => [s.de, s.sec]), palette: palette.slice(0, 8), style: 'donnees/style.json', planche: sheet,
   };
 }
@@ -163,7 +163,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const given = {};
   for (let i = 2; i < process.argv.length; i += 2) given[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
   try {
-    if (!given.video || !given.project) throw new Error('Usage : study-video.mjs --video <fichier> --project <dossier>');
+    if (!given.video || !given.project) throw new Error('Usage: study-video.mjs --video <file> --project <folder>');
     console.log(JSON.stringify(await studyVideo(given)));
   } catch (e) { console.error(e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); }
 }

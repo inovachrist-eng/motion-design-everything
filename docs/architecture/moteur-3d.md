@@ -1,227 +1,227 @@
-# Moteur 3D et 2,5D rapide
+# Fast 3D and 2.5D engine
 
-Branche de travail : `moteur/3d-rapide`. État : plan écrit le 27 décembre 2026, moteur écrit et branché aux films le 28.
+Working branch: `moteur/3d-rapide`. State: plan written on 27 December 2026, engine written and connected to the films on the 28th.
 
-## But
+## Goal
 
-MDE se suffit à lui-même. Un film avec de la 3D ou de la 2,5D se fabrique vite, sur un petit PC, sans perdre en qualité.
-Blender, Sketchfab ou un autre outil externe reste possible, jamais obligatoire.
+MDE is self-sufficient. A film with 3D or 2.5D is made quickly, on a small PC, without losing quality.
+Blender, Sketchfab or another outside tool stays possible, never mandatory.
 
-## D'où l'on part, mesuré
+## Where we start from, measured
 
-Film « Dark in Nubia », 13 830 images en 1920×1080, sur un Core i5-7300U avec sa puce graphique HD 620 et 8 Go :
+Film "Dark in Nubia", 13,830 frames in 1920×1080, on a Core i5-7300U with its HD 620 graphics chip and 8 GB:
 
-| Ce qui a été mesuré | Valeur |
+| What was measured | Value |
 | --- | --- |
-| Temps par image | 385 ms environ |
-| Temps total | un peu plus d'une heure et demie |
-| Processeur occupé | la moitié d'un cœur sur quatre |
-| FFmpeg | moins de 1 % |
+| Time per frame | about 385 ms |
+| Total time | a little over an hour and a half |
+| Processor in use | half a core out of four |
+| FFmpeg | less than 1% |
 
-Le processeur attend. La carte graphique calcule chaque point de l'image en avançant pas à pas dans la scène (« raymarching »), et recommence tout à l'image suivante. Godot, lui, dessine des triangles déjà prêts et garde ses ombres d'une image à l'autre.
+The processor waits. The graphics card computes each point of the picture by moving step by step through the scene ("raymarching"), and starts all over again at the next frame. Godot, on the other hand, draws triangles that are already prepared and keeps its shadows from one frame to the next.
 
-**Cible** : 40 ms par image sur ce même PC, soit dix minutes pour ce film.
+**Target**: 40 ms per frame on this same PC, which is ten minutes for this film.
 
-## Le chemin
+## The path
 
 ```text
-demande ──► scène commune (caméra, lumières, objets, plans de photo)
+request ──► common scene (camera, lights, objects, photo planes)
                  │
-                 ├─ caméra presque fixe      ──► plans 2,5D        le plus rapide
-                 ├─ caméra qui tourne         ──► triangles + ombres
-                 └─ matière impossible autrement ► calcul point par point
+                 ├─ camera almost still          ──► 2.5D planes        the fastest
+                 ├─ camera that turns            ──► triangles + shadows
+                 └─ material impossible otherwise ──► point-by-point computation
                  │
                  ▼
-        images dans la carte graphique ──► encodeur vidéo, sans passer par le JPEG
+        frames in the graphics card ──► video encoder, without going through JPEG
 ```
 
-La personne et l'IA décrivent ce qu'elles veulent voir, jamais la technique : une photo en plans, un lieu avec `scene-3d`, ou un calcul point par point dans un composant à soi.
+The person and the AI describe what they want to see, never the technique: a photo in planes, a place with `scene-3d`, or a point-by-point computation in a component of their own.
 
-La scène commune est un fichier JSON lisible. Un modèle fait ailleurs y entre au format glTF, qu'il vienne de Blender, de Sketchfab ou d'un disque.
+The common scene is a readable JSON file. A model made elsewhere comes in as glTF, whether it comes from Blender, from Sketchfab or from a disk.
 
-## Les lots
+## The lots
 
-Un lot est fini quand le banc d'essai le prouve : plus rapide **et** aussi beau (voir « La règle de qualité »).
+A lot is finished when the test bench proves it: faster **and** just as beautiful (see "The quality rule").
 
-| Lot | Contenu | État |
+| Lot | Content | State |
 | --- | --- | --- |
-| 0 | Banc d'essai, comparaison A contre B | fait |
-| 1 | Portail en direct, réglages de puissance, composants 3D prêts à l'emploi | fait |
-| 2 | Calcul point par point allégé, pour `monde-3d` qui reste dans l'atelier | fait en partie : le vide est traversé en petit |
-| 3 | Triangles et ombres | fait, directement dans le moteur Rust et non dans la page |
-| 4 | Décors presque fixes changés en plans 2,5D, tout seuls | pas fait : à 36 ms par image, le besoin a presque disparu |
-| 5 | Images données directement à l'encodeur, sans JPEG | fait pour `scene-3d` |
-| 6 | Moteur Rust (`crates/ms-scene`), avec `wgpu` | fait |
-| 7 | Import glTF | fait ; passerelles Blender : pas faites, un `.glb` suffit |
+| 0 | Test bench, comparison of A against B | done |
+| 1 | Live portal, power settings, ready-to-use 3D components | done |
+| 2 | Lighter point-by-point computation, for `monde-3d` which stays in the atelier | partly done: the empty space is crossed at small size |
+| 3 | Triangles and shadows | done, directly in the Rust engine and not in the page |
+| 4 | Almost still sets turned into 2.5D planes, by themselves | not done: at 36 ms per frame, the need has almost disappeared |
+| 5 | Frames handed directly to the encoder, without JPEG | done for `scene-3d` |
+| 6 | Rust engine (`crates/ms-scene`), with `wgpu` | done |
+| 7 | glTF import | done; Blender bridges: not done, a `.glb` is enough |
 
-## Le moteur Rust
+## The Rust engine
 
-`crates/ms-scene` donne un programme, `moteur-3d`. Un film s'en sert par le composant `scene-3d` ; la page [scene-3d.md](../../.agents/skills/mde/references/scene-3d.md) du skill dit tout ce qu'une scène accepte.
+`crates/ms-scene` gives a program, `moteur-3d`. A film uses it through the `scene-3d` component; the page [scene-3d.md](../../.agents/skills/mde/references/scene-3d.md) of the skill says everything a scene accepts.
 
 ```bash
 cargo build --release -p ms-scene
-target/release/moteur-3d --lieu temple --vers temple.mp4 --duree 4     # essayer sans film
+target/release/moteur-3d --lieu temple --vers temple.mp4 --duree 4     # try without a film
 target/release/moteur-3d --help
 ```
 
-### Comment une image se fait
+### How a frame is made
 
-1. `scene.rs` lit le JSON, le complète par son lieu, refuse ce qui est faux, et place chaque chose à la seconde demandée.
-2. `rendu/` garde ce que la caméra voit, le plus proche d'abord, et dessine d'un coup les objets répétés : ombres du soleil en trois distances, ombre de la première lampe, reflet du sol, creux assombris, lumière, brume, ciel, halo, grain.
-3. La carte pose par-dessus l'image de la page (titres, dessins), puis change les couleurs en couleurs de vidéo (NV12).
-4. L'image part vers FFmpeg par un fil à part. Trois images sont en route à la fois : la carte et l'encodeur travaillent en même temps.
+1. `scene.rs` reads the JSON, completes it with its place, refuses what is wrong, and puts each thing in position at the requested second.
+2. `rendu/` keeps what the camera sees, the nearest first, and draws repeated objects in one go: sun shadows at three distances, shadow of the first lamp, reflection of the ground, darkened hollows, light, mist, sky, glow, grain.
+3. The card places the page's picture (titles, drawings) on top, then converts the colours to video colours (NV12).
+4. The frame goes to FFmpeg through a separate thread. Three frames are on their way at once: the card and the encoder work at the same time.
 
-`scripts/render-artistique.mjs` garde un seul moteur ouvert pour tout le film (`packages/artistique/src/moteur-3d.ts`). La page dit une fois quelles images changent ; seules celles-là sont photographiées. La mémoire d'une scène dépend du programme et des fichiers qu'elle ouvre.
+`scripts/render-artistique.mjs` keeps a single engine open for the whole film (`packages/artistique/src/moteur-3d.ts`). The page says once which frames change; only those are photographed. The memory of a scene depends on the program and on the files it opens.
 
-### Comment le code est rangé
+### How the code is organised
 
-Rust n'a pas d'héritage : un objet est une structure, et un comportement commun est un trait.
+Rust has no inheritance: an object is a structure, and a shared behaviour is a trait.
 
-| Fichier | Rôle | Pour ajouter |
+| File | Role | To add |
 | --- | --- | --- |
-| `formes.rs` | les formes, une ligne par forme dans `FORMES` | une forme : une ligne et une fonction |
-| `matiere.rs` | les matières | une matière : une ligne ; un nouvel aspect : un genre dans `scene.wgsl` |
-| `nuee.rs` | points, traits, voiles | une forme : son nom, et sa fonction dans `nuee.wgsl` |
-| `rendu/passes.rs` | les étapes d'une image, chacune un objet qui suit le trait `Etape` | un effet : un objet, ajouté à la liste `ETAPES` |
-| `rendu/noyau.rs` | les programmes de la carte, gardés d'une scène à l'autre | |
-| `encodeur.rs` | les images vers FFmpeg | |
-| `service.rs` | les ordres reçus de Node, un par ligne | un ordre : une valeur de `Ordre` |
+| `formes.rs` | the shapes, one line per shape in `FORMES` | a shape: one line and one function |
+| `matiere.rs` | the materials | a material: one line; a new look: a kind in `scene.wgsl` |
+| `nuee.rs` | points, strokes, veils | a shape: its name, and its function in `nuee.wgsl` |
+| `rendu/passes.rs` | the steps of a frame, each an object that follows the `Etape` trait | an effect: an object, added to the `ETAPES` list |
+| `rendu/noyau.rs` | the card's programs, kept from one scene to the next | |
+| `encodeur.rs` | the frames going to FFmpeg | |
+| `service.rs` | the orders received from Node, one per line | an order: a value of `Ordre` |
 
-Une étape dit quand elle se fait : à chaque part d'une image floue, ou seulement à la première ou à la dernière.
+A step says when it happens: at each part of a blurred frame, or only at the first or the last.
 
-Le compilateur récent de Microsoft prépare une scène en 1 s au lieu de 4 à 7. Il est cherché à côté du programme, puis dans le kit Windows, Edge et Chrome. `MDE_3D_DXC` en donne un autre. Sans lui, tout marche, plus lentement.
+Microsoft's recent compiler prepares a scene in 1 s instead of 4 to 7. It is looked for next to the program, then in the Windows kit, Edge and Chrome. `MDE_3D_DXC` gives another one. Without it, everything works, more slowly.
 
-### Partout
+### Everywhere
 
-Direct3D 12 sous Windows, Vulkan sous Linux, Metal sous Mac (jamais essayé). Sans carte graphique, Windows en imite une : c'est lent, mais juste.
+Direct3D 12 on Windows, Vulkan on Linux, Metal on Mac (never tried). Without a graphics card, Windows imitates one: it is slow, but correct.
 
-| Niveau | Machine | Ce qui change |
+| Level | Machine | What changes |
 | --- | --- | --- |
-| `leger` | sans carte graphique | ombres plus petites, sans creux assombris |
-| `normal` | puce intégrée comme la HD 620 | tout |
-| `large` | carte dédiée | ombres et reflets plus fins |
+| `leger` | no graphics card | smaller shadows, no darkened hollows |
+| `normal` | integrated chip like the HD 620 | everything |
+| `large` | dedicated card | finer shadows and reflections |
 
-`MDE_3D_NIVEAU` force un niveau, `MDE_3D_SANS_CARTE=1` se passe de la carte, `MDE_3D_CHRONO=1` dit le temps de chaque étape, `MDE_MOTEUR3D` donne un autre programme.
+`MDE_3D_NIVEAU` forces a level, `MDE_3D_SANS_CARTE=1` does without the card, `MDE_3D_CHRONO=1` says the time of each step, `MDE_MOTEUR3D` gives another program.
 
-### Mesuré
+### Measured
 
-L'ancien dessin (`reference`) contre le moteur, le 28 décembre 2026, même PC, une passe, une image 1920×1080 prête à encoder :
+The old drawing (`reference`) against the engine, on 28 December 2026, same PC, one pass, one 1920×1080 frame ready to encode:
 
-| Scène | Avant | Moteur | Écart |
+| Scene | Before | Engine | Difference |
 | --- | --- | --- | --- |
-| désert | 387 ms | 40 ms | −90 % |
-| pyramides | 140 ms | 36 ms | −75 % |
-| statue | 121 ms | 33 ms | −73 % |
-| mer | 135 ms | 38 ms | −72 % |
-| studio | 104 ms | 34 ms | −68 % |
-| temple | 109 ms | 35 ms | −67 % |
-| ville | 110 ms | 42 ms | −62 % |
-| montagnes | 114 ms | 50 ms | −56 % |
+| desert | 387 ms | 40 ms | −90% |
+| pyramids | 140 ms | 36 ms | −75% |
+| statue | 121 ms | 33 ms | −73% |
+| sea | 135 ms | 38 ms | −72% |
+| studio | 104 ms | 34 ms | −68% |
+| temple | 109 ms | 35 ms | −67% |
+| city | 110 ms | 42 ms | −62% |
+| mountains | 114 ms | 50 ms | −56% |
 
-Les images ne sont pas les mêmes points (ressemblance de 0,56 à 0,93) : elles ont été regardées côte à côte. La mémoire monte, de 223 à 724 Mo au plus.
+The pictures are not made of the same points (similarity from 0.56 to 0.93): they were looked at side by side. Memory goes up, from 223 to 724 MB at most.
 
-Dans un vrai film il faut ajouter l'encodage et les titres : compter 50 à 75 ms par image, et 90 ms pour chaque image où un titre bouge.
+In a real film the encoding and the titles must be added: count 50 to 75 ms per frame, and 90 ms for each frame where a title moves.
 
-### Face à Three.js
+### Against Three.js
 
-Mesuré le 28 décembre 2026 sur le petit PC (HD 620), 90 images en 1080p, un passage par valeur. Three.js 0.188 avec WebGL 2, dans Chrome ; « sortie directe » encode dans la page, sans titres par-dessus.
+Measured on 28 December 2026 on the small PC (HD 620), 90 frames in 1080p, one run per value. Three.js 0.188 with WebGL 2, in Chrome; "direct output" encodes in the page, without titles on top.
 
-| Scène | Moteur avant | Moteur | Three.js, sortie directe | Three.js, photo de page |
+| Scene | Engine before | Engine | Three.js, direct output | Three.js, page photo |
 |---|---:|---:|---:|---:|
-| Studio : or, boule, socles | 5,0 s | 4,7 s | 6,5 s | 9,1 s |
-| 2 000 boîtes | 6,4 s | 6,5 s | 7,4 s | 10,9 s |
-| 300 000 points | 20,9 s | 8,1 s | 9,8 s | 12,7 s |
+| Studio: gold, ball, plinths | 5.0 s | 4.7 s | 6.5 s | 9.1 s |
+| 2,000 boxes | 6.4 s | 6.5 s | 7.4 s | 10.9 s |
+| 300,000 points | 20.9 s | 8.1 s | 9.8 s | 12.7 s |
 
-Le temps est celui de la vidéo finie, démarrage compris. Le dessin seul reste plus rapide dans Three.js sur les deux premières scènes (12 et 22 ms contre 30 et 32 ms) ; il est égal sur les points (55 ms). Les deux mesures ne contiennent pas la même chose : celle du moteur comprend le retour de l'image vers le processeur.
+The time is that of the finished video, startup included. Drawing alone stays faster in Three.js on the first two scenes (12 and 22 ms against 30 and 32 ms); it is equal on the points (55 ms). The two measurements do not contain the same thing: the engine's includes the return of the frame to the processor.
 
-Sur un vrai film avec beaucoup de mouvement, c'est l'inverse : 92 s contre 69 s. Le flou de mouvement redessine tout jusqu'à dix fois. Mesures et suite : [plan-moteur.md](plan-moteur.md).
+On a real film with a lot of movement, it is the opposite: 92 s against 69 s. Motion blur redraws everything up to ten times. Measurements and what follows: [plan-moteur.md](plan-moteur.md).
 
-Ce qui a compté :
+What mattered:
 
-- Un point est calculé une fois, puis lu par ses quatre coins, au lieu de huit calculs. Il se dessine après l'image lissée, sans quatre échantillons par pixel, sauf si la scène a du verre ou un voile.
-- Une image d'avance suffit : avec trois, le pilote bloque par à-coups jusqu'à 80 ms et rien ne va plus vite.
-- Le tour d'un tube suit celui du point d'avant. Repris de zéro, il pivotait d'un coup : c'étaient les coutures de l'anneau.
-- Une surface mate ne cherche pas les lampes du studio dans son reflet.
-- Vulkan arrête toujours le programme sur ce pilote Intel : Direct3D 12 reste le choix sous Windows.
+- A point is computed once, then read by its four corners, instead of eight computations. It is drawn after the smoothed picture, without four samples per pixel, except if the scene has glass or a veil.
+- One frame ahead is enough: with three, the driver blocks in bursts of up to 80 ms and nothing goes faster.
+- The turn of a tube follows that of the point before. Restarted from zero, it swung all at once: those were the seams of the ring.
+- A matt surface does not look for the studio lamps in its reflection.
+- Vulkan always stops the program on this Intel driver: Direct3D 12 remains the choice on Windows.
 
-### Ce qu'il ne fait pas
+### What it does not do
 
-- L'éclairage de studio (`reflets`) coûte de 40 à 250 ms par image selon ce qui bouge de près, contre 40 pour un lieu.
-- Pas de texte en volume, pas d'eau qui coule, pas de fumée, pas de tissu.
-- Les personnes sont des silhouettes : de loin ou de dos.
-- Un modèle `.glb` arrive sans ses animations.
-- Une `scene-3d` par scène, toujours au fond.
-- Linux demande un pilote Vulkan (`mesa-vulkan-drivers`).
+- Studio lighting (`reflets`) costs from 40 to 250 ms per frame depending on what moves up close, against 40 for a place.
+- No text with volume, no flowing water, no smoke, no fabric.
+- People are silhouettes: from a distance or from behind.
+- A `.glb` model arrives without its animations.
+- One `scene-3d` per scene, always in the background.
+- Linux needs a Vulkan driver (`mesa-vulkan-drivers`).
 
-## La règle de qualité
+## The quality rule
 
-Le banc dessine la même scène avec A (la référence) et B (le candidat), au même instant, puis compare les deux images.
+The bench draws the same scene with A (the reference) and B (the candidate), at the same moment, then compares the two pictures.
 
 | Verdict | Condition |
 | --- | --- |
-| Gagné | B est plus rapide de 5 % au moins, et la ressemblance (SSIM) est de 0,97 au moins sur chaque scène |
-| À regarder | B est plus rapide, mais une scène change d'aspect : une personne ou l'orchestrateur compare les images |
-| Refusé | B est plus lent, ou une image est vide |
+| Won | B is at least 5% faster, and the similarity (SSIM) is at least 0.97 on every scene |
+| To look at | B is faster, but a scene changes its look: a person or the orchestrator compares the pictures |
+| Refused | B is slower, or a picture is empty |
 
-Une technique différente ne donne jamais les mêmes points. « À regarder » n'est donc pas un échec : c'est la planche A | B qui décide.
+A different technique never gives the same points. "To look at" is therefore not a failure: it is the A | B sheet that decides.
 
-## Premiers gains mesurés, dans la page
+## First measured gains, in the page
 
-Traverser d'abord le vide en petit (variante `allege`), sur le PC de référence, le 27 et 28 décembre 2026. Une image = dessin et capture.
+Crossing the empty space at small size first (variant `allege`), on the reference PC, on 27 and 28 December 2026. One frame = drawing and capture.
 
-| Scène | Avant | Après | Écart | Ressemblance |
+| Scene | Before | After | Difference | Similarity |
 | --- | --- | --- | --- | --- |
-| pyramides | 197 ms | 96 ms | −51 % | 0,979 |
-| mer | 206 ms | 135 ms | −35 % | 0,976 |
-| plans | 92 ms | 61 ms | −33 % | 0,999 |
-| désert | 524 ms | 368 ms | −30 % | 0,947, à regarder |
-| studio | 125 ms | 92 ms | −27 % | 0,999 |
-| statue | 133 ms | 101 ms | −24 % | 0,974 |
-| montagnes (refaites, une seule passe) | 139 ms | 114 ms | −18 % | 0,990 |
-| ville | 107 ms | 97 ms | −9 % | 0,985 |
-| temple | 133 ms | 122 ms | −8 % | 0,979 |
+| pyramids | 197 ms | 96 ms | −51% | 0.979 |
+| sea | 206 ms | 135 ms | −35% | 0.976 |
+| planes | 92 ms | 61 ms | −33% | 0.999 |
+| desert | 524 ms | 368 ms | −30% | 0.947, to look at |
+| studio | 125 ms | 92 ms | −27% | 0.999 |
+| statue | 133 ms | 101 ms | −24% | 0.974 |
+| mountains (redone, a single pass) | 139 ms | 114 ms | −18% | 0.990 |
+| city | 107 ms | 97 ms | −9% | 0.985 |
+| temple | 133 ms | 122 ms | −8% | 0.979 |
 
-La cible de 40 ms est atteinte par le moteur Rust, pas par la page.
+The 40 ms target is reached by the Rust engine, not by the page.
 
-## Le rendu entier, plus rapide sans perte visible
+## The whole render, faster without visible loss
 
-28 décembre 2026, PC de référence (i5-7300U, HD 620), six plans de Dark in Nubia, 30 images chacun, l'ancien programme contre le nouveau. Une image = dessin, lecture et envoi à l'encodeur.
+28 December 2026, reference PC (i5-7300U, HD 620), six shots of Dark in Nubia, 30 frames each, the old program against the new one. One frame = drawing, reading and sending to the encoder.
 
-| Plan | Avant | Après | Écart |
+| Shot | Before | After | Difference |
 | --- | --- | --- | --- |
-| ouverture (moteur) | 536 ms | 285 ms | −47 % |
-| eclat | 357 ms | 166 ms | −53 % |
-| kerma | 234 ms | 122 ms | −48 % |
-| reisner (photo) | 185 ms | 94 ms | −49 % |
-| meroe (moteur) | 561 ms | 321 ms | −43 % |
-| ferlini | 957 ms | 450 ms | −53 % |
+| ouverture (engine) | 536 ms | 285 ms | −47% |
+| eclat | 357 ms | 166 ms | −53% |
+| kerma | 234 ms | 122 ms | −48% |
+| reisner (photo) | 185 ms | 94 ms | −49% |
+| meroe (engine) | 561 ms | 321 ms | −43% |
+| ferlini | 957 ms | 450 ms | −53% |
 
-La préparation d'un plan est plus longue : le programme compare d'abord trois images à une vraie photo.
+Preparing a shot takes longer: the program first compares three frames with a real photo.
 
-- **Pixels bruts** (`packages/artistique/src/direct-picture.ts`) : la page est dessinée dans une toile, changée en NV12 par la carte et envoyée telle quelle à FFmpeg. Une page trop différente de sa photo revient toute seule à la photo. `--pictures photo` force l'ancienne façon.
-- **Mémoire** : le navigateur gardait 12 Mo par image, soit 2,7 Go après 200. Il fait le ménage toutes les 20 images : 0,6 Go après 400.
-- **Formes serrées** (`serrees`, allumé d'office) : un objet dont la boîte est loin n'est pas calculé. Même image au point près ; désert −75 %, pyramides −8 %.
-- **Cônes sans blocs voisins** (`voisins: 0, pas: 300`, éteint d'office) : encore plus rapide, et plus juste sur les crêtes. Mais si les distances d'un lieu sont surestimées, le défaut devient des carrés (monument du plan « kandake »). À n'allumer qu'après avoir regardé le plan.
-- **Retirés** : la sur-relaxation (de −11 à +10 % selon la scène), le bruit lu dans une texture (1 à 3 s de plus à l'ouverture, reste en essai sous `table`).
+- **Raw pixels** (`packages/artistique/src/direct-picture.ts`): the page is drawn in a canvas, converted to NV12 by the card and sent as is to FFmpeg. A page too different from its photo goes back to the photo by itself. `--pictures photo` forces the old way.
+- **Memory**: the browser kept 12 MB per frame, which is 2.7 GB after 200. It cleans up every 20 frames: 0.6 GB after 400.
+- **Tight shapes** (`serrees`, on by default): an object whose box is far away is not computed. Same picture to the point; desert −75%, pyramids −8%.
+- **Cones without neighbouring blocks** (`voisins: 0, pas: 300`, off by default): even faster, and more accurate on the crests. But if the distances of a place are overestimated, the defect becomes squares (monument of the "kandake" shot). To switch on only after looking at the shot.
+- **Removed**: over-relaxation (from −11 to +10% depending on the scene), noise read from a texture (1 to 3 s more at opening, stays on trial under `table`).
 
-Refaire la mesure : `node scripts/bench-rendu.mjs --film <film.json> --cas <cas.json> --scenes a,b --images 45 --passes 3`.
+Redo the measurement: `node scripts/bench-rendu.mjs --film <film.json> --cas <cas.json> --scenes a,b --images 45 --passes 3`.
 
-## Se servir du banc
+## Using the bench
 
 ```bash
-node --experimental-strip-types scripts/bench-3d.mjs                        # la référence contre « allege »
+node --experimental-strip-types scripts/bench-3d.mjs                        # the reference against "allege"
 node --experimental-strip-types scripts/bench-3d.mjs --a reference --b allege --scenes temple,mer
-node --experimental-strip-types scripts/bench-3d.mjs --a allege@origin/main --b allege   # avant contre maintenant
-node --experimental-strip-types scripts/bench-3d.mjs --a reference --b moteur             # la page contre le moteur Rust
+node --experimental-strip-types scripts/bench-3d.mjs --a allege@origin/main --b allege   # before against now
+node --experimental-strip-types scripts/bench-3d.mjs --a reference --b moteur             # the page against the Rust engine
 ```
 
-Le résultat est dans `tmp/banc-3d/` : `rapport.html` (les images côte à côte), `rapport.json`, `rapport.md`.
-Une variante est un fichier de `benchmarks/moteur-3d/variantes/`. Une scène est un fichier de `benchmarks/moteur-3d/scenes/`.
+The result is in `tmp/banc-3d/`: `rapport.html` (the pictures side by side), `rapport.json`, `rapport.md`.
+A variant is a file in `benchmarks/moteur-3d/variantes/`. A scene is a file in `benchmarks/moteur-3d/scenes/`.
 
 ## GitHub Actions
 
-`pipeline.yml` essaie le moteur trois fois : ses tests, le banc `reference` contre `moteur` sur une machine Linux neuve (tâche « Contrôler · moteur 3D »), et une scène 3D dans le film que fabrique le paquet téléchargeable. Ces machines n'ont pas de carte graphique : seule la présence d'une image juste compte, pas les millisecondes.
+`pipeline.yml` tries the engine three times: its tests, the bench `reference` against `moteur` on a brand new Linux machine (task "Contrôler · moteur 3D"), and a 3D scene in the film made by the package to download. These machines have no graphics card: only the presence of a correct picture counts, not the milliseconds.
 
-## Travailler avec les agents
+## Working with the agents
 
-Voir [orchestration.md](orchestration.md).
+See [orchestration.md](orchestration.md).

@@ -1,69 +1,69 @@
-# Lot 3 — Rapport
+# Lot 3: Report
 
-Date : 2026-12-26. Branche : `mde-v8/lot-3`. Machine : i5-7300U, 7,9 Go.
+Date: 2026-12-26. Branch: `mde-v8/lot-3`. Machine: i5-7300U, 7.9 GB.
 
-| Critère | Résultat |
+| Criterion | Result |
 |---|---|
-| Arrêt forcé puis reprise : rien n'est recalculé | Oui. Processus tué après 2 segments sur 3 : 1 seul restait à dessiner |
-| Modifier une scène ne recalcule que ses segments | Oui. 1 segment sur 3 redessiné |
-| 30 min : mémoire stable, son à ≤ 1 image | Oui. 43 373 images en 1080p, 34 min 55 s. Mémoire moyenne 1 061 Mo puis 1 078 Mo, pic 1 226 Mo. Écart son / image : 0,008 s |
-| 10 défauts injectés, 10 détectés | Oui, plus un objet oublié et une image trop agrandie |
+| Forced stop then resume: nothing is recomputed | Yes. Process killed after 2 segments out of 3: only 1 was left to draw |
+| Changing a scene recomputes only its segments | Yes. 1 segment out of 3 redrawn |
+| 30 min: stable memory, sound at ≤ 1 frame | Yes. 43,373 frames in 1080p, 34 min 55 s. Average memory 1,061 MB then 1,078 MB, peak 1,226 MB. Sound / picture offset: 0.008 s |
+| 10 defects injected, 10 detected | Yes, plus a forgotten object and a picture enlarged too much |
 
-## Livré
+## Delivered
 
-- **`packages/mde-render`** : segments de 10 s nommés d'après leur contenu, journal `*.render.jsonl`, reprise, nettoyage du cache, contrôle de l'espace disque, quatre profils (`draft`, `preview`, `production`, `final`).
-- **`packages/mde-qa`** : 12 contrôles sur l'image réelle, au début, au milieu et à la fin de chaque beat. Sortie : `qa.json` et planche-contact.
-- Commandes `mde8.mjs render --profile …` et `mde8.mjs qa`.
+- **`packages/mde-render`**: 10 s segments named after their content, journal `*.render.jsonl`, resuming, cache cleaning, disk space check, four profiles (`draft`, `preview`, `production`, `final`).
+- **`packages/mde-qa`**: 12 checks on the real picture, at the start, middle and end of each beat. Output: `qa.json` and contact sheet.
+- Commands `mde8.mjs render --profile …` and `mde8.mjs qa`.
 
-Un morceau abîmé sur le disque est repéré par son empreinte et redessiné. Le film est refusé s'il manque une image, si une image est décalée, ou si le son et l'image ne finissent pas ensemble.
+A piece damaged on the disk is spotted by its fingerprint and redrawn. The film is refused if a frame is missing, if a frame is shifted, or if the sound and the picture do not end together.
 
-## Ce qui est repris de MDE
+## What is taken from MDE
 
-| Brique existante | Décision |
+| Existing building block | Decision |
 |---|---|
-| Bruitages de `media-use` (licence Pixabay) | **Repris** : glissement de caméra, chiffre qui se pose, élément cité |
-| Sous-titres `subtitles.ts` | **Repris**, avec correction d'un arrondi qui pouvait écrire « ,1000 » |
-| Palette « Tokyo Washi » de `style-packs.ts` | **Déjà utilisée** par le plateau |
-| `audit-mp4.mjs` | **Utilisable tel quel** sur un film v8 |
-| Recherche Wikimedia, choix des styles, icônes, frise, cycle, comparaison | **Lot 4**, quand le sujet en a besoin |
-| Sons synthétisés de `sfx.ts` | Écartés : les vrais sons sont meilleurs |
-| `contrast-guard.ts` | Écarté : il compare deux codes couleur, pas du texte sur une photo |
-| Univers 3D, acteurs SVG | Écartés : rejetés par le brief v8 |
+| Sound effects of `media-use` (Pixabay licence) | **Taken**: camera slide, figure that lands, element cited |
+| Subtitles `subtitles.ts` | **Taken**, with a fix for a rounding that could write ",1000" |
+| "Tokyo Washi" palette of `style-packs.ts` | **Already used** by the stage |
+| `audit-mp4.mjs` | **Usable as is** on a v8 film |
+| Wikimedia search, choice of styles, icons, timeline, cycle, comparison | **Lot 4**, when the subject needs them |
+| Synthesised sounds of `sfx.ts` | Set aside: the real sounds are better |
+| `contrast-guard.ts` | Set aside: it compares two colour codes, not text over a photo |
+| 3D worlds, SVG actors | Set aside: rejected by the v8 brief |
 
-## Vitesse
+## Speed
 
-Le pilote de 25 s passe de 57,7 s à 13,9 s. Dans les profils `draft`, `preview` et `production` :
-- Chrome dessine la page dans un canevas et l'encode lui-même en H.264 sur la puce graphique : aucune image ne sort de la page ;
-- une page inchangée n'est pas redessinée ;
-- sans puce compatible, le rendu revient seul au JPEG + x264. Le profil `final` reste sans perte (PNG + x264).
+The 25 s pilot goes from 57.7 s to 13.9 s. In the `draft`, `preview` and `production` profiles:
+- Chrome draws the page in a canvas and encodes it itself in H.264 on the graphics chip: no picture leaves the page;
+- an unchanged page is not redrawn;
+- without a compatible chip, the render goes back by itself to JPEG + x264. The `final` profile stays lossless (PNG + x264).
 
-Contre l'original sans perte : 49,6 dB pour la puce, 48,8 dB pour l'ancien réglage x264. Le brouillon et l'aperçu sortaient à la mauvaise taille : corrigé (640 × 360 et 1280 × 720).
+Against the lossless original: 49.6 dB for the chip, 48.8 dB for the old x264 setting. The draft and the preview came out at the wrong size: fixed (640 × 360 and 1280 × 720).
 
-### Le documentaire complet (12 min 51 s, 1080p, Intel HD 620)
+### The complete documentary (12 min 51 s, 1080p, Intel HD 620)
 
-18 522 images en 341 s, soit 2,3 fois plus vite que la lecture, 193 beats, 117 scènes, 35 % d'images réelles, aucune erreur.
+18,522 frames in 341 s, which is 2.3 times faster than playback, 193 beats, 117 scenes, 35% of real pictures, no error.
 
-| Étape | Temps | Part |
+| Step | Time | Share |
 | --- | --- | --- |
-| Dessin et encodage dans Chrome | 275,3 s | 81 % |
-| Assemblage et son | 25,4 s | 7 % |
-| Mise en paquets des segments | 14,0 s | 4 % |
-| Vérification des segments | 10,1 s | 3 % |
-| Compilation, chargement, liste des sons | 2,5 s | 1 % |
-| Reste, dont le contrôle des images | 13,9 s | 4 % |
+| Drawing and encoding in Chrome | 275.3 s | 81% |
+| Assembly and sound | 25.4 s | 7% |
+| Packaging of the segments | 14.0 s | 4% |
+| Check of the segments | 10.1 s | 3% |
+| Compilation, loading, list of sounds | 2.5 s | 1% |
+| The rest, including the check of the frames | 13.9 s | 4% |
 
-Ajouts demandés par ce film : anneau, frise, icônes (Lucide, ISC), zone de titre `top`, intermèdes, titres qui prennent la plus grande taille possible. Un cadrage `wide` ne zoome plus.
+Additions requested by this film: ring, timeline, icons (Lucide, ISC), title area `top`, interludes, titles that take the largest possible size. A `wide` framing no longer zooms.
 
-## Défauts trouvés et corrigés pendant le lot
+## Defects found and fixed during the lot
 
-- L'empreinte des morceaux dépendait du dossier de lancement : tout aurait été recalculé.
-- Le crédit photo était trop peu contrasté (4,4 pour 4,5 exigés). Un dégradé le rend lisible sur toute photo.
-- Un média remplacé sans refaire sa fiche passait inaperçu : c'est maintenant une erreur (`MDE8_MEDIA_CHANGED`).
+- The fingerprint of the pieces depended on the launch folder: everything would have been recomputed.
+- The photo credit had too little contrast (4.4 for 4.5 required). A gradient makes it readable on any photo.
+- A media file replaced without redoing its record went unnoticed: it is now an error (`MDE8_MEDIA_CHANGED`).
 
-## Limites
+## Limits
 
-- Les contrôles repèrent des défauts, pas le manque de goût. La revue humaine reste obligatoire.
-- Entre les trois images contrôlées par beat, un défaut bref peut échapper.
-- Le film d'essai de 30 min répète le pilote avec des textes différents : il prouve l'endurance, pas la qualité.
-- Pas de musique. Le volume de la narration n'est pas corrigé (−18,4 LUFS).
-- Un seul navigateur à la fois : un second n'a pas été essayé.
+- The checks spot defects, not a lack of taste. Human review remains mandatory.
+- Between the three pictures checked per beat, a brief defect can escape.
+- The 30 min test film repeats the pilot with different texts: it proves endurance, not quality.
+- No music. The volume of the narration is not corrected (−18.4 LUFS).
+- A single browser at a time: a second one was not tried.

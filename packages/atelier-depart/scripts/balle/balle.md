@@ -2,13 +2,15 @@
 nom: Balle
 type: script
 resume: Une boule lisse et éclairée, son ombre au sol, son écrasement : un personnage qui peut traverser tout un film
-mots: [balle, boule, sphere, rebond, personnage, ombre]
+nom-en: Ball
+resume-en: A smooth, lit ball, its shadow on the ground, its squash: a character that can cross a whole film
+mots: [balle, boule, sphere, rebond, personnage, ombre, ball, bounce, character, shadow]
 etat: essai
 version: 1
 besoin: [dessin]
 origine: Motion Studio
 ---
 
-`balle(ctx, x, y, rayon, couleur, sol, ecrase)`, `ombreAuSol(ctx, x, sol, rayon, hauteur)`, `saut(t, de, a)`. Le rebond va avec `mou` de [[gestes]] pour l'écrasement.
+`balle(ctx, x, y, rayon, couleur, sol, ecrase)`, `ombreAuSol(ctx, x, sol, rayon, hauteur)`, `saut(t, de, a)`. The bounce goes with `mou` of [[gestes]] for the squash.
 
-L'ombre grandit et pâlit quand la balle monte : c'est elle qui donne la hauteur.
+The shadow grows and pales when the ball goes up: it is what gives the height.

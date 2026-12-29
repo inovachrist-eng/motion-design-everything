@@ -1,13 +1,13 @@
-# Roadmap — Motion Studio
+# Roadmap: Motion Studio
 
-| Phase | Nom | Objectif clé | Critère de validation |
+| Phase | Name | Key goal | Validation criterion |
 |---|---|---|---|
-| **0** | Audit complet | État des lieux dépôt, toolchain, `vision-frontend`, choix Option A | Terminé & validé |
-| **1–2** | Conception & Planification | Spécifications `docs/`, checklist vivante, structure Monorepo, 1er commit | Builds Rust + Dashboard verts, push `origin/main` |
-| **3** | Socle Technique | `MotionStudio.exe` (Tray + Axum + SQLite) + Workspaces/Projects CRUD | Démarrage < 500 ms, persistance SQLite, arrêt propre |
-| **4** | Moteur Vidéo | Worker Node.js + Remotion + GSAP/Three.js/Lottie/Tailwind + cache FFmpeg | 2 MP4 distincts dans 2 projets indépendants |
-| **5** | Component Intelligence | Scanner externe, AST, scoring similarité, générateur + adaptateurs, Registry | 1 composant réutilisé entre 2 projets hétérogènes |
-| **6** | MCP & Skills | Serveur MCP compact + 12 Skills progressifs + permissions | Production vidéo de bout en bout par un agent IA |
-| **7** | Observabilité Avancée | Collecte Windows complète, comparateur V1/V2, recommandations | Détection d'une régression mesurable + recommandation |
-| **8** | Dashboard Complet | 15 écrans (Design System Bleu/Vert/Noir, WCAG 2.2 AA) | Audit `vision-frontend` adapté ≥ 90/100 |
-| **9** | Qualité & Release | CI GitHub Actions complète, dérive doc, build Windows release | CI verte + release `v0.1.0` taguée |
+| **0** | Complete audit | State of the repository, toolchain, `vision-frontend`, choice of Option A | Finished & validated |
+| **1–2** | Design & Planning | `docs/` specifications, living checklist, Monorepo structure, 1st commit | Rust + Dashboard builds green, push `origin/main` |
+| **3** | Technical Foundation | `MotionStudio.exe` (Tray + Axum + SQLite) + Workspaces/Projects CRUD | Startup < 500 ms, SQLite persistence, clean stop |
+| **4** | Video Engine | Node.js Worker + Remotion + GSAP/Three.js/Lottie/Tailwind + FFmpeg cache | 2 distinct MP4 files in 2 independent projects |
+| **5** | Component Intelligence | External scanner, AST, similarity scoring, generator + adapters, Registry | 1 component reused between 2 heterogeneous projects |
+| **6** | MCP & Skills | Compact MCP server + 12 progressive Skills + permissions | End-to-end video production by an AI agent |
+| **7** | Advanced Observability | Complete Windows collection, V1/V2 comparator, recommendations | Detection of a measurable regression + recommendation |
+| **8** | Complete Dashboard | 15 screens (Blue/Green/Black Design System, WCAG 2.2 AA) | Adapted `vision-frontend` audit ≥ 90/100 |
+| **9** | Quality & Release | Complete GitHub Actions CI, doc drift, Windows release build | Green CI + release `v0.1.0` tagged |

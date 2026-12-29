@@ -1,24 +1,24 @@
-# ft-motion — `imserhatdemir/ft-motion`
+# ft-motion: `imserhatdemir/ft-motion`
 
-1. **Présentation générale** : `https://github.com/imserhatdemir/ft-motion` — `49★`, licence `MIT`, langage `JavaScript`, dernier push vérifié `2026-10-30`. Moteur Canvas 2D pur axé rendu déterministe et son synthétisé.
-2. **Architecture technique** : Rendu **Canvas 2D en fonction pure du temps** `f(t)`, suréchantillonnage multi-subframe pour motion blur, planche-contact `sheet.png`, synthèse audio `-14 LUFS` (numpy/scipy), brief structuré `prompts/VIDEO_BRIEF.md`.
-3. **Technologies utilisées** : JavaScript, Canvas 2D, FFmpeg, Python (`numpy`/`scipy`).
-4. **Principales innovations** : Pureté temporelle stricte (aucun état dépendant de la frame précédente), motion blur multi-subframe, et normalisation audio `-14 LUFS`.
-5. **Fonctionnalités réellement implémentées** :
+1. **General presentation**: `https://github.com/imserhatdemir/ft-motion`, `49★`, licence `MIT`, language `JavaScript`, last push verified `2026-10-30`. Pure Canvas 2D engine focused on deterministic render and synthesised sound.
+2. **Technical architecture**: **Canvas 2D render as a pure function of time** `f(t)`, multi-subframe supersampling for motion blur, contact sheet `sheet.png`, audio synthesis `-14 LUFS` (numpy/scipy), structured brief `prompts/VIDEO_BRIEF.md`.
+3. **Technologies used**: JavaScript, Canvas 2D, FFmpeg, Python (`numpy`/`scipy`).
+4. **Main innovations**: Strict temporal purity (no state dependent on the previous frame), multi-subframe motion blur, and `-14 LUFS` audio normalisation.
+5. **Features really implemented**:
    - Canvas 2D `f(t)`.
    - Multi-subframe motion blur.
    - `sheet.png` (contact sheet).
-   - Synthèse sonore `-14 LUFS`.
+   - Sound synthesis `-14 LUFS`.
    - `prompts/VIDEO_BRIEF.md`.
-6. **Forces** : Zéro dérive temporelle, esthétique fluide grâce au motion blur, excellente discipline audio.
-7. **Faiblesses** : Coût CPU important du multi-subframe (peu adapté en défaut sur CPU 2C/4T comme i5-7300U).
-8. **Limites et problèmes techniques** : Moins adapté aux compositions éditoriales riches en HTML/Tailwind/Shiki.
-9. **Qualité de la documentation** : Bonne via `prompts/VIDEO_BRIEF.md`.
-10. **Qualité des tests** : Centrée inspection visuelle par `sheet.png`.
-11. **Qualité de l'intégration avec les agents IA** : Très claire grâce au brief structuré et à la planche-contact.
-12. **Fonctionnalités réutilisables dans MDE** :
-    - **Planche-contact** (`scripts/contact-sheet.mjs`).
-    - Discipline **fonction pure du temps** (`window.seekTo(t)` + `seededNoise` dans `physics.ts`).
-13. **Difficulté d'intégration dans MDE** : **Faible** (contact sheet et bruit seedé intégrés).
-14. **Risques et incompatibilités** : Le motion blur multi-subframe doit rester **optionnel** pour préserver la vitesse sur matériel modeste.
-15. **Recommandations** : Adopter le principe de **contact sheet** et renforcer le déterminisme temporel (`seededNoise`).
+6. **Strengths**: Zero temporal drift, smooth look thanks to motion blur, excellent audio discipline.
+7. **Weaknesses**: High CPU cost of the multi-subframe (poorly suited as a default on a 2C/4T CPU such as i5-7300U).
+8. **Limits and technical problems**: Less suited to editorial compositions rich in HTML/Tailwind/Shiki.
+9. **Quality of the documentation**: Good, through `prompts/VIDEO_BRIEF.md`.
+10. **Quality of the tests**: Centred on visual inspection with `sheet.png`.
+11. **Quality of the integration with AI agents**: Very clear thanks to the structured brief and the contact sheet.
+12. **Features reusable in MDE**:
+    - **Contact sheet** (`scripts/contact-sheet.mjs`).
+    - Discipline of the **pure function of time** (`window.seekTo(t)` + `seededNoise` in `physics.ts`).
+13. **Difficulty of integration in MDE**: **Low** (contact sheet and seeded noise integrated).
+14. **Risks and incompatibilities**: The multi-subframe motion blur must stay **optional** to preserve speed on modest hardware.
+15. **Recommendations**: Adopt the principle of the **contact sheet** and strengthen temporal determinism (`seededNoise`).

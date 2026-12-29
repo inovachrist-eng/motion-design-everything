@@ -2,12 +2,16 @@
 nom: Courbe
 type: composant
 resume: De vrais chiffres dans le temps, une ligne qui avance et le nombre qui change au bout, avec un seul repère expliqué
-mots: [courbe, chiffres, donnees, graphique, evolution, croissance, ventes, temps, statistique, resultat, progression]
+nom-en: Curve
+resume-en: Real numbers over time, a line that moves forward and the number that changes at its end, with a single marker explained
+mots: [courbe, chiffres, donnees, graphique, evolution, croissance, ventes, temps, statistique, resultat, progression, curve, numbers, data, chart, growth, sales, time, statistic, result]
 etat: essai
 version: 1
 besoin: [rythme, polices]
 conditions: des chiffres vrais, avec leur source ; quatre points au moins pour raconter une évolution
+conditions-en: true numbers, with their source; four points at least to tell an evolution
 limites: une seule ligne ; pour une part, [[part-allumee]] ; pour un nombre seul, [[grand-chiffre]]
+limites-en: a single line; use [[part-allumee]] for a share, and [[grand-chiffre]] for a number alone
 origine: Motion Studio
 ---
 
@@ -18,5 +22,5 @@ origine: Motion Studio
 ] }
 ```
 
-- La ligne part de zéro. Un axe coupé grossit un petit écart : dis-le si tu le fais.
-- Le tracé finit quand la voix donne le résultat : `debut` et `duree` se règlent sur elle.
+- The line starts from zero. A cut axis enlarges a small gap: say so if you do it.
+- The line ends when the voice gives the result: `debut` and `duree` are set on it.

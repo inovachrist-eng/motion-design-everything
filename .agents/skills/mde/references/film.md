@@ -1,36 +1,36 @@
-# Faire un film court : la page qui suffit
+# Making a short film: the page that is enough
 
-Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page suffisent. **N'ouvre un autre guide que pour un besoin précis** (le tableau « Où trouver le détail » du guide). Ne lis ni le code du moteur, ni celui des composants : `atelier_use` rend le mode d'emploi, et les messages d'erreur disent le reste.
+For a film of less than about a minute, this guide, `VISION.md` and this page are enough. **Open another guide only for a precise need** (the table "Where to find the detail" of the guide). Read neither the code of the engine nor that of the components: `atelier_use` returns the instructions, and the error messages say the rest.
 
-**La personne donne une vidéo d'elle ?** Commence par `project_prepare_video`, puis lis [video-filmee.md](video-filmee.md).
+**The person gives a video of themselves?** Start with `project_prepare_video`, then read [video-filmee.md](video-filmee.md).
 
-## 1. Prendre ce qui existe
+## 1. Take what exists
 
-`project_create` montre déjà ce que l'atelier a de proche ; `atelier_search` cherche avec les mots d'une scène. Puis `atelier_use` avec tous les `ids` voulus, en un appel : il rend `scene`, à coller dans film.json, et `settings`. Prends un composant quand il montre ce qu'il faut ; dessine toi-même l'image dont on se souviendra. Un objet dessiné une fois en tracés sert dans toutes les scènes.
+`project_create` already shows what the atelier has that is close; `atelier_search` searches with the words of a scene. Then `atelier_use` with all the `ids` wanted, in one call: it returns `scene`, to paste into film.json, and `settings`. Take a component when it shows what is needed; draw yourself the picture people will remember. An object drawn once as paths serves in every scene.
 
-## 2. Écrire film.json
+## 2. Write film.json
 
 ```json
-{ "$schema": "mde/v5", "schemaVersion": "5.0.0", "title": "Ventes 2026",
+{ "$schema": "mde/v5", "schemaVersion": "5.0.0", "title": "Sales 2026",
   "direction": { "format": "16:9", "theme": "light-editorial", "fps": 30, "syncMode": "fixed", "voiceSource": "silent", "captions": false, "sfx": false },
   "imports": { "data": { "ventes": "./donnees/ventes.json" }, "assets": { "rue": { "type": "image", "src": "./medias/rue.jpg" } } },
   "scenes": [
-    { "id": "rue", "title": "La rue", "narrationMode": "silent", "durationSec": 5, "cues": [{ "atSec": 1.2 }, { "atSec": 3 }],
+    { "id": "rue", "title": "The street", "narrationMode": "silent", "durationSec": 5, "cues": [{ "atSec": 1.2 }, { "atSec": 3 }],
       "transition": { "type": "cut", "duration": 0 },
       "layers": [
         { "use": "image", "props": { "src": "$assets.rue", "zoom": 0.08 } },
-        { "use": "grand-chiffre", "place": "bas-gauche", "props": { "valeur": "$data.ventes.total", "unite": "ventes" } },
+        { "use": "grand-chiffre", "place": "bas-gauche", "props": { "valeur": "$data.ventes.total", "unite": "sales" } },
         { "use": "./enseigne.tsx", "de": 1.2, "props": { "couleur": "#e8b04a" } } ] } ] }
 ```
 
-- `use` : un élément de l'atelier, un composant à toi (`"./enseigne.tsx"`), ou `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`), `fond` (`couleur`, `vers`, `angle`), ou `scene-3d` : un lieu en vraie 3D (`lieu`, `moment`, `camera`…, voir [scene-3d.md](scene-3d.md)), ou `scene-hdr` : lumière, milliers de points, traits qui se tracent, sur fond sombre ([scene-hdr.md](scene-hdr.md)). Le premier calque est au fond.
-- `place` : `centre`, `haut`, `bas`, `gauche`, `droite`, `haut-gauche`… avec `marge`. Sans `place`, plein cadre. `style` : du CSS. `de`, `a` : secondes où il est visible.
-- `"$data.ventes.paris.0"`, `"$assets.rue"`, `"$voice.budget"` (seconde où la voix dit ce mot). Ne recopie jamais un chiffre à la main.
-- Avec une voix : `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix/voix.wav"`, la transcription dans `imports.data`, la durée des scènes égale à celle de la voix. Sans voix, une musique gardée telle quelle : `"soundtrack": "./voix/musique.wav"`, et `"bpm": 128` pour que chaque composant reçoive `temps`. Un bruitage : `"cues": [{ "atSec": 2.4, "sfx": "pop-card" }]` avec `"sfx": true` (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`).
-- 20 s par scène au plus. Entre deux scènes : `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin`. Un texte présent pendant tout le film est un calque de chaque scène.
-- Tous les autres réglages : [film-json.md](film-json.md). Un showreel ou un film sans message : [showreel.md](showreel.md).
+- `use`: an item of the atelier, a component of yours (`"./enseigne.tsx"`), or `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`), `fond` (`couleur`, `vers`, `angle`), or `scene-3d`: a place in real 3D (`lieu`, `moment`, `camera`…, see [scene-3d.md](scene-3d.md)), or `scene-hdr`: light, thousands of points, lines that draw themselves, on a dark background ([scene-hdr.md](scene-hdr.md)). The first layer is at the back.
+- `place`: `centre`, `haut`, `bas`, `gauche`, `droite`, `haut-gauche`… with `marge`. Without `place`, full frame. `style`: CSS. `de`, `a`: seconds between which it is visible.
+- `"$data.ventes.paris.0"`, `"$assets.rue"`, `"$voice.budget"` (second when the voice says this word). Never copy a number by hand.
+- With a voice: `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix/voix.wav"`, the transcription in `imports.data`, the duration of the scenes equal to that of the voice. Without a voice, music kept as it is: `"soundtrack": "./voix/musique.wav"`, and `"bpm": 128` so that each component receives `temps`. A sound effect: `"cues": [{ "atSec": 2.4, "sfx": "pop-card" }]` with `"sfx": true` (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`).
+- 20 s per scene at most. Between two scenes: `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin`. A text present during the whole film is a layer of each scene.
+- All the other settings: [film-json.md](film-json.md). A showreel or a film without a message: [showreel.md](showreel.md).
 
-## 3. Dessiner sur mesure
+## 3. Draw to measure
 
 ```tsx
 import { arrive, voyage } from './atelier/rythme/rythme.ts';
@@ -39,28 +39,28 @@ export default function Enseigne({ t, duree, couleur }: { t: number; duree: numb
 }
 ```
 
-Toute l'image se calcule depuis `t`, la seconde de la scène : ni minuterie, ni hasard, ni transition CSS. `arrive(t, début, durée)` pour ce qui entre, `voyage` pour ce qui se déplace. `film` est la seconde du film entier, `temps` son battement. Imports : le projet, `react`, `lucide-react`. Rien ne vient d'Internet.
+The whole picture is computed from `t`, the second of the scene: no timer, no randomness, no CSS transition. `arrive(t, start, duration)` for what enters, `voyage` for what moves across. `film` is the second of the whole film, `temps` its beat. Imports: the project, `react`, `lucide-react`. Nothing comes from the Internet.
 
-## 4. Lisible et vivant
+## 4. Readable and alive
 
-- Chiffre ou mot principal 160 à 320 px et plus, texte 40 px au moins, crédit 30 px au moins. Marges de 96 px.
-- Une foule d'objets garde au premier plan quelques-uns qu'on reconnaît : trop petits, ils deviennent une texture.
-- Avant le code, une ligne par scène : ce qu'on comprend, l'image, ce qui change, ce qui mène à la suite. Un objet du début revient à la fin, changé. Le plus grand mouvement montre un vrai fait du sujet.
-- Entrer en 0,4 à 0,8 s, sortir plus vite, décaler de 0,08 s, s'arrêter 0,3 s avant le moment fort. Un objet posé a une ombre qui le touche. Plus loin : [animation.md](animation.md).
-- Un seul sujet, qui occupe les deux tiers du cadre. Une couleur vive, réservée à ce qu'il faut regarder. De l'air entre un chiffre et ses mots.
-- Quelque chose change toutes les 3 secondes, pour une raison. Un objet passe d'une scène à la suivante. Pas de rangées ni de traits décoratifs.
+- Main number or word 160 to 320 px and more, text 40 px at least, credit 30 px at least. Margins of 96 px.
+- A crowd of objects keeps a few recognisable ones in the foreground: too small, they become a texture.
+- Before the code, one line per scene: what is understood, the picture, what changes, what leads to the next. An object from the beginning comes back at the end, changed. The largest movement shows a real fact of the subject.
+- Enter in 0.4 to 0.8 s, leave faster, stagger by 0.08 s, stop 0.3 s before the strong moment. An object set down has a shadow that touches it. Further: [animation.md](animation.md).
+- A single subject, which takes two thirds of the frame. One bright colour, reserved for what must be looked at. Air between a number and its words.
+- Something changes every 3 seconds, for a reason. An object goes from one scene to the next. No rows, no decorative lines.
 
-## 5. Écrire, regarder, rendre
+## 5. Write, look, render
 
-Tout passe par le MCP : la personne suit le travail dans le portail.
+Everything goes through the MCP: the person follows the work in the portal.
 
-**Vise dix tours.** Chaque tour relit toute la conversation : c'est ce qui coûte le plus. Mets dans un même envoi tout ce qui ne dépend pas de la réponse d'avant.
+**Aim for ten turns.** Each turn reads the whole conversation again: that is what costs the most. Put in one send everything that does not depend on the previous answer.
 
-1. `project_write` : film.json, composants, données, en un seul appel ; il répond ce qui ne va pas. **D'abord une version simple de toutes les scènes**, pour voir une image au bout de quelques minutes ; le détail vient après l'avoir vue. Ensuite, `edits` : seulement les mots qui changent, toutes les corrections d'un coup, jamais un script pour ça.
-2. `project_preview` avec `at` (`[0.4, 1.5, 3]`) : tous les instants dans **une seule image légère**. Chaque image porte sa scène et sa seconde. Corrige tout d'un coup, regarde encore. Pour juger un geste, `around: { scene, sec }` : douze images qui se suivent. `project_read` ouvre un instant seul, pour un doute seulement. La musique se contrôle avec `check_sound`.
-3. `project_render` en `production` quand l'image est bonne, puis `project_render_status` avec `wait_sec: 50` : il rend le film fini en douze images. `check_sound` sur la vidéo pour le son, `audit_mp4_output` avec `deep` pour les images figées. `project_share` fait une copie de 10 Mo à envoyer.
-4. `atelier_save` pour ce qui resservira, `atelier_feedback` sur ce que tu as pris.
+1. `project_write`: film.json, components, data, in a single call; it answers what is wrong. **First a simple version of all the scenes**, to see a picture after a few minutes; the detail comes after having seen it. Then `edits`: only the words that change, all the corrections at once, never a script for that.
+2. `project_preview` with `at` (`[0.4, 1.5, 3]`): all the moments in **a single light picture**. Each picture carries its scene and its second. Fix everything at once, look again. To judge a gesture, `around: { scene, sec }`: twelve pictures in a row. `project_read` opens one moment alone, only for a doubt. The music is checked with `check_sound`.
+3. `project_render` in `production` when the picture is good, then `project_render_status` with `wait_sec: 50`: it returns the finished film in twelve pictures. `check_sound` on the video for the sound, `audit_mp4_output` with `deep` for frozen pictures. `project_share` makes a 10 MB copy to send.
+4. `atelier_save` for what will serve again, `atelier_feedback` on what you took.
 
-Range : `donnees/`, `medias/` avec leurs fiches, `voix/`, et `VISION.md` en dix lignes.
+Store: `donnees/`, `medias/` with their cards, `voix/`, and `VISION.md` in ten lines.
 
-Sans MCP, depuis le dépôt : `node --experimental-strip-types --no-warnings scripts/render-artistique.mjs --spec film.json --preview-only --preview-dir <projet>/tmp --preview-at 0.4,1.5,3`, puis `--out <projet>/sorties/v01.mp4 --cache-dir <chemin ABSOLU>`.
+Without MCP, from the repository: `node --experimental-strip-types --no-warnings scripts/render-artistique.mjs --spec film.json --preview-only --preview-dir <project>/tmp --preview-at 0.4,1.5,3`, then `--out <project>/sorties/v01.mp4 --cache-dir <ABSOLUTE path>`.

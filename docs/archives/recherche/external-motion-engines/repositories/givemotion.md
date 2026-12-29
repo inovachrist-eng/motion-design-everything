@@ -1,23 +1,23 @@
-# givemotion — `givemotion/givemotion`
+# givemotion: `givemotion/givemotion`
 
-1. **Présentation générale** : `https://github.com/givemotion/givemotion` — `616★`, licence `MIT`, langage `JavaScript`, dernier push vérifié `2026-12-17`. Générateur vidéo autonome **zéro dépendance npm**.
-2. **Architecture technique** : Architecture minimaliste orientée blocs HTML (`blocks/*.html`), rendu incrémental par segments (`src/parts.js`), fichier de découverte IA (`llms.txt`) et boucle `check` + `snapshot`.
-3. **Technologies utilisées** : JavaScript pur (0 dépendance npm), HTML, skills IA.
-4. **Principales innovations** : `llms.txt` concis à la racine, **re-rendu incrémental de 1–2s par partie** (`src/parts.js`), et boucle de vérification ultra-rapide `check` + `snapshot`.
-5. **Fonctionnalités réellement implémentées** :
-   - `llms.txt` de découverte agent.
-   - `src/parts.js` (découpage incrémental).
-   - 12 styles, 22 blocs HTML (`blocks/*.html`).
+1. **General presentation**: `https://github.com/givemotion/givemotion`, `616★`, licence `MIT`, language `JavaScript`, last push verified `2026-12-17`. Self-contained video generator with **zero npm dependencies**.
+2. **Technical architecture**: Minimalist architecture oriented towards HTML blocks (`blocks/*.html`), incremental render by segments (`src/parts.js`), AI discovery file (`llms.txt`) and `check` + `snapshot` loop.
+3. **Technologies used**: Pure JavaScript (0 npm dependencies), HTML, AI skills.
+4. **Main innovations**: Concise `llms.txt` at the root, **incremental re-render of 1–2s per part** (`src/parts.js`), and ultra-fast `check` + `snapshot` verification loop.
+5. **Features really implemented**:
+   - `llms.txt` for agent discovery.
+   - `src/parts.js` (incremental splitting).
+   - 12 styles, 22 HTML blocks (`blocks/*.html`).
    - Skill `skills/givemotion/`.
-6. **Forces** : Simplicité radicale, zéro dépendance, démarrage instantané pour un LLM grâce à `llms.txt`.
-7. **Faiblesses** : Moins riche en 3D, syntax highlighting VS Code (Shiki) ou orchestration multi-couches que MDE.
-8. **Limites et problèmes techniques** : Le rendu incrémental pur HTML suppose une isolation stricte des segments.
-9. **Qualité de la documentation** : Excellente pour les agents IA via `llms.txt`.
-10. **Qualité des tests** : Orientée boucle `check` + `snapshot`.
-11. **Qualité de l'intégration avec les agents IA** : Référence du secteur pour l'onboarding LLM minimaliste (`llms.txt`).
-12. **Fonctionnalités réutilisables dans MDE** :
-    - **`llms.txt` racine (< 50 lignes)** exposé aussi en ressource MCP `motion://llms.txt`.
-    - Boucle de feedback visuel rapide (complétée par `scripts/contact-sheet.mjs`).
-13. **Difficulté d'intégration dans MDE** : **Très faible**.
-14. **Risques et incompatibilités** : Aucun pour `llms.txt` ; le cache SHA-256 par scène de MDE couvre déjà une partie du rendu incrémental.
-15. **Recommandations** : Adopter immédiatement `llms.txt` et la ressource MCP `motion://llms.txt` (**ADR-002**).
+6. **Strengths**: Radical simplicity, zero dependencies, instant start for an LLM thanks to `llms.txt`.
+7. **Weaknesses**: Less rich in 3D, VS Code syntax highlighting (Shiki) or multi-layer orchestration than MDE.
+8. **Limits and technical problems**: The pure HTML incremental render assumes strict isolation of the segments.
+9. **Quality of the documentation**: Excellent for AI agents through `llms.txt`.
+10. **Quality of the tests**: Oriented towards the `check` + `snapshot` loop.
+11. **Quality of the integration with AI agents**: Reference of the sector for minimalist LLM onboarding (`llms.txt`).
+12. **Features reusable in MDE**:
+    - **Root `llms.txt` (< 50 lines)** also exposed as the MCP resource `motion://llms.txt`.
+    - Fast visual feedback loop (completed by `scripts/contact-sheet.mjs`).
+13. **Difficulty of integration in MDE**: **Very low**.
+14. **Risks and incompatibilities**: None for `llms.txt`; MDE's SHA-256 cache per scene already covers part of the incremental render.
+15. **Recommendations**: Adopt `llms.txt` and the MCP resource `motion://llms.txt` immediately (**ADR-002**).

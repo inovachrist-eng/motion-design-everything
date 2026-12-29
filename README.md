@@ -1,68 +1,70 @@
+**English** · [Français](README.fr.md)
+
 # Motion Design Everything (MDE)
 
-<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i : une boule orange sert de point au i de chaque mot et traverse des lettres en 3D, dix lieux, de vraies vidéos et un zoom sans fin"></a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i (Dotting the i's): an orange ball is the dot on the i of each word and travels through 3D letters, ten places, real videos and an endless zoom"></a></p>
 
-<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
+<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4">▶ Watch the whole video, with sound</a></b> (1 minute)</p>
 
-**« Le point sur les i »** a été faite par une IA avec MDE. Une boule orange est le point du i de chaque mot, et chaque mot montre une chose que MDE sait faire :
+**"Le point sur les i"** ("Dotting the i's") was made by an AI with MDE. An orange ball is the dot on the i of each word, and each word shows one thing MDE can do:
 
-| Mot | Ce qu'on y voit |
+| Word in the video | What you see |
 | --- | --- |
-| point, vite | Dessin et typographie animés, calés sur la musique |
-| ligne, matière | Le moteur 3D : métal, marbre, bois, reflets, ombres |
-| brille | Un mot plat qui devient un volume, brille et se déforme (WebGL) |
-| ici | Le même mot dans dix lieux en 3D |
-| vie | De vraies vidéos, puis une méduse en 150 000 points de lumière |
-| infini, imagine | Un zoom sans fin, et le flou de mouvement |
+| point (dot), vite (fast) | Animated drawing and typography, timed to the music |
+| ligne (line), matière (material) | The 3D engine: metal, marble, wood, reflections, shadows |
+| brille (shines) | A flat word that becomes a volume, shines and bends (WebGL) |
+| ici (here) | The same word in ten 3D places |
+| vie (life) | Real videos, then a jellyfish made of 150,000 points of light |
+| infini (infinite), imagine | An endless zoom, and motion blur |
 
-MDE fabrique des vidéos de motion design. Tu décris ta vidéo à une IA comme Claude Code, elle écrit le film, et MDE le dessine, l'anime et en fait un MP4. Un portail, ouvert dans ton navigateur, montre tes films et ce qui est en cours.
+MDE makes motion design videos. You describe your video to an AI such as Claude Code, it writes the film, and MDE draws it, animates it and turns it into an MP4. A portal, opened in your browser, shows your films and what is in progress.
 
-Tout tourne sur ton ordinateur, sur `127.0.0.1`.
+Everything runs on your computer, on `127.0.0.1`.
 
-<p align="center"><img src="docs/guide-visuel/lieux-3d.webp" width="100%" alt="Dix lieux dessinés par le moteur 3D de MDE : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village et forêt"></p>
+<p align="center"><img src="docs/guide-visuel/lieux-3d.webp" width="100%" alt="Ten places drawn by MDE's 3D engine: desert, temple, pyramids, statue, city, mountains, sea, studio, village and forest"></p>
 
-**Tu découvres MDE ?** Lis [Comment ça marche, en images](docs/COMMENT_CA_MARCHE.md), sans code. **Tu veux l'essayer ?** Prends le zip dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest).
+**New to MDE?** Read [How it works, in pictures](docs/COMMENT_CA_MARCHE.md), no code involved. **Want to try it?** Take the zip from the [latest release](https://github.com/inovachrist-eng/motion-design-everything/releases/latest).
 
-## Où est quoi
+## What is where
 
-| Dossier | Ce qu'on y trouve | Langage |
+| Folder | What you find there | Language |
 | --- | --- | --- |
-| [`portail/`](portail) | **L'interface** : les pages que tu vois dans le navigateur | React |
-| [`crates/`](crates) | **Le programme** : sert le portail, l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
-| [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
-| [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
-| [`.agents/skills/`](.agents/skills) | **Le savoir-faire** : comment faire un bon film. Le principal est [`mde`](.agents/skills/mde/SKILL.md) | Texte |
-| [`scripts/`](scripts) | **Les commandes** : rendre, contrôler, parler, fabriquer le zip | JavaScript |
-| [`docs/`](docs) | Les explications. Les anciens plans sont dans [`docs/archives/`](docs/archives) | Texte |
-| [`benchmarks/`](benchmarks) | Les épreuves qui mesurent la qualité du travail d'une IA | JSON |
-| [`schemas/`](schemas), [`examples/`](examples) | Le format des films, et des exemples | JSON |
+| [`portail/`](portail) | **The interface**: the pages you see in the browser | React |
+| [`crates/`](crates) | **The program**: serves the portal, the API and the icon, keeps the render queue. **The 3D engine** ([`ms-scene`](crates/ms-scene)) draws the scenes that have volume | Rust |
+| [`packages/`](packages) | **The video engines**: drawing, animation, checks, sound | TypeScript |
+| [`apps/mcp-server/`](apps/mcp-server) | **The socket for AIs**: the tools Claude Code uses | TypeScript |
+| [`.agents/skills/`](.agents/skills) | **The know-how**: how to make a good film. The main one is [`mde`](.agents/skills/mde/SKILL.md) | Text |
+| [`scripts/`](scripts) | **The commands**: render, check, speak, build the zip | JavaScript |
+| [`docs/`](docs) | The explanations. Old plans are in [`docs/archives/`](docs/archives) | Text |
+| [`benchmarks/`](benchmarks) | The tests that measure the quality of an AI's work | JSON |
+| [`schemas/`](schemas), [`examples/`](examples) | The film format, and examples | JSON |
 
-Tes projets et tes films d'essai (`films/`, `entrainement/`) restent sur ton ordinateur et ne vont jamais sur GitHub. La base et les fichiers temporaires vont dans le dossier de données du système (`%LOCALAPPDATA%\MotionStudio` ou `~/.local/share/MotionStudio`).
+Your projects and your test films (`films/`, `entrainement/`) stay on your computer and never go to GitHub. The database and the temporary files go in the system's data folder (`%LOCALAPPDATA%\MotionStudio` or `~/.local/share/MotionStudio`).
 
-## Comment les morceaux se parlent
+## How the pieces talk to each other
 
 ```text
-Toi ──► portail (React) ──┐
-                          ├──► programme Rust, 127.0.0.1:4789 ──► file des rendus ──► moteurs ──► MP4
-Claude Code ──► outils ───┘         (API et direct)
+You ──► portal (React) ───┐
+                          ├──► Rust program, 127.0.0.1:4789 ──► render queue ──► engines ──► MP4
+Claude Code ──► tools ────┘         (API and live updates)
 ```
 
-L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché ; la page Atelier du portail montre ce réseau. Une fiche n'est dite validée que si quelque chose le prouve. Le rangement du savoir est décrit dans [skills.md](docs/architecture/skills.md).
+The **atelier** (workshop) connects all the films: components, sounds, styles and lessons are kept in `Documents/Motion Studio/Atelier`, as simple files linked together like notes. Your AI searches it before creating and keeps there what worked; the Atelier page of the portal shows this network. An entry is only called validated if something proves it. How the knowledge is organised is described in [skills.md](docs/architecture/skills.md).
 
-Le portail ne lit jamais un fichier lui-même : il passe toujours par l'API. Ses types sont générés depuis Rust (`portail/src/services/api/types/`), donc les deux ne peuvent pas se contredire.
+The portal never reads a file itself: it always goes through the API. Its types are generated from Rust (`portail/src/services/api/types/`), so the two cannot contradict each other.
 
-## Travailler sur MDE
+## Working on MDE
 
-Il faut Rust, Node 24, FFmpeg et Chrome.
+You need Rust, Node 24, FFmpeg and Chrome.
 
 ```powershell
 npm ci
 .\scripts\start-dev.ps1
 ```
 
-Le portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Les règles et les contrôles sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
+The portal opens on `http://127.0.0.1:4790`, with instant reload. The rules and the checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Fabriquer le programme à télécharger
+## Building the program to download
 
 ```powershell
 npm run build:portail
@@ -71,34 +73,34 @@ node scripts/make-package.mjs --program target/release/MotionStudio.exe --out pa
 node scripts/check-package.mjs paquet/MotionStudio
 ```
 
-`make-package` pose à côté `paquet/MotionStudio-Installer.exe`, le seul fichier que la personne lance sous Windows : il installe, met à jour et désinstalle.
+`make-package` puts `paquet/MotionStudio-Installer.exe` next to it, the only file a person launches on Windows: it installs, updates and uninstalls.
 
-La dernière commande se sert du paquet comme une personne neuve : lancer, créer un projet, le rendre avec une voix, contrôler la vidéo.
+The last command uses the package the way a new person would: launch it, create a project, render it with a voice, check the video.
 
-## Du code au téléchargement
+## From code to download
 
 ```mermaid
 flowchart LR
-  D[Départ] --> R[Programme Rust] & P[Portail] & M[Outils de l'IA] & V[Moteurs vidéo] & D3[Moteur 3D] & T[Documentation]
-  R & P & M & V & D3 & T --> F[Fabriquer<br/>Windows, Linux] --> E[Essayer<br/>Windows, Linux] --> A[Répéter la release] --> B[Bilan]
-  B -. sur main .-> L[Release]
+  D[Start] --> R[Rust program] & P[Portal] & M[AI tools] & V[Video engines] & D3[3D engine] & T[Documentation]
+  R & P & M & V & D3 & T --> F[Build<br/>Windows, Linux] --> E[Try<br/>Windows, Linux] --> A[Rehearse the release] --> B[Summary]
+  B -. on main .-> L[Release]
 ```
 
-- **Pipeline** (`.github/workflows/pipeline.yml`) tourne à chaque envoi. Les zips essayés restent 30 jours en bas de la page de l'exécution.
-- **Release** (`.github/workflows/release.yml`) publie, sans les refabriquer, les zips du dernier pipeline réussi sur `main`. Elle part toute seule, ou à la main : Actions, Release, « Run workflow ».
-- **La version** vient des messages de commit : `fix:` donne 0.1.1, `feat:` donne 0.2.0. `docs:`, `ci:` ou `refactor:` seuls ne publient rien. À la main, on peut choisir le niveau.
+- **Pipeline** (`.github/workflows/pipeline.yml`) runs on every push. The zips that were tried stay for 30 days at the bottom of the run's page.
+- **Release** (`.github/workflows/release.yml`) publishes, without rebuilding them, the zips of the last successful pipeline on `main`. It starts by itself, or by hand: Actions, Release, "Run workflow".
+- **The version** comes from the commit messages: `fix:` gives 0.1.1, `feat:` gives 0.2.0. `docs:`, `ci:` or `refactor:` alone publish nothing. By hand, you can choose the level.
 
-## Pour aller plus loin
+## Going further
 
-- [Le plan du logiciel](docs/PLAN_LOGICIEL.md) : ce qui est fait, ce qui vient
-- [L'architecture](docs/ARCHITECTURE.md), [le moteur 3D](docs/architecture/moteur-3d.md), [les données](docs/DATA_MODEL.md), [les outils MCP](docs/MCP_SPECIFICATION.md), [la synthèse des critiques et de l'audit](docs/architecture/synthese-comportements.md)
-- [Le moteur des films longs](docs/architecture-v8/ARCHITECTURE_V8.md) et [sa mise en scène](docs/architecture-v8/V9_STAGING.md)
-- [L'historique](CHANGELOG.md)
+- [The software plan](docs/PLAN_LOGICIEL.md): what is done, what comes next
+- [The architecture](docs/ARCHITECTURE.md), [the 3D engine](docs/architecture/moteur-3d.md), [the data](docs/DATA_MODEL.md), [the MCP tools](docs/MCP_SPECIFICATION.md), [the summary of the critiques and the audit](docs/architecture/synthese-comportements.md)
+- [The engine for long films](docs/architecture-v8/ARCHITECTURE_V8.md) and [its staging](docs/architecture-v8/V9_STAGING.md)
+- [The history](CHANGELOG.md)
 
 ## Licence
 
-[Apache 2.0](LICENSE). Les outils tiers gardent la leur.
+[Apache 2.0](LICENSE). Third-party tools keep their own.
 
-## Crédits
+## Credits
 
-MDE a été construit avec l'aide de Claude, ChatGPT, DeepSeek et Antigravity, et grâce à de nombreux projets libres : voir [CREDITS.md](CREDITS.md).
+MDE was built with the help of Claude, ChatGPT, DeepSeek and Antigravity, and thanks to many free software projects: see [CREDITS.md](CREDITS.md).

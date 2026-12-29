@@ -1,53 +1,53 @@
-# Tout ce que film.json accepte
+# Everything film.json accepts
 
-La page [film.md](film.md) suffit pour commencer. Celle-ci sert quand tu cherches un réglage précis. Un nom inconnu dans un calque est refusé avec la liste des bons.
+The page [film.md](film.md) is enough to start. This one serves when you look for a precise setting. An unknown name in a layer is refused with the list of the right ones.
 
-## En tête
+## At the top
 
-`$schema` : `"mde/v5"`, `schemaVersion` : `"5.0.0"`, `title`, `direction`, `imports`, `scenes`.
+`$schema`: `"mde/v5"`, `schemaVersion`: `"5.0.0"`, `title`, `direction`, `imports`, `scenes`.
 
 ## `direction`
 
-| Clé | Valeurs | À savoir |
+| Key | Values | To know |
 | --- | --- | --- |
 | `format` | `16:9`, `9:16`, `1:1` | |
-| `theme` | `light-editorial`, `dark-luxe`… | Ne change rien aux scènes faites de calques |
-| `fps` | 24, 30, 60 | Respecté en `production` seulement ; `draft` et `preview` sont à 24. 60 pour des gestes très vifs |
-| `bpm` | 60 à 200 | Chaque composant reçoit alors `temps`, le battement du film. `analyze_rhythm` le trouve |
-| `soundtrack` | `"./voix/musique.wav"` | **La bande-son, telle quelle** : ni fondu, ni volume changé, ni compression ajoutée. Pour un film sans voix |
-| `audioTrack` | `"./voix/voix.wav"` | La voix, avec `"syncMode": "audioTrack"` et `"voiceSource": "audioTrack"`. Pas avec `soundtrack` |
-| `music` | `{ "path": "./medias/fond.mp3", "volume": 0.11 }` | Musique **de fond**, en boucle : entre en 1,5 s et s'efface sous la voix des scènes. Sans `audioTrack` ni `soundtrack` |
-| `soundbeds` | `[{ "fromScene": "rue", "toScene": "port", "src": "./medias/vent.mp3", "volume": 0.08, "fadeSec": 0.6 }]` | Une ambiance de telle scène à telle scène. Mêmes limites que `music` |
-| `sfx` | `true`, `false` | Bruitages d'office aux passages |
-| `captions` | `true`, `false` | Sous-titres de la voix |
-| `defaultTransition` | `{ "type": "dissolve", "duration": 0.4 }` | Le passage quand une scène n'en dit rien |
+| `theme` | `light-editorial`, `dark-luxe`… | Changes nothing in scenes made of layers |
+| `fps` | 24, 30, 60 | Respected in `production` only; `draft` and `preview` are at 24. 60 for very quick gestures |
+| `bpm` | 60 to 200 | Each component then receives `temps`, the beat of the film. `analyze_rhythm` finds it |
+| `soundtrack` | `"./voix/musique.wav"` | **The soundtrack, as it is**: no fade, no volume change, no added compression. For a film without a voice |
+| `audioTrack` | `"./voix/voix.wav"` | The voice, with `"syncMode": "audioTrack"` and `"voiceSource": "audioTrack"`. Not with `soundtrack` |
+| `music` | `{ "path": "./medias/fond.mp3", "volume": 0.11 }` | **Background** music, looped: comes in over 1.5 s and fades under the voice of the scenes. Without `audioTrack` or `soundtrack` |
+| `soundbeds` | `[{ "fromScene": "rue", "toScene": "port", "src": "./medias/vent.mp3", "volume": 0.08, "fadeSec": 0.6 }]` | An ambience from one scene to another. Same limits as `music` |
+| `sfx` | `true`, `false` | Automatic sound effects at the transitions |
+| `captions` | `true`, `false` | Subtitles of the voice |
+| `defaultTransition` | `{ "type": "dissolve", "duration": 0.4 }` | The transition when a scene says nothing about it |
 
-Le plus simple pour un film avec voix et musique : mélanger les deux avant, et donner le résultat en `audioTrack`.
+The simplest for a film with voice and music: mix the two beforehand, and give the result as `audioTrack`.
 
 ## `imports`
 
-- `assets` : `{ "rue": { "type": "image", "src": "./medias/rue.jpg" } }` ; types `image`, `video`, `audio`, `modele`. Se lit `"$assets.rue"`.
-- `data` : `{ "ventes": "./donnees/ventes.json" }`. Se lit `"$data.ventes.paris.0"`. Une transcription de la voix se met ici : `"$voice.budget"` rend la seconde où ce mot est dit, `"$voice.budget#2"` la deuxième fois.
+- `assets`: `{ "rue": { "type": "image", "src": "./medias/rue.jpg" } }`; types `image`, `video`, `audio`, `modele`. Read as `"$assets.rue"`.
+- `data`: `{ "ventes": "./donnees/ventes.json" }`. Read as `"$data.ventes.paris.0"`. A transcription of the voice goes here: `"$voice.budget"` gives the second when this word is said, `"$voice.budget#2"` the second time.
 
-## Une scène
+## A scene
 
-`id`, `title`, `durationSec` (20 au plus ; sous 1,5 s sans voix, un simple avertissement : bon pour un montage rapide), `narrationMode` (`silent` sans voix), `cues` (moments forts : `{ "atSec": 1.2, "sfx": "pop-card" }`), `transition` (`type` : `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin` ; `duration`), et **un** des trois : `layers`, `use` + `props`, ou `customHtmlRef` (une page entière, [page.md](page.md)).
+`id`, `title`, `durationSec` (20 at most; under 1.5 s without a voice, a simple warning: good for fast editing), `narrationMode` (`silent` without a voice), `cues` (strong moments: `{ "atSec": 1.2, "sfx": "pop-card" }`), `transition` (`type`: `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin`; `duration`), and **one** of the three: `layers`, `use` + `props`, or `customHtmlRef` (a full page, [page.md](page.md)).
 
-Une scène fait un nombre entier d'images : à 60 images par seconde, une durée calée sur la musique s'arrondit au soixantième (1,875 s → 1,883333 s), et la suivante rattrape l'écart.
+A scene lasts a whole number of pictures: at 60 pictures per second, a duration set on the music is rounded to the sixtieth (1.875 s → 1.883333 s), and the next one makes up the gap.
 
-## Un calque
+## A layer
 
-`use` (élément de l'atelier, `./fichier.tsx`, `image`, `video`, `fond`, `scene-3d`), `props`, `place`, `marge`, `style`, `de`, `a`.
+`use` (item of the atelier, `./fichier.tsx`, `image`, `video`, `fond`, `scene-3d`), `props`, `place`, `marge`, `style`, `de`, `a`.
 
-Chaque composant reçoit, en plus de ses `props` :
+Each component receives, besides its `props`:
 
-| Nom | Ce que c'est |
+| Name | What it is |
 | --- | --- |
-| `t` | la seconde de la scène |
-| `duree` | la durée de la scène |
-| `film` | la seconde du film entier : pour ce qui traverse plusieurs scènes |
-| `temps` | le battement du film, si `direction.bpm` est donné : `temps % 1` vaut 0 sur le coup |
+| `t` | the second of the scene |
+| `duree` | the duration of the scene |
+| `film` | the second of the whole film: for what crosses several scenes |
+| `temps` | the beat of the film, if `direction.bpm` is given: `temps % 1` is 0 on the hit |
 
-## Rendu
+## Render
 
-`project_render` : `draft` (petit, vite), `preview` (moyen), `production` (le vrai). `project_share` fait ensuite une copie légère à envoyer, 10 Mo si tu ne dis rien.
+`project_render`: `draft` (small, fast), `preview` (medium), `production` (the real one). `project_share` then makes a light copy to send, 10 MB if you say nothing.

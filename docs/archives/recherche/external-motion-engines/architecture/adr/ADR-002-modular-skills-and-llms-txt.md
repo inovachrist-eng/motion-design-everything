@@ -1,16 +1,16 @@
-# ADR-002 : Skills modulaires `skills/mde/` et `llms.txt` racine
+# ADR-002: Modular skills `skills/mde/` and root `llms.txt`
 
-- **Statut** : Accepté
-- **Date** : 2026-12-25
+- **Status**: Accepted
+- **Date**: 2026-12-25
 
-## Contexte
-Les 14 skills existants dans `skills/` couvrent des domaines variés, mais un agent entrant n'a pas de point d'entrée ultra-court (`llms.txt`, pattern `givemotion`) ni de hub progressif découpé en `references/` + sous-skills (pattern `hyperframes`).
+## Context
+The 14 existing skills in `skills/` cover varied areas, but an incoming agent has neither an ultra-short entry point (`llms.txt`, `givemotion` pattern) nor a progressive hub split into `references/` + sub-skills (`hyperframes` pattern).
 
-## Décision
-1. Ajouter un fichier `llms.txt` concis (< 50 lignes) à la racine du dépôt et l'exposer via la ressource MCP `motion://llms.txt`.
-2. Ajouter `skills/mde/SKILL.md`, 4 fichiers dans `skills/mde/references/`, et 5 sous-skills thématiques (`composition`, `animation`, `vector-design`, `storytelling`, `quality-control`).
-3. Enregistrer `mde` et les 5 sous-skills dans `skills/registry.json` **sans supprimer ni casser les 14 entrées existantes**.
+## Decision
+1. Add a concise `llms.txt` file (< 50 lines) at the root of the repository and expose it through the MCP resource `motion://llms.txt`.
+2. Add `skills/mde/SKILL.md`, 4 files in `skills/mde/references/`, and 5 thematic sub-skills (`composition`, `animation`, `vector-design`, `storytelling`, `quality-control`).
+3. Register `mde` and the 5 sub-skills in `skills/registry.json` **without deleting or breaking the 14 existing entries**.
 
-## Conséquences
-- **Positives** : onboarding LLM minimal en tokens, routage progressif par discipline, compatibilité totale avec `apps/mcp-server/src/skills-loader.ts` et `docs/doc-map.json`.
-- **Compromis** : maintenir `docs/SKILLS_SPECIFICATION.md` synchronisé avec le registre.
+## Consequences
+- **Positive**: LLM onboarding minimal in tokens, progressive routing by discipline, full compatibility with `apps/mcp-server/src/skills-loader.ts` and `docs/doc-map.json`.
+- **Trade-off**: keep `docs/SKILLS_SPECIFICATION.md` in sync with the registry.

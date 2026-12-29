@@ -1,95 +1,95 @@
-# Historique des entraînements de MDE
+# History of the MDE training films
 
-MDE progresse en refaisant un même film jusqu'à ce qu'il soit bon. Cinq niveaux, cinq buts différents.
-Seule la dernière version de chaque niveau garde sa vidéo. Les autres sont racontées ici.
+MDE progresses by redoing the same film until it is good. Five levels, five different goals.
+Only the last version of each level keeps its video. The others are told here.
 
-| Niveau | Sujet | Ce qu'on apprenait | Dernière version |
+| Level | Subject | What was being learnt | Last version |
 | --- | --- | --- | --- |
-| 1 | Pourquoi l'IA réécrit tout en Rust | Expliquer une idée technique avec des schémas, au rythme d'une vidéo de référence | v4, 9 min 23 s |
-| 2 | Tailwind CSS v4, l'histoire d'une hérésie | Fabriquer un film court avec une marque, du code, des données et de vrais sites | v8, 1 min 32 s |
-| 3 | La dette japonaise est-elle magique ? | Tenir un documentaire long avec de vraies images | v9, 12 min 51 s |
-| 4 | Le Bibliobus des Collines, en cinq chiffres | Faire un film avec le MCP seul, sans accès au code | v1, 20 s |
-| 5 | Le point sur les i | Montrer toutes les techniques de MDE autour d'une seule idée, par le MCP | v1, 1 min |
+| 1 | Pourquoi l'IA réécrit tout en Rust (Why AI is rewriting everything in Rust) | Explain a technical idea with diagrams, at the rhythm of a reference video | v4, 9 min 23 s |
+| 2 | Tailwind CSS v4, l'histoire d'une hérésie (the story of a heresy) | Make a short film with a brand, code, data and real sites | v8, 1 min 32 s |
+| 3 | La dette japonaise est-elle magique ? (Is Japan's debt magic?) | Hold a long documentary with real pictures | v9, 12 min 51 s |
+| 4 | Le Bibliobus des Collines, en cinq chiffres (The Hills mobile library, in five figures) | Make a film with the MCP alone, without access to the code | v1, 20 s |
+| 5 | Le point sur les i (The dot on the i) | Show all of MDE's techniques around a single idea, through the MCP | v1, 1 min |
 
-## Niveau 1 : l'explication technique
+## Level 1: the technical explanation
 
-La référence montre un schéma nouveau toutes les trois à quatre secondes, sur fond papier.
+The reference shows a new diagram every three to four seconds, on a paper background.
 
-| Version | Ce qui a été essayé | Ce qu'on en a retenu |
+| Version | What was tried | What was learnt from it |
 | --- | --- | --- |
-| v1 | 24 scènes, surtout des cartes de texte | La voix fixe la durée du film. Des cartes ne font pas une explication. |
-| v2 | Logos officiels, code coloré, schémas animés | Un schéma dit plus que des cartes. Les fonds colorés rendaient des titres illisibles. |
-| v3 | 60 scènes, bruitages, 16 modèles de scène | Six à huit modèles tournaient en boucle : 60 scènes, mais peu d'idées. |
-| **v4** | 25 scènes uniques, une palette unique, contrôle bloquant | Mieux vaut 25 scènes différentes que 60 répétées. |
+| v1 | 24 scenes, mostly text cards | The voice sets the duration of the film. Cards do not make an explanation. |
+| v2 | Official logos, coloured code, animated diagrams | A diagram says more than cards. The coloured backgrounds made some titles unreadable. |
+| v3 | 60 scenes, sound effects, 16 scene models | Six to eight models went round in a loop: 60 scenes, but few ideas. |
+| **v4** | 25 unique scenes, a single palette, blocking check | 25 different scenes are better than 60 repeated ones. |
 
-**Reste à améliorer :** les schémas occupent une petite partie de l'image. La référence les affiche plus grands, avec des objets plus variés.
+**Still to improve:** the diagrams take up a small part of the picture. The reference shows them larger, with more varied objects.
 
-**À garder dans le skill :** schémas pour les mécanismes, code avant et après, logos nus, une seule couleur d'accent.
+**To keep in the skill:** diagrams for mechanisms, code before and after, bare logos, a single accent colour.
 
-## Niveau 2 : la marque et le produit
+## Level 2: the brand and the product
 
-| Version | Ce qui a été essayé | Ce qu'on en a retenu |
+| Version | What was tried | What was learnt from it |
 | --- | --- | --- |
-| v1 | 9 minutes, 24 scènes, voix de synthèse | Trop long pour ce que l'image avait à montrer. |
-| v2 | 8 scènes, premières photos, visite d'un site | Le film court gagne en force. Aucune vidéo n'a été rendue. |
-| v3 | Vidéo de 1 min 54 s, sous-titres incrustés | Rendu en 720p seulement. |
-| v4 | Même contenu en 1080p, sans sous-titres | Mieux rendre ne change pas la mise en scène. |
-| v5 | Palette de la marque écrite dans le projet, 12 scènes uniques | Une charte se décrit dans les données, pas dans le code. |
-| v6 | Projet séparé en style, vision et scénario ; graphique ; sites réels | Des données et des captures réelles rendent le propos crédible. |
-| v7 | Chiffres repris à la source (npm, Tailwind), titres lisibles, sous-titres, photos signalées comme générées par IA | Un chiffre à l'écran se vérifie avant le rendu : la v6 annonçait 5× au lieu de 3,8×. |
-| **v8** | Récit refait autour de l'histoire vraie de son créateur, 12 vraies vidéos, icônes calées sur la voix, une feuille de style qui traverse le film | La v7 était exacte mais sans vie : il faut des gens, une histoire, et une image par phrase. |
+| v1 | 9 minutes, 24 scenes, synthetic voice | Too long for what the picture had to show. |
+| v2 | 8 scenes, first photos, tour of a site | The short film gains in strength. No video was rendered. |
+| v3 | Video of 1 min 54 s, burned-in subtitles | Rendered in 720p only. |
+| v4 | Same content in 1080p, without subtitles | Rendering better does not change the staging. |
+| v5 | Brand palette written in the project, 12 unique scenes | A brand charter is described in the data, not in the code. |
+| v6 | Project separated into style, vision and storyboard; chart; real sites | Real data and captures make the message credible. |
+| v7 | Figures taken from the source (npm, Tailwind), readable titles, subtitles, photos reported as generated by AI | A figure on screen is checked before the render: v6 announced 5× instead of 3.8×. |
+| **v8** | Story redone around the true story of its creator, 12 real videos, icons timed to the voice, a style sheet that crosses the film | v7 was accurate but lifeless: it takes people, a story, and one picture per sentence. |
 
-**Reste à améliorer :** un titre blanc sur fond clair est illisible dans la scène de code. La scène 3D n'explique presque rien.
+**Still to improve:** a white title on a light background is unreadable in the code scene. The 3D scene explains almost nothing.
 
-**À garder dans le skill :** charte déclarée une fois, captures de vrais sites, données dans un fichier à part, format court.
+**To keep in the skill:** brand charter declared once, captures of real sites, data in a separate file, short format.
 
-## Niveau 3 : le documentaire
+## Level 3: the documentary
 
-| Version | Ce qui a été essayé | Ce qu'on en a retenu |
+| Version | What was tried | What was learnt from it |
 | --- | --- | --- |
-| v1 | Pilote d'une minute, personnages dessinés | Le style japonais fonctionne. |
-| v2 | Film arrêté à 3 min 28 s par un chemin audio mal lu | Comparer la durée du film à celle de la voix. |
-| v3 | Film entier, sans aucune vraie image | Des chiffres étaient faux et 34 passages restaient figés. |
-| v4 | Chiffres corrigés, calage sur la voix réelle | Vérifier les faits avant de dessiner. |
-| v4.1 | Essai non rendu | Étape de travail vers la v5. |
-| v5 | 52 scènes, contrôles plus stricts | Zéro erreur technique, mais l'image reste celle d'un diaporama. |
-| v6 | Tout en 3D | Des blocs dans le vide ne racontent rien. Le tout-3D est abandonné. |
-| v7 | Pas de film : c'est un numéro de moteur | |
-| v8 | Nouveau moteur, objets calés sur les mots | Synchronisation notée 7/10, visuel 4/10 : trop vide, un seul type de passage. |
-| **v9** | Photos et vidéos libres partout, profondeur, huit passages | La méthode à reproduire. |
+| v1 | One-minute pilot, drawn characters | The Japanese style works. |
+| v2 | Film stopped at 3 min 28 s by a misread audio path | Compare the duration of the film with that of the voice. |
+| v3 | Whole film, without any real picture | Some figures were wrong and 34 passages stayed frozen. |
+| v4 | Corrected figures, timing on the real voice | Check the facts before drawing. |
+| v4.1 | Trial not rendered | Working step towards v5. |
+| v5 | 52 scenes, stricter checks | Zero technical errors, but the picture is still that of a slideshow. |
+| v6 | All in 3D | Blocks in a void tell nothing. All-3D is abandoned. |
+| v7 | No film: it is an engine number | |
+| v8 | New engine, objects timed to the words | Synchronisation scored 7/10, visuals 4/10: too empty, a single type of transition. |
+| **v9** | Free photos and videos everywhere, depth, eight transitions | The method to reproduce. |
 
-**À garder dans le skill :** une vraie image par idée, objets calés sur la voix, aperçu regardé avant chaque rendu.
+**To keep in the skill:** one real picture per idea, objects timed to the voice, preview looked at before each render.
 
-## Niveau 4 : le MCP seul
+## Level 4: the MCP alone
 
-| Version | Ce qui a été essayé | Ce qu'on en a retenu |
+| Version | What was tried | What was learnt from it |
 | --- | --- | --- |
-| **v1** | Une IA neuve, hors du dépôt, avec les seuls outils MCP : 81 sur 100 | Le skill donné par le MCP suffit pour un film juste, avec une idée : la scène suivante est peinte dans un livre où l'on plonge. |
+| **v1** | A fresh AI, outside the repository, with only the MCP tools: 81 out of 100 | The skill given by the MCP is enough for an accurate film, with an idea: the next scene is painted in a book you dive into. |
 
-**Ce que l'essai a corrigé dans MDE :** quand le PC est saturé, l'aperçu attend, puis dit pourquoi il s'arrête.
+**What the trial fixed in MDE:** when the PC is saturated, the preview waits, then says why it stops.
 
-**Ajouté au skill :** une foule trop dense devient une texture ; mieux vaut moins d'objets au premier plan, reconnaissables.
+**Added to the skill:** a crowd that is too dense becomes a texture; fewer objects in the foreground, recognisable, are better.
 
-## Niveau 5 : toutes les techniques, une seule idée
+## Level 5: all the techniques, a single idea
 
-| Version | Ce qui a été essayé | Ce qu'on en a retenu |
+| Version | What was tried | What was learnt from it |
 | --- | --- | --- |
-| **v1** | Une boule orange est le point du i de chaque mot, en toile 2D, moteur 3D, WebGL, vraies vidéos et 150 000 points | Un objet qui traverse tout tient ensemble des images très différentes. Le mot écrit ce que la technique fait. |
+| **v1** | An orange ball is the dot on the i of each word, in 2D canvas, 3D engine, WebGL, real videos and 150,000 points | An object that crosses everything holds very different pictures together. The word writes what the technique does. |
 
-**Ce que l'essai a corrigé dans MDE :** le MCP accepte d'écrire un fichier `.wgsl`. Une vidéo insérée dans une scène marche au rendu final, sans image blanche au début et sans saccade.
+**What the trial fixed in MDE:** the MCP accepts writing a `.wgsl` file. A video inserted in a scene works in the final render, without a white picture at the start and without jerks.
 
-**Ce qui manque encore :** un mot en volume, sa déformation, et des formules pour les sauts. Voir [mde-langage.md](../docs/architecture/mde-langage.md).
+**What is still missing:** a word with volume, its deformation, and formulas for the jumps. See [mde-langage.md](../docs/architecture/mde-langage.md).
 
-## Leçons communes
+## Common lessons
 
-1. **Un contrôle réussi ne prouve pas qu'un film est beau.** La v5 du niveau 3 et la v6 du niveau 2 n'avaient aucune erreur.
-2. **La répétition se voit plus que le manque d'effets.**
-3. **La forme dépend du but** : schémas pour expliquer, marque et captures pour un produit, vraies images pour un documentaire.
-4. **Un film se corrige scène par scène**, pas en recommençant tout.
+1. **A passed check does not prove that a film is beautiful.** v5 of level 3 and v6 of level 2 had no errors.
+2. **Repetition shows more than a lack of effects.**
+3. **The form depends on the goal**: diagrams to explain, brand and captures for a product, real pictures for a documentary.
+4. **A film is corrected scene by scene**, not by starting everything again.
 
-## Droits
+## Rights
 
-- **Niveaux 1 et 3 :** la voix vient de la vidéo de référence. Ces films servent à l'entraînement et ne peuvent pas être publiés avec cette voix sans l'accord de son auteur.
-- **Niveau 2 :** les quatre photos sont générées par l'IA de Google (c'est écrit dans les fichiers) et le film le dit. Aucun texte de Microsoft n'autorise clairement la publication de la voix Edge : la version à montrer est sans voix, avec sous-titres.
-- **À montrer :** le niveau 2 sans voix, et un extrait muet de 40 s du niveau 3, sans portrait. Le niveau 1 reste en local.
-- Les projets JSON des niveaux 1 et 3 reprennent aussi ce texte. Ils restent sur l'ordinateur.
+- **Levels 1 and 3:** the voice comes from the reference video. These films are used for training and cannot be published with this voice without the agreement of its author.
+- **Level 2:** the four photos are generated by Google's AI (it is written in the files) and the film says so. No Microsoft text clearly authorises the publication of the Edge voice: the version to show is without a voice, with subtitles.
+- **To show:** level 2 without a voice, and a silent 40 s extract of level 3, without portraits. Level 1 stays local.
+- The JSON projects of levels 1 and 3 also contain this text. They stay on the computer.

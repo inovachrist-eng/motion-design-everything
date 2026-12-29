@@ -1,77 +1,77 @@
-# Synthèse de décembre 2026 : critiques, référence, audit externe
+# Summary of December 2026: critiques, reference, external audit
 
-Quatre avis sur la même question (« pourquoi le showreel fait par le logiciel est-il moins bon qu'il ne devrait ? ») : 31 critiques d'usage, l'avis de la personne, une vidéo de référence faite avec le même modèle, et le plan d'un audit externe. Ce document dit ce qui a été gardé, changé ou refusé, et pourquoi.
+Four opinions on the same question ("why is the showreel made by the software less good than it should be?"): 31 usage critiques, the person's opinion, a reference video made with the same model, and the plan of an external audit. This document says what was kept, changed or refused, and why.
 
-## Le constat
+## The finding
 
-Le moteur n'était pas en cause : le même modèle, dans le même navigateur, sait faire mieux. Il manquait **de la matière prête pour le mouvement pur** : l'atelier savait raconter et montrer des chiffres, pas faire jouer un mot. L'IA repartait donc de zéro, avec des lettres en traits et des facettes, faute de police et de volume lisse sous la main.
+The engine was not at fault: the same model, in the same browser, can do better. What was missing was **material ready for pure movement**: the atelier knew how to tell a story and show figures, not how to make a word act. So the AI started from nothing, with letters made of strokes and facets, for lack of a font and smooth volume at hand.
 
-## L'audit externe, point par point
+## The external audit, point by point
 
-| Proposition | Décision | Raison |
+| Proposal | Decision | Reason |
 | --- | --- | --- |
-| Images fonction pure du temps, hasard à graine | **Gardé** | Déjà la règle du moteur : aucun `Math.random` dans les composants. `aleatoire(graine)` (Mulberry32) évite d'y revenir |
-| Cinq comportements de référence | **Gardé, un de plus** | `mot-qui-agit` (sept gestes), `trame-vivante`, `nuee-en-mot`, `ruban-tisse`, `tunnel-de-formes` avec son éclat de couleurs, `finition` |
-| Paquet `@mde/behaviors` avec contrat Zod | **Adapté** | L'atelier fait déjà ce travail : fiche, réglages vérifiés, recherche, copie dans le projet, avis après usage. Un second catalogue aurait divisé la mémoire. `reglages.json` est le contrat, l'essai de `scene-use.test.ts` le vérifie |
-| `renderFrame({ frame, seed… })` | **Adapté** | Chaque composant expose sa fonction de dessin (`dessinerMot`, `dessinerRuban`…) en plus du calque : elle se réutilise dans un dessin à soi |
-| Calque HUD permanent (minuteur, chapitre, barre) | **Adapté** | `finition` : bords, grain, bandes et un repère lisible. Ni minuteur ni barre : dans la référence, ils sont illisibles et ne disent rien |
-| Index compact des comportements | **Déjà là** | `atelier_search` rend quelques lignes par élément |
-| Méthode chargée par morceaux | **Déjà là, renforcé** | L'essentiel au début, la méthode en une demande, deux pages neuves (`showreel`, `film-json`) |
-| `SKILL.md` à 400 mots de machine, quatre blocs partout | **Refusé** | Aurait supprimé des connaissances éprouvées pour une limite arbitraire |
-| Réduire le MCP à 5 ou 7 outils | **Refusé** | Règle durable de la personne : enrichir, jamais réduire. Chaque outil dit maintenant sa famille en premier, ce qui règle le vrai problème (choisir) |
-| Analyse du rythme en Rust (Symphonia, RustFFT, NAPI) | **Adapté** | `analyze_rhythm` : FFmpeg, déjà livré, et cent lignes. Trouve 128,00 sur la musique du showreel en 0,2 s, sans rien compiler |
-| Volume à −14 LUFS et musique qui s'efface sous la voix | **Déjà là** | Documenté dans `film-json.md` ; `soundtrack` garde une musique intacte |
-| Mesure du showreel de 15 s | **Gardé** | Ci-dessous |
+| Frames as a pure function of time, seeded randomness | **Kept** | Already the engine's rule: no `Math.random` in the components. `aleatoire(graine)` (Mulberry32) avoids going back to it |
+| Five reference behaviours | **Kept, plus one** | `mot-qui-agit` (seven gestures), `trame-vivante`, `nuee-en-mot`, `ruban-tisse`, `tunnel-de-formes` with its burst of colours, `finition` |
+| `@mde/behaviors` package with a Zod contract | **Adapted** | The atelier already does this work: entry, checked settings, search, copy into the project, opinion after use. A second catalogue would have divided the memory. `reglages.json` is the contract, the test `scene-use.test.ts` checks it |
+| `renderFrame({ frame, seed… })` | **Adapted** | Each component exposes its drawing function (`dessinerMot`, `dessinerRuban`…) in addition to the layer: it can be reused in a drawing of your own |
+| Permanent HUD layer (timer, chapter, bar) | **Adapted** | `finition`: edges, grain, bands and a readable marker. No timer and no bar: in the reference, they are unreadable and say nothing |
+| Compact index of the behaviours | **Already there** | `atelier_search` returns a few lines per item |
+| Method loaded in pieces | **Already there, strengthened** | The essentials at the start, the method in one request, two new pages (`showreel`, `film-json`) |
+| `SKILL.md` at 400 machine-like words, four blocks everywhere | **Refused** | Would have deleted proven knowledge for an arbitrary limit |
+| Reduce the MCP to 5 or 7 tools | **Refused** | The person's lasting rule: enrich, never reduce. Each tool now says its family first, which solves the real problem (choosing) |
+| Rhythm analysis in Rust (Symphonia, RustFFT, NAPI) | **Adapted** | `analyze_rhythm`: FFmpeg, already supplied, and a hundred lines. Finds 128.00 on the showreel's music in 0.2 s, without compiling anything |
+| Volume at −14 LUFS and music that steps back under the voice | **Already there** | Documented in `film-json.md`; `soundtrack` keeps a piece of music intact |
+| Measurement of the 15 s showreel | **Kept** | Below |
 
-## Ce que la référence apprend
+## What the reference teaches
 
-Une vraie police énorme, un mot qui joue son sens, un vrai flou, un volume lisse, une scène qui naît de la précédente. Ce qu'on n'en reprend pas : l'absence de son, les repères minuscules, les images vides, les données sans objet. La leçon est dans l'atelier : `le-mot-est-l-acteur`.
+A real, enormous typeface, a word that acts out its meaning, real blur, smooth volume, a scene born from the one before. What we do not take from it: the absence of sound, the tiny markers, the empty pictures, the data without a purpose. The lesson is in the atelier: `le-mot-est-l-acteur`.
 
-## Les 31 critiques
+## The 31 critiques
 
-| N° | Ce qui a changé |
+| No. | What changed |
 | --- | --- |
-| 1 | La commande de connexion retire d'abord l'ancienne |
-| 2 | Le programme remarque que son dossier a changé et le portail propose de refaire la connexion |
-| 3 | Une phrase sous la commande : si elle est introuvable, la coller dans une conversation |
-| 4 | Chaque étape du démarrage écrit sa durée dans le journal |
-| 5 | `workspace` dit la version, le dossier, l'adresse, et prévient si deux copies se mélangent |
-| 6, 7 | `project_create` répond en dix lignes ; ce qui demande le dépôt n'est plus envoyé |
+| 1 | The connection command first removes the old one |
+| 2 | The program notices that its folder has changed and the portal offers to redo the connection |
+| 3 | A sentence under the command: if it is not found, paste it into a conversation |
+| 4 | Each startup step writes its duration in the journal |
+| 5 | `workspace` says the version, the folder, the address, and warns if two copies are getting mixed up |
+| 6, 7 | `project_create` answers in ten lines; what needs the repository is no longer sent |
 | 8 | Page `mde/film-json` |
-| 9 | Familles d'outils |
+| 9 | Families of tools |
 | 10 | Page `mde/showreel` |
-| 11 | Six composants, quatre outils de dessin, une leçon |
-| 12, 13 | La recherche ne confond plus « reel » et « réelle », ignore les durées, et dit « rien de proche » |
-| 14 | Un rendu fini nomme les éléments à noter |
-| 15 | Une police variable embarquée, avec Inter et EB Garamond. **D'autres restent à choisir** |
-| 16 | L'aperçu ne cherche plus d'encodeur et ne relit plus la musique |
-| 17, 18 | Scène et seconde sur chaque image ; `around` rend douze images qui se suivent |
-| 19 | Dit dans la description de `project_render` |
+| 11 | Six components, four drawing tools, one lesson |
+| 12, 13 | The search no longer confuses "reel" and "réelle" (real), ignores durations, and says "nothing close" |
+| 14 | A finished render names the items to rate |
+| 15 | One embedded variable font, with Inter and EB Garamond. **Others remain to be chosen** |
+| 16 | The preview no longer looks for an encoder and no longer rereads the music |
+| 17, 18 | Scene and second on each picture; `around` returns twelve consecutive frames |
+| 19 | Said in the description of `project_render` |
 | 20 | `project_share` |
-| 21, 22, 23 | `music` et `soundbeds` expliqués, `soundtrack` pour une musique gardée telle quelle |
-| 24 | `impulsion-128`, avec la carte de ses temps |
-| 25 | `direction.bpm` ; les composants reçoivent `film` et `temps` |
-| 26 | `trame-vivante` accepte une vraie photo. Le mur a disparu du showreel |
-| 27, 28, 29 | Scènes remplacées |
-| 30 | Le nom et le métier sont des réglages de la dernière scène |
-| 31 | Polices embarquées. **La musique n'a toujours pas été écoutée par une personne** |
+| 21, 22, 23 | `music` and `soundbeds` explained, `soundtrack` for a piece of music kept as is |
+| 24 | `impulsion-128`, with the map of its beats |
+| 25 | `direction.bpm`; the components receive `film` and `temps` |
+| 26 | `trame-vivante` accepts a real photo. The wall has disappeared from the showreel |
+| 27, 28, 29 | Scenes replaced |
+| 30 | The name and the trade are settings of the last scene |
+| 31 | Embedded fonts. **The music has still not been listened to by a person** |
 
-## Mesures
+## Measurements
 
-Le 28 décembre 2026, sur un PC à 4 cœurs, 8 Go et carte Intel HD 620.
+On 28 December 2026, on a PC with 4 cores, 8 GB and an Intel HD 620 card.
 
-| Mesure | Avant | Après |
+| Measurement | Before | After |
 | --- | --- | --- |
-| Huit images d'aperçu | 67 s, puis 8 à 18 s au même endroit | 9 s, chacune avec son nom |
-| Première réponse de `project_create`, sans l'atelier | 11 099 caractères | 2 481 |
-| Même seconde, même image | non mesuré | 10 images sur 10 identiques au pixel, dessinées dans l'ordre puis dans le désordre |
-| Showreel de 15 s, 1080p à 60 images par seconde | v01 : moins de 3 min | v02 : 6 min 10 s |
-| Volume, crête | −14,2 LUFS, −2,9 dBFS | −14,1 LUFS, −3,0 dBFS |
-| Le même en brouillon (`draft`, 24 images par seconde) | non mesuré | 2 min 20 s, 0,9 Go de mémoire au plus fort |
-| Copie à envoyer | aucune | 9,95 Mo, faite en moins de deux minutes |
+| Eight preview pictures | 67 s, then 8 to 18 s in the same place | 9 s, each with its name |
+| First answer of `project_create`, without the atelier | 11,099 characters | 2,481 |
+| Same second, same picture | not measured | 10 frames out of 10 identical to the pixel, drawn in order then out of order |
+| 15 s showreel, 1080p at 60 frames per second | v01: less than 3 min | v02: 6 min 10 s |
+| Volume, peak | −14.2 LUFS, −2.9 dBFS | −14.1 LUFS, −3.0 dBFS |
+| The same as a draft (`draft`, 24 frames per second) | not measured | 2 min 20 s, 0.9 GB of memory at the peak |
+| Copy to send | none | 9.95 MB, made in less than two minutes |
 
-Le premier aperçu lent venait surtout d'un ordinateur occupé : une fois calme, l'ancien moteur mettait 8 à 18 s. Le gain vient des noms sur les images, pas de la vitesse.
+The first slow preview came mostly from a busy computer: once calm, the old engine took 8 to 18 s. The gain comes from the names on the pictures, not from speed.
 
-Le rendu est deux fois plus long, à cause du vrai flou : chaque image est dessinée 4 à 12 fois. Les grains et le ruban coûtent le plus. Baisser `obturateur` à 0 rend le premier jet bien plus rapide.
+The render takes twice as long, because of the real blur: each frame is drawn 4 to 12 times. The grains and the ribbon cost the most. Lowering `obturateur` to 0 makes the first draft much faster.
 
-Non mesuré : la mémoire du rendu en qualité finale, et deux rendus menés en parallèle.
+Not measured: the memory of the render in final quality, and two renders run in parallel.

@@ -24,15 +24,15 @@ const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i > 
 const to = arg('to');
 const model = MODELS[arg('modele') ?? 'moyen'];
 const program = PROGRAMS[process.platform];
-if (!to || !model) { console.error('Usage : get-speech.mjs --to <dossier> [--modele petit|moyen]'); process.exit(2); }
-if (!program || process.arch !== 'x64') { console.error('Pas de programme d’écoute prêt pour ce système.'); process.exit(1); }
+if (!to || !model) { console.error('Usage: get-speech.mjs --to <folder> [--modele petit|moyen]'); process.exit(2); }
+if (!program || process.arch !== 'x64') { console.error('No listening program is ready for this system.'); process.exit(1); }
 
 async function fetchChecked(url, { sha256 }) {
   const res = await fetch(url, { signal: AbortSignal.timeout(40 * 60_000) });
-  if (!res.ok) throw new Error(`réponse ${res.status}`);
+  if (!res.ok) throw new Error(`answer ${res.status}`);
   const bytes = new Uint8Array(await res.arrayBuffer());
   const found = crypto.createHash('sha256').update(bytes).digest('hex');
-  if (found !== sha256) throw new Error(`empreinte inattendue (${found}) : fichier refusé`);
+  if (found !== sha256) throw new Error(`unexpected fingerprint (${found}): file refused`);
   return bytes;
 }
 const find = (dir, name) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) { const f = find(p, name); if (f) return f; } else if (e.name === name) return p; } return undefined; };
@@ -47,7 +47,7 @@ try {
     if (program.file.endsWith('.zip')) {
       for (const [name, data] of Object.entries(unzipSync(bytes))) {
         const file = path.resolve(part, name);
-        if (!file.startsWith(path.resolve(part) + path.sep)) throw new Error(`chemin refusé : ${name}`);
+        if (!file.startsWith(path.resolve(part) + path.sep)) throw new Error(`path refused: ${name}`);
         if (name.endsWith('/')) { fs.mkdirSync(file, { recursive: true }); continue; }
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, data, { mode: 0o755 });
@@ -61,9 +61,9 @@ try {
     fs.renameSync(part, dir);
   }
   const exe = find(dir, program.exe);
-  if (!exe) throw new Error(`${program.exe} manque dans le paquet`);
+  if (!exe) throw new Error(`${program.exe} is missing from the package`);
   const kept = path.join(path.resolve(to), model.file);
   if (!fs.existsSync(kept)) { const bytes = await fetchChecked(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${model.file}`, model); fs.writeFileSync(`${kept}.part`, bytes); fs.renameSync(`${kept}.part`, kept); }
   fs.writeFileSync(path.join(path.resolve(to), 'chemin.json'), JSON.stringify({ programme: path.relative(path.resolve(to), exe).replaceAll('\\', '/'), modele: model.file }));
-  console.log('Écoute des mots prête.');
-} catch (e) { console.error(`L’écoute des mots n’a pas pu être installée : ${e.cause?.message ?? e.message}.`); process.exit(1); }
+  console.log('Listening to words is ready.');
+} catch (e) { console.error(`The listening program could not be installed: ${e.cause?.message ?? e.message}.`); process.exit(1); }

@@ -5,18 +5,18 @@ paths:
 ---
 # Interface
 
-Plan et état du passage en Rust : `docs/architecture/portail-rust.md`.
+Plan and state of the move to Rust: `docs/architecture/portail-rust.md`.
 
-Chaque écran suit ce cycle, dans cet ordre :
+Each screen follows this cycle, in this order:
 
-1. photographier l'écran actuel : clair, sombre, vide, plein, fenêtre étroite ;
-2. l'écrire ;
-3. skill `impeccable` : critique, puis corrections ;
-4. skill `antislop` : relecture à la fin (mode « après »), textes compris ;
-5. comparer côte à côte avec l'écran actuel, puis mesurer mémoire et fluidité ;
-6. montrer à la personne. Son avis décide.
+1. photograph the current screen: light, dark, empty, full, narrow window;
+2. write it;
+3. skill `impeccable`: critique, then corrections;
+4. skill `antislop`: review at the end ("after" mode), texts included;
+5. compare side by side with the current screen, then measure memory and smoothness;
+6. show it to the person. Their opinion decides.
 
-- Encre noire sur gris clair, ou l'inverse. Le bleu dit « en direct », rien d'autre.
-- Peu de lignes horizontales : de la profondeur et de vraies images.
-- Textes en français et en anglais, au même endroit que les autres.
-- Tout s'utilise au clavier. Le réglage « sans animation » coupe tout mouvement.
+- Black ink on light grey, or the reverse. Blue says "live", nothing else.
+- Few horizontal lines: depth and real pictures.
+- Texts in French and in English, in the same place as the others.
+- Everything can be used with the keyboard. The "no animation" setting cuts all movement.

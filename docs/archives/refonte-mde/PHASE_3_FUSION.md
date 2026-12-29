@@ -1,45 +1,45 @@
-# Refonte du skill MDE — phase 3, fusion
+# Redesign of the MDE skill: phase 3, merge
 
-Date : 2026-12-27. Le nouveau skill est [mde](../../../.agents/skills/mde/SKILL.md). Les anciens ont été retirés le même jour, avec l'accord de l'auteur.
+Date: 2026-12-27. The new skill is [mde](../../../.agents/skills/mde/SKILL.md). The old ones were removed the same day, with the author's agreement.
 
-## Résultat du benchmark
+## Benchmark result
 
-Dix tâches, un agent neuf par tâche, deux juges qui ignorent la version. Détail : `benchmarks/results/`.
+Ten tasks, one fresh agent per task, two judges who do not know the version. Detail: `benchmarks/results/`.
 
-| Mesure | Anciens skills | Skill unique | Écart |
+| Measurement | Old skills | Single skill | Difference |
 | --- | ---: | ---: | ---: |
-| Tâches réussies | 10/10 | 10/10 | = |
-| Note des films, sur 100 | 77,2 | 81,9 | +6 % |
-| Scripts jetables par tâche | 1 | 0 | −100 % |
-| Jetons par tâche | 163 468 | 104 016 | −36 % |
-| Durée par tâche | 295 s | 290 s | −2 % |
+| Successful tasks | 10/10 | 10/10 | = |
+| Score of the films, out of 100 | 77.2 | 81.9 | +6% |
+| Throwaway scripts per task | 1 | 0 | −100% |
+| Tokens per task | 163,468 | 104,016 | −36% |
+| Duration per task | 295 s | 290 s | −2% |
 
-## Limites
+## Limits
 
-- Une seule passe par tâche, et des juges différents de ceux de la référence. Les gros gains viennent des tâches 01 (+18,5) et 07 (+18,5). Six autres tâches montent de 0,5 à 5,5 points, la 10 baisse de 4,5.
-- Tous les films neufs utilisent la page sur mesure. **La partie « film à voix » (`mde/v9`), faite pour les longs documentaires, n'est donc pas mesurée ici** : seul son exemple est contrôlé par les tests.
-- La tâche 06 prend deux fois plus de temps qu'avant.
-- La tâche 01 a été refaite : son premier essai avait révélé un défaut du contrôle des imports, corrigé avant les dix mesures.
-- Défauts qui restent : graduations, crédits et petits textes encore justes pour un téléphone.
+- A single pass per task, and judges different from those of the baseline. The large gains come from tasks 01 (+18.5) and 07 (+18.5). Six other tasks go up by 0.5 to 5.5 points, task 10 goes down by 4.5.
+- All the new films use the custom page. **The "film with a voice" part (`mde/v9`), made for long documentaries, is therefore not measured here**: only its example is checked by the tests.
+- Task 06 takes twice as long as before.
+- Task 01 was redone: its first try had revealed a defect in the check of the imports, fixed before the ten measurements.
+- Defects that remain: tick marks, credits and small texts still borderline for a phone.
 
-## Corrigé dans le moteur
+## Fixed in the engine
 
-- Une page de scène en erreur arrête le rendu, au lieu de donner une image vide.
-- Les contrôles reconnaissent les données lues par une page.
-- `sfx: false` coupe vraiment les bruitages. Corrigé **après** les mesures ; vérifié sur un rendu.
-- Reste à corriger : une coupe de durée 0 est encore fondue sur 0,18 s, selon l'essai 02.
+- A scene page in error stops the render, instead of giving an empty picture.
+- The checks recognise the data read by a page.
+- `sfx: false` really cuts the sound effects. Fixed **after** the measurements; checked on a render.
+- Still to be fixed: a cut of duration 0 is still faded over 0.18 s, according to trial 02.
 
-## Skills retirés
+## Skills removed
 
-Tous restent dans l'étiquette Git `v9`. Pour en reprendre un : `git checkout v9 -- <chemin>`. Huit médias qui n'étaient pas dans Git sont archivés hors du dépôt.
+All remain in the Git tag `v9`. To take one back: `git checkout v9 -- <path>`. Eight media files that were not in Git are archived outside the repository.
 
-| Groupe | Skills |
+| Group | Skills |
 | --- | --- |
-| Fondus dans `mde` | `mde-composition`, `mde-animation`, `mde-vector-design`, `mde-storytelling`, `mde-quality-control`, `documentary-director`, `storyboard-architect`, `video-quality-control`, `motion-qa-auditor`, `motion-pacing-director`, `motion-design-everything`, `editorial-tech-motion` |
-| Dépassés par le moteur | `motion-animation`, `motion-art-direction`, `three-dimensional-motion`, `remotion-engineering`, `motion-studio-workflow` |
-| D'un autre moteur | `hyperframes`, `hyperframes-docs` (129 Mo), `reverse-any-video` |
+| Merged into `mde` | `mde-composition`, `mde-animation`, `mde-vector-design`, `mde-storytelling`, `mde-quality-control`, `documentary-director`, `storyboard-architect`, `video-quality-control`, `motion-qa-auditor`, `motion-pacing-director`, `motion-design-everything`, `editorial-tech-motion` |
+| Overtaken by the engine | `motion-animation`, `motion-art-direction`, `three-dimensional-motion`, `remotion-engineering`, `motion-studio-workflow` |
+| From another engine | `hyperframes`, `hyperframes-docs` (129 MB), `reverse-any-video` |
 
-S'y ajoutent quatre anciennes fiches de `skills/mde/references` : `architecture`, `layouts-and-mcp`, `rendering-and-qa`, `schema-reference`.
-Le registre des skills, son test et `CREDITS.md` ont été ajustés en même temps.
+Added to these are four old sheets of `skills/mde/references`: `architecture`, `layouts-and-mcp`, `rendering-and-qa`, `schema-reference`.
+The skills registry, its test and `CREDITS.md` were adjusted at the same time.
 
-**Gardés :** `artistique-sdk` (ancien moteur), `impeccable` (portail), `media-use` (ses sons servent au rendu), et `component-intelligence`, `project-analysis`, `performance-optimization`, `token-efficiency`, `documentation-maintenance`, qui concernent le logiciel Motion Studio.
+**Kept:** `artistique-sdk` (old engine), `impeccable` (portal), `media-use` (its sounds are used by the render), and `component-intelligence`, `project-analysis`, `performance-optimization`, `token-efficiency`, `documentation-maintenance`, which concern the Motion Studio software.

@@ -2,14 +2,16 @@
 nom: Ranger pour le suivant
 type: lecon
 resume: Ce qui entre dans l’atelier doit être général, essayé dans un vrai film, et relié à ses voisins
-mots: [atelier, memoire, composant, reutiliser, methode]
+nom-en: Store for the next one
+resume-en: What enters the atelier must be general, tried in a real film, and linked to its neighbours
+mots: [atelier, memoire, composant, reutiliser, methode, memory, component, reuse, method]
 etat: essai
 version: 1
 origine: Motion Studio
 ---
 
-Garder peu, mais bon. Avant d'enregistrer : le composant a servi dans un rendu regardé ; ses textes, couleurs et durées sont des propriétés ; une fiche voisine n'existe pas déjà, sinon l'améliorer.
+Keep little, but good. Before saving: the component has served in a render that was looked at; its texts, colours and durations are properties; a neighbouring note does not already exist, otherwise improve it.
 
-Écrire dans la note ce qui n'a pas marché : c'est ce qui épargne le plus de temps au film suivant.
+Write in the note what did not work: that is what saves the most time for the next film.
 
-Un bon point de départ : [[documentaire-court]], dont chaque preuve vient déjà de l'atelier.
+A good starting point: [[documentaire-court]], whose every proof already comes from the atelier.

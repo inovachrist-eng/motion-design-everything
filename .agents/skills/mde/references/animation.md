@@ -1,66 +1,66 @@
-# Animer : les chiffres du mouvement
+# Animating: the numbers of movement
 
-Pour une scène dessinée à la main. Un composant de l'atelier a déjà ses bons réglages. Ce sont des points de départ : regarder, puis ajuster.
+For a scene drawn by hand. A component of the atelier already has its good settings. These are starting points: look, then adjust.
 
-## La phrase du mouvement
+## The sentence of the movement
 
-Avant la première scène, une ligne dans `VISION.md` : comment les choses arrivent, voyagent et partent dans **ce** film. Exemple : « tout pèse : départ lent, arrivée amortie, 0,9 s, rien ne rebondit ». Un film de luxe, un jeu et une archive ne bougent pas pareil. Une seule famille de courbes, un seul sens de voyage par séquence.
+Before the first scene, one line in `VISION.md`: how things arrive, travel and leave in **this** film. Example: "everything has weight: slow start, cushioned arrival, 0.9 s, nothing bounces". A luxury film, a game and an archive do not move alike. One family of curves, one direction of travel per sequence.
 
-## Courbes
+## Curves
 
-`rythme` (atelier) les donne toutes : `arrive`, `voyage`, `ressort`, `souffle`.
+`rythme` (atelier) gives them all: `arrive`, `voyage`, `ressort`, `souffle`.
 
-| Ce qui se passe | Courbe | Durée |
+| What happens | Curve | Duration |
 | --- | --- | --- |
-| Entrer | `arrive` : vite puis doux | 0,4 à 0,8 s |
-| Sortir | l'inverse : doux puis vite | les trois quarts de l'entrée |
-| Aller d'un point à l'autre dans le cadre | `voyage` | 0,6 à 1,2 s |
-| Caméra | `voyage`, ou courbe passant par des points | 2 à 6 s |
-| Objet qui a du poids | `ressort`, un dépassement de 3 à 8 % | 0,6 à 1 s |
-| Rotation ou défilement continu | vitesse constante | toute la scène |
+| Enter | `arrive`: fast then gentle | 0.4 to 0.8 s |
+| Leave | the reverse: gentle then fast | three quarters of the entrance |
+| Go from one point to another in the frame | `voyage` | 0.6 to 1.2 s |
+| Camera | `voyage`, or a curve through points | 2 to 6 s |
+| Object with weight | `ressort`, an overshoot of 3 to 8% | 0.6 to 1 s |
+| Rotation or continuous scrolling | constant speed | the whole scene |
 
-- La durée suit la **racine** de la distance : quatre fois plus loin, deux fois plus long.
-- Une vitesse constante sur une arrivée fait robot. Le rebond partout fait jouet.
+- The duration follows the **square root** of the distance: four times further, twice as long.
+- A constant speed on an arrival looks like a robot. Bounce everywhere looks like a toy.
 
-## Donner du poids
+## Giving weight
 
-1. **Anticiper** : 0,1 à 0,2 s dans le sens contraire, 5 à 10 % du geste.
-2. **Aller** : le plus court. Écraser et étirer à volume égal : si la hauteur vaut `s`, la largeur vaut `1/s` (`s` entre 0,85 et 1,15 ; au-delà, dessin animé). Appuyer l'écrasement au point de contact, pas au centre.
-3. **Dépasser, puis se poser** en 0,2 à 0,4 s. Ce qui est attaché (cheveux, corde, ombre, étiquette) arrive 2 à 4 images après.
-4. **Une ombre de contact** qui se resserre et fonce quand l'objet descend. Sans elle, il flotte.
+1. **Anticipate**: 0.1 to 0.2 s in the opposite direction, 5 to 10% of the gesture.
+2. **Go**: the shortest part. Squash and stretch at equal volume: if the height is `s`, the width is `1/s` (`s` between 0.85 and 1.15; beyond that, cartoon). Squash from the point of contact, not from the centre.
+3. **Overshoot, then settle** in 0.2 to 0.4 s. What is attached (hair, rope, shadow, label) arrives 2 to 4 frames later.
+4. **A contact shadow** that tightens and darkens when the object comes down. Without it, it floats.
 
-Un geste vivant suit un arc, pas une droite.
+A living gesture follows an arc, not a straight line.
 
-## Plusieurs choses à la fois
+## Several things at once
 
-- Décaler de 0,06 à 0,12 s, dans l'ordre de lecture ou depuis ce qui les cause. En tout, 0,8 s au plus : au-delà, resserrer.
-- Jamais deux éléments exactement ensemble avec la même courbe : décaler l'un de 2 à 4 images.
-- Une cause avant chaque effet : la main touche, puis la porte s'ouvre. Le trait arrive, puis la boîte s'allume.
-- **Un arrêt de 0,3 à 0,7 s avant le moment fort.** C'est lui qui le rend fort.
-- Le mot clé tient au moins 0,5 s + 0,3 s par mot une fois posé.
+- Stagger by 0.06 to 0.12 s, in reading order or from what causes them. 0.8 s at most in all: beyond that, tighten.
+- Never two elements exactly together with the same curve: shift one of them by 2 to 4 frames.
+- A cause before each effect: the hand touches, then the door opens. The line arrives, then the box lights up.
+- **A stop of 0.3 to 0.7 s before the strong moment.** It is what makes it strong.
+- The key word holds at least 0.5 s + 0.3 s per word once settled.
 
-## Profondeur
+## Depth
 
-Trois plans glissent à des vitesses différentes : fond 0,2, sujet 1, premier plan 1,3 à 1,6. Le premier plan est flou, sombre, et coupé par le bord. Une photo seule : [camera.md](camera.md).
+Three layers slide at different speeds: background 0.2, subject 1, foreground 1.3 to 1.6. The foreground is blurred, dark, and cut by the edge. A single photo: [camera.md](camera.md).
 
-## Passer d'une scène à l'autre
+## Going from one scene to the next
 
-Par ordre de force : la même forme au même endroit dans les deux images · un objet qui emporte le cadre · entrer dans un détail · la coupe franche sur un mot ou un coup · le fondu, pour le temps qui passe seulement. Garder la direction et la vitesse à travers la coupe : si l'image part à gauche, la suivante arrive en allant à gauche. L'œil doit déjà être au bon endroit.
+In order of strength: the same shape at the same place in both pictures · an object that carries the frame away · entering a detail · the clean cut on a word or a hit · the fade, for passing time only. Keep the direction and the speed through the cut: if the picture leaves to the left, the next one arrives moving left. The eye must already be in the right place.
 
-## Ouvrir le film
+## Opening the film
 
-Un seul mouvement sur le sujet lui-même, dans les premières secondes :
+A single movement on the subject itself, in the first seconds:
 
-- **Entrer** : la caméra avance vers une ouverture du sujet (porte, fenêtre, écran), et la scène suivante est dedans.
-- **Réduire** : l'image plein cadre devient un détail d'une plus grande.
-- **Écarter** : l'image naît entre deux mots et les pousse hors du cadre.
-- **Assembler** : les morceaux du vrai objet se rejoignent, un par mot.
-- **Tenir** : une image forte, immobile, une voix. Souvent le meilleur choix.
+- **Enter**: the camera moves towards an opening of the subject (door, window, screen), and the next scene is inside.
+- **Shrink**: the full-frame picture becomes a detail of a larger one.
+- **Spread**: the picture is born between two words and pushes them out of the frame.
+- **Assemble**: the pieces of the real object join, one per word.
+- **Hold**: a strong, still picture, a voice. Often the best choice.
 
-## Flou de mouvement
+## Motion blur
 
-Seulement quand un objet parcourt plus de 3 % du cadre par image. Le plus simple : un étirement dans le sens du geste, plus un flou léger. Moyenner plusieurs images par image finale est plus beau et multiplie le temps de rendu d'autant.
+Only when an object covers more than 3% of the frame per picture. The simplest: a stretch in the direction of the gesture, plus a light blur. Averaging several pictures per final picture is more beautiful and multiplies the render time by as much.
 
-## Vérifier
+## Check
 
-Trois images : une au quart du geste, une au milieu, une posée. Si le quart et le milieu sont laids, le geste est laid. Puis la scène coupée du son : comprend-on encore ?
+Three pictures: one at a quarter of the gesture, one in the middle, one settled. If the quarter and the middle are ugly, the gesture is ugly. Then the scene with the sound off: is it still understood?

@@ -1,12 +1,12 @@
-# Recherche externe & Évolution architecturale — MDE
+# External research & Architectural evolution: MDE
 
-Ce dossier regroupe l'audit factuel de dépôts externes spécialisés en **motion design programmable**, **rendu déterministe**, **skills IA** et **génération vidéo**, ainsi que les décisions architecturales et le plan d'évolution appliqué à **Motion Design Everything (MDE)**.
+This folder gathers the factual audit of external repositories specialised in **programmable motion design**, **deterministic rendering**, **AI skills** and **video generation**, together with the architectural decisions and the evolution plan applied to **Motion Design Everything (MDE)**.
 
-> **Principe d'honnêteté** : aucune métrique, URL ou fonctionnalité non vérifiée n'est inventée. Les dépôts introuvables (`anthropics/motion-anything` → HTTP 404, redirigé vers `nexu-io/motion-anything`), les coquilles (`zoetrope/zoetrope` → README uniquement) et les homonymes sans URL unique sont explicitement signalés dans [unverified-and-stubs.md](repositories/unverified-and-stubs.md).
+> **Honesty principle**: no unverified metric, URL or feature is invented. The repositories that cannot be found (`anthropics/motion-anything` → HTTP 404, redirected to `nexu-io/motion-anything`), the shells (`zoetrope/zoetrope` → README only) and the homonyms without a unique URL are explicitly reported in [unverified-and-stubs.md](repositories/unverified-and-stubs.md).
 
 ## Navigation
 
-### 1. Fiches d'analyse des dépôts (15 sections)
+### 1. Repository analysis sheets (15 sections)
 - [MotionForge (`aykutucesai/motionforge`)](repositories/motionforge.md)
 - [Genmotion (`Afnanksalal/genmotion`)](repositories/genmotion.md)
 - [givemotion (`givemotion/givemotion`)](repositories/givemotion.md)
@@ -17,26 +17,26 @@ Ce dossier regroupe l'audit factuel de dépôts externes spécialisés en **moti
 - [Motion Lab (`berlinify/motion-lab`)](repositories/motion-lab.md)
 - [HyperFrames (`heygen-com/hyperframes`)](repositories/hyperframes.md)
 - [Marketing Videos (`sub-level/marketing-videos`)](repositories/marketing-videos.md)
-- [Coquilles & dépôts non vérifiés (`zoetrope`, `MotionKit`, `MotionEditor`, `Motion Studio`, `MotionScript`)](repositories/unverified-and-stubs.md)
+- [Shells & unverified repositories (`zoetrope`, `MotionKit`, `MotionEditor`, `Motion Studio`, `MotionScript`)](repositories/unverified-and-stubs.md)
 
-### 2. Comparatifs
-- [Matrice des fonctionnalités](comparisons/feature-matrix.md)
-- [Comparaison architecturale](comparisons/architecture-comparison.md)
-- [Comparaison technologique](comparisons/technology-comparison.md)
+### 2. Comparisons
+- [Feature matrix](comparisons/feature-matrix.md)
+- [Architectural comparison](comparisons/architecture-comparison.md)
+- [Technology comparison](comparisons/technology-comparison.md)
 
-### 3. Opportunités & Décisions
-- [Fonctionnalités à adopter](opportunities/features-to-adopt.md)
-- [Fonctionnalités à éviter](opportunities/features-to-avoid.md)
-- [Opportunités d'innovation](opportunities/innovation-opportunities.md)
+### 3. Opportunities & Decisions
+- [Features to adopt](opportunities/features-to-adopt.md)
+- [Features to avoid](opportunities/features-to-avoid.md)
+- [Innovation opportunities](opportunities/innovation-opportunities.md)
 
 ### 4. Architecture & ADR
-- [Audit de l'architecture MDE actuelle](architecture/current-architecture-audit.md)
-- [Architecture cible proposée](architecture/proposed-architecture.md)
-- [ADR-001 : Creative IR incrémental plutôt que réécriture monolithique](architecture/adr/ADR-001-incremental-creative-ir-over-monolithic-rewrite.md)
-- [ADR-002 : Skills modulaires `skills/mde/` et `llms.txt`](architecture/adr/ADR-002-modular-skills-and-llms-txt.md)
+- [Audit of the current MDE architecture](architecture/current-architecture-audit.md)
+- [Proposed target architecture](architecture/proposed-architecture.md)
+- [ADR-001: Incremental Creative IR rather than a monolithic rewrite](architecture/adr/ADR-001-incremental-creative-ir-over-monolithic-rewrite.md)
+- [ADR-002: Modular skills `skills/mde/` and `llms.txt`](architecture/adr/ADR-002-modular-skills-and-llms-txt.md)
 
 ### 5. Roadmap
-- [Plan d'implémentation](roadmap/implementation-plan.md)
-- [Correctifs ciblés](roadmap/bug-fixes.md)
+- [Implementation plan](roadmap/implementation-plan.md)
+- [Targeted fixes](roadmap/bug-fixes.md)
 - [Performance](roadmap/performance.md)
-- [Suivi d'avancement](roadmap/progress.md)
+- [Progress tracking](roadmap/progress.md)

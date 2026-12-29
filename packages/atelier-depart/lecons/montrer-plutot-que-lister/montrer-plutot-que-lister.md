@@ -2,12 +2,14 @@
 nom: Montrer plutôt que lister
 type: lecon
 resume: Moins de lignes horizontales : remplacer listes, barres et cartes empilées par des masses, de la profondeur, des objets
-mots: [liste, composition, mise en page, lignes, variete]
+nom-en: Show rather than list
+resume-en: Fewer horizontal lines: replace lists, bars and stacked cards with masses, depth, objects
+mots: [liste, composition, mise en page, lignes, variete, list, layout, lines, variety]
 etat: essai
 version: 1
 origine: Motion Studio
 ---
 
-Trois rangées de texte, une barre sous un titre, des cartes alignées : c'est une diapositive. Demander d'abord : quelle chose physique raconte cette idée ? Une quantité devient [[matiere-de-points]], un choix devient [[cartes-en-orbite]], un lieu devient [[plans-en-profondeur]].
+Three rows of text, a bar under a title, aligned cards: that is a slide. Ask first: which physical thing tells this idea? A quantity becomes [[matiere-de-points]], a choice becomes [[cartes-en-orbite]], a place becomes [[plans-en-profondeur]].
 
-Changer de composition à chaque scène : plein cadre, très gros plan, vide, diagonale.
+Change the composition at each scene: full frame, extreme close-up, emptiness, diagonal.

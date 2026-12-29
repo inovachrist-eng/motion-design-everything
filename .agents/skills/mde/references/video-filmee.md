@@ -1,39 +1,39 @@
-# Vidéo filmée : la personne parle, tu dessines autour
+# Filmed video: the person speaks, you draw around them
 
-La personne donne une vidéo d'elle. Elle attend un montage qu'elle n'aurait pas su faire : sa vraie voix, son vrai visage, sans temps mort, et des images qui montrent ce qu'elle dit au moment où elle le dit.
+The person gives a video of themselves. They expect an edit they could not have made: their real voice, their real face, no dead time, and pictures that show what they say at the moment they say it.
 
-Elle est le sujet. Le dessin sert sa phrase ; il ne la recouvre pas.
+They are the subject. The drawing serves their sentence; it does not cover it.
 
-## 1. Préparer
+## 1. Prepare
 
-`project_prepare_video` avec le chemin de sa vidéo. Il enlève les blancs, garde sa voix, découpe en passages d'une scène, écrit un film.json qui se lit déjà, et rend une planche quadrillée.
+`project_prepare_video` with the path of their video. It removes the silences, keeps their voice, cuts into passages of one scene each, writes a film.json that already plays, and returns a ruled contact sheet.
 
-- **Lis la planche :** chaque carreau vaut un dixième. Le milieu du visage donne `visage: { "x": 0.5, "y": 0.4 }`, à mettre dans chaque `presentateur`.
-- **Relis ce qui est dit** (`passages[].dit`). Une phrase ratée ou répétée : relance avec `remove`. Une respiration utile coupée : `keep`. La vidéo d'origine n'est jamais touchée.
-- **Les mots.** `mots.par` dit d'où ils viennent. `entendus` ou `donnes` : `$voice.mot` tombe juste. `repartis` : à un dixième de seconde près, parfois une demi-seconde ; regarde avant de caler un choc. `aucun` : demande à la personne son texte, ou si le programme d'écoute peut être installé (`install_hearing`, 199 Mo, une fois, la voix reste sur l'ordinateur). Jamais sans son oui.
-- `pause: 0.45` donne un rythme vif. Pour un récit calme, 0,8.
+- **Read the sheet:** each square is a tenth. The middle of the face gives `visage: { "x": 0.5, "y": 0.4 }`, to put in each `presentateur`.
+- **Read again what is said** (`passages[].dit`). A sentence that failed or is repeated: run again with `remove`. A useful breath cut off: `keep`. The original video is never touched.
+- **The words.** `mots.par` says where they come from. `entendus` (heard) or `donnes` (given): `$voice.mot` is exact. `repartis` (spread): within a tenth of a second, sometimes half a second; look before aligning a hit. `aucun` (none): ask the person for their text, or whether the listening program may be installed (`install_hearing`, 199 MB, once, the voice stays on the computer). Never without their yes.
+- `pause: 0.45` gives a lively rhythm. For a calm story, 0.8.
 
-## 2. Écrire la partition
+## 2. Write the score
 
-Une ligne par phrase, avant de toucher à film.json :
+One line per sentence, before touching film.json:
 
-`ce qu'elle dit · ce qu'on montre · où elle se tient · le mot qui déclenche`
+`what they say · what we show · where they stand · the word that triggers`
 
-| Elle dit | Montre | Elle se tient |
+| They say | Show | They stand |
 | --- | --- | --- |
-| quelque chose à quelqu'un, une émotion, un aveu | rien : elle, et ses mots | `plein`, ou `serre` pour la phrase qui compte |
-| un chiffre | `grand-chiffre`, ou `courbe` s'il évolue | `gauche` |
-| un écran, un geste dans un logiciel | `ecran-montre`, sa vraie capture | `bulle` |
-| du code, une commande | `code-qui-s-ecrit`, trois à six vraies lignes | `gauche` |
-| un avant et un après | `avant-apres` | `parti` |
-| un son, sa voix, une musique | `onde-sonore` | `bulle` |
-| la phrase à retenir | `carton`, un à cinq mots | dessous, elle parle toujours |
-| un lieu, une époque, une foule | `scene-3d`, une vraie photo | `parti`, puis elle revient |
-| un objet, une idée à elle | dessine-le, sur mesure | `gauche` ou `droite` |
+| something to someone, an emotion, a confession | nothing: them, and their words | `plein`, or `serre` for the sentence that counts |
+| a number | `grand-chiffre`, or `courbe` if it evolves | `gauche` |
+| a screen, a gesture in a program | `ecran-montre`, their real capture | `bulle` |
+| code, a command | `code-qui-s-ecrit`, three to six real lines | `gauche` |
+| a before and an after | `avant-apres` | `parti` |
+| a sound, their voice, music | `onde-sonore` | `bulle` |
+| the sentence to remember | `carton`, one to five words | underneath, still speaking |
+| a place, a period, a crowd | `scene-3d`, a real photo | `parti`, then they come back |
+| an object, an idea of their own | draw it, custom | `gauche` or `droite` |
 
-**La plupart des phrases n'ont besoin de rien.** Un dessin toutes les 4 à 8 secondes suffit ; entre deux, son visage porte le film.
+**Most sentences need nothing.** A drawing every 4 to 8 seconds is enough; in between, their face carries the film.
 
-## 3. Monter
+## 3. Edit
 
 ```json
 "layers": [
@@ -45,33 +45,33 @@ Une ligne par phrase, avant de toucher à film.json :
 ]
 ```
 
-- **Garde `coupes`.** À chaque blanc retiré, le cadre se resserre ou s'élargit un peu : le saut devient un choix.
-- **Le dessin arrive 0,1 à 0,2 s avant le mot**, jamais après. Elle se pousse d'abord, il entre ensuite, il part avant qu'elle revienne.
-- Un seul dessin à la fois. Pendant un `carton`, ou quand l'écran écrit déjà la phrase, `sous-titres` se tait (`cacher`).
-- Un `fond` sous elle : il apparaît dès qu'elle laisse la place.
-- Le premier plan est elle, en train de dire la phrase la plus forte. Pas de titre animé avant.
-- Vertical (9:16) : `haut` et `bas` à la place de `gauche` et `droite`. Garde libres le cinquième du bas et le bord droit : le téléphone y pose ses boutons.
-- **Sa voix passe devant.** Une musique reste 18 à 20 dB dessous ; un bruitage seulement quand quelque chose de grand se pose.
+- **Keep `coupes`.** At each silence removed, the frame tightens or widens a little: the jump becomes a choice.
+- **The drawing arrives 0.1 to 0.2 s before the word**, never after. The person moves aside first, the drawing enters next, it leaves before they come back.
+- One drawing at a time. During a `carton`, or when the screen already writes the sentence, `sous-titres` keeps quiet (`cacher`).
+- A `fond` under the person: it appears as soon as they make room.
+- The first shot is the person, saying the strongest sentence. No animated title before.
+- Vertical (9:16): `haut` and `bas` in place of `gauche` and `droite`. Keep the bottom fifth and the right edge free: the phone puts its buttons there.
+- **Their voice comes first.** Music stays 18 to 20 dB below; a sound effect only when something large lands.
 
-## 4. Un style qui change en un fichier
+## 4. A style that changes in one file
 
-Couleurs, tailles et place des mots vivent dans `donnees/style.json`, lus par `$data.style.…`. « Mets-le en plus sombre » devient une ligne, et seules les scènes qui lisent ce fichier se redessinent.
+Colours, sizes and place of the words live in `donnees/style.json`, read with `$data.style.…`. "Make it darker" becomes one line, and only the scenes that read this file are drawn again.
 
-La personne aime le montage de quelqu'un : `study_video` sur le fichier qu'elle a. Il rend le rythme des plans, les couleurs, le mouvement et une planche. **Prends l'allure, pas le contenu :** ni ses images, ni ses phrases, ni sa musique, ni sa signature. Dis à la personne ce que tu as repris et ce que tu as changé.
+The person likes someone's editing: `study_video` on the file they have. It returns the pace of the shots, the colours, the movement and a contact sheet. **Take the look, not the content:** not their images, nor their sentences, nor their music, nor their signature. Tell the person what you took and what you changed.
 
-## 5. Regarder
+## 5. Look
 
-`project_preview` au milieu de chaque dessin, et juste avant et après chaque déplacement. Puis cinq questions :
+`project_preview` in the middle of each drawing, and just before and after each move. Then five questions:
 
-1. Le visage est-il entier et bien placé dans chaque cadre ? Rien ne lui passe devant ?
-2. Sans le son, comprend-on de quoi elle parle ?
-3. Y a-t-il un passage de plus de 8 secondes où rien ne change ? Un de moins de 2 secondes où tout change ?
-4. Les mots à l'écran sont-ils exactement les siens ?
-5. Est-ce qu'on la reconnaît, elle, ou est-ce le montage de tout le monde ?
+1. Is the face whole and well placed in each frame? Does nothing pass in front of it?
+2. Without the sound, do we understand what they are talking about?
+3. Is there a passage of more than 8 seconds where nothing changes? One of less than 2 seconds where everything changes?
+4. Are the words on screen exactly theirs?
+5. Do we recognise this person, or is it everyone's editing?
 
-## Ce qui ne se fait pas
+## What is not done
 
-- Changer son visage, son corps ou sa voix, ou lui faire dire ce qu'elle n'a pas dit. Une coupe qui retourne le sens d'une phrase en fait partie.
-- Inventer un chiffre pour remplir un dessin.
-- Montrer une autre personne filmée sans savoir si elle est d'accord : demande.
-- Le dessin **derrière** elle n'existe pas encore : il faudrait la détourer image par image. Dis-le si on te le demande.
+- Changing their face, their body or their voice, or making them say what they did not say. A cut that turns the meaning of a sentence around is part of this.
+- Inventing a number to fill a drawing.
+- Showing another filmed person without knowing whether they agree: ask.
+- The drawing **behind** the person does not exist yet: they would have to be cut out picture by picture. Say so if asked.

@@ -1,105 +1,105 @@
-# MDE v8 — Rendu hybride et Rive
+# MDE v8: Hybrid render and Rive
 
-- Statut : **validé le 2026-12-26**. Les parties 1 à 4 le sont en partie : voir le [rapport du lot 2](LOT_2_REPORT.md).
-- Dépend de [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md) (format, IR, ticks). Les identifiants `V5-`, `V6-`, `RIV-`, `REN-` renvoient à [l'audit](../archives/audit-v8/AUDIT_COMPLET.md).
+- Status: **approved on 2026-12-26**. Parts 1 to 4 are so in part: see the [lot 2 report](LOT_2_REPORT.md).
+- Depends on [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md) (format, IR, ticks). The identifiers `V5-`, `V6-`, `RIV-`, `REN-` refer to [the audit](../archives/audit-v8/AUDIT_COMPLET.md).
 
-## 1. Le plateau 2.5D
+## 1. The 2.5D stage
 
-Une séquence = une page Chrome = un `SpatialStage`. Tous les objets de la séquence y vivent, sur des plans de profondeur, devant une caméra unique.
+One sequence = one Chrome page = one `SpatialStage`. All the objects of the sequence live there, on depth planes, in front of a single camera.
 
-| Plan `z` | Contenu | Technique |
+| Plane `z` | Content | Technique |
 |---|---|---|
-| 0 | Fond, matière | CSS |
-| 1 | Clip, photo, document | `<canvas>` alimenté image par image |
-| 2 | 3D courte | Canvas WebGL transparent |
-| 3 | Graphiques, textes, diagrammes | DOM / SVG |
-| 4 | Acteurs | Canvas Rive transparent |
-| 5 | Sous-titres, repère d'acte | DOM, **hors caméra** |
+| 0 | Background, material | CSS |
+| 1 | Clip, photo, document | `<canvas>` fed frame by frame |
+| 2 | Short 3D | Transparent WebGL canvas |
+| 3 | Charts, texts, diagrams | DOM / SVG |
+| 4 | Actors | Transparent Rive canvas |
+| 5 | Subtitles, act marker | DOM, **outside the camera** |
 
-Le plan 5 ne bouge jamais : un sous-titre reste lisible quel que soit le mouvement.
+Plane 5 never moves: a subtitle stays readable whatever the movement.
 
-**Trois boîtes imbriquées par objet**, chacune avec un seul propriétaire :
+**Three nested boxes per object**, each with a single owner:
 
 ```html
-<div data-obj="chart">      <!-- position : écrite par le plateau -->
-  <div data-motion>         <!-- entrée, sortie, magic move : écrite par le plateau -->
-    <div data-content>      <!-- dessin interne : écrit par le composant -->
+<div data-obj="chart">      <!-- position: written by the stage -->
+  <div data-motion>         <!-- entrance, exit, magic move: written by the stage -->
+    <div data-content>      <!-- inner drawing: written by the component -->
 ```
 
-Un effet d'entrée ne peut donc plus effacer la position d'un élément. C'est la correction de fond du badge de la v5 (V5-01).
+An entrance effect can therefore no longer erase the position of an element. This is the fundamental fix of the v5 badge (V5-01).
 
-**Boucle de rendu**
+**Render loop**
 
 ```ts
 async function renderAt(tick: Tick) {
-  stage.applyTracks(tick);        // positions, opacités, caméra : fonctions pures du tick
-  await media.showFrame(tick);    // image vidéo exacte
-  actors.advanceTo(tick);         // pas fixes
+  stage.applyTracks(tick);        // positions, opacities, camera: pure functions of the tick
+  await media.showFrame(tick);    // exact video frame
+  actors.advanceTo(tick);         // fixed steps
   scene3d.draw(tick);
-  await stage.settled();          // tout est peint avant la capture
+  await stage.settled();          // everything is painted before the capture
 }
 ```
 
-Interdits dans le plateau : `Date.now()`, `Math.random()`, `requestAnimationFrame`, animations CSS, `<video>` en lecture libre, police chargée depuis le réseau.
+Forbidden in the stage: `Date.now()`, `Math.random()`, `requestAnimationFrame`, CSS animations, freely playing `<video>`, fonts loaded from the network.
 
-## 2. Caméra par intention
+## 2. Camera by intention
 
 ```ts
 cameraIntent: {
   mode: 'hold' | 'push' | 'pull' | 'track' | 'reveal' | 'rack';
-  subject: string;                         // clé d'objet, ou "chart.fr"
+  subject: string;                         // object key, or "chart.fr"
   framing: 'wide' | 'medium' | 'close';
   transitionStyle?: 'smooth' | 'snappy' | 'cut';
-  continuity?: 'carry' | 'reset';          // défaut : carry
+  continuity?: 'carry' | 'reset';          // default: carry
 }
 ```
 
-| Mode | Sens | Usage |
+| Mode | Meaning | Use |
 |---|---|---|
-| `hold` | Cadre fixe | Laisser lire |
-| `push` / `pull` | Se rapprocher / s'éloigner | Insister / replacer dans le contexte |
-| `track` | Aller d'un sujet au suivant | Enchaîner deux idées |
-| `reveal` | Élargir pour faire entrer un élément | Comparaison, retournement |
-| `rack` | Mise au point d'un plan à l'autre | Avant-plan / arrière-plan |
+| `hold` | Fixed frame | Leave time to read |
+| `push` / `pull` | Move closer / move away | Insist / put back in context |
+| `track` | Go from one subject to the next | Link two ideas |
+| `reveal` | Widen to bring an element in | Comparison, reversal |
+| `rack` | Shift focus from one plane to another | Foreground / background |
 
-**Résolution**
-1. Lire la boîte mesurée du sujet.
-2. Calculer le zoom pour qu'il occupe la part visée : `wide` montre tout l'espace de l'idée (pas de zoom, pour ne pas faire respirer le cadre à chaque légende), `medium` 45–65 %, `close` 65–80 % de la dimension limitante.
-3. Garder la zone de sécurité (5 % par bord) et 25 % d'espace libre.
-4. Repartir de la position **et de la vitesse** précédentes, pour éviter les à-coups.
-5. Durée du mouvement : 0,6 à 1,8 s selon la distance.
-6. Contrôler toute la trajectoire à chaque image, pas seulement l'arrivée. Échec → `MDE8_FRAMING_IMPOSSIBLE`, avec l'image fautive.
+**Resolution**
+1. Read the measured box of the subject.
+2. Compute the zoom so that it takes up the intended share: `wide` shows the whole space of the idea (no zoom, so that the frame does not breathe at each caption), `medium` 45–65%, `close` 65–80% of the limiting dimension.
+3. Keep the safe area (5% per edge) and 25% of free space.
+4. Start again from the previous position **and speed**, to avoid jolts.
+5. Duration of the movement: 0.6 to 1.8 s depending on the distance.
+6. Check the whole trajectory at each frame, not only the arrival. Failure → `MDE8_FRAMING_IMPOSSIBLE`, with the faulty frame.
 
-Aucun roulis. L'inclinaison en perspective est limitée à 6° et réservée au plateau 2.5D.
+No roll. The perspective tilt is limited to 6° and reserved for the 2.5D stage.
 
 ## 3. Magic Move
 
-Deux objets partagent un `sharedKey`. Le premier est `morph-carrier` ; le second reçoit.
+Two objects share a `sharedKey`. The first is `morph-carrier`; the second receives.
 
-| Paire | Ce qui se passe |
+| Pair | What happens |
 |---|---|
-| Même genre (texte → texte, photo → photo) | Position, taille et couleur interpolées ; fondu croisé court du contenu |
-| `number` → barre, point ou part de graphique | Le chiffre voyage jusqu'à l'étiquette, la forme grandit depuis lui |
-| `photo` / `clip` → vignette | Recadrage continu, sans déformer l'image |
-| Autre paire | **Erreur de compilation**, avec la liste des paires possibles |
+| Same kind (text → text, photo → photo) | Position, size and colour interpolated; short cross-fade of the content |
+| `number` → bar, point or share of a chart | The figure travels to the label, the shape grows from it |
+| `photo` / `clip` → thumbnail | Continuous reframing, without distorting the picture |
+| Other pair | **Compilation error**, with the list of possible pairs |
 
-- Durée 0,5 à 0,9 s, à cheval sur la fin d'un beat et le début du suivant.
-- Le texte n'est jamais étiré : sa taille de police est recalculée.
-- Portée : **une séquence**. Entre séquences, la continuité passe par un raccord de composition (§ 7).
-- Contrat final : l'objet porté coïncide avec sa destination à 1 px près.
+- Duration 0.5 to 0.9 s, straddling the end of one beat and the start of the next.
+- Text is never stretched: its font size is recomputed.
+- Scope: **one sequence**. Between sequences, continuity goes through a match in composition (§ 7).
+- Final contract: the carried object coincides with its destination to within 1 px.
 
-## 4. Vidéo et photos
+## 4. Video and photos
 
-- Les images sont extraites en amont par FFmpeg, à la cadence du projet, puis affichées une par une. Pas de lecture libre, donc pas d'image perdue.
-- Le cache d'extraction est limité à la fenêtre du segment et libéré ensuite.
-- **La boucle avec gel disparaît** (V5-03) : si un clip est plus court que son temps d'écran, la compilation échoue et propose un autre plan ou un beat plus court.
+- The frames are extracted beforehand by FFmpeg, at the project's frame rate, then shown one by one. No free playback, so no lost frame.
+- The extraction cache is limited to the window of the segment and released afterwards.
+- **The loop with a freeze disappears** (V5-03): if a clip is shorter than its screen time, the compilation fails and proposes another shot or a shorter beat.
 
-**Fiche obligatoire par média** (`*.media.json`) :
+**Mandatory record for each media file** (`*.media.json`):
 
 ```json
 {
   "sha256": "…",
-  "origin": "URL de la page source",
+  "origin": "URL of the source page",
   "author": "…",
   "license": "CC-BY-SA-4.0",
   "attribution": "…",
@@ -111,160 +111,160 @@ Deux objets partagent un `sharedKey`. Le premier est `morph-carrier` ; le second
 }
 ```
 
-- Sans licence connue, le média est refusé.
-- `must` (storyboard) doit être couvert par `subjects`.
-- `checkedBy` vaut `human` ou `vision-model`. Une vérification par IA produit un avertissement tant qu'un humain n'a pas confirmé, au moins avant le rendu final.
-- Une image générée est autorisée comme illustration, jamais présentée comme une archive.
+- Without a known licence, the media file is refused.
+- `must` (storyboard) must be covered by `subjects`.
+- `checkedBy` is `human` or `vision-model`. A check by an AI produces a warning as long as a human has not confirmed it, at least before the final render.
+- A generated picture is allowed as an illustration, never presented as archive footage.
 
-## 5. 3D chirurgicale
+## 5. Surgical 3D
 
-Trois usages seulement : `relief` (matière, relief), `emblem` (objet-symbole), `data-to-world` (une donnée 2D déjà lue devient une scène).
+Three uses only: `relief` (material, relief), `emblem` (object as symbol), `data-to-world` (a piece of 2D data already read becomes a scene).
 
-- 8 s maximum par plan, 1 contexte WebGL à la fois, libéré à la fin du plan.
-- Une donnée chiffrée garde toujours sa lecture 2D à l'écran ou juste avant.
-- `three` est déjà installé (0.188.0). Il remplace le moteur WebGL maison, dont le décor automatique masquait le sujet (V6-05).
-- Aucun objet ajouté par le moteur sans figurer dans le storyboard.
-- **Le lot 3D est le dernier.** Si l'extrait pilote est bon sans elle, elle reste désactivée.
+- 8 s at most per shot, 1 WebGL context at a time, released at the end of the shot.
+- Data with a figure always keeps its 2D reading on screen or just before.
+- `three` is already installed (0.188.0). It replaces the home-made WebGL engine, whose automatic set hid the subject (V6-05).
+- No object added by the engine without being in the storyboard.
+- **The 3D lot is the last.** If the pilot extract is good without it, it stays switched off.
 
 ## 6. Rive
 
-### État réel
+### Actual state
 
-Aucun `.riv` dans le dépôt, et le chargement actuel n'attend pas la promesse de `load()` (RIV-01). La v8 repart d'un nouvel adaptateur, sur la version installée de `@rive-app/canvas-advanced` (2.61.0). Tant qu'aucun rig n'est validé, `kind: "actor"` est refusé avec un message clair, **sans personnage de remplacement**.
+No `.riv` in the repository, and the current loading does not wait for the `load()` promise (RIV-01). v8 starts again from a new adapter, on the installed version of `@rive-app/canvas-advanced` (2.61.0). As long as no rig is validated, `kind: "actor"` is refused with a clear message, **without a replacement character**.
 
-### Cahier des charges du rig maître (à remettre au créateur)
+### Specification of the master rig (to hand to its creator)
 
-| Couche | Entrée | Type | Valeurs |
+| Layer | Input | Type | Values |
 |---|---|---|---|
-| Corps | `pose` | enum | `neutral`, `explain`, `point-left`, `point-right`, `think`, `react` |
-| Visage | `emotion` | enum | `neutral`, `curious`, `concerned`, `surprised`, `confident` |
-| Bouche | `viseme` | number | 0 à 8 |
-| Regard | `lookX`, `lookY` | number | −1 à 1 |
-| Micro-vie | `breath`, `blink` | number | 0 à 1, pilotés par MDE |
-| Identité | `skin`, `hair`, `outfit`, `accessory` | enum | Variantes du rig |
-| Couleurs | `primary`, `secondary` | color | Tokens du projet |
+| Body | `pose` | enum | `neutral`, `explain`, `point-left`, `point-right`, `think`, `react` |
+| Face | `emotion` | enum | `neutral`, `curious`, `concerned`, `surprised`, `confident` |
+| Mouth | `viseme` | number | 0 to 8 |
+| Gaze | `lookX`, `lookY` | number | −1 to 1 |
+| Micro-life | `breath`, `blink` | number | 0 to 1, driven by MDE |
+| Identity | `skin`, `hair`, `outfit`, `accessory` | enum | Variants of the rig |
+| Colours | `primary`, `secondary` | color | Project tokens |
 
-- Un *artboard* nommé `Actor`, une *state machine* nommée `Main`, un *view model* nommé `ActorVM`.
-- Les couches doivent être indépendantes : changer d'émotion ne relance pas la pose.
-- **Aucune transition aléatoire** dans le fichier.
-- Pas de ressemblance avec une personne réelle.
+- An *artboard* named `Actor`, a *state machine* named `Main`, a *view model* named `ActorVM`.
+- The layers must be independent: changing emotion does not restart the pose.
+- **No random transition** in the file.
+- No resemblance to a real person.
 
-### Contrat
+### Contract
 
-Au premier import, MDE lit les propriétés du `.riv` et produit `*.rive.json` : noms, types, valeurs, empreinte. Le compilateur compare chaque demande à ce fichier.
+At the first import, MDE reads the properties of the `.riv` and produces `*.rive.json`: names, types, values, fingerprint. The compiler compares each request with this file.
 
-- Entrée absente ou de mauvais type → `MDE8_RIVE_INPUT_MISMATCH`, compilation refusée.
-- Empreinte différente → contrat à régénérer.
+- Input absent or of the wrong type → `MDE8_RIVE_INPUT_MISMATCH`, compilation refused.
+- Different fingerprint → contract to be regenerated.
 
-### Temps déterministe
+### Deterministic time
 
-- L'acteur avance par pas fixes de `1/fps`, dans l'ordre : appliquer les entrées du tick, puis `advanceAndApply(1/fps)`, puis dessiner.
-- Une *state machine* garde un état : on ne peut pas sauter directement à une image. Pour démarrer un segment au milieu, on **rejoue tous les pas depuis l'entrée de l'acteur, sans dessiner**.
-- Les clignements viennent d'une graine calculée sur la clé de l'objet.
-- **Test d'acceptation** : l'image 200 obtenue en continu et par rejeu doit être identique.
+- The actor advances in fixed steps of `1/fps`, in this order: apply the inputs of the tick, then `advanceAndApply(1/fps)`, then draw.
+- A *state machine* keeps a state: you cannot jump directly to a frame. To start a segment in the middle, **all the steps since the actor's entrance are replayed, without drawing**.
+- Blinks come from a seed computed on the key of the object.
+- **Acceptance test**: frame 200 obtained continuously and by replay must be identical.
 
-### Synchronisation des lèvres
+### Lip synchronisation
 
-Sans phonèmes, on ne prétend pas en avoir. Deux niveaux déclarés : `viseme` si l'alignement fournit les phonèmes, sinon `energy` (ouverture selon le volume). Le rapport indique lequel a servi.
+Without phonemes, we do not claim to have any. Two declared levels: `viseme` if the alignment provides the phonemes, otherwise `energy` (opening according to volume). The report states which one was used.
 
-### Mémoire WASM
+### WASM memory
 
-| Objet | Partage | Libération |
+| Object | Sharing | Release |
 |---|---|---|
-| Module WASM | 1 par page | Fermeture de la page |
-| `File` | 1 par `.riv`, compté | `unref()` |
-| `Artboard`, `StateMachineInstance` | 1 par acteur | `delete()` |
-| `ViewModelInstance` | 1 par acteur | Une seule libération ; `delete()` ou `unref()` à trancher par test |
+| WASM module | 1 per page | Closing of the page |
+| `File` | 1 per `.riv`, counted | `unref()` |
+| `Artboard`, `StateMachineInstance` | 1 per actor | `delete()` |
+| `ViewModelInstance` | 1 per actor | A single release; `delete()` or `unref()` to be settled by a test |
 
-- Libération dans l'ordre inverse de la création, dans un `finally`.
-- Maximum 3 acteurs simultanés.
-- **Test de fuite** : 200 cycles création / libération ; la mémoire WASM ne doit plus croître après les 20 premiers.
+- Release in the reverse order of creation, in a `finally`.
+- Maximum 3 simultaneous actors.
+- **Leak test**: 200 create / release cycles; the WASM memory must stop growing after the first 20.
 
-## 7. Rendu segmenté, 30 à 60 min
+## 7. Segmented render, 30 to 60 min
 
 ```text
-IR → segments de 10 s max → Chrome → segment.mp4 + segment.json
+IR → segments of 10 s max → Chrome → segment.mp4 + segment.json
                                           ↓
-                     assemblage sans réencodage → audio maître ajouté une fois
+                     assembly without re-encoding → master audio added once
 ```
 
-**Découpage.** Une séquence est coupée en segments de 10 s au plus, aux limites d'images exactes. Comme l'état dépend seulement du tick, deux segments voisins se raccordent sans différence visible ; un test compare l'image de jonction aux deux modes de rendu.
+**Splitting.** A sequence is cut into segments of 10 s at most, at exact frame boundaries. As the state depends only on the tick, two neighbouring segments join without a visible difference; a test compares the joining frame in both render modes.
 
-**Raccord entre séquences.** Coupe franche par défaut. Un fondu devient un petit segment dédié. Si FFmpeg échoue, **le rendu s'arrête avec l'erreur** : plus de repli silencieux (REN-03).
+**Joining sequences.** Clean cut by default. A fade becomes a small dedicated segment. If FFmpeg fails, **the render stops with the error**: no more silent fallback (REN-03).
 
-**Empreinte d'un segment** : IR utile du segment, contenu des médias et polices, versions du plateau, de Chrome et de FFmpeg, profil. Tout ce qui change l'image change l'empreinte.
+**Fingerprint of a segment**: useful IR of the segment, content of the media and fonts, versions of the stage, of Chrome and of FFmpeg, profile. Anything that changes the picture changes the fingerprint.
 
-**Reprise après incident**
-1. Écriture dans `segment.tmp`, contrôle du nombre d'images, puis renommage.
-2. Le journal `render.jsonl` note chaque segment terminé.
-3. Au redémarrage, on relit le journal, on vérifie les fichiers et on rend uniquement ce qui manque.
+**Resuming after an incident**
+1. Write into `segment.tmp`, check the number of frames, then rename.
+2. The journal `render.jsonl` notes each finished segment.
+3. On restart, the journal is reread, the files are checked and only what is missing is rendered.
 
 **Cache**
-- Un segment du rendu en cours est **épinglé** : jamais supprimé (REN-01).
-- Le nettoyage a lieu après un rendu réussi, sur les plus anciens, y compris les fichiers intermédiaires (REN-04).
-- Avant de démarrer, MDE estime l'espace requis et refuse de commencer s'il manque.
+- A segment of the current render is **pinned**: never deleted (REN-01).
+- Cleaning takes place after a successful render, on the oldest, including intermediate files (REN-04).
+- Before starting, MDE estimates the space required and refuses to begin if it is lacking.
 
-**Parallélisme.** Un seul Chrome par défaut sur cette machine (2 cœurs, 7,9 Go). Un deuxième est autorisé seulement avec plus de 3 Go libres, et si le banc d'essai prouve un gain. Le navigateur est remplacé tous les 20 segments.
+**Parallelism.** A single Chrome by default on this machine (2 cores, 7.9 GB). A second one is allowed only with more than 3 GB free, and if the test bench proves a gain. The browser is replaced every 20 segments.
 
-**Profils**
+**Profiles**
 
-| Profil | Taille | Images/s | Validation | Usage |
+| Profile | Size | Frames/s | Validation | Use |
 |---|---|---|---|---|
-| `draft` | 640×360 | 12 | Erreurs affichées, bandeau visible | Rythme |
-| `preview` | 1280×720 | 24 | Bloquante | Extrait pilote |
-| `production` | 1920×1080 | Celle du projet | Bloquante | Livraison |
-| `final` | 1920×1080, qualité supérieure | Celle du projet | Bloquante + images contrôlées | Master |
+| `draft` | 640×360 | 12 | Errors shown, visible banner | Rhythm |
+| `preview` | 1280×720 | 24 | Blocking | Pilot extract |
+| `production` | 1920×1080 | The project's | Blocking | Delivery |
+| `final` | 1920×1080, higher quality | The project's | Blocking + frames checked | Master |
 
-L'IR reste identique entre profils ; seules les images échantillonnées changent.
+The IR stays identical between profiles; only the sampled frames change.
 
 ## 8. Audio
 
-- Une seule piste maître, ajoutée à la fin. Aucun audio par segment, donc aucune dérive cumulée.
-- La durée du film est celle de la narration, en ticks.
-- Contrôle : écart audio / vidéo ≤ 1 image à la fin et sur 5 points répartis.
+- A single master track, added at the end. No audio per segment, so no accumulated drift.
+- The length of the film is that of the narration, in ticks.
+- Check: audio / video offset ≤ 1 frame at the end and at 5 points spread out.
 
-**Alignement au mot : prérequis non satisfait aujourd'hui.** Aucun paquet Python d'alignement testé (`whisper`, `faster-whisper`, `whisperX`) n'est présent, et le blueprint de l'entraînement 3 n'a des mots que sur les 30 premières secondes (GOV-06).
+**Word alignment: a prerequisite not met today.** None of the Python alignment packages tested (`whisper`, `faster-whisper`, `whisperX`) is present, and the blueprint of training film 3 has words only for the first 30 seconds (GOV-06).
 
-| Option | Avantage | Limite |
+| Option | Advantage | Limit |
 |---|---|---|
-| Outil local de type `whisper.cpp` (recommandé) | Gratuit, privé, une seule passe par film | Installation et modèle à télécharger, avec ton accord ; vitesse à mesurer ici |
-| Service en ligne | Rapide | Payant, la voix quitte la machine |
-| Correction manuelle | Aucune dépendance | Réaliste sur 90 s, pas sur 60 min |
+| Local tool such as `whisper.cpp` (recommended) | Free, private, a single pass per film | Installation and a model to download, with your agreement; speed to be measured here |
+| Online service | Fast | Paid, the voice leaves the machine |
+| Manual correction | No dependency | Realistic on 90 s, not on 60 min |
 
-Le format `transcript.aligned.json` ne dépend pas de l'outil :
+The format `transcript.aligned.json` does not depend on the tool:
 
 ```json
 { "audioSha256": "…", "sampleRate": 48000, "words": [{ "w": "dette", "start": 48000, "end": 67200, "confidence": 0.94 }] }
 ```
 
-Un mot sous 0,6 de confiance ne peut pas servir d'ancre sans relecture.
+A word below 0.6 confidence cannot serve as an anchor without review.
 
-## 9. Contrôle visuel
+## 9. Visual check
 
-Après chaque séquence, le plateau capture l'entrée, le milieu et la sortie de chaque beat, puis vérifie :
+After each sequence, the stage captures the entrance, the middle and the exit of each beat, then checks:
 
-| Contrôle | Méthode |
+| Check | Method |
 |---|---|
-| Débordement, collision, texte trop petit | Boîtes DOM réelles après caméra |
-| Sujet masqué | Test de recouvrement sur les plans supérieurs |
-| Contraste | Pixels réels derrière le texte |
-| Image vide ou figée | Différence entre images |
-| Objet oublié | Comparaison entre l'IR et les objets visibles |
+| Overflow, collision, text too small | Real DOM boxes after the camera |
+| Hidden subject | Overlap test on the upper planes |
+| Contrast | Real pixels behind the text |
+| Empty or frozen picture | Difference between frames |
+| Forgotten object | Comparison between the IR and the visible objects |
 
-Sortie : `qa.json` au format commun de diagnostics, plus une planche-contact. Les corrections sont **proposées**, puis appliquées par transaction ; trois tentatives au maximum avant de rendre la main.
+Output: `qa.json` in the common diagnostics format, plus a contact sheet. The corrections are **proposed**, then applied by transaction; three attempts at most before handing back.
 
-Ces contrôles ne jugent pas la beauté du film. Une revue humaine reste obligatoire sur l'extrait pilote.
+These checks do not judge the beauty of the film. A human review remains mandatory on the pilot extract.
 
-## 10. Ordres de grandeur mesurés
+## 10. Measured orders of magnitude
 
-Mesures du moteur **actuel**, i5-7300U, profil `preview`, un seul passage :
+Measurements of the **current** engine, i5-7300U, `preview` profile, a single run:
 
-| Mesure | Valeur |
+| Measurement | Value |
 |---|---|
-| Démarrage d'un rendu | ≈ 12 s |
-| Image 2D supplémentaire | ≈ 0,115 s |
-| Image 3D supplémentaire | Non mesurable : 31,3 s pour 1 s de film, 28,6 s pour 4 s |
+| Start of a render | ≈ 12 s |
+| Additional 2D frame | ≈ 0.115 s |
+| Additional 3D frame | Not measurable: 31.3 s for 1 s of film, 28.6 s for 4 s |
 
-Extrapolation : 60 min à 24 images/s font 86 400 images, soit environ **2 h 45** pour la capture 2D. C'est lent mais tenable grâce à la reprise. Le rendu 1080p sera probablement plus long ; le lot 0 le mesurera.
+Extrapolation: 60 min at 24 frames/s make 86,400 frames, which is about **2 h 45** for the 2D capture. It is slow but bearable thanks to resuming. The 1080p render will probably take longer; lot 0 will measure it.
 
-Piste à tester avant d'optimiser autre chose : réutiliser l'image précédente quand rien n'a changé.
+Lead to test before optimising anything else: reuse the previous frame when nothing has changed.

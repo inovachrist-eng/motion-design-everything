@@ -1,35 +1,35 @@
-# Observabilité & Monitoring — Motion Studio
+# Observability & Monitoring: Motion Studio
 
-## 1. Budget Ressources du Monitoring
-Le collecteur Rust (`crates/ms-metrics`) doit consommer **< 1,5 % CPU** et **< 25 Mo RAM** au repos.
+## 1. Resource Budget of the Monitoring
+The Rust collector (`crates/ms-metrics`) must use **< 1.5% CPU** and **< 25 MB RAM** at rest.
 
-## 2. Métriques Collectées
-- **Système Windows** (`sysinfo` + Win32 PDH via `windows-rs`) :
-  - RAM totale/disponible, RAM de `MotionStudio.exe` et de chaque Worker/Chromium.
-  - CPU global et par processus, threads, I/O disque, espace disque, débit/erreurs réseau, connexions actives.
-  - GPU / VRAM / Température : `nvml-wrapper` (NVIDIA, chargement dynamique optionnel) + PDH `GPU Engine` / DXGI en repli gracieux.
-- **Applicatives** : temps de démarrage, latence API par endpoint, durée des appels MCP, temps SQLite, taille DB, file d'attente jobs, durée de rendu, FPS effectif, cache hit/miss, taux de réussite, taille des MP4.
-- **IA (honnêtes)** : appels MCP, octets retournés, retries, corrections, durée ; tokens d'entrée/sortie et coût **uniquement lorsque fournis par l'API du modèle**.
+## 2. Metrics Collected
+- **Windows system** (`sysinfo` + Win32 PDH through `windows-rs`):
+  - Total/available RAM, RAM of `MotionStudio.exe` and of each Worker/Chromium.
+  - CPU overall and per process, threads, disk I/O, disk space, network throughput/errors, active connections.
+  - GPU / VRAM / Temperature: `nvml-wrapper` (NVIDIA, optional dynamic loading) + PDH `GPU Engine` / DXGI as a graceful fallback.
+- **Application**: startup time, API latency per endpoint, duration of MCP calls, SQLite time, DB size, job queue, render duration, effective FPS, cache hit/miss, success rate, size of the MP4s.
+- **AI (honest)**: MCP calls, bytes returned, retries, corrections, duration; input/output tokens and cost **only when provided by the model's API**.
 
-## 3. Rétention, Rotation & Corrélation
-- Chaque mesure est corrélée à `(workspace_id, project_id, video_id, version_id, render_id, job_id, session_id)`.
-- Ring buffer 1s en mémoire (15 min) → SQLite brut (24h) → agrégé 1 min (7j) → agrégé 1h (90j).
-- Logs structurés JSONL (`tracing-appender`) avec rotation quotidienne et plafond disque (50 Mo).
+## 3. Retention, Rotation & Correlation
+- Each measurement is correlated with `(workspace_id, project_id, video_id, version_id, render_id, job_id, session_id)`.
+- 1 s ring buffer in memory (15 min) → raw SQLite (24 h) → 1 min aggregate (7 d) → 1 h aggregate (90 d).
+- Structured JSONL logs (`tracing-appender`) with daily rotation and a disk cap (50 MB).
 
-## 4. Analyse Comparative & Assistant d'Optimisation
-- Comparaison automatique `V(n-1)` vs `V(n)` et avant/après optimisation (RAM pic, durée rendu, taille fichier, appels MCP).
-- Génération de recommandations structurées : **problème**, **mesures justificatives**, **gravité**, **cause probable**, **solution proposée**, **gain estimé**, **risque de régression**, **résultat après application**.
+## 4. Comparative Analysis & Optimisation Assistant
+- Automatic comparison of `V(n-1)` vs `V(n)` and before/after optimisation (peak RAM, render duration, file size, MCP calls).
+- Generation of structured recommendations: **problem**, **supporting measurements**, **severity**, **probable cause**, **proposed solution**, **estimated gain**, **risk of regression**, **result after applying it**.
 
-## 5. Direct
-Chaque appel d'outil de l'IA devient une ligne de `ai_activity`, envoyée au portail avec la scène en cours. Rien ne sort de l'ordinateur.
+## 5. Live activity
+Each tool call by the AI becomes a row of `ai_activity`, sent to the portal with the current scene. Nothing leaves the computer.
 
 ## 6. Atelier
-Chaque élément garde son `journal.jsonl` : création, versions, usages par projet, bons et mauvais résultats, archivage. Au démarrage, une ligne `start:` par étape (dossiers, base, films, atelier) donne les millisecondes écoulées : un départ lent dit lui-même où il a attendu. Un atelier de départ illisible est signalé dans le journal du programme, sans l'empêcher de démarrer.
+Each item keeps its `journal.jsonl`: creation, versions, uses per project, good and bad results, archiving. At startup, one `start:` line per step (folders, database, films, atelier) gives the milliseconds elapsed: a slow start says by itself where it waited. An unreadable starter atelier is reported in the program's journal, without preventing it from starting.
 
-## 7. Le journal de chaque utilisation
-Un fichier texte par ouverture du programme, dans `<données>/journaux/` (Windows : `%LOCALAPPDATA%\MotionStudio\journaux`).
+## 7. The journal of each session
+One text file per opening of the program, in `<data>/journaux/` (Windows: `%LOCALAPPDATA%\MotionStudio\journaux`).
 
-- **Nom** : `[2026-12-29 07h12m19][2026-12-29 07h13m53].txt`, ouverture puis fermeture. Windows interdit « : » dans un nom. Pendant l'utilisation, la seconde date est `en cours`. Après une coupure, le démarrage suivant complète le nom et écrit « ARRÊT NON PRÉVU ».
-- **Dedans** : version, processeur, mémoire, carte graphique ; étapes du démarrage en millisecondes ; charge relevée ; chaque rendu (images, millisecondes par image, taille, mémoire) ; erreurs ; résumé, demandes au programme et outils de l'IA comptés.
-- **Jamais dedans** : titre ou texte d'un film, nom de dossier personnel, nom de compte, clé, adresse électronique.
-- Les 200 derniers sont gardés. Rien ne sort de l'ordinateur.
+- **Name**: `[2026-12-29 07h12m19][2026-12-29 07h13m53].txt`, opening then closing. Windows forbids ":" in a name. During the session, the second date is `en cours` (in progress). After a power cut or crash, the next startup completes the name and writes "ARRÊT NON PRÉVU" (unexpected stop).
+- **Inside**: version, processor, memory, graphics card; startup steps in milliseconds; load recorded; each render (frames, milliseconds per frame, size, memory); errors; summary, with the requests to the program and the AI's tools counted.
+- **Never inside**: title or text of a film, name of a personal folder, account name, key, email address.
+- The last 200 are kept. Nothing leaves the computer.

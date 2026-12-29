@@ -5,11 +5,11 @@ paths:
   - "packages/artistique/**"
   - "packages/atelier-depart/**"
 ---
-# Rendu des films
+# Rendering films
 
-- Chemin normal : la page est dessinée dans un canevas et ses pixels bruts vont à FFmpeg. `--pictures photo` rend l'ancien chemin.
-- Trois photos par scène contrôlent le chemin direct. Un écart remet la scène en photo : ne pas élargir le seuil pour gagner du temps.
-- Le navigateur garde environ 12 Mo par image : le ménage toutes les 20 images est obligatoire.
-- Mesurer avec `scripts/bench-rendu.mjs`, sans autre rendu en cours. Bruit habituel : 5 à 15 %.
-- Le script Node pèse environ 1 % du processeur pendant un rendu : le réécrire n'accélère presque rien.
-- Marche par cônes sans voisins : éteinte d'office, elle fait des carrés sombres sur certains monuments.
+- Normal path: the page is drawn in a canvas and its raw pixels go to FFmpeg. `--pictures photo` brings back the old path.
+- Three photos per scene check the direct path. A difference puts the scene back to photos: do not widen the threshold to save time.
+- The browser keeps about 12 MB per frame: cleaning up every 20 frames is mandatory.
+- Measure with `scripts/bench-rendu.mjs`, with no other render in progress. Usual noise: 5 to 15%.
+- The Node script weighs about 1% of the processor during a render: rewriting it speeds up almost nothing.
+- Cone marching without neighbours: off by default, it makes dark squares on some monuments.

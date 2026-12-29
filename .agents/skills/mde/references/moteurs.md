@@ -1,59 +1,59 @@
-# Fabriquer un film ici
+# Making a film here
 
-## Choisir le moteur
+## Choosing the engine
 
-| Situation | Moteur | Commandes |
+| Situation | Engine | Commands |
 | --- | --- | --- |
-| Récit filmé, film de marque, film muet, visuel sur mesure, tout ce qui demande une mise en scène propre | **Page sur mesure** : des composants réglés dans le JSON ([atelier.md](atelier.md)) et des dessins faits pour ce film ([page.md](page.md)) | `render-artistique.mjs` |
-| Documentaire long, beaucoup de chiffres et de scènes | **Film à voix** `mde/v9` ([format.md](format.md)) : place les objets et suit les mots tout seul | `mde8.mjs` |
+| Filmed story, brand film, silent film, custom visual, anything that needs its own staging | **Custom page**: components set in the JSON ([atelier.md](atelier.md)) and drawings made for this film ([page.md](page.md)) | `render-artistique.mjs` |
+| Long documentary, many numbers and scenes | **Voiced film** `mde/v9` ([format.md](format.md)): places the objects and follows the words by itself | `mde8.mjs` |
 
-Limites du film à voix : il lui faut une vraie narration (pas de fausse piste muette), sa frise espace les dates régulièrement, ses graphiques n'ont pas de graduations, ses schémas restent petits et son crédit d'image est fixé à 22 px.
+Limits of the voiced film: it needs a real narration (no fake silent track), its timeline spaces dates evenly, its charts have no tick marks, its diagrams stay small and its image credit is fixed at 22 px.
 
-Exemples à lire, pas à recopier : [exemples/voix](../exemples/voix/film.json), [exemples/page](../exemples/page/film.json).
+Examples to read, not to copy: [exemples/voix](../exemples/voix/film.json), [exemples/page](../exemples/page/film.json).
 
-## Commandes
+## Commands
 
-Tout ce qu'il faut est ici : **ne lis pas le code du moteur ni des scripts**, c'est long et cela n'apprend rien de plus. Une erreur dit quoi corriger.
+Everything needed is here: **do not read the code of the engine or of the scripts**, it is long and teaches nothing more. An error says what to fix.
 
-Depuis la racine du dépôt. `mde8` = `node --experimental-strip-types --no-warnings scripts/mde8.mjs`, `page` = `node --experimental-strip-types --no-warnings scripts/render-artistique.mjs`.
+From the root of the repository. `mde8` = `node --experimental-strip-types --no-warnings scripts/mde8.mjs`, `page` = `node --experimental-strip-types --no-warnings scripts/render-artistique.mjs`.
 
 ```text
-# Voix (python et modèle : voir l'en-tête du script). L'orthographe vient du texte écrit, les temps viennent de la voix
-<python> scripts/align-narration.py voix.wav --model <modèle> --text voix.txt --srt film.srt --out transcription.json
+# Voice (python and model: see the header of the script). The spelling comes from the written text, the times come from the voice
+<python> scripts/align-narration.py voix.wav --model <model> --text voix.txt --srt film.srt --out transcription.json
 
-# Film à voix
+# Voiced film
 mde8 check film.json
 mde8 preview film.json --out tmp/apercu [--scenes a,b]
 mde8 render film.json --audio voix.wav --out sorties/v01.mp4
 
-# Page sur mesure
+# Custom page
 page --spec film.json --preview-only --preview-dir tmp/apercu --preview-at 1.5,4,8 [--only-scenes a,b]
-page --spec film.json --out sorties/v01.mp4 --cache-dir <chemin ABSOLU> [--profile draft]
+page --spec film.json --out sorties/v01.mp4 --cache-dir <ABSOLUTE path> [--profile draft]
 
-# Toujours, sur le film fini
+# Always, on the finished film
 node scripts/audit-mp4.mjs --mp4 sorties/v01.mp4 --deep
 ```
 
-L'aperçu de la page rend `planche.jpg`, une seule image légère avec tous les instants demandés, trois par ligne : **regarde-la d'abord**. N'ouvre une image entière que pour vérifier un détail. `--preview-at` compte en secondes de chaque scène.
+The preview of the page returns `planche.jpg`, a single light picture with all the moments asked for, three per row: **look at it first**. Open a whole picture only to check a detail. `--preview-at` counts in seconds of each scene.
 
-L'aperçu est rapide, le rendu est long : corriger sur l'aperçu, rendre quand il est bon, un seul rendu à la fois. Les scènes inchangées sont gardées en cache.
+The preview is fast, the render is long: fix on the preview, render when it is good, one render at a time. Unchanged scenes are kept in the cache.
 
-## Sons de la page
+## Sounds of the page
 
-- Avec une voix (`audioTrack`) : un son se pose sur une seconde, `"cues": [{ "atSec": 2.4, "sfx": "pop-card" }]`. Sons : `whoosh-pan`, `pop-card`, `tick-packet`, `strike-red`, `stamp-thud`, `chime-ok`, `type-key`. Il faut `"sfx": true` dans `direction`.
-- Sans voix : `"sfx": false` pour un film vraiment muet. `"transition": { "sfx": "whoosh.mp3" }` joue un son de `packages/mde-render/sfx` au début de la scène.
-- Entre deux scènes : `"transition": { "type": "cut", "duration": 0 }`, ou `dissolve`, `fadeblack`, `smoothleft`, `circleopen`, `zoomin`.
+- With a voice (`audioTrack`): a sound is placed on a second, `"cues": [{ "atSec": 2.4, "sfx": "pop-card" }]`. Sounds: `whoosh-pan`, `pop-card`, `tick-packet`, `strike-red`, `stamp-thud`, `chime-ok`, `type-key`. `"sfx": true` is needed in `direction`.
+- Without a voice: `"sfx": false` for a really silent film. `"transition": { "sfx": "whoosh.mp3" }` plays a sound of `packages/mde-render/sfx` at the start of the scene.
+- Between two scenes: `"transition": { "type": "cut", "duration": 0 }`, or `dissolve`, `fadeblack`, `smoothleft`, `circleopen`, `zoomin`.
 
-## Outils MCP
+## MCP tools
 
-- Film à voix : `film_elements`, `film_check`, `film_preview`, `film_render`, `film_status`
-- Page : `validate_mde_strict`, `preview_mde_scenes`, `render_mde_project`, `audit_mp4_output`
-- Matière : `web_search`, `read_webpage`, `search_stock_media`, `download_media`, `capture_webpage`, `search_icons`
+- Voiced film: `film_elements`, `film_check`, `film_preview`, `film_render`, `film_status`
+- Page: `validate_mde_strict`, `preview_mde_scenes`, `render_mde_project`, `audit_mp4_output`
+- Material: `web_search`, `read_webpage`, `search_stock_media`, `download_media`, `capture_webpage`, `search_icons`
 
-En ligne de commande, un travail lancé par `film_render` ne survit pas à l'appel : ajouter `--follow`, ou utiliser `mde8 render`.
+On the command line, a job started by `film_render` does not survive the call: add `--follow`, or use `mde8 render`.
 
-## Rester propre
+## Staying clean
 
-- Un film = un JSON, au besoin une page HTML et ses données. Pas de script jetable qui fabrique le JSON : la page lit elle-même les données et les mots avec `window.MDE`. Une capacité qui manque s'ajoute à l'outil, ou se dit à la livraison.
-- Le MP4 ne se retouche pas après coup : corriger la source et relancer. Sinon la source ment.
-- Pas de texte de travail à l'écran : « scène 3 », nom du moteur, consigne.
+- One film = one JSON, if needed an HTML page and its data. No throwaway script that makes the JSON: the page itself reads the data and the words with `window.MDE`. A missing capability is added to the tool, or mentioned at delivery.
+- The MP4 is not retouched afterwards: fix the source and run again. Otherwise the source lies.
+- No working text on screen: "scene 3", name of the engine, instruction.

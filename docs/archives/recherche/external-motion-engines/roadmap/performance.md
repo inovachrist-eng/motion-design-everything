@@ -1,9 +1,9 @@
-# Performance & Contraintes matérielles
+# Performance & Hardware constraints
 
-- **Machine de référence locale** : Intel Core i5-7300U (2C/4T), 7.9 Go RAM, Windows, Node v24.13.0, FFmpeg 9.1.
-- **Décisions guidées par ces contraintes** :
-  - Vitest toujours exécuté avec `--pool=forks --maxWorkers=1`.
-  - `scripts/contact-sheet.mjs` utilise **FFmpeg pur** (zéro Python, zéro chargement de librairie graphique Node lourde).
-  - `packages/artistique/src/physics.ts` est 100 % pur TypeScript, zéro dépendance, temps d'exécution O(1).
-  - Motion blur multi-subframe (`ft-motion`) volontairement **non activé par défaut**.
-  - `render-artistique.mjs` conserve la concurrence adaptative (`1 worker` si `<= 4 threads` ou `<= 9 GB RAM`) et la priorité `BELOW_NORMAL`.
+- **Local reference machine**: Intel Core i5-7300U (2C/4T), 7.9 GB RAM, Windows, Node v24.13.0, FFmpeg 9.1.
+- **Decisions guided by these constraints**:
+  - Vitest always run with `--pool=forks --maxWorkers=1`.
+  - `scripts/contact-sheet.mjs` uses **pure FFmpeg** (zero Python, zero loading of a heavy Node graphics library).
+  - `packages/artistique/src/physics.ts` is 100% pure TypeScript, zero dependencies, O(1) execution time.
+  - Multi-subframe motion blur (`ft-motion`) deliberately **not enabled by default**.
+  - `render-artistique.mjs` keeps the adaptive concurrency (`1 worker` if `<= 4 threads` or `<= 9 GB RAM`) and the `BELOW_NORMAL` priority.

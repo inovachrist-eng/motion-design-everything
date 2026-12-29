@@ -2,12 +2,16 @@
 nom: Écran montré
 type: composant
 resume: Une vraie capture ou un écran filmé, tenu dans un ordinateur ou un téléphone, où l'on s'approche de ce dont on parle
-mots: [ecran, capture, application, site, telephone, ordinateur, clic, demo, tutoriel, logiciel, interface, zoom, souris]
+nom-en: Screen shown
+resume-en: A real capture or a filmed screen, held in a computer or a phone, where we move closer to what is being talked about
+mots: [ecran, capture, application, site, telephone, ordinateur, clic, demo, tutoriel, logiciel, interface, zoom, souris, screen, screenshot, app, website, phone, computer, click, software, mouse]
 etat: essai
 version: 1
 besoin: [rythme]
 conditions: une capture de 1600 pixels de large au moins pour s'approcher sans flou
+conditions-en: a capture at least 1600 pixels wide to move closer without blur
 limites: masque les données personnelles de la capture avant de la prendre
+limites-en: hide the personal data of the capture before taking it
 origine: Motion Studio
 ---
 
@@ -18,5 +22,5 @@ origine: Motion Studio
 ] }
 ```
 
-- Un regard par phrase. Revenir à l'écran entier avant d'aller ailleurs, pour ne pas perdre le spectateur.
-- À côté de [[presentateur]] à gauche : `"x": 0.7, "taille": 0.5`. Quand l'écran prend tout, la personne passe en `bulle`.
+- One look per sentence. Come back to the whole screen before going elsewhere, so as not to lose the viewer.
+- Beside [[presentateur]] on the left: `"x": 0.7, "taille": 0.5`. When the screen takes everything, the person goes to `bulle`.

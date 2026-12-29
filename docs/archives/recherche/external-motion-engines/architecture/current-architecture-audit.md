@@ -1,15 +1,15 @@
-# Audit de l'architecture MDE actuelle (v5)
+# Audit of the current MDE architecture (v5)
 
-## Points forts à préserver absolument
-- **Injection de dépendances 3 fichiers** : `vision.mde.json` + `tokens.mde.json` + `storyboard.mde.json` résolus par `packages/artistique/src/resolver.ts`.
-- **Registre dynamique `LayoutRegistry`** (`layout-registry.ts`) couvrant les familles `editorial-2d`, `cinema-media`, `spatial-3d`, `code-terminal`, `data-viz` et `web-capture`.
-- **Validateur bloquant `validateMdeStrict`** (`validate.ts`) : bloque doublons de titres/voix, fuites de méta-prompt, couleurs hors-tokens, imports orphelins et scènes > 6s sans `cues`.
-- **Rendu adaptatif & déterministe** (`scripts/render-artistique.mjs`) : `window.seekTo(t)`, concurrence matérielle adaptative (1 worker ≤4 threads / ≤9GB RAM), priorité `BELOW_NORMAL`, cache SHA-256 + purge LRU, Shiki hors-ligne et bibliothèque d'icônes `simple-icons`/`lucide`.
-- **Serveur MCP complet** (`apps/mcp-server/src/index.ts`) : découverte (`discover_layouts`, `discover_components`), patchs transactionnels (`apply_patch`, `rollback_mde_revision`), QA DOM et FFprobe.
+## Strengths to preserve absolutely
+- **3-file dependency injection**: `vision.mde.json` + `tokens.mde.json` + `storyboard.mde.json` resolved by `packages/artistique/src/resolver.ts`.
+- **Dynamic registry `LayoutRegistry`** (`layout-registry.ts`) covering the families `editorial-2d`, `cinema-media`, `spatial-3d`, `code-terminal`, `data-viz` and `web-capture`.
+- **Blocking validator `validateMdeStrict`** (`validate.ts`): blocks duplicate titles/voices, meta-prompt leaks, colours outside the tokens, orphan imports and scenes > 6s without `cues`.
+- **Adaptive & deterministic render** (`scripts/render-artistique.mjs`): `window.seekTo(t)`, adaptive hardware concurrency (1 worker ≤4 threads / ≤9GB RAM), `BELOW_NORMAL` priority, SHA-256 cache + LRU purge, offline Shiki and icon library `simple-icons`/`lucide`.
+- **Complete MCP server** (`apps/mcp-server/src/index.ts`): discovery (`discover_layouts`, `discover_components`), transactional patches (`apply_patch`, `rollback_mde_revision`), DOM and FFprobe QA.
 
-## Lacunes identifiées (adressées dans cette itération)
-1. **Absence de `llms.txt` racine et de hub de skills modulaire** : les 14 skills dans `skills/` sont plats et ne suivent pas encore le routage progressif `skills/mde/SKILL.md` + `references/` + sous-skills.
-2. **Absence de planche-contact automatisée** : `render-artistique.mjs --preview-only` génère les PNG individuels, mais pas une grille unique inspectable d'un seul coup d'œil.
-3. **Absence de primitives physiques/perceptuelles réutilisables** : pas de `solveSpring`, `mixOklabHex` ni `seededNoise` centralisés dans `@motion-studio/artistique`.
-4. **Absence d'alerte de densité textuelle** : `validateMdeStrict` vérifie les cues sur les scènes > 6s mais ne signale pas une surcharge de texte (`> 4.5 mots/s`).
-5. **Branche concat finale non-beat dans `render-artistique.mjs`** : la concaténation finale sans musique de fond ne force pas encore l'alignement explicite de fin audio (`apad=whole_dur` + `-t` basé sur la durée vidéo sondée).
+## Gaps identified (addressed in this iteration)
+1. **No root `llms.txt` and no modular skill hub**: the 14 skills in `skills/` are flat and do not yet follow the progressive routing `skills/mde/SKILL.md` + `references/` + sub-skills.
+2. **No automated contact sheet**: `render-artistique.mjs --preview-only` generates the individual PNGs, but not a single grid that can be inspected at a glance.
+3. **No reusable physical/perceptual primitives**: no `solveSpring`, `mixOklabHex` or `seededNoise` centralised in `@motion-studio/artistique`.
+4. **No text density alert**: `validateMdeStrict` checks the cues on scenes > 6s but does not report an overload of text (`> 4.5 words/s`).
+5. **Final non-beat concat branch in `render-artistique.mjs`**: the final concatenation without background music does not yet force the explicit alignment of the end of the audio (`apad=whole_dur` + `-t` based on the probed video duration).

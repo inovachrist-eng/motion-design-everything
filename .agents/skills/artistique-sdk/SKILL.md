@@ -1,7 +1,7 @@
 ---
 name: artistique-sdk
 version: 0.1.0
-description: Ancien format de scènes de MDE (`@motion-studio/artistique`), utile seulement pour modifier son code ou les sites qui l'emploient. Pour faire une vidéo, utiliser le skill `mde`.
+description: Former scene format of MDE (`@motion-studio/artistique`), useful only to change its code or the sites that use it. To make a video (« faire une vidéo »), use the `mde` skill.
 ---
 
 # Artistique SDK (`@motion-studio/artistique`)

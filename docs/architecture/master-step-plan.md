@@ -1,52 +1,52 @@
-# Analyse Complète de la Vision Motion Studio (#4) & Plan d'Implémentation en Steps
+# Complete Analysis of the Motion Studio Vision (#4) & Step-by-Step Implementation Plan
 
-> Analyse approfondie du document architectural cible (9 couches, 20 sections) face à l'état réel vérifié du dépôt (Session 4), suivie d'un plan d'exécution pragmatique en **10 Steps**.
+> In-depth analysis of the target architecture document (9 layers, 20 sections) against the actual verified state of the repository (Session 4), followed by a pragmatic execution plan in **10 Steps**.
 
 ---
 
-## 1. Analyse d'Écart — Vision #4 vs Projet Réel (9 Couches)
+## 1. Gap Analysis: Vision #4 vs the Actual Project (9 Layers)
 
-| # | Couche (Vision #4) | État réel vérifié | Écart principal à combler |
+| # | Layer (Vision #4) | Verified actual state | Main gap to close |
 |---|---|---|---|
-| **1** | **Agent Layer** | **Partiel** (`skills/` : 14 skills) | Ajouter le vocabulaire sémantique contrôlé (`cinematic-reveal`, `data-build`, etc.) et aligner les skills sur MDE v5. |
-| **2** | **MCP Gateway** | **Implémenté (v1)** (`apps/mcp-server`, 26 outils, 3 Resources, 2 Prompts) | Ajouter `apply_patch` transactionnel (`expectedRevision`, rollback), 3 niveaux de verbosité (`compact`/`standard`/`full`), rôles/permissions. |
-| **3** | **SDK Artistique** | **Partiel** (`packages/artistique` — fonctions bas/haut niveau) | Structurer explicitement en 3 niveaux (`studio.*` / `scene.*` / `element.*`) + `defineComponent()` auto-enregistré. |
-| **4** | **Scene Graph** | **Implémenté (v1)** (`scene-graph.ts` — nœuds, `children`, `patchSceneElement`, `layoutToSceneGraph`) | Ajouter `Constraints Engine` (`split`, `stack`, `grid`), Nested Scenes et Data Binding dynamique. |
-| **5** | **Timeline Engine** | **Implémenté (v1)** (`timeline.ts` — déterministe, `evaluateTimelineAt`, `moveTrack`, `upsertKeyframe`) | Basculer vers représentation native en **frames** (`durationFrames`, `startFrame`, `endFrame`) + 4 durées distinctes. |
-| **6** | **Composition Engine** | **Partiel** (`backgrounds.ts` dynamique + 13 layouts + Scene Graph) | Ajouter `CameraRig` 2D/3D, transitions v2 (segment-only `xfade`, match-cut) et responsive (`16:9`, `9:16`, `1:1`). |
-| **7** | **Rendering Engine** | **Fragile (Dual-Engine)** (Node CDP/Playwright + Rust `lavfi` déconnecté) | Unifier `crates/ms-worker-host` → Artistique, Windows Job Objects, et adaptateur WebGL/Three.js. |
-| **8** | **Quality Engine** | **Implémenté (Niveaux A/B/C statique)** (`qa.ts`, `shared-schemas`) | Ajouter Niveau 3 réel (inspection DOM Chromium : bounding boxes, contraste) & Niveau 4 (audit MP4 final : frames noires, synchro A/V) + limites d'itérations. |
-| **9** | **Export Engine** | **Implémenté (v1)** (`render-artistique.mjs` adaptatif, profils, ducking, LRU) | Ajouter encodage chirurgical transitions, sous-titres SRT/VTT/ASS, et verrouillage de reproductibilité (versions/polices/assets). |
+| **1** | **Agent Layer** | **Partial** (`skills/`: 14 skills) | Add the controlled semantic vocabulary (`cinematic-reveal`, `data-build`, etc.) and align the skills with MDE v5. |
+| **2** | **MCP Gateway** | **Implemented (v1)** (`apps/mcp-server`, 26 tools, 3 Resources, 2 Prompts) | Add transactional `apply_patch` (`expectedRevision`, rollback), 3 levels of verbosity (`compact`/`standard`/`full`), roles/permissions. |
+| **3** | **Artistique SDK** | **Partial** (`packages/artistique`: low/high-level functions) | Structure explicitly into 3 levels (`studio.*` / `scene.*` / `element.*`) + self-registering `defineComponent()`. |
+| **4** | **Scene Graph** | **Implemented (v1)** (`scene-graph.ts`: nodes, `children`, `patchSceneElement`, `layoutToSceneGraph`) | Add `Constraints Engine` (`split`, `stack`, `grid`), Nested Scenes and dynamic Data Binding. |
+| **5** | **Timeline Engine** | **Implemented (v1)** (`timeline.ts`: deterministic, `evaluateTimelineAt`, `moveTrack`, `upsertKeyframe`) | Switch to a native representation in **frames** (`durationFrames`, `startFrame`, `endFrame`) + 4 distinct durations. |
+| **6** | **Composition Engine** | **Partial** (dynamic `backgrounds.ts` + 13 layouts + Scene Graph) | Add 2D/3D `CameraRig`, transitions v2 (segment-only `xfade`, match-cut) and responsive (`16:9`, `9:16`, `1:1`). |
+| **7** | **Rendering Engine** | **Fragile (Dual-Engine)** (Node CDP/Playwright + disconnected Rust `lavfi`) | Unify `crates/ms-worker-host` → Artistique, Windows Job Objects, and a WebGL/Three.js adapter. |
+| **8** | **Quality Engine** | **Implemented (Levels A/B/C static)** (`qa.ts`, `shared-schemas`) | Add real Level 3 (Chromium DOM inspection: bounding boxes, contrast) & Level 4 (audit of the final MP4: black frames, A/V sync) + iteration limits. |
+| **9** | **Export Engine** | **Implemented (v1)** (adaptive `render-artistique.mjs`, profiles, ducking, LRU) | Add surgical encoding of transitions, SRT/VTT/ASS subtitles, and locking for reproducibility (versions/fonts/assets). |
 
 ---
 
-## 2. Points Forts de la Vision #4 à Adopter & Pièges à Éviter
+## 2. Strong Points of Vision #4 to Adopt & Traps to Avoid
 
-### À adopter absolument
-1. **`apply_patch` différentiel avec `expectedRevision` & rollback** : indispensable pour éviter les réécritures massives de JSON et les conflits multi-agents.
-2. **Timeline en frames (`startFrame`/`endFrame`/`durationFrames`)** : élimine les erreurs d'arrondi flottant entre Chromium et FFmpeg.
-3. **3 niveaux de verbosité MCP (`compact`/`standard`/`full`)** : division par 3 à 5 des tokens consommés.
-4. **Constraints Engine (`split`, `stack`, `grid`)** : l'IA exprime une intention spatiale au lieu de calculer des pixels.
-5. **`defineComponent()` auto-enregistré** : transforme Motion Studio en vraie plateforme extensible.
-6. **Limites d'itérations dans la boucle QA** : empêche un agent de boucler indéfiniment.
+### To adopt without fail
+1. **Differential `apply_patch` with `expectedRevision` & rollback**: essential to avoid massive JSON rewrites and multi-agent conflicts.
+2. **Timeline in frames (`startFrame`/`endFrame`/`durationFrames`)**: eliminates floating-point rounding errors between Chromium and FFmpeg.
+3. **3 levels of MCP verbosity (`compact`/`standard`/`full`)**: divides the tokens used by 3 to 5.
+4. **Constraints Engine (`split`, `stack`, `grid`)**: the AI expresses a spatial intention instead of computing pixels.
+5. **Self-registering `defineComponent()`**: turns Motion Studio into a real extensible platform.
+6. **Iteration limits in the QA loop**: stops an agent from looping forever.
 
-### Pièges à éviter
-1. **Ne pas éclater trop tôt en 14 packages npm** (`@motion-studio/core`, `camera`, `layouts`, etc.) : garder 4–5 packages cohérents tant que les APIs évoluent vite.
-2. **Ne pas construire de Render Farm ni 8 agents spécialisés** avant que la boucle 1 agent + QA visuelle Niveau 3/4 soit irréprochable.
+### Traps to avoid
+1. **Do not split too early into 14 npm packages** (`@motion-studio/core`, `camera`, `layouts`, etc.): keep 4–5 consistent packages as long as the APIs evolve quickly.
+2. **Do not build a Render Farm or 8 specialised agents** before the loop of 1 agent + Level 3/4 visual QA is beyond reproach.
 
 ---
 
-## 3. Plan d'Implémentation Complet en 10 Steps
+## 3. Complete Implementation Plan in 10 Steps
 
-| Step | Nom | Objectif concret | Fichiers clés | Statut |
+| Step | Name | Concrete goal | Key files | Status |
 |---|---|---|---|---|
-| **Step 1** | **Backgrounds Dynamiques Temps Réel** | 7 modes animés (`mesh-aurora`, `grid-pulse`, `particles`, `image-kenburns`, `video`, `animated-gradient`) + `sequence` changeant le BG en temps réel au milieu d'une scène. | `packages/artistique/src/backgrounds.ts`, `compiler.ts`, `scene-graph.ts`, `resolver.ts`, `shared-schemas` | **FAIT** |
-| **Step 2** | **Transitions v2 & Encodage Chirurgical** | Ré-encodage segment-only autour des coupes (4–6× plus rapide), presets `whip-pan`/`zoom-punch`/`split-curtain`/`glitch-cut`/`luma-matte`. | `scripts/render-artistique.mjs`, `packages/shared-schemas/src/index.ts` | **FAIT** |
-| **Step 3** | **Timeline Frame-Based & CameraRig 2D/3D** | `durationFrames`, `startFrame`, `endFrame`, 4 durées explicites, `CameraRig` (`dolly-in`, `kenburns`, `orbit`, `whip-pan`, keyframes). | `packages/artistique/src/{timeline,camera}.ts` | **FAIT** |
-| **Step 4** | **SDK 3 Niveaux & `defineComponent()`** | High-Level (`createStudioProject`), Composition (`SceneBuilder`), Primitive (`ElementBuilder`), `defineComponent()` auto-enregistré, 8 presets sémantiques. | `packages/artistique/src/sdk.ts`, `packages/component-registry/` | **FAIT** |
-| **Step 5** | **Constraints Engine, Responsive & Nested Scenes** | Layouts par contraintes (`split`, `stack`, `grid`, `overlay`), formats `16:9`/`9:16`/`1:1`. | `packages/artistique/src/constraints.ts`, `scene-graph.ts` | **FAIT** |
-| **Step 6** | **MCP `apply_patch` Transactionnel & 3 Niveaux** | `apply_patch` (`expectedRevision`, historique, `rollback_mde_revision`, détection conflits) + `detail: "compact"|"standard"|"full"`. | `apps/mcp-server/src/index.ts`, `packages/artistique/src/patch.ts` | **FAIT** |
-| **Step 7** | **Quality Engine Niveaux 3 & 4** | Inspection DOM réelle dans Chromium (`scripts/inspect-dom.mjs`) + audit MP4 final (`scripts/audit-mp4.mjs`) + outils MCP `inspect_mde_visual` / `audit_mp4_output`. | `scripts/{inspect-dom,audit-mp4}.mjs`, `apps/mcp-server/` | **FAIT** |
-| **Step 8** | **Unification Rust ↔ Artistique & Sécurité OS** | Bridge Artistique dans `crates/ms-worker-host` (fin du stub `lavfi` seul), validation `Host` (anti-DNS-rebinding) + `X-Motion-Studio-Token` dans `ms-api`. | `crates/ms-worker-host/`, `crates/ms-api/` | **FAIT** |
-| **Step 9** | **Web Capture v2 & Audio Engine / Sous-titres** | Actions web horodatées (`timeSec`) + export sous-titres `generateSrt` / `generateVtt` (`packages/artistique/src/subtitles.ts`). | `packages/artistique/src/subtitles.ts`, `shared-schemas` | **FAIT** |
-| **Step 10** | **Multi-Agents, Permissions & Agent Benchmark** | Rôles RBAC (`viewer`/`editor`/`reviewer`/`renderer`/`admin`), `createAuditEntry`, et suite `benchmarks/agent-benchmark.json`. | `packages/artistique/src/governance.ts`, `benchmarks/` | **FAIT** |
+| **Step 1** | **Real-Time Dynamic Backgrounds** | 7 animated modes (`mesh-aurora`, `grid-pulse`, `particles`, `image-kenburns`, `video`, `animated-gradient`) + `sequence` changing the background in real time in the middle of a scene. | `packages/artistique/src/backgrounds.ts`, `compiler.ts`, `scene-graph.ts`, `resolver.ts`, `shared-schemas` | **DONE** |
+| **Step 2** | **Transitions v2 & Surgical Encoding** | Segment-only re-encoding around the cuts (4–6× faster), presets `whip-pan`/`zoom-punch`/`split-curtain`/`glitch-cut`/`luma-matte`. | `scripts/render-artistique.mjs`, `packages/shared-schemas/src/index.ts` | **DONE** |
+| **Step 3** | **Frame-Based Timeline & 2D/3D CameraRig** | `durationFrames`, `startFrame`, `endFrame`, 4 explicit durations, `CameraRig` (`dolly-in`, `kenburns`, `orbit`, `whip-pan`, keyframes). | `packages/artistique/src/{timeline,camera}.ts` | **DONE** |
+| **Step 4** | **3-Level SDK & `defineComponent()`** | High-Level (`createStudioProject`), Composition (`SceneBuilder`), Primitive (`ElementBuilder`), self-registering `defineComponent()`, 8 semantic presets. | `packages/artistique/src/sdk.ts`, `packages/component-registry/` | **DONE** |
+| **Step 5** | **Constraints Engine, Responsive & Nested Scenes** | Constraint-based layouts (`split`, `stack`, `grid`, `overlay`), `16:9`/`9:16`/`1:1` formats. | `packages/artistique/src/constraints.ts`, `scene-graph.ts` | **DONE** |
+| **Step 6** | **Transactional MCP `apply_patch` & 3 Levels** | `apply_patch` (`expectedRevision`, history, `rollback_mde_revision`, conflict detection) + `detail: "compact"|"standard"|"full"`. | `apps/mcp-server/src/index.ts`, `packages/artistique/src/patch.ts` | **DONE** |
+| **Step 7** | **Quality Engine Levels 3 & 4** | Real DOM inspection in Chromium (`scripts/inspect-dom.mjs`) + audit of the final MP4 (`scripts/audit-mp4.mjs`) + MCP tools `inspect_mde_visual` / `audit_mp4_output`. | `scripts/{inspect-dom,audit-mp4}.mjs`, `apps/mcp-server/` | **DONE** |
+| **Step 8** | **Rust ↔ Artistique Unification & OS Security** | Artistique bridge in `crates/ms-worker-host` (end of the `lavfi`-only stub), `Host` validation (anti-DNS rebinding) + `X-Motion-Studio-Token` in `ms-api`. | `crates/ms-worker-host/`, `crates/ms-api/` | **DONE** |
+| **Step 9** | **Web Capture v2 & Audio Engine / Subtitles** | Timestamped web actions (`timeSec`) + subtitle export `generateSrt` / `generateVtt` (`packages/artistique/src/subtitles.ts`). | `packages/artistique/src/subtitles.ts`, `shared-schemas` | **DONE** |
+| **Step 10** | **Multi-Agents, Permissions & Agent Benchmark** | RBAC roles (`viewer`/`editor`/`reviewer`/`renderer`/`admin`), `createAuditEntry`, and suite `benchmarks/agent-benchmark.json`. | `packages/artistique/src/governance.ts`, `benchmarks/` | **DONE** |

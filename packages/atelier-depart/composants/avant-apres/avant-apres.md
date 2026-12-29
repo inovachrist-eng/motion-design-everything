@@ -2,11 +2,14 @@
 nom: Avant, après
 type: composant
 resume: Deux images du même cadre, ou deux scènes, séparées par une limite de lumière qui passe de l'une à l'autre
-mots: [avant, apres, comparaison, difference, resultat, changement, transformation, versus, evolution]
+nom-en: Before, after
+resume-en: Two pictures of the same frame, or two scenes, separated by an edge of light that moves from one to the other
+mots: [avant, apres, comparaison, difference, resultat, changement, transformation, versus, evolution, before, after, comparison, result, change]
 etat: essai
 version: 1
 besoin: [rythme, polices]
 conditions: le même cadrage des deux côtés ; sinon l'œil cherche au lieu de comparer
+conditions-en: the same framing on both sides; otherwise the eye searches instead of comparing
 origine: Motion Studio
 ---
 
@@ -14,5 +17,5 @@ origine: Motion Studio
 { "use": "avant-apres", "props": { "avant": "$assets.a", "apres": "$assets.b", "passages": [{ "a": 0.8, "vers": 0.5 }, { "a": 3, "vers": 1 }] } }
 ```
 
-- S'arrêter au milieu le temps de comparer, puis finir.
-- Chaque côté peut être un élément : `{ "use": "code-qui-s-ecrit", "props": { … } }`, voir [[code-qui-s-ecrit]].
+- Stop in the middle long enough to compare, then finish.
+- Each side can be an element: `{ "use": "code-qui-s-ecrit", "props": { … } }`, see [[code-qui-s-ecrit]].

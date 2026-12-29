@@ -2,10 +2,10 @@
 paths:
   - "crates/**"
 ---
-# Code Rust
+# Rust code
 
-- `ms-films` porte la logique. Une interface l'appelle, elle ne la recopie pas.
-- Le port d'abord, la base ensuite : une seconde copie du programme ne doit rien toucher.
-- « Quitter » arrête le programme proprement. Fermer une fenêtre n'arrête jamais un rendu.
-- `ms-scene` : garder le lissage 4x. L'essai à un point par pixel a abîmé les bords et a été retiré.
-- Un changement de shader se prouve par des images comparées, pas par la compilation.
+- `ms-films` carries the logic. An interface calls it, it does not copy it.
+- The port first, the database next: a second copy of the program must touch nothing.
+- "Quitter" (Quit) stops the program cleanly. Closing a window never stops a render.
+- `ms-scene`: keep the 4x smoothing. The trial with one point per pixel damaged the edges and was removed.
+- A shader change is proven by compared pictures, not by the compilation.

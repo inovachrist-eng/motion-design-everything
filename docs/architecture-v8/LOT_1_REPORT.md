@@ -1,53 +1,53 @@
-# Lot 1 — Rapport
+# Lot 1: Report
 
-Date : 2026-12-26. Branche : `mde-v8/lot-1`. **Les cinq critères sont atteints. La narration du pilote est alignée et acceptée à l'écoute. Lot clos.**
+Date: 2026-12-26. Branch: `mde-v8/lot-1`. **The five criteria are met. The pilot's narration is aligned and accepted on listening. Lot closed.**
 
-| Critère | Résultat |
+| Criterion | Result |
 |---|---|
-| v6 refusée par au moins 4 règles | 8 règles bloquantes distinctes |
-| v5 non refusée sur ses proportions | Oui : simple avertissement (éditorial 59,7 % pour 45 % maximum) |
-| Un exemple invalide par code d'erreur | Oui ; un test compare la liste des exemples à la liste des codes |
-| 60 min compilées en moins de 2 s | 61,3 min en 0,28 s, avec largeurs de texte estimées |
-| Aucune dérive sur 60 min | Oui, calcul en entiers à 24, 25, 30 et 60 images/s |
+| v6 refused by at least 4 rules | 8 distinct blocking rules |
+| v5 not refused on its proportions | Yes: simple warning (editorial 59.7% for a maximum of 45%) |
+| One invalid example per error code | Yes; a test compares the list of examples with the list of codes |
+| 60 min compiled in less than 2 s | 61.3 min in 0.28 s, with estimated text widths |
+| No drift over 60 min | Yes, integer computation at 24, 25, 30 and 60 frames/s |
 
-Tests : 216 TypeScript réussis, dont 82 nouveaux ; `docs:check` sans erreur. Rust non relancé : aucun fichier Rust modifié.
+Tests: 216 TypeScript passed, including 82 new ones; `docs:check` without errors. Rust not run again: no Rust file changed.
 
-## Livré
+## Delivered
 
-- `packages/mde-core` : format strict, horloge entière, alignement au texte, résolution des positions, de la caméra et des *magic moves*, contrats, linter, diagnostics.
-- `scripts/mde8.mjs` : `check` (projet v8, ou ancien film avec `--legacy`) et `migrate` (écrit un nouveau dossier, ne touche jamais à la source).
+- `packages/mde-core`: strict format, integer clock, alignment to the text, resolution of positions, of the camera and of *magic moves*, contracts, linter, diagnostics.
+- `scripts/mde8.mjs`: `check` (v8 project, or old film with `--legacy`) and `migrate` (writes a new folder, never touches the source).
 
-## Résultats sur les vrais films
+## Results on the real films
 
 | | v5 | v6 |
 |---|---|---|
-| Éditorial | 59,7 % | 0 % |
-| Médias réels | 21,6 % | 0 % |
-| Personnages | 16,3 % | 0 % |
-| 3D | 2,4 % | 100 % |
-| Scènes avec données reprises | 16 / 52 | 0 / 15 (textes listés dans le rapport de conversion) |
+| Editorial | 59.7% | 0% |
+| Real media | 21.6% | 0% |
+| Characters | 16.3% | 0% |
+| 3D | 2.4% | 100% |
+| Scenes with data carried over | 16 / 52 | 0 / 15 (texts listed in the conversion report) |
 
-- **La v5 est refusée elle aussi**, pour d'autres raisons : 40 scènes figées plus de 3 s, un plan 3D trop long et sans rôle, une composition répétée trois fois. L'ancien format ne décrit pas toutes les animations internes d'un layout : le nombre de scènes figées est donc un maximum.
-- Les surfaces des anciens layouts sont des estimations. Dans la v6, la scène 3D remplit tout le cadre et compte donc comme élément dominant.
+- **v5 is refused too**, for other reasons: 40 scenes frozen for more than 3 s, a 3D shot that is too long and without a role, a composition repeated three times. The old format does not describe all the inner animations of a layout: the number of frozen scenes is therefore a maximum.
+- The areas of the old layouts are estimates. In v6, the 3D scene fills the whole frame and therefore counts as the dominant element.
 
-## Alignement du pilote
+## Alignment of the pilot
 
-- Outil : `faster-whisper` 1.2.1, modèle `small` (licence MIT), local, dans `D:/CODAGE/mde-tools`. Script : `scripts/align-narration.py`.
-- 221 mots pour 90 s, calculés en 33 s sur ce PC avec 2 fils.
-- Second passage, découpé et réglé autrement, avec le même modèle : écart médian 0,02 s, 0,094 s au plus pour 95 % des 204 mots communs. C'est une mesure de stabilité, pas une preuve d'exactitude.
-- 7 mots mal compris corrigés, 1 début déplacé, 9 mots inventés supprimés (une fausse mention de sous-titres sur des sons d'archives). Les corrections sont déduites du contexte et écrites dans `pilot-90s.corrections.json`.
-- 13 mots restent sous 0,6 de confiance, dont « 7 260 ». Ils sont marqués `reviewed` : l'utilisateur a accepté la vidéo de contrôle dans son ensemble (« potable »), sans détailler mot par mot.
-- « 207 » : l'attaque réelle est entre 22,1 et 22,3 s, l'outil donne 22,36 s.
-- Après 78 s, on n'entend plus la narratrice mais des archives : « Sony » est peu sûr.
+- Tool: `faster-whisper` 1.2.1, `small` model (MIT licence), local, in `D:/CODAGE/mde-tools`. Script: `scripts/align-narration.py`.
+- 221 words for 90 s, computed in 33 s on this PC with 2 threads.
+- Second pass, split and set differently, with the same model: median difference 0.02 s, 0.094 s at most for 95% of the 204 words in common. This is a measurement of stability, not a proof of accuracy.
+- 7 misheard words corrected, 1 start moved, 9 invented words deleted (a false subtitle credit over archive sounds). The corrections are deduced from the context and written in `pilot-90s.corrections.json`.
+- 13 words stay below 0.6 confidence, including "7 260". They are marked `reviewed`: the user accepted the control video as a whole ("potable", passable), without going into detail word by word.
+- "207": the real attack is between 22.1 and 22.3 s, the tool gives 22.36 s.
+- After 78 s, it is no longer the narrator that is heard but archives: "Sony" is not very sure.
 
-## Limites
+## Limits
 
-- **Aucune image n'est produite** : le rendu v8 commence au lot 2.
-- La règle des 60 min est testée sur une narration synthétique ; le texte réel n'a été compilé que sur 25 s.
-- Positions internes des graphiques simplifiées ; largeurs de texte estimées.
-- Masquage du sujet non contrôlé (prévu au lot 3).
-- Tout personnage est refusé tant qu'aucun fichier Rive validé n'existe.
+- **No picture is produced**: the v8 render begins in lot 2.
+- The 60 min rule is tested on a synthetic narration; the real text was compiled only on 25 s.
+- Inner positions of the charts simplified; text widths estimated.
+- Hiding of the subject not checked (planned for lot 3).
+- Any character is refused as long as no validated Rive file exists.
 
-## À surveiller au lot 2
+## To watch in lot 2
 
-Le calage précis de « 207 % » et de « 7 260 » : à revoir sur les premières images.
+The precise timing of "207 %" and "7 260": to be reviewed on the first pictures.

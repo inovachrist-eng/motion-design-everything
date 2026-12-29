@@ -1,125 +1,125 @@
-# Plan, et ce qui n'avait pas été dit
+# The plan, and what had not been said
 
-Écrit le 28 décembre 2026, à partir des 108 messages de la personne (26 au 28 décembre) et du code, pas d'un résumé.
-Les longs cahiers des charges collés dans ces messages ne sont pas repris ligne par ligne : seules les demandes écrites par la personne le sont.
+Written on 28 December 2026, from the person's 108 messages (26 to 28 December) and from the code, not from a summary.
+The long specifications pasted into those messages are not repeated line by line: only the requests written by the person are.
 
-**Fait** : dans le code, preuve à côté. **En partie** : une part manque, elle est nommée. **Fait autrement** : la demande a été changée, et c'est dit. **Pas fait** : rien n'existe.
+**Done**: in the code, proof beside it. **Partly done**: a part is missing, it is named. **Done differently**: the request was changed, and this is said. **Not done**: nothing exists.
 
-## 1. Ce qui n'avait pas été dit clairement
+## 1. What had not been said clearly
 
-| Ce qui s'est passé | Ce que tu avais demandé |
+| What happened | What you had asked for |
 | --- | --- |
-| Le film Mercure est dessiné par du code écrit à la main dans la page. Ton moteur 3D n'a pas servi, et cela n'a pas été annoncé avant | Ton moteur par défaut |
-| Showreel et sa copie légère n'utilisent pas ton moteur 3D non plus. Dark in Nubia est plus ancien que lui | Ton moteur par défaut |
-| L'atelier a été livré avec 36 fiches déjà dedans. Ce sont des outils du logiciel, pas des souvenirs | Une mémoire vide au départ, qui se remplit |
-| Il était appelé « réseau de neurones », mais aucun lien n'apprenait. Leur force était écrite dans le code | Un système qui apprend et se ramifie |
-| Rien n'entrait tout seul : si l'IA oubliait de ranger, l'atelier n'apprenait rien. Elle a souvent oublié | Un contexte qui grandit avec les projets |
-| En anglais, la recherche trouvait la bonne fiche 2 fois sur 16 (14 sur 16 en français) | Une aide pour toutes les IA |
-| L'économie de tokens mesurée était de 3 % sur un film (27 décembre). Le vrai gain viendra de la réutilisation, et il n'est pas encore prouvé | Un gain réel |
-| Le moteur 3D a un défaut : l'anneau se fend à cinq endroits. Son métal reflète un dégradé, pas un décor | Un moteur beau et fiable |
-| Mercure est arrêté à 7 plans finis sur 9, à ta demande. Personne n'a encore écouté sa bande-son | Un film complet |
+| The Mercure film is drawn by code written by hand in the page. Your 3D engine was not used, and this was not announced beforehand | Your engine by default |
+| Showreel and its light copy do not use your 3D engine either. Dark in Nubia is older than it | Your engine by default |
+| The atelier was delivered with 36 entries already in it. They are tools of the software, not memories | A memory that is empty at the start and fills up |
+| It was called a "neural network", but no link learned anything. Their strength was written in the code | A system that learns and branches out |
+| Nothing entered by itself: if the AI forgot to put things away, the atelier learned nothing. It often forgot | A context that grows with the projects |
+| In English, the search found the right entry 2 times out of 16 (14 out of 16 in French) | Help for all AIs |
+| The token saving measured was 3% on one film (27 December). The real gain will come from reuse, and it is not proven yet | A real gain |
+| The 3D engine has a defect: the ring splits in five places. Its metal reflects a gradient, not a setting | A beautiful and reliable engine |
+| Mercure is stopped at 7 finished shots out of 9, at your request. Nobody has listened to its soundtrack yet | A complete film |
 
-## 2. Tes demandes, une par une
+## 2. Your requests, one by one
 
-### L'atelier
+### The atelier
 
-| Demande | État | Preuve, ou ce qui manque |
+| Request | State | Proof, or what is missing |
 | --- | --- | --- |
-| Vide à l'installation | **Fait, dans la branche** | Le logiciel garde sa bibliothèque à part. Pas encore dans une version à télécharger |
-| Se remplit tout seul pendant le travail | **Fait, dans la branche** | `crates/ms-films/src/memory.rs` lit chaque projet : code écrit à la main, éléments vraiment montrés |
-| Des liens qui se renforcent | **Fait, dans la branche** | Deux éléments montrés dans le même film se lient ; chaque film de plus renforce le lien, une déception l'affaiblit |
-| Oublier sans détruire | **En partie** | La vie d'une fiche baisse avec le temps. Rien ne se regroupe encore tout seul |
-| Garder ce qui a manqué | **Fait, dans la branche** | Les recherches sans réponse sont notées, et disparaissent quand une réponse arrive |
-| Tirer des leçons des erreurs et de tes remarques | **Pas fait** | Étape 3 du plan |
-| Moins de tokens à long terme | **Pas prouvé** | Étape 5 : le même film, avec et sans mémoire |
-| Les informations gardées dans SQLite | **En partie** | Le benchmark a sa base (`benchmark/`). Dans le logiciel, l'atelier est encore dans des fichiers et la table des sessions reste vide. À changer après la mesure |
-| Une page vivante, à la Obsidian | **Fait, dans la branche** | Refaite : tes films avec leur image, des branches, tout bouge et naît en direct. Il manque ton avis |
+| Empty at installation | **Done, in the branch** | The software keeps its library separate. Not yet in a version to download |
+| Fills up by itself during the work | **Done, in the branch** | `crates/ms-films/src/memory.rs` reads each project: code written by hand, items really shown |
+| Links that get stronger | **Done, in the branch** | Two items shown in the same film become linked; each further film strengthens the link, a disappointment weakens it |
+| Forgetting without destroying | **Partly done** | The life of an entry goes down with time. Nothing groups itself together yet |
+| Keeping what was missing | **Done, in the branch** | Searches without an answer are noted, and disappear when an answer arrives |
+| Drawing lessons from mistakes and from your remarks | **Not done** | Step 3 of the plan |
+| Fewer tokens in the long term | **Not proven** | Step 5: the same film, with and without memory |
+| The information kept in SQLite | **Partly done** | The benchmark has its database (`benchmark/`). In the software, the atelier is still in files and the sessions table stays empty. To be changed after the measurement |
+| A living page, in the style of Obsidian | **Done, in the branch** | Redone: your films with their picture, branches, everything moves and is born live. Your opinion is missing |
 
-### Le moteur et la vitesse
+### The engine and speed
 
-| Demande | État | Preuve, ou ce qui manque |
+| Request | State | Proof, or what is missing |
 | --- | --- | --- |
-| Un moteur 3D à nous, en Rust | **Fait** | `crates/ms-scene`, composant `scene-3d` |
-| Que les films s'en servent | **Pas fait** | Aucun des trois films récents ne l'utilise |
-| Accélérer le rendu sans toucher à la qualité | **Fait sur la branche `optimisations`** | 49 % de temps en moins par image sur six plans ; aucun film entier rendu avec, et pas encore dans le logiciel installé |
-| Un film en moins de dix minutes, sans perte | **Pas prouvé** | Showreel de 15 s : 6 min 10 s. Dark in Nubia : plus d'une heure et demie, avant le nouveau moteur |
-| Blender jamais obligatoire | **Fait** | Un fichier `.glb` suffit |
-| HDR 10 bits | **Pas fait dans le moteur** | Mercure le fait avec du code à part |
+| A 3D engine of our own, in Rust | **Done** | `crates/ms-scene`, component `scene-3d` |
+| That the films use it | **Not done** | None of the three recent films uses it |
+| Speed up the render without touching the quality | **Done on the branch `optimisations`** | 49% less time per frame on six shots; no whole film rendered with it, and not yet in the installed software |
+| A film in less than ten minutes, without loss | **Not proven** | 15 s Showreel: 6 min 10 s. Dark in Nubia: more than an hour and a half, before the new engine |
+| Blender never mandatory | **Done** | A `.glb` file is enough |
+| 10-bit HDR | **Not done in the engine** | Mercure does it with separate code |
 
-### Le MCP et le skill
+### The MCP and the skill
 
-| Demande | État | Preuve, ou ce qui manque |
+| Request | State | Proof, or what is missing |
 | --- | --- | --- |
-| Enrichir le MCP, jamais le réduire | **Fait** | L'audit externe voulait 5 à 7 outils : refusé |
-| Une IA sans le code peut faire un film | **En partie** | La méthode passe par le MCP. L'atelier y était mal compris en anglais |
-| Tous les modèles et éditeurs, pas seulement Claude Code | **Fait** | `portail/src/features/connection/data/clients.ts` |
-| Un modèle faible fait déjà du beau | **Pas prouvé** | Aucun essai en raisonnement faible depuis cette remarque |
+| Enrich the MCP, never reduce it | **Done** | The external audit wanted 5 to 7 tools: refused |
+| An AI without the code can make a film | **Partly done** | The method goes through the MCP. The atelier was badly understood there in English |
+| All models and editors, not only Claude Code | **Done** | `portail/src/features/connection/data/clients.ts` |
+| A weak model already makes something beautiful | **Not proven** | No trial with low reasoning since that remark |
 
-### Le portail
+### The portal
 
-| Demande | État | Preuve, ou ce qui manque |
+| Request | State | Proof, or what is missing |
 | --- | --- | --- |
-| Films et rendus dans une seule page | **Fait** | `/films` et `/rendus` mènent à l'accueil |
-| « Créations » au lieu de « films » | **Fait** | `/creations/:id` |
-| Accueil animé avec GSAP | **Fait** | `HomeHero.tsx` |
-| Réglages utiles, langue, consommation | **Fait** | Langue, thème, puissance, tokens, dossiers |
-| Pas de fenêtre noire en ouvrant Voix | **Fait dans le code** | Fenêtres masquées. Pas réessayé aujourd'hui sur ton installation |
-| Voir et commenter la création en direct | **Fait** | `CreationStage.tsx` et les remarques |
+| Films and renders on a single page | **Done** | `/films` and `/rendus` lead to the home page |
+| "Créations" (Creations) instead of "films" | **Done** | `/creations/:id` |
+| Home page animated with GSAP | **Done** | `HomeHero.tsx` |
+| Useful settings, language, usage | **Done** | Language, theme, power, tokens, folders |
+| No black window when opening Voices | **Done in the code** | Hidden windows. Not tried again today on your installation |
+| See and comment on the creation live | **Done** | `CreationStage.tsx` and the remarks |
 
-### Application en Rust, demandes du 29 décembre 2026
+### Rust application, requests of 29 December 2026
 
-| Demande | État | Détail |
+| Request | State | Detail |
 | --- | --- | --- |
-| Dossiers de verre, trace de l'IA, onde, barre de discussion, refaits en Rust | **Fait** | Dessins à nous, inspirés des exemples donnés |
-| Barre en bas, film en pleine place, question « montage ? », IA à gauche | **Fait** | `crates/ms-app` |
-| Page Modèles : connexions et consommation | **Fait** | Consommation : seulement ce que l'IA annonce |
-| Se connecter directement, sans dépendre d'une application installée | **Fait en partie** | Un clic pour 6 marques. Le programme officiel de la marque reste nécessaire, mais l'application l'installe elle-même. Installation réelle pas encore essayée : il faut télécharger |
-| Jauge de contexte, d'après l'exemple donné | **Fait** | Dans la conversation. En tons d'encre au lieu des quatre couleurs, à cause de la règle du bleu |
-| Vrai moteur d'agents avec sous-agents | **Fait en partie** | Essayé avec un faux modèle. Pas encore avec une vraie IA connectée |
-| Montage avancé | **Fait en partie** | Un seul rang de plans, pas de coupe au milieu, la voix ne suit pas |
-| Bouton micro et image jointe dans la barre | **Pas fait** | Dit à la personne |
-| Fermer vers les icônes masquées | **Pas fait** | La fenêtre n'est pas encore dans le programme installé |
-| Un seul programme d'installation dans le zip | **Fait** | `crates/ms-colis` : dossier proposé ou choisi, version reconnue, mise à jour sur place, désinstallation. Pas signé : Windows peut avertir |
-| Belle page d'installation | **Fait** | Décors et lettres sortis de notre moteur 3D, bille reprise du « Point sur les i ». **Ton avis décide** |
-| Un journal texte par utilisation, nommé par ses dates | **Fait** | `[ouverture][fermeture].txt`. Heures en `14h32` : Windows interdit « : ». Des mesures, ni titre ni nom |
+| Glass folders, trace of the AI, wave, chat bar, redone in Rust | **Done** | Our own drawings, inspired by the examples given |
+| Bar at the bottom, film in the full space, "editing?" question, AI on the left | **Done** | `crates/ms-app` |
+| Models page: connections and usage | **Done** | Usage: only what the AI announces |
+| Connect directly, without depending on an installed application | **Partly done** | One click for 6 brands. The brand's official program remains necessary, but the application installs it itself. Real installation not tried yet: it needs a download |
+| Context gauge, following the example given | **Done** | In the conversation. In shades of ink instead of the four colours, because of the blue rule |
+| Real agent engine with sub-agents | **Partly done** | Tried with a fake model. Not yet with a real connected AI |
+| Advanced editing | **Partly done** | A single row of shots, no cut in the middle, the voice does not follow |
+| Microphone button and attached picture in the bar | **Not done** | Told to the person |
+| Close to the hidden icons | **Not done** | The window is not yet in the installed program |
+| A single installation program in the zip | **Done** | `crates/ms-colis`: folder suggested or chosen, version recognised, update in place, uninstallation. Not signed: Windows may warn |
+| Beautiful installation page | **Done** | Sets and letters produced by our 3D engine, ball taken from "Le point sur les i". **Your opinion decides** |
+| One text journal per session, named by its dates | **Done** | `[opening][closing].txt`. Times as `14h32`: Windows forbids ":". Measurements, no title and no name |
 
-## 3. Le plan
+## 3. The plan
 
-L'atelier d'abord, comme demandé. Une étape est finie quand sa preuve existe, pas quand le code est écrit.
+The atelier first, as requested. A step is finished when its proof exists, not when the code is written.
 
-| Étape | Contenu | Preuve attendue |
+| Step | Content | Proof expected |
 | --- | --- | --- |
-| 1 | Mémoire vide, bibliothèque à part, apprentissage tout seul, liens vivants, recherche en deux langues | **Fait.** 16 anciennes demandes : 15 en français (14 avant), 15 en anglais (2 avant). 10 demandes neuves : 7 et 7. Les anciennes étaient connues en écrivant la liste de mots ; les neuves disent le vrai niveau |
-| 2 | Nouvelle page Atelier | Écrite, essayée en sombre, clair, téléphone et vide. 1,6 ms de calcul par image. **Ton avis décide** |
-| 3 | Leçons : erreurs corrigées, remarques faites sur une vidéo, regroupement de ce qui se ressemble | Une remarque faite sur un film est respectée dans le suivant sans la redire |
-| 4 | Fabrique : ce qui a servi deux fois devient un composant réglable, essayé avant d'être gardé | Un vrai composant né d'un projet, réutilisé dans un autre |
-| 5 | Contexte préparé sous un budget de tokens | Le même film avec et sans mémoire : tokens, temps, et ton avis à l'aveugle |
-| 6 | Moteur 3D : réparer l'anneau, vrai métal avec reflets de décor, sortie HDR | Banc d'essai, images côte à côte |
-| 7 | `scene-3d` par défaut dès qu'il y a de la 3D | Une IA qui dessine sa 3D à la main doit dire pourquoi, avant |
-| 8 | Refaire un plan de Mercure avec ton moteur, puis décider du film | Comparaison des deux images et des deux temps |
+| 1 | Empty memory, separate library, learning by itself, living links, search in two languages | **Done.** 16 old requests: 15 in French (14 before), 15 in English (2 before). 10 new requests: 7 and 7. The old ones were known when the word list was written; the new ones tell the true level |
+| 2 | New Atelier page | Written, tried in dark, light, phone and empty. 1.6 ms of computation per frame. **Your opinion decides** |
+| 3 | Lessons: mistakes corrected, remarks made on a video, grouping of what is alike | A remark made on one film is respected in the next without repeating it |
+| 4 | Factory: what was used twice becomes a component with settings, tried before being kept | A real component born from one project, reused in another |
+| 5 | Context prepared under a token budget | The same film with and without memory: tokens, time, and your blind opinion |
+| 6 | 3D engine: repair the ring, real metal with reflections of the setting, HDR output | Test bench, pictures side by side |
+| 7 | `scene-3d` by default as soon as there is 3D | An AI that draws its 3D by hand must say why, beforehand |
+| 8 | Redo one shot of Mercure with your engine, then decide about the film | Comparison of the two pictures and the two times |
 
-Étape 6, le 28 décembre : le moteur sait faire points, traits, voiles, halo, flou de mouvement et métal à reflets de lampes. Un produit vu de près a maintenant du métal et du verre, mais le film écrit à la main reste nettement plus beau : c'est l'avis de la personne, confirmé sur les images en pleine taille. J'avais d'abord écrit le contraire, à tort, d'après de petites vignettes. Le suivi est dans [plan-tokens-et-moteur.md](plan-tokens-et-moteur.md).
+Step 6, on 28 December: the engine can make points, strokes, veils, glow, motion blur and metal with lamp reflections. A product seen up close now has metal and glass, but the film written by hand remains clearly more beautiful: this is the person's opinion, confirmed on the full-size pictures. I had first written the opposite, wrongly, from small thumbnails. The follow-up is in [plan-tokens-et-moteur.md](plan-tokens-et-moteur.md).
 
-Le même jour, un duel de trois scènes contre Three.js a montré que le moteur était mal optimisé. Corrigé : particules 3,5 fois plus rapides, anneau sans couture, or qui reflète, arêtes fines. La vidéo finie sort maintenant plus vite que Three.js sur les trois scènes, avec un seul passage par mesure ; le dessin seul reste plus lent sur deux. Chiffres : [moteur-3d.md](moteur-3d.md). Les plans fil de fer et particules de NEXORA sont refaits et attendent ton avis ; bords, lumière et fond ne sont pas commencés.
+The same day, a duel of three scenes against Three.js showed that the engine was badly optimised. Corrected: particles 3.5 times faster, ring without a seam, gold that reflects, fine edges. The finished video now comes out faster than Three.js on all three scenes, with a single run per measurement; drawing alone stays slower on two. Figures: [moteur-3d.md](moteur-3d.md). The wireframe and particle shots of NEXORA are redone and await your opinion; edges, light and background are not started.
 
-Puis un vrai showreel de 10 secondes a été fait deux fois, avec le moteur et avec Three.js. Là, **Three.js gagne : 69 s contre 92 s.** Le flou de mouvement du moteur redessine tout jusqu'à dix fois. Le plan pour passer sous 35 s est écrit, pas commencé : [plan-moteur.md](plan-moteur.md).
+Then a real 10-second showreel was made twice, with the engine and with Three.js. There, **Three.js wins: 69 s against 92 s.** The engine's motion blur redraws everything up to ten times. The plan to get under 35 s is written, not started: [plan-moteur.md](plan-moteur.md).
 
-Le plan de la prochaine version, où une scène s'écrit au lieu d'être choisie dans une liste, est dans [mde-langage.md](mde-langage.md). Il n'est pas commencé. L'entraînement 5, une vidéo d'une minute faite par le MCP, a servi à trouver ce qui manque.
+The plan for the next version, where a scene is written instead of being chosen from a list, is in [mde-langage.md](mde-langage.md). It is not started. Training film 5, a one-minute video made through the MCP, served to find what is missing.
 
-Étape 8, le 28 décembre au soir : deux plans de Mercure refaits avec le moteur (projet « Mercure moteur », 14 s). Temps : 0,23 s par image contre 1,17 s pour les deux plans d'origine, qui sortent en HDR 10 bits avec un encodage plus lent ; la comparaison n'est donc pas à réglages égaux. Image : l'original reste nettement plus beau, d'après l'IA. **L'avis de la personne manque.** Il manque au moteur les couleurs de couche mince, les reflets des objets entre eux et sur le liquide, les formes qui fusionnent, les mots en volume sans fichier à côté (des lettres `.glb` marchent déjà, comme dans « Le point sur les i ») et le HDR. Un calque WebGL dans `film.json` couvre déjà le reste, sauf le HDR : c'est ainsi que le Mercure d'origine est fait. Le film d'origine est arrêté à 7 plans sur 9, à sa demande.
+Step 8, on the evening of 28 December: two shots of Mercure redone with the engine (project "Mercure moteur", 14 s). Time: 0.23 s per frame against 1.17 s for the two original shots, which come out in 10-bit HDR with slower encoding; the comparison is therefore not at equal settings. Picture: the original remains clearly more beautiful, according to the AI. **The person's opinion is missing.** The engine lacks thin-film colours, reflections of objects between themselves and on the liquid, shapes that merge, words with volume without a separate file (`.glb` letters already work, as in "Le point sur les i") and HDR. A WebGL layer in `film.json` already covers the rest, except HDR: this is how the original Mercure is made. The original film is stopped at 7 shots out of 9, at their request.
 
-Avant l'étape 3, le benchmark demandé le 28 décembre passe d'abord : [benchmark/README.md](../../benchmark/README.md). Il apporte aussi la preuve de l'étape 5. Le logiciel ne change pas pendant qu'on le mesure.
+Before step 3, the benchmark requested on 28 December goes first: [benchmark/README.md](../../benchmark/README.md). It also brings the proof of step 5. The software does not change while it is being measured.
 
-### Ce que l'étape 1 ne sait pas encore faire
+### What step 1 cannot do yet
 
-- La mémoire voit le code écrit à la main. Elle ne voit pas encore les images, les sons ni les réglages choisis dans `film.json`.
-- Son résumé vient des commentaires du code. Sans commentaire, elle dit seulement pour quel film c'était.
-- La recherche compare des mots, avec une petite liste français et anglais. Elle ne comprend pas une phrase.
-- Au premier démarrage, les outils du logiciel copiés dans ton atelier sont déplacés dans `Atelier/.anciens`. Ce que toi ou l'IA avez modifié reste en place, et rien n'est supprimé. Essayé sur une copie : 35 déplacés, tes 4 fiches intactes. Le 36e, `monde-3d`, était une ancienne version qui cachait la nouvelle ; la règle est corrigée et testée, il partira aussi.
+- The memory sees code written by hand. It does not yet see the pictures, the sounds or the settings chosen in `film.json`.
+- Its summary comes from the comments in the code. Without a comment, it only says which film it was for.
+- The search compares words, with a small French and English list. It does not understand a sentence.
+- At the first startup, the software's tools that were copied into your atelier are moved to `Atelier/.anciens`. What you or the AI changed stays in place, and nothing is deleted. Tried on a copy: 35 moved, your 4 entries intact. The 36th, `monde-3d`, was an old version that hid the new one; the rule is corrected and tested, it will go too.
 
-## 4. La règle à partir de maintenant
+## 4. The rule from now on
 
-- Une demande qui n'est pas suivie est annoncée **avant**, avec la raison, et c'est la personne qui décide.
-- Chaque fin de travail dit : fait, pas fait, fait autrement.
-- Ce qui n'a pas été mesuré est écrit « pas mesuré ».
-- Ce fichier est mis à jour à chaque étape.
+- A request that is not followed is announced **beforehand**, with the reason, and it is the person who decides.
+- Each end of work says: done, not done, done differently.
+- What was not measured is written "not measured".
+- This file is updated at each step.

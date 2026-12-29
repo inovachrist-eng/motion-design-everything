@@ -1,17 +1,17 @@
-# Matrice des fonctionnalités — Dépôts externes vs MDE v5
+# Feature matrix: External repositories vs MDE v5
 
-| Fonctionnalité | MDE v5 (avant) | MotionForge | Genmotion | givemotion | Motion Anything | Lumina | ft-motion | MotionCraft | Motion Lab | HyperFrames |
+| Feature | MDE v5 (before) | MotionForge | Genmotion | givemotion | Motion Anything | Lumina | ft-motion | MotionCraft | Motion Lab | HyperFrames |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Format déclaratif JSON / IR | ✅ 3-file DI `.mde.json` | ⚠️ Multi-moteurs | ✅ Creative IR | ✅ Blocs HTML | ✅ JSON/Recettes | ❌ UI GPU | ⚠️ Brief JS | ⚠️ Remotion | ⚠️ 3 pipelines | ✅ HTML/GSAP |
-| Rendu déterministe `f(t)` | ✅ `window.seekTo(t)` | ⚠️ Selon moteur | ✅ Workers Skia | ✅ Segments | ⚠️ Export mixte | ✅ 120Hz UI | ✅ Pur `f(t)` | ✅ Remotion | ✅ Remotion | ✅ `__timelines` |
-| Physique ressort & OKLab | ⚠️ Easing GSAP | ❌ | ✅ Natif | ❌ | ⚠️ CSS/JSON | ❌ | ⚠️ Subframes | ❌ | ❌ | ⚠️ GSAP |
-| Bruit déterministe seedé | ❌ Utilitaire dédié | ❌ | ⚠️ | ❌ | ❌ | ❌ | ✅ Pur `f(t)` | ❌ | ❌ | ❌ |
-| Planche-contact (`contact-sheet`) | ⚠️ PNG isolés | ✅ `contact_sheet.py` | ⚠️ | ✅ `snapshot` | ❌ | ❌ | ✅ `sheet.png` | ⚠️ | ❌ | ⚠️ |
-| Garde-fou densité texte | ❌ | ✅ `textcheck.mjs` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `llms.txt` racine | ❌ | ❌ | ❌ | ✅ Concis | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ Manifest |
-| Skills modulaires (`references/`) | ⚠️ 14 plats | ❌ | ✅ `skills/` | ✅ `skills/` | ⚠️ Packs | ❌ | ⚠️ Brief | ✅ `skills/` | ✅ Audits | ✅ `references/` |
-| Serveur MCP intégré | ✅ Complet (30+ outils) | ❌ | ✅ `src/mcp.ts` | ❌ | ⚠️ Multi-agent | ❌ | ❌ | ❌ | ❌ | ⚠️ |
-| Sync voix + `xfade` auto-align | ⚠️ Tail concats | ⚠️ `word_timings` | ❌ | ❌ | ❌ | ❌ | ⚠️ `-14 LUFS` | ✅ Word-timed | ⚠️ Audit FFmpeg | ⚠️ |
-| 3D / Shiki / Brand Icons | ✅ Intégré | ⚠️ Three.js | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ |
+| Declarative JSON format / IR | ✅ 3-file DI `.mde.json` | ⚠️ Multi-engine | ✅ Creative IR | ✅ HTML blocks | ✅ JSON/Recipes | ❌ GPU UI | ⚠️ JS brief | ⚠️ Remotion | ⚠️ 3 pipelines | ✅ HTML/GSAP |
+| Deterministic render `f(t)` | ✅ `window.seekTo(t)` | ⚠️ Depends on engine | ✅ Skia workers | ✅ Segments | ⚠️ Mixed export | ✅ 120Hz UI | ✅ Pure `f(t)` | ✅ Remotion | ✅ Remotion | ✅ `__timelines` |
+| Spring physics & OKLab | ⚠️ GSAP easing | ❌ | ✅ Native | ❌ | ⚠️ CSS/JSON | ❌ | ⚠️ Subframes | ❌ | ❌ | ⚠️ GSAP |
+| Seeded deterministic noise | ❌ Dedicated utility | ❌ | ⚠️ | ❌ | ❌ | ❌ | ✅ Pure `f(t)` | ❌ | ❌ | ❌ |
+| Contact sheet (`contact-sheet`) | ⚠️ Isolated PNGs | ✅ `contact_sheet.py` | ⚠️ | ✅ `snapshot` | ❌ | ❌ | ✅ `sheet.png` | ⚠️ | ❌ | ⚠️ |
+| Text density guardrail | ❌ | ✅ `textcheck.mjs` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Root `llms.txt` | ❌ | ❌ | ❌ | ✅ Concise | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ Manifest |
+| Modular skills (`references/`) | ⚠️ 14 flat | ❌ | ✅ `skills/` | ✅ `skills/` | ⚠️ Packs | ❌ | ⚠️ Brief | ✅ `skills/` | ✅ Audits | ✅ `references/` |
+| Built-in MCP server | ✅ Complete (30+ tools) | ❌ | ✅ `src/mcp.ts` | ❌ | ⚠️ Multi-agent | ❌ | ❌ | ❌ | ❌ | ⚠️ |
+| Voice sync + `xfade` auto-align | ⚠️ Tail concats | ⚠️ `word_timings` | ❌ | ❌ | ❌ | ❌ | ⚠️ `-14 LUFS` | ✅ Word-timed | ⚠️ FFmpeg audit | ⚠️ |
+| 3D / Shiki / Brand Icons | ✅ Integrated | ⚠️ Three.js | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ |
 
-> **Légende** : `✅` Présent / vérifié · `⚠️` Partiel ou dépendant du mode · `❌` Absent du dépôt vérifié.
+> **Legend**: `✅` Present / verified · `⚠️` Partial or dependent on the mode · `❌` Absent from the verified repository.

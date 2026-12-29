@@ -91,7 +91,7 @@ export function registerWorkspaceTools(server: McpServer): void {
         const video = path.join(await folderOf(render.film_id), 'sorties', render.output_name);
         const seen = await sheetOf(video).catch(() => undefined);
         const used = await folderOf(render.film_id).then(atelierItemsOf).catch(() => []);
-        return { content: [...reply({ status: 'done', video, ...(used.length ? { to_do: `Say now with atelier_feedback, one call each, whether these served the film well: ${used.join(', ')}` } : {}) }).content, ...(seen ? [seen] : []), { type: 'text' as const, text: skillChapter('Livrer') }] };
+        return { content: [...reply({ status: 'done', video, ...(used.length ? { to_do: `Say now with atelier_feedback, one call each, whether these served the film well: ${used.join(', ')}` } : {}) }).content, ...(seen ? [seen] : []), { type: 'text' as const, text: skillChapter('Deliver') }] };
       }
       if (['failed', 'cancelled'].includes(render.status)) return reply({ render, events }, render.status === 'failed');
       if (Date.now() >= until) return reply({ status: render.status, progress: render.progress, step: render.step });

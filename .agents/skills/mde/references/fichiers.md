@@ -1,38 +1,38 @@
-# Ranger un film
+# Storing a film
 
 ```text
-films/<nom-court>/
-  VISION.md           intention, public, ambiance, voulu, refusé, suppositions ; sources des faits
-  film.json           le projet : seule source du film
-  scene.html          les pages sur mesure, s'il y en a
-  donnees/            les chiffres fournis, tels quels
+films/<short-name>/
+  VISION.md           intention, audience, mood, wanted, refused, assumptions; sources of the facts
+  film.json           the project: only source of the film
+  scene.html          the custom pages, if there are any
+  donnees/            the numbers provided, as they are
   voix/               voix.wav, voix.txt, transcription.json
-  medias/             images retenues, chacune avec sa fiche .media.json
-  REPRISE.md          si le travail s'arrête avant la fin (voir plus bas)
-  sorties/            v01.mp4, v02.mp4… et les .srt
-  tmp/                aperçus, essais, cache
+  medias/             images kept, each with its .media.json card
+  REPRISE.md          if the work stops before the end (see below)
+  sorties/            v01.mp4, v02.mp4… and the .srt files
+  tmp/                previews, tests, cache
 ```
 
-Si l'utilisateur donne un autre dossier de sortie, le suivre en gardant ces noms.
+If the user gives another output folder, follow it and keep these names.
 
-- **Noms** : minuscules, chiffres et tirets. Pas de `final`, `final2`, `-avant-photos`.
-- **Versions** : `v01`, `v02`… pour les MP4 seulement. L'historique du projet appartient à Git, pas à des copies de fichiers.
-- **Jamais de script** dans un film. Un besoin qui revient devient une option d'un outil de `scripts/`, avec un test.
-- **Chemins** relatifs au projet, sauf `--cache-dir` qui doit être absolu.
-- **Temporaires** : tout va dans `tmp/`, vidé après la livraison. Les morceaux de rendu se refont tout seuls.
-- **Ménage** : garder la dernière version et celle que l'utilisateur a validée. Pour supprimer autre chose, montrer la liste, vérifier qu'une copie existe, attendre l'accord.
-- **Git** : textes et JSON seulement. Ni vidéo, ni voix, ni image lourde, ni clé.
+- **Names**: lowercase, digits and hyphens. No `final`, `final2`, `-avant-photos`.
+- **Versions**: `v01`, `v02`… for the MP4 files only. The history of the project belongs to Git, not to copies of files.
+- **Never a script** in a film. A need that comes back becomes an option of a tool of `scripts/`, with a test.
+- **Paths** relative to the project, except `--cache-dir`, which must be absolute.
+- **Temporary files**: everything goes in `tmp/`, emptied after delivery. The pieces of a render remake themselves.
+- **Cleaning**: keep the last version and the one the user approved. To delete anything else, show the list, check that a copy exists, wait for the agreement.
+- **Git**: texts and JSON only. No video, no voice, no heavy image, no key.
 
-## Reprendre un travail interrompu
+## Resuming interrupted work
 
-Dès qu'un film dépasse une séance, tenir `REPRISE.md`, **réécrit** à chaque étape finie, vingt lignes au plus : ce qui est fait et vérifié · la prochaine action, précise · ce qui reste ouvert · les décisions prises et leur raison. Celui qui reprend lit ce fichier et `VISION.md`, rien d'autre. Un travail fini n'en a plus besoin.
+As soon as a film goes beyond one session, keep `REPRISE.md`, **rewritten** at each finished step, twenty lines at most: what is done and checked · the next action, precise · what is still open · the decisions made and their reason. Whoever resumes reads this file and `VISION.md`, nothing else. Finished work no longer needs it.
 
-## Livrer
+## Deliver
 
-Dire en quelques lignes : où est le film, sa durée, ce qui a été vérifié, ce qui reste imparfait, les crédits dus.
+Say in a few lines: where the film is, its duration, what was checked, what remains imperfect, the credits due.
 
-## Quand Motion Studio est ouvert
+## When Motion Studio is open
 
-Un projet est un dossier, et le portail le montre tout de suite. Crée-le avec l'outil MCP `project_create` : il donne le chemin, avec `medias/`, `voix/` et `sorties/` déjà faits. `workspace` lit ou change le dossier où naissent les projets, seulement si la personne le demande.
+A project is a folder, and the portal shows it at once. Create it with the MCP tool `project_create`: it gives the path, with `medias/`, `voix/` and `sorties/` already made. `workspace` reads or changes the folder where projects are born, only if the person asks.
 
-Lance le rendu avec `project_render`, puis suis-le avec `project_render_status` : c'est la file que voit la personne. Un film mené par la voix a besoin de `voix/voix.wav`. Les brouillons et les caches vont dans le dossier de données du programme, pas dans le projet.
+Start the render with `project_render`, then follow it with `project_render_status`: it is the queue the person sees. A film led by the voice needs `voix/voix.wav`. Drafts and caches go in the data folder of the program, not in the project.

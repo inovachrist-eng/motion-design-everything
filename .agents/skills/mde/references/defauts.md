@@ -1,24 +1,24 @@
-# Ce qu'on voit, d'où ça vient, quoi faire
+# What you see, where it comes from, what to do
 
-À ouvrir après avoir regardé. Un défaut nouveau, compris et corrigé, va dans l'atelier en leçon.
+To open after having looked. A new defect, understood and fixed, goes into the atelier as a lesson.
 
-| On voit | Cause probable | Correction |
+| You see | Probable cause | Fix |
 | --- | --- | --- |
-| « On dirait un modèle tout fait » | style choisi avant le sujet | revenir à la matière du sujet : lieu, outil, papier, lumière |
-| Diapositives | cartes, rangées, traits, barres | une image par idée, de la profondeur, un objet qui se transforme |
-| Joli mais on s'ennuie | aucune question ouverte | mettre la contradiction au début, repousser la réponse |
-| Tout bouge, rien ne compte | tout arrive en même temps, même courbe | un sujet, le reste immobile ; un arrêt avant le moment fort |
-| Ça fait robot | vitesse constante, départs jumeaux | `arrive` et `voyage`, décaler de 2 à 4 images |
-| Ça flotte | pas d'ombre de contact, pas de poids | [animation.md](animation.md), « Donner du poids » |
-| Même effet partout | une transition par défaut | la garder une fois, coupes franches ailleurs |
-| Vide au milieu, petit sujet | cadre composé pour tout montrer | sujet aux deux tiers, fond jusqu'au bord |
-| Texte illisible sur la photo | détail derrière les lettres | zone calme, voile, ou le mot derrière le sujet |
-| Cadre vide un instant | la forme arrive avant son contenu | arriver ensemble, ou montrer que ça s'écrit |
-| Image en retard sur la voix | durée devinée | caler sur le mot, 2 à 3 images avant |
-| 3D en plastique gris | une lumière, une matière | [volume.md](volume.md) |
-| Paysage délavé | brume trop forte, soleil dans la brume | moitié moins de brume, sujet à contre-jour ou de côté |
-| Images de familles différentes | sources mélangées sans traitement | même contraste, même teinte, même grain |
-| La photo glisse, sans vie | zoom seul | plans, lumière qui change, poussière, ou vraie vidéo |
-| L'image saute entre deux rendus | hasard ou horloge | tout calculer depuis `t` et une graine |
-| Rendu très lent | un calcul par point trop riche | `node scripts/bench-3d.mjs`, puis [volume.md](volume.md) |
-| Son absent du MP4 | effet écrit, jamais mélangé | mesurer le volume à l'instant prévu |
+| "It looks like a ready-made template" | style chosen before the subject | go back to the matter of the subject: place, tool, paper, light |
+| Slides | cards, rows, lines, bars | one picture per idea, depth, an object that transforms |
+| Pretty but boring | no open question | put the contradiction at the start, push the answer back |
+| Everything moves, nothing counts | everything arrives at the same time, same curve | one subject, the rest still; a stop before the strong moment |
+| It looks like a robot | constant speed, twin starts | `arrive` and `voyage`, stagger by 2 to 4 frames |
+| It floats | no contact shadow, no weight | [animation.md](animation.md), "Giving weight" |
+| Same effect everywhere | a default transition | keep it once, clean cuts elsewhere |
+| Empty in the middle, small subject | frame composed to show everything | subject at two thirds, background to the edge |
+| Text unreadable on the photo | detail behind the letters | calm area, veil, or the word behind the subject |
+| Frame empty for a moment | the shape arrives before its content | arrive together, or show that it is being written |
+| Picture late on the voice | guessed duration | align on the word, 2 to 3 frames before |
+| Grey plastic 3D | one light, one matter | [volume.md](volume.md) |
+| Washed-out landscape | haze too strong, sun in the haze | half the haze, subject backlit or lit from the side |
+| Images from different families | mixed sources without treatment | same contrast, same tint, same grain |
+| The photo slides, lifeless | zoom alone | layers, changing light, dust, or real video |
+| The picture jumps between two renders | randomness or clock | compute everything from `t` and a seed |
+| Very slow render | a per-point computation too rich | `node scripts/bench-3d.mjs`, then [volume.md](volume.md) |
+| Sound missing from the MP4 | effect written, never mixed | measure the volume at the planned moment |

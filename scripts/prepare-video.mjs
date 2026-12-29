@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Turns a filmed video into what a film needs: the silences out, the voice kept, the picture in pieces of one scene each.
- * The source is only read. Every cut is written in `donnees/<nom>-coupes.json`: change it, run again, nothing is lost.
- *   node scripts/prepare-video.mjs --video <fichier> --project <dossier> [--nom moi] [--texte dit.txt] [--mots transcription.json]
- *     [--parole <dossier>] [--langue fr] [--de s] [--a s] [--pause 0.45] [--garder "a-b,…"] [--enlever "a-b,…"] [--format 9:16]
+ * The source is only read. Every cut is written in `donnees/<name>-coupes.json`: change it, run again, nothing is lost.
+ *   node scripts/prepare-video.mjs --video <file> --project <folder> [--nom moi] [--texte said.txt] [--mots transcription.json]
+ *     [--parole <folder>] [--langue fr] [--de s] [--a s] [--pause 0.45] [--garder "a-b,…"] [--enlever "a-b,…"] [--format 9:16]
  */
 import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -160,7 +160,7 @@ export function readSubtitles(text) {
     const [, a, b, said] = /((?:\d+:)?\d+:\d+[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d+[.,]\d+)[^\n]*\n([\s\S]+)/.exec(block) ?? [];
     return said ? spreadWords(said.replace(/<[^>]+>/g, ' '), [[sec(a), sec(b)]]) : [];
   });
-  if (!words.length) throw new Error('Ces sous-titres ne se lisent pas : il faut un fichier .srt ou .vtt.');
+  if (!words.length) throw new Error('These subtitles cannot be read: a .srt or .vtt file is needed.');
   return { sampleRate: RATE, words };
 }
 
@@ -170,8 +170,8 @@ async function probe(file) {
   const { stdout } = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height,color_transfer,r_frame_rate:stream_side_data=rotation', '-of', 'json', file]);
   const { streams = [], format = {} } = JSON.parse(stdout);
   const video = streams.find((s) => s.codec_type === 'video');
-  if (!video) throw new Error('Ce fichier n’a pas d’image : donne une vidéo.');
-  if (!streams.some((s) => s.codec_type === 'audio')) throw new Error('Cette vidéo n’a pas de son : il n’y a pas de voix à garder. Mets-la telle quelle dans medias/ et utilise le calque « video ».');
+  if (!video) throw new Error('This file has no picture: give a video.');
+  if (!streams.some((s) => s.codec_type === 'audio')) throw new Error('This video has no sound: there is no voice to keep. Put it as it is in medias/ and use the "video" layer.');
   const turned = Math.abs(video.side_data_list?.find((d) => d.rotation)?.rotation ?? 0) % 180 === 90;
   return { sec: Number(format.duration), width: turned ? video.height : video.width, height: turned ? video.width : video.height, hdr: ['arib-std-b67', 'smpte2084'].includes(video.color_transfer) };
 }
@@ -181,7 +181,7 @@ async function listen(file, from, sec) {
   const parts = []; let said = '';
   child.stdout.on('data', (d) => parts.push(d)); child.stderr.on('data', (d) => { said += d; });
   const code = await new Promise((done, fail) => { child.on('error', fail); child.on('close', done); });
-  if (code !== 0) throw new Error(`Le son ne se lit pas : ${said.trim().split(/\r?\n/).pop() ?? code}`);
+  if (code !== 0) throw new Error(`The sound cannot be read: ${said.trim().split(/\r?\n/).pop() ?? code}`);
   const all = Buffer.concat(parts);
   return new Int16Array(all.buffer.slice(all.byteOffset, all.byteOffset + all.byteLength - (all.byteLength % 2)));
 }
@@ -253,14 +253,14 @@ const toSource = (map, x) => { const s = map.findLast((m) => x >= m.at) ?? map[0
 /** Everything, from the file of the person to the scenes. */
 export async function prepareVideo(ask) {
   const source = path.resolve(ask.video);
-  if (!fs.existsSync(source)) throw new Error(`Vidéo introuvable : ${ask.video}`);
+  if (!fs.existsSync(source)) throw new Error(`Video not found: ${ask.video}`);
   const info = await probe(source);
   const from = Math.max(0, Number(ask.de ?? 0));
   const to = Math.min(info.sec, Number(ask.a ?? info.sec));
-  if (!(to > from)) throw new Error(`« de » et « a » ne tiennent pas dans la vidéo, qui dure ${clock(info.sec)}.`);
-  if (to - from > LONGEST) throw new Error(`Ce passage dure ${clock(to - from)}. Dix minutes au plus à la fois : choisis avec « de » et « a ».`);
+  if (!(to > from)) throw new Error(`"from" and "to" (--de, --a) do not fit in the video, which lasts ${clock(info.sec)}.`);
+  if (to - from > LONGEST) throw new Error(`This passage lasts ${clock(to - from)}. Ten minutes at most at once: choose with "from" and "to" (--de, --a).`);
   const name = ask.nom ?? 'moi';
-  if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new Error('Le nom : lettres minuscules, chiffres et tirets.');
+  if (!/^[a-z0-9-]{1,40}$/.test(name)) throw new Error('The name: lowercase letters, digits and hyphens.');
   const root = path.resolve(ask.project);
   for (const d of ['medias', 'voix', 'donnees', 'tmp']) fs.mkdirSync(path.join(root, d), { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-video-'));
@@ -269,7 +269,7 @@ export async function prepareVideo(ask) {
     const total = Math.min(to - from, sound.length / RATE);
     const here = (ranges) => (ranges ?? []).map(([a, b]) => [a - from, b - from]);
     const spoken = speech(sound, { pause: Number(ask.pause ?? 0.45) });
-    if (!spoken.length && !ask.garder?.length) throw new Error('Aucune voix entendue dans ce passage. Donne « garder » pour choisir toi-même les moments.');
+    if (!spoken.length && !ask.garder?.length) throw new Error('No voice heard in this passage. Give "keep" (--garder) to choose the moments yourself.');
     let shots = onPictures(combine(spoken, here(ask.garder), here(ask.enlever)), total);
     const voice = path.join(root, 'voix', `${name}.wav`);
     let gain = await writeVoice(joinSound(sound, shots), voice, tmp);
@@ -317,7 +317,7 @@ export async function prepareVideo(ask) {
       const said = words.filter((w) => w.start / RATE >= at - 0.02 && w.start / RATE < at + long - 0.02);
       scenes.push({ id, debut: round(at, 3), sec: round(long, 4), coupes: cuts, source: [round(from + piece[0][0] / FPS), round(from + piece.at(-1)[1] / FPS)], ...(said.length ? { dit: said.map((w) => w.w).join(' '), mots: said.map((w) => [w.w, round(w.start / RATE - at)]) } : {}) });
       at += long;
-      process.stderr.write(`Passage ${i + 1} sur ${pieces.length}\n`);
+      process.stderr.write(`Passage ${i + 1} of ${pieces.length}\n`);
     }
     // Pieces of an earlier and longer try would stay behind.
     for (const f of fs.readdirSync(path.join(root, 'medias'))) { const n = new RegExp(`^${name}-(\\d+)\\.mp4$`).exec(f)?.[1]; if (n && Number(n) > pieces.length) fs.rmSync(path.join(root, 'medias', f)); }
@@ -340,7 +340,7 @@ export async function prepareVideo(ask) {
     const removed = gone.filter(([a, b]) => b - a >= 0.2).length;
     return {
       ok: true,
-      resume: `${clock(total)} → ${clock(kept)}, ${removed} blanc${removed > 1 ? 's' : ''} retiré${removed > 1 ? 's' : ''}${fillers ? `, ${fillers} hésitation${fillers > 1 ? 's' : ''}` : ''}`,
+      resume: `${clock(total)} → ${clock(kept)}, ${removed} silence${removed === 1 ? '' : 's'} removed${fillers ? `, ${fillers} hesitation${fillers > 1 ? 's' : ''}` : ''}`,
       sec: { avant: round(total), apres: round(kept) }, format: ask.format ?? (upright ? '9:16' : Math.abs(info.width - info.height) < 20 ? '1:1' : '16:9'),
       taille: [info.width, info.height], voix: `voix/${name}.wav`, gain,
       mots: { par: by, nombre: words.length, ...(differs.length ? { a_verifier: differs.slice(0, 20) } : {}) },
@@ -380,13 +380,13 @@ export function filmOf(done, { titre = 'Ma vidéo', visage } = {}) {
   };
 }
 
-const ranges = (s) => s?.split(',').filter(Boolean).map((x) => { const [a, b] = x.split('-').map(Number); if (!(b > a)) throw new Error(`Moment illisible : « ${x} ». Écris 12.5-14.`); return [a, b]; });
+const ranges = (s) => s?.split(',').filter(Boolean).map((x) => { const [a, b] = x.split('-').map(Number); if (!(b > a)) throw new Error(`Unreadable moment: "${x}". Write 12.5-14.`); return [a, b]; });
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const given = {};
   for (let i = 2; i < process.argv.length; i += 2) given[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
   try {
-    if (!given.video || !given.project) throw new Error('Usage : prepare-video.mjs --video <fichier> --project <dossier>');
+    if (!given.video || !given.project) throw new Error('Usage: prepare-video.mjs --video <file> --project <folder>');
     const read = (f) => fs.readFileSync(f, 'utf8');
     const done = await prepareVideo({ ...given, texte: given.texte && read(given.texte), mots: given.mots && (/\.(srt|vtt)$/i.test(given.mots) ? readSubtitles(read(given.mots)) : JSON.parse(read(given.mots))), garder: ranges(given.garder), enlever: ranges(given.enlever) });
     const film = path.join(path.resolve(given.project), 'film.json');
@@ -394,7 +394,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     const draft = filmOf(done, { titre: given.titre, visage: visage && { x: visage[0], y: visage[1] } });
     const now = fs.existsSync(film) ? JSON.parse(read(film)) : undefined;
     // A film that has scenes belongs to its author.
-    if (!now?.scenes?.length) { fs.writeFileSync(film, `${JSON.stringify({ ...draft, title: given.titre ?? now?.title ?? draft.title }, null, 2)}\n`); done.film = 'écrit'; } else done.film = 'gardé tel quel : prends les passages dans cette réponse';
+    if (!now?.scenes?.length) { fs.writeFileSync(film, `${JSON.stringify({ ...draft, title: given.titre ?? now?.title ?? draft.title }, null, 2)}\n`); done.film = 'written'; } else done.film = 'kept as it is: take the passages from this answer';
     console.log(JSON.stringify(done));
   } catch (e) { console.error(e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); }
 }

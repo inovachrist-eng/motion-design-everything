@@ -2,14 +2,16 @@
 nom: Cartes en orbite
 type: composant
 resume: Des photos ou objets qui tournent lentement en 3D autour d’un centre, celle dont on parle venant devant
-mots: [3d, carrousel, galerie, orbite, photos, comparer]
+nom-en: Cards in orbit
+resume-en: Photos or objects that turn slowly in 3D around a centre, the one being talked about coming to the front
+mots: [3d, carrousel, galerie, orbite, photos, comparer, carousel, gallery, orbit, compare]
 etat: essai
 version: 1
 besoin: [rythme]
 origine: Motion Studio
 ---
 
-La carte `devant` vient face à la caméra au moment dit ; les autres restent visibles autour.
+The card `devant` comes to face the camera at the given moment; the others stay visible around it.
 
 ```json
 { "use": "cartes-en-orbite", "props": {
@@ -17,4 +19,4 @@ La carte `devant` vient face à la caméra au moment dit ; les autres restent vi
   "etapes": [{ "a": 0, "devant": 0 }, { "a": 3.2, "devant": 2 }] } }
 ```
 
-De trois à sept cartes. Se marie avec [[plans-en-profondeur]] posé derrière, en flou.
+From three to seven cards. Goes well with [[plans-en-profondeur]] placed behind, blurred.

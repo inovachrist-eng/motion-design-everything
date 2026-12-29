@@ -1,55 +1,55 @@
-# Moins de tokens, moins d'attente : plan et vérification
+# Fewer tokens, less waiting: plan and verification
 
-Écrit le 28 décembre 2026, après deux films du benchmark (NEXORA et ABYSSE, atelier vide). Demandé et validé par la personne : P0, P1, P2.
+Written on 28 December 2026, after two films of the benchmark (NEXORA and ABYSSE, empty atelier). Requested and approved by the person: P0, P1, P2.
 
-## Où passe le temps
+## Where the time goes
 
 | Minutes | NEXORA | ABYSSE |
 | --- | --- | --- |
-| L'IA réfléchit et écrit | 10,9 | 8,2 |
-| Aperçus | 8,6 | 4,1 |
-| Rendus finaux | 2,6 | 4,2 (deux) |
-| Commandes : son, scripts, contrôles | 1,4 | 3,0 |
-| Autres outils | 1,3 | 0,5 |
-| **Total** | **24,7** | **20,1** |
+| The AI thinks and writes | 10.9 | 8.2 |
+| Previews | 8.6 | 4.1 |
+| Final renders | 2.6 | 4.2 (two) |
+| Commands: sound, scripts, checks | 1.4 | 3.0 |
+| Other tools | 1.3 | 0.5 |
+| **Total** | **24.7** | **20.1** |
 
-Le moteur 3D agit sur les deux gros postes. L'IA ne réécrit plus de shaders, donc elle écrit moins. Le dessin se fait sans navigateur, donc aperçus et rendus attendent moins.
+The 3D engine acts on the two large items. The AI no longer rewrites shaders, so it writes less. The drawing is done without a browser, so previews and renders wait less.
 
-## Le plan
+## The plan
 
-`scene-hdr` n'est pas un second moteur : c'est le moteur 3D du projet (`crates/ms-scene`), agrandi, avec un départ sur fond sombre.
+`scene-hdr` is not a second engine: it is the project's 3D engine (`crates/ms-scene`), enlarged, with a start on a dark background.
 
-| Lot | Travail | Preuve attendue | Où en est-on |
+| Lot | Work | Proof expected | Where it stands |
 | --- | --- | --- | --- |
-| P0 | Points, traits et voiles réglés en JSON ; forme écrite à la main ; vrai flou de mouvement | NEXORA refait, comparé à l'aveugle | **Plus rapide, mais moins beau : preuve non obtenue.** 74 s au lieu de 2,6 min, aperçu de 15 images en 13 s. La personne juge l'original bien plus beau, et les images en pleine taille le confirment : fil de fer pauvre aux traits hachés, bande lumineuse épaisse et plate, bords en escalier, traits de données coupés net, fond sans air ni profondeur. Les deux temps ne se comparent donc pas à qualité égale. Pas de comparaison à l'aveugle : les deux se reconnaissent. Sources : `benchmark/analysis/nexora-scene-hdr/` |
-| P0 | `atelier_use` renvoie le mode d'emploi | 0 fichier source lu | **Fait** : note, ligne d'import, fonctions. Pas mesuré sur un film neuf |
-| P0 | Méthode : première image tôt, retouches groupées, 10 tours | nombre de tours d'un film neuf | **Écrit** dans la méthode. Pas mesuré |
-| P1 | Contrôle du son, aperçus légers | moins de 1 000 tokens par contrôle | **Fait** : `check_sound` répond en 230 caractères environ. Planche et images réduites ; leur coût en tokens n'est pas mesuré |
-| P1 | Aperçu raté à froid, faux message « surchargé » | 5 démarrages réussis sur 5 | **Fait** : 5 sur 5, plus 2 sur 2 avec une copie neuve du navigateur. La panne d'origine n'a pas été reproduite : sa cause reste probable, pas prouvée |
-| P2 | Mode léger, tous les outils restent disponibles | taille au départ | **Fait** : `MDE_OUTILS=film` dans les variables du MCP. 18 outils et 14 895 caractères, au lieu de 82 et 47 977. `more_tools` rend les autres |
-| P3 | Objet de studio en JSON : `profil`, `suit`, cinq matières | un bel objet sans modèle ni code | **Fait** : exemple d'une vingtaine de lignes dans `scene-hdr.md`, dessiné et relu |
-| P3 | L'atelier trouve une pièce par sa technique | une recherche « particules » trouve ce qui en dessine | **Fait** : lue dans le code, 40 signes environ dans `techniques.txt`. Testé, pas encore mesuré sur de vrais projets |
-| P3 | L'atelier retient les scènes réglées dans `film.json` | une scène du moteur reprise dans un autre film | **Pas fait** : il ne voit que les fichiers de code. C'est la prochaine étape utile, car un film fait avec le moteur a peu de code |
-| P2 | Film fabriqué dans une session légère | même film, deux façons | **Pas fait** : demande un film neuf dans une autre session |
+| P0 | Points, strokes and veils set in JSON; hand-written shape; real motion blur | NEXORA redone, compared blind | **Faster, but less beautiful: proof not obtained.** 74 s instead of 2.6 min, preview of 15 frames in 13 s. The person finds the original much more beautiful, and the full-size pictures confirm it: poor wireframe with broken-up strokes, thick and flat band of light, staircase edges, data strokes cut off sharply, background without air or depth. The two times are therefore not compared at equal quality. No blind comparison: the two can be told apart. Sources: `benchmark/analysis/nexora-scene-hdr/` |
+| P0 | `atelier_use` returns the instructions | 0 source file read | **Done**: note, import line, functions. Not measured on a new film |
+| P0 | Method: first picture early, grouped touch-ups, 10 rounds | number of rounds of a new film | **Written** in the method. Not measured |
+| P1 | Sound check, light previews | fewer than 1,000 tokens per check | **Done**: `check_sound` answers in about 230 characters. Sheet and pictures reduced; their cost in tokens is not measured |
+| P1 | Preview failed on a cold start, false "overloaded" message | 5 successful starts out of 5 | **Done**: 5 out of 5, plus 2 out of 2 with a brand new copy of the browser. The original failure was not reproduced: its cause remains probable, not proven |
+| P2 | Light mode, all the tools stay available | size at the start | **Done**: `MDE_OUTILS=film` in the MCP's variables. 18 tools and 14,895 characters, instead of 82 and 47,977. `more_tools` brings back the others |
+| P3 | Studio object in JSON: `profil`, `suit`, five materials | a beautiful object without a model or code | **Done**: example of about twenty lines in `scene-hdr.md`, drawn and reviewed |
+| P3 | The atelier finds a piece by its technique | a search for "particules" finds what draws them | **Done**: read in the code, about 40 signs in `techniques.txt`. Tested, not yet measured on real projects |
+| P3 | The atelier remembers the scenes set in `film.json` | a scene of the engine taken up in another film | **Not done**: it sees only code files. This is the next useful step, because a film made with the engine has little code |
+| P2 | Film made in a light session | same film, two ways | **Not done**: needs a new film in another session |
 
-## Rust ou JavaScript
+## Rust or JavaScript
 
-Mesuré le 28 décembre 2026 sur le film NEXORA (450 images, 74 s) :
+Measured on 28 December 2026 on the NEXORA film (450 frames, 74 s):
 
-| Travail | Qui le fait | Temps |
+| Work | Who does it | Time |
 | --- | --- | --- |
-| Dessiner et encoder les images | moteur Rust, carte graphique, FFmpeg | 60 s |
-| Assembler, mixer le son | FFmpeg | 7 s |
-| Lire le film, ouvrir la page, voix | Node et Chrome | 5 s |
+| Draw and encode the frames | Rust engine, graphics card, FFmpeg | 60 s |
+| Assemble, mix the sound | FFmpeg | 7 s |
+| Read the film, open the page, voice | Node and Chrome | 5 s |
 
-Le moteur seul, sans Node ni Chrome, met 63 s pour les mêmes scènes : autant. Réécrire le chef d'orchestre en Rust ne ferait donc gagner que quelques secondes. Le temps est dans le dessin, et c'est là qu'il a été repris.
+The engine alone, without Node or Chrome, takes 63 s for the same scenes: the same. Rewriting the conductor in Rust would therefore gain only a few seconds. The time is in the drawing, and that is where it was won back.
 
-La règle : **tout ce qui calcule est en Rust ; Node transmet.** Les titres et composants React ont besoin d'une page, donc de Chrome : ils restent en TypeScript. Le plus gros fichier `.js` du dépôt (13 962 lignes) vient d'une extension extérieure, `impeccable`.
+The rule: **everything that computes is in Rust; Node passes things on.** Titles and React components need a page, so Chrome: they stay in TypeScript. The largest `.js` file of the repository (13,962 lines) comes from an outside extension, `impeccable`.
 
-## Vérifier
+## Verifying
 
-1. Chaque lot a ses tests, joués avant de passer au suivant.
-2. Le moteur : mêmes images qu'avant sur les scènes qui existent, puis le temps par image.
-3. Les deux films de référence restent ceux du programme figé `c76963b`. Le benchmark ABYSSE avec atelier plein se joue sur ce même programme figé : ce chantier ne le fausse pas.
-4. Un film neuf, avec le nouveau programme, donne le vrai avant / après : minutes, tours, tokens écrits, tokens relus.
-5. Un écart sous 20 % n'est pas appelé un gain.
+1. Each lot has its tests, run before moving on to the next.
+2. The engine: same pictures as before on the scenes that exist, then the time per frame.
+3. The two reference films remain those of the frozen program `c76963b`. The ABYSSE benchmark with a full atelier is run on this same frozen program: this work does not distort it.
+4. A new film, with the new program, gives the true before / after: minutes, rounds, tokens written, tokens reread.
+5. A difference under 20% is not called a gain.

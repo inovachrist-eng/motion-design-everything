@@ -1,171 +1,171 @@
-# MDE v8 — Feuille de route et migration
+# MDE v8: Roadmap and migration
 
-- Statut : **validé le 2026-12-26**. Lot 0 réalisé, un critère non atteint : [rapport](LOT_0_REPORT.md). Lot 1 réalisé : [rapport](LOT_1_REPORT.md). Lot 2 accepté par l'utilisateur (« c'est déjà mieux ») : [rapport](LOT_2_REPORT.md). Lot 3 réalisé : [rapport](LOT_3_REPORT.md).
-- Dépend de [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md), [HYBRID_RENDER_AND_RIVE_SPEC.md](HYBRID_RENDER_AND_RIVE_SPEC.md) et [SKILLS_V8_BLUEPRINT.md](SKILLS_V8_BLUEPRINT.md).
+- Status: **approved on 2026-12-26**. Lot 0 carried out, one criterion not met: [report](LOT_0_REPORT.md). Lot 1 carried out: [report](LOT_1_REPORT.md). Lot 2 accepted by the user ("it is already better"): [report](LOT_2_REPORT.md). Lot 3 carried out: [report](LOT_3_REPORT.md).
+- Depends on [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md), [HYBRID_RENDER_AND_RIVE_SPEC.md](HYBRID_RENDER_AND_RIVE_SPEC.md) and [SKILLS_V8_BLUEPRINT.md](SKILLS_V8_BLUEPRINT.md).
 
-## 1. Règles du parcours
+## 1. Rules of the path
 
-- Un lot = une branche, un périmètre écrit, des tests, une preuve. Le suivant ne démarre qu'après ta validation.
-- Chaque lot garde l'ancienne chaîne utilisable.
-- Chaque règle est livrée avec un exemple valide **et** un exemple invalide.
-- Aucun test désactivé, aucun seuil assoupli pour passer.
-- **Pas de rendu complet avant l'accord sur l'extrait de 90 s.**
+- One lot = one branch, a written scope, tests, a proof. The next one starts only after your approval.
+- Each lot keeps the old chain usable.
+- Each rule is delivered with a valid example **and** an invalid example.
+- No test disabled, no threshold loosened in order to pass.
+- **No complete render before agreement on the 90 s extract.**
 
-## 2. Avant le lot 0
+## 2. Before lot 0
 
-| Prérequis | Pourquoi |
+| Prerequisite | Why |
 |---|---|
-| Sauvegarder le travail en cours dans Git | 79 entrées non committées avant l'audit, dont le moteur v7 : aucun retour arrière possible aujourd'hui |
-| Accord sur l'outil d'alignement au mot | Le format v8 repose dessus |
-| Droits sur la narration de l'entraînement 3 | Les clips v5 venaient d'une vidéo *Les Échos* ; l'origine de la voix est à confirmer avant toute diffusion |
+| Save the work in progress in Git | 79 uncommitted entries before the audit, including the v7 engine: no way back is possible today |
+| Agreement on the word alignment tool | The v8 format rests on it |
+| Rights to the narration of training film 3 | The v5 clips came from a *Les Échos* video; the origin of the voice is to be confirmed before any distribution |
 
-## 3. Les lots
+## 3. The lots
 
-### Lot 0 — Mesures et filet de sécurité
+### Lot 0: Measurements and safety net
 
-**But** : pouvoir prouver un gain.
-- Banc d'essai reproductible : temps, RAM, disque, écart audio, sur 2D et 3D, 3 passages chacun.
-- Images de référence de la v6 et de ce qui reste de la v5.
-- Correctifs isolés de l'existant : badge effacé par `reveal`, repli silencieux de FFmpeg, nettoyage du cache avant reprise.
-- Test de latence sensible à la charge (`v7-oxide-hybrid.test.ts:106`) déplacé dans le banc d'essai, seuil conservé.
+**Goal**: to be able to prove a gain.
+- Reproducible test bench: time, RAM, disk, audio offset, on 2D and 3D, 3 runs each.
+- Reference pictures of v6 and of what is left of v5.
+- Isolated fixes of what exists: badge erased by `reveal`, silent FFmpeg fallback, cache cleaning before resuming.
+- Latency test sensitive to load (`v7-oxide-hybrid.test.ts:106`) moved into the test bench, threshold kept.
 
-**Accepté si** : écart entre passages ≤ 15 %, tests verts, bug du badge couvert par un test d'image.
+**Accepted if**: difference between runs ≤ 15%, tests green, badge bug covered by a picture test.
 
-### Lot 1 — Noyau : format, IR, validateur
+### Lot 1: Core (format, IR, validator)
 
-**But** : refuser une mauvaise v6 avant de dessiner quoi que ce soit.
-- `packages/mde-core` : schéma, ticks, IR, contrats, linter, diagnostics.
-- Alignement de la narration pilote (90 s), relue à la main.
-- Adaptateur v5/v6 en lecture.
+**Goal**: refuse a bad v6 before drawing anything.
+- `packages/mde-core`: schema, ticks, IR, contracts, linter, diagnostics.
+- Alignment of the pilot narration (90 s), reviewed by hand.
+- Read-only v5/v6 adapter.
 
-**Accepté si** :
-- la v6 convertie est refusée par au moins 4 règles distinctes ;
-- la v5 convertie n'est pas refusée sur ses proportions de registres ;
-- chaque code d'erreur a son exemple invalide ;
-- 60 min synthétiques compilent en moins de 2 s, hors mesure de texte ;
-- 60 min en ticks : écart nul.
+**Accepted if**:
+- the converted v6 is refused by at least 4 distinct rules;
+- the converted v5 is not refused on its register proportions;
+- each error code has its invalid example;
+- 60 synthetic min compile in less than 2 s, not counting text measurement;
+- 60 min in ticks: zero offset.
 
-### Lot 2 — Plateau continu et Magic Move
+### Lot 2: Continuous stage and Magic Move
 
-**But** : montrer ce que l'ancien moteur ne peut pas faire. **C'est le lot qui décide de la suite.**
-- `packages/mde-stage` : plans, boîtes imbriquées, caméra par intention, médias image par image.
-- Genres : `number`, `text`, `quote`, `bar-chart`, `line-chart`, `flow`, `clip`, `photo`.
-- Une séquence de 20 à 30 s : chiffre → barre → photo → schéma.
+**Goal**: show what the old engine cannot do. **This is the lot that decides what follows.**
+- `packages/mde-stage`: planes, nested boxes, camera by intention, media frame by frame.
+- Kinds: `number`, `text`, `quote`, `bar-chart`, `line-chart`, `flow`, `clip`, `photo`.
+- One sequence of 20 to 30 s: figure → bar → photo → diagram.
 
-**Accepté si** :
-- aucune coupe entre les scènes de la séquence ;
-- objet porté à ≤ 1 px de sa destination ;
-- image identique en rendu continu et segmenté (tolérance validée le 2026-12-26 : au moins 50 dB de PSNR, et aucun objet décalé de plus d'un pixel) ;
-- **tu juges la séquence meilleure que la v5.** Sinon on s'arrête et on revoit la conception.
+**Accepted if**:
+- no cut between the scenes of the sequence;
+- carried object at ≤ 1 px from its destination;
+- identical picture in continuous and segmented render (tolerance approved on 2026-12-26: at least 50 dB of PSNR, and no object shifted by more than one pixel);
+- **you judge the sequence better than v5.** Otherwise we stop and go back to the design.
 
-### Lot 3 — Rendu long et contrôle visuel
+### Lot 3: Long render and visual check
 
-**But** : tenir 30 à 60 min sans surveillance.
-- `packages/mde-render` : segments, journal, reprise, cache épinglé, profils.
-- `packages/mde-qa` : mesures sur l'image, `qa.json`, planche-contact.
+**Goal**: hold 30 to 60 min without supervision.
+- `packages/mde-render`: segments, journal, resuming, pinned cache, profiles.
+- `packages/mde-qa`: measurements on the picture, `qa.json`, contact sheet.
 
-**Accepté si** :
-- arrêt forcé à 50 % puis reprise : aucun segment terminé n'est recalculé ;
-- modifier une scène ne recalcule que ses segments et leurs voisins concernés ;
-- charge de 30 min : mémoire stable après 5 min, écart audio ≤ 1 image ;
-- 10 défauts injectés, 10 détectés.
+**Accepted if**:
+- forced stop at 50% then resume: no finished segment is recomputed;
+- changing a scene recomputes only its segments and the neighbours concerned;
+- 30 min load: memory stable after 5 min, audio offset ≤ 1 frame;
+- 10 defects injected, 10 detected.
 
-### Lot 4 — Skills, MCP et extrait pilote de 90 s
+### Lot 4: Skills, MCP and 90 s pilot extract
 
-**But** : prouver la qualité sur le vrai sujet.
-- Trois skills (sans Rive), neuf outils MCP.
-- Recherche de médias libres et fiches de licence.
-- Les 90 premières secondes de « La dette japonaise est-elle magique ? ».
+**Goal**: prove the quality on the real subject.
+- Three skills (without Rive), nine MCP tools.
+- Search for free media and licence records.
+- The first 90 seconds of "La dette japonaise est-elle magique ?" (Is Japan's debt magic?).
 
-**Accepté si** : zéro erreur bloquante, tests du § 9 du blueprint réussis, comparaison v5 / v6 / v8 présentée, **et ton accord**.
+**Accepted if**: zero blocking errors, tests of § 9 of the blueprint passed, v5 / v6 / v8 comparison presented, **and your agreement**.
 
-### Lot 5 — Extensions et retrait de l'ancien
+### Lot 5: Extensions and removal of the old chain
 
-| Sous-lot | Condition |
+| Sub-lot | Condition |
 |---|---|
-| 5a. Film complet | Extrait pilote accepté |
-| 5b. Rive | Un `.riv` conforme au cahier des charges |
-| 5c. 3D courte | Un besoin réel que la 2.5D ne couvre pas |
-| 5d. Retrait de l'ancienne chaîne, de `ms-mde-core` et `mde-native` | Un documentaire complet livré en v8, et ton accord avant suppression |
+| 5a. Complete film | Pilot extract accepted |
+| 5b. Rive | A `.riv` that conforms to the specification |
+| 5c. Short 3D | A real need that 2.5D does not cover |
+| 5d. Removal of the old chain, of `ms-mde-core` and `mde-native` | A complete documentary delivered in v8, and your agreement before deletion |
 
-### Dépendances
+### Dependencies
 
 ```text
-Prérequis → 0 → 1 → 2 → 3 → 4 → 5a → 5d
-                    │
-                    └── 5b (rig livré), 5c (besoin prouvé)
+Prerequisites → 0 → 1 → 2 → 3 → 4 → 5a → 5d
+                        │
+                        └── 5b (rig delivered), 5c (need proven)
 ```
 
-L'ordre place le plateau (2) avant le rendu long (3) : inutile d'industrialiser une image qui ne convainc pas.
+The order puts the stage (2) before the long render (3): there is no point in industrialising a picture that does not convince.
 
 ## 4. Migration v5 / v6 → v8
 
-`mde migrate --to v8` lit l'ancien fichier, écrit un **nouveau** projet et un rapport. L'original n'est jamais modifié.
+`mde migrate --to v8` reads the old file, writes a **new** project and a report. The original is never changed.
 
-| Ancien | v8 | Traitement |
+| Old | v8 | Treatment |
 |---|---|---|
-| `scenes[]`, `chapters[].sequences[].scenes[]` | `acts → sequences → scenes` | Automatique ; regroupement en séquences proposé |
-| `id` / `key` | `key` | Automatique, doublons signalés |
-| `durationSec`, `atSec` | `say`, `on` | Automatique si l'alignement existe ; sinon **à compléter** |
-| `atWord: "pilot"` | — | Rejeté |
-| Layouts 2D conservés | `kind` équivalent | Automatique, selon une table par layout |
-| `cameraMove` | `camera.mode` | Proposition à relire |
-| Waypoints `eye` / `target` | — | **Abandonnés** : aucune intention à en extraire |
-| `monolith`, piliers | Donnée 2D si une valeur existe | À compléter |
-| Callouts | `text` / `number` | Proposition, limitée à un sujet par beat |
-| Clips vidéo | `clip` + fiche | Bloqué sans fichier ni licence |
-| Personnages SVG | — | À compléter ; aucun équivalent automatique |
+| `scenes[]`, `chapters[].sequences[].scenes[]` | `acts → sequences → scenes` | Automatic; grouping into sequences proposed |
+| `id` / `key` | `key` | Automatic, duplicates reported |
+| `durationSec`, `atSec` | `say`, `on` | Automatic if the alignment exists; otherwise **to be completed** |
+| `atWord: "pilot"` | — | Rejected |
+| 2D layouts kept | equivalent `kind` | Automatic, following a table per layout |
+| `cameraMove` | `camera.mode` | Proposal to review |
+| `eye` / `target` waypoints | — | **Dropped**: no intention to extract from them |
+| `monolith`, pillars | 2D data if a value exists | To be completed |
+| Callouts | `text` / `number` | Proposal, limited to one subject per beat |
+| Video clips | `clip` + record | Blocked without a file or licence |
+| SVG characters | — | To be completed; no automatic equivalent |
 
-**Honnêteté du convertisseur** : il récupère le texte, les données et l'ordre, pas la mise en scène. Un projet converti ne se compile généralement pas tel quel ; le rapport liste ce qui manque.
+**Honesty of the converter**: it recovers the text, the data and the order, not the staging. A converted project generally does not compile as is; the report lists what is missing.
 
-**Anciens films.** Ils restent rendables par l'ancienne chaîne jusqu'au lot 5d, si leurs fichiers existent encore. Ce n'est déjà plus le cas de la v5 : 12 médias manquent.
+**Old films.** They can still be rendered by the old chain until lot 5d, if their files still exist. This is already no longer the case for v5: 12 media are missing.
 
-## 5. Objectifs chiffrés
+## 5. Targets with figures
 
-« Actuel » vient de l'audit ou des mesures de l'étape 2 ; « cible » est un engagement à vérifier.
+"Current" comes from the audit or from the measurements of step 2; "target" is a commitment to be verified.
 
-| Mesure | Actuel | Cible v8 | Lot |
+| Measurement | Current | v8 target | Lot |
 |---|---|---|---|
-| Objets conservés d'une scène à l'autre | 0 | ≥ 40 % des passages liés dans une séquence | 2 |
-| Scènes `spatial-world` dans la v6 | 15 sur 15 | 3D ≤ 10 % du temps, sans acteur | 1 |
-| Médias réels | v5 : 21,6 % de vidéo ; v6 : aucune vidéo, ≈ 10 % de photos (80,6 s) | 25–40 %, sans acteur | 4 |
-| Plan sans événement > 3 s (v5) | 52 scènes sur 52 | 0 hors respirations déclarées | 1 |
-| Capture 2D 720p | ≈ 0,115 s par image | Pas plus lent ; ≤ 0,08 s visé | 3 |
-| Reprise après arrêt | Ne vérifie rien | 0 segment terminé recalculé | 3 |
-| Mémoire | 0,9 Go au plus, films de 10 s | ≤ 2,5 Go, Chrome et FFmpeg compris | 0 puis 3 |
-| Écart audio en fin de film | 0 image, films de 10 s | ≤ 1 image | 3 |
-| Cache | 2,6 Go, en partie jamais nettoyé | Plafond respecté sans perdre un segment actif | 3 |
+| Objects kept from one scene to the next | 0 | ≥ 40% of the transitions linked within a sequence | 2 |
+| `spatial-world` scenes in v6 | 15 out of 15 | 3D ≤ 10% of the time, without an actor | 1 |
+| Real media | v5: 21.6% of video; v6: no video, ≈ 10% of photos (80.6 s) | 25–40%, without an actor | 4 |
+| Shot without an event > 3 s (v5) | 52 scenes out of 52 | 0 apart from declared breathing spaces | 1 |
+| 2D capture 720p | ≈ 0.115 s per frame | Not slower; ≤ 0.08 s aimed for | 3 |
+| Resuming after a stop | Checks nothing | 0 finished segments recomputed | 3 |
+| Memory | 0.9 GB at most, 10 s films | ≤ 2.5 GB, Chrome and FFmpeg included | 0 then 3 |
+| Audio offset at the end of the film | 0 frames, 10 s films | ≤ 1 frame | 3 |
+| Cache | 2.6 GB, partly never cleaned | Ceiling respected without losing an active segment | 3 |
 
-La cible de 0,08 s est une ambition, pas une prévision : si elle n'est pas atteinte, le rendu long reste possible.
+The 0.08 s target is an ambition, not a forecast: if it is not reached, the long render remains possible.
 
-## 6. Comparaison visuelle v5 / v6 / v8
+## 6. Visual comparison v5 / v6 / v8
 
-1. Même narration, mêmes 90 secondes, même taille.
-2. v6 rendue par l'ancienne chaîne ; v5 extraite de sa vidéo existante, puisqu'elle n'est plus rendable.
-3. Vidéo côte à côte, plus une planche de 30 images prises aux mêmes instants.
-4. Notes de 1 à 5 : clarté, continuité, variété, lisibilité, envie de continuer.
-5. Le v8 doit gagner sur au moins 4 critères sur 5 et n'être dernier sur aucun.
+1. Same narration, same 90 seconds, same size.
+2. v6 rendered by the old chain; v5 extracted from its existing video, since it can no longer be rendered.
+3. Side-by-side video, plus a sheet of 30 pictures taken at the same moments.
+4. Scores from 1 to 5: clarity, continuity, variety, readability, wish to go on watching.
+5. v8 must win on at least 4 criteria out of 5 and come last on none.
 
-## 7. Risques
+## 7. Risks
 
-| Risque | Probabilité | Réponse |
+| Risk | Probability | Response |
 |---|---|---|
-| Alignement au mot imprécis | Moyenne | Relecture des ancres peu sûres ; contrôle manuel sur 90 s |
-| Peu de médias libres pertinents sur l'économie japonaise | Élevée | Test de recherche dès le lot 1 ; documents, cartes et photos comptent aussi |
-| Le Magic Move plaît moins que prévu | Moyenne | Décision au lot 2, avant le gros des dépenses |
-| Rendu trop lent | Moyenne | Reprise d'abord, optimisation après mesure |
-| Aucun rig Rive | Élevée | Déjà pris en compte : profil sans acteur |
-| Linter trop strict, contourné comme en v6 | Moyenne | Règles testées sur bons et mauvais exemples ; proportions en avertissement |
-| Chantier trop large | Élevée | Arrêt possible après les lots 2 et 4, avec un résultat utilisable |
+| Imprecise word alignment | Medium | Review of the anchors that are not sure; manual check on 90 s |
+| Few relevant free media on the Japanese economy | High | Search test from lot 1; documents, maps and photos count too |
+| Magic Move pleases less than expected | Medium | Decision at lot 2, before most of the spending |
+| Render too slow | Medium | Resuming first, optimisation after measurement |
+| No Rive rig | High | Already taken into account: profile without an actor |
+| Linter too strict, worked around as in v6 | Medium | Rules tested on good and bad examples; proportions as warnings |
+| Project too wide | High | Possible stop after lots 2 and 4, with a usable result |
 
-## 8. Décisions attendues
+## 8. Decisions awaited
 
-| # | Question | Proposition |
+| # | Question | Proposal |
 |---|---|---|
-| 1 | Unité de composition = séquence continue ? | Oui |
-| 2 | Noyau en TypeScript seul, `ms-mde-core` gelé ? | Oui |
-| 3 | Démarrage sans personnage ? | Oui |
-| 4 | Médias libres uniquement, avec fiche de licence ? | Oui |
-| 5 | Installer un outil local d'alignement au mot ? | Oui, au lot 1, avec ton accord sur le téléchargement |
-| 6 | Seuils du profil sans acteur : éditorial 45–65 %, médias 25–40 %, 3D ≤ 10 % ? | Oui, à revoir après l'extrait pilote |
-| 7 | Enregistrer le travail actuel dans Git avant le lot 0 ? | Oui |
+| 1 | Unit of composition = continuous sequence? | Yes |
+| 2 | Core in TypeScript only, `ms-mde-core` frozen? | Yes |
+| 3 | Start without a character? | Yes |
+| 4 | Free media only, with a licence record? | Yes |
+| 5 | Install a local word alignment tool? | Yes, in lot 1, with your agreement on the download |
+| 6 | Thresholds of the profile without an actor: editorial 45–65%, media 25–40%, 3D ≤ 10%? | Yes, to be reviewed after the pilot extract |
+| 7 | Save the current work in Git before lot 0? | Yes |

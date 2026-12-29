@@ -1,88 +1,88 @@
-# Plan d'Implémentation Optimisé — Motion Studio
+# Optimised Implementation Plan: Motion Studio
 
-> Ce plan respecte les 7 principes d'évolution : ne pas tout réécrire, traiter les dépendances dans le bon ordre, prioriser les fondations, livrer progressivement, mesurer avant/après, préserver la compatibilité et limiter la complexité.
+> This plan respects the 7 principles of evolution: do not rewrite everything, handle dependencies in the right order, prioritise the foundations, deliver gradually, measure before/after, preserve compatibility and limit complexity.
 
 ---
 
-## Vue d'ensemble des Phases
+## Overview of the Phases
 
 ```
-Phase 1 (P0) : Performance PC + Sécurité SSRF + Portabilité
+Phase 1 (P0): PC Performance + SSRF Security + Portability
    ↓
-Phase 2 (P0/P1) : Schémas MDE v5 + Patch Partiel + Upgrade Visuel + Tailwind Documentary v2
+Phase 2 (P0/P1): MDE v5 Schemas + Partial Patch + Visual Upgrade + Tailwind Documentary v2
    ↓
-Phase 3 (P1) : Rationalisation MCP Gateway (Async) + Quality Engine Automatisé
+Phase 3 (P1): MCP Gateway Rationalisation (Async) + Automated Quality Engine
    ↓
-Phase 4 (P2) : Unification Rust Control Plane ↔ Artistique Renderer + Registre Composants
+Phase 4 (P2): Rust Control Plane ↔ Artistique Renderer Unification + Component Registry
    ↓
-Phase 5 (P3) : Scene Graph Complet + Audio Storytelling + Multi-Agents & Benchmarks
+Phase 5 (P3): Complete Scene Graph + Audio Storytelling + Multi-Agents & Benchmarks
 ```
 
 ---
 
-## Phase 1 — Performance, Sécurité & Stabilité Immédiate (P0)
+## Phase 1: Immediate Performance, Security & Stability (P0)
 
-**Objectif** : Rendre le build vidéo fluide sur le poste cible (2 cœurs / 7,9 Go RAM), éliminer les failles SSRF et les chemins hardcodés.
+**Goal**: Make the video build smooth on the target machine (2 cores / 7.9 GB RAM), eliminate the SSRF flaws and the hardcoded paths.
 
-| ID | Tâche | Fichiers | Critères d'acceptation | Tests requis |
+| ID | Task | Files | Acceptance criteria | Tests required |
 |---|---|---|---|---|
-| `P1-01` | **Concurrence adaptative & plafond CPU/RAM** : calculer `concurrency` via `os.availableParallelism()` et `os.freemem()` (1 worker par défaut sur ≤2 cœurs ou ≤8 Go RAM), ajouter `-threads 2` sur tous les appels FFmpeg, lancer Chrome/FFmpeg en priorité basse (`BELOW_NORMAL`). | `scripts/render-artistique.mjs` | PC reste fluide pendant le build ; plus de saturation RAM/swap. | Test unitaire de calcul de concurrence + benchmark build 3 scènes. |
-| `P1-02` | **Éliminer `<feTurbulence>` SVG par frame** : remplacer le filtre SVG temps réel par une texture grain pré-calculée (PNG/CSS léger) ou un filtre FFmpeg optionnel ; alléger les `blur-3xl` coûteux. | `packages/artistique/src/compiler.ts`, `scripts/render-artistique.mjs` | Zéro `<feTurbulence>` dans le DOM animé ; temps/frame réduit ≥40%. | Test HTML généré (`artistique.test.ts`) + mesure ms/frame avant/après. |
-| `P1-03` | **Profils `draft` / `preview` / `production` & purge cache LRU** : supporter `--profile` (ex. `draft`: 1280×720 @ 24fps, `ultrafast`, `crf 26`) et limiter la taille de `.artistique-cache` (nettoyage LRU + profils Chrome temporaires). | `scripts/render-artistique.mjs` | Build `draft` ≥2,5x plus rapide ; cache borné (ex. ≤500 Mo). | Test CLI `--profile draft` + test éviction cache. |
-| `P1-04` | **Protection SSRF & suppression chemins hardcodés** : bloquer IP privées (`127.0.0.0/8`, `10.0.0.0/8`, `169.254.169.254`, `::1`, `file://`), valider les redirections ; résoudre les chemins via `import.meta.url` au lieu de `D:/CODAGE/...`. | `scripts/capture-web.mjs`, `packages/artistique/src/resolver.ts`, `apps/mcp-server/src/index.ts`, `scripts/render-chromium-mp4.mjs` | Toute URL interne/privée est rejetée avec erreur claire ; zéro chemin `D:/CODAGE` restant. | Tests unitaires SSRF (URLs autorisées vs bloquées). |
-| `P1-05` | **Dépendances explicites & validation tests Rust** : déclarer `tailwindcss` et `gsap` dans `packages/artistique/package.json` ; valider `cargo test --workspace -j 2`. | `packages/artistique/package.json` | Suites Vitest et Cargo 100% vertes. | `vitest run` + `cargo test --workspace -j 2`. |
+| `P1-01` | **Adaptive concurrency & CPU/RAM cap**: compute `concurrency` through `os.availableParallelism()` and `os.freemem()` (1 worker by default on ≤2 cores or ≤8 GB RAM), add `-threads 2` on all FFmpeg calls, launch Chrome/FFmpeg at low priority (`BELOW_NORMAL`). | `scripts/render-artistique.mjs` | PC stays smooth during the build; no more RAM/swap saturation. | Unit test of the concurrency computation + benchmark of a 3-scene build. |
+| `P1-02` | **Eliminate the per-frame SVG `<feTurbulence>`**: replace the real-time SVG filter with a pre-computed grain texture (light PNG/CSS) or an optional FFmpeg filter; lighten the costly `blur-3xl`. | `packages/artistique/src/compiler.ts`, `scripts/render-artistique.mjs` | Zero `<feTurbulence>` in the animated DOM; time/frame reduced ≥40%. | Test of the generated HTML (`artistique.test.ts`) + ms/frame measurement before/after. |
+| `P1-03` | **`draft` / `preview` / `production` profiles & LRU cache purge**: support `--profile` (e.g. `draft`: 1280×720 @ 24fps, `ultrafast`, `crf 26`) and limit the size of `.artistique-cache` (LRU cleaning + temporary Chrome profiles). | `scripts/render-artistique.mjs` | `draft` build ≥2.5x faster; bounded cache (e.g. ≤500 MB). | CLI test `--profile draft` + cache eviction test. |
+| `P1-04` | **SSRF protection & removal of hardcoded paths**: block private IPs (`127.0.0.0/8`, `10.0.0.0/8`, `169.254.169.254`, `::1`, `file://`), validate redirects; resolve paths through `import.meta.url` instead of `D:/CODAGE/...`. | `scripts/capture-web.mjs`, `packages/artistique/src/resolver.ts`, `apps/mcp-server/src/index.ts`, `scripts/render-chromium-mp4.mjs` | Any internal/private URL is rejected with a clear error; zero `D:/CODAGE` path left. | SSRF unit tests (allowed vs blocked URLs). |
+| `P1-05` | **Explicit dependencies & validation of the Rust tests**: declare `tailwindcss` and `gsap` in `packages/artistique/package.json`; validate `cargo test --workspace -j 2`. | `packages/artistique/package.json` | Vitest and Cargo suites 100% green. | `vitest run` + `cargo test --workspace -j 2`. |
 
 ---
 
-## Phase 2 — Schéma MDE v5, Patch Partiel & `tailwind-documentary` v2 (P0/P1)
+## Phase 2: MDE v5 Schema, Partial Patch & `tailwind-documentary` v2 (P0/P1)
 
-**Objectif** : Fiabiliser le contrat de données pour les IA et prouver le saut qualitatif sur `tailwind-documentary` v2.
+**Goal**: Make the data contract reliable for AIs and prove the leap in quality on `tailwind-documentary` v2.
 
-| ID | Tâche | Dépendances | Fichiers | Critères d'acceptation |
+| ID | Task | Dependencies | Files | Acceptance criteria |
 |---|---|---|---|---|
-| `P2-01` | **Schéma Zod MDE v4/v5** : implémenter la validation stricte dans `packages/shared-schemas` avec erreurs actionnables (champ, règle, suggestion de correction) et migration transparente v4→v5. | Phase 1 | `packages/shared-schemas/src/*` | `tailwind-doc.mde.json` valide en v4 ; erreurs invalides claires pour un LLM. |
-| `P2-02` | **Patch partiel de scène** : utilitaire `patchMdeScene(spec, sceneId, patch)` + `--only-scenes <ids>` / `--preview-only` pour ne re-rendre qu'une scène modifiée. | `P2-01` | `packages/artistique/src/*`, `scripts/render-artistique.mjs` | Modifier 1 scène sur 24 = 23 cache hits, 1 seul rendu. |
-| `P2-03` | **Upgrade visuel Artistique** : polices éditoriales locales (zéro `Segoe UI`), `text-wrap: balance` (anti-orphelins), coloration syntaxique des blocs code/diff, sous-titres synchronisés, waypoints de scroll web + callouts, échelles de graphiques lisibles, rythmes visuels variés. | `P1-02`, `P2-01` | `packages/artistique/src/compiler.ts`, `packages/artistique/src/types.ts` | Previews sans orphelins, code coloré, sous-titres lisibles, capture web cadrée. |
-| `P2-03bis` | **Moteur de Synchronisation Audio / Voix / Scènes** : capturer les timestamps `WordBoundary`/`SentenceBoundary` dans `tts-local.mjs` (cache `.timing.json`), piloter la durée de scène sur la voix réelle (+0,5s respiration au lieu de `minDuration` surdimensionné), synchroniser les révélations visuelles & sous-titres sur ces timestamps, éliminer la dérive AAC (`aresample=async=1:first_pts=0`, offsets alignés à la frame), supprimer la collision SFX/GSAP-exit/`xfade` et ajouter le ducking musical (`sidechaincompress`). | `P1-01`, `P2-03` | `scripts/tts-local.mjs`, `scripts/render-artistique.mjs`, `packages/artistique/src/compiler.ts` | Zéro silence mort involontaire, zéro dérive A/V sur 10+ min, éléments révélés au rythme de la voix, ducking propre. |
-| `P2-04` | **Production `tailwind-documentary` v2** : réécrire/enrichir le storyboard et produire v2 avec le moteur optimisé et la synchro audio-visuelle. | `P2-03bis` | `productions/tailwind-documentary/*` | Rendu complet sans ralentissement critique du PC ; synchro voix/scènes et previews validées. |
+| `P2-01` | **MDE v4/v5 Zod schema**: implement strict validation in `packages/shared-schemas` with actionable errors (field, rule, suggested correction) and transparent v4→v5 migration. | Phase 1 | `packages/shared-schemas/src/*` | `tailwind-doc.mde.json` valid in v4; validation errors clear for an LLM. |
+| `P2-02` | **Partial scene patch**: utility `patchMdeScene(spec, sceneId, patch)` + `--only-scenes <ids>` / `--preview-only` to render again only a changed scene. | `P2-01` | `packages/artistique/src/*`, `scripts/render-artistique.mjs` | Changing 1 scene out of 24 = 23 cache hits, 1 single render. |
+| `P2-03` | **Artistique visual upgrade**: local editorial fonts (zero `Segoe UI`), `text-wrap: balance` (anti-orphans), syntax highlighting of code/diff blocks, synchronised subtitles, web scroll waypoints + callouts, readable chart scales, varied visual rhythms. | `P1-02`, `P2-01` | `packages/artistique/src/compiler.ts`, `packages/artistique/src/types.ts` | Previews without orphans, coloured code, readable subtitles, framed web capture. |
+| `P2-03bis` | **Audio / Voice / Scene Synchronisation Engine**: capture the `WordBoundary`/`SentenceBoundary` timestamps in `tts-local.mjs` (`.timing.json` cache), drive the scene duration from the real voice (+0.5 s of breathing space instead of an oversized `minDuration`), synchronise the visual reveals & subtitles with these timestamps, eliminate AAC drift (`aresample=async=1:first_pts=0`, offsets aligned to the frame), remove the SFX/GSAP-exit/`xfade` collision and add music ducking (`sidechaincompress`). | `P1-01`, `P2-03` | `scripts/tts-local.mjs`, `scripts/render-artistique.mjs`, `packages/artistique/src/compiler.ts` | Zero unintended dead silence, zero A/V drift over 10+ min, elements revealed at the rhythm of the voice, clean ducking. |
+| `P2-04` | **Production of `tailwind-documentary` v2**: rewrite/enrich the storyboard and produce v2 with the optimised engine and the audiovisual sync. | `P2-03bis` | `productions/tailwind-documentary/*` | Complete render without a critical slowdown of the PC; voice/scene sync and previews validated. |
 
 ---
 
-## Phase 3 — Rationalisation MCP Gateway & Quality Engine (P1)
+## Phase 3: MCP Gateway Rationalisation & Quality Engine (P1)
 
-**Objectif** : Rendre l'interface MCP fluide, non-bloquante et auto-vérifiée pour les agents IA.
+**Goal**: Make the MCP interface smooth, non-blocking and self-checked for AI agents.
 
-| ID | Tâche | Dépendances | Fichiers | Critères d'acceptation |
+| ID | Task | Dependencies | Files | Acceptance criteria |
 |---|---|---|---|---|
-| `P3-01` | **Déduplication & rendu asynchrone MCP** : fusionner `render_artistique_video` et `render_mde_project` en un outil cohérent retournant un `job_id` immédiatement, avec suivi/annulation. | Phase 1 | `apps/mcp-server/src/index.ts` | Zéro timeout bloquant de 15 min ; annulation propre. |
-| `P3-02` | **Outils MCP de validation, patch & découverte** : ajouter `validate_mde`, `patch_scene`, `preview_scene`, `list_layouts` ; exposer les schémas MDE et palettes en MCP Resources + Prompts guidés. | `P2-01`, `P2-02` | `apps/mcp-server/src/index.ts` | Un agent peut valider, prévisualiser et corriger 1 scène en ≤3 appels MCP. |
-| `P3-03` | **Quality Engine automatisé** : vérifications pré-rendu (médias existants, durées, ratios) et inspection DOM dans Chromium (détection overflow, texte tronqué, éléments hors cadre). | `P2-03` | `packages/artistique/src/qa.ts` | Rapport JSON compact listant les défauts avant l'export MP4 final. |
+| `P3-01` | **Deduplication & asynchronous MCP render**: merge `render_artistique_video` and `render_mde_project` into one consistent tool that returns a `job_id` immediately, with tracking/cancellation. | Phase 1 | `apps/mcp-server/src/index.ts` | Zero 15 min blocking timeout; clean cancellation. |
+| `P3-02` | **MCP tools for validation, patch & discovery**: add `validate_mde`, `patch_scene`, `preview_scene`, `list_layouts`; expose the MDE schemas and palettes as MCP Resources + guided Prompts. | `P2-01`, `P2-02` | `apps/mcp-server/src/index.ts` | An agent can validate, preview and correct 1 scene in ≤3 MCP calls. |
+| `P3-03` | **Automated Quality Engine**: checks before the render (existing media, durations, ratios) and DOM inspection in Chromium (detection of overflow, truncated text, elements out of frame). | `P2-03` | `packages/artistique/src/qa.ts` | Compact JSON report listing the defects before the final MP4 export. |
 
 ---
 
-## Phase 4 — Unification Rust Control Plane & Composants Intelligents (P2)
+## Phase 4: Rust Control Plane Unification & Intelligent Components (P2)
 
-**Objectif** : Supprimer le Dual-Engine Split et aligner l'architecture sur `docs/ARCHITECTURE.md`.
+**Goal**: Remove the Dual-Engine Split and align the architecture with `docs/ARCHITECTURE.md`.
 
-| ID | Tâche | Dépendances | Fichiers | Critères d'acceptation |
+| ID | Task | Dependencies | Files | Acceptance criteria |
 |---|---|---|---|---|
-| `P4-01` | **Adaptateur Artistique dans `ms-worker-host`** : remplacer `render_scene_ffmpeg` (`lavfi`) par l'invocation supervisée du moteur Artistique avec remontée de progression. | Phase 1, 3 | `crates/ms-worker-host/src/lib.rs` | Un rendu lancé via l'API Rust produit une vraie vidéo Artistique. |
-| `P4-02` | **Durcissement OS/API Rust** : Windows Job Objects (zéro processus orphelin), validation `Host` + token de session local dans `ms-api`. | `P4-01` | `crates/ms-worker-host/`, `crates/ms-api/src/lib.rs` | Fermeture du runtime tue proprement tous les enfants Chrome/FFmpeg. |
-| `P4-03` | **Registre de Composants Intelligents & UI unique** : enrichir `packages/component-registry` (4 familles, découverte par intention) ; unifier `apps/dashboard` et `portail` (supprimer la duplication et `apps/dashboard/package-lock.json`). | `P2-01` | `packages/component-registry/`, `apps/dashboard/`, `portail/` | 1 seule UI maintenue ; recherche de composants par intention opérationnelle. |
+| `P4-01` | **Artistique adapter in `ms-worker-host`**: replace `render_scene_ffmpeg` (`lavfi`) with the supervised invocation of the Artistique engine, with progress reported back. | Phase 1, 3 | `crates/ms-worker-host/src/lib.rs` | A render started through the Rust API produces a real Artistique video. |
+| `P4-02` | **Rust OS/API hardening**: Windows Job Objects (zero orphan processes), `Host` validation + local session token in `ms-api`. | `P4-01` | `crates/ms-worker-host/`, `crates/ms-api/src/lib.rs` | Closing the runtime cleanly kills all the Chrome/FFmpeg children. |
+| `P4-03` | **Intelligent Component Registry & single UI**: enrich `packages/component-registry` (4 families, discovery by intent); unify `apps/dashboard` and `portail` (remove the duplication and `apps/dashboard/package-lock.json`). | `P2-01` | `packages/component-registry/`, `apps/dashboard/`, `portail/` | 1 single UI maintained; component search by intent operational. |
 
 ---
 
-## Phase 5 — Horizon 2/3 : Scene Graph Complet, Audio Avancé & Multi-Agents (P3)
+## Phase 5: Horizon 2/3, Complete Scene Graph, Advanced Audio & Multi-Agents (P3)
 
-- `P5-01` : Scene Graph hiérarchique complet (parent/enfant, contraintes, caméras) & Timeline multi-pistes frame-based.
-- `P5-02` : Audio storytelling (ducking dynamique, alignement mot-à-mot, événements visuels sur marqueurs audio).
-- `P5-03` : Suite **Agent Benchmark** (8 tâches de référence mesurant tokens, appels MCP, temps de rendu, taux de réussite) et orchestration multi-agents optionnelle.
+- `P5-01`: Complete hierarchical Scene Graph (parent/child, constraints, cameras) & frame-based multi-track Timeline.
+- `P5-02`: Audio storytelling (dynamic ducking, word-by-word alignment, visual events on audio markers).
+- `P5-03`: **Agent Benchmark** suite (8 reference tasks measuring tokens, MCP calls, render time, success rate) and optional multi-agent orchestration.
 
 ---
 
-## Stratégie de Migration & Risques
+## Migration Strategy & Risks
 
-- **Compatibilité MDE v4 → v5** : Un adaptateur `normalizeMdeSpec()` convertit automatiquement tout fichier `$schema: "mde/v4"` en représentation interne v5 sans casser `tailwind-doc.mde.json`.
-- **Risque 1 (Régression visuelle)** : Mitigé par des tests de snapshot/preview sur `tailwind-documentary` avant/après chaque phase.
-- **Risque 2 (Contention ressources)** : Mitigé dès `P1-01` par le plafond dynamique CPU/RAM et les profils `draft`.
-- **Risque 3 (Sur-ingénierie)** : Chaque phase livre un gain mesurable et vérifiable avant d'entamer la suivante.
+- **MDE v4 → v5 compatibility**: An adapter `normalizeMdeSpec()` automatically converts any `$schema: "mde/v4"` file into an internal v5 representation without breaking `tailwind-doc.mde.json`.
+- **Risk 1 (Visual regression)**: Mitigated by snapshot/preview tests on `tailwind-documentary` before/after each phase.
+- **Risk 2 (Resource contention)**: Mitigated from `P1-01` by the dynamic CPU/RAM cap and the `draft` profiles.
+- **Risk 3 (Over-engineering)**: Each phase delivers a measurable and verifiable gain before starting the next.

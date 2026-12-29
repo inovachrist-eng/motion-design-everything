@@ -1,11 +1,11 @@
-# Style facultatif : éditorial papier
+# Optional style: editorial paper
 
-Pour une explication technique, quand l'utilisateur n'a pas de charte.
+For a technical explanation, when the user has no brand guidelines.
 
-- **Couleurs** : papier `#FAF7F2`, encre `#1A1918`, accent `#E85D22` sur 15 % de l'image au plus.
-- **Typographie** : une sans-serif serrée et grasse pour les titres, une police à chasse fixe pour le code et les sources.
-- **Sens des cartes** : claire = l'ancien, sombre = ce vers quoi on va.
-- **Dévoiler** au rythme de la voix ; ce qui a été dit s'atténue sans disparaître.
-- **Réfuter** : barrer l'idée d'un trait, puis poser la bonne à côté.
-- **Étiquettes de source** en clair : « Exemple », « Schéma simplifié ».
-- Matière discrète : grain léger, ombre courte. Ni néon, ni verre dépoli, ni dégradé violet.
+- **Colours**: paper `#FAF7F2`, ink `#1A1918`, accent `#E85D22` on 15% of the picture at most.
+- **Typography**: a tight, bold sans-serif for titles, a fixed-width font for code and sources.
+- **Meaning of the cards**: light = the old, dark = what we are moving to.
+- **Reveal** at the pace of the voice; what has been said fades without disappearing.
+- **Refute**: strike the idea through with a line, then put the right one beside it.
+- **Source labels** in plain words: "Example", "Simplified diagram".
+- Discreet matter: light grain, short shadow. No neon, no frosted glass, no purple gradient.

@@ -1,24 +1,24 @@
-# Motion Anything — `nexu-io/motion-anything`
+# Motion Anything: `nexu-io/motion-anything`
 
-> **Correction d'URL vérifiée** : `anthropics/motion-anything` renvoie **HTTP 404**. Le dépôt réel vérifié est `https://github.com/nexu-io/motion-anything`.
+> **Verified URL correction**: `anthropics/motion-anything` returns **HTTP 404**. The real verified repository is `https://github.com/nexu-io/motion-anything`.
 
-1. **Présentation générale** : `https://github.com/nexu-io/motion-anything` — `1220★`, licence `Apache-2.0`, dernier push vérifié `2026-12-23`. Plateforme de motion design conversationnel multi-agents.
-2. **Architecture technique** : Bibliothèque de recettes de mouvement, packs de marque (`DESIGN.md`), 8 moteurs d'agents de code + BYOK, et export multi-cibles.
-3. **Technologies utilisées** : JSON, CSS, React, Lottie, MP4, GIF, connecteurs multi-agents.
-4. **Principales innovations** : **59 packs de marque `DESIGN.md`**, **403 recettes de mouvement**, **4 déclencheurs**, **13 verbes de mouvement**, export vers 6 formats.
-5. **Fonctionnalités réellement implémentées** :
-   - 59 `DESIGN.md`, 403 recettes, taxonomie 4 triggers / 13 verbes.
-   - Support de 8 moteurs d'agents de code + BYOK.
-   - Exports JSON/CSS/React/Lottie/MP4/GIF.
-6. **Forces** : Vocabulaire sémantique de mouvement très clair (verbes + déclencheurs) facile à piloter par un LLM.
-7. **Faiblesses** : Orienté snippets/animations unitaires plutôt que documentaires narratifs synchronisés à la voix sur plusieurs minutes.
-8. **Limites et problèmes techniques** : Absence de pipeline audio-first complet avec `xfade` sans dérive A/V.
-9. **Qualité de la documentation** : Forte grâce aux 59 packs `DESIGN.md` structurés.
-10. **Qualité des tests** : Non auditée en profondeur dans cette passe (données API/métadonnées vérifiées).
-11. **Qualité de l'intégration avec les agents IA** : Excellente (multi-agents natif).
-12. **Fonctionnalités réutilisables dans MDE** :
-    - Vocabulaire de **verbes et déclencheurs de mouvement** dans `skills/mde/animation/SKILL.md`.
-    - Structure modulaire depacks de tokens (`tokens.mde.json` déjà en place dans MDE).
-13. **Difficulté d'intégration dans MDE** : **Faible** pour la taxonomie dans les skills ; **Moyenne** pour une galerie de recettes dédiée.
-14. **Risques et incompatibilités** : Ne pas copier en bloc 403 recettes sans validation déterministe dans le moteur MDE.
-15. **Recommandations** : S'inspirer du vocabulaire compact (verbes de mouvement) pour enrichir la documentation des skills MDE.
+1. **General presentation**: `https://github.com/nexu-io/motion-anything`, `1220★`, licence `Apache-2.0`, last push verified `2026-12-23`. Multi-agent conversational motion design platform.
+2. **Technical architecture**: Library of movement recipes, brand packs (`DESIGN.md`), 8 coding agent engines + BYOK, and multi-target export.
+3. **Technologies used**: JSON, CSS, React, Lottie, MP4, GIF, multi-agent connectors.
+4. **Main innovations**: **59 `DESIGN.md` brand packs**, **403 movement recipes**, **4 triggers**, **13 movement verbs**, export to 6 formats.
+5. **Features really implemented**:
+   - 59 `DESIGN.md`, 403 recipes, taxonomy of 4 triggers / 13 verbs.
+   - Support for 8 coding agent engines + BYOK.
+   - JSON/CSS/React/Lottie/MP4/GIF exports.
+6. **Strengths**: Very clear semantic vocabulary of movement (verbs + triggers), easy for an LLM to drive.
+7. **Weaknesses**: Oriented towards snippets/single animations rather than narrative documentaries synchronised to the voice over several minutes.
+8. **Limits and technical problems**: No complete audio-first pipeline with `xfade` without A/V drift.
+9. **Quality of the documentation**: Strong thanks to the 59 structured `DESIGN.md` packs.
+10. **Quality of the tests**: Not audited in depth in this pass (API data/metadata verified).
+11. **Quality of the integration with AI agents**: Excellent (natively multi-agent).
+12. **Features reusable in MDE**:
+    - Vocabulary of **movement verbs and triggers** in `skills/mde/animation/SKILL.md`.
+    - Modular structure of token packs (`tokens.mde.json` already in place in MDE).
+13. **Difficulty of integration in MDE**: **Low** for the taxonomy in the skills; **Medium** for a dedicated recipe gallery.
+14. **Risks and incompatibilities**: Do not copy 403 recipes wholesale without deterministic validation in the MDE engine.
+15. **Recommendations**: Take inspiration from the compact vocabulary (movement verbs) to enrich the documentation of the MDE skills.
