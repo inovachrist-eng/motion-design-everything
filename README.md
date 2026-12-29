@@ -17,7 +17,7 @@
 | vie (life) | Real videos, then a jellyfish made of 150,000 points of light |
 | infini (infinite), imagine | An endless zoom, and motion blur |
 
-MDE makes motion design videos. You describe your video to an AI such as Claude Code, it writes the film, and MDE draws it, animates it and turns it into an MP4. A portal, opened in your browser, shows your films and what is in progress.
+MDE makes motion design videos. You describe your video to an AI such as Claude Code, it writes the film, and MDE draws it, animates it and turns it into an MP4. Its own window, written in Rust and drawn by your graphics card, shows your films, plays them, edits them and talks with your AI. No browser is needed to use it.
 
 Everything runs on your computer, on `127.0.0.1`.
 
@@ -29,8 +29,9 @@ Everything runs on your computer, on `127.0.0.1`.
 
 | Folder | What you find there | Language |
 | --- | --- | --- |
-| [`portail/`](portail) | **The interface**: the pages you see in the browser | React |
-| [`crates/`](crates) | **The program**: serves the portal, the API and the icon, keeps the render queue. **The 3D engine** ([`ms-scene`](crates/ms-scene)) draws the scenes that have volume | Rust |
+| [`crates/ms-app`](crates/ms-app) | **The window**: films, editing, conversation with the AI, atelier, models, settings | Rust (egui) |
+| [`crates/`](crates) | **The program**: opens the window, serves the API and the icon, keeps the render queue. **The 3D engine** ([`ms-scene`](crates/ms-scene)) draws the scenes that have volume | Rust |
+| [`portail/`](portail) | **The former portal**, in the browser: voices and layouts are still there | React |
 | [`packages/`](packages) | **The video engines**: drawing, animation, checks, sound | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **The socket for AIs**: the tools Claude Code uses | TypeScript |
 | [`.agents/skills/`](.agents/skills) | **The know-how**: how to make a good film. The main one is [`mde`](.agents/skills/mde/SKILL.md) | Text |
@@ -44,14 +45,14 @@ Your projects and your test films (`films/`, `entrainement/`) stay on your compu
 ## How the pieces talk to each other
 
 ```text
-You ──► portal (React) ───┐
+You ──► window (Rust) ────┐
                           ├──► Rust program, 127.0.0.1:4789 ──► render queue ──► engines ──► MP4
 Claude Code ──► tools ────┘         (API and live updates)
 ```
 
-The **atelier** (workshop) connects all the films: components, sounds, styles and lessons are kept in `Documents/Motion Studio/Atelier`, as simple files linked together like notes. Your AI searches it before creating and keeps there what worked; the Atelier page of the portal shows this network. An entry is only called validated if something proves it. How the knowledge is organised is described in [skills.md](docs/architecture/skills.md).
+The **atelier** (workshop) connects all the films: components, sounds, styles and lessons are kept in `Documents/Motion Studio/Atelier`, as simple files linked together like notes. Your AI searches it before creating and keeps there what worked; the Atelier page shows each thing as what it is: a picture, a sound to play, colours, code. An entry is only called validated if something proves it. How the knowledge is organised is described in [skills.md](docs/architecture/skills.md).
 
-The portal never reads a file itself: it always goes through the API. Its types are generated from Rust (`portail/src/services/api/types/`), so the two cannot contradict each other.
+The window calls the program directly, without going through the network. What an AI does from outside appears there at the same moment. The former portal goes through the API: its types are generated from Rust (`portail/src/services/api/types/`), so the two cannot contradict each other.
 
 ## Working on MDE
 
@@ -62,7 +63,7 @@ npm ci
 .\scripts\start-dev.ps1
 ```
 
-The portal opens on `http://127.0.0.1:4790`, with instant reload. The rules and the checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
+The former portal opens on `http://127.0.0.1:4790`, with instant reload. To try the window with its data apart: `cargo run -p ms-app --example ouvre -- --donnees tmp/essai`. The rules and the checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Building the program to download
 

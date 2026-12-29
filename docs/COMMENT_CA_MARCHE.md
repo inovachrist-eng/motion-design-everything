@@ -43,9 +43,9 @@
 | Step | What you do |
 | --- | --- |
 | **1. Download** | Take the zip for your system from the [latest release](https://github.com/inovachrist-eng/motion-design-everything/releases/latest): about 170 MB for Windows, 210 MB for Linux. Unzip it |
-| **2. Install and open** | Windows: launch `MotionStudio-Installer.exe`, keep the suggested folder or choose your own, then "Ouvrir Motion Studio" (Open Motion Studio). Linux: `./MotionStudio --open` in a terminal. The MDE icon appears near the clock; click it, then click "Ouvrir le portail" (Open the portal) |
-| **3. Connect your AI** | In the portal, on the **Connexion IA** (AI connection) page, choose your software and copy what is written. Claude Code, Codex, Cursor, VS Code and others are ready |
-| **4. Ask** | Talk to your AI as you would to a person |
+| **2. Install and open** | Windows: launch `MotionStudio-Installer.exe`, keep the suggested folder or choose your own, then "Ouvrir Motion Studio" (Open Motion Studio). Linux: `./MotionStudio`. The window opens. When you close it on Windows, the program waits near the clock; click its icon to come back |
+| **3. Connect your AI** | On the **Modèles** (Models) page: with your account, with a key, or with a model of your PC. An AI you already use elsewhere, such as Claude Code or Cursor, is connected from the **Réglages** (Settings) |
+| **4. Ask** | Write your idea in the bar at the bottom, as you would to a person. Or press **Monter une vidéo de moi** (Edit a video of me) and choose a video where you speak |
 
 > [!NOTE]
 > Windows may show "Windows protected your PC": the program is not signed yet. At the first launch, it also downloads the browser that draws the films (130 MB, only once).
@@ -73,7 +73,7 @@ Imagine a film studio:
 | The floor manager | **The program**, `MotionStudio.exe` | It puts the requests in a queue, so as not to choke your computer |
 | The sets already built | **The atelier** | The next film starts from what already worked |
 | The cameras and the editing | **The engines** | They draw every frame, flat or in 3D, and add the sound |
-| The screening room | **The portal**, a page in your browser | You follow the work live |
+| The screening and editing room | **The window** of Motion Studio | You follow the work live, play the video, point at what is wrong, move the scenes |
 
 ### The film: a stack of layers
 
@@ -371,9 +371,9 @@ Rust is a language that gives fast and light programs. MDE has two: `MotionStudi
 | The advantage | What it changes for you |
 | --- | --- |
 | **Light** | `MotionStudio.exe` takes about 23 MB of memory at rest: it can stay open all day |
-| **A single file** | The portal is stored inside: no web server to install |
+| **Its own window** | Drawn by the graphics card, without a browser |
 | **Solid** | Rust spots many errors before the program even starts |
-| **It does several things at once** | The portal answers while a film is being drawn |
+| **It does several things at once** | The window answers while a film is being drawn |
 | **It keeps hold of its teams** | You stop a render: it also closes the browser and FFmpeg, nothing is left running |
 | **It remembers** | The queue is saved: it survives a restart |
 
@@ -384,10 +384,11 @@ Rust is a language that gives fast and light programs. MDE has two: `MotionStudi
 
 | Library | Its role in MDE |
 | --- | --- |
-| `axum` | Answers the portal and the AI's tools, on your computer only |
+| `eframe` (egui) | Draws the window and its pages |
+| `axum` | Answers the AI's tools and the former portal, on your computer only |
 | `tokio` | Carries out several tasks at the same time |
 | `sqlx` and SQLite | Keep the queue, the renders and the settings |
-| `rust-embed` | Stores the portal inside the program |
+| `rust-embed` | Stores the former portal inside the program |
 | `sysinfo` | Measures the processor and the memory |
 | `tray-icon` | Shows the icon near the clock |
 | `sha2` | Gives a file a fingerprint, to know whether it has changed |

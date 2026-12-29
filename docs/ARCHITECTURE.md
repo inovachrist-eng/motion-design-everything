@@ -2,11 +2,14 @@
 
 ## 1. Founding Decision: Option A (Rust + Node.js Hybrid)
 
+> Since 0.5.0 the interface is the native window. The React dashboard described below is the former portal: it stays served for the voices and the layouts.
+
 Motion Studio adopts an architecture with **two complementary planes**:
 
 1. **Control Plane & OS Runtime (Rust, `MotionStudio.exe`)**
    - A single light Windows executable (no console in production, through `windows_subsystem = "windows"`).
-   - Icon in the Windows notification area (`tray-icon` + `muda`) to open the interface, read the state and stop cleanly.
+   - Icon in the Windows notification area (`tray-icon` + `muda`) to open the window and stop cleanly.
+   - The interface: a native window (`crates/ms-app`, egui on wgpu), on the main thread of the program. It calls `ms-films` directly.
    - HTTP + WebSocket/SSE server (`axum` + `tokio`) bound strictly to `127.0.0.1:PORT`.
    - Sole owner of SQLite (`sqlx`), the job queue, the structured logs (`tracing`), Windows monitoring (`ms-metrics`) and path security.
    - Process supervisor (`ms-worker-host`) using **Windows Job Objects** to guarantee that no child process (Node.js, Chromium, FFmpeg) is left orphaned.
@@ -64,7 +67,10 @@ Every library installed in `apps/dashboard` has its exact place, without duplica
 - `packages/artistique/src/scene-react.ts`: a `.tsx` scene becomes a page, drawn from `t`.
 - `packages/artistique/src/scene-use.ts`: a scene made of components set in the JSON (`use`, `props`, `layers`). Each component describes its settings in `reglages.json`; they are checked before any frame.
 - `crates/ms-scene`: the `moteur-3d` program, which draws the `scene-3d` scenes and hands them to FFmpeg. See [moteur-3d.md](architecture/moteur-3d.md).
-- `crates/ms-api/src/portal.rs`: the compiled portal, included in the executable.
+- `crates/ms-app`: the window. `fenetre.rs` holds the pages, `moteur.rs` follows the queue and the open film, `rendu.rs` asks for a video and shows it, `lecteur.rs` and `son.rs` play it (FFmpeg reads, the sound leads), `atelier.rs` and `reglages.rs` are pages. Every text is written in French and in English at the same place (`l`, `dis!` in `ms-core/src/langue.rs`).
+- `crates/ms-runtime/src/bureau.rs` and `tray.rs`: the server lives on its own thread; the main thread is the window, or the icon near the clock while none is open. Closing the window frees its memory and stops nothing on Windows. On Linux, which has no icon, the program ends once the videos under way are done. If the window cannot be drawn, the former portal opens instead.
+- `POST /api/window`: a second copy of the program asks the first to come forward, answers `{"shown": true}`. False without a screen.
+- `crates/ms-api/src/portal.rs`: the former portal, compiled and included in the executable.
 - The TypeScript types of `portail/src/services/api/types/` are written by `cargo test -p ms-films`; CI fails if they differ.
 
 At startup, an interrupted render takes back its place in the queue. The number of simultaneous renders follows the processor and the memory, or the person's setting. A render that fails gives the engine's own words, never a replacement video.

@@ -110,8 +110,10 @@ put('version.txt', `${here ? 'essai' : value('version') ?? 'essai'}\n`);
 put('LISEZMOI.txt', win ? `Motion Studio
 
 1. Ouvre Motion Studio depuis le menu Démarrer.
-2. L'icône MDE apparaît près de l'heure. Clique dessus, puis sur « Ouvrir le portail ».
-3. Dans le portail, ouvre « Connexion IA » et colle la commande dans un terminal.
+2. Écris ton idée dans la barre du bas, ou clique sur « Monter une vidéo de moi ».
+3. Choisis ton IA dans la page Modèles. Une IA ouverte ailleurs se relie depuis les Réglages.
+
+Fermer la fenêtre n'arrête rien : l'icône reste près de l'heure. « Quitter » arrête tout.
 
 Au premier lancement, le navigateur qui dessine les films est téléchargé (130 Mo, une seule fois).
 Tes projets vont dans Vidéos\\Motion Studio. Tu peux choisir un autre dossier dans les Réglages.
@@ -121,8 +123,12 @@ Désinstaller : Paramètres de Windows, Applications, ou Desinstaller.exe dans c
 Journaux : un fichier par utilisation dans %LOCALAPPDATA%\\MotionStudio\\journaux. Des mesures, rien de personnel.
 ` : `Motion Studio
 
-1. Range ce dossier où tu veux, puis lance ./MotionStudio --open dans un terminal.
-2. Dans le portail, ouvre « Connexion IA » et colle la commande dans un terminal.
+1. Range ce dossier où tu veux, puis lance ./MotionStudio.
+2. Écris ton idée dans la barre du bas, ou clique sur « Monter une vidéo de moi ».
+3. Choisis ton IA dans la page Modèles. Une IA ouverte ailleurs se relie depuis les Réglages.
+
+Fermer la fenêtre arrête le programme quand les vidéos en cours sont finies.
+Sans écran : ./MotionStudio --headless
 
 Au premier lancement, le navigateur qui dessine les films est téléchargé (130 Mo, une seule fois).
 Tes projets vont dans Vidéos/Motion Studio. Tu peux choisir un autre dossier dans les Réglages.

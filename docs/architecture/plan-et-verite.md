@@ -78,7 +78,12 @@ The long specifications pasted into those messages are not repeated line by line
 | Real agent engine with sub-agents | **Partly done** | Tried with a fake model. Not yet with a real connected AI |
 | Advanced editing | **Partly done** | A single row of shots, no cut in the middle, the voice does not follow |
 | Microphone button and attached picture in the bar | **Not done** | Told to the person |
-| Close to the hidden icons | **Not done** | The window is not yet in the installed program |
+| Close to the hidden icons | **Done** | `crates/ms-runtime/src/bureau.rs`. On Linux there is no icon: the program ends when the videos are finished |
+| The installed application in Rust, not a web page | **Done** | egui drawn by the graphics card. Voices, layouts and the atelier's network are still in the former portal |
+| Edit a video where I speak, with quality motion design | **Partly done** | Silences removed, real voice kept, drawings beside or in front of the person. Tried with a drawn character and a synthetic voice, not with a real person. No text **behind** the person yet |
+| Atelier: components by type, a visual suited to each content | **Done** | Pictures, code, sound to play, colours, acts of a film |
+| Docs and skills in English | **Done** | `README.fr.md` stays in French; the AI answers in the language of the person |
+| Build and test on GitHub, not on the PC | **Done** | Windows and Linux at each push |
 | A single installation program in the zip | **Done** | `crates/ms-colis`: folder suggested or chosen, version recognised, update in place, uninstallation. Not signed: Windows may warn |
 | Beautiful installation page | **Done** | Sets and letters produced by our 3D engine, ball taken from "Le point sur les i". **Your opinion decides** |
 | One text journal per session, named by its dates | **Done** | `[opening][closing].txt`. Times as `14h32`: Windows forbids ":". Measurements, no title and no name |

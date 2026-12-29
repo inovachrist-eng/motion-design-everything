@@ -107,7 +107,65 @@ fn compte(
     fait
 }
 
-pub fn page(ui: &mut Ui, s: &Suivi, vue: &mut Vue, portail: Option<&str>, t: &Teintes) {
+/// The tools of Motion Studio, given to an AI the person already uses elsewhere.
+fn ailleurs(ui: &mut Ui, (node, args): &(String, Vec<String>), url: Option<&str>, t: &Teintes) {
+    let url = url.unwrap_or("http://127.0.0.1:4789");
+    let script = args.last().map_or("", String::as_str).replace('\\', "/");
+    let drapeaux = args[..args.len().saturating_sub(1)].join(" ");
+    let commande = format!("claude mcp remove motion-studio --scope user; claude mcp add motion-studio --scope user --env MOTION_STUDIO_API_URL={url} -- \"{node}\" {drapeaux} \"{script}\"");
+    let json = serde_json::json!({"mcpServers": {"motion-studio": {"command": node, "args": args, "env": {"MOTION_STUDIO_API_URL": url}}}});
+    let choix = [
+        (
+            l("Copier pour Claude Code", "Copy for Claude Code"),
+            l(
+                "Une commande à coller dans un terminal",
+                "A command to paste in a terminal",
+            ),
+            commande,
+        ),
+        (
+            l("Copier pour une autre IA", "Copy for another AI"),
+            l(
+                "Le texte à mettre dans son fichier mcp.json : Cursor, Gemini, Windsurf…",
+                "The text to put in its mcp.json file: Cursor, Gemini, Windsurf…",
+            ),
+            serde_json::to_string_pretty(&json).unwrap_or_default(),
+        ),
+    ];
+    for (nom, dit, texte) in choix {
+        let id = ui.scope_id().with(nom);
+        let quand = ui.data(|d| d.get_temp::<f64>(id));
+        let fait = quand.is_some_and(|q| ui.input(|i| i.time) - q < 2.5);
+        let nom = if fait { l("Copié", "Copied") } else { nom };
+        if puce(
+            ui,
+            if fait { icone::FAIT } else { icone::DOUBLER },
+            nom,
+            false,
+            t,
+        )
+        .on_hover_text(dit)
+        .clicked()
+        {
+            ui.ctx().copy_text(texte);
+            let t = ui.input(|i| i.time);
+            ui.data_mut(|d| d.insert_temp(id, t));
+        }
+        if fait {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs(1));
+        }
+    }
+}
+
+pub fn page(
+    ui: &mut Ui,
+    s: &Suivi,
+    vue: &mut Vue,
+    portail: Option<&str>,
+    mcp: Option<&(String, Vec<String>)>,
+    t: &Teintes,
+) {
     let ctx = ui.ctx().clone();
     let (prefs, file, systeme, reserve, espace, charge, faute) = {
         let e = s.etat();
@@ -221,6 +279,15 @@ pub fn page(ui: &mut Ui, s: &Suivi, vue: &mut Vue, portail: Option<&str>, t: &Te
                 }
             },
         );
+        if let Some(m) = mcp {
+            ligne(
+                ui,
+                l("Tes IA d’ailleurs", "Your AIs elsewhere"),
+                l("Claude Code, Cursor et les autres peuvent faire des films ici. Tu les vois travailler dans la fenêtre.", "Claude Code, Cursor and the others can make films here. You watch them work in the window."),
+                t,
+                |ui| ailleurs(ui, m, portail, t),
+            );
+        }
         let occupe = reserve.map_or_else(String::new, |r| {
             format!("{} {}.", l("Une scène déjà dessinée ne l’est pas deux fois. Occupé :", "A scene already drawn is not drawn twice. Used:"), go(r))
         });
@@ -265,8 +332,8 @@ pub fn page(ui: &mut Ui, s: &Suivi, vue: &mut Vue, portail: Option<&str>, t: &Te
         if let Some(url) = portail {
             ligne(
                 ui,
-                l("Voix, mises en page, IA de l’extérieur", "Voices, layouts, AIs from outside"),
-                l("Ces trois pages sont encore dans l’ancien portail, qui s’ouvre dans ton navigateur.", "These three pages are still in the former portal, which opens in your browser."),
+                l("Voix et mises en page", "Voices and layouts"),
+                l("Ces deux pages sont encore dans l’ancien portail, qui s’ouvre dans ton navigateur.", "These two pages are still in the former portal, which opens in your browser."),
                 t,
                 |ui| {
                     if bouton(ui, l("Ouvrir l’ancien portail", "Open the former portal"), false, t).clicked() {

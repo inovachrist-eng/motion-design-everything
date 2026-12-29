@@ -109,8 +109,10 @@ pub fn forme(ffmpeg: &Path, fichier: &Path, n: usize) -> Option<Vec<f32>> {
         ]);
     let lu = c.output().ok()?.stdout;
     let points: Vec<f32> = lu
-        .chunks_exact(2)
-        .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32_768.0)
+        .as_chunks()
+        .0
+        .iter()
+        .map(|b| f32::from(i16::from_le_bytes(*b)) / 32_768.0)
         .collect();
     (!points.is_empty()).then(|| hauteurs(&points, n))
 }
@@ -133,10 +135,10 @@ mod sortie {
     use windows_sys::Win32::Media::{MMTIME, TIME_BYTES};
 
     const TOUR: usize = 5;
-    /// The card of the computer, and the blocks lent to it. They are boxed: Windows keeps their address.
+    /// The card of the computer, and the blocks lent to it. Windows keeps their address: the list never grows.
     pub struct Sortie {
         h: HWAVEOUT,
-        blocs: Vec<Box<(WAVEHDR, Vec<u8>)>>,
+        blocs: Vec<(WAVEHDR, Vec<u8>)>,
         suivant: usize,
     }
     const TETE: u32 = size_of::<WAVEHDR>() as u32;
@@ -155,7 +157,7 @@ mod sortie {
             // SAFETY: both pointers live for the call, and nothing is called back.
             let r = unsafe { waveOutOpen(&raw mut h, WAVE_MAPPER, &raw const f, 0, 0, 0) };
             // SAFETY: a header of zeros is the empty header Windows expects.
-            let vide = || Box::new((unsafe { std::mem::zeroed::<WAVEHDR>() }, Vec::new()));
+            let vide = || (unsafe { std::mem::zeroed::<WAVEHDR>() }, Vec::new());
             (r == 0).then(|| Self {
                 h,
                 blocs: (0..TOUR).map(|_| vide()).collect(),
@@ -189,7 +191,7 @@ mod sortie {
                 self.entends(e);
                 std::thread::sleep(Duration::from_millis(8));
             }
-            let (h, b) = (self.h, &mut *self.blocs[self.suivant]);
+            let (h, b) = (self.h, &mut self.blocs[self.suivant]);
             // SAFETY: the block is no longer held by the card, and stays at its place until `drop`.
             let r = unsafe {
                 if b.0.dwFlags != 0 {

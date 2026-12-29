@@ -1,11 +1,11 @@
 # From the web portal to a Rust application
 
 Decided by the person on 29 December 2026: the interface moves entirely to Rust. It must first equal the portal, then go beyond it.
-This file holds the state. The window is opened by a test program (`crates/ms-app`, example `ouvre`); it is not yet in the installed program.
+This file holds the state. Since 0.5.0, the window is the interface of the installed program. The example `ouvre` of `crates/ms-app` opens it alone, with its data apart.
 
 ## Why
 
-Today, the program (`crates/ms-runtime`) is already in Rust, with its icon in the hidden icons area. It weighs 12 MB (measured on 29 December, without the window). But it shows its interface in the person's browser.
+Before 0.5.0, the program (`crates/ms-runtime`) was already in Rust, with its icon in the hidden icons area. It weighs 12 MB (measured on 29 December, without the window). But it showed its interface in the person's browser.
 
 | Open at the same time | Today | With the Rust application | And with Claude started from the application |
 | --- | ---: | ---: | ---: |
@@ -30,9 +30,15 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Models page: 30 AIs, keys, models, usage | Written |
 | One-click connection: the browser opens, the missing program is installed | Written for Claude, ChatGPT, Copilot, Grok and OpenCode; Antigravity, already installed, connects the same way. Gemini, Cursor, Kimi, Vibe and Qwen send to their own page |
 | Gauge of the AI's memory, in the conversation | Written |
-| Playing the real video with sound | Not started. One picture per shot is shown |
-| Atelier, Voices, Library, Settings, English | Not started |
-| Window in `ms-runtime`, closing to the hidden icon | Not started |
+| Making the video: quality, progress, stop, the picture being drawn | Written (`rendu.rs`) |
+| Playing the real video with sound | Written (`lecteur.rs`, `son.rs`): FFmpeg reads, the sound leads |
+| Remarks on the picture, given to the AI | Written |
+| "Edit a video of me": choose or drop a filmed video | Written (`accueil.rs`). Not tried with a real person's video |
+| Atelier: one way of showing for each kind of thing | Written (`atelier.rs`). Its living network stays in the former portal |
+| Settings, French and English everywhere | Written (`reglages.rs`, `ms-core/src/langue.rs`) |
+| Voices, Library | In the former portal, opened from the Settings |
+| Window in `ms-runtime`, closing to the hidden icon | Written (`bureau.rs`, `tray.rs`) |
+| Linux | Built and tested on GitHub's machines. The window was not seen on a real Linux desktop |
 
 The AIs are in `crates/ms-agents`, without a window: three doors (`acp.rs`, `claude.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
 
@@ -64,7 +70,7 @@ The AIs are in `crates/ms-agents`, without a window: three doors (`acp.rs`, `cla
 
 | Part | Why | First idea |
 | --- | --- | --- |
-| The video and its sound | Neither of the two tools plays it alone: to be checked | The Windows player (Media Foundation), picture sent to the graphics card |
+| The video and its sound | Neither of the two tools plays it alone: to be checked | **Done differently**: FFmpeg, already in the package, reads the pictures and the sound; the same code serves Windows and Linux |
 | The animated home | Written with GSAP and SVG drawings | Redo it with `ms-scene`, in real 3D |
 | The atelier's network | 365 lines of drawing | The computation (`living-graph.ts`) can be translated; the drawing goes to the graphics card |
 | The quality of the text | The browser excels at it | Compared at step 1, small and large |

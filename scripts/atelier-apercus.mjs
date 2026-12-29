@@ -13,9 +13,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIVEN = path.join(ROOT, 'packages/atelier-depart');
 const PICTURES = path.join(ROOT, 'docs/guide-visuel');
 /** The moment that says most, when it is not the middle of the gesture. */
-const AT = { carton: 1.6, 'code-qui-s-ecrit': 3.8, presentateur: 3.4, courbe: 2.9, 'avant-apres': 2.2, 'ecran-montre': 1.2, 'onde-sonore': 1.5, 'sous-titres': 1.5 };
+const AT = { carton: 1.6, 'code-qui-s-ecrit': 3.8, presentateur: 3.4, courbe: 4.6, 'mots-portes-par-la-voix': 3.4, 'avant-apres': 2.2, 'ecran-montre': 1.2, 'onde-sonore': 1.5, 'sous-titres': 1.5 };
 /** Our own renders stand for the pictures a person would give. */
 const IMAGES = { rue: 'effet-rue.webp', fond: 'lieux-3d.webp', premierPlan: 'effet-profondeur.webp', portrait: 'objets-3d.webp', a: 'monde-3d.webp', b: 'heures-3d.webp', c: 'film-eau.webp' };
+/** What the example of a note leaves to the film around it. */
+const PROPS = { 'onde-sonore': { son: 0.6 }, 'sous-titres': { y: 0.5, taille: 118 }, 'mots-portes-par-la-voix': { couleur: '#f4f1ea', taille: 190 } };
+/** A layer that finishes a picture, or is read on one, needs that picture. */
+const BEHIND = { finition: 'rue', 'sous-titres': 'fond' };
 const SAID = ['Ma', 'voix,', 'mes', 'mots,', 'tout', 'de', 'suite.'];
 
 const folder = path.join(GIVEN, 'composants');
@@ -35,18 +39,24 @@ try {
   await page.setContent(`<body style="margin:0">${head}</body>`);
   await page.screenshot({ path: path.join(dir, 'tete.png') });
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-loop', '1', '-framerate', '30', '-i', path.join(dir, 'tete.png'), '-t', '6', '-pix_fmt', 'yuv420p', path.join(dir, 'medias', 'moi-1.mp4')]);
-  fs.writeFileSync(path.join(dir, 'mots.json'), JSON.stringify({ sampleRate: 48_000, words: ids.flatMap((id, i) => SAID.map((w, k) => ({ w, start: Math.round((i * 6 + 0.3 + k * 0.4) * 48_000), end: Math.round((i * 6 + 0.68 + k * 0.4) * 48_000) }))) }));
+  const spoken = ids.includes('sous-titres');
+  if (spoken) execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', String(ids.length * 6), path.join(dir, 'voix.wav')]);
+  fs.writeFileSync(path.join(dir, 'voix-mots.json'), JSON.stringify({ sampleRate: 48_000, words: ids.flatMap((id, i) => SAID.map((w, k) => ({ w, start: Math.round((i * 6 + 0.3 + k * 0.4) * 48_000), end: Math.round((i * 6 + 0.68 + k * 0.4) * 48_000) }))) }));
 
   const scenes = ids.map((id) => {
     const note = fs.readFileSync(path.join(folder, id, `${id}.md`), 'utf8');
     const written = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(note)[1]);
-    const layers = written.layers ?? [written];
+    const layers = (written.layers ?? [written]).map((l) => (l.use === id && PROPS[id] ? { ...l, props: { ...l.props, ...PROPS[id] } } : l));
+    if (BEHIND[id]) layers.unshift({ use: 'image', props: { src: `$assets.${BEHIND[id]}` } });
     // Letters alone need a ground to be read on.
     const alone = !['fond', 'image', 'video', 'scene-3d', 'scene-hdr'].includes(layers[0].use) && !['carton', 'avant-apres'].includes(id);
     return { id, title: id, narrationMode: 'silent', durationSec: 6, cues: [{ atSec: 0.5 }, { atSec: 3 }], transition: { type: 'cut', duration: 0 }, layers: [...(alone ? [{ use: 'fond', props: { couleur: '#241c17', vers: '#0c0908', angle: 160 } }] : []), ...layers] };
   });
   const assets = Object.fromEntries([...Object.entries(IMAGES).map(([k, f]) => [k, { type: 'image', src: `./medias/${f}` }]), ['moi-1', { type: 'video', src: './medias/moi-1.mp4' }]]);
-  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({ $schema: 'mde/v5', schemaVersion: '5.0.0', title: 'Aperçus', direction: { format: '16:9', theme: 'light-editorial', fps: 30, syncMode: 'fixed', voiceSource: 'silent', captions: false, sfx: false, bpm: 120 }, imports: { data: { mots: './mots.json' }, assets }, scenes }));
+  // An import nobody uses is a mistake for the engine.
+  const used = JSON.stringify(scenes);
+  const kept = (group, all) => Object.fromEntries(Object.entries(all).filter(([k]) => used.includes(`$${group}.${k}`)));
+  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({ $schema: 'mde/v5', schemaVersion: '5.0.0', title: 'Aperçus', direction: { format: '16:9', theme: 'light-editorial', fps: 30, ...(spoken ? { syncMode: 'audioTrack', voiceSource: 'audioTrack', audioTrack: './voix.wav' } : { syncMode: 'fixed', voiceSource: 'silent' }), captions: false, sfx: false, bpm: 120 }, imports: { data: spoken ? { 'voix-mots': './voix-mots.json' } : {}, assets: kept('assets', assets) }, scenes }));
 
   // Those of the same moment are drawn in one opening of the browser.
   const moments = new Map();
@@ -54,8 +64,8 @@ try {
   await browser.close();
   for (const [at, group] of moments) {
     const out = path.join(dir, `vue-${at}`);
-const drawn = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(ROOT, 'scripts/render-artistique.mjs'), '--spec', path.join(dir, 'film.json'), '--preview-only', '--preview-dir', out, '--preview-at', String(at), '--only-scenes', group.join(',')], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 26 });
-    if (drawn.status !== 0) { console.error(`${group.join(', ')} : ${(drawn.stdout + drawn.stderr).trim().split(/\r?\n/).filter((l) => /message|Error|failed/.test(l)).slice(0, 6).join('\n')}`); process.exitCode = 1; continue; }
+    const drawn = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(ROOT, 'scripts/render-artistique.mjs'), '--spec', path.join(dir, 'film.json'), '--preview-only', '--preview-dir', out, '--preview-at', String(at), '--only-scenes', group.join(',')], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 26 });
+    if (drawn.status !== 0) { console.error(`${group.join(', ')} : ${(drawn.stdout + drawn.stderr).trim().split(/\r?\n/).filter((l) => !/never referenced|deprecated/.test(l)).slice(-14).join('\n')}`); process.exitCode = 1; continue; }
     for (const id of group) {
       const n = String(ids.indexOf(id) + 1).padStart(2, '0');
       const made = fs.readdirSync(out).find((f) => f.startsWith(`scene-${n}-`) && f.endsWith('.png') && !f.includes('.nom.'));

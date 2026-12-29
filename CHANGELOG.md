@@ -2,7 +2,26 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
-## [Unreleased]
+## [0.5.0]
+
+### Added: Motion Studio has its own window
+- **A native application, in Rust.** The window is drawn by the graphics card, without a browser. Closing it leaves the program near the clock, and the renders go on. Launching the program again brings the window forward.
+- **Films as glass folders**, a bar at the bottom to say what you want, and an editing mode with a timeline, the settings of each scene and its code.
+- **Conversation with the AI**: what it reads, writes and hands over is seen step by step. Thirty AIs, with an account, with a key or on the PC, and the tokens they announce.
+- **Making and watching the video**: quality, progress, the picture being drawn, then the video with its sound. Point at the picture to say what is wrong; the AI receives it.
+- **Edit a video of me**: choose or drop a video where someone speaks. The silences go, the real voice stays, and the drawings come around the person.
+- **Atelier**: each thing is shown as what it is. A component by its picture, a sound by its wave, a style by its colours, a model of film by its acts.
+- **French and English** everywhere, light and dark, with or without movement.
+
+### Added: installing
+- **One file to launch on Windows**: it installs, recognises the version in place, updates and uninstalls.
+- **One journal per session**, named by its dates. Measurements, nothing personal.
+
+### Changed
+- The documentation and the skills are in English. `README.fr.md` stays in French, and the AI answers in the language of the person.
+- The former portal stays for the voices, the layouts and the network of the atelier. It opens from the Settings or from the icon near the clock.
+
+## [0.1.0 to 0.4.0]
 
 ### Added: the 3D engine draws more than places
 - **Points, strokes and veils of light**, up to hundreds of thousands, that change shape: `scene-hdr` and `nuees` in `film.json`.

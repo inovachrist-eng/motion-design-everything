@@ -406,8 +406,10 @@ impl eframe::App for Fenetre {
             let anglais = e.reglages.as_ref().map(|r| r.language == "en");
             (anglais, e.finie.take())
         };
-        if let Some(a) = anglais {
+        if let Some(a) = anglais.filter(|a| *a != style::anglais()) {
             style::parle_anglais(a);
+            // Their dates and lengths were written in the other language.
+            self.accueil.relis();
         }
         if finie.is_some() {
             self.accueil.relis();
@@ -583,7 +585,14 @@ impl eframe::App for Fenetre {
                         },
                     ))
                     .show(ui, |ui| {
-                        reglages::page(ui, &self.suivi, &mut vue, self.portail.as_deref(), &t)
+                        reglages::page(
+                            ui,
+                            &self.suivi,
+                            &mut vue,
+                            self.portail.as_deref(),
+                            self.mcp.as_ref(),
+                            &t,
+                        )
                     });
                 if vue != self.vue {
                     self.vue = vue;

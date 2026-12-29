@@ -17,7 +17,7 @@
 | vie | De vraies vidéos, puis une méduse en 150 000 points de lumière |
 | infini, imagine | Un zoom sans fin, et le flou de mouvement |
 
-MDE fabrique des vidéos de motion design. Tu décris ta vidéo à une IA comme Claude Code, elle écrit le film, et MDE le dessine, l'anime et en fait un MP4. Un portail, ouvert dans ton navigateur, montre tes films et ce qui est en cours.
+MDE fabrique des vidéos de motion design. Tu décris ta vidéo à une IA comme Claude Code, elle écrit le film, et MDE le dessine, l'anime et en fait un MP4. Sa propre fenêtre, écrite en Rust et dessinée par ta carte graphique, montre tes films, les lit, les monte et parle avec ton IA. Aucun navigateur n'est nécessaire pour s'en servir.
 
 Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 
@@ -29,8 +29,9 @@ Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 
 | Dossier | Ce qu'on y trouve | Langage |
 | --- | --- | --- |
-| [`portail/`](portail) | **L'interface** : les pages que tu vois dans le navigateur | React |
-| [`crates/`](crates) | **Le programme** : sert le portail, l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
+| [`crates/ms-app`](crates/ms-app) | **La fenêtre** : films, montage, discussion avec l'IA, atelier, modèles, réglages | Rust (egui) |
+| [`crates/`](crates) | **Le programme** : ouvre la fenêtre, sert l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
+| [`portail/`](portail) | **L'ancien portail**, dans le navigateur : les voix et les mises en page y sont encore | React |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
 | [`.agents/skills/`](.agents/skills) | **Le savoir-faire** : comment faire un bon film. Le principal est [`mde`](.agents/skills/mde/SKILL.md) | Texte |
@@ -44,14 +45,14 @@ Tes projets et tes films d'essai (`films/`, `entrainement/`) restent sur ton ord
 ## Comment les morceaux se parlent
 
 ```text
-Toi ──► portail (React) ──┐
+Toi ──► fenêtre (Rust) ───┐
                           ├──► programme Rust, 127.0.0.1:4789 ──► file des rendus ──► moteurs ──► MP4
 Claude Code ──► outils ───┘         (API et direct)
 ```
 
-L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché ; la page Atelier du portail montre ce réseau. Une fiche n'est dite validée que si quelque chose le prouve. Le rangement du savoir est décrit dans [skills.md](docs/architecture/skills.md).
+L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché ; la page Atelier montre chaque chose pour ce qu'elle est : une image, un son à écouter, des couleurs, du code. Une fiche n'est dite validée que si quelque chose le prouve. Le rangement du savoir est décrit dans [skills.md](docs/architecture/skills.md).
 
-Le portail ne lit jamais un fichier lui-même : il passe toujours par l'API. Ses types sont générés depuis Rust (`portail/src/services/api/types/`), donc les deux ne peuvent pas se contredire.
+La fenêtre appelle le programme directement, sans passer par le réseau. Ce qu'une IA fait de l'extérieur s'y voit au même moment. L'ancien portail passe par l'API : ses types sont générés depuis Rust (`portail/src/services/api/types/`), donc les deux ne peuvent pas se contredire.
 
 ## Travailler sur MDE
 
@@ -62,7 +63,7 @@ npm ci
 .\scripts\start-dev.ps1
 ```
 
-Le portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Les règles et les contrôles sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
+L'ancien portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Pour essayer la fenêtre avec ses données à part : `cargo run -p ms-app --example ouvre -- --donnees tmp/essai`. Les règles et les contrôles sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Fabriquer le programme à télécharger
 

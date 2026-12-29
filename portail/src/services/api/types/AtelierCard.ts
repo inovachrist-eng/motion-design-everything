@@ -9,7 +9,11 @@ export type AtelierCard = { id: string, kind: AtelierKind, name: string,
 /**
  * What it does and when to use it.
  */
-summary: string, words: Array<string>, state: AtelierState, version: number, 
+summary: string, 
+/**
+ * The same in English, when its note says them.
+ */
+name_en: string | null, summary_en: string | null, conditions_en: string | null, limits_en: string | null, proof_en: string | null, words: Array<string>, state: AtelierState, version: number, 
 /**
  * Items copied with it.
  */
