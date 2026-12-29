@@ -48,6 +48,7 @@ Pictures, sound, cutting out, measuring, rendering and exporting are done with i
 | Take it out as a GIF, a light MP4 or a zip | `project_export` |
 | Listen, check a video | `check_sound`, `audit_mp4_output` |
 | Learn from a video the person likes | `study_video`, then `atelier_save` (kind `skill`) |
+| Cut a subject out of a picture, its outline, its mesh, its colours | `study_picture` |
 | A filmed video | `project_prepare_video` |
 | Find and bring back a picture | `search_stock_media`, `download_media` |
 

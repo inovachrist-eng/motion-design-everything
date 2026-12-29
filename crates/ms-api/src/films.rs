@@ -9,8 +9,9 @@ use axum::{Json, Router};
 use ms_core::CoreError;
 use ms_films::{
     Activity, AddActivity, AddRemark, CacheState, ChangePreferences, ChangeRemark, ChangeWorkspace,
-    CreateFilm, CreatedFilm, Export, Film, FilmDetail, FilmWorkspace, Preferences, QueueSettings,
-    QueueState, Remark, Render, RenderDetail, StartExport, StartFilmRender, SystemState,
+    CreateFilm, CreatedFilm, Export, Film, FilmDetail, FilmWorkspace, PictureStudy, Preferences,
+    QueueSettings, QueueState, Remark, Render, RenderDetail, StartExport, StartFilmRender,
+    StudyPicture, SystemState,
 };
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -42,6 +43,7 @@ pub fn routes() -> Router<AppState> {
         .route("/renders/{id}", get(render))
         .route("/renders/{id}/cancel", post(cancel))
         .route("/films/{id}/exports", post(start_export))
+        .route("/films/{id}/study", post(study))
         .route("/exports", get(exports))
         .route("/exports/{id}", get(export))
         .route("/exports/{id}/cancel", post(stop_export))
@@ -194,6 +196,17 @@ async fn start_export(
     Json(ask): Json<StartExport>,
 ) -> Answer<Export> {
     Ok(Json(s.queue.export(&id, ask).await?))
+}
+/// Heavy for a moment: apart, so that the rest goes on answering.
+async fn study(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(ask): Json<StudyPicture>,
+) -> Answer<PictureStudy> {
+    let (dir, _) = s.queue.library().folder(&id).await?;
+    let work = move || ms_films::study::study(&dir, &ask);
+    let done = tokio::task::spawn_blocking(work).await;
+    Ok(Json(done.map_err(|e| CoreError::Internal(e.to_string()))??))
 }
 async fn exports(State(s): State<AppState>) -> Json<Vec<Export>> {
     Json(s.queue.exports())

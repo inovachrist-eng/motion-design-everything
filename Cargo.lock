@@ -2914,6 +2914,7 @@ version = "0.1.0"
 dependencies = [
  "dirs",
  "hex",
+ "image",
  "ms-core",
  "ms-db",
  "serde",

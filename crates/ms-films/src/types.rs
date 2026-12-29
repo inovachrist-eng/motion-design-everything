@@ -209,6 +209,90 @@ formes! {
         pub created_at: String,
     }
 
+    /// What to read in a still picture. Places go from 0 to 1, areas are `[x, y, width, height]`.
+    #[derive(Default)]
+    #[serde(default)]
+    pub struct StudyPicture {
+        /// In the project: `medias/portrait.jpg`.
+        pub path: String,
+        /// Of the folder that receives everything. That of the picture by default.
+        pub name: Option<String>,
+        /// All of the subject is in there; the rest is behind it.
+        pub subject: Option<[f32; 4]>,
+        /// Points that are on the subject for sure, and points that are not.
+        pub keep: Vec<[f32; 2]>,
+        pub leave: Vec<[f32; 2]>,
+        /// Nothing may cover it.
+        pub face: Option<[f32; 4]>,
+        pub joints: BTreeMap<String, [f32; 2]>,
+        /// For a subject that is not a person: which joints hold together.
+        pub bones: Vec<[String; 2]>,
+        pub features: Vec<Feature>,
+        /// 6 by default.
+        pub colors: Option<u8>,
+        /// `image` or `subject`.
+        pub palette_of: Option<String>,
+    }
+
+    pub struct Feature {
+        pub name: String,
+        pub area: [f32; 4],
+        /// The detail alone, enlarged.
+        pub file: Option<String>,
+    }
+
+    pub struct Swatch {
+        pub hex: String,
+        pub percent: f32,
+        /// A place that has this colour.
+        pub at: [f32; 2],
+    }
+
+    pub struct Mesh {
+        pub points: Vec<[f32; 2]>,
+        /// Places in `points`.
+        pub triangles: Vec<[usize; 3]>,
+    }
+
+    pub struct Angle {
+        pub joint: String,
+        pub degrees: f32,
+    }
+
+    pub struct Skeleton {
+        pub joints: BTreeMap<String, [f32; 2]>,
+        pub bones: Vec<[String; 2]>,
+        pub angles: Vec<Angle>,
+    }
+
+    /// Room for a panel. `busy`: 0 is bare.
+    pub struct Quiet {
+        pub area: [f32; 4],
+        pub busy: f32,
+    }
+
+    /// Kept as `etude.json` beside `sujet.png`, `silhouette.png`, `traits.png`, `fond.png` and `reperes.jpg`.
+    pub struct PictureStudy {
+        /// In the project: `medias/portrait`.
+        pub folder: String,
+        pub width: u32,
+        pub height: u32,
+        pub subject: [f32; 4],
+        /// Share of the picture the subject takes.
+        pub covers: f32,
+        /// The largest first.
+        pub outlines: Vec<Vec<[f32; 2]>>,
+        pub mesh: Mesh,
+        pub skeleton: Option<Skeleton>,
+        /// The most present first.
+        pub palette: Vec<Swatch>,
+        pub features: Vec<Feature>,
+        pub face: Option<[f32; 4]>,
+        pub quiet: Vec<Quiet>,
+        /// What to know before using it.
+        pub said: Vec<String>,
+    }
+
     pub struct RenderEvent {
         pub at: String,
         pub step: String,

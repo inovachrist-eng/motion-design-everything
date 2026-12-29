@@ -181,6 +181,7 @@ impl PageModeles {
         self.lu = false;
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn page(
         &mut self,
         ui: &mut Ui,

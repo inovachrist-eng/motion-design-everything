@@ -82,6 +82,7 @@ A project is a folder. These tools go through the local API: the window and the 
 | `project_export` | GIF, MP4 (as it is or under a size) or the whole project as a zip, in `partage/`: tells how far it is, stops on demand, says what went wrong |
 | `check_sound` | Check a sound without hearing it: volume, peak, silences, cut-off ending, and its shape in digits from 0 to 9 |
 | `project_prepare_video` | Prepare a video where the person films themselves: silences removed, real voice kept, passages of one scene, words placed, gridded sheet to locate the face, and a first film.json. `install_hearing` adds the listening program (199 MB), only after the person's yes |
+| `study_picture` | Take a still picture apart without drawing it again: subject cut out, silhouette, outline, inner lines, mesh, skeleton with angles, dominant colours with their share and place, enlarged details, empty places for a panel. Writes `medias/<name>/` with `etude.json`, and returns a ruled sheet to correct the cut |
 | `study_video` | Measure a video the person likes: rhythm of the shots, colours, place of the text. Writes `donnees/style.json`. The look, never the content. What it teaches is kept with `atelier_save`, kind `skill` |
 | `analyze_rhythm` | Tempo, beats and strong hits of a piece of music in the project |
 

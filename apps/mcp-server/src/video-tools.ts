@@ -49,6 +49,9 @@ const project = z.string().min(1).describe('Id of the project, or full path of i
 const moment = z.object({ from: z.number().min(0), to: z.number().positive() });
 const range = (all?: { from: number; to: number }[]) => all?.map((r) => `${r.from}-${r.to}`).join(',');
 
+const SPOT = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
+const AREA = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1)]);
+
 export function registerVideoTools(server: McpServer): void {
   server.tool('project_prepare_video', 'The person gives a video of themselves speaking and wants motion design around it: START HERE. Takes the silences out, keeps their real voice, cuts the picture in scenes, finds the second of each word, and writes a first film.json that already plays (the person, live subtitles). The source file is never changed; run again with keep or remove to correct a cut. Answers with the passages (what is said, and when) and a picture ruled ten by ten, to read where the face is. Then get_skill mde/video-filmee, and draw what the person says.', {
     project, video: z.string().min(1).describe('Full path of the video on this computer, or its path in the project'),
@@ -79,6 +82,24 @@ export function registerVideoTools(server: McpServer): void {
     const { planche, ...rest } = said;
     const words = { aucun: 'No word is known: no subtitles, no $voice. Give text or subtitles, or ask the person if install_hearing may fetch the listening program (199 MB, once).', repartis: 'The words are spread over the moments of voice, near by a tenth of a second, sometimes half: fine for subtitles, look before an exact hit.', entendus: '$voice.word gives the second of any word.', donnes: '$voice.word gives the second of any word.' }[said.mots.par];
     return [picture(planche), say({ ...rest, words, check: checkFilm(root), next: 'get_skill mde/video-filmee. Read the face on the picture (each square is a tenth), then draw what is said.' })];
+  }));
+
+  server.tool('study_picture', 'Take a still picture apart WITHOUT drawing it again: the subject cut out, its silhouette, its outline, the lines inside, a triangle mesh, a pose skeleton with its angles, the dominant colours with their share and where each one is seen, enlarged details, and the emptiest places for a panel. First call with path alone, or with a rough subject box: the answer is a picture ruled ten by ten, the subject alone, and the mesh. Read the places on it, then call again with joints, features, face, and points in keep or leave if a part is wrong. All places go from 0 to 1 from the top left; an area is [x, y, width, height]. Writes medias/<name>/: sujet.png (the real pixels, clear around), silhouette.png and traits.png (white, to be tinted), fond.png (what is behind, the hole filled), detail-*.png, etude.json. Never use a script or another program for that.', {
+    project, path: z.string().min(1).describe('In the project: medias/portrait.jpg'),
+    name: z.string().regex(/^[a-z0-9-]{1,40}$/).optional().describe('Of the folder made in medias/; that of the picture by default'),
+    subject: AREA.optional().describe('Holds the whole subject, close to it. What is outside is taken as the background'),
+    keep: z.array(SPOT).max(60).optional().describe('Points on the subject, where the cut has lost a part'), leave: z.array(SPOT).max(60).optional().describe('Points of the background the cut has taken'),
+    face: AREA.optional().describe('No panel will be proposed over it'),
+    joints: z.record(z.string(), SPOT).optional().describe('For a person: head, neck, pelvis, and shoulder, elbow, wrist, hip, knee, ankle with _l or _r (their left and right in the picture as you name them). Other names with bones'),
+    bones: z.array(z.tuple([z.string(), z.string()])).max(80).optional().describe('Only for a subject that is not a person: the joints that hold together'),
+    features: z.array(z.object({ name: z.string().min(1).max(60), area: AREA })).max(12).optional().describe('Details worth showing: each one becomes a picture of its own'),
+    colors: z.number().int().min(2).max(12).optional().describe('6 by default'), palette_of: z.enum(['image', 'subject']).optional(),
+  }, ({ project: id, ...asked }) => answer(async () => {
+    const root = await folderOf(id);
+    const s = await apiRequest<{ folder: string; outlines: number[][][]; mesh: { points: number[][]; triangles: number[][] } }>(`/api/films/${encodeURIComponent(id)}/study`, { method: 'POST', body: JSON.stringify(asked) }, 60_000);
+    const { outlines, mesh, ...rest } = s;
+    return [picture(fileIn(root, `${s.folder}/reperes.jpg`)), say({ ...rest, outline_points: outlines.map((o) => o.length), mesh: { points: mesh.points.length, triangles: mesh.triangles.length },
+      next: `Left: the picture, a line every tenth. Middle: the subject alone; a part missing or too much is corrected with keep and leave. Right: mesh, bones, details. In film.json: "imports": { "data": { "etude": "./${s.folder}/etude.json" } }, then a component receives $data.etude (outlines, mesh, skeleton, palette, features, quiet) and draws over ${s.folder}/sujet.png. The method: get_skill mde/image-etudiee.` })];
   }));
 
   server.tool('study_video', 'Read how a video is made, to work in the same spirit: its cuts, its pace, its colours, its movement, and one picture of its shots. Nothing is copied from it. Writes donnees/style.json in the project (couleurs, rythme, textes): write $data.style.couleurs.accent and the like in film.json, and the whole look changes in one file. To keep what it teaches for other films: atelier_save, kind skill, one method for each idea. A local file only: the person downloads or records it themselves.', {
