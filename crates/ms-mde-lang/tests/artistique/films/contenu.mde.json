@@ -1,0 +1,19 @@
+{
+  "$schema": "mde/v5",
+  "title": "Contenu des mises en page",
+  "tokensRef": "./tokens.mde.json",
+  "direction": { "palette": { "accent": "#3B82F6" } },
+  "scenes": [
+    { "id": "flux", "title": "Flux", "layout": "flow-diagram", "voiceover": "Les données circulent.", "durationSec": 4, "flowDiagram": { "sources": [], "target": { "label": "Sortie", "subtitle": "x" } } },
+    { "id": "meta", "title": "Métaphore", "layout": "metaphor-diagram", "voiceover": "Comme une balance.", "durationSec": 4, "archetypeData": { "kind": "seesaw" } },
+    { "id": "code", "title": "Code", "layout": "code", "voiceover": "Voici le code.", "durationSec": 4, "code": { "lines": [] } },
+    { "id": "bleu", "title": "Bleu", "layout": "hero-stat", "voiceover": "Un fond bleu.", "durationSec": 4, "background": { "type": "gradient", "from": "#2563EB", "to": "#3B82F6" } },
+    { "id": "pal", "title": "Palette", "layout": "hero-stat", "voiceover": "La couleur de la palette.", "durationSec": 4, "background": { "type": "solid", "color": "#3b82f6" } },
+    { "id": "signe", "title": "Signe", "layout": "bar-chart", "voiceover": "Les chiffres baissent.", "durationSec": 4, "chart": { "points": [{ "label": "2024", "value": 12, "note": "-12 %" }, { "label": "2025", "value": -3, "note": "-3 %" }] } },
+    { "id": "clip", "title": "Clip", "layout": "hero-stat", "narrationMode": "clip-audio", "durationSec": 4 },
+    { "id": "avant", "title": "Avant après", "layout": "before-after", "voiceover": "Avant, après.", "durationSec": 4, "archetypeData": { "before": "x" } },
+    { "id": "long", "title": "Longue", "layout": "hero-stat", "voiceover": "Une scène qui dure sans bouger.", "durationSec": 8, "cues": [{ "atSec": 1, "action": "reveal" }] },
+    { "id": "longue-titre", "title": "Chapitre", "layout": "chapter-card", "voiceover": "Un titre de chapitre peut durer.", "durationSec": 8 },
+    { "id": "donut", "title": "Donut", "layout": "donut-breakdown", "voiceover": "Les parts.", "durationSec": 4 }
+  ]
+}

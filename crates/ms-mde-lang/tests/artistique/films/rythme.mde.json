@@ -1,0 +1,18 @@
+{
+  "$schema": "mde/v5",
+  "title": "Rythme strict",
+  "characters": [{ "id": "awa" }],
+  "direction": { "strictSync": true, "audioTrack": "./voix.mp3" },
+  "scenes": [
+    { "id": "s1", "title": "Un", "layout": "hero-stat", "durationSec": 12, "cues": [{ "atSec": 1, "target": "bars[0]" }, { "atSec": 2, "action": "focus" }] },
+    { "id": "s2", "title": "Deux", "layout": "character-stage", "durationSec": 9, "dialogue": [{ "text": "Bonjour." }], "cues": [{ "atSec": 1, "target": "x" }, { "atSec": 4, "target": "y" }] },
+    { "id": "s3", "title": "Trois", "layout": "character-stage", "durationSec": 9, "dialogue": [{ "text": "Salut." }], "cues": [{ "atSec": 1, "attitude": "rire" }, { "atSec": 5, "reveal": null }] },
+    { "id": "s4", "title": "Quatre", "layout": "chapter-card", "durationSec": 3 },
+    { "id": "s5", "title": "Cinq", "layout": "chapter-card", "durationSec": 3 },
+    { "id": "s6", "title": "Six", "layout": "chapter-card", "durationSec": 3 },
+    { "id": "s7", "title": "Sept", "layout": "chapter-card", "durationSec": 3 },
+    { "id": "s8", "title": "Huit", "layout": "chapter-card", "durationSec": 0 },
+    { "id": "s9", "title": "Neuf", "layout": "chapter-card", "durationSec": "abc" },
+    { "id": "s10", "title": "Dix", "layout": "chapter-card", "minDuration": 3, "transition": { "type": "cut" } }
+  ]
+}

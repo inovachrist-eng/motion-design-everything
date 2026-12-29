@@ -28,6 +28,7 @@ import { Engine3d, engine3dMark, filesOf, findEngine3d, HOW_TO_GET, withCode, wi
 import { alike, DIRECT_FLAG, directInput, directScript, TIDY_EVERY } from '../packages/artistique/src/direct-picture.ts';
 import { scene3dOf } from '../packages/artistique/src/scene-use.ts';
 import { drawingFlags, findChrome } from '../packages/mde-stage/src/node/chrome.ts';
+import { loadFilmSpec } from '../packages/mde-native/src/index.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -379,7 +380,14 @@ async function main() {
 
   const ALLOW_INVALID = process.argv.includes('--allow-invalid');
   const RESUME = process.argv.includes('--resume');
-  const rawSpec = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
+  // film.json, or film.mdsl compiled by the MDE language.
+  let rawSpec;
+  try {
+    rawSpec = loadFilmSpec(SPEC_PATH, ROOT);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
   const specDir = path.dirname(path.resolve(SPEC_PATH));
 
   // Gate 0 (ZERO side effects): static multilevel validation BEFORE any Playwright/Chrome/FFmpeg call

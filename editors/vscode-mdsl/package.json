@@ -1,0 +1,26 @@
+{
+  "name": "mdsl",
+  "displayName": "MDE language (film.mdsl)",
+  "description": "Colours, brackets and snippets for film.mdsl, the language of Motion Design Everything.",
+  "version": "0.1.0",
+  "publisher": "inovachrist-eng",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/inovachrist-eng/motion-design-everything" },
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages", "Snippets"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "mdsl",
+        "aliases": ["MDE language", "mdsl"],
+        "extensions": [".mdsl"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "mdsl", "scopeName": "source.mdsl", "path": "./syntaxes/mdsl.tmLanguage.json" },
+      { "scopeName": "markdown.mdsl.codeblock", "path": "./syntaxes/mdsl.markdown.tmLanguage.json", "injectTo": ["text.html.markdown"], "embeddedLanguages": { "meta.embedded.block.mdsl": "mdsl" } }
+    ],
+    "snippets": [{ "language": "mdsl", "path": "./snippets/mdsl.json" }]
+  }
+}

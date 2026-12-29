@@ -38,6 +38,7 @@ import { apiRequest, compactJson, paginate } from './client.ts';
 import { registerProjectFiles } from './project-files.ts';
 import { registerFilmTools } from './film-tools.ts';
 import { tellEverything } from './journal.ts';
+import { acceptEveryName } from './names.ts';
 import { forMcp, loadSkillContent, loadSkillRegistry, methodFor } from './skills-loader.ts';
 import { registerAtelierTools } from './atelier-tools.ts';
 import { nameFamilies } from './families.ts';
@@ -152,6 +153,7 @@ export function createMotionStudioMcpServer(): McpServer {
     version: '0.1.0',
   }, { instructions: START });
 
+  acceptEveryName(server);
   tellEverything(server);
   const putAside = nameFamilies(server);
 

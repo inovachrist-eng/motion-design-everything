@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { validateMdeStrict } from '../../../packages/artistique/src/index.ts';
@@ -14,7 +14,7 @@ import { apiRequest, compactJson, useProgramTools } from './client.ts';
 import { questionsFor } from './skills-loader.ts';
 
 const run = promisify(execFile);
-const TEXT = /\.(json|tsx?|jsx|wgsl|glsl|css|html|svg|md|txt|srt|csv)$/i;
+const TEXT = /\.(json|mdsl|tsx?|jsx|wgsl|glsl|css|html|svg|md|txt|srt|csv)$/i;
 const COPY = /\.(png|jpe?g|webp|svg|mp4|webm|mov|mp3|wav|ogg|m4a|glb|json|csv|txt|srt)$/i;
 const PICTURE: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const MAX_TEXT = 60_000;
@@ -90,6 +90,96 @@ export function writeFiles(root: string, changes: Change[]): string[] {
     fs.writeFileSync(r.file, r.data);
   }
   return ready.map((r) => r.name);
+}
+
+type Made = { film: unknown; told?: { film: unknown; source: string } };
+const readJson = <T>(file: string): T | undefined => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) as T; } catch { return undefined; } };
+
+/** What changed from one film to the other, said by its place: `scenes[1].durationSec: 3 → 5`. */
+export function changesOf(before: unknown, after: unknown, at = ''): string[] {
+  if (isDeepStrictEqual(before, after)) return [];
+  const short = (x: unknown) => { const s = JSON.stringify(x) ?? 'nothing'; return s.length > 160 ? `${s.slice(0, 160)}…` : s; };
+  const open = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
+  const list = Array.isArray(before) && Array.isArray(after);
+  // A scene added, removed or moved shifts all the others: the new order says it in one line.
+  const ids = (x: unknown) => (x as { id?: unknown }[]).map((s) => s?.id);
+  if (list && at === 'scenes' && !isDeepStrictEqual(ids(before), ids(after))) {
+    const kept = (after as { id?: unknown }[]).flatMap((s) => { const was = (before as { id?: unknown }[]).find((b) => b?.id === s?.id); return was ? changesOf(was, s, `scenes["${String(s.id)}"]`) : [`scenes["${String(s?.id)}"], new: ${short(s)}`]; });
+    return [`the scenes are now, in this order: ${ids(after).join(', ')}`, ...kept];
+  }
+  if (!open(before) || !open(after) || Array.isArray(before) !== Array.isArray(after)) return [`${at}: ${short(before)} → ${short(after)}`];
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((k) => changesOf(before[k], after[k], Array.isArray(before) ? `${at}[${k}]` : at ? `${at}.${k}` : k));
+}
+
+/**
+ * The person may have changed film.json in the window since it was last made: their work is never written over.
+ * It is told once film.mdsl would undo it, and until film.mdsl has been written again. Returns the changes, or null when the way is free.
+ */
+function handChanges(root: string, source: string, film: unknown): string[] | null {
+  const [target, note] = [path.join(root, 'film.json'), path.join(root, 'tmp', 'film.mdsl.json')];
+  const now = readJson<unknown>(target);
+  const made = readJson<Made>(note);
+  if (now !== undefined && !isDeepStrictEqual(now, film) && !isDeepStrictEqual(now, made?.film)) {
+    const kept = path.join(root, 'tmp', 'avant', 'film.json');
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.copyFileSync(target, kept);
+    const answered = made?.told && isDeepStrictEqual(made.told.film, now) && made.told.source !== source;
+    if (made && !answered) {
+      fs.writeFileSync(note, JSON.stringify({ film: made.film, told: { film: now, source } }));
+      return changesOf(made.film, now);
+    }
+  }
+  fs.mkdirSync(path.dirname(note), { recursive: true });
+  fs.writeFileSync(note, JSON.stringify({ film }));
+  return null;
+}
+
+/**
+ * A film written in the MDE language: film.mdsl is the source, film.json is made from it by the program.
+ * Returns what is wrong in film.mdsl, line by line, or null when film.json is up to date (or there is no film.mdsl).
+ */
+export async function compileFilm(root: string): Promise<Record<string, unknown> | null> {
+  const source = path.join(root, 'film.mdsl');
+  if (!fs.existsSync(source)) return null;
+  type Diagnostic = { severity: string; code: string; message: string; suggestion?: string; explain?: string; file: string; line: number; col: number };
+  const made = await apiRequest<{ ok: boolean; film: unknown; diagnostics: Diagnostic[]; checks?: Diagnostic[] }>(
+    '/api/langage/compile', { method: 'POST', body: JSON.stringify({ path: source, lang: 'en' }) });
+  const say = (level: string) => made.diagnostics.filter((d) => d.severity === level).map((d) => `${d.file}:${d.line}:${d.col} ${d.message}${d.suggestion ? ` → ${d.suggestion}` : ''}`);
+  // The rule behind each kind of error, once: a small model corrects without reading the whole guide.
+  const rules = [...new Map(made.diagnostics.filter((d) => d.severity === 'error' && d.explain).map((d) => [d.code, `${d.code}: ${d.explain}`])).values()].slice(0, 4);
+  if (!made.ok) return { ok: false, errors: say('error').slice(0, 12), ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}), ...(rules.length ? { rules } : {}), next: made.diagnostics.some((d) => d.code === 'promesse-non-tenue') ? 'A promise of the person is not kept: change the film, never film.promises.mdsl.' : 'Correct film.mdsl at these lines. If an error is unclear: get_skill "mde/film-mdsl", the section "Start here".' };
+  const byHand = handChanges(root, fs.readFileSync(source, 'utf8'), made.film);
+  if (byHand) return { ok: false, errors: ['The person changed the film in the window since film.mdsl was last compiled. Nothing was written over.'], changed: byHand.slice(0, 20), next: 'Write these changes in film.mdsl, then send it: film.json follows. Drop one only if the person asks for it. The film as they left it is kept in tmp/avant/film.json.' };
+  fs.writeFileSync(path.join(root, 'film.json'), `${JSON.stringify(made.film, null, 1)}\n`);
+  // What the render will refuse, at its line of film.mdsl (checked in Rust; film.json is still checked by validate.ts).
+  const blocking = (made.checks ?? []).filter((d) => d.severity === 'error');
+  const at = blocking.map((d) => `${d.file}:${d.line} ${d.code}`).slice(0, 12);
+  const why = [...new Map(blocking.filter((d) => d.explain).map((d) => [d.code, `${d.code}: ${d.explain}`])).values()].slice(0, 4);
+  const extra = { ...(at.length ? { at } : {}), ...(why.length ? { rules: why } : {}) };
+  return say('warning').length || at.length ? { ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}), ...extra } : null;
+}
+
+/** film.json is made from film.mdsl when there is one: a change goes to film.mdsl, or it would be lost.
+ * film.promises.mdsl holds the promises of the person: the AI never writes it. */
+export function refuseHandEditOfMadeFilm(root: string, names: string[]): void {
+  if (names.some((n) => /\.promises\.mdsl$/i.test(path.normalize(n).trim()))) {
+    throw new Error('film.promises.mdsl holds the promises of the person: never write it. Say in your answer which promise you would add or change, and why; the person writes it.');
+  }
+  if (fs.existsSync(path.join(root, 'film.mdsl')) && names.some((n) => path.normalize(n) === 'film.json')) {
+    throw new Error('film.json is made from film.mdsl in this project: change film.mdsl instead, film.json follows.');
+  }
+}
+
+/** Compiles film.mdsl when there is one, then says what prevents film.json from being drawn. */
+export async function checkSource(root: string): Promise<Record<string, unknown>> {
+  const lang = await compileFilm(root);
+  if (lang && lang.ok === false) return lang;
+  const film = checkFilm(root);
+  const warned = lang?.warnings ? { ...film, warnings: [...(lang.warnings as string[]), ...((film.warnings as string[]) ?? [])] } : film;
+  // validate.ts decides; film.mdsl gives the lines where to correct it.
+  return film.ok === false && lang?.at
+    ? { ...warned, at: lang.at, ...(lang.rules ? { rules: lang.rules } : {}), next: 'Correct film.mdsl at these lines: film.json follows.' }
+    : warned;
 }
 
 /** What prevents film.json from being drawn, said shortly. */
@@ -179,17 +269,19 @@ export async function shareCopy(root: string, name: string | undefined, megabyte
 export function registerProjectFiles(server: McpServer, repo: string): void {
   const project = z.string().min(1).describe('Id of the project, or full path of its folder');
 
-  server.tool('project_write', 'Write the files of a project: film.json, components, data, notes. Send all of them in one call; the answer says what is wrong in film.json. To change a file, prefer edits: only the words that change. To bring a picture, a voice or data from this computer, give from.', {
+  server.tool('project_write', 'Write the files of a project: film.json (or film.mdsl, the shorter MDE language: get_skill "mde/film-mdsl"), components, data, notes. Send all of them in one call; the answer says what is wrong in the film, with the line for film.mdsl. When film.mdsl exists, film.json is made from it: change film.mdsl. To change a file, prefer edits: only the words that change. To bring a picture, a voice or data from this computer, give from.', {
     project,
     files: z.array(z.object({
-      path: z.string().min(1).describe('In the project: film.json, enseigne.tsx, donnees/ventes.json, medias/rue.jpg'),
+      path: z.string().min(1).describe('In the project: film.json or film.mdsl, enseigne.tsx, donnees/ventes.json, medias/rue.jpg'),
       content: z.string().max(400_000).optional().describe('The whole file'),
       edits: z.array(z.object({ old: z.string().min(1), new: z.string() })).max(60).optional().describe('Exact text to replace, there once in the file'),
       from: z.string().optional().describe('Full path of a media or data file to copy'),
     })).min(1).max(40),
   }, ({ project, files }) => answer(async () => {
     const root = await folderOf(project);
-    return [text({ written: writeFiles(root, files), film: checkFilm(root) })];
+    refuseHandEditOfMadeFilm(root, files.map((f) => f.path));
+    const written = writeFiles(root, files);
+    return [text({ written, film: await checkSource(root) })];
   }));
 
   server.tool('project_read', 'Read a file of a project. A picture is returned as a picture, light enough to be looked at; full: true gives it whole, three times heavier, for a doubt on a detail.', { project, path: z.string().min(1), full: z.boolean().optional() }, ({ project, path: name, full }) => answer(async () => {
@@ -210,7 +302,7 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     around: z.object({ scene: z.string().min(1), sec: z.number().min(0) }).optional().describe('To judge a movement: twelve pictures in a row, at the pace of the film, around this second of this scene'),
   }, ({ project, at, scenes, around }) => answer(async () => {
     const root = await folderOf(project);
-    const film = checkFilm(root);
+    const film = await checkSource(root);
     if (film.ok !== true) return [text({ ok: false, film })];
     if (around) { scenes = [around.scene]; at = strip(root, around.sec); }
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(repo, 'scripts', 'render-artistique.mjs'),

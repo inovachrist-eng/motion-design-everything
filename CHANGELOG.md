@@ -2,6 +2,24 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.6.0]
+
+### Added
+- **The MDE language.** A film can be written in `film.mdsl`, a short text that becomes `film.json`: named values, templates, loops, conditions, units, calculations, code inside. On a one-minute film written with it, 85% fewer characters than the JSON. `film.json` still works as before.
+- **Errors that say where and what to write**: the line, the column, the correction, all at once. In French or in English.
+- **Your promises are kept.** `film.promises.mdsl` holds what you ask of a film (format, length, captions…). It is checked each time, and the AI can never change it.
+- **`mde-lang`**, a command built from the repository, to check a film, translate an existing `film.json`, and explain an error.
+- **Colours in VS Code** for `.mdsl` files (`editors/vscode-mdsl`).
+
+### Changed
+- An AI that calls the project `id`, `project` or `project_id` is understood by every tool.
+- A film written in `film.mdsl` and changed by hand in the window keeps that change: the AI is told what you changed, and carries it over before it goes on.
+- What the render would refuse is said at the line of `film.mdsl` that wrote it.
+
+### Fixed
+- The default value of a prop described with `extern` reaches the component.
+- `mde-lang check --json` answers on the standard output.
+
 ## [0.5.1]
 
 ### Added

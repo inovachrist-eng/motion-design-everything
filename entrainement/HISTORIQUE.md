@@ -80,6 +80,18 @@ The reference shows a new diagram every three to four seconds, on a paper backgr
 
 **What is still missing:** a word with volume, its deformation, and formulas for the jumps. See [mde-langage.md](../docs/architecture/mde-langage.md).
 
+## Level 6: one line that becomes the scene
+
+| Version | What was tried | What was learnt from it |
+| --- | --- | --- |
+| **v1** | One minute written in `film.mdsl` through the MCP. A blue text cursor crosses everything: 3D, 80 dominoes from one loop, 200,000 points, a painting, eight places. The code on screen is the film's own | 7,137 characters written instead of 46,174 (85% less). A still picture of more than a second shows at once: the end of a scene must prepare the next one. |
+
+**What the trial fixed in MDE:** a value written after `=` in an `extern` now reaches the component. Before, it was checked, then lost.
+
+Error messages now exist in French and in English.
+
+**What is still missing:** a camera that turns around a point and leaves room for the words.
+
 ## Common lessons
 
 1. **A passed check does not prove that a film is beautiful.** v5 of level 3 and v6 of level 2 had no errors.

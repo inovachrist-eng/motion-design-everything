@@ -130,6 +130,14 @@ The plan for the next version, where a scene is written instead of being chosen 
 
 Step 8, on the evening of 28 December: two shots of Mercure redone with the engine (project "Mercure moteur", 14 s). Time: 0.23 s per frame against 1.17 s for the two original shots, which come out in 10-bit HDR with slower encoding; the comparison is therefore not at equal settings. Picture: the original remains clearly more beautiful, according to the AI. **The person's opinion is missing.** The engine lacks thin-film colours, reflections of objects between themselves and on the liquid, shapes that merge, words with volume without a separate file (`.glb` letters already work, as in "Le point sur les i") and HDR. A WebGL layer in `film.json` already covers the rest, except HDR: this is how the original Mercure is made. The original film is stopped at 7 shots out of 9, at their request.
 
+On 29 December, the branch `dsl-mde` was merged with `main` on a local branch and tried on the working PC with a one-minute film written in `film.mdsl`. The three announced conflicts were solved as planned, plus one in `docs/SKILLS_SPECIFICATION.md`. The film showed one defect of the language, now corrected: the default values of an `extern` did not reach the component. Not tried there: the window, and the pipeline on GitHub.
+
+The same evening, before version 0.6.0, the person asked for the listed defects to be corrected:
+
+- **Done:** errors in French or in English, and a test that refuses a message without its translation. `id`, `project` and `project_id` are understood by every MCP tool. `mde-lang check --json` answers on the standard output. The window was opened with data apart: a film written in `film.mdsl` is read, played and laid out on the timeline.
+- **Found while trying the window, and corrected:** it writes `film.json`, which the next compilation of `film.mdsl` would have replaced. The MCP now keeps the change made by hand and asks the AI to carry it over.
+- **Not done:** the window does not show nor edit `film.mdsl`; its Code tab shows `film.json`.
+
 Before step 3, the benchmark requested on 28 December goes first: [benchmark/README.md](../../benchmark/README.md). It also brings the proof of step 5. The software does not change while it is being measured.
 
 ### What step 1 cannot do yet

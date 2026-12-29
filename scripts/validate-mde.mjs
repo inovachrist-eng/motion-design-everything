@@ -15,7 +15,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { resolveExternalTokensAndVision } from '../packages/artistique/src/contracts.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
-import { validateWithRustCore } from '../packages/mde-native/src/index.ts';
+import { loadFilmSpec, validateWithRustCore } from '../packages/mde-native/src/index.ts';
 
 function arg(name, fallback = '') {
   const idx = process.argv.indexOf(`--${name}`);
@@ -38,7 +38,13 @@ const XFADE_OVERLAP = arg('xfade-overlap', '0');
 
 const absSpec = path.resolve(specPath);
 const baseDir = path.dirname(absSpec);
-const raw = JSON.parse(fs.readFileSync(absSpec, 'utf8'));
+let raw;
+try {
+  raw = loadFilmSpec(absSpec);
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
 
 // Load optional external visionRef, tokensRef, and audioBlueprintRef (read-only)
 const { vision, tokens } = resolveExternalTokensAndVision(raw, baseDir);
@@ -68,7 +74,7 @@ const report = validateMdeProjectMultilevel(raw, {
 });
 const jsMs = Number((performance.now() - t0).toFixed(3));
 
-const rustRes = validateWithRustCore(absSpec, {
+const rustRes = validateWithRustCore(absSpec.endsWith('.mdsl') ? raw : absSpec, {
   strictKeys: STRICT_KEYS,
   audioDurationSec: AUDIO_DUR ? Number(AUDIO_DUR) : undefined,
   xfadeOverlapSec: Number(XFADE_OVERLAP) || 0,

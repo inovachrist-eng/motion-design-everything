@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/ms-core",
     "crates/ms-mde-core",
+    "crates/ms-mde-lang",
     "crates/ms-db",
     "crates/ms-metrics",
     "crates/ms-analyzer",
@@ -18,7 +19,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.1"
+version = "0.6.0"
 edition = "2021"
 
 [workspace.dependencies]
