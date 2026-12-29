@@ -37,9 +37,16 @@ jobs:
         run: echo "version=$(node scripts/next-version.mjs)" >> "$GITHUB_OUTPUT"
 
   rust:
-    name: Contrôler · programme Rust
+    name: Contrôler · programme Rust · ${{ matrix.nom }}
     needs: depart
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
+    # The window is one code for both: each compiles it, and tries it.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, nom: Windows }
+          - { os: ubuntu-22.04, nom: Linux }
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
     steps:
@@ -166,13 +173,15 @@ jobs:
       - run: npm ci
       - run: npm run build:portail
       - name: Programme, avec le portail dedans
-        run: cargo build --release --locked -p ms-runtime -p ms-scene
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then installeur="-p ms-colis"; fi
+          cargo build --release --locked -p ms-runtime -p ms-scene $installeur
       - name: Paquet
         run: node scripts/make-package.mjs --program target/release/${{ matrix.programme }} --out paquet/MotionStudio --version "essai-${{ github.run_number }}"
-      - name: Zip (droits d'exécution gardés sous Linux)
+      - name: Zip (un seul fichier à lancer sous Windows, droits d'exécution gardés sous Linux)
         run: |
           cd paquet
-          if [ "$RUNNER_OS" = Windows ]; then 7z a -tzip -mx=7 ../MotionStudio-${{ matrix.nom }}.zip MotionStudio >/dev/null
+          if [ "$RUNNER_OS" = Windows ]; then 7z a -tzip -mx=1 ../MotionStudio-${{ matrix.nom }}.zip MotionStudio-Installer.exe >/dev/null
           else zip -qr9 ../MotionStudio-${{ matrix.nom }}.zip MotionStudio; fi
       - uses: actions/upload-artifact@v4
         with:
@@ -204,15 +213,27 @@ jobs:
         with: { node-version: '${{ env.NODE }}' }
       - uses: actions/download-artifact@v4
         with: { name: 'MotionStudio-${{ matrix.nom }}' }
-      - name: Dézipper dans un dossier avec espace et accent
+      - name: Installer dans un dossier avec espace et accent
         run: |
-          mkdir "Mon été" && cd "Mon été"
-          if [ "$RUNNER_OS" = Windows ]; then 7z x ../MotionStudio-${{ matrix.nom }}.zip >/dev/null; else unzip -q ../MotionStudio-${{ matrix.nom }}.zip; fi
+          mkdir "Mon été"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x MotionStudio-${{ matrix.nom }}.zip >/dev/null
+            ./MotionStudio-Installer.exe --silencieux --dossier "Mon été/MotionStudio"
+            # The same file again: an update in place.
+            ./MotionStudio-Installer.exe --silencieux
+          else unzip -q MotionStudio-${{ matrix.nom }}.zip -d "Mon été"; fi
       - name: Une carte graphique imitée pour Linux (Windows a la sienne)
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers
       - name: S'en servir, de l'installation à la vidéo avec voix
         run: node essai/scripts/check-package.mjs "Mon été/MotionStudio" --keep preuve
+      - name: Désinstaller, et ne rien laisser
+        if: runner.os == 'Windows'
+        run: |
+          "Mon été/MotionStudio/Desinstaller.exe" --desinstaller --silencieux
+          # The removal tool erases itself just after it ends.
+          for i in $(seq 20); do test -e "Mon été/MotionStudio" || exit 0; sleep 1; done
+          ls -R "Mon été/MotionStudio"; exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

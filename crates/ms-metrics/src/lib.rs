@@ -1,12 +1,16 @@
 //! Windows system, application, and render observability collector + comparative optimization assistant.
 
+pub mod session;
+
+pub use session::Session;
+
 use ms_core::{
     new_id, now_utc_iso, LiveMetricsSnapshot, MetricHistoryPoint, OptimizationRecommendation,
     RenderArtifact, RenderComparisonReport,
 };
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 use sysinfo::{Pid, ProcessesToUpdate, System};
 
@@ -20,6 +24,7 @@ pub struct MetricsCollector {
     api_requests: AtomicU64,
     api_errors: AtomicU64,
     api_latency_us_total: AtomicU64,
+    diary: OnceLock<Arc<Session>>,
 }
 
 impl MetricsCollector {
@@ -38,6 +43,7 @@ impl MetricsCollector {
             api_requests: AtomicU64::new(0),
             api_errors: AtomicU64::new(0),
             api_latency_us_total: AtomicU64::new(0),
+            diary: OnceLock::new(),
         }
     }
 
@@ -47,6 +53,26 @@ impl MetricsCollector {
             .fetch_add(latency_us, Ordering::Relaxed);
         if is_error {
             self.api_errors.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// From now on, what each address costs goes in this journal.
+    pub fn tell(&self, diary: Arc<Session>) {
+        let _ = self.diary.set(diary);
+    }
+
+    /// Requests, those refused or in error, and their mean time in milliseconds.
+    pub fn calls(&self) -> (u64, u64, f64) {
+        let n = self.api_requests.load(Ordering::Relaxed);
+        let us = self.api_latency_us_total.load(Ordering::Relaxed);
+        let mean = us as f64 / n.max(1) as f64 / 1000.0;
+        (n, self.api_errors.load(Ordering::Relaxed), mean)
+    }
+
+    /// `address` is the pattern of the route: what the person asked for is never in it.
+    pub fn record_address(&self, address: &str, ms: f64, is_error: bool) {
+        if let Some(s) = self.diary.get() {
+            s.call("DEMANDES AU PROGRAMME", address, ms, is_error);
         }
     }
 

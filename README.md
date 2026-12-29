@@ -66,10 +66,12 @@ Le portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Les
 
 ```powershell
 npm run build:portail
-cargo build --release -p ms-runtime -p ms-scene
+cargo build --release -p ms-runtime -p ms-scene -p ms-colis
 node scripts/make-package.mjs --program target/release/MotionStudio.exe --out paquet/MotionStudio
 node scripts/check-package.mjs paquet/MotionStudio
 ```
+
+`make-package` pose à côté `paquet/MotionStudio-Installer.exe`, le seul fichier que la personne lance sous Windows : il installe, met à jour et désinstalle.
 
 La dernière commande se sert du paquet comme une personne neuve : lancer, créer un projet, le rendre avec une voix, contrôler la vidéo.
 

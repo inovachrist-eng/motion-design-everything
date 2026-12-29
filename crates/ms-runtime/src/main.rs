@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod diary;
 mod tray;
 
 use ms_api::{build_router, AppState};
@@ -105,13 +106,30 @@ async fn already_running(bind_addr: &str) -> bool {
 async fn run_server(
     cli: &CliArgs,
     places: Places,
+    shutdown_rx: watch::Receiver<bool>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let end = serve(cli, places, shutdown_rx).await;
+    if let Err(e) = &end {
+        error!("the program stops: {e}");
+    }
+    diary::close();
+    end
+}
+
+async fn serve(
+    cli: &CliArgs,
+    places: Places,
     mut shutdown_rx: watch::Receiver<bool>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let bind_addr = format!("{DEFAULT_BIND_HOST}:{}", cli.port);
     let url = format!("http://{bind_addr}");
     // A slow start says which step took the time, in the journal of the program.
     let start = Instant::now();
-    let step = |what: &str| info!(ms = start.elapsed().as_millis() as u64, "start: {what}");
+    let step = |what: &str, said: &str| {
+        let ms = start.elapsed().as_millis() as u64;
+        info!(ms, "start: {what}");
+        diary::note("départ", &format!("{said} à {ms} ms"));
+    };
     // The port first: a second copy must not touch the database of the first.
     let listener = match TcpListener::bind(&bind_addr).await {
         Ok(l) => l,
@@ -132,6 +150,7 @@ async fn run_server(
         }
     };
     let data_dir = places.data.clone();
+    diary::open(&data_dir, &places.version());
     info!(data = %data_dir.display(), engine = %places.engine.display(), "folders");
     // The voice tools are asked by path from the engine folder.
     if places.engine.is_dir() {
@@ -140,9 +159,9 @@ async fn run_server(
     if let Err(e) = places.remember_place() {
         tracing::warn!(error = %e, "The folder of the program could not be remembered");
     }
-    step("port and folders ready");
+    step("port and folders ready", "port et dossiers prêts");
     let db = Database::connect(&data_dir.join("motion-studio.db")).await?;
-    step("database open");
+    step("database open", "base ouverte");
     // The downloaded program draws at once: its browser comes while the person looks around.
     if places.tools.is_some() && places.browser().is_none() {
         let places = places.clone();
@@ -153,7 +172,7 @@ async fn run_server(
         });
     }
     let queue = RenderQueue::open(db.clone(), Library::new(Arc::new(places))).await?;
-    step("films and queue read");
+    step("films and queue read", "projets et file lus");
 
     let atelier = ms_films::Atelier::new(
         queue.library().places().atelier.clone(),
@@ -164,12 +183,14 @@ async fn run_server(
         Ok(n) => info!("{n} items of the library left the memory of the person"),
         Err(e) => tracing::warn!(error = %e, "The library is still mixed with the memory"),
     }
-    step("atelier ready");
+    step("atelier ready", "atelier prêt");
 
     let open_wanted = queue.preferences().await.is_ok_and(|p| p.open_portal);
+    let metrics = Arc::new(MetricsCollector::new());
+    diary::follow(queue.watch(), metrics.clone());
     let state = AppState {
         db,
-        metrics: Arc::new(MetricsCollector::new()),
+        metrics: metrics.clone(),
         render_manager: Arc::new(RenderManager::new(data_dir)),
         started_at: Instant::now(),
         bind_addr: bind_addr.clone(),
@@ -179,6 +200,7 @@ async fn run_server(
 
     let app = build_router(state);
     info!("{APP_NAME} listening on {url}");
+    step("listening", "à l'écoute");
 
     let asked = open_wanted && !cli.headless;
     if cli.open_browser || asked {
@@ -197,14 +219,16 @@ async fn run_server(
 }
 
 fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
+    use tracing_subscriber::prelude::*;
+    let words = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer().with_filter(words))
+        .with(diary::Faults)
         .init();
 
     std::panic::set_hook(Box::new(|info| {
+        diary::fell(info.location());
         error!("Unhandled panic in {APP_NAME}: {info}");
     }));
 

@@ -2,8 +2,9 @@
 /**
  * Builds the folder a person downloads, for the system it runs on.
  *   node scripts/make-package.mjs --program <MotionStudio[.exe]> --out <new folder> [--version <text>] [--tools-here]
+ *   Windows also gets <out>-Installer.exe, the one file a person downloads: the folder, packed in the installer built beside the program.
  *   --tools-here: copies Node and FFmpeg of this computer instead of fetching them. To try a package, never to publish it.
- * Before: npm run build:portail, then cargo build --release -p ms-runtime -p ms-scene (the first carries the portal, the second draws in 3D).
+ * Before: npm run build:portail, then cargo build --release -p ms-runtime -p ms-scene (the first carries the portal, the second draws in 3D), and -p ms-colis on Windows (the installer).
  */
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -54,7 +55,7 @@ const put = (name, bytes, mode = 0o644) => {
 // their licence (Pixabay) forbids handing them out as files. The engine computes its own, see soundFile().
 const engine = path.join(out, 'moteur');
 const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json', 'portail/package.json', 'apps/render-worker/package.json'];
-const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\/sfx\//.test(f) && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|agent-bench/.test(f));
+const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\/sfx\//.test(f) && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|agent-bench|marque-version/.test(f));
 for (const f of files) {
   fs.mkdirSync(path.dirname(path.join(engine, f)), { recursive: true });
   fs.copyFileSync(path.join(repo, f), path.join(engine, f));
@@ -108,13 +109,16 @@ fs.copyFileSync(path.join(repo, 'LICENSE'), path.join(out, 'LICENSE.txt'));
 put('version.txt', `${here ? 'essai' : value('version') ?? 'essai'}\n`);
 put('LISEZMOI.txt', win ? `Motion Studio
 
-1. Range ce dossier où tu veux, puis double-clique sur MotionStudio.exe.
-   Windows peut afficher « Windows a protégé votre ordinateur » : le programme n'est pas encore signé.
+1. Ouvre Motion Studio depuis le menu Démarrer.
 2. L'icône MDE apparaît près de l'heure. Clique dessus, puis sur « Ouvrir le portail ».
 3. Dans le portail, ouvre « Connexion IA » et colle la commande dans un terminal.
 
 Au premier lancement, le navigateur qui dessine les films est téléchargé (130 Mo, une seule fois).
 Tes projets vont dans Vidéos\\Motion Studio. Tu peux choisir un autre dossier dans les Réglages.
+
+Mettre à jour : lance le nouvel installeur, il reconnaît cette version et garde tes films.
+Désinstaller : Paramètres de Windows, Applications, ou Desinstaller.exe dans ce dossier.
+Journaux : un fichier par utilisation dans %LOCALAPPDATA%\\MotionStudio\\journaux. Des mesures, rien de personnel.
 ` : `Motion Studio
 
 1. Range ce dossier où tu veux, puis lance ./MotionStudio --open dans un terminal.
@@ -125,3 +129,10 @@ Tes projets vont dans Vidéos/Motion Studio. Tu peux choisir un autre dossier da
 `.replace(/\n/g, win ? '\r\n' : '\n'));
 const total = fs.readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0);
 console.log(`${out} : ${files.length} fichiers du moteur, ${Math.round(total / 1e6)} Mo en tout.`);
+// 5. The one file: what is above, packed at the end of the installer.
+if (win) {
+  const beside = (n) => path.join(path.dirname(program), n);
+  const level = here ? '3' : '19';
+  const version = fs.readFileSync(path.join(out, 'version.txt'), 'utf8').trim();
+  execFileSync(beside('emballe.exe'), [beside('MotionStudio-Installer.exe'), out, version, `${out}-Installer.exe`, level], { stdio: 'inherit' });
+}

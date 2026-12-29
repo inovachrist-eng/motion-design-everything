@@ -25,3 +25,11 @@ Chaque appel d'outil de l'IA devient une ligne de `ai_activity`, envoyée au por
 
 ## 6. Atelier
 Chaque élément garde son `journal.jsonl` : création, versions, usages par projet, bons et mauvais résultats, archivage. Au démarrage, une ligne `start:` par étape (dossiers, base, films, atelier) donne les millisecondes écoulées : un départ lent dit lui-même où il a attendu. Un atelier de départ illisible est signalé dans le journal du programme, sans l'empêcher de démarrer.
+
+## 7. Le journal de chaque utilisation
+Un fichier texte par ouverture du programme, dans `<données>/journaux/` (Windows : `%LOCALAPPDATA%\MotionStudio\journaux`).
+
+- **Nom** : `[2026-12-29 07h12m19][2026-12-29 07h13m53].txt`, ouverture puis fermeture. Windows interdit « : » dans un nom. Pendant l'utilisation, la seconde date est `en cours`. Après une coupure, le démarrage suivant complète le nom et écrit « ARRÊT NON PRÉVU ».
+- **Dedans** : version, processeur, mémoire, carte graphique ; étapes du démarrage en millisecondes ; charge relevée ; chaque rendu (images, millisecondes par image, taille, mémoire) ; erreurs ; résumé, demandes au programme et outils de l'IA comptés.
+- **Jamais dedans** : titre ou texte d'un film, nom de dossier personnel, nom de compte, clé, adresse électronique.
+- Les 200 derniers sont gardés. Rien ne sort de l'ordinateur.

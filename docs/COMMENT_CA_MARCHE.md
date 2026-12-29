@@ -42,13 +42,15 @@
 
 | Étape | Ce que tu fais |
 | --- | --- |
-| **1. Télécharger** | Prends le zip de ton système dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest) : environ 170 Mo pour Windows, 210 Mo pour Linux. Dézippe-le où tu veux |
-| **2. Ouvrir** | Double-clique sur `MotionStudio.exe` (sous Linux, `./MotionStudio --open` dans un terminal). L'icône MDE arrive près de l'heure ; clique dessus, puis sur « Ouvrir le portail » |
+| **1. Télécharger** | Prends le zip de ton système dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest) : environ 170 Mo pour Windows, 210 Mo pour Linux. Dézippe-le |
+| **2. Installer et ouvrir** | Windows : lance `MotionStudio-Installer.exe`, garde le dossier proposé ou choisis le tien, puis « Ouvrir Motion Studio ». Linux : `./MotionStudio --open` dans un terminal. L'icône MDE arrive près de l'heure ; clique dessus, puis sur « Ouvrir le portail » |
 | **3. Relier ton IA** | Dans le portail, page **Connexion IA**, choisis ton logiciel et copie ce qui est écrit. Claude Code, Codex, Cursor, VS Code et d'autres sont prêts |
 | **4. Demander** | Parle à ton IA comme à une personne |
 
 > [!NOTE]
 > Windows peut afficher « Windows a protégé votre ordinateur » : le programme n'est pas encore signé. Au premier lancement, il télécharge aussi le navigateur qui dessine les films (130 Mo, une seule fois).
+
+**Mettre à jour** : lance le nouvel installeur. Il reconnaît la version en place et garde tes films, ta mémoire et tes réglages. **Désinstaller** : Paramètres de Windows, Applications. Tes films restent.
 
 Une demande qui marche bien donne **le sujet, la durée et les faits** :
 
