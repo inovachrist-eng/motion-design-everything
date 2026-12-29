@@ -1172,17 +1172,19 @@ async function main() {
           if (is3d) await open3d();
           if (PREVIEW_MULTI) {
             const base = job.previewPath.replace(/\.png$/i, '');
-            const labels = Boolean(PREVIEW_AT.length);
             const shots = PREVIEW_AT.length ? PREVIEW_AT.filter((t) => t < job.exactDurationSec).map((t) => ({ tag: `t${t.toFixed(2).padStart(6, '0')}`, t })) : [
               { tag: 't1', t: Math.min(1.0, job.exactDurationSec * 0.15) },
+              // In volume the camera turns: more moments show more sides.
+              ...(is3d ? [{ tag: 't30', t: job.exactDurationSec * 0.3 }] : []),
               { tag: 't50', t: job.exactDurationSec * 0.5 },
-              { tag: 't90', t: Math.max(0.5, job.exactDurationSec * 0.9) },
+              ...(is3d ? [{ tag: 't70', t: job.exactDurationSec * 0.7 }] : []),
+              { tag: 't90', t: job.exactDurationSec * 0.9 },
             ];
             for (const sh of shots) {
               const file = `${base}-${sh.tag}.png`;
               await photo(sh.t, file);
               const scene = job.scene.id ?? job.scene.key;
-              shotsTaken.push({ idx: job.idx, scene, t: sh.t, file, ...(labels ? { label: await nameplate(`${scene}   ${sh.t.toFixed(2)} s`, file) } : {}) });
+              shotsTaken.push({ idx: job.idx, scene, t: sh.t, file, label: await nameplate(`${scene}   ${sh.t.toFixed(2)} s`, file) });
             }
           } else {
             await photo(Math.max(0.5, previewTime), job.previewPath);

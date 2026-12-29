@@ -7,7 +7,7 @@ use crate::barre::{self, Barre, Geste, Ou};
 use crate::discussion::{Discussion, Poste};
 use crate::ecran::Ecran;
 use crate::essai::{Essai, Pilote};
-use crate::harnais::{Harnais, Vu};
+use crate::harnais::{Cible, Harnais, Vu};
 use crate::modeles::{Choix, PageModeles};
 use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
@@ -172,7 +172,7 @@ impl Fenetre {
         let Some(e) = self.espaces.get_mut(i) else {
             return;
         };
-        let (rendu, rate) = {
+        let (rendu, rate, faite) = {
             let etat = self.suivi.etat();
             let mal = |r: &ms_films::Render| {
                 let dit = pourquoi(r.error.as_deref().unwrap_or_default());
@@ -181,6 +181,8 @@ impl Fenetre {
             (
                 etat.rendu(&e.film).map(|r| r.id.clone()),
                 etat.rate(&e.film).map(mal),
+                etat.faite(&e.film)
+                    .map(|r| (r.id.clone(), r.output_name.clone())),
             )
         };
         let vu = Vu {
@@ -189,17 +191,28 @@ impl Fenetre {
             bloque: e.discussion.bloquee(),
             rendu: rendu.as_deref(),
             rate: rate.as_ref().map(|r| (r.0.as_str(), r.1.as_str())),
+            faite: faite.as_ref().map(|f| f.0.as_str()),
         };
         let node = self.mcp.as_ref().map(|m| PathBuf::from(&m.0));
         let outils = node.as_deref().map(|n| (n, self.moteur.as_path()));
-        let Some((mots, detail)) = e.harnais.suit(self.capacites.auto, &vu, outils, ctx) else {
+        let montre = |c: Cible| {
+            let film = &e.ecran.film.fichier;
+            let video = faite.as_ref().filter(|_| c == Cible::Video);
+            let video = video.map(|f| film.with_file_name("sorties").join(&f.1));
+            self.suivi.planche(film, e.ecran.film.plans.len(), video)
+        };
+        let Some(suite) = e
+            .harnais
+            .suit(self.capacites.auto, &vu, outils, ctx, &montre)
+        else {
             return;
         };
         if let Some((id, _)) = rate {
             e.ecran.echec_vu = id;
         }
         if let Some(p) = poste {
-            e.discussion.demande(&p, &mots, Some(&detail), vec![], ctx);
+            e.discussion
+                .demande(&p, &suite.mots, Some(&suite.detail), suite.images, ctx);
             e.discute = true;
         }
     }
@@ -519,7 +532,8 @@ impl Fenetre {
         let Some(e) = self.espaces.get_mut(self.ici) else {
             return;
         };
-        let (voulu, ferme) = trace::volet(ui, &mut e.discussion, e.qui.ia.map(|i| i.nom), t);
+        let (nom, auto) = (e.qui.ia.map(|i| i.nom), e.harnais.fait());
+        let (voulu, ferme) = trace::volet(ui, &mut e.discussion, nom, auto, t);
         if ferme {
             e.discute = false;
         }

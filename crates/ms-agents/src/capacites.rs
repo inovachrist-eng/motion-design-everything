@@ -74,7 +74,7 @@ pub struct Auto {
     pub controle: bool,
     /// Hands a video that failed to the AI.
     pub repare: bool,
-    /// Asks for a review once the film is right.
+    /// Shows the AI real pictures of its film, then of the finished video, and asks it to judge them.
     pub relit: bool,
 }
 pub struct Capacites {
@@ -239,7 +239,7 @@ impl Capacites {
             auto: Auto {
                 controle: oui("controle", true),
                 repare: oui("repare", false),
-                relit: oui("relit", false),
+                relit: oui("regarde", true),
             },
             greffes: vec![],
         };
@@ -257,7 +257,7 @@ impl Capacites {
             .collect();
         let a = self.auto;
         let v = json!({"allume": self.allume, "serveurs": serveurs,
-            "auto": {"controle": a.controle, "repare": a.repare, "relit": a.relit}});
+            "auto": {"controle": a.controle, "repare": a.repare, "regarde": a.relit}});
         std::fs::create_dir_all(&self.donnees)
             .and_then(|()| std::fs::write(self.donnees.join("capacites.json"), v.to_string()))
             .map_err(|e| e.to_string())

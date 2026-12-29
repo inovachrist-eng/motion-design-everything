@@ -6,6 +6,7 @@ use ms_core::CoreError;
 use ms_films::*;
 use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
 use tokio::sync::broadcast::error::RecvError;
@@ -79,6 +80,13 @@ impl Etat {
             .filter(|r| r.film_id == film)
             .max_by(|a, b| a.created_at.cmp(&b.created_at))
             .filter(|r| r.status == RenderStatus::Failed)
+    }
+    /// The last video of a film that was finished: its id, and the name of its file.
+    pub fn faite(&self, film: &str) -> Option<&Render> {
+        let siens = self.file.as_ref()?.renders.iter();
+        siens
+            .filter(|r| r.film_id == film && r.status == RenderStatus::Done)
+            .max_by(|a, b| a.finished_at.cmp(&b.finished_at))
     }
     fn change(&mut self, r: Render) {
         let Some(f) = &mut self.file else { return };
@@ -236,6 +244,25 @@ impl Suivi {
             }
             ctx.request_repaint();
         });
+    }
+    /// Draws what an AI must look at: the key moments of a film, or those of its video when one is given.
+    pub fn planche(
+        &self,
+        film: &Path,
+        plans: usize,
+        video: Option<PathBuf>,
+    ) -> Receiver<Result<PathBuf, String>> {
+        let (envoi, recu) = channel();
+        let (q, film, ctx) = (self.moteur.queue.clone(), film.to_owned(), self.ctx.clone());
+        self.moteur.rt.spawn(async move {
+            let r = match video {
+                Some(v) => q.library().sheet(&v).await,
+                None => q.library().look(&film, plans).await,
+            };
+            let _ = envoi.send(r.map_err(|e| e.to_string()));
+            ctx.request_repaint();
+        });
+        recu
     }
     pub fn regarde(&self, dossier: &Path) {
         let (m, d) = (self.moteur.clone(), dossier.to_owned());

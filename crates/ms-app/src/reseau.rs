@@ -450,7 +450,7 @@ mod tests {
         let carte = |i: usize| -> AtelierCard {
             serde_json::from_value(serde_json::json!({
                 "id": format!("c{i}"), "kind": "composant", "name": "x", "summary": "", "words": [], "state": "valide",
-                "version": 1, "needs": [], "links": [], "linkedBy": [], "uses": 1, "good": 0, "bad": 0, "lastMs": 0, "life": 1.0,
+                "version": 1, "needs": [], "links": [], "linked_by": [], "uses": 1, "good": 0, "bad": 0, "last_ms": 0, "life": 1.0,
                 "adjustable": true, "given": false, "films": [format!("f{}", i % 3)], "colours": {}
             }))
             .unwrap()

@@ -104,7 +104,6 @@ impl Library {
         if out.is_file() {
             return Ok(out);
         }
-        std::fs::create_dir_all(&dir).map_err(|e| fail("create picture folder", e))?;
         let sec = self.measure(video, &key).await?;
         let moments: Vec<f64> = if strip {
             (0..STRIP)
@@ -113,10 +112,84 @@ impl Library {
         } else {
             vec![sec * 0.38]
         };
-        let (w, h) = if strip { (384, 216) } else { (1600, 900) };
+        let (size, end) = if strip {
+            ((384, 216), format!("hstack=inputs={STRIP}"))
+        } else {
+            ((1600, 900), "null".into())
+        };
+        self.draw(video, &moments, size, &end, &out).await?;
+        Ok(out)
+    }
+
+    /// Twelve moments of a finished video on one sheet, its first and its last picture included: what an AI looks at.
+    pub async fn sheet(&self, video: &Path) -> Result<PathBuf, CoreError> {
+        let written = |v: &Path| v.metadata()?.modified();
+        let when = written(video).map_err(|e| fail("read video", e))?;
+        let when = when
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let name = video.file_stem().unwrap_or_default().to_string_lossy();
+        let key = format!("{name}-{when}");
+        let out = self.pictures_dir().join(format!("{key}-planche.jpg"));
+        let _turn = ONE.acquire().await.map_err(|e| fail("pictures", e))?;
+        let sec = self.measure(video, &key).await?;
+        let last = (sec - 0.12).max(0.0);
+        let moments: Vec<f64> = (0..STRIP)
+            .map(|i| last * i as f64 / (STRIP - 1) as f64)
+            .collect();
+        let end = format!("concat=n={STRIP}:v=1,tile=4x3:padding=6");
+        self.draw(video, &moments, (480, 270), &end, &out).await?;
+        Ok(out)
+    }
+
+    /// The key moments of each scene of a film, drawn by the engine before any render: start, middle and end, and more
+    /// sides of a scene in volume. A long film gives one moment for each scene, so that the sheet stays readable.
+    pub async fn look(&self, film: &Path, scenes: usize) -> Result<PathBuf, CoreError> {
+        let folder = film.parent().unwrap_or(film).join("tmp/apercu");
+        let _turn = ONE.acquire().await.map_err(|e| fail("pictures", e))?;
+        let mut cmd = self.places().command("node");
+        cmd.args(["--experimental-strip-types", "--no-warnings"])
+            .arg(self.places().engine.join("scripts/render-artistique.mjs"))
+            .arg("--spec")
+            .arg(film)
+            .args(["--preview-only", "--preview-dir"])
+            .arg(&folder)
+            .arg("--cache-dir")
+            .arg(self.places().data.join("cache/scenes-web"));
+        if scenes <= 8 {
+            cmd.arg("--preview-multi");
+        }
+        let done = tokio::time::timeout(std::time::Duration::from_secs(240), cmd.output())
+            .await
+            .map_err(|_| fail("preview", "over four minutes"))?
+            .map_err(|e| fail("preview", e))?;
+        let said = String::from_utf8_lossy(&done.stdout);
+        let made = said.trim().lines().last().and_then(|l| {
+            let v: serde_json::Value = serde_json::from_str(l).ok()?;
+            Some(PathBuf::from(v["sheet"].as_str()?))
+        });
+        made.ok_or_else(|| {
+            let words = String::from_utf8_lossy(&done.stderr);
+            let end: Vec<&str> = words.trim().lines().rev().take(8).collect();
+            let end: Vec<&str> = end.into_iter().rev().collect();
+            fail("preview", end.join("\n"))
+        })
+    }
+
+    async fn draw(
+        &self,
+        video: &Path,
+        moments: &[f64],
+        (w, h): (u32, u32),
+        end: &str,
+        out: &Path,
+    ) -> Result<(), CoreError> {
+        std::fs::create_dir_all(self.pictures_dir())
+            .map_err(|e| fail("create picture folder", e))?;
         let mut cmd = self.places().command("ffmpeg");
         cmd.args(["-v", "error", "-y", "-threads", "1"]);
-        for at in &moments {
+        for at in moments {
             cmd.args(["-ss", &format!("{at:.3}"), "-t", "0.2", "-i"])
                 .arg(video);
         }
@@ -126,11 +199,7 @@ impl Library {
             .map(|i| format!("[{i}:v]{fit},trim=end_frame=1[p{i}]"))
             .collect();
         let all: String = (0..moments.len()).map(|i| format!("[p{i}]")).collect();
-        graph.push(if strip {
-            format!("{all}hstack=inputs={STRIP}[o]")
-        } else {
-            format!("{all}null[o]")
-        });
+        graph.push(format!("{all}{end}[o]"));
         let part = out.with_extension("part.jpg");
         let done = cmd
             .args([
@@ -150,7 +219,6 @@ impl Library {
         if !done.status.success() {
             return Err(fail("draw picture", String::from_utf8_lossy(&done.stderr)));
         }
-        std::fs::rename(&part, &out).map_err(|e| fail("keep picture", e))?;
-        Ok(out)
+        std::fs::rename(&part, out).map_err(|e| fail("keep picture", e))
     }
 }

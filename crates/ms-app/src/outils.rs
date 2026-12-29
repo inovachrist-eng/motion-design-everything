@@ -576,10 +576,10 @@ impl PageOutils {
                 a.repare,
             ),
             (
-                l("Relire avant de rendre la main", "Review before handing back"),
+                l("Regarder avant de livrer", "Look before delivering"),
                 l(
-                    "Une fois le film accepté par le moteur, l’IA le relit une fois et corrige les vrais défauts.",
-                    "Once the engine accepts the film, the AI reviews it once and fixes the real faults.",
+                    "L’IA reçoit de vraies images de chaque plan, puis de la vidéo finie. Elle les juge et corrige.",
+                    "The AI is given real pictures of each scene, then of the finished video. It judges them and fixes the film.",
                 ),
                 l("utilise des jetons", "uses tokens"),
                 a.relit,

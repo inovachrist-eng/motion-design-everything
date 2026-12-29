@@ -464,6 +464,18 @@ fn attend(ui: &mut Ui, b: &mut Bloc, nom_ia: &str, t: &Teintes) -> Option<Voulu>
     voulu
 }
 
+/// A line about what goes on now, that shines while it lasts.
+fn brille(ui: &mut Ui, mot: &str, t: &Teintes) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+    let job = if est_calme(ui.ctx()) {
+        texte(mot, 13.5, 560.0, t.doux)
+    } else {
+        ui.ctx().request_repaint();
+        miroite(mot, 13.5, ui.input(|i| i.time), t)
+    };
+    style::ecris(ui.painter(), pos2(r.left() + 1.0, r.center().y), job);
+}
+
 fn tour(
     ui: &mut Ui,
     tour: &mut Tour,
@@ -492,15 +504,8 @@ fn tour(
     ui.add_space(8.0);
     let vivant = tour.a.is_none();
     if vivant && tour.blocs.is_empty() {
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
         let mot = attente.map_or_else(|| dis!("{nom_ia} arrive", "{nom_ia} is coming"), Into::into);
-        let job = if est_calme(ui.ctx()) {
-            texte(&mot, 13.5, 560.0, t.doux)
-        } else {
-            miroite(&mot, 13.5, ui.input(|i| i.time), t)
-        };
-        style::ecris(ui.painter(), pos2(r.left() + 1.0, r.center().y), job);
-        ui.ctx().request_repaint();
+        brille(ui, &mot, t);
     }
     let travail = |b: &Bloc| matches!(b, Bloc::Pas { .. } | Bloc::Pensee { .. } | Bloc::Note(_));
     let (n, mut i) = (tour.blocs.len(), 0);
@@ -680,6 +685,7 @@ pub fn volet(
     ui: &mut Ui,
     d: &mut Discussion,
     nom_ia: Option<&str>,
+    auto: Option<&str>,
     t: &Teintes,
 ) -> (Option<Voulu>, bool) {
     let (attente, cle) = (d.attente, d.cle);
@@ -767,6 +773,10 @@ pub fn volet(
                             t,
                         )
                         .or(voulu.take());
+                    }
+                    if let Some(mot) = auto {
+                        ui.add_space(8.0);
+                        brille(ui, mot, t);
                     }
                 });
         });
