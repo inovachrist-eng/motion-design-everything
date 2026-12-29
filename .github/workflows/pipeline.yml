@@ -1,10 +1,10 @@
 name: Pipeline
 
-# One line from the code to a tried package. Publishing is apart: release.yml.
+# One line from the code to a tried package. Publishing is apart: release.yml. A working branch has rapide.yml.
 #   Départ → Contrôler (5) → Fabriquer (Windows, Linux) → Essayer (Windows, Linux) → Bilan
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -21,8 +21,6 @@ env:
 jobs:
   depart:
     name: Départ
-    # A branch of this repository is already followed by its push.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

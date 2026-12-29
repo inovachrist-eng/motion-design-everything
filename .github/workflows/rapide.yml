@@ -1,0 +1,81 @@
+name: Rapide
+
+# The checks of a working branch, side by side, without making the package. The whole line is pipeline.yml:
+# on main, on a pull request, or by hand before a version.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: rapide-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE: 24
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  code:
+    name: Code Rust · propre
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: 'rustfmt, clippy' }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  essais:
+    name: Essais Rust · ${{ matrix.nom }}
+    # The program is made for Windows first: it is tried there.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: fenêtre, quoi: '-p ms-app -p ms-agents -p ms-style' }
+          - { nom: programme, quoi: '--workspace --exclude ms-app --exclude ms-agents --exclude ms-style' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { key: '${{ matrix.nom }}' }
+      - run: cargo test ${{ matrix.quoi }}
+
+  outils:
+    name: Outils de l'IA et documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm run typecheck --workspace @motion-studio/mcp-server
+      - run: npm test --workspace @motion-studio/mcp-server
+      - run: node scripts/check-docs-drift.mjs --base "$(git merge-base origin/main HEAD)" --head HEAD
+
+  moteurs:
+    name: Moteurs vidéo
+    # Films are made on Windows: pictures are compared there, to the pixel.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - run: npm ci
+      - run: choco install ffmpeg --no-progress -y
+      - run: npx vitest run packages
+      - run: node --test scripts/next-version.test.mjs scripts/agent-bench.test.mjs scripts/bench-rendu.test.mjs scripts/render-artistique.test.mjs
+      - run: python -B scripts/test_align_narration.py
+      - run: npm run docs:check

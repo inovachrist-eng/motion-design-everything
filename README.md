@@ -101,7 +101,8 @@ flowchart LR
   B -. on main .-> L[Release]
 ```
 
-- **Pipeline** (`.github/workflows/pipeline.yml`) runs on every push. The zips that were tried stay for 30 days at the bottom of the run's page.
+- **Rapide** (`.github/workflows/rapide.yml`) runs on every push of a working branch: the checks only, side by side.
+- **Pipeline** (`.github/workflows/pipeline.yml`) runs on `main`, on a pull request, or by hand. The zips that were tried stay for 30 days at the bottom of the run's page.
 - **Release** (`.github/workflows/release.yml`) publishes, without rebuilding them, the zips of the last successful pipeline on `main`. It starts by itself, or by hand: Actions, Release, "Run workflow".
 - **The version** comes from the commit messages: `fix:` gives 0.1.1, `feat:` gives 0.2.0. `docs:`, `ci:` or `refactor:` alone publish nothing. By hand, you can choose the level.
 

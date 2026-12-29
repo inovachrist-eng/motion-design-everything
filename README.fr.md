@@ -101,7 +101,8 @@ flowchart LR
   B -. sur main .-> L[Release]
 ```
 
-- **Pipeline** (`.github/workflows/pipeline.yml`) tourne à chaque envoi. Les zips essayés restent 30 jours en bas de la page de l'exécution.
+- **Rapide** (`.github/workflows/rapide.yml`) tourne à chaque envoi d'une branche de travail : seulement les contrôles, côte à côte.
+- **Pipeline** (`.github/workflows/pipeline.yml`) tourne sur `main`, sur une demande de fusion, ou à la main. Les zips essayés restent 30 jours en bas de la page de l'exécution.
 - **Release** (`.github/workflows/release.yml`) publie, sans les refabriquer, les zips du dernier pipeline réussi sur `main`. Elle part toute seule, ou à la main : Actions, Release, « Run workflow ».
 - **La version** vient des messages de commit : `fix:` donne 0.1.1, `feat:` donne 0.2.0. `docs:`, `ci:` ou `refactor:` seuls ne publient rien. À la main, on peut choisir le niveau.
 
