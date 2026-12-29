@@ -24,6 +24,9 @@ const ROOT = path.resolve(__dirname, '..');
 const CHECK = process.argv.includes('--check');
 
 function buildCatalog() {
+  // A real scene for each layout, drawn once: its picture is in exemples/apercus.
+  const film = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages', 'artistique', 'exemples', 'film.json'), 'utf8'));
+  const examples = new Map(film.scenes.map((scene) => [scene.layout, scene]));
   const layouts = listLayouts()
     .map((l) => {
       const m = getComponentManifest(l.id);
@@ -41,7 +44,7 @@ function buildCatalog() {
         tokensUsed: l.tokensUsed || ['canvas', 'surface', 'ink', 'inkMuted', 'accent'],
         whenToUse: l.whenToUse || l.description,
         avoidWhen: l.avoidWhen || 'Avoid repeating the same layout more than twice consecutively.',
-        sampleScene: l.sampleScene || { key: `demo.${l.id}`, layout: l.id, title: l.id },
+        sampleScene: examples.get(l.id) || l.sampleScene || { key: `demo.${l.id}`, layout: l.id, title: l.id },
       };
     })
     .sort((a, b) => a.family.localeCompare(b.family) || a.id.localeCompare(b.id));

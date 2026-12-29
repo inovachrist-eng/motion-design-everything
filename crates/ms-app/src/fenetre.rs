@@ -18,6 +18,7 @@ use crate::reliees::Reliees;
 use crate::rendu::pourquoi;
 use crate::style::{self, bouton_icone, icone, l, Teintes};
 use crate::trace::{self, Voulu};
+use crate::voix::{self, PageVoix};
 use crate::volets::Volet;
 use eframe::egui::{self, vec2, Frame, Margin, Panel, Rect, Ui, ViewportCommand};
 use ms_agents::capacites::Capacites;
@@ -76,6 +77,7 @@ enum Page {
     Accueil,
     Creation,
     Atelier,
+    Voix,
     Modeles,
     Outils,
     Reglages,
@@ -103,6 +105,7 @@ struct Fenetre {
     qui: Qui,
     vue: Vue,
     atelier: PageAtelier,
+    voix: PageVoix,
     suivi: Suivi,
     ffmpeg: PathBuf,
     portail: Option<String>,
@@ -360,12 +363,16 @@ impl Fenetre {
                 Page::Modeles => self.modeles.entre(),
                 Page::Outils => self.capacites.relis(),
                 Page::Atelier => self.atelier.entre(),
+                Page::Voix => self.voix.entre(),
                 Page::Reglages => self.suivi.lis_systeme(),
                 Page::Accueil => self.accueil.relis(),
                 Page::Creation => {}
             }
             if self.page == Page::Atelier {
                 self.atelier.sors();
+            }
+            if self.page == Page::Voix {
+                self.voix.sors();
             }
         }
         if let Some(e) = self
@@ -438,6 +445,17 @@ impl Fenetre {
             .clicked()
             {
                 self.va(Page::Atelier);
+            }
+            if bouton_icone(
+                ui,
+                icone::ONDE,
+                l("Voix", "Voices"),
+                self.page == Page::Voix,
+                t,
+            )
+            .clicked()
+            {
+                self.va(Page::Voix);
             }
             if bouton_icone(
                 ui,
@@ -843,6 +861,17 @@ impl eframe::App for Fenetre {
                     self.va(Page::Creation);
                 }
             }
+            Page::Voix => {
+                let film = self
+                    .espace()
+                    .and_then(|e| Some(e.ecran.film.fichier.parent()?.to_owned()));
+                if let Some(voix::Suite::Utilise(mots)) = self.voix.page(ui, film.as_deref(), &t) {
+                    if let Some(e) = self.espaces.get_mut(self.ici) {
+                        e.barre.saisie = mots;
+                    }
+                    self.va(Page::Creation);
+                }
+            }
             Page::Reglages => {
                 let mut vue = self.vue;
                 egui::CentralPanel::default()
@@ -932,6 +961,7 @@ impl eframe::App for Fenetre {
                     Page::Accueil => self.accueil.pret(),
                     Page::Creation => vues,
                     Page::Atelier => self.atelier.pret(),
+                    Page::Voix => self.voix.pret(),
                     Page::Reglages => self.suivi.etat().systeme.is_some(),
                     Page::Modeles | Page::Outils => true,
                 };
@@ -995,6 +1025,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 mcp: mcp(&places),
                 accueil: Accueil::new(ctx, o.moteur.clone()),
                 atelier: PageAtelier::new(ctx, o.moteur.clone()),
+                voix: PageVoix::new(o.moteur.clone()),
                 programme: o.moteur.clone(),
                 suivi: Suivi::new(o.moteur, ctx),
                 ffmpeg: places.tool("ffmpeg"),
@@ -1042,7 +1073,11 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
             }
             match (o.montre.as_deref(), f.espaces.last_mut()) {
                 (Some("modeles"), _) => f.page = Page::Modeles,
-                (Some("atelier"), _) => f.va(Page::Atelier),
+                (Some(v @ ("atelier" | "reseau" | "mises")), _) => {
+                    f.va(Page::Atelier);
+                    f.atelier.nomme(v);
+                }
+                (Some("voix"), _) => f.va(Page::Voix),
                 (Some("reglages"), _) => f.va(Page::Reglages),
                 (Some(o @ ("skills" | "mcp" | "plugins" | "auto")), _) => {
                     f.va(Page::Outils);

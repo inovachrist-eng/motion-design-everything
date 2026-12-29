@@ -1,7 +1,9 @@
 //! The atelier: what was learnt here, and what the program lends. Each thing shows what it is made of.
 
+use crate::mises::Mises;
 use crate::moteur::Moteur;
 use crate::mouvement::{eveil, glisse};
+use crate::reseau::Reseau;
 use crate::son::{forme, Son};
 use crate::style::{
     self, bouton, dessin, ecris, etiquette, icone, l, machine, phrase, puce, texte, titre, touche,
@@ -139,18 +141,22 @@ enum Contenu {
     Rien,
 }
 enum Lu {
-    Image(ColorImage),
+    /// The picture, and a small one for the network.
+    Image(ColorImage, ColorImage),
     Pret(Contenu),
 }
 enum Demande {
     Vue(String),
     Contenu(Box<AtelierCard>),
+    /// The picture of a film, for the network.
+    Affiche(String),
     Detail(String),
 }
 enum Recu {
     Vue(
         Vec<AtelierCard>,
         HashMap<String, String>,
+        Vec<AtelierBond>,
         Option<Vec<String>>,
     ),
     Contenu(String, Lu),
@@ -161,7 +167,17 @@ pub enum Suite {
     Utilise(String),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Vue {
+    Objets,
+    Reseau,
+    Mises,
+}
 pub struct PageAtelier {
+    vue: Vue,
+    reseau: Reseau,
+    mises: Mises,
+    bonds: Vec<AtelierBond>,
     demande: Sender<Demande>,
     recu: Receiver<Recu>,
     ffmpeg: PathBuf,
@@ -171,11 +187,14 @@ pub struct PageAtelier {
     /// What the search found, the closest first.
     trouves: Option<Vec<String>>,
     contenus: HashMap<String, Option<Contenu>>,
+    petites: HashMap<String, TextureHandle>,
     genre: Option<AtelierKind>,
     cherche: String,
     choisi: Option<String>,
     detail: Option<Box<AtelierItem>>,
     son: Option<(String, Son)>,
+    /// The film pointed at in the network: what it holds stays lit.
+    film: Option<String>,
     page_du_haut: bool,
 }
 
@@ -192,26 +211,28 @@ fn lis(m: &Moteur, ffmpeg: &std::path::Path, c: &AtelierCard) -> Lu {
         // A component without its picture shows the last film it served in.
         let film = c.films.last().filter(|_| c.kind == AtelierKind::Composant);
         let vue = film.and_then(|f| m.rt.block_on(m.queue.library().picture(f, false)).ok());
-        return vue.and_then(|p| lis_image(&p)).map_or(rien, Lu::Image);
+        return vue.and_then(|p| lis_deux(&p)).unwrap_or(rien);
     };
     if c.kind == AtelierKind::Son {
         return forme(ffmpeg, &f, 96).map_or(rien, |o| Lu::Pret(Contenu::Onde(o)));
     }
-    lis_image(&f).map_or_else(
-        || {
-            std::fs::read_to_string(&f).map_or(Lu::Pret(Contenu::Rien), |t| {
-                Lu::Pret(Contenu::Code(coeur(&t, 16)))
-            })
-        },
-        Lu::Image,
-    )
+    lis_deux(&f).unwrap_or_else(|| {
+        std::fs::read_to_string(&f).map_or(Lu::Pret(Contenu::Rien), |t| {
+            Lu::Pret(Contenu::Code(coeur(&t, 16)))
+        })
+    })
 }
-fn lis_image(p: &std::path::Path) -> Option<ColorImage> {
+fn couleurs_de(i: &image::RgbaImage) -> ColorImage {
+    ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], i)
+}
+fn lis_deux(p: &std::path::Path) -> Option<Lu> {
+    let i = image::open(p).ok()?.thumbnail(760, 760);
+    let petite = i.thumbnail(150, 150).to_rgba8();
+    Some(Lu::Image(couleurs_de(&i.to_rgba8()), couleurs_de(&petite)))
+}
+pub fn lis_image(p: &std::path::Path) -> Option<ColorImage> {
     let i = image::open(p).ok()?.thumbnail(760, 760).to_rgba8();
-    Some(ColorImage::from_rgba_unmultiplied(
-        [i.width() as usize, i.height() as usize],
-        &i,
-    ))
+    Some(couleurs_de(&i))
 }
 fn travaille(m: Moteur, demandes: Receiver<Demande>, envoi: Sender<Recu>, ctx: Context) {
     let ffmpeg = m.places().tool("ffmpeg");
@@ -225,11 +246,16 @@ fn travaille(m: Moteur, demandes: Receiver<Demande>, envoi: Sender<Recu>, ctx: C
                     t.into_iter().map(|f| f.card.id).collect()
                 });
                 let films = v.films.into_iter().map(|f| (f.id, f.title)).collect();
-                Recu::Vue(v.cards, films, trouves)
+                Recu::Vue(v.cards, films, v.bonds, trouves)
             }
             Demande::Contenu(c) => {
                 let lu = lis(&m, &ffmpeg, &c);
                 Recu::Contenu(c.id, lu)
+            }
+            Demande::Affiche(id) => {
+                let vue = m.rt.block_on(m.queue.library().picture(&id, false)).ok();
+                let lu = vue.and_then(|p| lis_deux(&p));
+                Recu::Contenu(format!("film:{id}"), lu.unwrap_or(Lu::Pret(Contenu::Rien)))
             }
             Demande::Detail(id) => match m.atelier.detail(&id) {
                 Ok(d) => Recu::Detail(Box::new(d)),
@@ -250,6 +276,10 @@ impl PageAtelier {
         let (m, c) = (moteur.clone(), ctx.clone());
         std::thread::spawn(move || travaille(m, demandes, envoi, c));
         Self {
+            vue: Vue::Objets,
+            reseau: Reseau::default(),
+            mises: Mises::new(&moteur.places().engine),
+            bonds: Vec::new(),
             demande,
             recu,
             ffmpeg: moteur.places().tool("ffmpeg"),
@@ -258,27 +288,37 @@ impl PageAtelier {
             films: HashMap::new(),
             trouves: None,
             contenus: HashMap::new(),
+            petites: HashMap::new(),
             genre: None,
             cherche: String::new(),
             choisi: None,
             detail: None,
             son: None,
+            film: None,
             page_du_haut: false,
         }
     }
     pub fn entre(&mut self) {
         let _ = self.demande.send(Demande::Vue(self.cherche.clone()));
     }
+    /// `reseau` or `mises`: what a trial asks to see first.
+    pub fn nomme(&mut self, vue: &str) {
+        self.vue = match vue {
+            "reseau" => Vue::Reseau,
+            "mises" => Vue::Mises,
+            _ => Vue::Objets,
+        };
+    }
     pub fn sors(&mut self) {
         self.son = None;
     }
     pub fn pret(&self) -> bool {
-        self.cartes.is_some() && self.contenus.values().all(Option::is_some)
+        self.cartes.is_some() && self.mises.pret() && self.contenus.values().all(Option::is_some)
     }
     fn recois(&mut self, ctx: &Context) {
         while let Ok(r) = self.recu.try_recv() {
             match r {
-                Recu::Vue(c, f, t) => {
+                Recu::Vue(c, f, b, t) => {
                     // An item that changed is read again.
                     for n in &c {
                         let ancien = self.cartes.iter().flatten().find(|a| a.id == n.id);
@@ -286,16 +326,19 @@ impl PageAtelier {
                             self.contenus.remove(&n.id);
                         }
                     }
-                    (self.cartes, self.films, self.trouves) = (Some(c), f, t);
+                    (self.cartes, self.films, self.bonds, self.trouves) = (Some(c), f, b, t);
                 }
                 Recu::Contenu(id, lu) => {
                     let c = match lu {
                         Lu::Pret(c) => c,
-                        Lu::Image(i) => {
+                        Lu::Image(i, petite) => {
                             let lisse = TextureOptions {
                                 mipmap_mode: Some(egui::TextureFilter::Linear),
                                 ..TextureOptions::LINEAR
                             };
+                            let nom = format!("atelier-petite-{id}");
+                            let petite = ctx.load_texture(nom, petite, lisse);
+                            self.petites.insert(id.clone(), petite);
                             Contenu::Image(ctx.load_texture(format!("atelier-{id}"), i, lisse))
                         }
                     };
@@ -475,11 +518,16 @@ impl PageAtelier {
         let la = glisse(
             &ctx,
             ui.scope_id().with("detail"),
-            f32::from(u8::from(self.choisi.is_some())),
+            f32::from(u8::from(if self.vue == Vue::Mises {
+                self.mises.choisi.is_some()
+            } else {
+                self.choisi.is_some()
+            })),
             0.36,
         );
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.choisi = None;
+            self.mises.choisi = None;
         }
         if la > 0.005 {
             egui::Panel::right("piece")
@@ -493,7 +541,13 @@ impl PageAtelier {
                     let entier = Rect::from_min_size(r.min, vec2(400.0, r.height()));
                     ui.scope_builder(
                         egui::UiBuilder::new().max_rect(entier.shrink2(vec2(22.0, 0.0))),
-                        |ui| suite = self.piece(ui, film, t),
+                        |ui| {
+                            suite = if self.vue == Vue::Mises {
+                                self.mises.piece(ui, film, t)
+                            } else {
+                                self.piece(ui, film, t)
+                            }
+                        },
                     );
                 });
         }
@@ -504,8 +558,101 @@ impl PageAtelier {
                 top: 14,
                 bottom: 0,
             }))
-            .show(ui, |ui| self.galerie(ui, t));
+            .show(ui, |ui| {
+                self.tete(ui, t);
+                match self.vue {
+                    Vue::Reseau => self.toile(ui, t),
+                    _ => self.galerie(ui, t),
+                }
+            });
         suite
+    }
+
+    /// The title, the three ways to look, and the search.
+    fn tete(&mut self, ui: &mut Ui, t: &Teintes) {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 80.0), Sense::hover());
+        let g = ecris(
+            ui.painter(),
+            pos2(r.left(), r.top() + 40.0),
+            titre(l("Atelier", "Atelier"), 32.0, t.encre),
+        );
+        let champ = Rect::from_min_max(
+            pos2((r.right() - 270.0).max(g.right() + 380.0), r.top() + 21.0),
+            pos2(r.right() - 24.0, r.top() + 59.0),
+        );
+        let vues = Rect::from_min_max(
+            pos2(g.right() + 24.0, r.top() + 24.0),
+            pos2(champ.left(), r.top() + 58.0),
+        );
+        ui.scope_builder(egui::UiBuilder::new().max_rect(vues), |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (v, quoi, nom) in [
+                    (Vue::Objets, icone::ATELIER, l("Objets", "Items")),
+                    (Vue::Reseau, icone::RESEAU, l("Réseau", "Network")),
+                    (Vue::Mises, icone::MISE, l("Mises en page", "Layouts")),
+                ] {
+                    if puce(ui, quoi, nom, self.vue == v, t).clicked() && self.vue != v {
+                        self.vue = v;
+                        self.page_du_haut = true;
+                    }
+                }
+            });
+        });
+        // Beside the title: it takes no room of its own under it.
+        let mut coin = ui.new_child(egui::UiBuilder::new().max_rect(champ));
+        if chercher(&mut coin, &mut self.cherche, t) {
+            self.page_du_haut = true;
+            self.entre();
+        }
+    }
+    fn toile(&mut self, ui: &mut Ui, t: &Teintes) {
+        let Some(cartes) = self.cartes.take() else {
+            ui.label(phrase(
+                l("Je lis l’atelier.", "Reading the atelier."),
+                14.0,
+                t.doux,
+            ));
+            return;
+        };
+        self.reseau.suit(&cartes, &self.films, &self.bonds, |c| {
+            let rang = GENRES.iter().position(|k| *k == c.kind).unwrap_or(0);
+            (genre(c.kind).0, nomme(c).0.to_owned(), rang)
+        });
+        for c in &cartes {
+            if !self.contenus.contains_key(&c.id) && c.state != AtelierState::Archive {
+                self.contenus.insert(c.id.clone(), None);
+                let _ = self.demande.send(Demande::Contenu(Box::new(c.clone())));
+            }
+        }
+        for f in self.films.keys() {
+            let id = format!("film:{f}");
+            if !self.contenus.contains_key(&id) {
+                self.contenus.insert(id, None);
+                let _ = self.demande.send(Demande::Affiche(f.clone()));
+            }
+        }
+        let garde = self
+            .trouves
+            .as_ref()
+            .map(|l| l.iter().cloned().collect::<std::collections::HashSet<_>>());
+        let image = |id: &str| self.petites.get(id).cloned();
+        let ici = self.film.as_deref().or(self.choisi.as_deref());
+        let dit = self.reseau.montre(ui, garde.as_ref(), ici, image, t);
+        self.reseau.commandes(ui, t);
+        match dit {
+            Some(Some(id)) if id.starts_with("film:") => {
+                self.film = (self.film.as_ref() != Some(&id)).then_some(id);
+                self.choisi = None;
+            }
+            Some(Some(id)) => {
+                self.film = None;
+                self.choisis(&id);
+            }
+            Some(None) => (self.choisi, self.film) = (None, None),
+            None => {}
+        }
+        self.cartes = Some(cartes);
     }
 
     fn galerie(&mut self, ui: &mut Ui, t: &Teintes) {
@@ -515,21 +662,9 @@ impl PageAtelier {
         }
         defile.show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 80.0), Sense::hover());
-            ecris(
-                ui.painter(),
-                pos2(r.left(), r.top() + 40.0),
-                titre(l("Atelier", "Atelier"), 32.0, t.encre),
-            );
-            let champ = Rect::from_min_max(
-                pos2((r.right() - 290.0).max(r.left() + 150.0), r.top() + 20.0),
-                pos2(r.right() - 24.0, r.top() + 58.0),
-            );
-            // Beside the title: it takes no room of its own under it.
-            let mut coin = ui.new_child(egui::UiBuilder::new().max_rect(champ));
-            if chercher(&mut coin, &mut self.cherche, t) {
-                self.page_du_haut = true;
-                self.entre();
+            if self.vue == Vue::Mises {
+                self.mises.galerie(ui, &self.cherche, t);
+                return;
             }
             let cartes = self.cartes.take().unwrap_or_default();
             ui.horizontal_wrapped(|ui| {

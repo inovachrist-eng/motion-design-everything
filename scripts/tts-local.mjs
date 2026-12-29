@@ -131,6 +131,7 @@ Add-Type -AssemblyName System.Speech
 $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
 $match = $synth.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name.ToLower().StartsWith('${langPrefix}') } | Select-Object -First 1
 if ($match) { $synth.SelectVoice($match.VoiceInfo.Name) }
+$synth.Rate = ${Math.max(-10, Math.min(10, Math.round((Number.parseInt(rate, 10) || 0) / 6)))}
 $synth.SetOutputToWaveFile('${tmpWav.replace(/\\/g, '\\\\')}')
 $synth.Speak('${safeText}')
 $synth.Dispose()
