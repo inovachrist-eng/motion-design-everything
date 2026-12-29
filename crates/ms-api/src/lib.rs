@@ -2,6 +2,7 @@
 
 mod atelier;
 mod films;
+mod langage;
 mod portal;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -91,6 +92,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/audio/{filename}", get(serve_audio_file))
         .merge(films::routes())
         .merge(atelier::routes())
+        .merge(langage::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             metrics_middleware,

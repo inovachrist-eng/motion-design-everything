@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { atelierItemsOf, checkFilm, fileIn, shareCopy, strip, writeFiles } from './project-files.ts';
+import { atelierItemsOf, checkFilm, compileFilm, fileIn, refuseHandEditOfMadeFilm, shareCopy, strip, writeFiles } from './project-files.ts';
 
 let root: string;
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-projet-')); });
@@ -35,6 +35,13 @@ it('says at once what is wrong in film.json', () => {
   expect(checkFilm(root)).toMatchObject({ ok: false });
   writeFiles(root, [{ path: 'film.json', content: film({ couleur: '#102030' }) }]);
   expect(checkFilm(root)).toMatchObject({ ok: true, seconds: 3 });
+});
+
+it('keeps film.mde as the source of film.json', async () => {
+  expect(await compileFilm(root)).toBeNull();
+  expect(writeFiles(root, [{ path: 'film.mde', content: 'mde 5\nscene a 3s' }])).toEqual(['film.mde']);
+  expect(() => refuseHandEditOfMadeFilm(root, ['film.json'])).toThrow(/change film\.mde/);
+  expect(() => refuseHandEditOfMadeFilm(root, ['film.mde', 'titre.tsx'])).not.toThrow();
 });
 
 it('finds the twelve pictures around a second, at the pace of the film', () => {

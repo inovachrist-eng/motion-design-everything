@@ -63,6 +63,7 @@ Because trust is lost only once:
 | The person gives a video of themselves: editing and drawing around it | [video-filmee.md](references/video-filmee.md) |
 | Showreel, demo reel, film led by the music | [showreel.md](references/showreel.md) |
 | Every setting of film.json | [film-json.md](references/film-json.md) |
+| The same film in fewer words: `film.mde` | [film-mde.md](references/film-mde.md) |
 | Reuse what worked, store for later | [atelier](references/atelier.md) |
 | Visual direction | [direction.md](references/direction.md) |
 | Story, breakdown into scenes, voice | [recit.md](references/recit.md) |

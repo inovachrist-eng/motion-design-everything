@@ -14,7 +14,7 @@ import { apiRequest, compactJson, useProgramTools } from './client.ts';
 import { questionsFor } from './skills-loader.ts';
 
 const run = promisify(execFile);
-const TEXT = /\.(json|tsx?|jsx|wgsl|glsl|css|html|svg|md|txt|srt|csv)$/i;
+const TEXT = /\.(json|mde|tsx?|jsx|wgsl|glsl|css|html|svg|md|txt|srt|csv)$/i;
 const COPY = /\.(png|jpe?g|webp|svg|mp4|webm|mov|mp3|wav|ogg|m4a|glb|json|csv|txt|srt)$/i;
 const PICTURE: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const MAX_TEXT = 60_000;
@@ -90,6 +90,36 @@ export function writeFiles(root: string, changes: Change[]): string[] {
     fs.writeFileSync(r.file, r.data);
   }
   return ready.map((r) => r.name);
+}
+
+/**
+ * A film written in the MDE language: film.mde is the source, film.json is made from it by the program.
+ * Returns what is wrong in film.mde, line by line, or null when film.json is up to date (or there is no film.mde).
+ */
+export async function compileFilm(root: string): Promise<Record<string, unknown> | null> {
+  const source = path.join(root, 'film.mde');
+  if (!fs.existsSync(source)) return null;
+  const made = await apiRequest<{ ok: boolean; film: unknown; diagnostics: { severity: string; message: string; suggestion?: string; file: string; line: number; col: number }[] }>(
+    '/api/langage/compile', { method: 'POST', body: JSON.stringify({ path: source }) });
+  const say = (level: string) => made.diagnostics.filter((d) => d.severity === level).map((d) => `${d.file}:${d.line}:${d.col} ${d.message}${d.suggestion ? ` → ${d.suggestion}` : ''}`);
+  if (!made.ok) return { ok: false, errors: say('error').slice(0, 12), ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}) };
+  fs.writeFileSync(path.join(root, 'film.json'), `${JSON.stringify(made.film, null, 1)}\n`);
+  return say('warning').length ? { warnings: say('warning').slice(0, 6) } : null;
+}
+
+/** film.json is made from film.mde when there is one: a change goes to film.mde, or it would be lost. */
+export function refuseHandEditOfMadeFilm(root: string, names: string[]): void {
+  if (fs.existsSync(path.join(root, 'film.mde')) && names.some((n) => path.normalize(n) === 'film.json')) {
+    throw new Error('film.json is made from film.mde in this project: change film.mde instead, film.json follows.');
+  }
+}
+
+/** Compiles film.mde when there is one, then says what prevents film.json from being drawn. */
+export async function checkSource(root: string): Promise<Record<string, unknown>> {
+  const lang = await compileFilm(root);
+  if (lang && lang.ok === false) return lang;
+  const film = checkFilm(root);
+  return lang?.warnings ? { ...film, warnings: [...(lang.warnings as string[]), ...((film.warnings as string[]) ?? [])] } : film;
 }
 
 /** What prevents film.json from being drawn, said shortly. */
@@ -179,17 +209,19 @@ export async function shareCopy(root: string, name: string | undefined, megabyte
 export function registerProjectFiles(server: McpServer, repo: string): void {
   const project = z.string().min(1).describe('Id of the project, or full path of its folder');
 
-  server.tool('project_write', 'Write the files of a project: film.json, components, data, notes. Send all of them in one call; the answer says what is wrong in film.json. To change a file, prefer edits: only the words that change. To bring a picture, a voice or data from this computer, give from.', {
+  server.tool('project_write', 'Write the files of a project: film.json (or film.mde, the shorter MDE language: get_skill "mde/film-mde"), components, data, notes. Send all of them in one call; the answer says what is wrong in the film, with the line for film.mde. When film.mde exists, film.json is made from it: change film.mde. To change a file, prefer edits: only the words that change. To bring a picture, a voice or data from this computer, give from.', {
     project,
     files: z.array(z.object({
-      path: z.string().min(1).describe('In the project: film.json, enseigne.tsx, donnees/ventes.json, medias/rue.jpg'),
+      path: z.string().min(1).describe('In the project: film.json or film.mde, enseigne.tsx, donnees/ventes.json, medias/rue.jpg'),
       content: z.string().max(400_000).optional().describe('The whole file'),
       edits: z.array(z.object({ old: z.string().min(1), new: z.string() })).max(60).optional().describe('Exact text to replace, there once in the file'),
       from: z.string().optional().describe('Full path of a media or data file to copy'),
     })).min(1).max(40),
   }, ({ project, files }) => answer(async () => {
     const root = await folderOf(project);
-    return [text({ written: writeFiles(root, files), film: checkFilm(root) })];
+    refuseHandEditOfMadeFilm(root, files.map((f) => f.path));
+    const written = writeFiles(root, files);
+    return [text({ written, film: await checkSource(root) })];
   }));
 
   server.tool('project_read', 'Read a file of a project. A picture is returned as a picture, light enough to be looked at; full: true gives it whole, three times heavier, for a doubt on a detail.', { project, path: z.string().min(1), full: z.boolean().optional() }, ({ project, path: name, full }) => answer(async () => {
@@ -210,7 +242,7 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     around: z.object({ scene: z.string().min(1), sec: z.number().min(0) }).optional().describe('To judge a movement: twelve pictures in a row, at the pace of the film, around this second of this scene'),
   }, ({ project, at, scenes, around }) => answer(async () => {
     const root = await folderOf(project);
-    const film = checkFilm(root);
+    const film = await checkSource(root);
     if (film.ok !== true) return [text({ ok: false, film })];
     if (around) { scenes = [around.scene]; at = strip(root, around.sec); }
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(repo, 'scripts', 'render-artistique.mjs'),

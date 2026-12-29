@@ -1,0 +1,175 @@
+# Du JSON au langage MDE
+
+Écrit le 29 décembre 2026, sur la branche `dsl-mde`. Analyse de `mde.json`, puis le langage qui le remplace à l'écriture sans rien changer pour les moteurs. Tout ce qui est marqué **fait** est codé et testé ; le reste est proposé.
+
+## En bref
+
+- **Fait :** un langage texte, `film.mde`, compilé en Rust (`crates/ms-mde-lang`, aucune dépendance) en `film.json`. Tous les moteurs continuent de lire `film.json` : rien ne change pour le rendu.
+- **Les forces du JSON sont gardées par construction :** tout `film.json` est déjà un `film.mde` valide, et l'outil de migration réécrit n'importe quel `film.json` en texte MDE qui redonne exactement le même film. Vérifié sur les 16 films du dépôt (mesuré, test `corpus.rs`).
+- **Les faiblesses sont comblées :** valeurs nommées, modèles réutilisables, boucles, conditions, unités, calculs, commentaires, texte de plusieurs lignes, et des erreurs en français avec la ligne, la colonne et la correction proposée.
+- **Mesuré sur NEXORA :** 12 613 caractères de JSON deviennent 7 373 caractères de MDE (−42 %, sans commentaires ni indentation), et l'appareil photo, décrit deux fois dans le JSON, l'est une seule fois. Le texte se compile en un film identique au JSON d'origine (test `nexora_reecrit`).
+- **Pas encore mesuré :** le nombre de jetons et le taux de réussite avec de vraies IA, modestes et avancées. C'est l'essai 1 du protocole, plus bas.
+
+## 1. Ce qu'est `mde.json` aujourd'hui
+
+Trois formats JSON vivent dans le dépôt :
+
+| Format | Fichier | Rôle |
+| --- | --- | --- |
+| `mde/v5` | `film.json`, `*.mde.json` | **Le format principal** : scènes, calques, `scene-3d`, `scene-hdr`. C'est celui que la méthode `mde` fait écrire. |
+| `mde/v9` | `film.json` du film à voix | Documentaire guidé par la voix (actes, séquences, beats). |
+| `mde/v6`, `mde/v7` | `storyboard.mde.json` | Anciens storyboards à mises en page. |
+
+Le langage vise `mde/v5` : ses raccourcis (`scene`, `calque`, `objet`…) en suivent la forme. Les deux autres formats passent aussi, dans la forme générale du langage, sans raccourci dédié (voir « Suite »).
+
+## 2. Les forces de `mde.json`, à garder
+
+| # | Force | Pourquoi elle compte |
+| --- | --- | --- |
+| F1 | **Toutes les IA connaissent JSON** | Aucune IA n'a à apprendre la syntaxe ; les modèles modestes savent produire du JSON valide, souvent avec un mode dédié. |
+| F2 | **Un seul format lu partout** | Le moteur 3D Rust, le moteur web TypeScript, les validateurs, le MCP, le portail et le cache lisent le même fichier. |
+| F3 | **Déclaratif** | Le fichier dit ce qui se voit, le moteur décide comment. D'où le cache par scène et un rendu identique d'une fois à l'autre. |
+| F4 | **Un vocabulaire de métier** | `sol`, `objets`, `matiere`, `cles`, `lieu` : les mots d'un réalisateur, en français. |
+| F5 | **Des raccourcis puissants** | `lieu`, `repete`, `$assets.x`, `$data.x`, `$voice.mot` disent beaucoup en un mot. |
+| F6 | **Un refus clair des noms inconnus** | Les validateurs refusent un réglage inconnu avec la liste des bons. |
+| F7 | **Facile à modifier par morceaux** | `project_write` avec `edits` ne remplace que les mots qui changent. |
+| F8 | **Extensible sans casser** | Une clé nouvelle ne gêne pas les anciens films. |
+
+## 3. Ses faiblesses, à combler
+
+| # | Faiblesse | Exemple mesuré dans le dépôt |
+| --- | --- | --- |
+| W1 | **Verbeux** | Guillemets, virgules et accolades partout. Trois niveaux (`layers` → objet → `props`) pour dire « un calque ». |
+| W2 | **Aucune réutilisation** | NEXORA décrit deux fois le même appareil photo, environ 4 000 caractères copiés. Une correction doit être faite deux fois. |
+| W3 | **Aucun calcul** | Les quatre lampes de NEXORA sont écrites à la main, avec des positions comme `0.6576093065034891` calculées ailleurs. |
+| W4 | **Aucune unité** | Secondes, mètres et degrés sont implicites ; le nom `durationSec` porte l'unité à la place du nombre. |
+| W5 | **Aucun commentaire** | Impossible d'expliquer un choix dans le fichier même. |
+| W6 | **Des erreurs sans ligne** | `JSON.parse` dit « position 4321 », les validateurs donnent un chemin (`scenes[2].layers[0]`), pas une ligne. |
+| W7 | **Fragile** | Une virgule en trop refuse tout le fichier, une erreur à la fois. Une clé donnée deux fois passe sans bruit : la dernière gagne. |
+| W8 | **Le code dans une chaîne** | Le WGSL tient sur une ligne, avec ses `\n` échappés. |
+| W9 | **Rien de commun entre films** | Ce qui se répète d'un film à l'autre est copié. |
+| W10 | **Pas de valeur par défaut** | `narrationMode` et `transition` sont répétés dans chaque scène. |
+
+## 4. Faisable, et comment sans risque
+
+**Oui, et sans toucher aux moteurs.** Le langage se compile en `film.json`, exactement le format d'aujourd'hui. C'est la règle de [mde-langage.md](mde-langage.md) : « un projet d'aujourd'hui doit donner la même image demain ».
+
+- **Le noyau est en Rust**, comme voulu : `crates/ms-mde-lang`, environ 3 900 lignes, sans aucune dépendance. Mesuré sur la machine distante (4 cœurs), pas sur ton PC : le programme se construit en 2 s, et un film de 173 Ko se compile en 6 ms environ.
+- **Le premier risque est connu** : les IA ne connaissent pas encore ce langage. Trois parades sont en place. Le JSON reste accepté tel quel (F1 n'est jamais perdu). La syntaxe reste proche du JSON. Chaque erreur dit quoi écrire à la place. Il reste à mesurer, avec de vraies IA, que la réussite ne baisse pas (essai 1).
+- **Sans ton PC :** tout ce qui est ici a été écrit et vérifié sur une machine distante (compilation, tests, aller-retour des 16 films). Le rendu vidéo, lui, n'a pas été lancé : il dépend de ton PC. Comme le langage produit le même `film.json`, le rendu ne peut pas changer ; seul le passage complet par Motion Studio reste à essayer chez toi.
+
+## 5. Le langage
+
+### Les principes
+
+1. **Un sur-ensemble de JSON.** Un `film.json` est un `film.mde` valide. Les habitudes du JSON passent : deux-points, virgules, guillemets.
+2. **Les mêmes clés que `film.json`.** Aucun vocabulaire de plus à apprendre pour les réglages : `sol`, `objets`, `durationSec` restent eux-mêmes.
+3. **Une instruction par ligne.** `clé valeur`. Plusieurs valeurs à la suite font une liste : `position 0 1.6 7`.
+4. **Des raccourcis selon l'endroit.** `scene` au premier niveau, `calque` dans une scène, `objet` dans un calque 3D, `cle` dans un objet.
+5. **Le résultat est toujours `film.json`.** Le langage ne décide rien du rendu.
+
+### Le même film, en JSON puis en MDE
+
+```json
+{ "$schema": "mde/v5", "schemaVersion": "5.0.0", "title": "Ma première vidéo",
+  "scenes": [{ "id": "boule", "title": "La boule tombe", "durationSec": 4, "narrationMode": "silent",
+    "layers": [
+      { "use": "scene-3d", "props": { "sol": "studio", "vue": { "position": [0, 1.6, 7], "regard": [0, 1.3, 0] },
+        "objets": [{ "forme": "sphere", "matiere": "laque",
+          "cles": [{ "a": 0, "position": [0, 5, 0] }, { "a": 0.6, "position": [0, 0, 0], "elan": "lance" }] }] } },
+      { "use": "./titre.tsx", "de": 0.8, "props": { "texte": "Bonjour" } } ] }] }
+```
+
+```mde
+mde 5
+title "Ma première vidéo"
+
+scene boule "La boule tombe" 4s {
+  narrationMode silent
+  calque scene-3d {
+    sol studio
+    vue { position 0 1.6 7, regard 0 1.3 0 }
+    objet sphere {
+      matiere laque
+      cle 0s { position 0 5 0 }
+      cle 600ms { position 0 0 0, elan lance }
+    }
+  }
+  calque ./titre.tsx { de 0.8s, texte Bonjour }
+}
+```
+
+### Ce que le langage ajoute
+
+| Faiblesse | Ce qui la comble | Exemple |
+| --- | --- | --- |
+| W1 | Mots sans guillemets, listes sans crochets, raccourcis | `calque image { src $assets.rue }` |
+| W2, W9 | `soit`, `modele` / `inclure`, `importe` | `modele titre(texte, couleur = "#fff") { … }` puis `inclure titre { texte Bonjour }` |
+| W3 | `pour`, `si` / `sinon`, calculs entre parenthèses | `pour angle dans [45, 135, 225, 315] { … position (0.93 * sin($angle)) 0.169 0 }` |
+| W4 | Unités converties et vérifiées | `4s`, `600ms`, `1.5min`, `20cm`, `90deg`, `1.57rad` ; `durationSec 4m` est signalé |
+| W5 | Commentaires | `// …` et `/* … */` |
+| W6 | Erreurs situées, et une carte de chaque valeur vers sa ligne | `film.mde:3:30: erreur [nom-inconnu] $titre n'est pas défini` + `aide : vouliez-vous dire « $titres »` |
+| W7 | Toutes les erreurs d'un coup, et un doublon est une erreur | `fps 30` puis `fps 24` : « « fps » est déjà donné dans ce bloc » |
+| W8 | Texte brut entre accents graves, sur plusieurs lignes | ``code `fn forme(…) { … }` `` |
+| W10 | `defaut scene { … }` et `defaut calque <use> { … }` | une ligne remplace la même clé répétée dans chaque scène |
+
+**Une limite voulue.** Un calcul entre parenthèses est fait à la compilation. Une formule que le moteur calcule à chaque image (`sin(t * 3.)`) reste un texte entre guillemets, comme aujourd'hui ; écrite entre parenthèses, l'erreur le dit. Le moteur saura les lire à l'étape 2 de [mde-langage.md](mde-langage.md).
+
+La référence complète, écrite pour les IA, est [film-mde.md](../../.agents/skills/mde/references/film-mde.md).
+
+## 6. Les trois étapes demandées
+
+### Étape 1 : atteindre les forces (fait)
+
+| Force | Comment elle est atteinte | Preuve |
+| --- | --- | --- |
+| F1 | Le JSON est accepté tel quel | test `a_json_film_is_already_a_mde_text` ; les 16 films du dépôt se compilent identiques au `JSON.parse` de Node, et NEXORA ressort au caractère près (vérifié à la main) |
+| F2 | La sortie est toujours `film.json` | aucun moteur modifié |
+| F3, F4, F8 | Les clés de `film.json` restent les mêmes | le langage n'en invente aucune |
+| F5 | `$assets`, `$data`, `$voice` passent tels quels | test `quoted_words_stay_text` |
+| F6 | Les validateurs de toujours tournent sur le `film.json` produit | `validate-mde.mjs` donne le même rapport pour `ma-video.mde.json` et sa version `.mde` (vérifié à la main) |
+| F7 | `edits` marche sur `film.mde`, un texte comme un autre | `project_write` accepte `film.mde` |
+| Migration | `mde-lang decompile` réécrit un `film.json` en texte, et vérifie lui-même qu'il redonne le même film | test `every_film_of_the_repository_comes_back_identical` |
+
+### Étape 2 : combler les faiblesses (fait)
+
+Le tableau de la partie 5. Chaque point a son test dans `crates/ms-mde-lang/tests/langage.rs`.
+
+### Étape 3 : aller plus loin (fait en partie)
+
+- **Fait :** `defaut`, `si` / `sinon`, `importe` (limité au dossier du film), une carte de chaque valeur vers sa ligne (`--map`), les unités vérifiées selon la clé, la trigonométrie en degrés comme les angles du film.
+- **Fait :** le MCP. Une IA écrit `film.mde` avec `project_write` ; Motion Studio le compile en `film.json` (route `/api/langage/compile`) et répond avec les erreurs ligne par ligne. Écrire `film.json` à la main quand `film.mde` existe est refusé, pour ne pas perdre la modification au prochain passage.
+- **Fait :** `render-artistique.mjs` et `validate-mde.mjs` acceptent un `.mde` directement.
+
+## 7. Mesures
+
+Mesuré le 29 décembre 2026 avec `mde-lang mesure`, en caractères. Le texte MDE est celui que produit la migration automatique, sans modèle ni boucle : c'est le gain le plus faible.
+
+| Film | JSON compact | MDE, sans indentation | Écart |
+| --- | --- | --- | --- |
+| `examples/premiere-video` | 626 | 445 | −29 % |
+| `examples/losange-cube` | 594 | 430 | −28 % |
+| `examples/le-chemin-de-l-eau` | 3 352 | 2 636 | −21 % |
+| `examples/visite-des-effets` | 4 940 | 3 995 | −19 % |
+| `examples/visite-3d` | 1 773 | 1 470 | −17 % |
+| NEXORA, migration automatique | 12 613 | 11 022 | −13 % |
+| **NEXORA, réécrit avec modèle et boucle** | 12 613 (tel qu'écrit) | 7 373 | **−42 %** |
+| Les 16 films | 181 488 | 161 148 | −11 % |
+
+Contre le JSON tel qu'il est écrit dans le dépôt, indenté, l'écart est bien plus grand (364 601 caractères contre 218 946 avec l'indentation). En jetons, ce sont des **estimations** : l'essai 1 les mesurera avec chaque modèle.
+
+## 8. Ce qui n'a pas été vérifié
+
+- **Le rendu vidéo.** Pas lancé : il dépend de ton PC. Le langage produit le même `film.json`, donc la même image ; le passage `film.mde` → MCP → Motion Studio → vidéo reste à essayer chez toi.
+- **La route `/api/langage/compile` avec Motion Studio lancé.** Sa réponse est testée, pas l'appel HTTP réel depuis le MCP.
+- **La compilation Windows.** Le code n'utilise que la bibliothèque standard ; le pipeline GitHub le dira.
+- **Les IA.** Ni les jetons réels ni le taux de réussite des modèles modestes n'ont été mesurés.
+
+## 9. Suite proposée
+
+1. **Essai 1, avant d'aller plus loin** : les dix tâches du protocole (créer une scène, corriger une erreur, modifier un long film…), en JSON et en MDE, avec un modèle modeste, un intermédiaire et un avancé, cinq fois chacune. Adopter le MDE par défaut s'il réduit les jetons d'au moins 25 % sans baisser la réussite d'aucun modèle.
+2. **Les formules du moteur** (étape 2 de [mde-langage.md](mde-langage.md)) : une syntaxe `= sin(t * 3.)` qui reste un texte pour `film.json`, mais vérifiée à la compilation.
+3. **`garantit`** (étape 7) : les promesses sur l'image, écrites dans le langage.
+4. **L'atelier en `.mde`** : un modèle sauvegardé s'importe d'un film à l'autre avec `importe`.
+5. **Des raccourcis pour le film à voix `mde/v9`** : `acte`, `sequence`, `beat`.
+6. **Un éditeur** : coloration et erreurs en direct dans VS Code et dans la fenêtre de Motion Studio.

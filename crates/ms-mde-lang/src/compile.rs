@@ -1,0 +1,1955 @@
+//! Du texte MDE à film.json.
+//!
+//! Tout film.json est déjà un texte MDE valide : le langage ajoute des raccourcis
+//! (`scene`, `calque`, `objet`, `cle`…), des valeurs nommées (`soit`), des modèles réutilisables
+//! (`modele` / `inclure`), des boucles (`pour`), des unités (`4s`, `20cm`, `90deg`)
+//! et des calculs (`($i * 0.5s)`). Le résultat est toujours le film.json que les moteurs lisent.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+use crate::diag::{suggest, Diag, Severity};
+use crate::expr::{self, ExprError};
+use crate::lexer::{lex, Dim, Tok, Token, Unit};
+use crate::value::{join_key, Value};
+
+pub struct Output {
+    pub value: Value,
+    pub diags: Vec<Diag>,
+    /// Pour chaque élément de film.json, la ligne du texte qui l'a écrit : `scenes[0].layers[1]` → `film.mde:12:3`.
+    pub map: Vec<(String, String)>,
+}
+
+impl Output {
+    pub fn ok(&self) -> bool {
+        !self.diags.iter().any(Diag::is_error)
+    }
+
+    pub fn map_value(&self) -> Value {
+        Value::Obj(
+            self.map
+                .iter()
+                .map(|(p, l)| (p.clone(), Value::Str(l.clone())))
+                .collect(),
+        )
+    }
+
+    /// La ligne du texte qui a écrit ce chemin de film.json, ou celle de son parent le plus proche.
+    pub fn locate(&self, path: &str) -> Option<&str> {
+        let mut p = path.to_string();
+        loop {
+            if let Some((_, l)) = self.map.iter().find(|(k, _)| *k == p) {
+                return Some(l);
+            }
+            let cut = p.rfind(['.', '['])?;
+            p.truncate(cut);
+        }
+    }
+}
+
+/// Mots qui commencent une instruction partout.
+pub const UNIVERSAL: [&str; 6] = ["soit", "modele", "inclure", "pour", "si", "sinon"];
+pub const ROOT_WORDS: [&str; 6] = ["mde", "scene", "asset", "data", "defaut", "importe"];
+pub const SCENE_WORDS: [&str; 2] = ["calque", "cue"];
+pub const PROPS3D_WORDS: [&str; 4] = ["objet", "nuee", "lumiere", "etape"];
+pub const KEYED_WORDS: [&str; 1] = ["cle"];
+/// Dans un calque, ces clés vont au calque ; toutes les autres vont dans ses `props`.
+pub const LAYER_KEYS: [&str; 5] = ["place", "marge", "style", "de", "a"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Root,
+    Scene,
+    /// Le corps d'un `calque` : les clés de calque et les props mêlées.
+    Layer {
+        three_d: bool,
+    },
+    /// Les props d'un calque `scene-3d` ou `scene-hdr`.
+    Props3d,
+    /// Un objet ou une nuée : accepte `cle`.
+    Keyed,
+    Generic,
+}
+
+impl Kind {
+    pub fn words(self) -> Vec<&'static str> {
+        let mut w: Vec<&str> = UNIVERSAL.to_vec();
+        match self {
+            Kind::Root => w.extend(ROOT_WORDS),
+            Kind::Scene => w.extend(SCENE_WORDS),
+            Kind::Layer { three_d: true } | Kind::Props3d => w.extend(PROPS3D_WORDS),
+            Kind::Keyed => w.extend(KEYED_WORDS),
+            _ => {}
+        }
+        w
+    }
+}
+
+pub fn is_3d(use_: &str) -> bool {
+    use_ == "scene-3d" || use_ == "scene-hdr"
+}
+
+pub fn expected_dim(key: &str) -> Option<Dim> {
+    match key {
+        "durationSec" | "atSec" | "duration" | "de" | "a" | "debut" | "fadeSec" | "minDuration"
+        | "maxDuration" => Some(Dim::Time),
+        "taille" | "position" | "regard" | "eau" => Some(Dim::Length),
+        "tourne" => Some(Dim::Angle),
+        _ => None,
+    }
+}
+
+fn dim_name(d: Dim) -> &'static str {
+    match d {
+        Dim::Time => "une durée (s, ms, min)",
+        Dim::Length => "une longueur (m, cm, mm)",
+        Dim::Angle => "un angle (deg, rad)",
+    }
+}
+
+type Obj = Vec<(String, Value)>;
+
+struct File {
+    name: String,
+    dir: Option<PathBuf>,
+    toks: Vec<Token>,
+}
+
+struct Macro {
+    params: Vec<(String, Option<Value>)>,
+    file: usize,
+    start: usize,
+    end: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Cur {
+    f: usize,
+    pos: usize,
+    end: usize,
+}
+
+/// Où va une clé écrite dans un bloc.
+enum Sink<'a> {
+    Obj(&'a mut Obj),
+    Layer {
+        layer: &'a mut Obj,
+        props: &'a mut Obj,
+        props_given: &'a mut bool,
+    },
+}
+
+impl Sink<'_> {
+    /// L'objet qui reçoit `key`, et son chemin relatif.
+    fn route(&mut self, key: &str, path: &str) -> (&mut Obj, String) {
+        match self {
+            Sink::Obj(o) => (o, path.to_string()),
+            Sink::Layer { layer, props, .. } => {
+                if LAYER_KEYS.contains(&key) {
+                    (layer, path.to_string())
+                } else {
+                    (props, join_key(path, "props"))
+                }
+            }
+        }
+    }
+}
+
+struct Parsed {
+    v: Value,
+    unit: Option<Unit>,
+    line: u32,
+    col: u32,
+}
+
+pub struct Compiler {
+    files: Vec<File>,
+    diags: Vec<Diag>,
+    map: Vec<(String, String)>,
+    macros: HashMap<String, Macro>,
+    scopes: Vec<HashMap<String, Value>>,
+    imported: HashSet<PathBuf>,
+    default_scene: Option<(Obj, Cur)>,
+    default_layers: Vec<(String, Obj)>,
+    depth: usize,
+}
+
+pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output {
+    let mut c = Compiler {
+        files: vec![],
+        diags: vec![],
+        map: vec![],
+        macros: HashMap::new(),
+        scopes: vec![HashMap::new()],
+        imported: HashSet::new(),
+        default_scene: None,
+        default_layers: vec![],
+        depth: 0,
+    };
+    let f = c.add_file(text, file_name, dir);
+    let end = c.files[f].toks.len() - 1;
+    let mut cur = Cur { f, pos: 0, end };
+    let mut root: Obj = vec![];
+    c.skip_newlines(&mut cur);
+    if c.tok(&cur) == &Tok::LBrace {
+        // Un film.json tel quel.
+        cur.pos += 1;
+        c.block(&mut cur, &mut Sink::Obj(&mut root), Kind::Root, "", true);
+        c.skip_separators(&mut cur);
+        if c.tok(&cur) != &Tok::Eof {
+            c.error_at(
+                &cur,
+                "texte-en-trop",
+                "du texte suit l'accolade qui ferme le film".into(),
+                Some("un film tient dans un seul objet { … }".into()),
+            );
+        }
+    } else {
+        c.block(&mut cur, &mut Sink::Obj(&mut root), Kind::Root, "", false);
+    }
+    c.apply_defaults(&mut root);
+    let mut seen = HashSet::new();
+    c.diags
+        .retain(|d| seen.insert((d.file.clone(), d.line, d.col, d.code, d.message.clone())));
+    Output {
+        value: Value::Obj(root),
+        diags: c.diags,
+        map: c.map,
+    }
+}
+
+/// Compile un fichier `.mde` : ses `importe` sont lus à partir de son dossier.
+pub fn compile_file(path: &Path) -> std::io::Result<Output> {
+    let text = std::fs::read_to_string(path)?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(compile_source(&text, &name, path.parent()))
+}
+
+impl Compiler {
+    fn add_file(&mut self, text: &str, name: &str, dir: Option<&Path>) -> usize {
+        let toks = lex(text, name, &mut self.diags);
+        self.files.push(File {
+            name: name.into(),
+            dir: dir.map(Path::to_path_buf),
+            toks,
+        });
+        self.files.len() - 1
+    }
+
+    fn tok(&self, c: &Cur) -> &Tok {
+        if c.pos >= c.end {
+            return &Tok::Eof;
+        }
+        &self.files[c.f].toks[c.pos].tok
+    }
+
+    fn token(&self, c: &Cur) -> &Token {
+        let toks = &self.files[c.f].toks;
+        &toks[c.pos.min(c.end).min(toks.len() - 1)]
+    }
+
+    fn peek(&self, c: &Cur, n: usize) -> &Tok {
+        let p = Cur {
+            pos: c.pos + n,
+            ..*c
+        };
+        self.tok(&p)
+    }
+
+    /// Cette instruction ouvre-t-elle un bloc `{` avant la fin de la ligne ?
+    fn line_opens_block(&self, c: &Cur) -> bool {
+        let mut p = *c;
+        p.pos += 1;
+        loop {
+            match self.tok(&p) {
+                Tok::LBrace => return true,
+                Tok::Newline | Tok::Semi | Tok::Comma | Tok::RBrace | Tok::Eof => return false,
+                _ => p.pos += 1,
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn diag(
+        &mut self,
+        sev: Severity,
+        f: usize,
+        line: u32,
+        col: u32,
+        code: &'static str,
+        message: String,
+        aide: Option<String>,
+    ) {
+        let file = self.files[f].name.clone();
+        self.diags.push(Diag {
+            severity: sev,
+            code,
+            message,
+            aide,
+            file,
+            line,
+            col,
+        });
+    }
+
+    fn error_at(&mut self, c: &Cur, code: &'static str, message: String, aide: Option<String>) {
+        let (l, co) = {
+            let t = self.token(c);
+            (t.line, t.col)
+        };
+        self.diag(Severity::Error, c.f, l, co, code, message, aide);
+    }
+
+    fn skip_newlines(&self, c: &mut Cur) {
+        while self.tok(c) == &Tok::Newline {
+            c.pos += 1;
+        }
+    }
+
+    fn skip_separators(&self, c: &mut Cur) {
+        while matches!(self.tok(c), Tok::Newline | Tok::Semi | Tok::Comma) {
+            c.pos += 1;
+        }
+    }
+
+    fn at_statement_end(&self, c: &Cur) -> bool {
+        matches!(
+            self.tok(c),
+            Tok::Newline | Tok::Semi | Tok::Comma | Tok::RBrace | Tok::Eof
+        )
+    }
+
+    /// Saute jusqu'à la fin de l'instruction, en respectant les blocs ouverts.
+    fn skip_statement(&self, c: &mut Cur) {
+        let mut depth = 0i32;
+        loop {
+            match self.tok(c) {
+                Tok::Eof => return,
+                Tok::LBrace | Tok::LBrack | Tok::LParen => depth += 1,
+                Tok::RBrace | Tok::RBrack | Tok::RParen => {
+                    if depth == 0 {
+                        return;
+                    }
+                    depth -= 1;
+                }
+                Tok::Newline | Tok::Semi | Tok::Comma if depth == 0 => return,
+                _ => {}
+            }
+            c.pos += 1;
+        }
+    }
+
+    /// L'indice du `}` qui ferme le `{` situé en `open`.
+    fn matching(&self, c: &Cur, open: usize) -> Option<usize> {
+        let toks = &self.files[c.f].toks;
+        let mut depth = 0i32;
+        for (i, t) in toks.iter().enumerate().take(c.end).skip(open) {
+            match t.tok {
+                Tok::LBrace => depth += 1,
+                Tok::RBrace => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(i);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn record(&mut self, path: &str, line: u32, col: u32, f: usize) {
+        if !path.is_empty() {
+            self.map.push((
+                path.to_string(),
+                format!("{}:{line}:{col}", self.files[f].name),
+            ));
+        }
+    }
+
+    // ---------------------------------------------------------------- blocs
+
+    /// Lit des instructions jusqu'à `}` (si `closing`) ou jusqu'à la fin de `c`.
+    fn block(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str, closing: bool) {
+        let open = (c.pos.saturating_sub(1), *c);
+        if kind != Kind::Root {
+            self.scopes.push(HashMap::new());
+        }
+        loop {
+            self.skip_separators(c);
+            match self.tok(c) {
+                Tok::RBrace => {
+                    if closing {
+                        c.pos += 1;
+                        break;
+                    }
+                    self.error_at(
+                        c,
+                        "accolade",
+                        "accolade fermante « } » en trop".into(),
+                        Some("supprimez-la, ou ouvrez le bloc qu'elle ferme".into()),
+                    );
+                    c.pos += 1;
+                }
+                Tok::Eof => {
+                    if closing {
+                        let oc = Cur {
+                            pos: open.0,
+                            ..open.1
+                        };
+                        self.error_at(
+                            &oc,
+                            "accolade",
+                            "ce bloc n'est jamais fermé".into(),
+                            Some("ajoutez « } » à la fin du bloc".into()),
+                        );
+                    }
+                    break;
+                }
+                _ => {
+                    let before = c.pos;
+                    self.statement(c, sink, kind, path);
+                    if !self.at_statement_end(c) {
+                        self.error_at(
+                            c,
+                            "fin-attendue",
+                            "fin de ligne attendue ici".into(),
+                            Some("une instruction par ligne, ou séparées par « ; »".into()),
+                        );
+                        self.skip_statement(c);
+                    }
+                    if c.pos == before {
+                        c.pos += 1;
+                    }
+                }
+            }
+        }
+        if kind != Kind::Root {
+            self.scopes.pop();
+        }
+    }
+
+    fn statement(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str) {
+        let start = *c;
+        let (line, col) = {
+            let t = self.token(c);
+            (t.line, t.col)
+        };
+        let key = match self.tok(c).clone() {
+            Tok::Word(w) => {
+                // `scene: …` reste une clé ordinaire : les raccourcis s'écrivent sans deux-points.
+                if self.peek(c, 1) != &Tok::Colon && self.keyword(c, sink, kind, path, &w) {
+                    return;
+                }
+                w
+            }
+            Tok::Str(s) => s,
+            other => {
+                let what = match other {
+                    Tok::Num(..) => "un nombre",
+                    Tok::LBrace => "« { »",
+                    Tok::LBrack => "« [ »",
+                    _ => "ce signe",
+                };
+                self.error_at(
+                    c,
+                    "cle-attendue",
+                    format!("une clé est attendue, pas {what}"),
+                    Some("écrivez « nom valeur », par exemple « fps 30 »".into()),
+                );
+                self.skip_statement(c);
+                return;
+            }
+        };
+        c.pos += 1;
+        if self.tok(c) == &Tok::Colon {
+            c.pos += 1;
+            self.skip_newlines(c);
+        }
+        // `props { … }` dans un calque : les props écrites à part.
+        if let Sink::Layer {
+            props, props_given, ..
+        } = sink
+        {
+            if key == "props" && self.tok(c) == &Tok::LBrace {
+                c.pos += 1;
+                **props_given = true;
+                let three_d = matches!(kind, Kind::Layer { three_d: true });
+                let p = join_key(path, "props");
+                self.block(
+                    c,
+                    &mut Sink::Obj(props),
+                    if three_d {
+                        Kind::Props3d
+                    } else {
+                        Kind::Generic
+                    },
+                    &p,
+                    true,
+                );
+                return;
+            }
+        }
+        let child = {
+            let (_, base) = sink.route(&key, path);
+            join_key(&base, &key)
+        };
+        let values = self.values(c, &child);
+        if values.is_empty() {
+            self.error_at(
+                c,
+                "valeur-manquante",
+                format!("« {key} » n'a pas de valeur"),
+                Some(format!("écrivez « {key} valeur » sur la même ligne")),
+            );
+            return;
+        }
+        for p in &values {
+            self.check_dim(&key, p, start.f);
+        }
+        let value = if values.len() == 1 {
+            values
+                .into_iter()
+                .next()
+                .map(|p| p.v)
+                .unwrap_or(Value::Null)
+        } else {
+            Value::Arr(values.into_iter().map(|p| p.v).collect())
+        };
+        self.record(&child, line, col, start.f);
+        let (obj, _) = sink.route(&key, path);
+        self.insert(obj, key, value, &start, line, col);
+    }
+
+    /// Les valeurs qui suivent une clé, jusqu'à la fin de la ligne.
+    fn values(&mut self, c: &mut Cur, path: &str) -> Vec<Parsed> {
+        let mut out = vec![];
+        while !self.at_statement_end(c) {
+            let p = if out.is_empty() {
+                path.to_string()
+            } else {
+                format!("{path}[{}]", out.len())
+            };
+            match self.value(c, &p) {
+                Some(v) => out.push(v),
+                None => {
+                    self.skip_statement(c);
+                    break;
+                }
+            }
+        }
+        out
+    }
+
+    fn insert(&mut self, obj: &mut Obj, key: String, value: Value, c: &Cur, line: u32, col: u32) {
+        if obj.iter().any(|(k, _)| *k == key) {
+            self.diag(
+                Severity::Error,
+                c.f,
+                line,
+                col,
+                "doublon",
+                format!("« {key} » est déjà donné dans ce bloc"),
+                Some("gardez une seule ligne, ou utilisez un tableau [ … ]".into()),
+            );
+            return;
+        }
+        obj.push((key, value));
+    }
+
+    /// Ajoute `value` au tableau `key` (créé au besoin). Renvoie l'indice.
+    fn push(&mut self, obj: &mut Obj, key: &str, value: Value, c: &Cur) -> usize {
+        match obj.iter_mut().find(|(k, _)| k == key) {
+            Some((_, Value::Arr(a))) => {
+                a.push(value);
+                a.len() - 1
+            }
+            Some(_) => {
+                self.error_at(
+                    c,
+                    "pas-un-tableau",
+                    format!("« {key} » est déjà donné et n'est pas une liste"),
+                    None,
+                );
+                0
+            }
+            None => {
+                obj.push((key.to_string(), Value::Arr(vec![value])));
+                0
+            }
+        }
+    }
+
+    fn check_dim(&mut self, key: &str, p: &Parsed, f: usize) {
+        if let (Some(want), Some(u)) = (expected_dim(key), p.unit) {
+            if u.dim() != want {
+                self.diag(
+                    Severity::Warning,
+                    f,
+                    p.line,
+                    p.col,
+                    "unite",
+                    format!(
+                        "« {key} » attend {}, pas {}",
+                        dim_name(want),
+                        dim_name(u.dim())
+                    ),
+                    None,
+                );
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- valeurs
+
+    fn value(&mut self, c: &mut Cur, path: &str) -> Option<Parsed> {
+        let t = self.token(c).clone();
+        let (line, col) = (t.line, t.col);
+        let mk = |v, unit| Some(Parsed { v, unit, line, col });
+        match t.tok {
+            Tok::Str(s) => {
+                c.pos += 1;
+                mk(Value::Str(s), None)
+            }
+            Tok::Num(n, u) => {
+                c.pos += 1;
+                mk(Value::Num(n), u)
+            }
+            Tok::Word(w) => {
+                c.pos += 1;
+                let v = match w.as_str() {
+                    "true" | "oui" | "vrai" => Value::Bool(true),
+                    "false" | "non" | "faux" => Value::Bool(false),
+                    "null" | "nul" => Value::Null,
+                    _ if w.starts_with('$') => {
+                        let at = Cur {
+                            pos: c.pos - 1,
+                            ..*c
+                        };
+                        match self.variable(&w) {
+                            Ok(v) => v,
+                            Err((m, a)) => {
+                                self.error_at(&at, "nom-inconnu", m, a);
+                                Value::Null
+                            }
+                        }
+                    }
+                    _ => Value::Str(w),
+                };
+                mk(v, None)
+            }
+            Tok::LBrace => {
+                c.pos += 1;
+                let mut o = vec![];
+                self.block(c, &mut Sink::Obj(&mut o), Kind::Generic, path, true);
+                mk(Value::Obj(o), None)
+            }
+            Tok::LBrack => {
+                c.pos += 1;
+                let mut a = vec![];
+                loop {
+                    while matches!(self.tok(c), Tok::Newline | Tok::Comma) {
+                        c.pos += 1;
+                    }
+                    match self.tok(c) {
+                        Tok::RBrack => {
+                            c.pos += 1;
+                            break;
+                        }
+                        Tok::Eof | Tok::RBrace => {
+                            self.error_at(
+                                c,
+                                "crochet",
+                                "ce tableau n'est jamais fermé".into(),
+                                Some("ajoutez « ] »".into()),
+                            );
+                            break;
+                        }
+                        _ => {
+                            let p = format!("{path}[{}]", a.len());
+                            match self.value(c, &p) {
+                                Some(v) => a.push(v.v),
+                                None => {
+                                    c.pos += 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                mk(Value::Arr(a), None)
+            }
+            Tok::LParen => {
+                let open = c.pos;
+                let toks = &self.files[c.f].toks;
+                let mut depth = 0;
+                let mut close = None;
+                for (i, t) in toks.iter().enumerate().take(c.end).skip(open) {
+                    match t.tok {
+                        Tok::LParen => depth += 1,
+                        Tok::RParen => {
+                            depth -= 1;
+                            if depth == 0 {
+                                close = Some(i);
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                let Some(close) = close else {
+                    self.error_at(c, "parenthese", "parenthèse jamais fermée".into(), None);
+                    c.pos = c.end;
+                    return None;
+                };
+                let inner: Vec<Token> = toks[open + 1..close].to_vec();
+                c.pos = close + 1;
+                let unit = match inner.as_slice() {
+                    [Token {
+                        tok: Tok::Num(_, u),
+                        ..
+                    }] => *u,
+                    _ => None,
+                };
+                let scopes = &self.scopes;
+                let mut lookup = |name: &str, at: usize| -> Result<Value, ExprError> {
+                    lookup_var(scopes, name).map_err(|(m, a)| ExprError {
+                        at,
+                        message: m,
+                        aide: a,
+                    })
+                };
+                match expr::eval(&inner, &mut lookup) {
+                    Ok(v) => mk(v, unit),
+                    Err(e) => {
+                        let t = inner.get(e.at).cloned().unwrap_or(t);
+                        self.diag(
+                            Severity::Error,
+                            c.f,
+                            t.line,
+                            t.col,
+                            "calcul",
+                            e.message,
+                            e.aide,
+                        );
+                        mk(Value::Null, None)
+                    }
+                }
+            }
+            _ => {
+                self.error_at(
+                    c,
+                    "valeur-attendue",
+                    "une valeur est attendue ici".into(),
+                    Some(
+                        "un nombre, un mot, un \"texte\", une liste [ … ] ou un bloc { … }".into(),
+                    ),
+                );
+                None
+            }
+        }
+    }
+
+    fn variable(&self, name: &str) -> Result<Value, (String, Option<String>)> {
+        lookup_var(&self.scopes, name)
+    }
+
+    fn header(&mut self, c: &mut Cur, path: &str) -> Vec<Parsed> {
+        let mut out = vec![];
+        while !self.at_statement_end(c) && self.tok(c) != &Tok::LBrace {
+            match self.value(c, path) {
+                Some(v) => out.push(v),
+                None => {
+                    c.pos += 1;
+                    break;
+                }
+            }
+        }
+        out
+    }
+
+    // ------------------------------------------------------------ mots-clés
+
+    /// Traite un mot-clé ; renvoie `false` si `w` n'en est pas un ici.
+    fn keyword(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str, w: &str) -> bool {
+        let at = *c;
+        match (w, kind) {
+            ("soit", _) => self.kw_let(c),
+            ("modele", _) => self.kw_macro(c),
+            ("inclure", _) => self.kw_include(c, sink, kind, path),
+            ("pour", _) => self.kw_for(c, sink, kind, path),
+            ("si", _) => self.kw_if(c, sink, kind, path),
+            ("sinon", _) => {
+                self.error_at(
+                    c,
+                    "sinon",
+                    "« sinon » suit directement le bloc d'un « si »".into(),
+                    None,
+                );
+                self.skip_statement(c);
+            }
+            ("mde", Kind::Root) => {
+                c.pos += 1;
+                let h = self.header(c, path);
+                match h.as_slice() {
+                    [Parsed {
+                        v: Value::Num(n),
+                        line,
+                        col,
+                        ..
+                    }] => {
+                        let (line, col) = (*line, *col);
+                        let n = *n;
+                        let Sink::Obj(o) = sink else { return true };
+                        self.insert(
+                            o,
+                            "$schema".into(),
+                            Value::Str(format!("mde/v{}", crate::value::fmt_num(n))),
+                            &at,
+                            line,
+                            col,
+                        );
+                        self.insert(
+                            o,
+                            "schemaVersion".into(),
+                            Value::Str(format!("{}.0.0", crate::value::fmt_num(n))),
+                            &at,
+                            line,
+                            col,
+                        );
+                    }
+                    _ => self.error_at(
+                        &at,
+                        "mde",
+                        "« mde » attend le numéro du format, par exemple « mde 5 »".into(),
+                        None,
+                    ),
+                }
+            }
+            ("scene", Kind::Root) => self.kw_scene(c, sink, path),
+            ("asset", Kind::Root) => self.kw_asset(c, sink),
+            ("data", Kind::Root) => self.kw_data(c, sink),
+            ("defaut", Kind::Root) => self.kw_default(c),
+            ("importe", Kind::Root) => self.kw_import(c),
+            ("calque", Kind::Scene) => self.kw_layer(c, sink, path),
+            ("cue", Kind::Scene) => {
+                self.kw_item(
+                    c,
+                    sink,
+                    path,
+                    "cues",
+                    "atSec",
+                    Some("sfx"),
+                    Kind::Generic,
+                    true,
+                );
+            }
+            ("objet", Kind::Props3d | Kind::Layer { three_d: true }) => {
+                self.kw_item(c, sink, path, "objets", "forme", None, Kind::Keyed, false);
+            }
+            ("nuee", Kind::Props3d | Kind::Layer { three_d: true }) => {
+                self.kw_item(c, sink, path, "nuees", "genre", None, Kind::Keyed, false);
+            }
+            ("lumiere", Kind::Props3d | Kind::Layer { three_d: true }) => {
+                self.kw_item(c, sink, path, "lumieres", "", None, Kind::Generic, false);
+            }
+            ("etape", Kind::Props3d | Kind::Layer { three_d: true }) => {
+                self.kw_item(c, sink, path, "trajet", "a", None, Kind::Generic, true);
+            }
+            ("cle", Kind::Keyed) => {
+                self.kw_item(c, sink, path, "cles", "a", None, Kind::Generic, true);
+            }
+            _ => {
+                // Un mot-clé d'un autre bloc suivi d'un bloc { … } : le dire, plutôt que d'en faire une clé muette.
+                let elsewhere: &[(&str, &str)] = &[
+                    ("scene", "au premier niveau du film"),
+                    ("calque", "dans une scene"),
+                    ("cue", "dans une scene"),
+                    ("objet", "dans un calque scene-3d ou scene-hdr"),
+                    ("nuee", "dans un calque scene-3d ou scene-hdr"),
+                    ("lumiere", "dans un calque scene-3d ou scene-hdr"),
+                    ("etape", "dans un calque scene-3d ou scene-hdr"),
+                    ("cle", "dans un objet ou une nuee"),
+                ];
+                let Some((_, place)) = elsewhere.iter().find(|(k, _)| *k == w) else {
+                    return false;
+                };
+                if kind == Kind::Generic || !self.line_opens_block(c) {
+                    return false;
+                }
+                self.error_at(
+                    c,
+                    "mal-place",
+                    format!("« {w} » s'écrit {place}"),
+                    Some(format!(
+                        "pour une clé nommée {w}, écrivez \"{w}\" entre guillemets"
+                    )),
+                );
+                self.skip_statement(c);
+            }
+        }
+        true
+    }
+
+    fn kw_let(&mut self, c: &mut Cur) {
+        let at = *c;
+        c.pos += 1;
+        let name = match self.tok(c).clone() {
+            Tok::Word(n) => n.trim_start_matches('$').to_string(),
+            _ => {
+                self.error_at(
+                    c,
+                    "soit",
+                    "« soit » attend un nom : soit couleur = #ff4d12".into(),
+                    None,
+                );
+                self.skip_statement(c);
+                return;
+            }
+        };
+        c.pos += 1;
+        if self.tok(c) != &Tok::Eq {
+            self.error_at(c, "soit", format!("« = » attendu : soit {name} = …"), None);
+            self.skip_statement(c);
+            return;
+        }
+        c.pos += 1;
+        let values = self.values(c, "");
+        let v = match values.len() {
+            0 => {
+                self.error_at(
+                    c,
+                    "valeur-manquante",
+                    format!("« {name} » n'a pas de valeur"),
+                    None,
+                );
+                return;
+            }
+            1 => values
+                .into_iter()
+                .next()
+                .map(|p| p.v)
+                .unwrap_or(Value::Null),
+            _ => Value::Arr(values.into_iter().map(|p| p.v).collect()),
+        };
+        if ["assets", "data", "voice"].contains(&name.as_str()) {
+            self.error_at(
+                &at,
+                "nom-reserve",
+                format!("${name} est réservé par film.json"),
+                Some("choisissez un autre nom".into()),
+            );
+            return;
+        }
+        let scope = self.scopes.last_mut().expect("une portée");
+        if scope.contains_key(&name) {
+            self.error_at(
+                &at,
+                "doublon",
+                format!("${name} est déjà défini ici"),
+                Some("une valeur nommée ne change pas : donnez-lui un autre nom".into()),
+            );
+            return;
+        }
+        scope.insert(name, v);
+    }
+
+    fn kw_macro(&mut self, c: &mut Cur) {
+        let at = *c;
+        c.pos += 1;
+        let Tok::Word(name) = self.tok(c).clone() else {
+            self.error_at(
+                c,
+                "modele",
+                "« modele » attend un nom : modele titre(texte) { … }".into(),
+                None,
+            );
+            self.skip_statement(c);
+            return;
+        };
+        c.pos += 1;
+        let mut params = vec![];
+        if self.tok(c) == &Tok::LParen {
+            c.pos += 1;
+            loop {
+                match self.tok(c).clone() {
+                    Tok::RParen => {
+                        c.pos += 1;
+                        break;
+                    }
+                    Tok::Comma => c.pos += 1,
+                    Tok::Word(p) => {
+                        c.pos += 1;
+                        let mut default = None;
+                        if self.tok(c) == &Tok::Eq {
+                            c.pos += 1;
+                            let s = c.pos;
+                            while !matches!(self.tok(c), Tok::Comma | Tok::RParen | Tok::Eof) {
+                                c.pos += 1;
+                            }
+                            let inner: Vec<Token> = self.files[c.f].toks[s..c.pos].to_vec();
+                            let scopes = &self.scopes;
+                            let mut lookup = |n: &str, a: usize| {
+                                lookup_var(scopes, n).map_err(|(m, x)| ExprError {
+                                    at: a,
+                                    message: m,
+                                    aide: x,
+                                })
+                            };
+                            match expr::eval(&inner, &mut lookup) {
+                                Ok(v) => default = Some(v),
+                                Err(e) => {
+                                    self.error_at(
+                                        &Cur {
+                                            pos: s + e.at,
+                                            ..*c
+                                        },
+                                        "calcul",
+                                        e.message,
+                                        e.aide,
+                                    );
+                                }
+                            }
+                        }
+                        params.push((p.trim_start_matches('$').to_string(), default));
+                    }
+                    _ => {
+                        self.error_at(
+                            c,
+                            "modele",
+                            "paramètres attendus : modele titre(texte, couleur = \"#fff\")".into(),
+                            Some("une valeur par défaut texte s'écrit entre guillemets".into()),
+                        );
+                        self.skip_statement(c);
+                        return;
+                    }
+                }
+            }
+        }
+        if self.tok(c) != &Tok::LBrace {
+            self.error_at(
+                c,
+                "modele",
+                format!("le corps du modèle « {name} » s'écrit entre {{ }}"),
+                None,
+            );
+            self.skip_statement(c);
+            return;
+        }
+        let Some(close) = self.matching(c, c.pos) else {
+            self.error_at(
+                c,
+                "accolade",
+                "ce bloc n'est jamais fermé".into(),
+                Some("ajoutez « } »".into()),
+            );
+            c.pos = c.end;
+            return;
+        };
+        if let std::collections::hash_map::Entry::Vacant(e) = self.macros.entry(name.clone()) {
+            e.insert(Macro {
+                params,
+                file: c.f,
+                start: c.pos + 1,
+                end: close,
+            });
+        } else {
+            self.error_at(
+                &at,
+                "doublon",
+                format!("le modèle « {name} » existe déjà"),
+                None,
+            );
+        }
+        c.pos = close + 1;
+    }
+
+    fn kw_include(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str) {
+        let at = *c;
+        c.pos += 1;
+        let Tok::Word(name) = self.tok(c).clone() else {
+            self.error_at(
+                c,
+                "inclure",
+                "« inclure » attend le nom d'un modèle".into(),
+                None,
+            );
+            self.skip_statement(c);
+            return;
+        };
+        c.pos += 1;
+        let mut args: Obj = vec![];
+        if self.tok(c) == &Tok::LBrace {
+            c.pos += 1;
+            self.block(c, &mut Sink::Obj(&mut args), Kind::Generic, "", true);
+        }
+        let Some(m) = self.macros.get(&name) else {
+            let known: Vec<&str> = self.macros.keys().map(String::as_str).collect();
+            let aide = suggest(&name, known.iter().copied())
+                .or_else(|| Some("déclarez-le avant avec « modele nom(…) { … } »".into()));
+            self.error_at(
+                &at,
+                "modele-inconnu",
+                format!("aucun modèle « {name} »"),
+                aide,
+            );
+            return;
+        };
+        let (mf, ms, me) = (m.file, m.start, m.end);
+        let params = m.params.clone();
+        let mut scope = HashMap::new();
+        for (k, v) in &args {
+            if !params.iter().any(|(p, _)| p == k) {
+                let names: Vec<&str> = params.iter().map(|(p, _)| p.as_str()).collect();
+                let aide = suggest(k, names.iter().copied())
+                    .or_else(|| Some(format!("paramètres de « {name} » : {}", names.join(", "))));
+                self.error_at(
+                    &at,
+                    "parametre-inconnu",
+                    format!("« {name} » n'a pas de paramètre « {k} »"),
+                    aide,
+                );
+            }
+            scope.insert(k.clone(), v.clone());
+        }
+        for (p, d) in &params {
+            if !scope.contains_key(p) {
+                match d {
+                    Some(v) => {
+                        scope.insert(p.clone(), v.clone());
+                    }
+                    None => self.error_at(
+                        &at,
+                        "parametre-manquant",
+                        format!("« {name} » attend « {p} »"),
+                        Some(format!("inclure {name} {{ {p} … }}")),
+                    ),
+                }
+            }
+        }
+        if self.depth > 32 {
+            self.error_at(
+                &at,
+                "recursion",
+                format!("« {name} » s'inclut lui-même sans fin"),
+                None,
+            );
+            return;
+        }
+        self.depth += 1;
+        self.scopes.push(scope);
+        let mut inner = Cur {
+            f: mf,
+            pos: ms,
+            end: me,
+        };
+        self.block_in_place(&mut inner, sink, kind, path);
+        self.scopes.pop();
+        self.depth -= 1;
+    }
+
+    /// Lit un corps de modèle ou de boucle comme s'il était écrit à cet endroit.
+    fn block_in_place(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str) {
+        self.scopes.push(HashMap::new());
+        loop {
+            self.skip_separators(c);
+            if self.tok(c) == &Tok::Eof {
+                break;
+            }
+            let before = c.pos;
+            self.statement(c, sink, kind, path);
+            if !self.at_statement_end(c) {
+                self.error_at(
+                    c,
+                    "fin-attendue",
+                    "fin de ligne attendue ici".into(),
+                    Some("une instruction par ligne, ou séparées par « ; »".into()),
+                );
+                self.skip_statement(c);
+            }
+            if c.pos == before {
+                c.pos += 1;
+            }
+        }
+        self.scopes.pop();
+    }
+
+    fn kw_for(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str) {
+        let at = *c;
+        c.pos += 1;
+        let Tok::Word(var) = self.tok(c).clone() else {
+            self.error_at(
+                c,
+                "pour",
+                "« pour » s'écrit : pour i dans 0..12 { … }".into(),
+                None,
+            );
+            self.skip_statement(c);
+            return;
+        };
+        let var = var.trim_start_matches('$').to_string();
+        c.pos += 1;
+        if self.tok(c) != &Tok::Word("dans".into()) {
+            self.error_at(
+                c,
+                "pour",
+                format!("« dans » attendu : pour {var} dans 0..12 {{ … }}"),
+                None,
+            );
+            self.skip_statement(c);
+            return;
+        }
+        c.pos += 1;
+        let items: Vec<Value> = match self.tok(c).clone() {
+            Tok::Word(w) if w.contains("..") => {
+                c.pos += 1;
+                let (a, b) = w.split_once("..").unwrap_or(("", ""));
+                let bound = |s: &str, me: &Self| -> Option<i64> {
+                    if let Ok(n) = s.parse::<i64>() {
+                        return Some(n);
+                    }
+                    match me.variable(s) {
+                        Ok(Value::Num(n)) if n.fract() == 0.0 => Some(n as i64),
+                        _ => None,
+                    }
+                };
+                match (bound(a, self), bound(b, self)) {
+                    (Some(a), Some(b)) if b >= a && b - a <= 100_000 => {
+                        (a..b).map(|i| Value::Num(i as f64)).collect()
+                    }
+                    _ => {
+                        self.error_at(
+                            &at,
+                            "pour",
+                            format!("« {w} » n'est pas un intervalle d'entiers"),
+                            Some(
+                                "0..12 va de 0 à 11 ; les bornes sont des entiers ou des $noms"
+                                    .into(),
+                            ),
+                        );
+                        vec![]
+                    }
+                }
+            }
+            _ => match self.value(c, "").map(|p| p.v) {
+                Some(Value::Arr(a)) => a,
+                Some(Value::Num(n)) if n >= 0.0 && n.fract() == 0.0 => {
+                    (0..n as i64).map(|i| Value::Num(i as f64)).collect()
+                }
+                _ => {
+                    self.error_at(
+                        &at,
+                        "pour",
+                        "« pour » parcourt un intervalle 0..12, un nombre ou une liste [ … ]"
+                            .into(),
+                        None,
+                    );
+                    vec![]
+                }
+            },
+        };
+        if self.tok(c) != &Tok::LBrace {
+            self.error_at(
+                c,
+                "pour",
+                "le corps de la boucle s'écrit entre { }".into(),
+                None,
+            );
+            self.skip_statement(c);
+            return;
+        }
+        let Some(close) = self.matching(c, c.pos) else {
+            self.error_at(
+                c,
+                "accolade",
+                "ce bloc n'est jamais fermé".into(),
+                Some("ajoutez « } »".into()),
+            );
+            c.pos = c.end;
+            return;
+        };
+        for item in items {
+            let mut scope = HashMap::new();
+            scope.insert(var.clone(), item);
+            self.scopes.push(scope);
+            let mut inner = Cur {
+                f: c.f,
+                pos: c.pos + 1,
+                end: close,
+            };
+            self.block_in_place(&mut inner, sink, kind, path);
+            self.scopes.pop();
+        }
+        c.pos = close + 1;
+    }
+
+    /// `si $eclate { … } sinon { … }` : une partie du texte, selon une valeur connue à la compilation.
+    fn kw_if(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str) {
+        let at = *c;
+        c.pos += 1;
+        let Some(cond) = self.value(c, "") else {
+            self.skip_statement(c);
+            return;
+        };
+        let yes = match cond.v {
+            Value::Bool(b) => b,
+            Value::Null => false,
+            Value::Num(n) => n != 0.0,
+            Value::Str(s) => !s.is_empty(),
+            Value::Arr(a) => !a.is_empty(),
+            Value::Obj(o) => !o.is_empty(),
+        };
+        let mut branches = vec![];
+        for first in [true, false] {
+            if !first {
+                let mut look = *c;
+                self.skip_newlines(&mut look);
+                if self.tok(&look) != &Tok::Word("sinon".into()) {
+                    break;
+                }
+                look.pos += 1;
+                *c = look;
+            }
+            if self.tok(c) != &Tok::LBrace {
+                self.error_at(
+                    c,
+                    "si",
+                    "le bloc s'écrit entre { } : si $x { … } sinon { … }".into(),
+                    None,
+                );
+                self.skip_statement(c);
+                return;
+            }
+            let Some(close) = self.matching(c, c.pos) else {
+                self.error_at(
+                    &at,
+                    "accolade",
+                    "ce bloc n'est jamais fermé".into(),
+                    Some("ajoutez « } »".into()),
+                );
+                c.pos = c.end;
+                return;
+            };
+            branches.push((c.pos + 1, close));
+            c.pos = close + 1;
+        }
+        let chosen = if yes {
+            branches.first()
+        } else {
+            branches.get(1)
+        };
+        if let Some(&(start, end)) = chosen {
+            let mut inner = Cur {
+                f: c.f,
+                pos: start,
+                end,
+            };
+            self.block_in_place(&mut inner, sink, kind, path);
+        }
+    }
+
+    fn kw_scene(&mut self, c: &mut Cur, sink: &mut Sink, path: &str) {
+        let at = *c;
+        let (line, col) = {
+            let t = self.token(c);
+            (t.line, t.col)
+        };
+        c.pos += 1;
+        let h = self.header(c, path);
+        let mut scene: Obj = vec![];
+        let mut it = h.into_iter();
+        match it.next() {
+            Some(Parsed {
+                v: v @ (Value::Str(_) | Value::Num(_)),
+                ..
+            }) => scene.push((
+                "id".into(),
+                match v {
+                    Value::Num(n) => Value::Str(crate::value::fmt_num(n)),
+                    v => v,
+                },
+            )),
+            _ => {
+                self.error_at(
+                    &at,
+                    "scene",
+                    "« scene » attend un identifiant : scene rue \"La rue\" 5s { … }".into(),
+                    None,
+                );
+                self.skip_statement(c);
+                return;
+            }
+        }
+        for p in it {
+            match &p.v {
+                Value::Str(_) if !scene.iter().any(|(k, _)| k == "title") => {
+                    scene.push(("title".into(), p.v.clone()))
+                }
+                Value::Num(_) if !scene.iter().any(|(k, _)| k == "durationSec") => {
+                    self.check_dim("durationSec", &p, c.f);
+                    scene.push(("durationSec".into(), p.v.clone()));
+                }
+                _ => self.diag(
+                    Severity::Error,
+                    c.f,
+                    p.line,
+                    p.col,
+                    "scene",
+                    "après l'identifiant : un titre \"…\" puis une durée, comme 5s".into(),
+                    None,
+                ),
+            }
+        }
+        let Sink::Obj(root) = sink else { return };
+        let i = match root.iter().find(|(k, _)| k == "scenes") {
+            Some((_, Value::Arr(a))) => a.len(),
+            _ => 0,
+        };
+        let p = format!("{}[{i}]", join_key(path, "scenes"));
+        self.record(&p, line, col, c.f);
+        if self.tok(c) == &Tok::LBrace {
+            c.pos += 1;
+            self.block(c, &mut Sink::Obj(&mut scene), Kind::Scene, &p, true);
+        }
+        self.push(root, "scenes", Value::Obj(scene), &at);
+    }
+
+    fn kw_layer(&mut self, c: &mut Cur, sink: &mut Sink, path: &str) {
+        let at = *c;
+        let (line, col) = {
+            let t = self.token(c);
+            (t.line, t.col)
+        };
+        c.pos += 1;
+        let h = self.header(c, path);
+        let use_ = match h.as_slice() {
+            [Parsed {
+                v: Value::Str(u), ..
+            }] => u.clone(),
+            _ => {
+                self.error_at(
+                    &at,
+                    "calque",
+                    "« calque » attend ce qu'il utilise : calque image { src $assets.rue }".into(),
+                    None,
+                );
+                self.skip_statement(c);
+                return;
+            }
+        };
+        let Sink::Obj(scene) = sink else { return };
+        let i = match scene.iter().find(|(k, _)| k == "layers") {
+            Some((_, Value::Arr(a))) => a.len(),
+            _ => 0,
+        };
+        let p = format!("{}[{i}]", join_key(path, "layers"));
+        self.record(&p, line, col, c.f);
+        let mut layer: Obj = vec![("use".into(), Value::Str(use_.clone()))];
+        let mut props: Obj = vec![];
+        let mut given = false;
+        if self.tok(c) == &Tok::LBrace {
+            c.pos += 1;
+            let three_d = is_3d(&use_);
+            self.block(
+                c,
+                &mut Sink::Layer {
+                    layer: &mut layer,
+                    props: &mut props,
+                    props_given: &mut given,
+                },
+                Kind::Layer { three_d },
+                &p,
+                true,
+            );
+        }
+        if given || !props.is_empty() {
+            layer.push(("props".into(), Value::Obj(props)));
+        }
+        self.push(scene, "layers", Value::Obj(layer), &at);
+    }
+
+    /// `objet sphere { … }`, `cle 0.6s { … }`, `cue 1.2s pop-card` : un élément ajouté à une liste,
+    /// dont les premières valeurs remplissent `first` puis `second`.
+    #[allow(clippy::too_many_arguments)]
+    fn kw_item(
+        &mut self,
+        c: &mut Cur,
+        sink: &mut Sink,
+        path: &str,
+        list: &str,
+        first: &str,
+        second: Option<&str>,
+        inner: Kind,
+        first_is_time: bool,
+    ) {
+        let at = *c;
+        let word = match self.tok(c) {
+            Tok::Word(w) => w.clone(),
+            _ => String::new(),
+        };
+        let (line, col) = {
+            let t = self.token(c);
+            (t.line, t.col)
+        };
+        c.pos += 1;
+        let h = self.header(c, path);
+        let mut item: Obj = vec![];
+        let mut it = h.into_iter();
+        if let Some(p) = it.next() {
+            if first.is_empty() {
+                self.diag(
+                    Severity::Error,
+                    c.f,
+                    p.line,
+                    p.col,
+                    "en-tete",
+                    format!("« {word} » ne prend rien avant {{ }}"),
+                    None,
+                );
+            } else {
+                if first_is_time {
+                    self.check_dim("a", &p, c.f);
+                }
+                item.push((first.to_string(), p.v));
+            }
+        } else if first_is_time {
+            self.error_at(
+                &at,
+                "en-tete",
+                format!("« {word} » attend un moment : {word} 1.2s"),
+                None,
+            );
+        }
+        if let Some(p) = it.next() {
+            match second {
+                Some(s) => item.push((s.to_string(), p.v)),
+                None => self.diag(
+                    Severity::Error,
+                    c.f,
+                    p.line,
+                    p.col,
+                    "en-tete",
+                    format!("« {word} » prend une seule valeur avant {{ }}"),
+                    Some("mettez les autres réglages dans le bloc { … }".into()),
+                ),
+            }
+        }
+        for p in it {
+            self.diag(
+                Severity::Error,
+                c.f,
+                p.line,
+                p.col,
+                "en-tete",
+                format!("valeur en trop après « {word} »"),
+                None,
+            );
+        }
+        let (obj, base) = sink.route(list, path);
+        let i = match obj.iter().find(|(k, _)| k == list) {
+            Some((_, Value::Arr(a))) => a.len(),
+            _ => 0,
+        };
+        let p = format!("{}[{i}]", join_key(&base, list));
+        self.record(&p, line, col, c.f);
+        if self.tok(c) == &Tok::LBrace {
+            c.pos += 1;
+            self.block(c, &mut Sink::Obj(&mut item), inner, &p, true);
+        }
+        let (obj, _) = sink.route(list, path);
+        self.push(obj, list, Value::Obj(item), &at);
+    }
+
+    fn imports<'o>(&mut self, root: &'o mut Obj, section: &str, at: &Cur) -> Option<&'o mut Obj> {
+        if !root.iter().any(|(k, _)| k == "imports") {
+            root.push(("imports".into(), Value::Obj(vec![])));
+        }
+        let Some((_, Value::Obj(imports))) = root.iter_mut().find(|(k, _)| k == "imports") else {
+            self.error_at(
+                at,
+                "imports",
+                "« imports » est déjà donné et n'est pas un bloc".into(),
+                None,
+            );
+            return None;
+        };
+        if !imports.iter().any(|(k, _)| k == section) {
+            imports.push((section.to_string(), Value::Obj(vec![])));
+        }
+        match imports.iter_mut().find(|(k, _)| k == section) {
+            Some((_, Value::Obj(o))) => Some(o),
+            _ => {
+                self.error_at(
+                    at,
+                    "imports",
+                    format!("« imports.{section} » n'est pas un bloc"),
+                    None,
+                );
+                None
+            }
+        }
+    }
+
+    fn kw_asset(&mut self, c: &mut Cur, sink: &mut Sink) {
+        let at = *c;
+        let (line, col) = {
+            let t = self.token(c);
+            (t.line, t.col)
+        };
+        c.pos += 1;
+        let h = self.header(c, "");
+        let mut asset: Obj = vec![];
+        let name = match h.as_slice() {
+            [Parsed {
+                v: Value::Str(n), ..
+            }, Parsed { v: t, .. }, Parsed { v: s, .. }] => {
+                asset.push(("type".into(), t.clone()));
+                asset.push(("src".into(), s.clone()));
+                n.clone()
+            }
+            [Parsed {
+                v: Value::Str(n), ..
+            }] if self.tok(c) == &Tok::LBrace => n.clone(),
+            _ => {
+                self.error_at(
+                    &at,
+                    "asset",
+                    "« asset » s'écrit : asset rue image ./medias/rue.jpg".into(),
+                    Some("types : image, video, audio, modele".into()),
+                );
+                self.skip_statement(c);
+                return;
+            }
+        };
+        let p = format!("imports.assets.{name}");
+        self.record(&p, line, col, c.f);
+        if self.tok(c) == &Tok::LBrace {
+            c.pos += 1;
+            self.block(c, &mut Sink::Obj(&mut asset), Kind::Generic, &p, true);
+        }
+        let Sink::Obj(root) = sink else { return };
+        if let Some(assets) = self.imports(root, "assets", &at) {
+            if assets.iter().any(|(k, _)| *k == name) {
+                self.diag(
+                    Severity::Error,
+                    at.f,
+                    line,
+                    col,
+                    "doublon",
+                    format!("l'asset « {name} » est déjà déclaré"),
+                    None,
+                );
+            } else {
+                assets.push((name, Value::Obj(asset)));
+            }
+        }
+    }
+
+    fn kw_data(&mut self, c: &mut Cur, sink: &mut Sink) {
+        let at = *c;
+        let (line, col) = {
+            let t = self.token(c);
+            (t.line, t.col)
+        };
+        c.pos += 1;
+        let Tok::Word(name) = self.tok(c).clone() else {
+            self.error_at(
+                c,
+                "data",
+                "« data » s'écrit : data ventes ./donnees/ventes.json".into(),
+                None,
+            );
+            self.skip_statement(c);
+            return;
+        };
+        c.pos += 1;
+        let p = format!("imports.data.{name}");
+        let values = self.values(c, &p);
+        let v = match values.len() {
+            1 => values
+                .into_iter()
+                .next()
+                .map(|p| p.v)
+                .unwrap_or(Value::Null),
+            _ => {
+                self.error_at(
+                    &at,
+                    "data",
+                    "« data » attend un nom puis un fichier, ou un bloc { … }".into(),
+                    None,
+                );
+                return;
+            }
+        };
+        self.record(&p, line, col, c.f);
+        let Sink::Obj(root) = sink else { return };
+        if let Some(data) = self.imports(root, "data", &at) {
+            if data.iter().any(|(k, _)| *k == name) {
+                self.diag(
+                    Severity::Error,
+                    at.f,
+                    line,
+                    col,
+                    "doublon",
+                    format!("la donnée « {name} » est déjà déclarée"),
+                    None,
+                );
+            } else {
+                data.push((name, v));
+            }
+        }
+    }
+
+    fn kw_default(&mut self, c: &mut Cur) {
+        let at = *c;
+        c.pos += 1;
+        match self.tok(c).clone() {
+            Tok::Word(w) if w == "scene" => {
+                c.pos += 1;
+                if self.tok(c) != &Tok::LBrace {
+                    self.error_at(
+                        c,
+                        "defaut",
+                        "« defaut scene » attend un bloc { … }".into(),
+                        None,
+                    );
+                    self.skip_statement(c);
+                    return;
+                }
+                c.pos += 1;
+                let mut o = vec![];
+                self.block(c, &mut Sink::Obj(&mut o), Kind::Scene, "", true);
+                if self.default_scene.is_some() {
+                    self.error_at(
+                        &at,
+                        "doublon",
+                        "« defaut scene » est déjà donné".into(),
+                        None,
+                    );
+                } else {
+                    self.default_scene = Some((o, at));
+                }
+            }
+            Tok::Word(w) if w == "calque" => {
+                c.pos += 1;
+                let h = self.header(c, "");
+                let [Parsed {
+                    v: Value::Str(use_),
+                    ..
+                }] = h.as_slice()
+                else {
+                    self.error_at(&at, "defaut", "« defaut calque » attend ce qu'il utilise : defaut calque ./titre.tsx { … }".into(), None);
+                    self.skip_statement(c);
+                    return;
+                };
+                let use_ = use_.clone();
+                if self.tok(c) != &Tok::LBrace {
+                    self.error_at(
+                        c,
+                        "defaut",
+                        "« defaut calque » attend un bloc { … }".into(),
+                        None,
+                    );
+                    self.skip_statement(c);
+                    return;
+                }
+                c.pos += 1;
+                let mut props = vec![];
+                self.block(
+                    c,
+                    &mut Sink::Obj(&mut props),
+                    if is_3d(&use_) {
+                        Kind::Props3d
+                    } else {
+                        Kind::Generic
+                    },
+                    "",
+                    true,
+                );
+                self.default_layers.push((use_, props));
+            }
+            _ => {
+                self.error_at(
+                    c,
+                    "defaut",
+                    "« defaut » s'écrit : defaut scene { … } ou defaut calque ./titre.tsx { … }"
+                        .into(),
+                    None,
+                );
+                self.skip_statement(c);
+            }
+        }
+    }
+
+    fn kw_import(&mut self, c: &mut Cur) {
+        let at = *c;
+        c.pos += 1;
+        let h = self.header(c, "");
+        let [Parsed {
+            v: Value::Str(rel), ..
+        }] = h.as_slice()
+        else {
+            self.error_at(
+                &at,
+                "importe",
+                "« importe » attend un fichier : importe ./commun.mde".into(),
+                None,
+            );
+            return;
+        };
+        let Some(dir) = self.files[c.f].dir.clone() else {
+            self.error_at(
+                &at,
+                "importe",
+                "un texte sans dossier ne peut rien importer".into(),
+                None,
+            );
+            return;
+        };
+        let file = dir.join(rel);
+        let key = file.canonicalize().unwrap_or(file.clone());
+        // Un film n'importe que ce qui est dans son propre dossier.
+        let root = self.files[0]
+            .dir
+            .clone()
+            .and_then(|d| d.canonicalize().ok());
+        if root.is_some_and(|r| !key.starts_with(r)) {
+            self.error_at(
+                &at,
+                "importe",
+                format!("{rel} est hors du dossier du film"),
+                Some("copiez le fichier dans le dossier du film".into()),
+            );
+            return;
+        }
+        if !self.imported.insert(key) {
+            return;
+        }
+        let text = match std::fs::read_to_string(&file) {
+            Ok(t) => t,
+            Err(e) => {
+                self.error_at(
+                    &at,
+                    "importe",
+                    format!("impossible de lire {rel} : {e}"),
+                    None,
+                );
+                return;
+            }
+        };
+        let name = rel.trim_start_matches("./").to_string();
+        let f = self.add_file(&text, &name, file.parent());
+        let end = self.files[f].toks.len() - 1;
+        let mut cur = Cur { f, pos: 0, end };
+        let mut junk: Obj = vec![];
+        self.block(&mut cur, &mut Sink::Obj(&mut junk), Kind::Root, "", false);
+        if !junk.is_empty() || self.default_scene.as_ref().is_some_and(|(_, d)| d.f == f) {
+            self.error_at(
+                &at,
+                "importe",
+                format!("{rel} ne doit contenir que des « soit », « modele » et « importe »"),
+                Some("mettez les scènes dans le film lui-même".into()),
+            );
+        }
+    }
+
+    fn apply_defaults(&mut self, root: &mut Obj) {
+        let default_scene = self.default_scene.take();
+        let layers = std::mem::take(&mut self.default_layers);
+        let Some((_, Value::Arr(scenes))) = root.iter_mut().find(|(k, _)| k == "scenes") else {
+            return;
+        };
+        for scene in scenes.iter_mut() {
+            let Value::Obj(s) = scene else { continue };
+            if let Some((d, _)) = &default_scene {
+                for (k, v) in d {
+                    match (s.iter_mut().find(|(k2, _)| k2 == k), v) {
+                        // Les calques et les sons par défaut s'ajoutent après ceux de la scène.
+                        (Some((_, Value::Arr(mine))), Value::Arr(extra))
+                            if k == "layers" || k == "cues" =>
+                        {
+                            mine.extend(extra.iter().cloned());
+                        }
+                        (Some(_), _) => {}
+                        (None, v) => s.push((k.clone(), v.clone())),
+                    }
+                }
+            }
+            let Some((_, Value::Arr(ls))) = s.iter_mut().find(|(k, _)| k == "layers") else {
+                continue;
+            };
+            for layer in ls.iter_mut() {
+                let Value::Obj(l) = layer else { continue };
+                let Some(use_) = l
+                    .iter()
+                    .find(|(k, _)| k == "use")
+                    .and_then(|(_, v)| v.as_str())
+                    .map(str::to_string)
+                else {
+                    continue;
+                };
+                for (u, props) in &layers {
+                    if *u != use_ {
+                        continue;
+                    }
+                    if !l.iter().any(|(k, _)| k == "props") {
+                        l.push(("props".into(), Value::Obj(vec![])));
+                    }
+                    if let Some((_, Value::Obj(p))) = l.iter_mut().find(|(k, _)| k == "props") {
+                        for (k, v) in props {
+                            if !p.iter().any(|(k2, _)| k2 == k) {
+                                p.push((k.clone(), v.clone()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn lookup_var(
+    scopes: &[HashMap<String, Value>],
+    name: &str,
+) -> Result<Value, (String, Option<String>)> {
+    let bare = name.trim_start_matches('$');
+    let (head, rest) = match bare.split_once('.') {
+        Some((h, r)) => (h, Some(r)),
+        None => (bare, None),
+    };
+    if ["assets", "data", "voice"].contains(&head) {
+        return Ok(Value::Str(format!("${bare}")));
+    }
+    let Some(mut v) = scopes.iter().rev().find_map(|s| s.get(head)).cloned() else {
+        let mut known: Vec<&str> = scopes
+            .iter()
+            .flat_map(|s| s.keys().map(String::as_str))
+            .collect();
+        known.extend(["assets", "data", "voice"]);
+        let aide = suggest(head, known.iter().copied())
+            .map(|s| s.replace("« ", "« $"))
+            .or_else(|| Some(format!("déclarez-le avant : soit {head} = …")));
+        return Err((format!("${head} n'est pas défini"), aide));
+    };
+    if let Some(rest) = rest {
+        for part in rest.split('.') {
+            let next = match &v {
+                Value::Obj(_) => v.get(part).cloned(),
+                Value::Arr(a) => part.parse::<usize>().ok().and_then(|i| a.get(i).cloned()),
+                _ => None,
+            };
+            match next {
+                Some(n) => v = n,
+                None => {
+                    return Err((
+                        format!("${bare} : « {part} » n'existe pas dans ${head}"),
+                        None,
+                    ))
+                }
+            }
+        }
+    }
+    Ok(v)
+}

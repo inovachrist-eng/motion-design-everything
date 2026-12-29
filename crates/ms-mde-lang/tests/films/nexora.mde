@@ -1,0 +1,285 @@
+// NEXORA, réécrit en langage MDE.
+// Il se compile exactement en benchmark/analysis/nexora-scene-hdr/film.json (test : nexora_reecrit).
+// Ce qui change : l'appareil photo est décrit une fois (modele), les quatre lampes par une boucle,
+// et ce que toutes les scènes partagent est dit une fois (defaut).
+
+mde 5
+title NEXORA
+direction {
+  format 16:9
+  theme dark-luxe
+  fps 30
+  syncMode fixed
+  voiceSource silent
+  captions false
+  sfx false
+  soundtrack ./voix/nexora.wav
+}
+asset mot image ./medias/mot.png
+asset logo image ./medias/logo.png
+
+soit cyan = #19c8ee
+soit nuit = [#07090c, #020304, #141a20]
+
+defaut scene {
+  narrationMode silent
+  transition { type cut, duration 0 }
+}
+defaut calque scene-hdr {
+  fond $nuit
+  lumiere { position 3.4 1.2 2.2, couleur #4fd0ff, force 1.1 }
+  eclat 1
+}
+
+// Une pièce qui arrive d'en haut ou d'en bas, puis se pose.
+modele piece(nom, suit, depuis) {
+  objet {
+    nom $nom
+    suit $suit
+    cle 0.25s { position 0 $depuis 0 }
+    cle 1.35s { position 0 0 0, elan doux }
+  }
+}
+
+// L'appareil photo : les mêmes pièces dans deux scènes ; « eclate » les fait arriver une à une.
+modele pieces(eclate = faux) {
+  objet {
+    nom objectif
+    position 0 0.075 0
+    suit appareil
+    si $eclate {
+      cle 0.25s { position 0 0.825 0 }
+      cle 1.35s { position 0 0.075 0, elan doux }
+    }
+  }
+  si $eclate {
+    inclure piece { nom dos, suit appareil, depuis -1.1 }
+    inclure piece { nom joint, suit appareil, depuis -0.5 }
+    inclure piece { nom lentille, suit objectif, depuis 0.62 }
+  } sinon {
+    objet { nom dos, suit appareil }
+    objet { nom joint, suit appareil }
+    objet { nom lentille, suit objectif }
+  }
+  objet profil {
+    profil [[0, -0.36], [0.9, -0.36], [0.99, -0.27], [0.99, -0.1], [0.95, -0.1]]
+    matiere graphite
+    suit dos
+    carre 0.78
+    arrondi 0.03
+  }
+  objet profil {
+    profil [[0.9, -0.1], [0.985, -0.1], [0.985, -0.045], [0.9, -0.045]]
+    matiere { nom lampe, couleur $cyan }
+    suit joint
+    carre 0.78
+    arrondi 0.01
+    lueur 1.1
+  }
+  objet profil {
+    profil [[0.95, -0.045], [1, -0.045], [1, 0.1], [0.94, 0.17], [0, 0.17]]
+    matiere graphite
+    suit appareil
+    carre 0.78
+    arrondi 0.035
+  }
+  objet profil { profil [[0.68, 0.16], [0.68, 0.2], [0.66, 0.215], [0.635, 0.215]], matiere laque, suit appareil, arrondi 0.004 }
+  objet profil {
+    profil [[0.635, 0.08], [0.635, 0.245], [0.61, 0.262], [0.475, 0.235], [0.46, 0.2], [0.46, 0.1]]
+    matiere brosse
+    suit objectif
+    arrondi 0.008
+  }
+  objet profil {
+    profil [[0.46, 0.222], [0.44, 0.222], [0.435, 0.17], [0.41, 0.17], [0.405, 0.15],
+            [0.38, 0.15], [0.375, 0.13], [0.35, 0.13], [0.345, 0.11], [0, 0.11]]
+    matiere laque
+    suit objectif
+    arrondi 0.004
+  }
+  objet profil {
+    profil [[0.345, 0.1], [0.345, 0.185], [0.33, 0.195], [0.3, 0.185], [0.295, 0.12]]
+    matiere chrome
+    suit objectif
+    arrondi 0.008
+  }
+  objet profil {
+    profil [[0.3, 0.15], [0.27, 0.185], [0.21, 0.222], [0.13, 0.247], [0.06, 0.257], [0, 0.26]]
+    matiere verre
+    suit lentille
+    arrondi 0.05
+  }
+  // Quatre lampes autour de l'objectif, tous les 90 degrés, à 0,93 m du centre.
+  pour angle dans [45, 135, 225, 315] {
+    objet boite {
+      taille 0.012 0.006 0.42
+      position (0.93 * sin($angle)) 0.169 (0.93 * cos($angle))
+      tourne 0 $angle 0
+      matiere { nom lampe, couleur $cyan }
+      lueur 1.6
+      suit appareil
+    }
+  }
+  objet photo {
+    image $assets.logo
+    taille 0.42 0.084 1
+    position 0 0.1725 0.8
+    tourne -90 0 0
+    suit appareil
+    matiere { nom image, couleur #7d858d }
+  }
+  nuee traits {
+    code `fn forme(k: f32, s: f32, t: f32) -> vec3f { let a = (floor(k * 96.) + .5) / 96. * TOUR; let r = mix(.352, .372, s); return vec3f(cos(a) * r, .134, sin(a) * r); }`
+    nombre 96
+    fil 2
+    taille 0.0035
+    couleur #bfe9f5
+    eclat 0.5
+    suit objectif
+  }
+  nuee traits {
+    code `fn forme(k: f32, s: f32, t: f32) -> vec3f { let n = floor(k * 7.); let a = s * TOUR; let r = .05 + n * .034; return vec3f(cos(a) * r, .115, sin(a) * r); }`
+    nombre 7
+    fil 160
+    taille 0.004
+    couleur #0790c4 #7be6ff
+    eclat 0.8
+    suit objectif
+  }
+  nuee points { forme nuage, nombre 400, taille 0.012, grandeur 0.035, position 0 0.13 0, couleur #8feaff, eclat 0.7, suit objectif }
+}
+
+scene signal 3s {
+  calque scene-hdr {
+    nettete { sur 0 0 0, flou 0.8 }
+    etape 0s { position 0 -0.5 1.5, regard 0 0 0 }
+    etape 3s { position 0.5 -1.9 2.5, regard 0 0.1 0 }
+    nuee points {
+      forme nuage
+      nombre 400
+      taille 0.012
+      grandeur 0.02
+      couleur #8feaff
+      eclat 0
+      cle 0.45s { eclat 1.6 }
+      cle 3s { eclat 0.9 }
+    }
+    nuee traits {
+      forme circuit
+      nombre 300
+      fil 40
+      taille 0.0045
+      couleur #0790c4 #7be6ff
+      eclat 0.8
+      coule 0.6
+      trace 0
+      grandeur 1.5
+      cle 0.55s { trace 0 }
+      cle 2.8s { trace 1 }
+    }
+    nuee points { forme nuage, nombre 500, taille 0.006, grandeur 2.2, couleur #5a8fa8, eclat 0.25 }
+  }
+}
+
+scene architecture 3s {
+  calque scene-hdr {
+    fond #05070a #020304 #11161d
+    nettete { sur 0 0 0, flou 0.35 }
+    etape 0s { position 0.5 -1.9 2.5, regard 0 0.1 0, focale 1.6 }
+    // Le plan reste tenu de 0,85 s à 1,2 s.
+    pour a dans [0.85, 1, 1.2] {
+      etape $a { position 0 0 8.6, regard 0 0 0, focale 2.35 }
+    }
+    etape 2.2s { position 8.007 5.821 7.467, regard 0 0 0, focale 2.35 }
+    etape 3s { position 8.36 2.519 7.015, regard 0 0 0, focale 2.35 }
+    nuee traits { code ./trame.wgsl, nombre 68, fil 24, taille 0.0035, couleur #7f9bb4, eclat 0.1, egal 1 }
+    nuee plaque {
+      nombre 7
+      motif grille cercles rayons points
+      trou 0.64 0 0.64 0
+      coin 0.34
+      opaque 0.8
+      couleur #93b4cc $cyan
+      eclat 1
+      trace 0
+      ecart 0.42
+      balai -2.4
+      cle 0.7s { trace 0 }
+      cle 1.15s { ecart 0.42, balai -2.4 }
+      cle 1.7s { trace 1 }
+      cle 2.15s { ecart 0.6804 }
+      cle 2.75s { balai 3.6, elan droit }
+    }
+    nuee traits { code ./architecture.wgsl, nombre 520, fil 6, taille 0.0036, couleur #a9c4d6 $cyan, eclat 0.95, egal 1 }
+    nuee points {
+      forme nuage
+      nombre 400
+      taille 0.012
+      grandeur 0.02
+      couleur #8feaff
+      eclat 0.9
+      cle 0s { eclat 0.9, grandeur 0.02 }
+      cle 0.9s { eclat 0.22, grandeur 0.005 }
+    }
+  }
+}
+
+scene appareil 3s {
+  calque scene-hdr {
+    nettete { sur 0 0 0.25, flou 0.55 }
+    etape 0s { position 8.36 2.519 7.015, regard 0 0 0, focale 2.35 }
+    etape 1.3s { position 1.5 0.75 3.6, regard 0 0 0 }
+    etape 2.2s { position -0.55 0.4 1.9, regard 0 0 0.1 }
+    etape 3s { position -1.2 0.5 2.7, regard 0 0 0.1 }
+    objet { nom appareil, tourne 90 0 0, pose false }
+    inclure pieces { eclate vrai }
+  }
+}
+
+scene intelligence 3s {
+  calque scene-hdr {
+    nettete { sur 0 1.15 0.25, flou 0.35 }
+    etape 0s { position 3.838 1.869 6.387, regard 0 1.02 0, focale 2.35 }
+    etape 0.3s { position 4.481 2.134 6.262, regard 0 1.053 0, focale 2.35 }
+    etape 0.6s { position 5.364 2.553 5.955, regard 0 1.114 0, focale 2.35 }
+    etape 0.9s { position 6.165 2.954 5.517, regard 0 1.173 0, focale 2.35 }
+    etape 1.2s { position 6.603 3.135 5.159, regard 0 1.2 0, focale 2.35 }
+    etape 1.5s { position 6.715 3.122 4.922, regard 0 1.2 0, focale 2.35 }
+    etape 1.8s { position 6.69 3.089 4.711, regard 0 1.2 0, focale 2.35 }
+    etape 1.95s { position 6.625 3.067 4.639, regard 0 1.2 0, focale 2.35 }
+    etape 2.1s { position 6.108 2.877 4.975, regard 0 1.2 0, focale 2.35 }
+    etape 2.25s { position 4.864 2.463 5.702, regard 0 1.2 0, focale 2.35 }
+    etape 2.4s { position 3.187 1.985 6.244, regard 0 1.2 0, focale 2.35 }
+    etape 2.55s { position 1.545 1.569 6.333, regard 0 1.2 0, focale 2.35 }
+    etape 2.7s { position 0.391 1.293 6.127, regard 0 1.2 0, focale 2.35 }
+    etape 2.84s { position 0 1.2 6, regard 0 1.2 0, focale 2.35 }
+    etape 3s { position 0 1.2 6, regard 0 1.2 0, focale 2.35 }
+    objet { nom appareil, tourne 90 0 0, pose false, position 0 1.2 0 }
+    inclure pieces
+    objet { nom monde, position 0 1.2 0 }
+    nuee traits { code ./liens.wgsl, nombre 2940, fil 2, taille 0.0022, couleur #aebfcc #0f9db4, eclat 6, egal 1, suit monde }
+    nuee points { code ./etincelles.wgsl, nombre 980, taille 0.0068, couleur #ffffff #17b6cc, eclat 3, suit monde }
+    nuee points { forme nuage, nombre 90, taille 0.006, grandeur 2.6, couleur #aebfcc, eclat 0.12, suit monde }
+  }
+}
+
+scene signature 3s {
+  calque scene-hdr {
+    vue { position 0 0 4, regard 0 0 0, focale 1.6 }
+    camera fixe
+    nuee points {
+      forme code image
+      code ./rainures.wgsl
+      image $assets.mot
+      nombre 60000
+      taille 0.0055
+      couleur #7fe6ff #ffffff
+      eclat 0.3
+      grandeur 0.9
+      cle 0.35s { forme code, eclat 0.3 }
+      cle 1.35s { forme image, grandeur 1.25, eclat 0.3 }
+      cle 1.9s { eclat 0.07 }
+    }
+  }
+  calque ./signature.tsx
+}

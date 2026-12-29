@@ -1,0 +1,77 @@
+# film.mde: the same film, in fewer words
+
+`film.mde` is a short text that Motion Studio compiles into `film.json`. Every setting keeps its name from [film-json.md](film-json.md): only the way of writing changes. Any `film.json` is already a valid `film.mde`. When a project has `film.mde`, write that one: `film.json` is made from it, and a hand edit of `film.json` is refused.
+
+## Lines, not braces
+
+One setting per line: the key, then its value. Several values make a list. `//` starts a comment.
+
+```mde
+mde 5                                   // "$schema": "mde/v5", "schemaVersion": "5.0.0"
+title "Les ventes 2026"
+direction { format 16:9, fps 30, syncMode fixed, voiceSource silent, captions false, sfx false }
+asset rue image ./medias/rue.jpg        // imports.assets.rue
+data ventes ./donnees/ventes.json       // imports.data.ventes
+
+scene rue "La rue" 5s {                 // id, title, durationSec
+  narrationMode silent
+  cue 1.2s pop-card                     // cues: { atSec, sfx }
+  transition { type cut, duration 0 }
+  calque image { src $assets.rue, zoom 0.08 }
+  calque grand-chiffre { place bas-gauche, valeur $data.ventes.total, unite ventes }
+  calque ./enseigne.tsx { de 1.2s, couleur #e8b04a }
+}
+```
+
+- A word needs no quotes: `studio`, `#ff4d12`, `./titre.tsx`, `16:9`. Quotes for a text with spaces: `"La rue"`. A text over several lines, such as WGSL, goes between backquotes: `` code `fn forme(…) { … }` ``.
+- `true`, `false`, `null` (or `oui`, `non`, `nul`). A word that must stay text although it looks like a number goes in quotes: `"12"`.
+- `{ a 1, b 2 }` on one line, or one setting per line. `[a, b]` for a list of one element or a list of lists.
+- In a `calque`, `place`, `marge`, `style`, `de`, `a` belong to the layer; everything else goes to its `props`. A prop with one of these names goes in `props { … }`.
+
+## 3D scenes
+
+Inside `calque scene-3d` or `calque scene-hdr`: `objet <forme> { … }`, `nuee <genre> { … }`, `lumiere { … }`, `etape <second> { … }` (one point of `trajet`). Inside an `objet` or a `nuee`: `cle <second> { … }`.
+
+```mde
+calque scene-3d {
+  sol studio
+  vue { position 0 1.6 7, regard 0 1.3 0 }
+  objet sphere {
+    matiere laque
+    cle 0s { position 0 5 0 }
+    cle 600ms { position 0 0 0, elan lance }
+  }
+}
+```
+
+## Units
+
+`s`, `ms`, `min` become seconds; `m`, `cm`, `mm` metres; `deg`, `rad` degrees. `20cm` is written `0.2` in film.json. A unit that does not fit the setting (`durationSec 4m`) is reported.
+
+## Say it once
+
+- `soit accent = #ff4d12`, then `$accent`. A name holds any value, a block too; `$nom.champ` reads inside it.
+- `defaut scene { narrationMode silent }`: what every scene does not say. Its `calque`s are added after those of each scene: a title present in the whole film is written once. `defaut calque ./titre.tsx { couleur blanc }` does the same for the props of a layer.
+- `modele titre(texte, couleur = "#ffffff") { calque ./titre.tsx { texte $texte, couleur $couleur } }`, then `inclure titre { texte Bonjour }` wherever a `calque` could be written. A model can hold scenes, layers, objects or keys.
+- `pour i dans 0..12 { … }` (0 to 11), `pour angle dans [45, 135] { … }`.
+- `si $eclate { … } sinon { … }`.
+- `importe ./commun.mde`: the `soit` and `modele` of another file of the project.
+
+## Calculations
+
+Between parentheses, done before the render: `($i * 0.5s)`, `("plan-" + $i)`, `(0.93 * sin($angle))`, `min`, `max`, `abs`, `sqrt`, `round`, `floor`, `ceil`, `pow`, `clamp`, `pi`, `== != < >`. Angles are in degrees, as in film.json. A formula the engine computes at each picture, with `t` or `i`, stays a text in quotes, as in film.json: `"sin(t * 3.) * 40."`.
+
+## Errors
+
+Every error comes at once, with its line and what to write instead:
+
+```text
+film.mde:3:30: erreur [nom-inconnu] $titre n'est pas défini
+ aide : vouliez-vous dire « $titres »
+```
+
+A key given twice in the same block is an error, not a silent replacement.
+
+## Commands
+
+Through the MCP, `project_write` with `film.mde` compiles it and answers with the errors. From the repository: `cargo build --release -p ms-mde-lang`, then `target/release/mde-lang compile film.mde -o film.json`, `mde-lang check film.mde`, and `mde-lang decompile film.json -o film.mde` to turn an existing film into text: it checks that the text gives back exactly the same film.

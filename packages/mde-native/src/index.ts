@@ -72,3 +72,18 @@ export function validateWithRustCore(
     }
   }
 }
+
+/**
+ * Reads a film: film.json as is, or film.mde (the MDE language) compiled by `mde-lang`
+ * (`cargo build --release -p ms-mde-lang`). The errors come with their line, and stop the reading.
+ */
+export function loadFilmSpec(specPath: string, repoRoot = process.cwd()): Record<string, unknown> {
+  if (!specPath.endsWith('.mde')) return JSON.parse(fs.readFileSync(specPath, 'utf8'));
+  const exe = process.platform === 'win32' ? 'mde-lang.exe' : 'mde-lang';
+  const bin = [path.join(repoRoot, 'target', 'release', exe), path.join(repoRoot, 'target', 'debug', exe)].find((p) => fs.existsSync(p));
+  if (!bin) throw new Error(`${specPath}: to read a .mde film, build the language first: cargo build --release -p ms-mde-lang`);
+  const res = spawnSync(bin, ['compile', specPath], { encoding: 'utf8', timeout: 30_000, maxBuffer: 200e6 });
+  if (res.status !== 0) throw new Error(`${specPath}:\n${(res.stderr || res.error?.message || '').trim()}`);
+  if (res.stderr?.trim()) console.error(res.stderr.trim());
+  return JSON.parse(res.stdout);
+}

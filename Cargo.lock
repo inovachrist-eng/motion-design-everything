@@ -2868,6 +2868,7 @@ dependencies = [
  "ms-core",
  "ms-db",
  "ms-films",
+ "ms-mde-lang",
  "ms-metrics",
  "ms-worker-host",
  "rust-embed",
@@ -2964,6 +2965,10 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.24",
 ]
+
+[[package]]
+name = "ms-mde-lang"
+version = "0.1.0"
 
 [[package]]
 name = "ms-metrics"
