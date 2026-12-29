@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIVEN = path.join(ROOT, 'packages/atelier-depart');
 const PICTURES = path.join(ROOT, 'docs/guide-visuel');
 /** The moment that says most, when it is not the middle of the gesture. */
-const AT = { carton: 1.6, 'code-qui-s-ecrit': 3.8, presentateur: 3.4, courbe: 4.6, 'mots-portes-par-la-voix': 3.4, 'avant-apres': 2.2, 'ecran-montre': 1.2, 'onde-sonore': 1.5, 'sous-titres': 1.5 };
+const AT = { 'nuee-en-mot': 1.8, carton: 1.6, 'code-qui-s-ecrit': 3.8, presentateur: 3.4, courbe: 4.6, 'mots-portes-par-la-voix': 3.4, 'avant-apres': 2.2, 'ecran-montre': 1.2, 'onde-sonore': 1.5, 'sous-titres': 1.5 };
 /** Our own renders stand for the pictures a person would give. */
 const IMAGES = { rue: 'effet-rue.webp', fond: 'lieux-3d.webp', premierPlan: 'effet-profondeur.webp', portrait: 'objets-3d.webp', a: 'monde-3d.webp', b: 'heures-3d.webp', c: 'film-eau.webp' };
 /** What the example of a note leaves to the film around it. */

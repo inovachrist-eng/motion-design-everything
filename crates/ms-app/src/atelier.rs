@@ -515,7 +515,7 @@ impl PageAtelier {
         }
         defile.show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 66.0), Sense::hover());
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 80.0), Sense::hover());
             ecris(
                 ui.painter(),
                 pos2(r.left(), r.top() + 40.0),
@@ -785,6 +785,7 @@ fn chercher(ui: &mut Ui, mots: &mut String, t: &Teintes) -> bool {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(18.0, 20.0), Sense::hover());
                 dessin(ui.painter(), r.center(), icone::CHERCHER, 15.0, t.doux);
+                ui.add_space(6.0);
                 let champ = TextEdit::singleline(mots)
                     .id(egui::Id::unique("atelier-cherche"))
                     .frame(Frame::new())
