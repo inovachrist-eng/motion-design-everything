@@ -129,6 +129,7 @@ Journaux : un fichier par utilisation dans %LOCALAPPDATA%\\MotionStudio\\journau
 
 Fermer la fenêtre arrête le programme quand les vidéos en cours sont finies.
 Sans écran : ./MotionStudio --headless
+Si un navigateur s'ouvre à la place de la fenêtre, il manque sans doute une bibliothèque : sudo apt install libxkbcommon-x11-0
 
 Au premier lancement, le navigateur qui dessine les films est téléchargé (130 Mo, une seule fois).
 Tes projets vont dans Vidéos/Motion Studio. Tu peux choisir un autre dossier dans les Réglages.

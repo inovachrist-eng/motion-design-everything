@@ -39,7 +39,7 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Settings, French and English everywhere | Written (`reglages.rs`, `ms-core/src/langue.rs`) |
 | Voices, Library | In the former portal, opened from the Settings |
 | Window in `ms-runtime`, closing to the hidden icon | Written (`bureau.rs`, `tray.rs`) |
-| Linux | Built and tested on GitHub's machines. The window was not seen on a real Linux desktop |
+| Linux | Built and tested on GitHub's machines. The window opens there on Ubuntu 22.04 and 24.04, on a virtual screen. It needs `libxkbcommon-x11-0`, which GNOME and KDE already bring. Not seen on a real Linux desktop |
 
 The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
 

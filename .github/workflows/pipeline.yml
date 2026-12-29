@@ -222,9 +222,10 @@ jobs:
             # The same file again: an update in place.
             ./MotionStudio-Installer.exe --silencieux
           else unzip -q MotionStudio-${{ matrix.nom }}.zip -d "Mon été"; fi
-      - name: Une carte graphique imitée pour Linux (Windows a la sienne)
+      # The keyboard library comes with GNOME and KDE: this machine has no desktop.
+      - name: Une carte graphique imitée et le clavier d'un bureau, pour Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers libxkbcommon-x11-0
       - name: S'en servir, de l'installation à la vidéo avec voix
         run: node essai/scripts/check-package.mjs "Mon été/MotionStudio" --keep preuve
       - name: Ouvrir la fenêtre, comme une personne
