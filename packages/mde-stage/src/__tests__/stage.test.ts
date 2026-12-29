@@ -48,7 +48,7 @@ afterAll(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe('stage, in a real Chrome', () => {
+describe('stage, in a real Chrome', { timeout: 60_000 }, () => {
   it('measures real text widths, and draws exactly what was measured', async () => {
     expect(ir.measuredBy).toBe('browser');
     const chart = seq().objects.find((o) => o.key === 'chart')!;

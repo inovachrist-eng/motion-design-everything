@@ -216,15 +216,24 @@ fn ecrire(chemin: &str, ici: &Path, dossier: &Path) -> Avis {
             court(chemin)
         ));
     };
-    if dans(&p, dossier) {
+    // A hidden folder holds settings: of the computer, of a program, of an AI. Also inside the film.
+    let cache = |m: &str| m.starts_with('.') && m.len() > 1;
+    let film = dans(&p, dossier);
+    let sensible = if film {
+        let debut = dossier.components().count();
+        let plus = p.parent().into_iter().flat_map(Path::components);
+        plus.skip(debut)
+            .any(|c| cache(&c.as_os_str().to_string_lossy()))
+    } else {
+        p.components().any(|c| {
+            let m = c.as_os_str().to_string_lossy().to_lowercase();
+            SENSIBLES.contains(&m.as_str()) || cache(&m)
+        }) && !dans(&p, &std::env::temp_dir())
+    };
+    if film && !sensible {
         return Oui;
     }
-    // A hidden folder holds settings: of the computer, of a program, of an AI.
-    let sensible = p.components().any(|c| {
-        let m = c.as_os_str().to_string_lossy().to_lowercase();
-        SENSIBLES.contains(&m.as_str()) || (m.starts_with('.') && m.len() > 1)
-    });
-    if sensible && !dans(&p, &std::env::temp_dir()) {
+    if sensible {
         return Demande(dis!(
             "Écrire dans les réglages de l’ordinateur ou d’un programme : {}",
             "Write in the settings of the computer or of a program: {}",
@@ -673,6 +682,9 @@ mod tests {
         );
         assert_eq!(edite(".env"), 3);
         assert_eq!(edite("C:/Users/x/.claude/settings.json"), 3);
+        assert_eq!(edite("/home/x/.claude/settings.json"), 3);
+        assert_eq!(edite(".claude/settings.json"), 3, "an AI's own rules");
+        assert_eq!(edite(".gitignore"), 1);
         assert_eq!(
             niveau(&acte(&json!({"kind": "edit"}), &d).unwrap()),
             3,
