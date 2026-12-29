@@ -41,6 +41,11 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Inspiration: a video goes in, an AI looks at it, its skills go to the atelier | Written (`etude.rs`, `inspiration.rs`). Tried with Antigravity on 29 December 2026: five skills from a film of 60 s, in 104 s |
 | Settings, French and English everywhere | Written (`reglages.rs`, `ms-core/src/langue.rs`) |
 | Voices | Written (`voix.rs`) |
+| Several films open, one conversation each, kept after a restart | Written (`fenetre.rs`, `memoire.rs`) |
+| Exports: GIF, MP4, zip, with progress and stop | Written (`ms-films/src/export.rs`) |
+| Files dropped in the bar, effort in one click | Written (`jointes.rs`, `barre.rs`) |
+| Dictation | Written (`micro.rs`, `ms-films/src/ears.rs`). Real speech not tried yet |
+| An address of one's own, usage by AI, model and project | Written (`modeles.rs`) |
 | Window in `ms-runtime`, closing to the hidden icon | Written (`bureau.rs`, `tray.rs`) |
 | Linux | Built and tested on GitHub's machines. The window opens there on Ubuntu 22.04 and 24.04, on a virtual screen. It needs `libxkbcommon-x11-0`, which GNOME and KDE already bring. Not seen on a real Linux desktop |
 
@@ -50,7 +55,7 @@ The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.
 
 **The tools of the AI** (`capacites.rs`, `mcp.rs`, then `outils.rs` for the page). Kept in `capacites.json`, `skills/` and `plugins/` in the data folder. A program with an account receives the servers as they are. An AI with a key or on the PC has two doors, `voir_outils` and `appeler_outil`: a server is started at its first use. The values of `env` go in the Windows vault; a command that carries a key is refused. Not taken yet: servers at an internet address, the hooks and commands of plugins, and keeping keys on Linux.
 
-**The automatic steps** (`harnais.rs`). After a change of `film.json`, `validate-mde.mjs` reads it in about a second (measured). A refusal goes back to the AI, two times at most. Repairing a failed video and reading the film again cost tokens: they are off until the person switches them on.
+**The automatic steps** (`harnais.rs`). After a change of `film.json`, or of a drawing beside it, `validate-mde.mjs` reads it in about a second (measured). A refusal goes back to the AI, two times at most. Repairing a failed video and reading the film again cost tokens: they are off until the person switches them on.
 
 **Fewer tokens** (`service.rs`, `mains.rs`). At each step, an AI reads the whole conversation again.
 - What was read or written long ago is replaced by its first words once the conversation passes 120,000 characters, or 55% of a smaller memory. It is done by half and in one go, so the start stays the same in between and the services that keep it charge less for it.
