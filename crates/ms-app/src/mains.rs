@@ -2,7 +2,7 @@
 
 use crate::{moteur::Moteur, texte};
 use ms_agents::capacites::Skill;
-use ms_agents::{avis_d_outil, Avis, Genre, Greffe, Outils, Rendu, Serveur};
+use ms_agents::{avis_d_ecriture, avis_d_outil, Avis, Genre, Greffe, Outils, Rendu, Serveur};
 use ms_core::dis;
 use ms_films::AtelierFound;
 use serde_json::{json, Value};
@@ -199,6 +199,10 @@ impl Outils for Mains {
         })
     }
     fn avis(&self, nom: &str, avec: &Value) -> Avis {
+        // They write film.json: the person is asked when it is made from a film.mdsl.
+        if matches!(nom, "ecrire_plan" | "ecrire_film") {
+            return avis_d_ecriture("film.json", &self.dossier);
+        }
         if nom != "appeler_outil" {
             return Avis::Oui;
         }
@@ -365,6 +369,21 @@ mod tests {
         assert_eq!(m.avis("ecrire_plan", &json!({})), Avis::Oui);
         assert_eq!(a("motion-studio"), Avis::Oui);
         assert!(matches!(a("autre"), Avis::Demande(_)));
+    }
+
+    #[test]
+    fn a_film_made_from_mdsl_is_written_only_after_a_yes() {
+        let d = std::env::temp_dir().join(format!("ms-app-mdsl-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("film.mdsl"), "film").unwrap();
+        let m = Mains::new(d.clone(), vec![], vec![]);
+        for o in ["ecrire_plan", "ecrire_film"] {
+            assert!(matches!(m.avis(o, &json!({})), Avis::Demande(_)), "{o}");
+        }
+        assert_eq!(m.avis("lire_plan", &json!({})), Avis::Oui);
+        std::fs::remove_file(d.join("film.mdsl")).unwrap();
+        assert_eq!(m.avis("ecrire_plan", &json!({})), Avis::Oui);
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

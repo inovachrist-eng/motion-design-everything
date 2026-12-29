@@ -91,7 +91,7 @@ Pour voir les problèmes d'un film à sa ligne : `cargo run -p ms-mde-lang --bin
 - **`docs/doc-map.json`** : un changement dans `crates/ms-mde-lang/`, `crates/ms-api/` ou `apps/mcp-server/` demande la mise à jour d'une des pages qu'il liste, sinon la CI refuse (`scripts/check-docs-drift.mjs`). Ce document est lié au module `artistique` et à `validate.ts`.
 - **Tests qui demandent Chrome** : sans Chrome, `npx vitest run packages` échoue dans `mde-render`, `mde-web`, `mde-qa` et `mde-stage`. Ce n'est pas lié à ce travail.
 - **Le PC de travail est petit** (2 cœurs, 8 Go) : une seule tâche lourde à la fois, pas de compilation pendant un rendu.
-- **`crates/ms-agents/src/permis.rs`** laisse l'IA de la fenêtre écrire `film.promises.mdsl` et `film.json` librement, alors que le MCP les refuse. À aligner (règle « Demande ») au moment de fusionner avec `fix/v0.5.1-overhaul`.
+- **`crates/ms-agents/src/permis.rs`** demande l'accord de la personne avant que l'IA de la fenêtre écrive, crée, renomme ou efface un `*.promises.mdsl`, ou écrive un `film.json` qui a un `film.mdsl` à côté. Le MCP, lui, refuse. Un `film.json` seul reste libre. Couverts : `..`, majuscules, liens, commandes. Limite : une IA qui n'annonce pas ses écritures à la fenêtre n'est pas arrêtée (voir [portail-rust.md](portail-rust.md)).
 
 ## Version
 

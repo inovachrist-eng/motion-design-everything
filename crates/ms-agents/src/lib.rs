@@ -19,7 +19,7 @@ mod service;
 pub use acp::par_navigateur;
 pub use jauge::Memoire;
 pub use mcp::{Greffe, Outil, Serveur};
-pub use permis::{outil as avis_d_outil, Avis};
+pub use permis::{ecriture as avis_d_ecriture, outil as avis_d_outil, Avis};
 pub use porte::{entre, modeles, sors, Avance};
 pub use pose::range_dans;
 

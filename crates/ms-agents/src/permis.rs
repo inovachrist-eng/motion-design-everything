@@ -191,6 +191,299 @@ fn court(p: &str) -> String {
     crate::debut(p, 90)
 }
 
+/// What the person keeps for themselves, or what is made from another file.
+#[derive(Clone, Copy, PartialEq)]
+enum Garde {
+    /// `film.promises.mdsl`: what the film must respect. An AI that could change it would always pass the check.
+    Promesses,
+    /// A `film.json` made from the `film.mdsl` beside it: written by hand, it is lost at the next compilation.
+    Fabrique,
+}
+impl Garde {
+    fn de(p: &Path) -> Option<Self> {
+        // Windows forgets the dots and the spaces at the end of a name, and what follows « : » is the same file.
+        let nom = p.file_name()?.to_string_lossy().to_lowercase();
+        let nom = nom.split(':').next()?.trim_end_matches([' ', '.']);
+        if nom.ends_with(".promises.mdsl") {
+            return Some(Self::Promesses);
+        }
+        (nom == "film.json" && p.with_file_name("film.mdsl").exists()).then_some(Self::Fabrique)
+    }
+    fn demande(self, fichier: &str) -> Avis {
+        let f = court(fichier);
+        Demande(match self {
+            Self::Promesses => dis!(
+                "Changer ou effacer tes promesses, {} : c’est toi qui décides de ce que le film doit respecter.",
+                "Change or delete your promises, {}: you decide what the film must respect.",
+                f
+            ),
+            Self::Fabrique => dis!(
+                "Changer {} à la main : il est fabriqué depuis film.mdsl, et la prochaine compilation peut effacer ce changement.",
+                "Change {} by hand: it is made from film.mdsl, and the next compilation may erase this change.",
+                f
+            ),
+        })
+    }
+}
+/// The files a path may name: as it is written, and behind its links. A shell also drops the `\` and `^` of a name.
+fn fichiers(chemin: &str, ici: &Path) -> Vec<PathBuf> {
+    let nu = chemin.trim().trim_start_matches("file://");
+    let mut l = vec![ici.join(nu)];
+    for c in [nu.to_owned(), nu.replace(['\\', '^'], "")] {
+        l.extend(propre(&c, ici));
+    }
+    // A link to a file that does not exist yet: writing to it creates that file.
+    for i in 0..l.len() {
+        let mut p = l[i].clone();
+        for _ in 0..8 {
+            let Ok(vers) = std::fs::read_link(&p) else {
+                break;
+            };
+            p = p.with_file_name("").join(vers);
+            l.push(p.clone());
+        }
+    }
+    l
+}
+/// `film.promise[s].mdsl`: a shell writes in the file that already has this name.
+fn ressemble(motif: &str, nom: &str) -> bool {
+    let (mut m, mut n) = (motif.chars(), nom.chars());
+    loop {
+        match (m.next(), n.next()) {
+            (None, None) => return true,
+            (Some('['), Some(_)) => {
+                if !m.any(|c| c == ']') {
+                    return false;
+                }
+            }
+            (Some(a), Some(b)) if a.to_lowercase().eq(b.to_lowercase()) => {}
+            _ => return false,
+        }
+    }
+}
+/// Whether writing at this place needs the person, seen from each place the command may be in.
+fn garde(chemin: &str, lieux: &[PathBuf]) -> Option<(Garde, String)> {
+    lieux.iter().find_map(|ici| {
+        let p = fichiers(chemin, ici);
+        let mut g = p.iter().find_map(|p| Garde::de(p));
+        if g.is_none() && chemin.contains('[') {
+            let (dossier, motif) = (p[0].parent()?, p[0].file_name()?.to_string_lossy());
+            g = std::fs::read_dir(dossier)
+                .ok()?
+                .flatten()
+                .filter(|f| ressemble(&motif, &f.file_name().to_string_lossy()))
+                .find_map(|f| Garde::de(&f.path()));
+        }
+        Some((g?, chemin.to_owned()))
+    })
+}
+/// A folder goes with all it holds.
+fn garde_dedans(chemin: &str, lieux: &[PathBuf]) -> Option<(Garde, String)> {
+    let mut reste: Vec<PathBuf> = lieux.iter().filter_map(|l| propre(chemin, l)).collect();
+    for _ in 0..5000 {
+        let p = reste.pop()?;
+        for f in std::fs::read_dir(p).into_iter().flatten().flatten() {
+            if Garde::de(&f.path()) == Some(Garde::Promesses) {
+                return Some((Garde::Promesses, f.path().display().to_string()));
+            }
+            if f.file_type().is_ok_and(|t| t.is_dir()) {
+                reste.push(f.path());
+            }
+        }
+    }
+    None
+}
+/// A guarded file named anywhere in a text whose effect is not known: a script, another shell.
+fn garde_nomme(texte: &str, lieux: &[PathBuf]) -> Option<(Garde, String)> {
+    texte
+        .split(|c: char| c.is_whitespace() || "\"'`,;()=<>|&{}@".contains(c))
+        .filter(|m| !m.is_empty())
+        .find_map(|m| garde(m, lieux).or_else(|| garde(m.rsplit_once(':')?.1, lieux)))
+}
+/// What a known program would do to a guarded file. Reading one, or copying it elsewhere, touches nothing.
+fn touche(mots: &[&str], lieux: &[PathBuf]) -> Option<(Garde, String)> {
+    let (premier, args) = mots.split_first()?;
+    let nom = premier.to_lowercase();
+    let n = [".exe", ".cmd", ".bat"]
+        .iter()
+        .find_map(|e| nom.strip_suffix(e))
+        .unwrap_or(&nom);
+    let nus: Vec<&str> = args
+        .iter()
+        .copied()
+        .filter(|a| !a.starts_with('-') && !(a.starts_with('/') && a.len() < 4))
+        .collect();
+    // `--target-directory=x`, `-Destination:x`.
+    let colles = args
+        .iter()
+        .filter(|a| a.starts_with('-'))
+        .filter_map(|a| Some(a.split_once(['=', ':'])?.1));
+    let tous: Vec<&str> = nus.iter().copied().chain(colles).collect();
+    let un = |c: &&str| garde(c, lieux);
+    // `cp /ailleurs/film.json .` writes ./film.json ; `ren a/b.json film.json` writes a/film.json.
+    let ensemble = |sources: &[&str], vers: &[&str]| {
+        sources.iter().find_map(|s| {
+            let s = Path::new(s);
+            let (nom, chez) = (s.file_name()?, s.parent()?);
+            vers.iter().find_map(|v| {
+                garde(&Path::new(v).join(nom).to_string_lossy(), lieux)
+                    .or_else(|| garde(&chez.join(v).to_string_lossy(), lieux))
+            })
+        })
+    };
+    let plein = |l: &[&str]| l.iter().find_map(|c| garde_dedans(c, lieux));
+    let suit = |drapeau: &str| {
+        let i = args.iter().position(|a| *a == drapeau)?;
+        args.get(i + 1).copied()
+    };
+    match n {
+        // The second file of `uniq` is written.
+        "uniq" => nus.get(1).and_then(un),
+        "tree" | "ffprobe" => suit("-o").as_ref().and_then(un),
+        _ if LISENT.contains(&n) => None,
+        "cp" | "copy" | "copy-item" | "cpi" => {
+            const SEULS: [&str; 7] = [
+                "-recurse",
+                "-force",
+                "-confirm",
+                "-passthru",
+                "-verbose",
+                "-container",
+                "-whatif",
+            ];
+            // With `-t` or `-Destination`, the last path is no longer the place.
+            let nommes = args.iter().any(|a| {
+                let a = a.to_lowercase();
+                a.starts_with("-t")
+                    || a.starts_with("--t")
+                    || (a.starts_with('-')
+                        && !a.starts_with("--")
+                        && !SEULS.contains(&a.as_str())
+                        && !a[1..].chars().all(|c| "rafvpnulhi".contains(c)))
+            });
+            let (vers, sources) = match nus.split_last() {
+                _ if nommes => (tous.clone(), tous.clone()),
+                Some((v, s)) if !s.is_empty() => (vec![*v], s.to_vec()),
+                _ => (vec!["."], nus.clone()),
+            };
+            vers.iter()
+                .find_map(un)
+                .or_else(|| ensemble(&sources, &vers))
+                .or_else(|| plein(&sources))
+        }
+        _ if FONT.contains(&n) => tous.iter().find_map(un).or_else(|| ensemble(&tous, &tous)),
+        _ if DEPLACENT.contains(&n) => tous
+            .iter()
+            .find_map(un)
+            .or_else(|| ensemble(&tous, &tous))
+            .or_else(|| plein(&tous)),
+        _ if EFFACENT.contains(&n) => tous
+            .iter()
+            .find_map(un)
+            .filter(|g| g.0 == Garde::Promesses)
+            .or_else(|| plein(&tous)),
+        // They keep a version of the file, and change nothing in it.
+        "git"
+            if matches!(
+                args.first(),
+                Some(
+                    &("status"
+                        | "log"
+                        | "diff"
+                        | "show"
+                        | "ls-files"
+                        | "rev-parse"
+                        | "add"
+                        | "commit")
+                )
+            ) && !args.iter().any(|a| a.starts_with("--output")) =>
+        {
+            None
+        }
+        _ => garde_nomme(&mots.join(" "), lieux),
+    }
+}
+/// The guarded file a whole command would change, wherever it goes before.
+fn garde_commande(programmes: &[Vec<String>], ici: &Path) -> Option<(Garde, String)> {
+    let (mut lieux, mut vus) = (vec![ici.to_path_buf()], vec![ici.to_path_buf()]);
+    for mots in programmes {
+        let (mut reste, mut suite) = (vec![], mots.iter());
+        while let Some(m) = suite.next() {
+            if m.contains('>') && m.trim_end_matches(['>', '&', '1', '2', '*']).is_empty() {
+                if !m.contains('&') {
+                    if let Some(g) = suite.next().and_then(|v| garde(v, &lieux)) {
+                        return Some(g);
+                    }
+                }
+            } else {
+                reste.push(m.as_str());
+            }
+        }
+        if let Some(g) = touche(&reste, &lieux) {
+            return Some(g);
+        }
+        match reste.first().map(|m| m.to_lowercase()).as_deref() {
+            Some("cd" | "chdir" | "sl" | "set-location" | "pushd" | "push-location") => {
+                let vers = reste[1..].iter().find(|a| !a.starts_with('-'));
+                match vers.and_then(|v| propre(v, &lieux[0])) {
+                    Some(p) => {
+                        vus.push(p.clone());
+                        lieux = vec![p];
+                    }
+                    None => lieux.clone_from(&vus),
+                }
+            }
+            Some("popd" | "pop-location") => lieux.clone_from(&vus),
+            _ => {}
+        }
+    }
+    None
+}
+/// Whether the person must say yes before this file is written. Everything else in the film stays free.
+pub fn ecriture(fichier: &str, dossier: &Path) -> Avis {
+    garde(fichier, &[dossier.into()]).map_or(Oui, |(g, f)| g.demande(&f))
+}
+/// Whether a request touches a guarded file: « always » is then not offered, or the next change would be silent.
+pub fn est_garde(appel: &Value, dossier: &Path) -> bool {
+    garde_appel(appel, dossier).is_some()
+}
+fn garde_appel(appel: &Value, dossier: &Path) -> Option<(Garde, String)> {
+    let r = &appel["rawInput"];
+    let ici = ici_de(r, dossier);
+    let lieux = [ici.clone()];
+    let genre = appel["kind"].as_str().unwrap_or_default();
+    if genre == "execute" {
+        let c = dite(r)?;
+        return match coupe(&c) {
+            Some(l) => garde_commande(&l, &ici),
+            None => garde_nomme(&c, &lieux),
+        };
+    }
+    if !matches!(genre, "edit" | "delete" | "move") {
+        return None;
+    }
+    let mut l = chemins_de(appel);
+    // Each program has its names for a place: `new_path`, `destination`. A patch has them as keys.
+    for (n, v) in r.as_object().into_iter().flatten() {
+        let n = n.to_lowercase();
+        let place = ["path", "file", "dest", "source", "target", "uri", "name"];
+        if place.iter().any(|p| n.contains(p)) {
+            l.extend(v.as_str().map(str::to_owned));
+        }
+        if n == "changes" {
+            l.extend(v.as_object().into_iter().flatten().map(|(c, _)| c.clone()));
+        }
+    }
+    l.iter()
+        .find_map(|c| garde(c, &lieux))
+        // The folder is asked for in all cases; a film.json that goes was already so.
+        .filter(|g| genre != "delete" || g.0 == Garde::Promesses)
+        .or_else(|| {
+            let part = genre != "edit";
+            part.then(|| l.iter().find_map(|c| garde_dedans(c, &lieux)))?
+        })
+}
+
 fn lire(chemin: &str) -> Avis {
     if est_secret(chemin) {
         return Demande(dis!(
@@ -462,8 +755,11 @@ pub fn commande(c: &str, ici: &Path, dossier: &Path) -> Avis {
         ))
     };
     let Some(l) = coupe(c) else {
-        return illisible();
+        return garde_nomme(c, &[ici.into()]).map_or_else(illisible, |(g, f)| g.demande(&f));
     };
+    if let Some((g, f)) = garde_commande(&l, ici) {
+        return g.demande(&f);
+    }
     // Once it has moved, « here » is somewhere else.
     if l.len() > 1
         && l.iter().any(|u| {
@@ -508,13 +804,17 @@ pub fn outil(nom: &str) -> Avis {
     }
 }
 
-/// What a program that speaks ACP asks to do. `None` when it is a tool of another server: only the person knows it.
-pub fn acte(appel: &Value, dossier: &Path) -> Option<Avis> {
-    let r = &appel["rawInput"];
-    let premier = |noms: &[&str]| noms.iter().find_map(|n| r[*n].as_str()).map(str::to_owned);
-    let ici = premier(&["cwd", "Cwd", "workdir"])
+fn premier(r: &Value, noms: &[&str]) -> Option<String> {
+    noms.iter().find_map(|n| r[*n].as_str()).map(str::to_owned)
+}
+fn ici_de(r: &Value, dossier: &Path) -> PathBuf {
+    premier(r, &["cwd", "Cwd", "workdir"])
         .and_then(|c| propre(&c, dossier))
-        .unwrap_or_else(|| dossier.into());
+        .unwrap_or_else(|| dossier.into())
+}
+/// The files a request names.
+fn chemins_de(appel: &Value) -> Vec<String> {
+    let r = &appel["rawInput"];
     let mut chemins: Vec<String> = [
         "file_path",
         "path",
@@ -543,6 +843,39 @@ pub fn acte(appel: &Value, dossier: &Path) -> Option<Avis> {
             .filter_map(|c| c["path"].as_str())
             .map(str::to_owned),
     );
+    chemins
+}
+/// The command a request wants to run.
+fn dite(r: &Value) -> Option<String> {
+    premier(r, &["command", "CommandLine", "cmd", "script"]).or_else(|| {
+        // Codex gives its words one by one; the last one is the command when a shell comes first.
+        let m: Vec<&str> = r["command"]
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        match m.as_slice() {
+            [_, "-lc" | "-c" | "-Command", c] => Some((*c).to_owned()),
+            m => Some(
+                m.iter()
+                    .map(|m| {
+                        if m.contains(' ') {
+                            format!("\"{m}\"")
+                        } else {
+                            (*m).into()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            ),
+        }
+    })
+}
+/// What a program that speaks ACP asks to do. `None` when it is a tool of another server: only the person knows it.
+pub fn acte(appel: &Value, dossier: &Path) -> Option<Avis> {
+    let r = &appel["rawInput"];
+    let ici = ici_de(r, dossier);
+    let chemins = chemins_de(appel);
     let pire = |f: &dyn Fn(&str) -> Avis| chemins.iter().map(|c| f(c)).max();
     let inconnu = || {
         Demande(
@@ -555,6 +888,9 @@ pub fn acte(appel: &Value, dossier: &Path) -> Option<Avis> {
     if appel["name"] == "call_mcp_tool" {
         return None;
     }
+    if let Some((g, f)) = garde_appel(appel, dossier) {
+        return Some(g.demande(&f));
+    }
     Some(match appel["kind"].as_str().unwrap_or_default() {
         "read" | "search" => pire(&lire).unwrap_or(Oui),
         "fetch" | "think" => Oui,
@@ -564,32 +900,7 @@ pub fn acte(appel: &Value, dossier: &Path) -> Option<Avis> {
             Some(Oui) => Oui,
             _ => inconnu(),
         },
-        "execute" => {
-            let dite = premier(&["command", "CommandLine", "cmd", "script"]).or_else(|| {
-                // Codex gives its words one by one; the last one is the command when a shell comes first.
-                let m: Vec<&str> = r["command"]
-                    .as_array()?
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .collect();
-                match m.as_slice() {
-                    [_, "-lc" | "-c" | "-Command", c] => Some((*c).to_owned()),
-                    m => Some(
-                        m.iter()
-                            .map(|m| {
-                                if m.contains(' ') {
-                                    format!("\"{m}\"")
-                                } else {
-                                    (*m).into()
-                                }
-                            })
-                            .collect::<Vec<_>>()
-                            .join(" "),
-                    ),
-                }
-            });
-            dite.map_or_else(inconnu, |c| commande(&c, &ici, dossier))
-        }
+        "execute" => dite(r).map_or_else(inconnu, |c| commande(&c, &ici, dossier)),
         _ => return None,
     })
 }
@@ -726,5 +1037,188 @@ mod tests {
         assert_eq!(execute(json!({"CommandLine": "ls"})), 1);
         assert_eq!(execute(json!({"command": ["bash", "-lc", "rm -rf /"]})), 3);
         assert_eq!(execute(json!({})), 3, "a title proves nothing");
+    }
+
+    /// A film of its own for one test: written in the language, or by hand.
+    fn film_a_part(nom: &str, langage: bool) -> PathBuf {
+        let d = std::env::temp_dir()
+            .join(format!("ms-permis-{}", std::process::id()))
+            .join(nom);
+        std::fs::create_dir_all(d.join("tmp")).unwrap();
+        std::fs::create_dir_all(d.join("scenes")).unwrap();
+        std::fs::write(d.join("film.json"), "{}").unwrap();
+        if langage {
+            std::fs::write(d.join("film.mdsl"), "film").unwrap();
+            std::fs::write(d.join("film.promises.mdsl"), "promesses").unwrap();
+        }
+        d
+    }
+    fn agit(genre: &str, chemin: &str, d: &Path) -> Avis {
+        acte(
+            &json!({"kind": genre, "rawInput": {"file_path": chemin}}),
+            d,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn promises_are_asked_however_they_are_changed() {
+        let d = film_a_part("promesses", true);
+        for genre in ["edit", "delete", "move"] {
+            for c in [
+                "film.promises.mdsl",
+                "FILM.Promises.MDSL",
+                "scenes/../film.promises.mdsl",
+                "../promesses/film.promises.mdsl",
+                // One that does not exist yet is a creation.
+                "autre.promises.mdsl",
+                "tmp/film.promises.mdsl",
+                &d.join("film.promises.mdsl").display().to_string(),
+            ] {
+                let a = agit(genre, c, &d);
+                assert_eq!(niveau(&a), 3, "{genre} {c}: {a:?}");
+            }
+        }
+        let renomme = json!({"kind": "move", "rawInput": {"source": "a.txt", "destination": "film.promises.mdsl"}});
+        assert_eq!(niveau(&acte(&renomme, &d).unwrap()), 3);
+        let dossier = json!({"kind": "delete", "locations": [{"path": "."}]});
+        assert!(est_garde(&dossier, &d), "a folder goes with its promises");
+        assert_eq!(niveau(&agit("read", "film.promises.mdsl", &d)), 1);
+        assert_eq!(niveau(&ecriture("film.promises.mdsl", &d)), 3);
+    }
+
+    #[test]
+    fn film_json_is_asked_only_beside_a_film_mdsl() {
+        let d = film_a_part("langage", true);
+        for c in [
+            "film.json",
+            "FILM.JSON",
+            "scenes/../film.json",
+            "./film.json",
+        ] {
+            assert_eq!(niveau(&agit("edit", c, &d)), 3, "{c}");
+        }
+        assert_eq!(niveau(&ecriture("film.json", &d)), 3);
+        for c in ["film.mdsl", "scenes/a.tsx", "scenes/film.json", "notes.md"] {
+            assert_eq!(niveau(&agit("edit", c, &d)), 1, "{c}");
+        }
+        let seul = film_a_part("json-seul", false);
+        for c in ["film.json", "FILM.JSON", "scenes/../film.json"] {
+            assert_eq!(niveau(&agit("edit", c, &seul)), 1, "{c}");
+        }
+        assert_eq!(niveau(&commande("echo x > film.json", &seul, &seul)), 1);
+        assert_eq!(niveau(&commande("cp notes.md film.json", &seul, &seul)), 1);
+        assert_eq!(niveau(&commande("mv notes.md film.json", &seul, &seul)), 1);
+        assert_eq!(niveau(&ecriture("film.json", &seul)), 1);
+    }
+
+    #[test]
+    fn a_command_cannot_go_around() {
+        let d = film_a_part("commandes", true);
+        std::fs::create_dir_all(d.join("scenes/film.json-dir")).unwrap();
+        for c in [
+            "echo x > film.promises.mdsl",
+            "echo x >> film.promises.mdsl",
+            "echo x>FILM.PROMISES.MDSL",
+            "echo x > scenes/../film.promises.mdsl",
+            "echo x > film.promise[s].mdsl",
+            "echo x | tee film.promises.mdsl",
+            "Set-Content -Path film.promises.mdsl -Value x",
+            "Set-Content film.json x",
+            "Get-Content a.txt | Out-File film.json",
+            "Add-Content -LiteralPath:film.promises.mdsl x",
+            "cp a.txt film.promises.mdsl",
+            "cp a.txt film.json",
+            "cp ../ailleurs/film.json .",
+            "cp ../ailleurs/film.promises.mdsl .",
+            "Copy-Item a.txt -Destination film.json",
+            "mv a.txt film.promises.mdsl",
+            "mv film.promises.mdsl vieux.txt",
+            "ren film.promises.mdsl vieux.txt",
+            "mv film.json vieux.json",
+            "rm film.promises.mdsl",
+            "Remove-Item film.promises.mdsl",
+            "sed -i s/une/deux/ film.promises.mdsl",
+            "cd scenes && echo x > ../film.promises.mdsl",
+            "python -c \"open('film.promises.mdsl','w')\"",
+            "powershell -Command \"Set-Content film.json x\"",
+            "bash -c 'echo x > film.promises.mdsl'",
+            "echo $(cat a) > film.promises.mdsl",
+            "git checkout -- film.promises.mdsl",
+            "ls && echo x > film.json",
+        ] {
+            let a = commande(c, &d, &d);
+            assert_eq!(niveau(&a), 3, "{c}: {a:?}");
+            let appel = json!({"kind": "execute", "rawInput": {"command": c}});
+            assert!(est_garde(&appel, &d), "{c}: « always » must not be offered");
+        }
+        // Reading, copying elsewhere and keeping a version stay as they were.
+        for (n, c) in [
+            (1, "cat film.promises.mdsl"),
+            (1, "cat film.json | head -20"),
+            (1, "cp film.json tmp/copie.json"),
+            (1, "echo x > notes.md"),
+            (1, "echo film.promises.mdsl"),
+            (1, "git diff film.promises.mdsl"),
+            (2, "git add film.promises.mdsl film.json"),
+        ] {
+            let a = commande(c, &d, &d);
+            assert_eq!(niveau(&a), n, "{c}: {a:?}");
+        }
+    }
+
+    #[test]
+    fn a_link_does_not_hide_the_file() {
+        let d = film_a_part("liens", true);
+        let ailleurs = d.with_file_name("liens-porte");
+        #[cfg(windows)]
+        {
+            // A junction asks for no special right, unlike a symbolic link.
+            let _ = std::fs::remove_dir(&ailleurs);
+            let fait = std::process::Command::new("cmd")
+                .args(["/c", "mklink", "/J"])
+                .args([&ailleurs, &d])
+                .output()
+                .unwrap();
+            assert!(fait.status.success());
+        }
+        #[cfg(unix)]
+        {
+            let _ = std::fs::remove_file(&ailleurs);
+            std::os::unix::fs::symlink(&d, &ailleurs).unwrap();
+        }
+        for c in ["film.promises.mdsl", "film.json"] {
+            let par = ailleurs.join(c).display().to_string();
+            assert_eq!(niveau(&agit("edit", &par, &d)), 3, "{par}");
+        }
+        // The link is on the file, under a harmless name. Windows may refuse to make one.
+        let nom = d.join("notes.txt");
+        let _ = std::fs::remove_file(&nom);
+        #[cfg(windows)]
+        let fait = std::os::windows::fs::symlink_file(d.join("film.promises.mdsl"), &nom);
+        #[cfg(unix)]
+        let fait = std::os::unix::fs::symlink(d.join("film.promises.mdsl"), &nom);
+        if fait.is_err() {
+            assert!(cfg!(windows));
+            eprintln!("no right to make a link to a file here: that part is not tried");
+            return;
+        }
+        assert_eq!(niveau(&agit("edit", "notes.txt", &d)), 3);
+        assert_eq!(niveau(&commande("echo x > notes.txt", &d, &d)), 3);
+    }
+
+    #[test]
+    fn the_question_names_the_file_and_says_why() {
+        let d = film_a_part("question", true);
+        let mots = |c: &str| match agit("edit", c, &d) {
+            Demande(m) => m,
+            a => panic!("{a:?}"),
+        };
+        let (p, f) = (mots("film.promises.mdsl"), mots("film.json"));
+        assert!(
+            p.contains("film.promises.mdsl") && p.contains(l("tes promesses", "your promises")),
+            "{p}"
+        );
+        assert!(f.contains("film.json") && f.contains("film.mdsl"), "{f}");
     }
 }

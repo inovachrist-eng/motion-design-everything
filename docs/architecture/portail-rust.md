@@ -55,6 +55,12 @@ The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.
 
 **The tools of the AI** (`capacites.rs`, `mcp.rs`, then `outils.rs` for the page). Kept in `capacites.json`, `skills/` and `plugins/` in the data folder. A program with an account receives the servers as they are. An AI with a key or on the PC has two doors, `voir_outils` and `appeler_outil`: a server is started at its first use. The values of `env` go in the Windows vault; a command that carries a key is refused. Not taken yet: servers at an internet address, the hooks and commands of plugins, and keeping keys on Linux.
 
+**What is asked** (`permis.rs`). Three levels: free, noted in the conversation, asked. In the folder of the film, everything is free to write except two things, which wait for the person's yes:
+- a `*.promises.mdsl`, to write, create, rename or delete: an AI that could change what the film must respect would always pass the check;
+- `film.json` when a `film.mdsl` is beside it: it is made from that file, and the next compilation may erase the change. A `film.json` alone stays free.
+
+The question names the file and the reason. `..`, capitals, links and shell commands (`echo >`, `Set-Content`, `cp`, `mv`…) lead to the same question, and "always allow" of the AI's program is not offered for these files. A script whose code is not visible in the command is asked as before, without naming the file. What an AI's program does without announcing it to the window cannot be stopped here.
+
 **The automatic steps** (`harnais.rs`). After a change of `film.json`, or of a drawing beside it, `validate-mde.mjs` reads it in about a second (measured). A refusal goes back to the AI, two times at most. Repairing a failed video and reading the film again cost tokens: they are off until the person switches them on.
 
 **Fewer tokens** (`service.rs`, `mains.rs`). At each step, an AI reads the whole conversation again.
