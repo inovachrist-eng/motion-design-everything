@@ -18,7 +18,7 @@ use eframe::egui::{self, vec2, Frame, Margin, Panel, Rect, Ui, ViewportCommand};
 use ms_agents::ias::{nommee, Ia};
 use ms_agents::Ordre;
 use ms_films::Places;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 /// Holds the window from the rest of the program, whether it is open or not.
@@ -473,12 +473,7 @@ impl eframe::App for Fenetre {
         // A video dropped anywhere on the window is one to edit.
         let depose = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_owned()));
         if let Some(v) = depose {
-            let ext = v
-                .extension()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_lowercase();
-            if VIDEOS.contains(&ext.as_str()) {
+            if est_video(&v) {
                 self.va(Page::Accueil);
                 self.accueil.monte(v, &ctx);
             }
@@ -645,6 +640,11 @@ impl eframe::App for Fenetre {
     }
 }
 
+fn est_video(f: &Path) -> bool {
+    let ext = f.extension().unwrap_or_default().to_string_lossy();
+    VIDEOS.contains(&ext.to_lowercase().as_str())
+}
+
 /// How an AI program reaches the tools of Motion Studio.
 fn mcp(p: &Places) -> Option<(String, Vec<String>)> {
     let serveur = p.engine.join("apps/mcp-server/src/index.ts");
@@ -715,7 +715,11 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
             };
             // An AI works from another folder: only a whole path means the same thing to it.
             if let Some(film) = o.film.and_then(|f| std::path::absolute(f).ok()) {
-                f.ouvre(ctx, &film, "Film", o.images);
+                if est_video(&film) {
+                    f.accueil.monte(film, ctx);
+                } else {
+                    f.ouvre(ctx, &film, "Film", o.images);
+                }
             }
             match (o.montre.as_deref(), &mut f.ecran) {
                 (Some("modeles"), _) => f.page = Page::Modeles,

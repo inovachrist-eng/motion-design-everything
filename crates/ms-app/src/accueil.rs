@@ -275,7 +275,7 @@ impl Accueil {
         }));
     }
     pub fn pret(&self) -> bool {
-        self.fiches.is_some() && self.vues.values().all(Option::is_some)
+        self.prepare.is_none() && self.fiches.is_some() && self.vues.values().all(Option::is_some)
     }
     /// Takes what the other thread found.
     pub fn recois(&mut self, ctx: &Context) -> Option<Suite> {
