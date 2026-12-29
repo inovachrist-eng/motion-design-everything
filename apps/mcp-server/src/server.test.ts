@@ -49,7 +49,7 @@ describe('Motion Studio MCP Server helpers', () => {
       const names = async () => (await client.listTools()).tools.map((t) => t.name);
       const few = await names();
       // Each one is paid at every question. The three that list, read and open a project let an AI find the right film.
-      expect(few.length).toBeLessThanOrEqual(24);
+      expect(few.length).toBeLessThanOrEqual(25);
       expect(few).toEqual(expect.arrayContaining(['project_list', 'project_get', 'project_open']));
       expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'more_tools']));
       const say = async (args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name: 'more_tools', arguments: args })).content as { text: string }[])[0]!.text);

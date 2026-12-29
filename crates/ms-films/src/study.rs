@@ -352,10 +352,15 @@ fn palette(w: usize, h: usize, px: &[[f32; 3]], on: &[bool], k: usize) -> Vec<Sw
                 here[*i] = 1.0;
             }
             let thick = blur(w, h, &here, w.max(h) / 40 + 1);
+            // Between two places as thick, the one nearer to the middle: a corner may be out of the frame of the film.
+            let inner = |i: usize| {
+                let [x, y] = spot(i, w, h);
+                thick[i] * (1.25 - (x - 0.5).hypot(y - 0.5))
+            };
             let at = own
                 .iter()
                 .copied()
-                .max_by(|a, b| thick[*a].total_cmp(&thick[*b]))?;
+                .max_by(|a, b| inner(*a).total_cmp(&inner(*b)))?;
             let [r, g, b] = mean.map(|v| (v * 255.0).round() as u8);
             Some(Swatch {
                 hex: format!("#{r:02X}{g:02X}{b:02X}"),
