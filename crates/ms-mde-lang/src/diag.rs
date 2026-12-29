@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn finds_a_typo() {
-        assert_eq!(closest("calqe", ["calque", "scene", "cue"]), Some("calque"));
-        assert_eq!(closest("zzzz", ["calque", "scene"]), None);
+        assert_eq!(closest("layr", ["layer", "scene", "cue"]), Some("layer"));
+        assert_eq!(closest("zzzz", ["layer", "scene"]), None);
     }
 }

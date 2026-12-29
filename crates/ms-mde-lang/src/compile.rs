@@ -1,8 +1,8 @@
 //! Du texte MDE à film.json.
 //!
 //! Tout film.json est déjà un texte MDE valide : le langage ajoute des raccourcis
-//! (`scene`, `calque`, `objet`, `cle`…), des valeurs nommées (`soit`), des modèles réutilisables
-//! (`modele` / `inclure`), des boucles (`pour`), des unités (`4s`, `20cm`, `90deg`)
+//! (`scene`, `layer`, `object`, `keyframe`…), des valeurs nommées (`let`), des modèles réutilisables
+//! (`template` / `include`), des boucles (`for`), des unités (`4s`, `20cm`, `90deg`)
 //! et des calculs (`($i * 0.5s)`). Le résultat est toujours le film.json que les moteurs lisent.
 
 use std::collections::{HashMap, HashSet};
@@ -48,11 +48,11 @@ impl Output {
 }
 
 /// Mots qui commencent une instruction partout.
-pub const UNIVERSAL: [&str; 6] = ["soit", "modele", "inclure", "pour", "si", "sinon"];
-pub const ROOT_WORDS: [&str; 6] = ["mde", "scene", "asset", "data", "defaut", "importe"];
-pub const SCENE_WORDS: [&str; 2] = ["calque", "cue"];
-pub const PROPS3D_WORDS: [&str; 4] = ["objet", "nuee", "lumiere", "etape"];
-pub const KEYED_WORDS: [&str; 1] = ["cle"];
+pub const UNIVERSAL: [&str; 6] = ["let", "template", "include", "for", "if", "else"];
+pub const ROOT_WORDS: [&str; 6] = ["mde", "scene", "asset", "data", "default", "import"];
+pub const SCENE_WORDS: [&str; 2] = ["layer", "cue"];
+pub const PROPS3D_WORDS: [&str; 4] = ["object", "swarm", "light", "waypoint"];
+pub const KEYED_WORDS: [&str; 1] = ["keyframe"];
 /// Dans un calque, ces clés vont au calque ; toutes les autres vont dans ses `props`.
 pub const LAYER_KEYS: [&str; 5] = ["place", "marge", "style", "de", "a"];
 
@@ -60,13 +60,13 @@ pub const LAYER_KEYS: [&str; 5] = ["place", "marge", "style", "de", "a"];
 pub enum Kind {
     Root,
     Scene,
-    /// Le corps d'un `calque` : les clés de calque et les props mêlées.
+    /// Le corps d'un `layer` : les clés de calque et les props mêlées.
     Layer {
         three_d: bool,
     },
     /// Les props d'un calque `scene-3d` ou `scene-hdr`.
     Props3d,
-    /// Un objet ou une nuée : accepte `cle`.
+    /// Un objet ou une nuée : accepte `keyframe`.
     Keyed,
     Generic,
 }
@@ -621,9 +621,9 @@ impl Compiler {
             Tok::Word(w) => {
                 c.pos += 1;
                 let v = match w.as_str() {
-                    "true" | "oui" | "vrai" => Value::Bool(true),
-                    "false" | "non" | "faux" => Value::Bool(false),
-                    "null" | "nul" => Value::Null,
+                    "true" => Value::Bool(true),
+                    "false" => Value::Bool(false),
+                    "null" => Value::Null,
                     _ if w.starts_with('$') => {
                         let at = Cur {
                             pos: c.pos - 1,
@@ -776,16 +776,16 @@ impl Compiler {
     fn keyword(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str, w: &str) -> bool {
         let at = *c;
         match (w, kind) {
-            ("soit", _) => self.kw_let(c),
-            ("modele", _) => self.kw_macro(c),
-            ("inclure", _) => self.kw_include(c, sink, kind, path),
-            ("pour", _) => self.kw_for(c, sink, kind, path),
-            ("si", _) => self.kw_if(c, sink, kind, path),
-            ("sinon", _) => {
+            ("let", _) => self.kw_let(c),
+            ("template", _) => self.kw_macro(c),
+            ("include", _) => self.kw_include(c, sink, kind, path),
+            ("for", _) => self.kw_for(c, sink, kind, path),
+            ("if", _) => self.kw_if(c, sink, kind, path),
+            ("else", _) => {
                 self.error_at(
                     c,
-                    "sinon",
-                    "« sinon » suit directement le bloc d'un « si »".into(),
+                    "else",
+                    "« else » suit directement le bloc d'un « if »".into(),
                     None,
                 );
                 self.skip_statement(c);
@@ -831,9 +831,9 @@ impl Compiler {
             ("scene", Kind::Root) => self.kw_scene(c, sink, path),
             ("asset", Kind::Root) => self.kw_asset(c, sink),
             ("data", Kind::Root) => self.kw_data(c, sink),
-            ("defaut", Kind::Root) => self.kw_default(c),
-            ("importe", Kind::Root) => self.kw_import(c),
-            ("calque", Kind::Scene) => self.kw_layer(c, sink, path),
+            ("default", Kind::Root) => self.kw_default(c),
+            ("import", Kind::Root) => self.kw_import(c),
+            ("layer", Kind::Scene) => self.kw_layer(c, sink, path),
             ("cue", Kind::Scene) => {
                 self.kw_item(
                     c,
@@ -846,32 +846,32 @@ impl Compiler {
                     true,
                 );
             }
-            ("objet", Kind::Props3d | Kind::Layer { three_d: true }) => {
+            ("object", Kind::Props3d | Kind::Layer { three_d: true }) => {
                 self.kw_item(c, sink, path, "objets", "forme", None, Kind::Keyed, false);
             }
-            ("nuee", Kind::Props3d | Kind::Layer { three_d: true }) => {
+            ("swarm", Kind::Props3d | Kind::Layer { three_d: true }) => {
                 self.kw_item(c, sink, path, "nuees", "genre", None, Kind::Keyed, false);
             }
-            ("lumiere", Kind::Props3d | Kind::Layer { three_d: true }) => {
+            ("light", Kind::Props3d | Kind::Layer { three_d: true }) => {
                 self.kw_item(c, sink, path, "lumieres", "", None, Kind::Generic, false);
             }
-            ("etape", Kind::Props3d | Kind::Layer { three_d: true }) => {
+            ("waypoint", Kind::Props3d | Kind::Layer { three_d: true }) => {
                 self.kw_item(c, sink, path, "trajet", "a", None, Kind::Generic, true);
             }
-            ("cle", Kind::Keyed) => {
+            ("keyframe", Kind::Keyed) => {
                 self.kw_item(c, sink, path, "cles", "a", None, Kind::Generic, true);
             }
             _ => {
                 // Un mot-clé d'un autre bloc suivi d'un bloc { … } : le dire, plutôt que d'en faire une clé muette.
                 let elsewhere: &[(&str, &str)] = &[
                     ("scene", "au premier niveau du film"),
-                    ("calque", "dans une scene"),
+                    ("layer", "dans une scene"),
                     ("cue", "dans une scene"),
-                    ("objet", "dans un calque scene-3d ou scene-hdr"),
-                    ("nuee", "dans un calque scene-3d ou scene-hdr"),
-                    ("lumiere", "dans un calque scene-3d ou scene-hdr"),
-                    ("etape", "dans un calque scene-3d ou scene-hdr"),
-                    ("cle", "dans un objet ou une nuee"),
+                    ("object", "dans un layer scene-3d ou scene-hdr"),
+                    ("swarm", "dans un layer scene-3d ou scene-hdr"),
+                    ("light", "dans un layer scene-3d ou scene-hdr"),
+                    ("waypoint", "dans un layer scene-3d ou scene-hdr"),
+                    ("keyframe", "dans un object ou un swarm"),
                 ];
                 let Some((_, place)) = elsewhere.iter().find(|(k, _)| *k == w) else {
                     return false;
@@ -901,8 +901,8 @@ impl Compiler {
             _ => {
                 self.error_at(
                     c,
-                    "soit",
-                    "« soit » attend un nom : soit couleur = #ff4d12".into(),
+                    "let",
+                    "« let » attend un nom : let couleur = #ff4d12".into(),
                     None,
                 );
                 self.skip_statement(c);
@@ -911,7 +911,7 @@ impl Compiler {
         };
         c.pos += 1;
         if self.tok(c) != &Tok::Eq {
-            self.error_at(c, "soit", format!("« = » attendu : soit {name} = …"), None);
+            self.error_at(c, "let", format!("« = » attendu : let {name} = …"), None);
             self.skip_statement(c);
             return;
         }
@@ -962,8 +962,8 @@ impl Compiler {
         let Tok::Word(name) = self.tok(c).clone() else {
             self.error_at(
                 c,
-                "modele",
-                "« modele » attend un nom : modele titre(texte) { … }".into(),
+                "template",
+                "« template » attend un nom : template titre(texte) { … }".into(),
                 None,
             );
             self.skip_statement(c);
@@ -1018,8 +1018,9 @@ impl Compiler {
                     _ => {
                         self.error_at(
                             c,
-                            "modele",
-                            "paramètres attendus : modele titre(texte, couleur = \"#fff\")".into(),
+                            "template",
+                            "paramètres attendus : template titre(texte, couleur = \"#fff\")"
+                                .into(),
                             Some("une valeur par défaut texte s'écrit entre guillemets".into()),
                         );
                         self.skip_statement(c);
@@ -1031,7 +1032,7 @@ impl Compiler {
         if self.tok(c) != &Tok::LBrace {
             self.error_at(
                 c,
-                "modele",
+                "template",
                 format!("le corps du modèle « {name} » s'écrit entre {{ }}"),
                 None,
             );
@@ -1072,8 +1073,8 @@ impl Compiler {
         let Tok::Word(name) = self.tok(c).clone() else {
             self.error_at(
                 c,
-                "inclure",
-                "« inclure » attend le nom d'un modèle".into(),
+                "include",
+                "« include » attend le nom d'un template".into(),
                 None,
             );
             self.skip_statement(c);
@@ -1088,7 +1089,7 @@ impl Compiler {
         let Some(m) = self.macros.get(&name) else {
             let known: Vec<&str> = self.macros.keys().map(String::as_str).collect();
             let aide = suggest(&name, known.iter().copied())
-                .or_else(|| Some("déclarez-le avant avec « modele nom(…) { … } »".into()));
+                .or_else(|| Some("déclarez-le avant avec « template nom(…) { … } »".into()));
             self.error_at(
                 &at,
                 "modele-inconnu",
@@ -1124,7 +1125,7 @@ impl Compiler {
                         &at,
                         "parametre-manquant",
                         format!("« {name} » attend « {p} »"),
-                        Some(format!("inclure {name} {{ {p} … }}")),
+                        Some(format!("include {name} {{ {p} … }}")),
                     ),
                 }
             }
@@ -1182,8 +1183,8 @@ impl Compiler {
         let Tok::Word(var) = self.tok(c).clone() else {
             self.error_at(
                 c,
-                "pour",
-                "« pour » s'écrit : pour i dans 0..12 { … }".into(),
+                "for",
+                "« for » s'écrit : for i in 0..12 { … }".into(),
                 None,
             );
             self.skip_statement(c);
@@ -1191,11 +1192,11 @@ impl Compiler {
         };
         let var = var.trim_start_matches('$').to_string();
         c.pos += 1;
-        if self.tok(c) != &Tok::Word("dans".into()) {
+        if self.tok(c) != &Tok::Word("in".into()) {
             self.error_at(
                 c,
-                "pour",
-                format!("« dans » attendu : pour {var} dans 0..12 {{ … }}"),
+                "for",
+                format!("« in » attendu : for {var} in 0..12 {{ … }}"),
                 None,
             );
             self.skip_statement(c);
@@ -1222,7 +1223,7 @@ impl Compiler {
                     _ => {
                         self.error_at(
                             &at,
-                            "pour",
+                            "for",
                             format!("« {w} » n'est pas un intervalle d'entiers"),
                             Some(
                                 "0..12 va de 0 à 11 ; les bornes sont des entiers ou des $noms"
@@ -1241,9 +1242,8 @@ impl Compiler {
                 _ => {
                     self.error_at(
                         &at,
-                        "pour",
-                        "« pour » parcourt un intervalle 0..12, un nombre ou une liste [ … ]"
-                            .into(),
+                        "for",
+                        "« for » parcourt un intervalle 0..12, un nombre ou une liste [ … ]".into(),
                         None,
                     );
                     vec![]
@@ -1253,7 +1253,7 @@ impl Compiler {
         if self.tok(c) != &Tok::LBrace {
             self.error_at(
                 c,
-                "pour",
+                "for",
                 "le corps de la boucle s'écrit entre { }".into(),
                 None,
             );
@@ -1285,7 +1285,7 @@ impl Compiler {
         c.pos = close + 1;
     }
 
-    /// `si $eclate { … } sinon { … }` : une partie du texte, selon une valeur connue à la compilation.
+    /// `if $eclate { … } else { … }` : une partie du texte, selon une valeur connue à la compilation.
     fn kw_if(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str) {
         let at = *c;
         c.pos += 1;
@@ -1306,7 +1306,7 @@ impl Compiler {
             if !first {
                 let mut look = *c;
                 self.skip_newlines(&mut look);
-                if self.tok(&look) != &Tok::Word("sinon".into()) {
+                if self.tok(&look) != &Tok::Word("else".into()) {
                     break;
                 }
                 look.pos += 1;
@@ -1315,8 +1315,8 @@ impl Compiler {
             if self.tok(c) != &Tok::LBrace {
                 self.error_at(
                     c,
-                    "si",
-                    "le bloc s'écrit entre { } : si $x { … } sinon { … }".into(),
+                    "if",
+                    "le bloc s'écrit entre { } : if $x { … } else { … }".into(),
                     None,
                 );
                 self.skip_statement(c);
@@ -1431,8 +1431,8 @@ impl Compiler {
             _ => {
                 self.error_at(
                     &at,
-                    "calque",
-                    "« calque » attend ce qu'il utilise : calque image { src $assets.rue }".into(),
+                    "layer",
+                    "« layer » attend ce qu'il utilise : layer image { src $assets.rue }".into(),
                     None,
                 );
                 self.skip_statement(c);
@@ -1470,7 +1470,7 @@ impl Compiler {
         self.push(scene, "layers", Value::Obj(layer), &at);
     }
 
-    /// `objet sphere { … }`, `cle 0.6s { … }`, `cue 1.2s pop-card` : un élément ajouté à une liste,
+    /// `object sphere { … }`, `keyframe 0.6s { … }`, `cue 1.2s pop-card` : un élément ajouté à une liste,
     /// dont les premières valeurs remplissent `first` puis `second`.
     #[allow(clippy::too_many_arguments)]
     fn kw_item(
@@ -1711,8 +1711,8 @@ impl Compiler {
                 if self.tok(c) != &Tok::LBrace {
                     self.error_at(
                         c,
-                        "defaut",
-                        "« defaut scene » attend un bloc { … }".into(),
+                        "default",
+                        "« default scene » attend un bloc { … }".into(),
                         None,
                     );
                     self.skip_statement(c);
@@ -1725,14 +1725,14 @@ impl Compiler {
                     self.error_at(
                         &at,
                         "doublon",
-                        "« defaut scene » est déjà donné".into(),
+                        "« default scene » est déjà donné".into(),
                         None,
                     );
                 } else {
                     self.default_scene = Some((o, at));
                 }
             }
-            Tok::Word(w) if w == "calque" => {
+            Tok::Word(w) if w == "layer" => {
                 c.pos += 1;
                 let h = self.header(c, "");
                 let [Parsed {
@@ -1740,7 +1740,7 @@ impl Compiler {
                     ..
                 }] = h.as_slice()
                 else {
-                    self.error_at(&at, "defaut", "« defaut calque » attend ce qu'il utilise : defaut calque ./titre.tsx { … }".into(), None);
+                    self.error_at(&at, "default", "« default layer » attend ce qu'il utilise : default layer ./titre.tsx { … }".into(), None);
                     self.skip_statement(c);
                     return;
                 };
@@ -1748,8 +1748,8 @@ impl Compiler {
                 if self.tok(c) != &Tok::LBrace {
                     self.error_at(
                         c,
-                        "defaut",
-                        "« defaut calque » attend un bloc { … }".into(),
+                        "default",
+                        "« default layer » attend un bloc { … }".into(),
                         None,
                     );
                     self.skip_statement(c);
@@ -1773,8 +1773,8 @@ impl Compiler {
             _ => {
                 self.error_at(
                     c,
-                    "defaut",
-                    "« defaut » s'écrit : defaut scene { … } ou defaut calque ./titre.tsx { … }"
+                    "default",
+                    "« default » s'écrit : default scene { … } ou default layer ./titre.tsx { … }"
                         .into(),
                     None,
                 );
@@ -1793,8 +1793,8 @@ impl Compiler {
         else {
             self.error_at(
                 &at,
-                "importe",
-                "« importe » attend un fichier : importe ./commun.mde".into(),
+                "import",
+                "« import » attend un fichier : import ./commun.mde".into(),
                 None,
             );
             return;
@@ -1802,7 +1802,7 @@ impl Compiler {
         let Some(dir) = self.files[c.f].dir.clone() else {
             self.error_at(
                 &at,
-                "importe",
+                "import",
                 "un texte sans dossier ne peut rien importer".into(),
                 None,
             );
@@ -1818,7 +1818,7 @@ impl Compiler {
         if root.is_some_and(|r| !key.starts_with(r)) {
             self.error_at(
                 &at,
-                "importe",
+                "import",
                 format!("{rel} est hors du dossier du film"),
                 Some("copiez le fichier dans le dossier du film".into()),
             );
@@ -1832,7 +1832,7 @@ impl Compiler {
             Err(e) => {
                 self.error_at(
                     &at,
-                    "importe",
+                    "import",
                     format!("impossible de lire {rel} : {e}"),
                     None,
                 );
@@ -1848,8 +1848,8 @@ impl Compiler {
         if !junk.is_empty() || self.default_scene.as_ref().is_some_and(|(_, d)| d.f == f) {
             self.error_at(
                 &at,
-                "importe",
-                format!("{rel} ne doit contenir que des « soit », « modele » et « importe »"),
+                "import",
+                format!("{rel} ne doit contenir que des « let », « template » et « import »"),
                 Some("mettez les scènes dans le film lui-même".into()),
             );
         }
@@ -1930,7 +1930,7 @@ fn lookup_var(
         known.extend(["assets", "data", "voice"]);
         let aide = suggest(head, known.iter().copied())
             .map(|s| s.replace("« ", "« $"))
-            .or_else(|| Some(format!("déclarez-le avant : soit {head} = …")));
+            .or_else(|| Some(format!("déclarez-le avant : let {head} = …")));
         return Err((format!("${head} n'est pas défini"), aide));
     };
     if let Some(rest) = rest {

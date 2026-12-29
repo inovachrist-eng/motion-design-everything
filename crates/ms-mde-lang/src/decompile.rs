@@ -26,9 +26,7 @@ struct W {
     out: String,
 }
 
-const VALUE_WORDS: [&str; 9] = [
-    "true", "false", "null", "oui", "non", "nul", "vrai", "faux", "=",
-];
+const VALUE_WORDS: [&str; 4] = ["true", "false", "null", "="];
 
 /// Un texte qu'on peut écrire sans guillemets.
 pub fn safe_word(s: &str) -> bool {
@@ -56,7 +54,7 @@ fn is_keyword(k: &str) -> bool {
         || ROOT_WORDS.contains(&k)
         || SCENE_WORDS.contains(&k)
         || PROPS3D_WORDS.contains(&k)
-        || k == "cle"
+        || k == "keyframe"
 }
 
 fn key_text(k: &str, kind: Kind) -> String {
@@ -259,21 +257,21 @@ impl W {
                     self.items(depth, v, "cue", "atSec", Some("sfx"), Kind::Generic, true)
                 }
                 (Kind::Props3d | Kind::Layer { three_d: true }, "objets") if objs(v).is_some() => {
-                    self.items(depth, v, "objet", "forme", None, Kind::Keyed, false)
+                    self.items(depth, v, "object", "forme", None, Kind::Keyed, false)
                 }
                 (Kind::Props3d | Kind::Layer { three_d: true }, "nuees") if objs(v).is_some() => {
-                    self.items(depth, v, "nuee", "genre", None, Kind::Keyed, false)
+                    self.items(depth, v, "swarm", "genre", None, Kind::Keyed, false)
                 }
                 (Kind::Props3d | Kind::Layer { three_d: true }, "lumieres")
                     if objs(v).is_some() =>
                 {
-                    self.items(depth, v, "lumiere", "", None, Kind::Generic, false)
+                    self.items(depth, v, "light", "", None, Kind::Generic, false)
                 }
                 (Kind::Props3d | Kind::Layer { three_d: true }, "trajet") if timed(v, "a") => {
-                    self.items(depth, v, "etape", "a", None, Kind::Generic, true)
+                    self.items(depth, v, "waypoint", "a", None, Kind::Generic, true)
                 }
                 (Kind::Keyed, "cles") if timed(v, "a") => {
-                    self.items(depth, v, "cle", "a", None, Kind::Generic, true)
+                    self.items(depth, v, "keyframe", "a", None, Kind::Generic, true)
                 }
                 _ => self.statement(depth, k, v, kind),
             }
@@ -283,7 +281,7 @@ impl W {
     fn layer(&mut self, depth: usize, l: &Obj) {
         let use_ = get(l, "use").and_then(Value::as_str).unwrap_or_default();
         let three_d = is_3d(use_);
-        let head = format!("calque {}", scalar_text(&Value::Str(use_.to_string())));
+        let head = format!("layer {}", scalar_text(&Value::Str(use_.to_string())));
         let own: Obj = l
             .iter()
             .filter(|(k, _)| LAYER_KEYS.contains(&k.as_str()))
@@ -315,7 +313,7 @@ impl W {
         self.line(depth, "}");
     }
 
-    /// `objet sphere { … }`, `cle 0.6s { … }` : un élément par ligne d'en-tête.
+    /// `object sphere { … }`, `keyframe 0.6s { … }` : un élément par ligne d'en-tête.
     #[allow(clippy::too_many_arguments)]
     fn items(
         &mut self,

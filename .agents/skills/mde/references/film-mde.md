@@ -1,6 +1,6 @@
 # film.mde: the same film, in fewer words
 
-`film.mde` is a short text that Motion Studio compiles into `film.json`. Every setting keeps its name from [film-json.md](film-json.md): only the way of writing changes. Any `film.json` is already a valid `film.mde`. When a project has `film.mde`, write that one: `film.json` is made from it, and a hand edit of `film.json` is refused.
+`film.mde` is a short text that Motion Studio compiles into `film.json`. The words of the language are English (`scene`, `layer`, `object`, `let`, `for`…); every setting keeps its name from [film-json.md](film-json.md) (`sol`, `objets`, `matiere`…): only the way of writing changes. Any `film.json` is already a valid `film.mde`. When a project has `film.mde`, write that one: `film.json` is made from it, and a hand edit of `film.json` is refused.
 
 ## Lines, not braces
 
@@ -17,23 +17,23 @@ scene rue "La rue" 5s {                 // id, title, durationSec
   narrationMode silent
   cue 1.2s pop-card                     // cues: { atSec, sfx }
   transition { type cut, duration 0 }
-  calque image { src $assets.rue, zoom 0.08 }
-  calque grand-chiffre { place bas-gauche, valeur $data.ventes.total, unite ventes }
-  calque ./enseigne.tsx { de 1.2s, couleur #e8b04a }
+  layer image { src $assets.rue, zoom 0.08 }
+  layer grand-chiffre { place bas-gauche, valeur $data.ventes.total, unite ventes }
+  layer ./enseigne.tsx { de 1.2s, couleur #e8b04a }
 }
 ```
 
 - A word needs no quotes: `studio`, `#ff4d12`, `./titre.tsx`, `16:9`. Quotes for a text with spaces: `"La rue"`.
-- `true`, `false`, `null` (or `oui`, `non`, `nul`). A word that must stay text although it looks like a number goes in quotes: `"12"`.
+- `true`, `false`, `null`. A word that must stay text although it looks like a number goes in quotes: `"12"`.
 - `{ a 1, b 2 }` on one line, or one setting per line. `[a, b]` for a list of one element or a list of lists.
-- In a `calque`, `place`, `marge`, `style`, `de`, `a` belong to the layer; everything else goes to its `props`. A prop with one of these names goes in `props { … }`.
+- In a `layer`, `place`, `marge`, `style`, `de`, `a` belong to the layer; everything else goes to its `props`. A prop with one of these names goes in `props { … }`.
 
 ## Code inside the film
 
-Everything film.json accepts stays: a component file (`calque ./enseigne.tsx { … }`), a full page (`customHtmlRef ./scene.html`, or `customHtml`), a shape or a light in WGSL (`code ./creature.wgsl`, or the code itself), CSS (`style`), the code a component shows on screen. A file is named by its path; code written in the film goes between backquotes and is kept exactly:
+Everything film.json accepts stays: a component file (`layer ./enseigne.tsx { … }`), a full page (`customHtmlRef ./scene.html`, or `customHtml`), a shape or a light in WGSL (`code ./creature.wgsl`, or the code itself), CSS (`style`), the code a component shows on screen. A file is named by its path; code written in the film goes between backquotes and is kept exactly:
 
 ````mde
-nuee traits {
+swarm traits {
   code ```
     fn forme(k: f32, s: f32, t: f32) -> vec3f {
       return vec3f(cos(s * TOUR), (k - .5) * .4, sin(s * TOUR));
@@ -48,16 +48,16 @@ nuee traits {
 
 ## 3D scenes
 
-Inside `calque scene-3d` or `calque scene-hdr`: `objet <forme> { … }`, `nuee <genre> { … }`, `lumiere { … }`, `etape <second> { … }` (one point of `trajet`). Inside an `objet` or a `nuee`: `cle <second> { … }`.
+Inside `layer scene-3d` or `layer scene-hdr`: `object <forme> { … }`, `swarm <genre> { … }`, `light { … }`, `waypoint <second> { … }` (one point of `trajet`). Inside an `object` or a `swarm`: `keyframe <second> { … }`.
 
 ```mde
-calque scene-3d {
+layer scene-3d {
   sol studio
   vue { position 0 1.6 7, regard 0 1.3 0 }
-  objet sphere {
+  object sphere {
     matiere laque
-    cle 0s { position 0 5 0 }
-    cle 600ms { position 0 0 0, elan lance }
+    keyframe 0s { position 0 5 0 }
+    keyframe 600ms { position 0 0 0, elan lance }
   }
 }
 ```
@@ -68,12 +68,12 @@ calque scene-3d {
 
 ## Say it once
 
-- `soit accent = #ff4d12`, then `$accent`. A name holds any value, a block too; `$nom.champ` reads inside it.
-- `defaut scene { narrationMode silent }`: what every scene does not say. Its `calque`s are added after those of each scene: a title present in the whole film is written once. `defaut calque ./titre.tsx { couleur blanc }` does the same for the props of a layer.
-- `modele titre(texte, couleur = "#ffffff") { calque ./titre.tsx { texte $texte, couleur $couleur } }`, then `inclure titre { texte Bonjour }` wherever a `calque` could be written. A model can hold scenes, layers, objects or keys.
-- `pour i dans 0..12 { … }` (0 to 11), `pour angle dans [45, 135] { … }`.
-- `si $eclate { … } sinon { … }`.
-- `importe ./commun.mde`: the `soit` and `modele` of another file of the project.
+- `let accent = #ff4d12`, then `$accent`. A name holds any value, a block too; `$nom.champ` reads inside it.
+- `default scene { narrationMode silent }`: what every scene does not say. Its `layer`s are added after those of each scene: a title present in the whole film is written once. `default layer ./titre.tsx { couleur blanc }` does the same for the props of a layer.
+- `template titre(texte, couleur = "#ffffff") { layer ./titre.tsx { texte $texte, couleur $couleur } }`, then `include titre { texte Bonjour }` wherever a `layer` could be written. A model can hold scenes, layers, objects or keys.
+- `for i in 0..12 { … }` (0 to 11), `for angle in [45, 135] { … }`.
+- `if $eclate { … } else { … }`.
+- `import ./commun.mde`: the `let` and `template` of another file of the project.
 
 ## Calculations
 

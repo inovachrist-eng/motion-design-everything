@@ -79,19 +79,19 @@ data ventes ./donnees/ventes.json
 scene boule "La boule tombe" 4s {
   narrationMode silent
   cue 1.2s pop-card
-  calque scene-3d {
+  layer scene-3d {
     sol studio
     vue { position 0 1.6 7, regard 0 1.3 0 }
-    objet sphere {
+    object sphere {
       matiere laque
-      cle 0s { position 0 5 0 }
-      cle 600ms { position 0 0 0, elan lance }
+      keyframe 0s { position 0 5 0 }
+      keyframe 600ms { position 0 0 0, elan lance }
     }
-    nuee points { nombre 2000 }
-    lumiere { position 1 2 3 }
-    etape 0s { position 0 1 5 }
+    swarm points { nombre 2000 }
+    light { position 1 2 3 }
+    waypoint 0s { position 0 1 5 }
   }
-  calque ./titre.tsx {
+  layer ./titre.tsx {
     de 0.8s
     place bas
     texte Bonjour
@@ -122,7 +122,7 @@ scene boule "La boule tombe" 4s {
 #[test]
 fn a_prop_named_like_a_layer_key_goes_in_props() {
     same(
-        "scene a { calque ./carte.tsx { de 1s\n props { place Paris } } }",
+        "scene a { layer ./carte.tsx { de 1s\n props { place Paris } } }",
         r#"{ "scenes": [{ "id": "a", "layers": [{ "use": "./carte.tsx", "de": 1, "props": { "place": "Paris" } }] }] }"#,
     );
 }
@@ -131,15 +131,15 @@ fn a_prop_named_like_a_layer_key_goes_in_props() {
 fn names_templates_loops_and_conditions() {
     same(
         r##"
-soit accent = #ff4d12
-soit duree = 3s
-modele titre(texte, couleur = "#ffffff") {
-  calque ./titre.tsx { texte $texte, couleur $couleur }
+let accent = #ff4d12
+let duree = 3s
+template titre(texte, couleur = "#ffffff") {
+  layer ./titre.tsx { texte $texte, couleur $couleur }
 }
-pour i dans 0..3 {
+for i in 0..3 {
   scene ("plan-" + $i) ($duree + $i * 0.5s) {
-    inclure titre { texte ("Plan " + ($i + 1)) }
-    si ($i == 0) { cue 0.5s }
+    include titre { texte ("Plan " + ($i + 1)) }
+    if ($i == 0) { cue 0.5s }
   }
 }
 "##,
@@ -155,13 +155,13 @@ pour i dans 0..3 {
 fn defaults_fill_what_a_scene_does_not_say() {
     same(
         r#"
-defaut scene {
+default scene {
   narrationMode silent
   transition { type cut, duration 0 }
-  calque ./logo.tsx
+  layer ./logo.tsx
 }
-defaut calque ./titre.tsx { couleur blanc }
-scene a 2s { calque ./titre.tsx { texte A } }
+default layer ./titre.tsx { couleur blanc }
+scene a 2s { layer ./titre.tsx { texte A } }
 scene b 2s { narrationMode voice }
 "#,
         r#"{ "scenes": [
@@ -174,11 +174,11 @@ scene b 2s { narrationMode voice }
 
 #[test]
 fn units_are_converted_and_checked() {
-    same("scene a 1.5min { calque scene-3d { objet boite { taille 20cm, tourne 0 (pi * 1rad / pi) 0 } } }",
+    same("scene a 1.5min { layer scene-3d { object boite { taille 20cm, tourne 0 (pi * 1rad / pi) 0 } } }",
         r#"{ "scenes": [{ "id": "a", "durationSec": 90, "layers": [{ "use": "scene-3d", "props": { "objets": [{ "forme": "boite", "taille": 0.2, "tourne": [0, 57.29577951308232, 0] }] } }] }] }"#);
     assert_eq!(warnings("scene a 4m"), vec!["unite"]);
     assert_eq!(
-        warnings("scene a { calque scene-3d { objet boite { position 0 1s 0 } } }"),
+        warnings("scene a { layer scene-3d { object boite { position 0 1s 0 } } }"),
         vec!["unite"]
     );
 }
@@ -195,7 +195,7 @@ fn errors_say_where_and_what_to_do() {
     assert_eq!(errors("fps 30\nfps 24"), vec![("doublon".to_string(), 2)]);
     // Un nom inconnu, avec la correction proposée.
     let out = compile_source(
-        "soit couleur = #fff\nscene a { calque x { c $coleur } }",
+        "let couleur = #fff\nscene a { layer x { c $coleur } }",
         "film.mde",
         None,
     );
@@ -217,16 +217,16 @@ fn errors_say_where_and_what_to_do() {
     ));
     // Un raccourci au mauvais endroit.
     assert_eq!(
-        errors("objet sphere { taille 1 }"),
+        errors("object sphere { taille 1 }"),
         vec![("mal-place".to_string(), 1)]
     );
     // Un bloc jamais fermé est signalé à son ouverture.
     assert_eq!(
-        errors("scene a {\n  calque x {\n"),
+        errors("scene a {\n  layer x {\n"),
         vec![("accolade".to_string(), 2), ("accolade".to_string(), 1)]
     );
     // Un modèle appelé avec un paramètre mal écrit.
-    let e = errors("modele t(texte) { a $texte }\ninclure t { txte 1 }");
+    let e = errors("template t(texte) { a $texte }\ninclude t { txte 1 }");
     assert!(e.iter().any(|(c, _)| c == "parametre-inconnu"), "{e:?}");
     assert!(e.iter().any(|(c, _)| c == "parametre-manquant"), "{e:?}");
     // Plusieurs fautes sont toutes rapportées, pas seulement la première.
@@ -250,7 +250,7 @@ c "4s""#,
 
 #[test]
 fn every_value_can_be_located_in_the_text() {
-    let text = "scene a {\n  calque ./x.tsx {\n    texte Bonjour\n  }\n}\n";
+    let text = "scene a {\n  layer ./x.tsx {\n    texte Bonjour\n  }\n}\n";
     let out = compile_source(text, "film.mde", None);
     assert_eq!(
         out.locate("scenes[0].layers[0].props.texte"),
@@ -285,13 +285,13 @@ fn a_film_imports_only_from_its_own_folder() {
     std::fs::create_dir_all(&film).unwrap();
     std::fs::write(
         film.join("commun.mde"),
-        "soit accent = #ff4d12\nmodele fond(c) { calque fond { couleur $c } }",
+        "let accent = #ff4d12\ntemplate fond(c) { layer fond { couleur $c } }",
     )
     .unwrap();
-    std::fs::write(root.join("dehors.mde"), "soit x = 1").unwrap();
+    std::fs::write(root.join("dehors.mde"), "let x = 1").unwrap();
     std::fs::write(
         film.join("film.mde"),
-        "importe ./commun.mde\nscene a { inclure fond { c $accent } }",
+        "import ./commun.mde\nscene a { include fond { c $accent } }",
     )
     .unwrap();
     let out = ms_mde_lang::compile_file(&film.join("film.mde")).unwrap();
@@ -304,19 +304,19 @@ fn a_film_imports_only_from_its_own_folder() {
         to_json(&out.value, false),
         r##"{"scenes":[{"id":"a","layers":[{"use":"fond","props":{"couleur":"#ff4d12"}}]}]}"##
     );
-    std::fs::write(film.join("film.mde"), "importe ../dehors.mde").unwrap();
+    std::fs::write(film.join("film.mde"), "import ../dehors.mde").unwrap();
     let out = ms_mde_lang::compile_file(&film.join("film.mde")).unwrap();
     assert!(out
         .diags
         .iter()
-        .any(|d| d.code == "importe" && d.message.contains("hors du dossier")));
+        .any(|d| d.code == "import" && d.message.contains("hors du dossier")));
     std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
 fn injected_code_is_kept_exactly() {
     // Un bloc : le retrait de la fermeture est ôté, le reste est gardé tel quel.
-    let text = "scene a {\n  calque scene-hdr {\n    nuee traits {\n      code ```\n        fn forme(k: f32, s: f32, t: f32) -> vec3f {\n          return vec3f(k, s, t);\n        }\n        ```\n    }\n  }\n}";
+    let text = "scene a {\n  layer scene-hdr {\n    swarm traits {\n      code ```\n        fn forme(k: f32, s: f32, t: f32) -> vec3f {\n          return vec3f(k, s, t);\n        }\n        ```\n    }\n  }\n}";
     let out = compile_source(text, "film.mde", None);
     assert!(
         out.ok(),
@@ -326,7 +326,7 @@ fn injected_code_is_kept_exactly() {
             .map(|d| d.render(Some(text)))
             .collect::<Vec<_>>()
     );
-    let nuee = &out
+    let swarm = &out
         .value
         .get("scenes")
         .and_then(|s| match s {
@@ -334,7 +334,7 @@ fn injected_code_is_kept_exactly() {
             _ => None,
         })
         .unwrap();
-    let json = to_json(nuee, false);
+    let json = to_json(swarm, false);
     assert!(
         json.contains(
             r#""code":"fn forme(k: f32, s: f32, t: f32) -> vec3f {\n  return vec3f(k, s, t);\n}""#

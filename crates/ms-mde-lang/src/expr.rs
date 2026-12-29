@@ -152,8 +152,8 @@ impl P<'_, '_> {
             }
             Tok::Word(w) if w.starts_with('$') => (self.lookup)(&w, at),
             Tok::Word(w) if w == "pi" => Ok(Value::Num(std::f64::consts::PI)),
-            Tok::Word(w) if w == "vrai" || w == "true" || w == "oui" => Ok(Value::Bool(true)),
-            Tok::Word(w) if w == "faux" || w == "false" || w == "non" => Ok(Value::Bool(false)),
+            Tok::Word(w) if w == "true" => Ok(Value::Bool(true)),
+            Tok::Word(w) if w == "false" => Ok(Value::Bool(false)),
             Tok::Word(w) if FUNCTIONS.contains(&w.as_str()) => {
                 if self.peek() != Some(&Tok::LParen) {
                     return Err(ExprError {
@@ -197,7 +197,7 @@ impl P<'_, '_> {
                     if ["t", "i", "n", "temps", "son", "duree", "film"].contains(&w.as_str()) {
                         format!("« {w} » change à chaque image : écrivez la formule entre guillemets, \"…\", le moteur la calculera")
                     } else {
-                        format!("une valeur nommée s'écrit ${w} (déclarée avec « soit {w} = … »)")
+                        format!("une valeur nommée s'écrit ${w} (déclarée avec « let {w} = … »)")
                     },
                 ),
             }),
