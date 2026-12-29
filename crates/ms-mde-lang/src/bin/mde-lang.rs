@@ -103,7 +103,20 @@ fn run_compile(
         };
         std::fs::read_to_string(p).ok()
     };
-    report(&output.diags, &sources, json);
+    if json {
+        let mut all = vec![];
+        all.extend(output.diags.iter().map(Diag::to_value));
+        if let Value::Arr(checks) = output.checks_value() {
+            all.extend(checks);
+        }
+        eprintln!("{}", to_json(&Value::Arr(all), false));
+    } else {
+        report(&output.diags, &sources, false);
+        if !output.checks.is_empty() {
+            eprintln!("Vérification d'Artistique (règles du rendu) :\n");
+            report(&output.checks, &sources, false);
+        }
+    }
     if !output.ok() {
         let n = output.diags.iter().filter(|d| d.is_error()).count();
         if !json {
@@ -114,7 +127,17 @@ fn run_compile(
         }
         return ExitCode::from(1);
     }
+    let blocking = output.checks.iter().filter(|d| d.is_error()).count();
     if check_only {
+        if blocking > 0 {
+            if !json {
+                eprintln!(
+                    "{blocking} problème{} avant le rendu : le film s'écrit, mais ne se rendra pas tel quel.",
+                    if blocking > 1 { "s" } else { "" }
+                );
+            }
+            return ExitCode::from(1);
+        }
         if !json {
             eprintln!("Aucune erreur.");
         }

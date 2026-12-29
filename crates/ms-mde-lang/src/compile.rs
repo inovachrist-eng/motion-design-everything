@@ -20,9 +20,29 @@ pub struct Output {
     pub diags: Vec<Diag>,
     /// Pour chaque élément de film.json, la ligne du texte qui l'a écrit : `scenes[0].layers[1]` → `film.mdsl:12:3`.
     pub map: Vec<(String, String)>,
+    /// La vérification d'Artistique (`artistique::validate`), à la ligne qui a écrit chaque élément.
+    /// Elle n'empêche pas d'écrire film.json : `ok()` ne regarde que `diags`.
+    pub checks: Vec<Diag>,
 }
 
 impl Output {
+    /// La vérification d'Artistique en JSON : chaque problème porte `"stage": "render"`,
+    /// pour qu'on ne le prenne pas pour une erreur du langage.
+    pub fn checks_value(&self) -> Value {
+        Value::Arr(
+            self.checks
+                .iter()
+                .map(|d| match d.to_value() {
+                    Value::Obj(mut o) => {
+                        o.push(("stage".into(), Value::Str("render".into())));
+                        Value::Obj(o)
+                    }
+                    v => v,
+                })
+                .collect(),
+        )
+    }
+
     pub fn ok(&self) -> bool {
         !self.diags.iter().any(Diag::is_error)
     }
@@ -272,7 +292,47 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
         value: Value::Obj(root),
         diags: c.diags,
         map: c.map,
+        checks: vec![],
     }
+}
+
+/// Les problèmes qu'Artistique trouve dans le film, placés à la ligne qui les a écrits.
+fn artistique_checks(out: &Output, file_name: &str) -> Vec<Diag> {
+    let is_film = matches!(out.value.get("scenes"), Some(Value::Arr(_)))
+        && out
+            .value
+            .get("$schema")
+            .and_then(Value::as_str)
+            .is_none_or(|s| s == "mde/v5");
+    if !is_film {
+        return vec![];
+    }
+    let Some(found) = crate::artistique::validate(&out.value) else {
+        return vec![];
+    };
+    found
+        .into_iter()
+        .map(|c| {
+            let at = out.locate(&c.path).unwrap_or("");
+            let mut parts = at.rsplitn(3, ':');
+            let col = parts.next().and_then(|x| x.parse().ok()).unwrap_or(1);
+            let line = parts.next().and_then(|x| x.parse().ok()).unwrap_or(1);
+            let file = parts
+                .next()
+                .filter(|f| !f.is_empty())
+                .unwrap_or(file_name)
+                .to_string();
+            Diag {
+                severity: c.severity,
+                code: c.code,
+                message: c.message,
+                aide: Some(c.aide),
+                file,
+                line,
+                col,
+            }
+        })
+        .collect()
 }
 
 /// Compile un fichier `.mdsl` : ses `import` sont lus à partir de son dossier, et les promesses
@@ -296,6 +356,9 @@ pub fn compile_file(path: &Path) -> std::io::Result<Output> {
             out.diags.extend(p.diags);
             out.diags.extend(broken);
         }
+    }
+    if out.ok() && !name.ends_with(".promises.mdsl") {
+        out.checks = artistique_checks(&out, &name);
     }
     Ok(out)
 }

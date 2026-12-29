@@ -62,6 +62,12 @@
       "codePrefixes": ["crates/ms-mde-lang/", "editors/vscode-mdsl/"],
       "severity": "mandatory",
       "docs": ["docs/architecture/mde-dsl.md", ".agents/skills/mde/references/film-mdsl.md"]
+    },
+    {
+      "name": "Artistique en Rust",
+      "codePrefixes": ["crates/ms-mde-lang/src/artistique/", "crates/ms-mde-lang/tests/artistique", "scripts/artistique-attendus.mjs", "packages/artistique/src/validate.ts"],
+      "severity": "mandatory",
+      "docs": ["docs/architecture/artistique-rust.md"]
     }
   ]
 }

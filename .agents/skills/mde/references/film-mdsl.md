@@ -39,7 +39,7 @@ Ten rules avoid nearly every error:
 9. **Describe a component file before using it**: `extern ./titre.tsx { texte: text, couleur: color = #ffffff }` ([film-mdsl-safety.md](film-mdsl-safety.md)). Then a misspelt or missing prop stops at its line.
 10. **Never write `film.promises.mdsl`**: it holds the promises of the person. If one is not kept, change the film.
 
-When `project_write` answers with errors, each one gives the line, the column and the fix after `aide :`, and `rules` gives the rule of each kind of error. Correct these lines only, then write again.
+When `project_write` answers with errors, each one gives the line, the column and the fix after `aide :`, and `rules` gives the rule of each kind of error. Correct these lines only, then write again. When film.json is written but the render would refuse it, `at` gives the lines of `film.mdsl` to correct (`film.mdsl:9 DUPLICATE_VOICEOVER`).
 
 ## Lines, not braces
 

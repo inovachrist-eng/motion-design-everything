@@ -197,7 +197,11 @@ Contre le JSON tel qu'il est écrit dans le dépôt, indenté, l'écart est bien
 - **La compilation Windows.** Le code n'utilise que la bibliothèque standard ; le pipeline GitHub le dira.
 - **Les IA.** Ni les jetons réels ni le taux de réussite des modèles modestes n'ont été mesurés.
 
-## 9. Suite proposée
+## 9. Artistique en Rust (en cours)
+
+Le langage vérifie aussi le film comme le rendu le fera : 25 des 27 règles de `packages/artistique/src/validate.ts` sont portées dans `crates/ms-mde-lang/src/artistique/`, avec les mêmes codes, et chaque problème arrive à la ligne du `film.mdsl` (`mde-lang check`, `/api/langage/compile`, `at` dans la réponse du MCP). Le TypeScript décide encore ; un test compare les deux sur les mêmes films. L'état, ce qui reste et les pièges : [artistique-rust.md](artistique-rust.md).
+
+## 10. Suite proposée
 
 1. **Essai 1, avant d'aller plus loin** : les dix tâches du protocole (créer une scène, corriger une erreur, modifier un long film…), en JSON et en MDE, avec un modèle modeste, un intermédiaire et un avancé, cinq fois chacune. Adopter le MDE par défaut s'il réduit les jetons d'au moins 25 % sans baisser la réussite d'aucun modèle.
 2. **Les formules du moteur** (étape 2 de [mde-langage.md](mde-langage.md)) : une syntaxe `= sin(t * 3.)` qui reste un texte pour `film.json`, mais vérifiée à la compilation.

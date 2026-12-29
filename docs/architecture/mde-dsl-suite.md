@@ -178,3 +178,5 @@ Et `spatial-world-3d.ts` (1 270 lignes) dessine un monde 3D en WebGL écrit à l
 4. **Garder en TypeScript** la page de Chrome et l'aide à la création ; retirer `spatial-world-3d.ts` quand `scene-3d` le remplace sur les mêmes images.
 
 Chaque étape se juge sur les films du dépôt : mêmes problèmes trouvés, mêmes images, rien de perdu.
+
+**Commencé le 29 décembre** : l'étape 1 et la partie `validate.ts` de l'étape 2 sont faites (25 règles sur 27, comparées au TypeScript sur 11 films). La suite est tenue dans [artistique-rust.md](artistique-rust.md).

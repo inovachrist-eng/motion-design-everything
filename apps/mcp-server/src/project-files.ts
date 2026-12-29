@@ -99,14 +99,20 @@ export function writeFiles(root: string, changes: Change[]): string[] {
 export async function compileFilm(root: string): Promise<Record<string, unknown> | null> {
   const source = path.join(root, 'film.mdsl');
   if (!fs.existsSync(source)) return null;
-  const made = await apiRequest<{ ok: boolean; film: unknown; diagnostics: { severity: string; code: string; message: string; suggestion?: string; explain?: string; file: string; line: number; col: number }[] }>(
+  type Diagnostic = { severity: string; code: string; message: string; suggestion?: string; explain?: string; file: string; line: number; col: number };
+  const made = await apiRequest<{ ok: boolean; film: unknown; diagnostics: Diagnostic[]; checks?: Diagnostic[] }>(
     '/api/langage/compile', { method: 'POST', body: JSON.stringify({ path: source }) });
   const say = (level: string) => made.diagnostics.filter((d) => d.severity === level).map((d) => `${d.file}:${d.line}:${d.col} ${d.message}${d.suggestion ? ` → ${d.suggestion}` : ''}`);
   // The rule behind each kind of error, once: a small model corrects without reading the whole guide.
   const rules = [...new Map(made.diagnostics.filter((d) => d.severity === 'error' && d.explain).map((d) => [d.code, `${d.code}: ${d.explain}`])).values()].slice(0, 4);
   if (!made.ok) return { ok: false, errors: say('error').slice(0, 12), ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}), ...(rules.length ? { rules } : {}), next: made.diagnostics.some((d) => d.code === 'promesse-non-tenue') ? 'A promise of the person is not kept: change the film, never film.promises.mdsl.' : 'Correct film.mdsl at these lines. If an error is unclear: get_skill "mde/film-mdsl", the section "Start here".' };
   fs.writeFileSync(path.join(root, 'film.json'), `${JSON.stringify(made.film, null, 1)}\n`);
-  return say('warning').length ? { warnings: say('warning').slice(0, 6) } : null;
+  // What the render will refuse, at its line of film.mdsl (checked in Rust; film.json is still checked by validate.ts).
+  const blocking = (made.checks ?? []).filter((d) => d.severity === 'error');
+  const at = blocking.map((d) => `${d.file}:${d.line} ${d.code}`).slice(0, 12);
+  const why = [...new Map(blocking.filter((d) => d.explain).map((d) => [d.code, `${d.code}: ${d.explain}`])).values()].slice(0, 4);
+  const extra = { ...(at.length ? { at } : {}), ...(why.length ? { rules: why } : {}) };
+  return say('warning').length || at.length ? { ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}), ...extra } : null;
 }
 
 /** film.json is made from film.mdsl when there is one: a change goes to film.mdsl, or it would be lost.
@@ -125,7 +131,11 @@ export async function checkSource(root: string): Promise<Record<string, unknown>
   const lang = await compileFilm(root);
   if (lang && lang.ok === false) return lang;
   const film = checkFilm(root);
-  return lang?.warnings ? { ...film, warnings: [...(lang.warnings as string[]), ...((film.warnings as string[]) ?? [])] } : film;
+  const warned = lang?.warnings ? { ...film, warnings: [...(lang.warnings as string[]), ...((film.warnings as string[]) ?? [])] } : film;
+  // validate.ts decides; film.mdsl gives the lines where to correct it.
+  return film.ok === false && lang?.at
+    ? { ...warned, at: lang.at, ...(lang.rules ? { rules: lang.rules } : {}), next: 'Correct film.mdsl at these lines: film.json follows.' }
+    : warned;
 }
 
 /** What prevents film.json from being drawn, said shortly. */

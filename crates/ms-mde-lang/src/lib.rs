@@ -6,6 +6,7 @@
 //!
 //! La description complète est dans `docs/architecture/mde-dsl.md`.
 
+pub mod artistique;
 pub mod compile;
 pub mod decompile;
 pub mod diag;
