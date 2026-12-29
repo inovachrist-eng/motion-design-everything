@@ -268,6 +268,61 @@ fn perdu(ia: &str, modele: &str) -> String {
     )
 }
 
+/// Tools of Motion Studio that change nothing: asking the person each time would only stop the work.
+const LIT: [&str; 10] = [
+    "get_skill",
+    "more_tools",
+    "atelier_search",
+    "atelier_read",
+    "project_get",
+    "project_list",
+    "project_read",
+    "film_elements",
+    "film_check",
+    "film_status",
+];
+const TOUJOURS: &str = "motion-studio:toujours";
+
+/// The tool of Motion Studio this request is about. Read from what is really called, never from its title.
+fn notre(appel: &Value) -> Option<&str> {
+    if appel["name"] == "call_mcp_tool" {
+        let r = &appel["rawInput"];
+        return (r["ServerName"] == "motion-studio").then(|| r["ToolName"].as_str())?;
+    }
+    appel["_meta"]["claudeCode"]["toolName"]
+        .as_str()?
+        .strip_prefix("mcp__motion-studio__")
+}
+
+/// The answer that allows this once, among those the program offers.
+fn oui_une_fois(options: &Value) -> Option<String> {
+    let mut o = options.as_array()?.iter();
+    o.find(|o| o["kind"] == "allow_once")?["optionId"]
+        .as_str()
+        .map(str::to_owned)
+}
+
+fn choix(o: &Value) -> Option<Choix> {
+    let nom = match o["name"].as_str()? {
+        "Allow" => l("Autoriser", "Allow"),
+        "Deny" | "Reject" => l("Refuser", "Deny"),
+        n => n,
+    };
+    Some(Choix {
+        id: o["optionId"].as_str()?.into(),
+        nom: nom.into(),
+        oui: o["kind"].as_str().is_some_and(|k| k.starts_with("allow")),
+    })
+}
+
+fn permet(id: &Value, choix: Option<String>) -> Value {
+    let r = choix.map_or(
+        json!({"outcome": "cancelled"}),
+        |c| json!({"outcome": "selected", "optionId": c}),
+    );
+    json!({"jsonrpc": "2.0", "id": id, "result": {"outcome": r}})
+}
+
 pub fn mene(
     d: &Demarrage,
     args: &[&str],
@@ -293,6 +348,8 @@ pub fn mene(
     // The model asked for, until the program says it took it: no question leaves before.
     let mut voulu = None::<Modele>;
     let mut par_reglage = false;
+    // Tools of Motion Studio the person allowed for the whole conversation, and the requests that may lead there.
+    let (mut ouverts, mut poses) = (Vec::<String>::new(), Vec::<(Value, String, String)>::new());
     loop {
         let e = p.recu.recv().unwrap_or(Entree::Quitte);
         match e {
@@ -301,8 +358,15 @@ pub fn mene(
             Entree::Ordre(Ordre::Demande(q)) => attend.push(q),
             Entree::Ordre(Ordre::SeConnecte(m)) => p.envoie(&requete(CONNEXION, "authenticate", json!({"methodId": m})))?,
             Entree::Ordre(Ordre::Permet { id, choix }) => {
-                let r = choix.map_or(json!({"outcome": "cancelled"}), |c| json!({"outcome": "selected", "optionId": c}));
-                p.envoie(&json!({"jsonrpc": "2.0", "id": id, "result": {"outcome": r}}))?;
+                let pose = poses.iter().position(|q| q.0 == id).map(|i| poses.swap_remove(i));
+                let choix = match (choix, pose) {
+                    (Some(c), Some((_, outil, oui))) if c == TOUJOURS => {
+                        ouverts.push(outil);
+                        Some(oui)
+                    }
+                    (c, _) => c,
+                };
+                p.envoie(&permet(&id, choix))?;
             }
             Entree::Ordre(Ordre::Arrete) => {
                 if let Some(s) = &session {
@@ -325,12 +389,24 @@ pub fn mene(
                     }
                 }
                 (Some("session/request_permission"), _) => {
-                    let un = |o: &Value| Some(Choix { id: o["optionId"].as_str()?.into(), nom: o["name"].as_str()?.into(), oui: o["kind"].as_str().is_some_and(|k| k.starts_with("allow")) });
-                    dit.dis(Evenement::Permission {
-                        id: v["id"].clone(),
-                        quoi: v["params"]["toolCall"]["title"].as_str().unwrap_or(l("une action", "an action")).into(),
-                        choix: v["params"]["options"].as_array().into_iter().flatten().filter_map(un).collect(),
-                    });
+                    let (appel, options) = (&v["params"]["toolCall"], &v["params"]["options"]);
+                    let outil = notre(appel);
+                    let oui = oui_une_fois(options);
+                    if outil.is_some_and(|o| LIT.contains(&o) || ouverts.iter().any(|a| a == o)) && oui.is_some() {
+                        p.envoie(&permet(&v["id"], oui))?;
+                        continue;
+                    }
+                    let mut offerts: Vec<Choix> = options.as_array().into_iter().flatten().filter_map(choix).collect();
+                    let mut quoi = appel["title"].as_str().unwrap_or(l("une action", "an action")).to_owned();
+                    if let Some(o) = outil {
+                        quoi = dis!("Me servir de l’outil {o} de Motion Studio.", "Use the {o} tool of Motion Studio.");
+                        if let Some(oui) = oui {
+                            poses.push((v["id"].clone(), o.into(), oui));
+                            let nom = l("Autoriser pour cette discussion", "Allow for this conversation").into();
+                            offerts.insert(1.min(offerts.len()), Choix { id: TOUJOURS.into(), nom, oui: false });
+                        }
+                    }
+                    dit.dis(Evenement::Permission { id: v["id"].clone(), quoi, choix: offerts });
                 }
                 // Asked for something this window never offered.
                 (Some(_), Some(_)) => p.envoie(&json!({"jsonrpc": "2.0", "id": v["id"], "error": {"code": -32601, "message": "Method not found"}}))?,
@@ -427,6 +503,24 @@ mod tests {
             lis(&json!({"sessionUpdate": "available_commands_update"})),
             None
         );
+    }
+
+    #[test]
+    fn knows_the_tools_of_motion_studio_by_what_is_called() {
+        let agy = |s: &str| json!({"name": "call_mcp_tool", "title": "MCP Tool get_skill", "rawInput": {"ServerName": s, "ToolName": "get_skill"}});
+        assert_eq!(notre(&agy("motion-studio")), Some("get_skill"));
+        assert_eq!(notre(&agy("autre")), None);
+        let claude =
+            json!({"_meta": {"claudeCode": {"toolName": "mcp__motion-studio__project_write"}}});
+        assert_eq!(notre(&claude), Some("project_write"));
+        assert!(!LIT.contains(&"project_write"));
+        // A title proves nothing.
+        assert_eq!(
+            notre(&json!({"name": "run_command", "title": "mcp__motion-studio__get_skill"})),
+            None
+        );
+        let o = json!([{"optionId": "a", "kind": "allow_always"}, {"optionId": "b", "kind": "allow_once"}]);
+        assert_eq!(oui_une_fois(&o), Some("b".into()));
     }
 
     #[test]

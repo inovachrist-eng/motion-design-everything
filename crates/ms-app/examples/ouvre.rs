@@ -1,4 +1,4 @@
-//! Opens the window with its data apart: `cargo run -p ms-app --example ouvre -- [film.json or a video] [--films DIR] [--images DIR] [--donnees DIR] [--essai DIR [--pas "x,y x,y! x,y!~mot"]] [--clair] [--montre modeles|skills|mcp|plugins|auto|atelier|reglages|plan|code] [--taille 1360x820]`
+//! Opens the window with its data apart: `cargo run -p ms-app --example ouvre -- [film.json or a video] [--films DIR] [--images DIR] [--donnees DIR] [--essai DIR [--pas "x,y x,y! x,y!~mot"] [--attend SECONDS]] [--clair] [--montre modeles|skills|mcp|plugins|auto|atelier|reglages|plan|code] [--taille 1360x820]`
 
 use std::path::PathBuf;
 
@@ -66,6 +66,9 @@ fn main() {
         images,
         essai: apres("--essai").map(|d| ms_app::Essai {
             dossier: d.into(),
+            attend: apres("--attend")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0.0),
             // A place ends with « ! » when the pointer presses there, then « ~word » to write.
             etapes: apres("--pas")
                 .unwrap_or_default()

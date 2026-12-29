@@ -4,6 +4,7 @@ use eframe::egui::{self, pos2, Event, Modifiers, PointerButton, Pos2, RawInput};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::time::Instant;
 
 /// A place for the pointer, and whether it presses once there.
 #[derive(Clone)]
@@ -19,6 +20,8 @@ pub struct Etape {
 pub struct Essai {
     pub dossier: PathBuf,
     pub etapes: Vec<Etape>,
+    /// Seconds to stay once all is pressed, one picture every four: an AI needs its time.
+    pub attend: f32,
 }
 
 const PAR_SECONDE: usize = 30;
@@ -31,6 +34,8 @@ pub struct Pilote {
     essai: Essai,
     image: usize,
     ecrites: Arc<AtomicUsize>,
+    reste: Option<Instant>,
+    suivante: usize,
 }
 
 impl Pilote {
@@ -40,6 +45,8 @@ impl Pilote {
             essai,
             image: 0,
             ecrites: Arc::default(),
+            reste: None,
+            suivante: 0,
         }
     }
     fn total(&self) -> usize {
@@ -90,29 +97,42 @@ impl Pilote {
             }
         }
     }
+    fn garde(&self, ctx: &egui::Context, n: usize) {
+        let fichier = self.essai.dossier.join(format!("{n:04}.png"));
+        let ecrites = self.ecrites.clone();
+        ctx.request_screenshot(move |i| {
+            let points: Vec<u8> = i.pixels().iter().flat_map(|p| p.to_array()).collect();
+            let [l, h] = [i.width() as u32, i.height() as u32];
+            if let Err(e) = image::save_buffer(&fichier, &points, l, h, image::ColorType::Rgba8) {
+                eprintln!("{e}");
+            }
+            ecrites.fetch_add(1, Ordering::Relaxed);
+        });
+    }
     pub fn image(&mut self, ctx: &egui::Context, pret: bool) {
         ctx.request_repaint();
         if !pret && self.image == DEBUT - 1 {
             return;
         }
         let total = self.total();
-        if let Some(n) = self.image.checked_sub(DEBUT).filter(|n| *n < total) {
-            let (fichier, ecrites) = (
-                self.essai.dossier.join(format!("{n:04}.png")),
-                self.ecrites.clone(),
-            );
-            ctx.request_screenshot(move |i| {
-                let points: Vec<u8> = i.pixels().iter().flat_map(|p| p.to_array()).collect();
-                let [l, h] = [i.width() as u32, i.height() as u32];
-                if let Err(e) = image::save_buffer(&fichier, &points, l, h, image::ColorType::Rgba8)
-                {
-                    eprintln!("{e}");
+        let fini = self.ecrites.load(Ordering::Relaxed) >= total;
+        if fini && self.essai.attend > 0.0 {
+            let t = self.reste.get_or_insert_with(Instant::now).elapsed();
+            if t.as_secs_f32() < self.essai.attend {
+                let n = total + t.as_secs() as usize / 4;
+                if n >= self.suivante {
+                    self.suivante = n + 1;
+                    self.garde(ctx, n);
                 }
-                ecrites.fetch_add(1, Ordering::Relaxed);
-            });
+                self.image += 1;
+                return;
+            }
+        }
+        if let Some(n) = self.image.checked_sub(DEBUT).filter(|n| *n < total) {
+            self.garde(ctx, n);
         }
         self.image += 1;
-        if self.ecrites.load(Ordering::Relaxed) >= total || self.image > DEBUT + total + 200 {
+        if fini || self.image > DEBUT + total + 200 {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
@@ -132,6 +152,7 @@ mod tests {
         let p = Pilote::new(Essai {
             dossier: PathBuf::new(),
             etapes: vec![e(10.0, false), e(50.0, true)],
+            attend: 0.0,
         });
         assert_eq!(p.souris(0).unwrap().0.x, 10.0);
         assert_eq!(p.souris(TRAJET + POSE).unwrap().0.x, 10.0);

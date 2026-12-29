@@ -69,6 +69,7 @@ fn main() {
         retirer: dit("--retirer"),
         essai: apres("--essai").map(|e| Essai {
             dossier: e.into(),
+            attend: 0.0,
             etapes: apres("--pas")
                 .unwrap_or_default()
                 .split_whitespace()

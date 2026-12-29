@@ -75,7 +75,7 @@ The long specifications pasted into those messages are not repeated line by line
 | Models page: connections and usage | **Done** | Usage: only what the AI announces |
 | The exact model shown, chosen and sent | **Done** | The real Antigravity: 8 models listed, change accepted. No question asked to it yet |
 | Pages for skills, MCP servers and plugins | **Done** | "Tools of the AI". From a folder of the PC. Not yet: servers at an internet address, hooks and commands of plugins |
-| Automatic steps, like a harness | **Done in the code** | Check after each change (on), repair and review (off, they cost tokens). Not tried yet with a real AI |
+| Automatic steps, like a harness | **Done in the code** | Check after each change (on), repair and review (off, they cost tokens). With Antigravity, the check found a mistake and sent it back to be corrected. Repair and review not tried yet with a real AI |
 | Fewer tokens thanks to the atelier, for small computers | **Done in the code** | Tools sent: 51,747 characters before, 18,665 after (measured). The gain on a whole film is not measured yet |
 | Connect directly, without depending on an installed application | **Partly done** | One click for 6 brands. The brand's official program remains necessary, but the application installs it itself. Real installation not tried yet: it needs a download |
 | Context gauge, following the example given | **Done** | In the conversation. In shades of ink instead of the four colours, because of the blue rule |

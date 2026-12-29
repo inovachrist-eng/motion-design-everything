@@ -223,11 +223,35 @@ pub fn miroite(s: &str, taille: f32, temps: f64, t: &Teintes) -> LayoutJob {
     }
     job
 }
+
+/// `[name](place)` read as a person would: the name of a file, or the name and the address of a page.
+fn sans_liens(s: &str) -> String {
+    let (mut dit, mut reste) = (String::new(), s);
+    while let Some((avant, apres)) = reste.split_once('[') {
+        let lien = apres
+            .split_once("](")
+            .and_then(|(nom, a)| a.split_once(')').map(|(ou, suite)| (nom, ou, suite)))
+            .filter(|(nom, _, _)| !nom.is_empty() && !nom.contains(['[', ']']));
+        dit += avant;
+        let Some((nom, ou, suite)) = lien else {
+            dit.push('[');
+            reste = apres;
+            continue;
+        };
+        dit += nom;
+        if ou.starts_with("http") && ou != nom {
+            dit += &format!(" ({ou})");
+        }
+        reste = suite;
+    }
+    dit + reste
+}
+
 /// An answer: `**bold**` and `` `code` `` are drawn, not shown.
 pub fn riche(s: &str, taille: f32, t: &Teintes) -> LayoutJob {
     let mut job = LayoutJob::default();
     let (mut gras, mut machine) = (false, false);
-    for (i, part) in s.split('`').enumerate() {
+    for (i, part) in sans_liens(s).split('`').enumerate() {
         if i > 0 {
             machine = !machine;
         }
@@ -465,4 +489,15 @@ pub fn puce(ui: &mut Ui, quoi: &str, nom: &str, choisi: bool, t: &Teintes) -> Re
     );
     touche(ui, &rep, nom, choisi, t);
     rep
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn links_read_as_words() {
+        assert_eq!(
+            super::sans_liens("Vu [film.json](file:///C:/a/film.json), [a](https://b.fr) et x[1]."),
+            "Vu film.json, a (https://b.fr) et x[1]."
+        );
+    }
 }

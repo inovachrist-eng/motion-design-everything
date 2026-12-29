@@ -26,9 +26,9 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Home, each film as a glass folder | Written |
 | Workspace: the film takes the space, the chat bar is at the bottom | Written |
 | Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end | Written. The recorded voice does not follow the shots |
-| Chat: thinking, steps, sub-agents, permission, connection | Written |
+| Chat: thinking, steps, sub-agents, permission, connection | Written. Tried with Antigravity on 29 December 2026: a title from the atelier added in 33 s, one permission asked |
 | Models page: 29 AIs, keys, exact model, usage | Written. The real Antigravity gave its 8 models and accepted the change |
-| "Tools of the AI" page: skills, MCP servers, plugins, automatic steps | Written (`outils.rs`). Not yet tried with a real AI at work on a film |
+| "Tools of the AI" page: skills, MCP servers, plugins, automatic steps | Written (`outils.rs`). Skills and servers not yet tried with a real AI at work on a film |
 | One-click connection: the browser opens, the missing program is installed | Written for ChatGPT, Copilot, Grok and OpenCode; Antigravity, already installed, connects the same way. Gemini, Cursor, Kimi, Vibe and Qwen send to their own page |
 | Gauge of the AI's memory, in the conversation | Written |
 | Making the video: quality, progress, stop, the picture being drawn | Written (`rendu.rs`) |

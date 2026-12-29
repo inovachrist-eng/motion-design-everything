@@ -105,6 +105,14 @@ Réponds dans la langue de la personne, en peu de mots : ce que tu as fait, puis
 
 /// The name of a step, for a person.
 fn clair(nom: &str) -> String {
+    // Antigravity and Claude say where a tool comes from; the person wants what it does.
+    let nom = nom
+        .strip_prefix("MCP Tool ")
+        .or(nom.strip_prefix("mcp__motion-studio__"))
+        .unwrap_or(nom);
+    if let Some(f) = nom.strip_prefix("File ") {
+        return f.rsplit(['/', '\\']).next().unwrap_or(f).into();
+    }
     match nom {
         "voir_film" => l("Regarde le film", "Looks at the film"),
         "lire_plan" => l("Lit un plan", "Reads a scene"),
@@ -122,7 +130,7 @@ fn clair(nom: &str) -> String {
         "son" => l("Spécialiste du son", "Sound specialist"),
         "relecture" => l("Relecture", "Review"),
         "get_skill" => l("Lit le guide", "Reads the guide"),
-        "project_get" => l("Regarde le film", "Looks at the film"),
+        "project_get" | "project_read" => l("Regarde le film", "Looks at the film"),
         "project_write" => l("Écrit le film", "Writes the film"),
         "project_preview" => l("Dessine des images", "Draws pictures"),
         "project_render" => l("Lance le rendu", "Starts the render"),
@@ -446,6 +454,18 @@ mod tests {
             detail: Some(detail.into()),
             par: None,
         }
+    }
+
+    #[test]
+    fn a_step_says_what_it_does_whoever_names_it() {
+        for n in [
+            "atelier_use",
+            "MCP Tool atelier_use",
+            "mcp__motion-studio__atelier_use",
+        ] {
+            assert_eq!(clair(n), clair("prendre_atelier"));
+        }
+        assert_eq!(clair("File C:/a/film.json"), "film.json");
     }
 
     #[test]

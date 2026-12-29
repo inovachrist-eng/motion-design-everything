@@ -11,6 +11,7 @@ All notable changes to **Motion Studio** are documented in this file.
 - **The exact model**: the list comes from the AI itself, and the one you choose is the one that answers.
 - **Tools of the AI**: add skills, MCP servers and plugins, try them, switch them on or off. An AI on the PC or with a key can use them as well as one with an account.
 - **Automatic steps**: the engine checks the film after each change and the AI corrects what it refuses. On request, it repairs a failed video and reads its work again.
+- **Fewer questions**: looking things up with the tools of Motion Studio asks nothing. What changes something is asked, once for the whole conversation if you wish.
 - **Fewer tokens**: what the atelier holds is proposed before writing, tools are described when they serve, and an old reading leaves the conversation.
 - **Making and watching the video**: quality, progress, the picture being drawn, then the video with its sound. Point at the picture to say what is wrong; the AI receives it.
 - **Edit a video of me**: choose or drop a video where someone speaks. The silences go, the real voice stays, and the drawings come around the person.
