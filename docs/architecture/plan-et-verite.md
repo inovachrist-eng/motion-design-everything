@@ -66,6 +66,23 @@ Les longs cahiers des charges collés dans ces messages ne sont pas repris ligne
 | Pas de fenêtre noire en ouvrant Voix | **Fait dans le code** | Fenêtres masquées. Pas réessayé aujourd'hui sur ton installation |
 | Voir et commenter la création en direct | **Fait** | `CreationStage.tsx` et les remarques |
 
+### Application en Rust, demandes du 29 décembre 2026
+
+| Demande | État | Détail |
+| --- | --- | --- |
+| Dossiers de verre, trace de l'IA, onde, barre de discussion, refaits en Rust | **Fait** | Dessins à nous, inspirés des exemples donnés |
+| Barre en bas, film en pleine place, question « montage ? », IA à gauche | **Fait** | `crates/ms-app` |
+| Page Modèles : connexions et consommation | **Fait** | Consommation : seulement ce que l'IA annonce |
+| Se connecter directement, sans dépendre d'une application installée | **Fait en partie** | Un clic pour 6 marques. Le programme officiel de la marque reste nécessaire, mais l'application l'installe elle-même. Installation réelle pas encore essayée : il faut télécharger |
+| Jauge de contexte, d'après l'exemple donné | **Fait** | Dans la conversation. En tons d'encre au lieu des quatre couleurs, à cause de la règle du bleu |
+| Vrai moteur d'agents avec sous-agents | **Fait en partie** | Essayé avec un faux modèle. Pas encore avec une vraie IA connectée |
+| Montage avancé | **Fait en partie** | Un seul rang de plans, pas de coupe au milieu, la voix ne suit pas |
+| Bouton micro et image jointe dans la barre | **Pas fait** | Dit à la personne |
+| Fermer vers les icônes masquées | **Pas fait** | La fenêtre n'est pas encore dans le programme installé |
+| Un seul programme d'installation dans le zip | **Fait** | `crates/ms-colis` : dossier proposé ou choisi, version reconnue, mise à jour sur place, désinstallation. Pas signé : Windows peut avertir |
+| Belle page d'installation | **Fait** | Décors et lettres sortis de notre moteur 3D, bille reprise du « Point sur les i ». **Ton avis décide** |
+| Un journal texte par utilisation, nommé par ses dates | **Fait** | `[ouverture][fermeture].txt`. Heures en `14h32` : Windows interdit « : ». Des mesures, ni titre ni nom |
+
 ## 3. Le plan
 
 L'atelier d'abord, comme demandé. Une étape est finie quand sa preuve existe, pas quand le code est écrit.

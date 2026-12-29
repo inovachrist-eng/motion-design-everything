@@ -85,6 +85,11 @@ fn to_render(r: &SqliteRow) -> Render {
     }
 }
 
+fn images_in_all(line: &str) -> Option<u64> {
+    let (_, total) = line.strip_prefix("image ")?.split_once('/')?;
+    total.split_whitespace().next()?.parse().ok()
+}
+
 /// `image 12/300`, `segment 2/9 (déjà fait)` or `etape montage`, as the engines write them.
 fn read_progress(line: &str) -> Option<(&'static str, u8)> {
     if line == "etape montage" {
@@ -633,6 +638,7 @@ impl RenderQueue {
 
         let mut said: VecDeque<String> = VecDeque::new();
         let mut before = ("preparation", 2);
+        let (mut images, mut since, mut drawing) = (0, None, 0);
         loop {
             let line = tokio::select! {
                 l = lines.next_line() => l,
@@ -659,9 +665,16 @@ impl RenderQueue {
                 let _ = self.tell(id).await;
                 continue;
             }
+            if let Some(total) = images_in_all(line.trim()) {
+                images = total;
+            }
             match read_progress(line.trim()) {
                 Some(now) if now != before => {
                     if now.0 != before.0 {
+                        match now.0 {
+                            "images" => since = Some(std::time::Instant::now()),
+                            _ => drawing = since.map_or(0, |t| t.elapsed().as_millis() as u64),
+                        }
                         let _ = self.note(id, now.0, None).await;
                     }
                     before = now;
@@ -697,6 +710,9 @@ impl RenderQueue {
         std::fs::create_dir_all(entry.dir.join("sorties"))
             .map_err(|e| format!("dossier sorties : {e}"))?;
         put_away(&draft, &out).map_err(|e| format!("ranger la vidéo : {e}"))?;
+        let bytes = std::fs::metadata(&out).map_or(0, |m| m.len());
+        // For the journal of the use: measures, never the film.
+        tracing::info!(target: "mesure", images, drawing_ms = drawing, bytes, "video");
         let subtitles = draft.with_extension("srt");
         if subtitles.is_file() {
             put_away(&subtitles, &out.with_extension("srt"))
@@ -724,6 +740,8 @@ mod tests {
         );
         assert_eq!(read_progress("etape montage"), Some(("montage", 93)));
         assert_eq!(read_progress("image introuvable : a/b.jpg"), None);
+        assert_eq!(images_in_all("image 50/100"), Some(100));
+        assert_eq!(images_in_all("image introuvable : a/b.jpg"), None);
         assert_eq!(
             read_scene("scene-prete le port"),
             Some(("scene-prete", "le port"))

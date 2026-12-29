@@ -5,7 +5,7 @@ mod films;
 mod portal;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{MatchedPath, Path, Query, Request, State};
 use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -174,10 +174,18 @@ async fn local_origin_guard(req: Request, next: Next) -> Response {
 
 async fn metrics_middleware(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let start = Instant::now();
+    let address = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map(|p| format!("{} {}", req.method(), p.as_str()));
     let res = next.run(req).await;
     let elapsed_us = start.elapsed().as_micros() as u64;
     let is_error = res.status().is_client_error() || res.status().is_server_error();
     state.metrics.record_api_request(elapsed_us, is_error);
+    if let Some(address) = address {
+        let ms = elapsed_us as f64 / 1000.0;
+        state.metrics.record_address(&address, ms, is_error);
+    }
     res
 }
 

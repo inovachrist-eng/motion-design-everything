@@ -1,0 +1,242 @@
+//! Beside the timeline: the chosen scene, and its code.
+
+use crate::ecran::{alerte, heure, Ecran};
+use crate::mouvement::{eveil, glisse, TRAJET};
+use crate::style::{bouton, code, dessin, ecris, icone, phrase, texte, titre, touche, Teintes};
+use eframe::egui::{self, pos2, vec2, Color32, Rect, ScrollArea, Sense, TextEdit, Ui};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Volet {
+    Plan,
+    Code,
+}
+impl Volet {
+    pub fn nomme(nom: Option<&str>) -> Self {
+        match nom {
+            Some("code") => Volet::Code,
+            _ => Volet::Plan,
+        }
+    }
+}
+const BORD: f32 = 20.0;
+
+fn intertitre(ui: &mut Ui, mots: &str, t: &Teintes) {
+    ui.add_space(18.0);
+    ui.label(texte(mots, 13.0, 650.0, t.encre));
+    ui.add_space(2.0);
+}
+
+impl Ecran {
+    pub(crate) fn volets(&mut self, ui: &mut Ui, t: &Teintes) {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
+        let large = (r.width() - 2.0 * BORD) / 2.0;
+        // The ground under the chosen name travels to it: the two are one place.
+        let ici = glisse(
+            ui.ctx(),
+            ui.scope_id().with("volet"),
+            self.volet as u8 as f32,
+            TRAJET,
+        );
+        let sol = Rect::from_min_size(
+            pos2(r.left() + BORD + ici * large, r.top() + 10.0),
+            vec2(large - 4.0, 34.0),
+        );
+        ui.painter().rect_filled(sol, 7.0, t.creux);
+        for (i, (v, d, nom)) in [
+            (Volet::Plan, icone::REGLER, "Plan"),
+            (Volet::Code, icone::CODE, "Code"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let b = Rect::from_min_size(
+                pos2(r.left() + BORD + i as f32 * large, r.top() + 10.0),
+                vec2(large - 4.0, 34.0),
+            );
+            let rep = ui.interact(b, ui.scope_id().with(nom), Sense::click());
+            let ici = self.volet == v;
+            let la = eveil(
+                ui.ctx(),
+                rep.id.with("la"),
+                ici || rep.hovered() || rep.has_focus(),
+            );
+            let encre = t.doux.lerp_to_gamma(t.encre, la);
+            let g = ui.painter().layout_job(texte(nom, 13.5, 600.0, encre));
+            let debut = b.center().x - (g.size().x + 24.0) / 2.0;
+            dessin(
+                ui.painter(),
+                pos2(debut + 8.0, b.center().y),
+                d,
+                16.0,
+                encre,
+            );
+            ui.painter().galley(
+                pos2(debut + 24.0, b.center().y - g.size().y / 2.0),
+                g,
+                encre,
+            );
+            touche(ui, &rep, nom, ici, t);
+            if rep.clicked() {
+                self.volet = v;
+            }
+        }
+        egui::Frame::new()
+            .inner_margin(egui::Margin {
+                left: BORD as i8,
+                right: 12,
+                top: 0,
+                bottom: 14,
+            })
+            .show(ui, |ui| {
+                // What arrives was not there: it comes up from nothing, quickly.
+                let (proche, voulu) = (ici, self.volet as u8 as f32);
+                ui.multiply_opacity((1.0 - (proche - voulu).abs()).clamp(0.0, 1.0));
+                match self.volet {
+                    Volet::Plan => self.volet_plan(ui, t),
+                    Volet::Code => self.volet_code(ui, t),
+                }
+            });
+    }
+
+    fn volet_plan(&mut self, ui: &mut Ui, t: &Teintes) {
+        let Some(p) = self.film.plans.get(self.choisi) else {
+            ui.label(texte(
+                "Ce film n’a pas encore de plan.",
+                14.0,
+                450.0,
+                t.doux,
+            ));
+            return;
+        };
+        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            ui.add_space(8.0);
+            ui.label(titre(&p.cle, 21.0, t.encre));
+            ui.label(texte(
+                format!(
+                    "Plan {} sur {}, de {} à {}",
+                    self.choisi + 1,
+                    self.film.plans.len(),
+                    heure(p.debut),
+                    heure(p.debut + p.duree)
+                ),
+                13.0,
+                450.0,
+                t.doux,
+            ));
+            intertitre(ui, "Ce que dit la voix", t);
+            let dit = if p.voix.is_empty() {
+                ("Ce plan est muet.", t.doux)
+            } else {
+                (p.voix.as_str(), t.encre)
+            };
+            ui.label(phrase(dit.0, 14.0, dit.1));
+            intertitre(ui, "Calques, du fond vers l’avant", t);
+            for (k, c) in p.calques.iter().enumerate() {
+                let (r, rep) =
+                    ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 30.0), Sense::hover());
+                if rep.hovered() {
+                    self.vise = Some(k);
+                    self.vise_ici = true;
+                }
+                let vif = eveil(ui.ctx(), rep.id.with("vise"), self.vise == Some(k));
+                ui.painter().rect_filled(
+                    r.expand2(vec2(10.0, -1.0)),
+                    6.0,
+                    t.vif.gamma_multiply(vif * 0.2),
+                );
+                ecris(
+                    ui.painter(),
+                    pos2(r.left(), r.center().y),
+                    texte(&c.nom, 14.0, 550.0, t.encre),
+                );
+                let g = ui.painter().layout_job(texte(
+                    if c.maison {
+                        "Fait pour ce film"
+                    } else {
+                        "Bibliothèque"
+                    },
+                    12.5,
+                    450.0,
+                    t.doux,
+                ));
+                ui.painter().galley(
+                    pos2(r.right() - g.size().x, r.center().y - g.size().y / 2.0),
+                    g,
+                    t.doux,
+                );
+            }
+        });
+    }
+
+    fn volet_code(&mut self, ui: &mut Ui, t: &Teintes) {
+        if self.film.plans.is_empty() {
+            ui.label(texte(
+                "Ce film n’a pas encore de plan.",
+                14.0,
+                450.0,
+                t.doux,
+            ));
+            return;
+        }
+        let ecrit = self.film.code(self.brouillon.0);
+        let en_cours = self.brouillon.0 != usize::MAX && self.brouillon.1 != ecrit;
+        // The code follows the chosen scene, but never throws away what is being written.
+        if self.brouillon.0 != self.choisi && !en_cours {
+            self.brouillon = (self.choisi, self.film.code(self.choisi));
+            self.faute = None;
+        }
+        let de = self.brouillon.0;
+        let nom = self.film.plans.get(de).map_or("", |p| &p.cle);
+        let fichier = self
+            .film
+            .fichier
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        ui.add_space(4.0);
+        ui.label(texte(
+            format!("{fichier}, plan « {nom} »"),
+            13.0,
+            550.0,
+            t.doux,
+        ));
+        let change = self.brouillon.1 != self.film.code(de);
+        if change {
+            self.faute = serde_json::from_str::<serde_json::Value>(&self.brouillon.1).err().map(|e| format!("Ligne {}, colonne {} : le code ne peut pas être lu. Le film garde sa dernière version.", e.line(), e.column()));
+        }
+        let bas = if change { 52.0 } else { 0.0 } + if self.faute.is_some() { 66.0 } else { 0.0 };
+        let teintes = *t;
+        ScrollArea::vertical()
+            .auto_shrink(false)
+            .max_height((ui.available_height() - bas).max(80.0))
+            .show(ui, |ui| {
+                let mut habit = |ui: &Ui, b: &dyn egui::TextBuffer, large: f32| {
+                    ui.painter().layout_job(code(b.as_str(), &teintes, large))
+                };
+                ui.add(
+                    TextEdit::multiline(&mut self.brouillon.1)
+                        .code_editor()
+                        .frame(egui::Frame::new())
+                        .background_color(Color32::TRANSPARENT)
+                        .desired_width(f32::INFINITY)
+                        .layouter(&mut habit),
+                );
+            });
+        if let Some(f) = self.faute.clone() {
+            alerte(ui, &f, t);
+        }
+        if change {
+            ui.horizontal(|ui| {
+                ui.add_enabled_ui(self.faute.is_none(), |ui| {
+                    if bouton(ui, "Appliquer au film", true, t).clicked() {
+                        self.faute = self.film.change(de, &self.brouillon.1).err();
+                    }
+                });
+                if bouton(ui, "Revenir au film", false, t).clicked() {
+                    self.brouillon.1 = self.film.code(de);
+                    self.faute = None;
+                }
+            });
+        }
+    }
+}
