@@ -83,6 +83,7 @@ Because trust is lost only once:
 | --- | --- |
 | A short film | [film.md](references/film.md) |
 | The person gives a video of themselves: editing and drawing around it | [video-filmee.md](references/video-filmee.md) |
+| A still picture to analyse, scan or bring to life without drawing it again | [image-etudiee.md](references/image-etudiee.md) |
 | Showreel, demo reel, film led by the music | [showreel.md](references/showreel.md) |
 | Every setting of film.json | [film-json.md](references/film-json.md) |
 | Reuse what worked, store for later | [atelier](references/atelier.md) |
