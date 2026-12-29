@@ -17,7 +17,8 @@ export async function groupServer(engine) {
   const src = path.join(path.resolve(engine), 'apps', 'mcp-server', 'src');
   const out = path.join(src, 'serveur.mjs');
   const { metafile } = await build({
-    stdin: { contents: "import { serve } from './index.ts';\nserve();\n", resolveDir: src },
+    // index.ts starts itself, since it keeps its own place: starting it here too would do every request twice.
+    stdin: { contents: "import './index.ts';\n", resolveDir: src },
     absWorkingDir: path.resolve(engine), outfile: out, metafile: true, logLevel: 'warning',
     bundle: true, platform: 'node', target: 'node24', format: 'esm', external: LATER, minifyWhitespace: true,
     // Some libraries still ask for the modules of Node the old way.

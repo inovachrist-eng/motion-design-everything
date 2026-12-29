@@ -53,6 +53,9 @@ try {
   need(/^import '\.\/serveur\.mjs';$/m.test(fs.readFileSync(path.join(engine, 'apps', 'mcp-server', 'src', 'index.ts'), 'utf8')), 'le serveur de l’IA tient en un seul fichier');
   const asked = Date.now();
   client = new Client({ name: 'check-package', version: '1' });
+  // A server started twice does every request twice: the second answer has nobody waiting for it.
+  const strange = [];
+  client.onerror = (e) => strange.push(e.message);
   await client.connect(new StdioClientTransport({ command: system.tools.find((t) => t.name === 'node').path, args: ['--experimental-strip-types', '--no-warnings', path.join(engine, 'apps', 'mcp-server', 'src', 'index.ts')], env: { ...env, MOTION_STUDIO_API_URL: site }, cwd: os.tmpdir() }));
   need(Date.now() - asked < 15_000, `il répond en ${((Date.now() - asked) / 1000).toFixed(1)} s au premier démarrage`);
   const ask = async (name, args) => { const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 200_000 }); if (r.isError) throw new Error(`${name} : ${r.content[0].text}`); return r.content; };
@@ -91,6 +94,8 @@ try {
   const look = await ask('project_preview', { project: film.id, at: [1] });
   need(seen(look), 'l’IA voit son film sans le code ni un terminal');
   need(look.some((c) => c.text?.startsWith('## Criticise yourself')), 'les cinq questions arrivent avec les images');
+
+  need(!strange.length, `chaque demande est faite une seule fois${strange.length ? ` : ${strange[0].slice(0, 160)}` : ''}`);
 
   const video = now.video;
   const probe = JSON.parse(execFileSync(exe('outils/ffmpeg/bin', 'ffprobe'), ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', video], { encoding: 'utf8' }));
