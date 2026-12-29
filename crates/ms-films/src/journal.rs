@@ -103,6 +103,11 @@ impl Journal {
             .collect())
     }
 
+    /// Puts a project on screen, in the window that is open.
+    pub fn open_on_screen(&self, film_id: &str) {
+        let _ = self.live.send(LiveMessage::Open(film_id.into()));
+    }
+
     /// The remarks of a project changed: every open page reads them again.
     pub(crate) fn remarks_changed(&self, film_id: &str) {
         let _ = self.live.send(LiveMessage::Remarks(film_id.into()));

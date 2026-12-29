@@ -1,9 +1,10 @@
 //! What stands behind each AI on this computer, looked at apart so that the window never waits.
 
 use eframe::egui::Context;
-use ms_agents::ias::{Ia, Parle, Porte, TOUTES};
+use ms_agents::ias::{toutes, Ia, Parle, Porte};
 use ms_agents::{cles, modeles, Avance, Offre};
-use std::net::{SocketAddr, TcpStream};
+use std::collections::HashMap;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -24,18 +25,20 @@ impl Etat {
         match ia.porte() {
             Porte::Compte => self.programme.is_some(),
             Porte::Ici => self.ouvert,
-            Porte::Cle => self.cle,
+            // One of the person may need no key.
+            Porte::Cle => self.cle || ia.perso,
         }
     }
 }
 /// `None`: it says them once the person has signed in.
 pub type Modeles = Result<Option<Offre>, String>;
 enum Recu {
-    Etats(Vec<Etat>),
+    Etats(HashMap<&'static str, Etat>),
     Vu,
     Modeles(&'static str, Modeles),
     Avance(&'static str, Avance),
     Entree(&'static Ia, Result<(), String>),
+    Sortie(&'static Ia, Result<bool, String>),
 }
 /// A sign-in on its way.
 struct Entree {
@@ -44,7 +47,7 @@ struct Entree {
     stop: Arc<AtomicBool>,
 }
 pub struct Reliees {
-    pub etats: Vec<Etat>,
+    etats: HashMap<&'static str, Etat>,
     pub regarde: bool,
     /// The models each AI said it has, or why it did not say.
     pub modeles: Vec<(&'static str, Option<Modeles>)>,
@@ -53,6 +56,8 @@ pub struct Reliees {
     connues: Vec<(&'static str, bool)>,
     /// Sign-ins that ended, for the window to act on.
     pub finies: Vec<(&'static Ia, Result<(), String>)>,
+    /// Those the person left. False: only its own program can do it.
+    pub sorties: Vec<(&'static Ia, Result<bool, String>)>,
     envoi: Sender<Recu>,
     recu: Receiver<Recu>,
 }
@@ -61,25 +66,32 @@ fn ouvert(ia: &Ia) -> bool {
     let Parle::Service { base } = ia.parle else {
         return false;
     };
-    let Some(a) = base
+    let Some(hote) = base
         .strip_prefix("http://")
-        .and_then(|b| b.split('/').next()?.parse::<SocketAddr>().ok())
+        .and_then(|b| b.split('/').next())
     else {
         return false;
     };
-    TcpStream::connect_timeout(&a, Duration::from_millis(250)).is_ok()
+    let adresse = if hote.contains(':') {
+        hote.to_owned()
+    } else {
+        format!("{hote}:80")
+    };
+    let mut l = adresse.to_socket_addrs().into_iter().flatten();
+    l.any(|a| TcpStream::connect_timeout(&a, Duration::from_millis(250)).is_ok())
 }
 
 impl Reliees {
     pub fn new(ctx: &Context) -> Self {
         let (envoi, recu) = channel();
         let mut r = Self {
-            etats: vec![Etat::default(); TOUTES.len()],
+            etats: HashMap::new(),
             regarde: false,
             modeles: Vec::new(),
             entrees: Vec::new(),
             connues: Vec::new(),
             finies: Vec::new(),
+            sorties: Vec::new(),
             envoi,
             recu,
         };
@@ -98,7 +110,9 @@ impl Reliees {
                 ouvert: ouvert(i),
                 connectee: None,
             };
-            let _ = envoi.send(Recu::Etats(TOUTES.iter().map(un).collect()));
+            let _ = envoi.send(Recu::Etats(
+                toutes().into_iter().map(|i| (i.nom, un(i))).collect(),
+            ));
             let _ = envoi.send(Recu::Vu);
             ctx.request_repaint();
         });
@@ -165,13 +179,19 @@ impl Reliees {
                         // It says its models now.
                         self.modeles.retain(|m| m.0 != ia.nom);
                     }
-                    if let Some(i) = TOUTES.iter().position(|j| j.nom == ia.nom) {
-                        self.etats[i].programme = ia.trouve();
-                    }
+                    self.etats.entry(ia.nom).or_default().programme = ia.trouve();
                     self.retient();
                     self.finies.push((ia, fin));
                 }
                 Recu::Vu => self.regarde = false,
+                Recu::Sortie(ia, fin) => {
+                    if fin == Ok(true) {
+                        self.sait(ia.nom, false);
+                        self.modeles.retain(|m| m.0 != ia.nom);
+                        self.etats.entry(ia.nom).or_default().cle = false;
+                    }
+                    self.sorties.push((ia, fin));
+                }
                 Recu::Modeles(nom, m) => {
                     if let Ok(o) = &m {
                         self.sait(nom, o.is_some());
@@ -189,24 +209,27 @@ impl Reliees {
         self.retient();
     }
     fn retient(&mut self) {
-        for (i, e) in TOUTES.iter().zip(&mut self.etats) {
-            if e.programme.is_some() && i.porte() == Porte::Compte {
+        for i in toutes().into_iter().filter(|i| i.porte() == Porte::Compte) {
+            if let Some(e) = self.etats.get_mut(i.nom).filter(|e| e.programme.is_some()) {
                 e.connectee = self.connues.iter().find(|c| c.0 == i.nom).map(|c| c.1);
             }
         }
     }
     pub fn a_connecter(&self, ia: &Ia) -> bool {
-        let e = TOUTES
-            .iter()
-            .zip(&self.etats)
-            .find(|(i, _)| i.nom == ia.nom);
-        e.is_some_and(|(_, e)| e.connectee == Some(false))
+        self.etat(ia).connectee == Some(false)
+    }
+    pub fn etat(&self, ia: &Ia) -> Etat {
+        self.etats.get(ia.nom).cloned().unwrap_or_default()
+    }
+    /// Leaves an AI: its account, or its key.
+    pub fn sors(&self, ctx: &Context, ia: &'static Ia) {
+        let (envoi, ctx) = (self.envoi.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = envoi.send(Recu::Sortie(ia, ms_agents::sors(ia)));
+            ctx.request_repaint();
+        });
     }
     pub fn pretes(&self) -> impl Iterator<Item = &'static Ia> + '_ {
-        TOUTES
-            .iter()
-            .zip(&self.etats)
-            .filter(|(i, e)| e.prete(i))
-            .map(|(i, _)| i)
+        toutes().into_iter().filter(|i| self.etat(i).prete(i))
     }
 }

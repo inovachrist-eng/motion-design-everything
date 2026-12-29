@@ -1,6 +1,7 @@
 //! What a person says of a video: a moment, a place in the picture, a few words.
 //! Kept in the project folder (`retours.json`), so that the AI reads it with the rest and it travels with the project.
 
+use crate::library::Entry;
 use crate::queue::RenderQueue;
 use crate::types::*;
 use ms_core::{new_id, now_utc_iso, CoreError};
@@ -41,7 +42,7 @@ fn part(x: Option<f64>) -> Option<f64> {
 
 impl RenderQueue {
     pub async fn add_remark(&self, film_id: &str, ask: AddRemark) -> Result<Remark, CoreError> {
-        let dir = self.library().entry(film_id).await?.dir;
+        let Entry { film, dir, .. } = self.library().entry(film_id).await?;
         let _turn = ONE.lock().await;
         let mut all = read(&dir);
         let made = Remark {
@@ -58,7 +59,7 @@ impl RenderQueue {
         };
         all.push(made.clone());
         write(&dir, &all)?;
-        self.journal().remarks_changed(film_id);
+        self.journal().remarks_changed(&film.id);
         Ok(made)
     }
 
@@ -68,7 +69,7 @@ impl RenderQueue {
         id: &str,
         ask: ChangeRemark,
     ) -> Result<Remark, CoreError> {
-        let dir = self.library().entry(film_id).await?.dir;
+        let Entry { film, dir, .. } = self.library().entry(film_id).await?;
         let _turn = ONE.lock().await;
         let mut all = read(&dir);
         let one = all
@@ -83,12 +84,12 @@ impl RenderQueue {
         }
         let now = one.clone();
         write(&dir, &all)?;
-        self.journal().remarks_changed(film_id);
+        self.journal().remarks_changed(&film.id);
         Ok(now)
     }
 
     pub async fn remove_remark(&self, film_id: &str, id: &str) -> Result<(), CoreError> {
-        let dir = self.library().entry(film_id).await?.dir;
+        let Entry { film, dir, .. } = self.library().entry(film_id).await?;
         let _turn = ONE.lock().await;
         let mut all = read(&dir);
         let before = all.len();
@@ -97,7 +98,7 @@ impl RenderQueue {
             return Err(CoreError::NotFound(format!("remark {id}")));
         }
         write(&dir, &all)?;
-        self.journal().remarks_changed(film_id);
+        self.journal().remarks_changed(&film.id);
         Ok(())
     }
 }

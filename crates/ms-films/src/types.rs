@@ -247,6 +247,8 @@ portal_types! {
         Activity(Activity),
         /// Id of the project whose remarks changed.
         Remarks(String),
+        /// Id of the project an AI wants on screen.
+        Open(String),
         Preferences(Preferences),
     }
 

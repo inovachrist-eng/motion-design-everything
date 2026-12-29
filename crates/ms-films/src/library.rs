@@ -68,6 +68,11 @@ fn short_hash(text: &str) -> String {
     hex::encode(Sha256::digest(text.as_bytes()))[..16].to_string()
 }
 
+/// The id of the project of this folder.
+pub fn id_of(dir: &Path) -> String {
+    short_hash(&dir.to_string_lossy())
+}
+
 /// Changes with the file: an old picture is never shown for a new video.
 pub fn picture_key(video: &Path) -> String {
     let (size, ms) = stamp(video);
@@ -206,7 +211,7 @@ fn visit(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Entry>) {
             .replace('\\', "/");
         out.push(Entry {
             film: Film {
-                id: short_hash(&dir.to_string_lossy()),
+                id: id_of(dir),
                 title: project
                     .as_ref()
                     .and_then(|(_, v)| text_of(v, &["title", "name"]))
@@ -414,7 +419,7 @@ impl Library {
         std::fs::write(dir.join(VISION), format!("# {title}\n\n{idea}\n")).map_err(io)?;
         self.refresh();
         Ok(CreatedFilm {
-            id: short_hash(&dir.to_string_lossy()),
+            id: id_of(&dir),
             path: dir.to_string_lossy().into_owned(),
         })
     }
@@ -473,23 +478,24 @@ impl Library {
             .collect())
     }
 
-    pub async fn entry(&self, id: &str) -> Result<Entry, CoreError> {
+    /// One project, by its id or by the path of its folder: an AI often knows only the folder.
+    pub async fn entry(&self, project: &str) -> Result<Entry, CoreError> {
+        let folder = same_text(Path::new(project));
         self.scan()
             .await?
             .iter()
-            .find(|e| e.film.id == id)
+            .find(|e| e.film.id == project || same_text(&e.dir) == folder)
             .cloned()
-            .ok_or_else(|| CoreError::NotFound(format!("film {id}")))
+            .ok_or_else(|| {
+                CoreError::NotFound(format!(
+                    "no project {project}: project_list gives the id and the folder of each one"
+                ))
+            })
     }
 
     /// The id of a project given by its id or by the path of its folder.
     pub async fn known(&self, project: &str) -> Option<String> {
-        let folder = same_text(Path::new(project));
-        let scan = self.scan().await.ok()?;
-        let found = scan
-            .iter()
-            .find(|e| e.film.id == project || same_text(&e.dir) == folder);
-        found.map(|e| e.film.id.clone())
+        self.entry(project).await.ok().map(|e| e.film.id)
     }
 
     pub async fn detail(&self, id: &str, renders: Vec<Render>) -> Result<FilmDetail, CoreError> {

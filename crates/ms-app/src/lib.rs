@@ -1,6 +1,7 @@
 //! The window of Motion Studio. State of the work: `docs/architecture/portail-rust.md`.
 
 mod accueil;
+mod archives;
 mod atelier;
 mod barre;
 mod discussion;
@@ -15,6 +16,7 @@ mod mains;
 mod memoire;
 mod modeles;
 mod moteur;
+mod onglets;
 mod outils;
 mod reglages;
 mod reliees;

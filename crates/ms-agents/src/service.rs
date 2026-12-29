@@ -3,9 +3,13 @@
 
 use crate::ias::{Ia, Parle, Porte};
 use crate::jauge::Jauge;
-use crate::{cles, debut, Conso, Demarrage, Etat, Evenement, Genre, Ordre, Voix, EQUIPE};
+use crate::{
+    cles, debut, Avis, Choix, Conso, Demande, Demarrage, Etat, Evenement, Genre, Image, Modele,
+    Ordre, Rendu, Voix, EQUIPE,
+};
 use ms_core::{dis, langue::l};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::io::{BufRead, BufReader};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
@@ -18,6 +22,12 @@ const CONFIER: &str = "confier";
 const TROP: usize = 120_000;
 /// A result shorter than this is not worth taking out.
 const BREF: usize = 400;
+/// What one question may use before the person is asked whether it goes on: tokens, then dollars.
+const CHER: (u64, f64) = (2_000_000, 2.0);
+/// A picture weighs about this many characters in a memory.
+const IMAGE: usize = 4_000;
+/// Pictures looked at before the last ones leave these words in their place.
+const REGARDEES: &str = "(Images déjà regardées, retirées pour alléger.)";
 /// The last results stay whole: the AI is working on them.
 const RECENTS: usize = 3;
 
@@ -28,9 +38,33 @@ fn poids(messages: &[Value]) -> usize {
     let un = |m: &Value| {
         let appels = m["tool_calls"].as_array().into_iter().flatten();
         let dits = appels.map(|a| compte(&a["function"]["arguments"]));
-        compte(&m["content"]) + dits.sum::<usize>()
+        let images = m["content"].as_array().map_or(0, |c| c.len() * IMAGE);
+        compte(&m["content"]) + compte(&m["reasoning_content"]) + images + dits.sum::<usize>()
     };
     messages.iter().map(un).sum()
+}
+/// Words of the person, and not pictures a tool gave.
+fn est_question(m: &Value) -> bool {
+    m["role"] == "user" && m["content"].as_str().is_some_and(|c| c != REGARDEES)
+}
+/// The pictures of a tool, right after its words: a service takes them only from the one who asks.
+fn montre(images: &[Image]) -> Value {
+    let une = |i: &Image| json!({"type": "image_url", "image_url": {"url": format!("data:{};base64,{}", i.genre, i.donnees)}});
+    let mots = json!({"type": "text", "text": "Voici les images. Regarde-les vraiment avant de continuer."});
+    json!({"role": "user", "content": std::iter::once(mots).chain(images.iter().map(une)).collect::<Vec<_>>()})
+}
+/// Only the last pictures serve: the others are paid at each step for nothing. All of them, for an AI that does not see.
+fn retire_images(messages: &mut [Value], garde: usize) -> bool {
+    let la: Vec<usize> = (0..messages.len())
+        .filter(|i| messages[*i]["role"] == "user" && messages[*i]["content"].is_array())
+        .collect();
+    let trop = la.len().saturating_sub(garde);
+    for i in &la[..trop] {
+        // What the person asked with a picture stays.
+        let mots = messages[*i]["demande"].as_str().unwrap_or(REGARDEES);
+        messages[*i] = json!({"role": "user", "content": mots});
+    }
+    trop > 0
 }
 /// All is sent again at each step, so what was read long ago is paid each time, and fills a small memory.
 /// Done in one go and by half: between two times the start does not change, and a service that keeps it asks less for it.
@@ -80,12 +114,22 @@ fn allege(messages: &mut Vec<Value>, max: usize) {
     }
     // Still too much: the oldest questions leave with their answers, never the one under way.
     while poids(messages) > max {
-        let mut questions = (1..messages.len()).filter(|i| messages[*i]["role"] == "user");
+        let mut questions = (1..messages.len()).filter(|i| est_question(&messages[*i]));
         let (Some(a), Some(b)) = (questions.next(), questions.next()) else {
             return;
         };
         messages.drain(a..b);
     }
+}
+
+/// Without the words kept here for ourselves.
+fn propres(messages: &[Value]) -> Value {
+    let un = |m: &Value| {
+        let mut m = m.clone();
+        m.as_object_mut().map(|m| m.remove("demande"));
+        m
+    };
+    messages.iter().map(un).collect()
 }
 
 fn agent() -> ureq::Agent {
@@ -230,6 +274,8 @@ struct Appel {
 #[derive(Default)]
 struct Reponse {
     texte: String,
+    /// What it thought, when its service wants it back: DeepSeek refuses the next step without it.
+    pensee: String,
     appels: Vec<Appel>,
     conso: Conso,
 }
@@ -237,9 +283,8 @@ impl Reponse {
     fn ajoute(&mut self, v: &Value) -> Option<Evenement> {
         let u = &v["usage"];
         if let Some(e) = u["prompt_tokens"].as_u64() {
-            let cache = u["prompt_tokens_details"]["cached_tokens"]
-                .as_u64()
-                .unwrap_or(0);
+            let cache = u["prompt_tokens_details"]["cached_tokens"].as_u64();
+            let cache = cache.or(u["prompt_cache_hit_tokens"].as_u64()).unwrap_or(0);
             self.conso = Conso {
                 entree: e.saturating_sub(cache),
                 sortie: u["completion_tokens"].as_u64().unwrap_or(0),
@@ -267,11 +312,25 @@ impl Reponse {
             .or(d["reasoning"].as_str())
             .filter(|p| !p.is_empty())
         {
+            if d["reasoning_content"].is_string() {
+                self.pensee.push_str(p);
+            }
             return Some(Evenement::Pensee(p.into()));
         }
         let t = d["content"].as_str().filter(|t| !t.is_empty())?;
         self.texte.push_str(t);
         Some(Evenement::Texte(t.into()))
+    }
+    fn message(&self) -> Value {
+        let mut m = json!({"role": "assistant", "content": self.texte});
+        if !self.pensee.is_empty() {
+            m["reasoning_content"] = json!(self.pensee);
+        }
+        if !self.appels.is_empty() {
+            let dits = self.appels.iter().map(|a| json!({"id": a.id, "type": "function", "function": {"name": a.nom, "arguments": a.avec}}));
+            m["tool_calls"] = dits.collect();
+        }
+        m
     }
 }
 
@@ -279,6 +338,7 @@ struct Fil<'a> {
     d: &'a Demarrage,
     dit: &'a Voix,
     stop: &'a AtomicBool,
+    ordres: &'a Receiver<Ordre>,
     agent: ureq::Agent,
     cle: Option<String>,
     modele: String,
@@ -286,6 +346,12 @@ struct Fil<'a> {
     total: Conso,
     /// Size of its memory, asked once.
     place: Option<Option<u64>>,
+    /// Its model refused a picture: it is not sent another.
+    aveugle: bool,
+    /// Tools allowed for the whole conversation.
+    ouverts: HashSet<String>,
+    /// What this question may still use before the person is asked.
+    permis: (u64, f64),
 }
 impl Fil<'_> {
     fn outils(&self, role: Option<&str>) -> Vec<Value> {
@@ -318,13 +384,16 @@ impl Fil<'_> {
     }
     fn demande(
         &mut self,
-        messages: &[Value],
+        messages: &mut [Value],
         outils: &[Value],
         par: Option<&str>,
     ) -> Result<Reponse, String> {
-        let mut corps = json!({"model": self.modele, "messages": messages, "stream": true, "stream_options": {"include_usage": true}});
+        let mut corps = json!({"model": self.modele, "messages": propres(messages), "stream": true, "stream_options": {"include_usage": true}});
         if !outils.is_empty() {
             corps["tools"] = json!(outils);
+        }
+        if let Some(e) = &self.d.effort {
+            corps["reasoning_effort"] = json!(e);
         }
         let envoie = |corps: &Value| {
             let mut r = self
@@ -337,6 +406,18 @@ impl Fil<'_> {
             r.send(corps.to_string()).map_err(|_| absent(self.d.ia))
         };
         let mut r = envoie(&corps)?;
+        let refuse = |r: &ureq::http::Response<ureq::Body>| {
+            matches!(r.status().as_u16(), 400 | 404 | 415 | 422 | 500)
+        };
+        if refuse(&r) && retire_images(messages, 0) {
+            corps["messages"] = propres(messages);
+            r = envoie(&corps)?;
+            // It was the pictures, and not something else.
+            if r.status().is_success() {
+                self.aveugle = true;
+                self.dit.dis(Evenement::Note(l("Ce modèle ne voit pas les images : il travaille sans regarder. Choisis-en un qui voit pour qu’il juge le rendu.", "This model does not see pictures: it works without looking. Choose one that sees to have the render judged.").into()));
+            }
+        }
         if matches!(r.status().as_u16(), 400 | 422) {
             // Some services do not know how to count while they speak.
             corps.as_object_mut().map(|c| c.remove("stream_options"));
@@ -412,19 +493,33 @@ impl Fil<'_> {
     ) -> Result<String, String> {
         let outils = self.outils(role);
         for _ in 0..TOURS {
+            retire_images(messages, 2);
             allege(messages, self.libre());
-            let rep = self.demande(messages, &outils, par)?;
+            if !self.continue_t_on() {
+                return Err(l(
+                    "Arrêté avant de dépenser plus.",
+                    "Stopped before spending more.",
+                )
+                .into());
+            }
+            let mut rep = self.demande(messages, &outils, par)?;
             if par.is_none() {
                 self.pese(messages, &rep);
             }
             if rep.appels.is_empty() || self.stop.load(Ordering::Relaxed) {
-                messages.push(json!({"role": "assistant", "content": rep.texte}));
+                rep.appels.clear();
+                messages.push(rep.message());
                 return Ok(rep.texte);
             }
-            let dits: Vec<Value> = rep.appels.iter().map(|a| json!({"id": a.id, "type": "function", "function": {"name": a.nom, "arguments": a.avec}})).collect();
-            messages.push(json!({"role": "assistant", "content": rep.texte, "tool_calls": dits}));
+            messages.push(rep.message());
+            let mut images = Vec::new();
             for a in &rep.appels {
-                let mut fin = self.pas(a, par);
+                let rendu = self.pas(a, par);
+                images.extend(rendu.images);
+                let mut fin = rendu.mots;
+                if self.aveugle && !images.is_empty() {
+                    fin += "\n(Une image est prête, mais ton modèle ne voit pas les images. Dis-le à la personne.)";
+                }
                 // One result never fills a small memory by itself.
                 let (tout, max) = (fin.chars().count(), self.libre() / 2);
                 if tout > max {
@@ -433,13 +528,102 @@ impl Fil<'_> {
                 }
                 messages.push(json!({"role": "tool", "tool_call_id": a.id, "content": fin}));
             }
+            if !images.is_empty() && !self.aveugle {
+                messages.push(montre(&images));
+            }
         }
         Err(
             l("L'IA tournait en rond : elle a été arrêtée. Précise ta demande, puis recommence.", "The AI was going round in circles: it was stopped. Say more precisely what you want, then try again.")
                 .into(),
         )
     }
-    fn pas(&mut self, a: &Appel, par: Option<&str>) -> String {
+    /// Waits for the person. The first answer is « no » when they stop everything.
+    fn pose(&self, id: &str, quoi: String, choix: Vec<Choix>) -> Option<String> {
+        let id = json!(id);
+        self.dit.dis(Evenement::Permission {
+            id: id.clone(),
+            quoi,
+            choix,
+        });
+        loop {
+            match self.ordres.recv() {
+                Ok(Ordre::Permet { id: a, choix }) if a == id => return choix,
+                Ok(Ordre::Arrete) | Err(_) => return None,
+                Ok(_) => {}
+            }
+        }
+    }
+    fn autorise(&mut self, id: &str, nom: &str, avec: &Value) -> Result<(), String> {
+        let quoi = match self.d.outils.avis(nom, avec) {
+            Avis::Oui => return Ok(()),
+            Avis::Note(m) => {
+                self.dit.dis(Evenement::Note(m));
+                return Ok(());
+            }
+            Avis::Ecarte(m) | Avis::Demande(m) => m,
+        };
+        if self.ouverts.contains(&quoi) {
+            return Ok(());
+        }
+        let c = |id: &str, nom: &str, oui| Choix {
+            id: id.into(),
+            nom: nom.into(),
+            oui,
+        };
+        let choix = vec![
+            c("oui", l("Autoriser", "Allow"), true),
+            c(
+                "toujours",
+                l(
+                    "Autoriser pour cette discussion",
+                    "Allow for this conversation",
+                ),
+                false,
+            ),
+            c("non", l("Refuser", "Deny"), false),
+        ];
+        match self.pose(id, quoi.clone(), choix).as_deref() {
+            Some("oui") => Ok(()),
+            Some("toujours") => {
+                self.ouverts.insert(quoi);
+                Ok(())
+            }
+            _ => Err(
+                "La personne a refusé. Fais autrement, ou demande-lui ce qu'elle préfère.".into(),
+            ),
+        }
+    }
+    /// A question that costs much more than usual stops to ask.
+    fn continue_t_on(&mut self) -> bool {
+        let t = &self.total;
+        let (jetons, prix) = (t.entree + t.sortie + t.cache, t.cout.unwrap_or(0.0));
+        if jetons < self.permis.0 && prix < self.permis.1 {
+            return true;
+        }
+        let dit = if prix > 0.0 {
+            format!(" ({prix:.2} $)")
+        } else {
+            String::new()
+        };
+        let quoi = dis!(
+            "Continuer ? Cette demande a déjà pris {} millions de jetons{dit}.",
+            "Go on? This request has already used {} million tokens{dit}.",
+            format!("{:.1}", jetons as f64 / 1e6)
+        );
+        let c = |id: &str, nom: &str, oui| Choix {
+            id: id.into(),
+            nom: nom.into(),
+            oui,
+        };
+        let choix = vec![
+            c("oui", l("Continuer", "Go on"), true),
+            c("non", l("Arrêter là", "Stop here"), false),
+        ];
+        let oui = self.pose("depense", quoi, choix).as_deref() == Some("oui");
+        self.permis = (jetons + CHER.0, prix + CHER.1);
+        oui
+    }
+    fn pas(&mut self, a: &Appel, par: Option<&str>) -> Rendu {
         self.pas += 1;
         let id = format!("pas-{}", self.pas);
         let avec: Value = serde_json::from_str(&a.avec).unwrap_or_default();
@@ -479,20 +663,33 @@ impl Fil<'_> {
                         json!({"role": "system", "content": format!("{}\n\n{qui}", self.d.consigne)}),
                         json!({"role": "user", "content": avec["tache"]}),
                     ];
-                    self.tour(&mut m, Some(r), Some(&id))
+                    self.tour(&mut m, Some(r), Some(&id)).map(Rendu::from)
                 }
                 None => Err(format!("Il n'y a pas de rôle « {role} ».")),
             }
         } else {
-            self.d.outils.appelle(&a.nom, &avec)
+            self.autorise(&id, &a.nom, &avec)
+                .and_then(|()| self.d.outils.appelle(&a.nom, &avec))
         };
-        let (mots, etat) = match fin {
-            Ok(m) => (m, Etat::Fait),
-            Err(m) => (m, Etat::Rate),
+        let (rendu, etat) = match fin {
+            Ok(r) => (r, Etat::Fait),
+            Err(m) => (m.into(), Etat::Rate),
         };
-        self.dit.dis(pas(None, Some(debut(&mots, 1200)), etat));
-        mots
+        self.dit
+            .dis(pas(None, Some(debut(&rendu.mots, 1200)), etat));
+        rendu
     }
+}
+
+fn demande(q: Demande) -> Value {
+    let images: Vec<Image> = q.images.iter().filter_map(|f| Image::lis(f)).collect();
+    if images.is_empty() {
+        return json!({"role": "user", "content": q.mots});
+    }
+    let mut m = montre(&images);
+    m["content"][0]["text"] = json!(q.mots);
+    m["demande"] = json!(q.mots);
+    m
 }
 
 pub fn mene(
@@ -502,7 +699,7 @@ pub fn mene(
     stop: &AtomicBool,
 ) -> Result<(), String> {
     let cle = cles::lis(d.ia.nom);
-    if d.ia.porte() == Porte::Cle && cle.is_none() {
+    if d.ia.porte() == Porte::Cle && cle.is_none() && !d.ia.perso {
         return Err(dis!(
             "Il manque la clé de {}. Ajoute-la dans Modèles.",
             "The key of {} is missing. Add it in Models.",
@@ -530,23 +727,41 @@ pub fn mene(
             }
         },
     };
+    let nom = |e: &&str| Modele {
+        id: (*e).into(),
+        nom: (*e).into(),
+    };
+    dit.dis(Evenement::Efforts {
+        liste: d.ia.efforts().iter().map(nom).collect(),
+        actuel: d.effort.clone(),
+    });
     dit.dis(Evenement::Pret(Some(modele.clone())));
     let mut fil = Fil {
         d,
         dit,
         stop,
+        ordres: &ordres,
         agent: agent(),
         cle,
         modele,
         pas: 0,
         total: Conso::default(),
         place: None,
+        aveugle: false,
+        ouverts: HashSet::new(),
+        permis: CHER,
     };
     let mut messages = vec![json!({"role": "system", "content": d.consigne})];
+    // Taken up again: it reads what was said, and its long memory starts from there.
+    for (q, r) in &d.passe {
+        messages.push(json!({"role": "user", "content": q}));
+        messages.push(json!({"role": "assistant", "content": r}));
+    }
     while let Ok(o) = ordres.recv() {
         let Ordre::Demande(q) = o else { continue };
         stop.store(false, Ordering::Relaxed);
-        messages.push(json!({"role": "user", "content": d.complete(q)}));
+        fil.permis = CHER;
+        messages.push(demande(d.complete(q)));
         let fin = fil.tour(&mut messages, None, None);
         let c = std::mem::take(&mut fil.total);
         if c.entree + c.sortie > 0 {
@@ -651,9 +866,9 @@ mod tests {
                 Genre::Lire
             }
         }
-        fn appelle(&self, nom: &str, avec: &Value) -> Result<String, String> {
+        fn appelle(&self, nom: &str, avec: &Value) -> Result<Rendu, String> {
             self.0.lock().unwrap().push(format!("{nom} {avec}"));
-            Ok("fait".into())
+            Ok(String::from("fait").into())
         }
     }
 
@@ -725,11 +940,14 @@ mod tests {
             dossier: ".".into(),
             consigne: "c".into(),
             modele: Some("m".into()),
+            effort: None,
+            session: None,
+            passe: vec![],
             mcp: vec![],
             outils: main.clone(),
             reveille: Arc::new(|| {}),
         });
-        lien.ordonne(Ordre::Demande("vas-y".into()));
+        lien.ordonne(Ordre::Demande(String::from("vas-y").into()));
         let mut e = Vec::new();
         for _ in 0..500 {
             e.extend(std::iter::from_fn(|| lien.suivant()));
@@ -763,5 +981,118 @@ mod tests {
         // The one who reads again has nothing to write with.
         let relit = vus.lock().unwrap()[1]["tools"].to_string();
         assert!(relit.contains("lire") && !relit.contains("ecrire") && !relit.contains("confier"));
+    }
+
+    /// Asks one question, answers « yes » to what is asked, and gives back all that was said.
+    fn parle(
+        base: &'static str,
+        outils: Arc<dyn Outils>,
+        passe: Vec<(String, String)>,
+    ) -> Vec<Evenement> {
+        let ia: &'static Ia = Box::leak(Box::new(crate::ias::Ia::essai(base)));
+        let lien = Lien::ouvre(Demarrage {
+            ia,
+            dossier: ".".into(),
+            consigne: "c".into(),
+            modele: Some("m".into()),
+            effort: Some("low".into()),
+            session: None,
+            passe,
+            mcp: vec![],
+            outils,
+            reveille: Arc::new(|| {}),
+        });
+        lien.ordonne(Ordre::Demande(String::from("vas-y").into()));
+        let mut e = Vec::new();
+        for _ in 0..500 {
+            while let Some(un) = lien.suivant() {
+                if let Evenement::Permission { id, choix, .. } = &un {
+                    lien.ordonne(Ordre::Permet {
+                        id: id.clone(),
+                        choix: Some(choix[0].id.clone()),
+                    });
+                }
+                e.push(un);
+            }
+            if matches!(e.last(), Some(Evenement::Fini | Evenement::Faute(_))) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        e
+    }
+    fn appel(nom: &str) -> Value {
+        json!({"tool_calls": [{"index": 0, "id": "c", "function": {"name": nom, "arguments": "{}"}}]})
+    }
+
+    #[test]
+    fn a_service_that_thinks_gets_its_thought_back_and_remembers_the_past() {
+        let mut pense = appel("lire");
+        pense["reasoning_content"] = json!("je lis");
+        let (base, vus) = faux(vec![pense, json!({"content": "voilà"})]);
+        let passe = vec![("avant".to_owned(), "réponse".to_owned())];
+        let e = parle(base, Arc::new(Main(Mutex::new(vec![]))), passe);
+        assert_eq!(e.last(), Some(&Evenement::Fini), "{e:?}");
+        let vus = vus.lock().unwrap();
+        let m = &vus[1]["messages"];
+        assert_eq!(m[1]["content"], "avant");
+        assert_eq!(
+            m[4]["reasoning_content"], "je lis",
+            "DeepSeek refuses without it"
+        );
+        assert_eq!(vus[0]["reasoning_effort"], "low");
+    }
+
+    /// Gives a picture, and wants to be allowed first.
+    struct Oeil;
+    impl Outils for Oeil {
+        fn liste(&self) -> Vec<(&'static str, String, Value)> {
+            vec![("regarde", "r".into(), json!({"type": "object"}))]
+        }
+        fn genre(&self, _: &str) -> Genre {
+            Genre::Lire
+        }
+        fn appelle(&self, _: &str, _: &Value) -> Result<Rendu, String> {
+            let i = Image {
+                genre: "image/png".into(),
+                donnees: "AAAA".into(),
+            };
+            Ok(Rendu {
+                mots: "vu".into(),
+                images: vec![i],
+            })
+        }
+        fn avis(&self, _: &str, _: &Value) -> Avis {
+            Avis::Demande("regarder".into())
+        }
+    }
+
+    #[test]
+    fn a_picture_reaches_the_ai_and_the_old_ones_leave() {
+        let (base, vus) = faux(vec![
+            appel("regarde"),
+            appel("regarde"),
+            appel("regarde"),
+            json!({"content": "bien"}),
+        ]);
+        let e = parle(base, Arc::new(Oeil), vec![]);
+        assert_eq!(e.last(), Some(&Evenement::Fini), "{e:?}");
+        assert_eq!(
+            e.iter()
+                .filter(|e| matches!(e, Evenement::Permission { .. }))
+                .count(),
+            3
+        );
+        let vus = vus.lock().unwrap();
+        let image = |m: &Value| m["content"][1]["image_url"]["url"] == "data:image/png;base64,AAAA";
+        let combien = |i: usize| {
+            vus[i]["messages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|m| image(m))
+                .count()
+        };
+        assert_eq!([combien(0), combien(1), combien(3)], [0, 1, 2]);
     }
 }

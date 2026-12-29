@@ -9,4 +9,4 @@ import type { Render } from "./Render";
  * What the WebSocket sends.
  * One at a time on the line: its size in memory does not matter.
  */
-export type LiveMessage = { "type": "metrics", "data": Load } | { "type": "render", "data": Render } | { "type": "queue", "data": QueueState } | { "type": "activity", "data": Activity } | { "type": "remarks", "data": string } | { "type": "preferences", "data": Preferences };
+export type LiveMessage = { "type": "metrics", "data": Load } | { "type": "render", "data": Render } | { "type": "queue", "data": QueueState } | { "type": "activity", "data": Activity } | { "type": "remarks", "data": string } | { "type": "open", "data": string } | { "type": "preferences", "data": Preferences };

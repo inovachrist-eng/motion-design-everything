@@ -33,6 +33,9 @@ export async function wishesOf(): Promise<{ answer_in?: string; quality?: string
 const SERVER_FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const sameFolder = (a: string, b: string) => path.relative(path.resolve(a), path.resolve(b)) === '';
 
+/** Every tool of a project takes the same thing: an AI that knows only the folder is not sent back. */
+const ID = z.string().min(1).describe('Id of the project, or full path of its folder');
+
 export function registerWorkspaceTools(server: McpServer): void {
   server.tool('workspace', 'Read the folder where projects live, the version and the folder of the program that answers; or change that folder by giving a full path. The folder is created when missing; existing projects are never moved.', {
     path: z.string().min(1).optional().describe('Full path of the new workspace. Leave out to read the current one.'),
@@ -58,10 +61,10 @@ export function registerWorkspaceTools(server: McpServer): void {
     return { content: [...reply({ ...film, ...wishes, atelier: atelier.length ? atelier : NOTHING_NEAR }).content, { type: 'text' as const, text: essentialFor(path.dirname(film.path)) }] };
   });
 
-  server.tool('project_list', 'List the projects the portal shows, newest first, with their id, folder and finished videos.', {}, () => ask('/api/films'));
+  server.tool('project_list', 'List the projects of the person, newest first, with their id, folder and finished videos.', {}, () => ask('/api/films'));
 
   server.tool('project_remarks', 'What the person thinks of the video, left on the picture itself: second, place (x and y from 0 to 1), scene, words. Without remark_id: those still to do (all with every true). With remark_id: write in answer, in their language and in one sentence, what you changed; done true closes it.', {
-    id: z.string().min(1), every: z.boolean().optional(), remark_id: z.string().min(1).optional(), answer: z.string().max(1000).optional(), done: z.boolean().optional(),
+    id: ID, every: z.boolean().optional(), remark_id: z.string().min(1).optional(), answer: z.string().max(1000).optional(), done: z.boolean().optional(),
   }, async ({ id, every, remark_id, answer, done }) => {
     const at = `/api/films/${encodeURIComponent(id)}/remarks`;
     if (remark_id) return ask(`${at}/${encodeURIComponent(remark_id)}`, 'PATCH', { answer: answer ?? null, done: done ?? null });
@@ -71,10 +74,12 @@ export function registerWorkspaceTools(server: McpServer): void {
     return reply(every ? remarks : remarks.filter((r) => !r.done));
   });
 
-  server.tool('project_get', 'Read one project: full path, scenes, files, renders and the remarks of the person.', { id: z.string().min(1) }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}`));
+  server.tool('project_get', 'Read one project: full path, scenes, files, renders and the remarks of the person.', { id: ID }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}`));
 
-  server.tool('project_render', 'Put a project in the render queue shared with the portal. Returns at once: follow it with project_render_status. draft and preview are drawn at 24 images per second whatever film.json says: judge a fast movement on production, or with project_preview around.', {
-    id: z.string().min(1), profile: z.enum(['draft', 'preview', 'production']).optional(),
+  server.tool('project_open', 'Put a project on the screen of the person, in its own tab of Motion Studio. Use it when they name another film than the one you work on. What is open stays open.', { id: ID }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}/show`, 'POST'));
+
+  server.tool('project_render', 'Put a project in the render queue of Motion Studio. Returns at once: follow it with project_render_status. draft and preview are drawn at 24 images per second whatever film.json says: judge a fast movement on production, or with project_preview around.', {
+    id: ID, profile: z.enum(['draft', 'preview', 'production']).optional(),
   }, ({ id, profile }) => ask(`/api/films/${encodeURIComponent(id)}/renders`, 'POST', { profile: profile ?? null, priority: null }));
 
   server.tool('project_render_status', 'Follow a queued render, or cancel it. With wait_sec, answers only when it ends or when that time is over. A finished one comes with twelve moments of the video in one picture.', {
@@ -100,7 +105,7 @@ export function registerWorkspaceTools(server: McpServer): void {
   });
 
   server.tool('project_share', 'Make a light copy of a finished video, to send by message or post: about the size asked, beside the original, which stays whole.', {
-    id: z.string().min(1), video: z.string().optional().describe('Name in sorties/, for instance v02.mp4. The latest by default'),
+    id: ID, video: z.string().optional().describe('Name in sorties/, for instance v02.mp4. The latest by default'),
     megabytes: z.number().min(2).max(200).optional().describe('10 by default'),
   }, async ({ id, video, megabytes }) => {
     try { return reply(await shareCopy(await folderOf(id), video, megabytes ?? 10)); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }

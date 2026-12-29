@@ -96,8 +96,9 @@ impl Harnais {
         self.tenu = true;
         self.controle = None;
     }
-    pub fn autre_film(&mut self) {
-        *self = Self::default();
+    /// A check is on its way: the AI may have to work again.
+    pub fn controle(&self) -> bool {
+        self.controle.is_some()
     }
 
     /// What to ask the AI now: what the person reads, and what the AI is told with it.

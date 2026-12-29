@@ -11,6 +11,7 @@ pub mod conso;
 pub mod ias;
 mod jauge;
 mod mcp;
+mod permis;
 mod porte;
 mod pose;
 mod programme;
@@ -18,15 +19,17 @@ mod service;
 pub use acp::par_navigateur;
 pub use jauge::Memoire;
 pub use mcp::{Greffe, Outil, Serveur};
-pub use porte::{entre, modeles, Avance};
+pub use permis::{outil as avis_d_outil, Avis};
+pub use porte::{entre, modeles, sors, Avance};
 pub use pose::range_dans;
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Genre {
     Lire,
     Ecrire,
@@ -35,13 +38,13 @@ pub enum Genre {
     Agent,
     Autre,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Etat {
     EnCours,
     Fait,
     Rate,
 }
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Conso {
     pub entree: u64,
     pub sortie: u64,
@@ -50,14 +53,14 @@ pub struct Conso {
     /// In dollars, only when the AI says it.
     pub cout: Option<f64>,
 }
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choix {
     pub id: String,
     pub nom: String,
     pub oui: bool,
 }
 /// A model of an AI: how to ask for it, and its name for a person.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Modele {
     pub id: String,
     pub nom: String,
@@ -67,6 +70,66 @@ pub struct Modele {
 pub struct Offre {
     pub liste: Vec<Modele>,
     pub actuel: Option<Modele>,
+    /// How hard it can think, and how hard it does now. Empty when that is not to be chosen.
+    pub efforts: Vec<Modele>,
+    pub effort: Option<String>,
+}
+/// What the person asks, and the pictures they show with it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Demande {
+    pub mots: String,
+    pub images: Vec<PathBuf>,
+}
+impl From<String> for Demande {
+    fn from(mots: String) -> Self {
+        Self {
+            mots,
+            images: Vec::new(),
+        }
+    }
+}
+/// A picture as an AI receives it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Image {
+    /// `image/jpeg`
+    pub genre: String,
+    /// In base64.
+    pub donnees: String,
+}
+impl Image {
+    /// Heavier than this, most services refuse it.
+    const LOURD: u64 = 5_000_000;
+    pub fn lis(f: &Path) -> Option<Self> {
+        use base64::Engine;
+        let genre = match f.extension()?.to_string_lossy().to_lowercase().as_str() {
+            "jpg" | "jpeg" => "image/jpeg",
+            "png" => "image/png",
+            "webp" => "image/webp",
+            "gif" => "image/gif",
+            _ => return None,
+        };
+        if f.metadata().ok()?.len() > Self::LOURD {
+            return None;
+        }
+        Some(Self {
+            genre: genre.into(),
+            donnees: base64::engine::general_purpose::STANDARD.encode(std::fs::read(f).ok()?),
+        })
+    }
+}
+/// What a tool gives back.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Rendu {
+    pub mots: String,
+    pub images: Vec<Image>,
+}
+impl From<String> for Rendu {
+    fn from(mots: String) -> Self {
+        Self {
+            mots,
+            images: Vec::new(),
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Evenement {
@@ -94,6 +157,15 @@ pub enum Evenement {
     Conso(Conso),
     /// How full its memory is now.
     Memoire(Memoire),
+    /// Something done, or refused, without asking the person.
+    Note(String),
+    /// How hard it can think, and how hard it does.
+    Efforts {
+        liste: Vec<Modele>,
+        actuel: Option<String>,
+    },
+    /// The name its program gives to this conversation: with it, it can be taken up again.
+    Session(String),
     /// The answer is over.
     Fini,
     Faute(String),
@@ -101,7 +173,7 @@ pub enum Evenement {
 
 #[derive(Debug)]
 pub enum Ordre {
-    Demande(String),
+    Demande(Demande),
     SeConnecte(String),
     Permet { id: Value, choix: Option<String> },
     Arrete,
@@ -112,7 +184,11 @@ pub trait Outils: Send + Sync {
     /// Name, use, and the shape of what it receives.
     fn liste(&self) -> Vec<(&'static str, String, Value)>;
     fn genre(&self, nom: &str) -> Genre;
-    fn appelle(&self, nom: &str, avec: &Value) -> Result<String, String>;
+    fn appelle(&self, nom: &str, avec: &Value) -> Result<Rendu, String>;
+    /// Whether this can be done without asking.
+    fn avis(&self, _nom: &str, _avec: &Value) -> Avis {
+        Avis::Oui
+    }
     /// What is already made and fits this question, in a few words: reusing it costs less than writing it again.
     fn aide(&self, _question: &str) -> Option<String> {
         None
@@ -135,6 +211,11 @@ pub struct Demarrage {
     pub consigne: String,
     /// The `id` of the model the person chose.
     pub modele: Option<String>,
+    /// How hard it must think, when the person chose it.
+    pub effort: Option<String>,
+    /// This same conversation, as its program named it last time, and what was said in it.
+    pub session: Option<String>,
+    pub passe: Vec<(String, String)>,
     /// The servers of tools, the one of Motion Studio first, for the programs that take them.
     pub mcp: Vec<Greffe>,
     pub outils: Arc<dyn Outils>,
@@ -144,11 +225,11 @@ pub struct Demarrage {
 
 impl Demarrage {
     /// The question, then what can be reused for it.
-    fn complete(&self, question: String) -> String {
-        match self.outils.aide(&question) {
-            Some(a) => format!("{question}\n\n({a})"),
-            None => question,
+    fn complete(&self, mut q: Demande) -> Demande {
+        if let Some(a) = self.outils.aide(&q.mots) {
+            q.mots += &format!("\n\n({a})");
         }
+        q
     }
 }
 

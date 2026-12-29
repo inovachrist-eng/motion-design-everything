@@ -9,11 +9,13 @@ use crate::style::{
 };
 use eframe::egui::{
     self, collapsing_header::CollapsingState, epaint::QuadraticBezierShape, pos2, vec2, Color32,
-    CornerRadius, Frame, Id, Margin, Pos2, Rect, ScrollArea, Sense, Stroke, Ui,
+    CornerRadius, Frame, Id, Margin, Popup, PopupCloseBehavior, Pos2, Rect, RectAlign, ScrollArea,
+    Sense, Stroke, Ui,
 };
 use ms_agents::{Choix, Etat, Genre, Ordre};
 use ms_core::dis;
 use serde_json::Value;
+use std::path::PathBuf;
 
 /// What the person asked from the conversation.
 pub enum Voulu {
@@ -21,8 +23,12 @@ pub enum Voulu {
     SeConnecte(String),
     Recommence,
     Modeles,
-    /// The film stays, the conversation starts again.
+    /// The film stays, the conversation starts again. This one is kept.
     Neuf,
+    /// Another conversation of the same film.
+    Ouvre(PathBuf),
+    /// This one leaves the disk.
+    Efface,
 }
 const RANG: f32 = 30.0;
 /// The rail, then the drawings.
@@ -309,6 +315,15 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
                     sous: par.is_some(),
                     pensee: false,
                 },
+                Bloc::Note(m) => Rang {
+                    quoi: icone::PAPIER,
+                    nom: l("À savoir", "Note"),
+                    sujet: m,
+                    etat: Etat::Fait,
+                    dessous: m,
+                    sous: false,
+                    pensee: true,
+                },
                 _ => continue,
             };
             rang(ui, &r, id.with(i), i + 1 == blocs.len(), t);
@@ -487,7 +502,7 @@ fn tour(
         style::ecris(ui.painter(), pos2(r.left() + 1.0, r.center().y), job);
         ui.ctx().request_repaint();
     }
-    let travail = |b: &Bloc| matches!(b, Bloc::Pas { .. } | Bloc::Pensee { .. });
+    let travail = |b: &Bloc| matches!(b, Bloc::Pas { .. } | Bloc::Pensee { .. } | Bloc::Note(_));
     let (n, mut i) = (tour.blocs.len(), 0);
     while i < n {
         let fin = (i..n).find(|k| !travail(&tour.blocs[*k])).unwrap_or(n);
@@ -553,6 +568,113 @@ pub fn nombre(n: u64) -> String {
     }
 }
 
+/// How long ago, in one word or two.
+fn quand(ms: u64) -> String {
+    let min = ms_agents::conso::maintenant().saturating_sub(ms) / 60_000;
+    match min {
+        0 => l("à l’instant", "just now").into(),
+        1..=59 => dis!("il y a {min} min", "{min} min ago"),
+        60..=1439 => dis!("il y a {} h", "{} h ago", min / 60),
+        1440..=2879 => l("hier", "yesterday").into(),
+        _ => dis!("il y a {} jours", "{} days ago", min / 1440),
+    }
+}
+
+/// The conversations of this film: a new one, or one from before.
+fn passees(ui: &mut Ui, d: &Discussion, voulu: &mut Option<Voulu>, t: &Teintes) {
+    if d.autres.is_empty() {
+        return;
+    }
+    let rep = style::bouton_icone(
+        ui,
+        icone::PASSE,
+        l(
+            "Les discussions de ce film",
+            "The conversations of this film",
+        ),
+        false,
+        t,
+    );
+    let cadre = Frame::new()
+        .fill(t.surface)
+        .corner_radius(14.0)
+        .inner_margin(Margin::same(8))
+        .stroke((1.0, t.filet))
+        .shadow(crate::barre::ombre(120));
+    let sur = rep.id.with("sur");
+    Popup::menu(&rep)
+        .align(RectAlign::BOTTOM_END)
+        .gap(6.0)
+        .frame(cadre)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.set_width(300.0);
+            ui.spacing_mut().item_spacing.y = 2.0;
+            let ligne = |ui: &mut Ui, quoi: &str, nom: &str, dit: &str| {
+                let (b, rep) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+                let la = rep.hovered() || rep.has_focus();
+                let vu = eveil(ui.ctx(), rep.id.with("vu"), la);
+                ui.painter().rect_filled(b, 9.0, t.creux.gamma_multiply(vu));
+                let y = b.center().y;
+                if !quoi.is_empty() {
+                    dessin(ui.painter(), pos2(b.left() + 17.0, y), quoi, 15.0, t.doux);
+                }
+                let fin = ui.painter().layout_job(texte(dit, 12.0, 440.0, t.doux));
+                let reste = b.width() - 53.0 - fin.size().x;
+                let g = etiquette(ui.painter(), nom, 13.5, 560.0, t.encre, reste);
+                ui.painter()
+                    .galley(pos2(b.left() + 33.0, y - g.size().y / 2.0), g, t.encre);
+                let x = b.right() - 10.0 - fin.size().x;
+                ui.painter()
+                    .galley(pos2(x, y - fin.size().y / 2.0), fin, t.doux);
+                touche(ui, &rep, nom, false, t);
+                rep.clicked()
+            };
+            let mut choix = None;
+            if !d.tours.is_empty()
+                && ligne(
+                    ui,
+                    icone::PLUS,
+                    l("Nouvelle discussion", "New conversation"),
+                    "",
+                )
+            {
+                choix = Some(Voulu::Neuf);
+            }
+            ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                for a in &d.autres {
+                    let ici = d.est(a);
+                    let quoi = if ici { icone::FAIT } else { "" };
+                    let mots = a.mots.lines().next().unwrap_or_default();
+                    if ligne(ui, quoi, mots, &quand(a.ms)) && !ici {
+                        choix = Some(Voulu::Ouvre(a.fichier.clone()));
+                    }
+                }
+            });
+            // Erased for good: asked twice.
+            let deja = ui.data(|x| x.get_temp::<bool>(sur).unwrap_or(false));
+            let nom = if deja {
+                l("Oui, l’effacer pour toujours", "Yes, erase it for good")
+            } else {
+                l("Effacer celle-ci", "Erase this one")
+            };
+            if !d.tours.is_empty() && ligne(ui, icone::RETIRER, nom, "") {
+                ui.data_mut(|x| x.insert_temp(sur, !deja));
+                if deja {
+                    choix = Some(Voulu::Efface);
+                }
+            }
+            if choix.is_some() {
+                *voulu = choix;
+                ui.close();
+            }
+        });
+    if !Popup::is_id_open(ui.ctx(), Popup::default_response_id(&rep)) {
+        ui.data_mut(|x| x.remove::<bool>(sur));
+    }
+}
+
 /// The panel at the left: the conversation about this film.
 pub fn volet(
     ui: &mut Ui,
@@ -560,7 +682,8 @@ pub fn volet(
     nom_ia: Option<&str>,
     t: &Teintes,
 ) -> (Option<Voulu>, bool) {
-    let attente = d.attente;
+    let (attente, cle) = (d.attente, d.cle);
+    let mut voulu = None;
     let mut ferme = false;
     let mut vue = CollapsingState::load_with_default_open(ui.ctx(), Id::unique("memoire"), false);
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
@@ -577,7 +700,7 @@ pub fn volet(
             12.5,
             450.0,
             t.doux,
-            r.right() - mot.right() - if d.memoire.is_some() { 160.0 } else { 66.0 },
+            r.right() - mot.right() - if d.memoire.is_some() { 194.0 } else { 100.0 },
         );
         ui.painter().galley(
             pos2(mot.right() + 10.0, r.center().y + 3.0 - g.size().y / 2.0),
@@ -598,6 +721,7 @@ pub fn volet(
                 t,
             )
             .clicked();
+            passees(ui, d, &mut voulu, t);
             if let Some(m) = &d.memoire {
                 if memoire::anneau(ui, m, vue.is_open(), t).clicked() {
                     vue.toggle(ui);
@@ -605,7 +729,6 @@ pub fn volet(
             }
         },
     );
-    let mut voulu = None;
     if let Some(m) = d.memoire {
         let occupe = d.occupe();
         let corps = vue.show_body_unindented(ui, |ui| memoire::detail(ui, &m, occupe, t));
@@ -617,7 +740,7 @@ pub fn volet(
         Frame::new().inner_margin(Margin::symmetric(20, 10)).show(ui, |ui| {
             ui.label(phrase(l("Demande un changement dans la barre du bas. Chaque pas de l’IA s’affiche ici : ce qu’elle lit, ce qu’elle écrit, et à qui elle confie une tâche.", "Ask for a change in the bar below. Each step of the AI shows here: what it reads, what it writes, and to whom it hands a task."), 14.0, t.doux));
         });
-        return (None, ferme);
+        return (voulu, ferme);
     }
     ScrollArea::vertical()
         .auto_shrink(false)
@@ -638,7 +761,7 @@ pub fn volet(
                         voulu = tour(
                             ui,
                             un,
-                            Id::unique(("tour", i)),
+                            Id::unique(("tour", cle, i)),
                             nom_ia.unwrap_or("L’IA"),
                             attente,
                             t,

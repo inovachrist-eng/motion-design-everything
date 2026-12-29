@@ -4,7 +4,9 @@
 //! Nothing depends on the folder the program was started from.
 
 use crate::types::{SystemState, Tool};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 const USUAL_CHROME: [&str; 2] = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -181,15 +183,30 @@ impl Places {
     }
 
     async fn known_tool(&self, name: &str, flag: &str) -> Tool {
-        let said = self.command(name).arg(flag).output().await.ok();
+        /// Starting a tool to ask its version takes up to a second on a small PC: once is enough.
+        static KNOWN: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
+        let path = self.tool(name);
+        let known = KNOWN.lock().ok().and_then(|k| k.get(&path).cloned());
+        let version = match known {
+            Some(v) => Some(v),
+            None => {
+                let said = self.command(name).arg(flag).output().await.ok();
+                let version = said.filter(|o| o.status.success()).and_then(|o| {
+                    let text = String::from_utf8_lossy(&o.stdout).into_owned();
+                    let first = text.lines().next()?.trim_start_matches("ffmpeg version ");
+                    first.split_whitespace().next().map(str::to_owned)
+                });
+                // A tool that did not answer is asked again: it may be on its way.
+                if let (Some(v), Ok(mut k)) = (&version, KNOWN.lock()) {
+                    k.insert(path.clone(), v.clone());
+                }
+                version
+            }
+        };
         Tool {
             name: name.into(),
-            version: said.filter(|o| o.status.success()).and_then(|o| {
-                let text = String::from_utf8_lossy(&o.stdout).into_owned();
-                let first = text.lines().next()?.trim_start_matches("ffmpeg version ");
-                first.split_whitespace().next().map(str::to_owned)
-            }),
-            path: Some(self.tool(name).to_string_lossy().into_owned()),
+            version,
+            path: Some(path.to_string_lossy().into_owned()),
         }
     }
 

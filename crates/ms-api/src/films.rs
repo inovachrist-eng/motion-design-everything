@@ -28,6 +28,7 @@ pub fn routes() -> Router<AppState> {
         .route("/films/{id}/picture", get(picture))
         .route("/films/{id}/videos/{index}", get(video))
         .route("/films/{id}/open", post(open_folder))
+        .route("/films/{id}/show", post(show))
         .route("/films/{id}/renders", post(add_render))
         .route("/films/{id}/remarks", post(add_remark))
         .route(
@@ -73,6 +74,7 @@ async fn create(State(s): State<AppState>, Json(ask): Json<CreateFilm>) -> Answe
 }
 
 async fn detail(State(s): State<AppState>, Path(id): Path<String>) -> Answer<FilmDetail> {
+    let id = s.queue.library().entry(&id).await?.film.id;
     let renders = s.queue.of_film(&id).await?;
     Ok(Json(s.queue.library().detail(&id, renders).await?))
 }
@@ -128,6 +130,16 @@ async fn open_folder(State(s): State<AppState>, Path(id): Path<String>) -> Answe
     show_folder(&entry.dir)?;
     Ok(Json(CreatedFilm {
         id,
+        path: entry.dir.to_string_lossy().into_owned(),
+    }))
+}
+
+/// Puts the project on screen, in the window of the program.
+async fn show(State(s): State<AppState>, Path(id): Path<String>) -> Answer<CreatedFilm> {
+    let entry = s.queue.library().entry(&id).await?;
+    s.queue.journal().open_on_screen(&entry.film.id);
+    Ok(Json(CreatedFilm {
+        id: entry.film.id,
         path: entry.dir.to_string_lossy().into_owned(),
     }))
 }

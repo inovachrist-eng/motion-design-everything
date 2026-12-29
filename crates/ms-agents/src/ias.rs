@@ -1,7 +1,10 @@
 //! The AIs a person can put to work, and those this computer already has.
 
 use crate::pose::{self, Paquet};
+use ms_core::{dis, langue::l};
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::RwLock;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Porte {
@@ -30,6 +33,8 @@ pub struct Ia {
     pub paquet: Option<Paquet>,
     /// Where the person gets the program or the key.
     pub page: &'static str,
+    /// Added by the person: its key is theirs to give or not.
+    pub perso: bool,
 }
 
 const fn acp(
@@ -46,6 +51,7 @@ const fn acp(
         programmes: programme,
         paquet: None,
         page,
+        perso: false,
     }
 }
 const fn cle(
@@ -61,6 +67,7 @@ const fn cle(
         programmes: &[],
         paquet: None,
         page,
+        perso: false,
     }
 }
 
@@ -153,6 +160,7 @@ pub static TOUTES: [Ia; 29] = [
         programmes: &["ollama"],
         paquet: None,
         page: "https://ollama.com",
+        perso: false,
     },
     Ia {
         nom: "LM Studio",
@@ -163,6 +171,7 @@ pub static TOUTES: [Ia; 29] = [
         programmes: &["lms"],
         paquet: None,
         page: "https://lmstudio.ai",
+        perso: false,
     },
     cle(
         "API Claude",
@@ -316,6 +325,11 @@ impl Ia {
         self.programmes.first().copied().unwrap_or(self.nom)
     }
     #[cfg(test)]
+    pub(crate) fn essai_programme(p: &'static str, args: &'static [&'static str]) -> Self {
+        let noms: &'static [&'static str] = Box::leak(Box::new([p]));
+        acp("essai", "", noms, args, "")
+    }
+    #[cfg(test)]
     pub(crate) fn essai(base: &'static str) -> Self {
         Self {
             nom: "essai",
@@ -324,6 +338,16 @@ impl Ia {
             programmes: &[],
             paquet: None,
             page: "",
+            perso: false,
+        }
+    }
+    /// How hard it can be asked to think, by the words of its own documentation.
+    pub(crate) fn efforts(&self) -> &'static [&'static str] {
+        match self.nom {
+            "DeepSeek" => &["low", "high", "max"],
+            "API OpenAI" | "API Gemini" | "Groq" | "OpenRouter" => &["low", "medium", "high"],
+            "API Grok" => &["low", "high"],
+            _ => &[],
         }
     }
     pub fn porte(&self) -> Porte {
@@ -342,8 +366,129 @@ impl Ia {
             .or_else(|| pose::deja(self.programme()))
     }
 }
+/// Services the person added by their address. They live as long as the program: there are never many.
+static PERSO: RwLock<Vec<&'static Ia>> = RwLock::new(Vec::new());
+
+/// Those of Motion Studio, then those of the person.
+pub fn toutes() -> Vec<&'static Ia> {
+    let a_elle = PERSO.read().map(|p| p.clone()).unwrap_or_default();
+    TOUTES.iter().chain(a_elle).collect()
+}
 pub fn nommee(nom: &str) -> Option<&'static Ia> {
-    TOUTES.iter().find(|i| i.nom == nom)
+    toutes().into_iter().find(|i| i.nom == nom)
+}
+
+fn fichier(donnees: &Path) -> PathBuf {
+    donnees.join("ia-services.json")
+}
+fn a_elle(nom: &str, base: &str) -> &'static Ia {
+    Box::leak(Box::new(Ia {
+        nom: nom.to_owned().leak(),
+        maison: "",
+        parle: Parle::Service {
+            base: base.to_owned().leak(),
+        },
+        programmes: &[],
+        paquet: None,
+        page: "",
+        perso: true,
+    }))
+}
+/// Reads the services of the person again.
+pub fn charge(donnees: &Path) {
+    let v: Value = std::fs::read(fichier(donnees))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    let un = |s: &Value| {
+        let (nom, base) = (s["nom"].as_str()?, adresse(s["base"].as_str()?).ok()?);
+        Some(a_elle(nom, &base))
+    };
+    let l = v.as_array().into_iter().flatten().filter_map(un).collect();
+    if let Ok(mut p) = PERSO.write() {
+        *p = l;
+    }
+}
+fn ecris(donnees: &Path, l: &[&'static Ia]) -> Result<(), String> {
+    let un = |i: &&'static Ia| match i.parle {
+        Parle::Service { base } => json!({"nom": i.nom, "base": base}),
+        Parle::Acp(_) => Value::Null,
+    };
+    let v: Vec<Value> = l.iter().map(un).collect();
+    std::fs::create_dir_all(donnees)
+        .and_then(|()| std::fs::write(fichier(donnees), json!(v).to_string()))
+        .map_err(|e| e.to_string())
+}
+
+/// The address of a service, as the person typed it, made into the one that is called.
+pub fn adresse(dite: &str) -> Result<String, String> {
+    let d = dite.trim().trim_end_matches('/');
+    let d = ["/chat/completions", "/models"]
+        .iter()
+        .find_map(|f| d.strip_suffix(f))
+        .unwrap_or(d);
+    let (sur, reste) = match (d.strip_prefix("https://"), d.strip_prefix("http://")) {
+        (Some(r), _) => (true, r),
+        (_, Some(r)) => (false, r),
+        _ => {
+            return Err(l(
+                "L’adresse commence par https:// ou http://.",
+                "The address starts with https:// or http://.",
+            )
+            .into())
+        }
+    };
+    let hote = reste.split('/').next().unwrap_or_default();
+    if hote.is_empty() || hote.contains(['@', ' ']) {
+        return Err(l(
+            "Cette adresse ne se lit pas.",
+            "This address does not read.",
+        )
+        .into());
+    }
+    let nu = hote.rsplit_once(':').map_or(hote, |(h, _)| h);
+    // Without encryption, a key and a film would travel in the open: only at home.
+    let maison = nu == "localhost"
+        || nu.ends_with(".local")
+        || nu
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|a| a.is_loopback() || a.is_private())
+        || nu == "[::1]";
+    if !sur && !maison {
+        return Err(l(
+            "Hors de chez toi, l’adresse doit commencer par https://.",
+            "Outside your home, the address must start with https://.",
+        )
+        .into());
+    }
+    Ok(d.to_owned())
+}
+pub fn ajoute(donnees: &Path, nom: &str, base: &str) -> Result<&'static Ia, String> {
+    let (nom, base) = (nom.trim(), adresse(base)?);
+    if nom.is_empty() || nom.chars().count() > 40 {
+        return Err(l("Donne-lui un nom court.", "Give it a short name.").into());
+    }
+    if nommee(nom).is_some() {
+        return Err(dis!("« {} » existe déjà.", "“{}” already exists.", nom));
+    }
+    let ia = a_elle(nom, &base);
+    let mut p = PERSO.write().map_err(|e| e.to_string())?;
+    let mut neuf = p.clone();
+    neuf.push(ia);
+    ecris(donnees, &neuf)?;
+    *p = neuf;
+    Ok(ia)
+}
+/// Its key goes with it.
+pub fn retire(donnees: &Path, nom: &str) -> Result<(), String> {
+    let mut p = PERSO.write().map_err(|e| e.to_string())?;
+    let neuf: Vec<_> = p.iter().copied().filter(|i| i.nom != nom).collect();
+    if neuf.len() < p.len() {
+        ecris(donnees, &neuf)?;
+        *p = neuf;
+        crate::cles::oublie(nom);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -359,6 +504,40 @@ mod tests {
         std::fs::write(d.join("copilot-shim").join(nom), "").unwrap();
         assert_eq!(dans(std::slice::from_ref(&d), "essai"), Some(d.join(nom)));
         assert_eq!(dans(&[d.join("copilot-shim")], "essai"), None);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_service_of_the_person_is_kept_and_a_key_never_travels_in_the_open() {
+        let d = std::env::temp_dir().join(format!("ms-agents-perso-{}", std::process::id()));
+        for (dite, vraie) in [
+            (
+                "http://localhost:8000/v1/",
+                Some("http://localhost:8000/v1"),
+            ),
+            (
+                " https://a.test/v1/chat/completions ",
+                Some("https://a.test/v1"),
+            ),
+            (
+                "http://192.168.1.20:8080/v1/models",
+                Some("http://192.168.1.20:8080/v1"),
+            ),
+            ("http://a.test/v1", None),
+            ("http://localhost@a.test/v1", None),
+            ("a.test", None),
+        ] {
+            assert_eq!(adresse(dite).ok().as_deref(), vraie, "{dite}");
+        }
+        let nom = "Essai à moi";
+        ajoute(&d, nom, "http://localhost:8000/v1").unwrap();
+        assert!(ajoute(&d, nom, "http://localhost:8001/v1").is_err());
+        assert!(ajoute(&d, "DeepSeek", "http://localhost:8001/v1").is_err());
+        charge(&d);
+        assert!(nommee(nom).is_some_and(|i| i.perso && i.porte() == Porte::Ici));
+        retire(&d, nom).unwrap();
+        charge(&d);
+        assert!(nommee(nom).is_none());
         std::fs::remove_dir_all(d).unwrap();
     }
 

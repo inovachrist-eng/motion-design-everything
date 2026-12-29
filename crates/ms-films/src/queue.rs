@@ -434,6 +434,7 @@ impl RenderQueue {
             ));
         }
         let id = new_id();
+        let film_id = entry.film.id.as_str();
         sqlx::query("INSERT INTO film_renders(id, film_id, film_title, profile, priority, created_at) VALUES(?, ?, ?, ?, ?, ?)")
             .bind(&id)
             .bind(film_id)

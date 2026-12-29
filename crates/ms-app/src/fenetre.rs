@@ -1,6 +1,7 @@
 //! The window: its rail, its pages, the bar at the bottom, and the AI that answers.
 
 use crate::accueil::{Accueil, Suite, VIDEOS};
+use crate::archives::Archive;
 use crate::atelier::{self, PageAtelier};
 use crate::barre::{self, Barre, Geste, Ou};
 use crate::discussion::{Discussion, Poste};
@@ -10,6 +11,7 @@ use crate::harnais::{Harnais, Vu};
 use crate::modeles::{Choix, PageModeles};
 use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
+use crate::onglets::{self, Espace, Montage, Qui};
 use crate::outils::PageOutils;
 use crate::reglages::{self, Vue};
 use crate::reliees::Reliees;
@@ -21,6 +23,7 @@ use eframe::egui::{self, vec2, Frame, Margin, Panel, Rect, Ui, ViewportCommand};
 use ms_agents::capacites::Capacites;
 use ms_agents::ias::{nommee, Ia};
 use ms_agents::{Greffe, Ordre};
+use ms_core::dis;
 use ms_films::Places;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -77,32 +80,27 @@ enum Page {
     Outils,
     Reglages,
 }
-/// The question « montage? » is asked once a film, and again when an AI has changed it.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Montage {
-    Demande,
-    Repondu,
-}
+/// Films that come back when the window opens. More would make a small PC wait.
+const REPRIS: usize = 4;
 
 struct Fenetre {
     page: Page,
     accueil: Accueil,
-    ecran: Option<Ecran>,
-    discussion: Discussion,
-    discute: bool,
+    /// The open films, and the one on screen.
+    espaces: Vec<Espace>,
+    ici: usize,
+    /// The bar of the first page. Each film has its own.
     barre: Barre,
     modeles: PageModeles,
     outils: PageOutils,
     capacites: Capacites,
-    harnais: Harnais,
     /// What the AI can use has changed while it was working.
     a_relancer: bool,
     moteur: PathBuf,
     programme: Moteur,
     reliees: Reliees,
-    ia: Option<&'static Ia>,
-    modele: Option<ms_agents::Modele>,
-    demande: Montage,
+    /// Who answers in the next film that opens.
+    qui: Qui,
     vue: Vue,
     atelier: PageAtelier,
     suivi: Suivi,
@@ -118,16 +116,27 @@ impl Fenetre {
         self.donnees.join("fenetre.json")
     }
     fn retiens(&self) {
-        let v = serde_json::json!({"ia": self.ia.map(|i| i.nom), "modele": self.modele.as_ref().map(|m| &m.id), "modele_nom": self.modele.as_ref().map(|m| &m.nom), "sombre": self.vue.sombre, "calme": self.vue.calme});
+        let films: Vec<_> = self.espaces.iter().map(|e| &e.ecran.film.fichier).collect();
+        let v = serde_json::json!({"ia": self.qui.ia.map(|i| i.nom), "modele": self.qui.modele.as_ref().map(|m| &m.id), "modele_nom": self.qui.modele.as_ref().map(|m| &m.nom), "effort": self.qui.effort, "sombre": self.vue.sombre, "calme": self.vue.calme, "films": films});
         let _ = std::fs::create_dir_all(&self.donnees)
             .and_then(|_| std::fs::write(self.reglages(), v.to_string()));
     }
-    fn poste(&self) -> Option<Poste> {
-        let dossier = self.ecran.as_ref()?.film.fichier.parent()?.to_owned();
+    fn espace(&self) -> Option<&Espace> {
+        self.espaces.get(self.ici)
+    }
+    /// Who answers where the person is.
+    fn qui(&self) -> &Qui {
+        let e = self.espace().filter(|_| self.page != Page::Accueil);
+        e.map_or(&self.qui, |e| &e.qui)
+    }
+    fn poste(&self, i: usize) -> Option<Poste> {
+        let e = self.espaces.get(i)?;
         Some(Poste {
-            ia: self.ia?,
-            modele: self.modele.as_ref().map(|m| m.id.clone()),
-            dossier,
+            ia: e.qui.ia?,
+            modele: e.qui.modele.clone(),
+            effort: e.qui.effort.clone(),
+            dossier: e.dossier(),
+            film: e.film.clone(),
             mcp: self
                 .maison()
                 .into_iter()
@@ -154,77 +163,145 @@ impl Fenetre {
             env: url.into_iter().chain([leger]).collect(),
         })
     }
-    /// What Motion Studio does by itself once the AI has worked, or a video has failed.
-    fn veille(&mut self, ctx: &egui::Context) {
-        let Some(e) = &mut self.ecran else { return };
-        let film = e.film.fichier.clone();
+    /// What Motion Studio does by itself in a film once the AI has worked, or a video has failed.
+    fn veille(&mut self, i: usize, ctx: &egui::Context) {
+        let poste = self.poste(i);
+        let Some(e) = self.espaces.get_mut(i) else {
+            return;
+        };
         let (rendu, rate) = {
             let etat = self.suivi.etat();
-            let id = etat
-                .ouvert
-                .as_ref()
-                .map(|o| o.id.clone())
-                .unwrap_or_default();
-            let rate = etat.rate(&id);
+            let mal = |r: &ms_films::Render| {
+                let dit = pourquoi(r.error.as_deref().unwrap_or_default());
+                (r.id.clone(), dit)
+            };
             (
-                etat.rendu(&id).map(|r| r.id.clone()),
-                rate.map(|r| {
-                    (
-                        r.id.clone(),
-                        pourquoi(r.error.as_deref().unwrap_or_default()),
-                    )
-                }),
+                etat.rendu(&e.film).map(|r| r.id.clone()),
+                etat.rate(&e.film).map(mal),
             )
         };
         let vu = Vu {
-            film: &film,
-            occupe: self.discussion.occupe(),
-            bloque: self.discussion.bloquee(),
+            film: &e.ecran.film.fichier,
+            occupe: e.discussion.occupe(),
+            bloque: e.discussion.bloquee(),
             rendu: rendu.as_deref(),
             rate: rate.as_ref().map(|r| (r.0.as_str(), r.1.as_str())),
         };
         let node = self.mcp.as_ref().map(|m| PathBuf::from(&m.0));
         let outils = node.as_deref().map(|n| (n, self.moteur.as_path()));
-        let Some((mots, detail)) = self.harnais.suit(self.capacites.auto, &vu, outils, ctx) else {
+        let Some((mots, detail)) = e.harnais.suit(self.capacites.auto, &vu, outils, ctx) else {
             return;
         };
         if let Some((id, _)) = rate {
-            e.echec_vu = id;
+            e.ecran.echec_vu = id;
         }
-        if let Some(p) = self.poste() {
-            self.discussion.demande(&p, &mots, Some(&detail), ctx);
-            self.discute = true;
+        if let Some(p) = poste {
+            e.discussion.demande(&p, &mots, Some(&detail), vec![], ctx);
+            e.discute = true;
         }
+    }
+    /// Changes who answers: in the film on screen, and in those that will open.
+    fn change_qui(&mut self, change: impl Fn(&mut Qui)) {
+        change(&mut self.qui);
+        let la = self.page != Page::Accueil;
+        if let Some(e) = self.espaces.get_mut(self.ici).filter(|_| la) {
+            change(&mut e.qui);
+            e.discussion.lache();
+        }
+        self.retiens();
     }
     fn prend(&mut self, ia: &'static Ia) {
-        if self.ia.is_none_or(|a| a.nom != ia.nom) {
-            self.ia = Some(ia);
-            self.modele = None;
-            self.discussion.lache();
-            self.retiens();
+        if self.qui().ia.is_none_or(|a| a.nom != ia.nom) {
+            self.change_qui(|q| {
+                *q = Qui {
+                    ia: Some(ia),
+                    ..Qui::default()
+                }
+            });
         }
     }
-    fn ouvre(
-        &mut self,
-        ctx: &egui::Context,
-        fichier: &std::path::Path,
-        titre: &str,
-        images: Vec<PathBuf>,
-    ) {
+    /// Leaves an AI everywhere: its work stops before its account goes.
+    fn quitte(&mut self, ctx: &egui::Context, ia: &'static Ia) {
+        for e in &mut self.espaces {
+            if e.qui.ia.is_some_and(|i| i.nom == ia.nom) {
+                e.harnais.arrete();
+                e.discussion.renouvelle();
+            }
+        }
+        self.reliees.sors(ctx, ia);
+    }
+    fn oublie(&mut self, ia: &'static Ia) {
+        let siens = self.espaces.iter_mut().map(|e| &mut e.qui);
+        for q in siens.chain([&mut self.qui]) {
+            if q.ia.is_some_and(|i| i.nom == ia.nom) {
+                *q = Qui::default();
+            }
+        }
+        self.retiens();
+        self.va(Page::Modeles);
+    }
+    /// Puts an open film on screen. The one that leaves keeps its AI at work, and gives back the rest.
+    fn montre(&mut self, i: usize) {
+        if i != self.ici {
+            if let Some(e) = self.espaces.get_mut(self.ici) {
+                e.repose();
+            }
+            self.ici = i;
+        }
+        if let Some(e) = self.espaces.get(i) {
+            self.suivi.regarde(&e.dossier());
+        }
+    }
+    fn ferme(&mut self, i: usize) {
+        let mut e = self.espaces.remove(i);
+        e.discussion.vide();
+        let vers = if i < self.ici || self.ici == self.espaces.len() {
+            self.ici.saturating_sub(1)
+        } else {
+            self.ici
+        };
+        self.ici = vers;
+        self.montre(vers);
+        if self.espaces.is_empty() {
+            self.va(Page::Accueil);
+        }
+        self.retiens();
+    }
+    fn ouvre(&mut self, ctx: &egui::Context, fichier: &Path, titre: &str, images: Vec<PathBuf>) {
+        if let Some(i) = self
+            .espaces
+            .iter()
+            .position(|e| e.ecran.film.fichier == fichier)
+        {
+            self.montre(i);
+            self.va(Page::Creation);
+            return;
+        }
         match Ecran::new(ctx, fichier, titre, images, self.ffmpeg.clone()) {
-            Ok(e) => {
-                self.demande = if e.film.plans.is_empty() {
-                    Montage::Repondu
-                } else {
-                    Montage::Demande
-                };
-                self.ecran = Some(e);
-                self.suivi.regarde(fichier.parent().unwrap_or(fichier));
-                self.discussion.vide();
-                self.harnais.autre_film();
-                self.discute = false;
+            Ok(ecran) => {
+                let film = ms_films::library::id_of(fichier.parent().unwrap_or(fichier));
+                let (discussion, garde) = Discussion::retrouve(&self.donnees, &film);
+                self.espaces.push(Espace {
+                    demande: if ecran.film.plans.is_empty() {
+                        Montage::Repondu
+                    } else {
+                        Montage::Demande
+                    },
+                    discute: !discussion.tours.is_empty(),
+                    qui: self.comme(&garde),
+                    film,
+                    ecran,
+                    discussion,
+                    harnais: Harnais::default(),
+                    barre: Barre {
+                        hauteur: self.barre.hauteur,
+                        ..Default::default()
+                    },
+                });
+                self.montre(self.espaces.len() - 1);
                 self.page = Page::Creation;
                 self.accueil.faute = None;
+                self.retiens();
             }
             Err(e) => {
                 self.accueil.faute = Some(if style::anglais() {
@@ -235,33 +312,47 @@ impl Fenetre {
             }
         }
     }
+    /// Who answered in a conversation that was kept. The usual one, when nothing says it.
+    fn comme(&self, a: &Archive) -> Qui {
+        nommee(&a.ia).map_or_else(
+            || self.qui.clone(),
+            |ia| Qui {
+                ia: Some(ia),
+                modele: a.modele.clone(),
+                effort: a.effort.clone(),
+            },
+        )
+    }
     fn demande(&mut self, ctx: &egui::Context, mots: &str) {
-        let Some(p) = self.poste() else {
+        let poste = self.poste(self.ici);
+        let Some(e) = self.espaces.get_mut(self.ici) else {
+            return;
+        };
+        let Some(p) = poste else {
             // The words are not lost while an AI is chosen.
-            self.barre.saisie = mots.to_owned();
+            e.barre.saisie = mots.to_owned();
             self.va(Page::Modeles);
             return;
         };
-        let ou = self.ecran.as_ref().and_then(|e| {
-            let plan = e.film.plans.get(e.choisi)?;
-            Some(if self.barre.ce_plan {
+        let film = &e.ecran.film;
+        let ou = film.plans.get(e.ecran.choisi).map(|plan| {
+            let n = e.ecran.choisi + 1;
+            if e.barre.ce_plan {
                 format!(
-                    "La demande porte seulement sur le plan « {} », le {}e du film.",
-                    plan.cle,
-                    e.choisi + 1
+                    "La demande porte seulement sur le plan « {} », le {n}e du film.",
+                    plan.cle
                 )
             } else {
                 format!(
-                    "À l'écran : le plan « {} », le {}e sur {}. La demande porte sur tout le film.",
+                    "À l'écran : le plan « {} », le {n}e sur {}. La demande porte sur tout le film.",
                     plan.cle,
-                    e.choisi + 1,
-                    e.film.plans.len()
+                    film.plans.len()
                 )
-            })
+            }
         });
-        self.discute = true;
-        self.harnais.demande();
-        self.discussion.demande(&p, mots, ou.as_deref(), ctx);
+        e.discute = true;
+        e.harnais.demande();
+        e.discussion.demande(&p, mots, ou.as_deref(), vec![], ctx);
     }
     fn va(&mut self, p: Page) {
         if self.page != p {
@@ -277,8 +368,12 @@ impl Fenetre {
                 self.atelier.sors();
             }
         }
-        if let Some(e) = self.ecran.as_mut().filter(|_| p != Page::Creation) {
-            e.lecture = false;
+        if let Some(e) = self
+            .espaces
+            .get_mut(self.ici)
+            .filter(|_| p != Page::Creation)
+        {
+            e.ecran.lecture = false;
         }
         self.page = p;
     }
@@ -297,7 +392,9 @@ impl Fenetre {
             {
                 self.va(Page::Accueil);
             }
-            let film = self.ecran.is_some();
+            let film = !self.espaces.is_empty();
+            let discute = self.espace().is_some_and(|e| e.discute);
+            let occupe = self.espaces.iter().any(|e| e.discussion.occupe());
             ui.add_enabled_ui(film, |ui| {
                 if bouton_icone(
                     ui,
@@ -311,7 +408,7 @@ impl Fenetre {
                 {
                     self.va(Page::Creation);
                 }
-                let la = self.page == Page::Creation && self.discute;
+                let la = self.page == Page::Creation && discute;
                 let rep = bouton_icone(
                     ui,
                     icone::IA,
@@ -320,12 +417,14 @@ impl Fenetre {
                     t,
                 )
                 .on_disabled_hover_text(l("Ouvre d’abord un film.", "Open a film first."));
-                if self.discussion.occupe() {
+                if occupe {
                     ui.painter()
                         .circle_filled(rep.rect.right_top() + vec2(-7.0, 8.0), 3.5, t.vif);
                 }
                 if rep.clicked() {
-                    self.discute = !la;
+                    if let Some(e) = self.espaces.get_mut(self.ici) {
+                        e.discute = !la;
+                    }
                     self.va(Page::Creation);
                 }
             });
@@ -398,34 +497,46 @@ impl Fenetre {
 
     fn conversation(&mut self, ui: &mut Ui, t: &Teintes) {
         let ctx = ui.ctx().clone();
-        let (voulu, ferme) = trace::volet(ui, &mut self.discussion, self.ia.map(|i| i.nom), t);
+        let poste = self.poste(self.ici);
+        let Some(e) = self.espaces.get_mut(self.ici) else {
+            return;
+        };
+        let (voulu, ferme) = trace::volet(ui, &mut e.discussion, e.qui.ia.map(|i| i.nom), t);
         if ferme {
-            self.discute = false;
+            e.discute = false;
         }
         match voulu {
-            Some(Voulu::Ordre(o)) => self.discussion.ordonne(o),
+            Some(Voulu::Ordre(o)) => e.discussion.ordonne(o),
             Some(Voulu::SeConnecte(m)) => {
-                self.discussion.reprend();
-                self.discussion.ordonne(Ordre::SeConnecte(m));
+                e.discussion.reprend();
+                e.discussion.ordonne(Ordre::SeConnecte(m));
             }
             Some(Voulu::Recommence) => {
-                if let Some(p) = self.poste() {
-                    self.discussion.recommence(&p, &ctx);
+                if let Some(p) = poste {
+                    e.discussion.recommence(&p, &ctx);
                 }
             }
             Some(Voulu::Modeles) => self.va(Page::Modeles),
-            Some(Voulu::Neuf) => self.discussion.vide(),
+            Some(Voulu::Neuf) => e.discussion.vide(),
+            Some(Voulu::Efface) => e.discussion.efface(),
+            Some(Voulu::Ouvre(f)) => {
+                if let Some(a) = e.discussion.ouvre(&f) {
+                    let qui = self.comme(&a);
+                    self.espaces[self.ici].qui = qui;
+                }
+            }
             None => {}
         }
     }
 
     fn bas(&mut self, ctx: &egui::Context, place: Rect, t: &Teintes) {
         let creation = self.page == Page::Creation;
-        let e = self.ecran.as_ref().filter(|_| creation);
-        let plan = e
+        let e = self.espace().filter(|_| creation);
+        let film = e.map(|e| &e.ecran);
+        let plan = film
             .and_then(|e| e.film.plans.get(e.choisi))
             .map(|p| p.cle.clone());
-        let montage = e.filter(|e| !e.film.plans.is_empty()).map(|e| e.montage);
+        let montage = film.filter(|e| !e.film.plans.is_empty()).map(|e| e.montage);
         let ou = Ou {
             place,
             aide: if creation {
@@ -443,42 +554,129 @@ impl Fenetre {
             montage,
             mince: montage == Some(true),
         };
-        let occupe = creation && self.discussion.occupe();
+        let occupe = e.is_some_and(|e| e.discussion.occupe());
         // What answers, as it says it, before what was asked for.
-        let modele = self.discussion.modele.clone();
-        let modele = modele.or(self.modele.as_ref().map(|m| m.nom.clone()));
-        let ia = self.ia.map(|i| (i, modele.as_deref()));
-        match self.barre.montre(ctx, &ou, ia, occupe, &self.reliees, t) {
+        let modele = e.and_then(|e| e.discussion.modele.clone());
+        let modele = modele.or(self.qui().modele.as_ref().map(|m| m.nom.clone()));
+        let ia = self.qui().ia.map(|i| (i, modele.as_deref()));
+        let barre = match self.espaces.get_mut(self.ici) {
+            Some(e) if creation => &mut e.barre,
+            _ => &mut self.barre,
+        };
+        let geste = barre.montre(ctx, &ou, ia, occupe, &self.reliees, t);
+        let hauteur = barre.hauteur;
+        match geste {
             Some(Geste::Envoie(mots)) if creation => self.demande(ctx, &mots),
             Some(Geste::Envoie(mots)) => self.accueil.commence(&mots),
-            Some(Geste::Arrete) => {
-                self.harnais.arrete();
-                self.discussion.ordonne(Ordre::Arrete);
-            }
             Some(Geste::Choisit(i)) => self.prend(i),
             Some(Geste::Modeles) => self.va(Page::Modeles),
+            Some(Geste::Arrete) => {
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.harnais.arrete();
+                    e.discussion.ordonne(Ordre::Arrete);
+                }
+            }
             Some(Geste::Montage(m)) => {
-                self.demande = Montage::Repondu;
-                if let Some(e) = &mut self.ecran {
-                    e.montage = m;
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    (e.demande, e.ecran.montage) = (Montage::Repondu, m);
                 }
             }
             None => {}
         }
+        let Some(e) = self.espaces.get_mut(self.ici).filter(|_| creation) else {
+            return;
+        };
         // An AI has just changed the film: the person may want to take it from there.
-        if creation
-            && !occupe
-            && std::mem::take(&mut self.discussion.a_ecrit)
-            && montage == Some(false)
-        {
-            self.demande = Montage::Demande;
+        if !occupe && std::mem::take(&mut e.discussion.a_ecrit) && montage == Some(false) {
+            e.demande = Montage::Demande;
         }
-        if montage == Some(false) && self.demande == Montage::Demande && !occupe {
-            if let Some(oui) = barre::propose_montage(ctx, place, self.barre.hauteur, t) {
-                self.demande = Montage::Repondu;
-                if let Some(e) = &mut self.ecran {
-                    e.montage = oui;
+        if montage == Some(false) && e.demande == Montage::Demande && !occupe {
+            if let Some(oui) = barre::propose_montage(ctx, place, hauteur, t) {
+                (e.demande, e.ecran.montage) = (Montage::Repondu, oui);
+            }
+        }
+    }
+
+    /// What the AIs, their programs and the rest of Motion Studio have said since the last picture.
+    fn nouvelles(&mut self, ctx: &egui::Context) {
+        let maintenant = ctx.input(|i| i.time);
+        self.reliees.recois();
+        for (ia, fin) in std::mem::take(&mut self.reliees.finies) {
+            let attendent: Vec<usize> = (0..self.espaces.len())
+                .filter(|i| {
+                    let e = &self.espaces[*i];
+                    e.discussion.attend_la_porte() && e.qui.ia.is_some_and(|a| a.nom == ia.nom)
+                })
+                .collect();
+            if fin.is_ok() && attendent.is_empty() {
+                if !self.espace().is_some_and(|e| e.discussion.occupe()) {
+                    self.prend(ia);
                 }
+                continue;
+            }
+            for i in attendent {
+                let poste = self.poste(i);
+                let d = &mut self.espaces[i].discussion;
+                match (&fin, poste) {
+                    (Ok(()), Some(p)) => d.recommence(&p, ctx),
+                    (Ok(()), None) => {}
+                    (Err(e), _) if e.is_empty() => {
+                        let mots = l("Connexion annulée.", "Sign-in cancelled.");
+                        d.echoue(mots.into(), maintenant);
+                    }
+                    (Err(e), _) => d.echoue(e.clone(), maintenant),
+                }
+            }
+            if let Some(e) = fin.err().filter(|e| !e.is_empty()) {
+                self.modeles.echoue(ia.nom, e);
+            }
+        }
+        for (ia, fin) in std::mem::take(&mut self.reliees.sorties) {
+            match fin {
+                Ok(true) => self.oublie(ia),
+                Ok(false) => self.modeles.echoue(ia.nom, dis!(
+                    "{} ne laisse pas un autre logiciel te déconnecter. Fais-le dans son propre programme ; ici, tu peux choisir une autre IA.",
+                    "{} does not let another program sign you out. Do it in its own program; here, you can choose another AI.",
+                    ia.nom
+                )),
+                Err(e) => self.modeles.echoue(ia.nom, e),
+            }
+        }
+        if self.qui.ia.is_none() {
+            let r = &self.reliees;
+            self.qui.ia = r.pretes().find(|i| !r.a_connecter(i));
+        }
+        for i in 0..self.espaces.len() {
+            if self.espaces[i].qui.ia.is_none() {
+                self.espaces[i].qui = self.qui.clone();
+            }
+            let poste = self.poste(i);
+            let e = &mut self.espaces[i];
+            let occupait = e.discussion.occupe();
+            e.discussion.recois(poste.as_ref(), maintenant);
+            if let (Some(c), Some(ia)) = (e.discussion.connectee.take(), e.qui.ia) {
+                if ia.porte() == ms_agents::ias::Porte::Compte {
+                    self.reliees.sait(ia.nom, c);
+                }
+            }
+            let occupe = e.discussion.occupe();
+            if self.a_relancer && !occupe {
+                // The next question starts with the new tools.
+                e.discussion.renouvelle();
+            }
+            self.veille(i, ctx);
+            let e = &mut self.espaces[i];
+            if occupait && !e.discussion.occupe() && !e.harnais.controle() && i != self.ici {
+                e.repose();
+            }
+        }
+        self.a_relancer &= self.espaces.iter().any(|e| e.discussion.occupe());
+        // The person starts to write: the AI gets ready meanwhile.
+        if self.page == Page::Creation {
+            let poste = self.poste(self.ici);
+            let e = self.espaces.get_mut(self.ici);
+            if let (Some(p), Some(e)) = (poste, e.filter(|e| !e.barre.saisie.is_empty())) {
+                e.discussion.prepare(&p, ctx);
             }
         }
     }
@@ -492,10 +690,10 @@ impl eframe::App for Fenetre {
     }
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let (anglais, finie) = {
+        let (anglais, finie, a_ouvrir) = {
             let mut e = self.suivi.etat();
             let anglais = e.reglages.as_ref().map(|r| r.language == "en");
-            (anglais, e.finie.take())
+            (anglais, e.finie.take(), e.a_ouvrir.take())
         };
         if let Some(a) = anglais.filter(|a| *a != style::anglais()) {
             style::parle_anglais(a);
@@ -511,54 +709,9 @@ impl eframe::App for Fenetre {
             style::CLAIR
         };
         style::habille(&ctx, &t, self.vue.sombre);
-        self.reliees.recois();
-        for (ia, fin) in std::mem::take(&mut self.reliees.finies) {
-            let attend =
-                self.discussion.attend_la_porte() && self.ia.is_some_and(|i| i.nom == ia.nom);
-            match fin {
-                Ok(()) if attend => {
-                    if let Some(p) = self.poste() {
-                        self.discussion.recommence(&p, &ctx);
-                    }
-                }
-                Ok(()) if !self.discussion.occupe() => self.prend(ia),
-                Ok(()) => {}
-                Err(e) => {
-                    if attend {
-                        let mots = if e.is_empty() {
-                            l("Connexion annulée.", "Sign-in cancelled.").into()
-                        } else {
-                            e.clone()
-                        };
-                        self.discussion.echoue(mots, ctx.input(|i| i.time));
-                    }
-                    if !e.is_empty() {
-                        self.modeles.echoue(ia.nom, e);
-                    }
-                }
-            }
-        }
-        if self.ia.is_none() {
-            self.ia = self.reliees.pretes().next();
-        }
-        let poste = self.poste();
-        self.discussion
-            .recois(poste.as_ref(), ctx.input(|i| i.time));
-        if let (Some(c), Some(ia)) = (self.discussion.connectee.take(), self.ia) {
-            if ia.porte() == ms_agents::ias::Porte::Compte {
-                self.reliees.sait(ia.nom, c);
-            }
-        }
-        if self.a_relancer && !self.discussion.occupe() {
-            // The next question starts with the new tools.
-            self.a_relancer = false;
-            self.discussion.lache();
-        }
-        self.veille(&ctx);
-        // The person starts to write: the AI gets ready meanwhile.
-        if let (Page::Creation, false, Some(p)) = (self.page, self.barre.saisie.is_empty(), &poste)
-        {
-            self.discussion.prepare(p, &ctx);
+        self.nouvelles(&ctx);
+        if let Some((fichier, titre)) = a_ouvrir {
+            self.ouvre(&ctx, &fichier, &titre, vec![]);
         }
         match self.accueil.recois(&ctx) {
             Some(Suite::Commence(f, idee)) => {
@@ -569,12 +722,14 @@ impl eframe::App for Fenetre {
             Some(Suite::Montee(f)) => {
                 self.ouvre(&ctx, &f.fichier, &f.titre, vec![]);
                 // The silences are out. What to draw around the person is said to the AI, and stays theirs to change.
-                self.demande = Montage::Repondu;
-                self.barre.saisie = l(
-                    "Écoute ce que je dis et ajoute autour de moi du motion design qui l’explique. Garde ma voix et mon image telles quelles.",
-                    "Listen to what I say and add motion design around me that explains it. Keep my voice and my picture as they are.",
-                )
-                .into();
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.demande = Montage::Repondu;
+                    e.barre.saisie = l(
+                        "Écoute ce que je dis et ajoute autour de moi du motion design qui l’explique. Garde ma voix et mon image telles quelles.",
+                        "Listen to what I say and add motion design around me that explains it. Keep my voice and my picture as they are.",
+                    )
+                    .into();
+                }
             }
             None => {}
         }
@@ -593,11 +748,27 @@ impl eframe::App for Fenetre {
             .show_separator_line(false)
             .frame(plat(t.surface, Margin::symmetric(8, 12)))
             .show(ui, |ui| self.rail(ui, &t));
+        if self.page == Page::Creation && self.espaces.len() > 1 {
+            let geste = Panel::top("onglets")
+                .exact_size(onglets::HAUT)
+                .resizable(false)
+                .show_separator_line(false)
+                .frame(plat(t.surface, Margin::same(0)))
+                .show(ui, |ui| onglets::montre(ui, &self.espaces, self.ici, &t))
+                .inner;
+            match geste {
+                Some(onglets::Geste::Va(i)) => self.montre(i),
+                Some(onglets::Geste::Ferme(i)) => self.ferme(i),
+                None => {}
+            }
+        }
         let large = 384.0;
         let la = glisse(
             &ctx,
             egui::Id::unique("conversation"),
-            f32::from(u8::from(self.page == Page::Creation && self.discute)),
+            f32::from(u8::from(
+                self.page == Page::Creation && self.espace().is_some_and(|e| e.discute),
+            )),
             0.36,
         );
         if la > 0.005 && self.page == Page::Creation {
@@ -622,17 +793,18 @@ impl eframe::App for Fenetre {
         let mut place = ui.available_rect_before_wrap();
         match self.page {
             Page::Creation => {
-                if let Some(e) = &mut self.ecran {
+                if let Some(x) = self.espaces.get_mut(self.ici) {
+                    let e = &mut x.ecran;
                     e.sombre = self.vue.sombre;
                     let montait = e.montage;
                     e.clavier(&ctx);
                     if e.montage != montait {
-                        self.demande = Montage::Repondu;
+                        x.demande = Montage::Repondu;
                     }
-                    e.suit(&ctx, self.discussion.occupe());
-                    place = e.montre(ui, self.barre.hauteur, &self.suivi, &t);
+                    e.suit(&ctx, x.discussion.occupe());
+                    place = e.montre(ui, x.barre.hauteur, &self.suivi, &t);
                     if let Some(mots) = e.a_dire.take() {
-                        self.barre.saisie = mots;
+                        x.barre.saisie = mots;
                     }
                 }
                 self.bas(&ctx, place, &t);
@@ -663,9 +835,11 @@ impl eframe::App for Fenetre {
                 self.bas(&ctx, place, &t);
             }
             Page::Atelier => {
-                let suite = self.atelier.page(ui, self.ecran.is_some(), &t);
+                let suite = self.atelier.page(ui, !self.espaces.is_empty(), &t);
                 if let Some(atelier::Suite::Utilise(mots)) = suite {
-                    self.barre.saisie = mots;
+                    if let Some(e) = self.espaces.get_mut(self.ici) {
+                        e.barre.saisie = mots;
+                    }
                     self.va(Page::Creation);
                 }
             }
@@ -720,7 +894,8 @@ impl eframe::App for Fenetre {
                 self.a_relancer |= neuf;
             }
             Page::Modeles => {
-                let modele = self.modele.as_ref().map(|m| m.id.clone());
+                let Qui { ia, modele, .. } = self.qui().clone();
+                let modele = modele.map(|m| m.id);
                 let choix = egui::CentralPanel::default()
                     .frame(plat(
                         t.page,
@@ -736,7 +911,7 @@ impl eframe::App for Fenetre {
                             ui,
                             &self.donnees,
                             &mut self.reliees,
-                            self.ia,
+                            ia,
                             modele.as_deref(),
                             &t,
                         )
@@ -744,20 +919,18 @@ impl eframe::App for Fenetre {
                     .inner;
                 match choix {
                     Some(Choix::Prend(i)) => self.prend(i),
-                    Some(Choix::Modele(m)) => {
-                        self.modele = m;
-                        self.discussion.lache();
-                        self.retiens();
-                    }
+                    Some(Choix::Modele(m)) => self.change_qui(|q| q.modele = m.clone()),
+                    Some(Choix::Sors(i)) => self.quitte(&ctx, i),
                     None => {}
                 }
             }
         }
+        let vues = self.espace().is_none_or(|e| e.ecran.vues.pretes());
         if let Some(p) = &mut self.pilote {
             let pret = !self.reliees.regarde
                 && match self.page {
                     Page::Accueil => self.accueil.pret(),
-                    Page::Creation => self.ecran.as_ref().is_none_or(|e| e.vues.pretes()),
+                    Page::Creation => vues,
                     Page::Atelier => self.atelier.pret(),
                     Page::Reglages => self.suivi.etat().systeme.is_some(),
                     Page::Modeles | Page::Outils => true,
@@ -807,6 +980,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
             let places = o.moteur.places().clone();
             let donnees = places.data.clone();
             ms_agents::range_dans(donnees.join("ia"));
+            ms_agents::ias::charge(&donnees);
             let garde: serde_json::Value = std::fs::read(donnees.join("fenetre.json"))
                 .ok()
                 .and_then(|b| serde_json::from_slice(&b).ok())
@@ -826,9 +1000,8 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 ffmpeg: places.tool("ffmpeg"),
                 portail: o.portail,
                 vue,
-                ecran: None,
-                discussion: Discussion::default(),
-                discute: false,
+                espaces: Vec::new(),
+                ici: 0,
                 barre: Barre {
                     hauteur: 104.0,
                     ..Default::default()
@@ -836,19 +1009,29 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 modeles: PageModeles::default(),
                 outils: PageOutils::default(),
                 capacites: Capacites::lis(&donnees, &places.engine),
-                harnais: Harnais::default(),
                 a_relancer: false,
                 moteur: places.engine.clone(),
                 reliees: Reliees::new(ctx),
-                ia: garde["ia"].as_str().and_then(nommee),
-                modele: garde["modele"].as_str().map(|id| ms_agents::Modele {
-                    id: id.into(),
-                    nom: garde["modele_nom"].as_str().unwrap_or(id).into(),
-                }),
-                demande: Montage::Repondu,
+                qui: Qui {
+                    ia: garde["ia"].as_str().and_then(nommee),
+                    modele: garde["modele"].as_str().map(|id| ms_agents::Modele {
+                        id: id.into(),
+                        nom: garde["modele_nom"].as_str().unwrap_or(id).into(),
+                    }),
+                    effort: garde["effort"].as_str().map(str::to_owned),
+                },
                 donnees,
                 pilote: o.essai.map(Pilote::new),
             };
+            // The films that were open come back, with their conversations. The first page stays in front.
+            let films = garde["films"].as_array().into_iter().flatten();
+            for film in films.filter_map(|f| f.as_str()).take(REPRIS) {
+                let film = Path::new(film);
+                if film.is_file() && o.film.is_none() {
+                    f.ouvre(ctx, film, "Film", vec![]);
+                    f.page = Page::Accueil;
+                }
+            }
             // An AI works from another folder: only a whole path means the same thing to it.
             if let Some(film) = o.film.and_then(|f| std::path::absolute(f).ok()) {
                 if est_video(&film) {
@@ -857,7 +1040,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                     f.ouvre(ctx, &film, "Film", o.images);
                 }
             }
-            match (o.montre.as_deref(), &mut f.ecran) {
+            match (o.montre.as_deref(), f.espaces.last_mut()) {
                 (Some("modeles"), _) => f.page = Page::Modeles,
                 (Some("atelier"), _) => f.va(Page::Atelier),
                 (Some("reglages"), _) => f.va(Page::Reglages),
@@ -866,8 +1049,8 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                     f.outils.nomme(o);
                 }
                 (Some(v), Some(e)) => {
-                    (e.montage, e.volet) = (true, Volet::nomme(Some(v)));
-                    f.demande = Montage::Repondu;
+                    (e.ecran.montage, e.ecran.volet) = (true, Volet::nomme(Some(v)));
+                    e.demande = Montage::Repondu;
                 }
                 _ => {}
             }

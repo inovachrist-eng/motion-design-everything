@@ -18,7 +18,7 @@ const OLDER = 'Direct work on a .mde.json file, from the source code';
 export const familyOf = (tool: string): string => FAMILIES.find(([, is]) => is.test(tool))?.[0] ?? OLDER;
 
 /** What a film needs. The rest waits behind `more_tools` when the person chose the light mode. */
-const FOR_A_FILM = /^(project_(create|write|read|preview|render|render_status|remarks|share|prepare_video)|atelier_(search|use|save|feedback)|get_skill|check_sound|analyze_rhythm|study_video|search_stock_media|download_media|more_tools)$/;
+const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|prepare_video)|atelier_(search|use|save|feedback)|get_skill|check_sound|analyze_rhythm|study_video|search_stock_media|download_media|more_tools)$/;
 export const isLight = (): boolean => process.env.MDE_OUTILS === 'film';
 
 type Kept = { enable(): void; disable(): void };

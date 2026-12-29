@@ -99,6 +99,32 @@ pub mod icone {
     pub const COMMENTER: &str = "\u{e40c}";
     pub const DOSSIER: &str = "\u{e247}";
     pub const APPORTER: &str = "\u{e19e}";
+    // Drawn by scripts/icones-svg.mjs.
+    pub const PASSE: &str = "\u{f100}";
+    pub const MICRO: &str = "\u{f101}";
+    pub const JOINDRE: &str = "\u{f102}";
+    pub const GRAND: &str = "\u{f103}";
+    pub const PETIT: &str = "\u{f104}";
+    pub const REFAIRE: &str = "\u{f105}";
+    pub const EFFORT: &str = "\u{f106}";
+    pub const INSPIRATION: &str = "\u{f107}";
+    pub const EXPORTER: &str = "\u{f108}";
+    pub const LIEN: &str = "\u{f109}";
+    pub const COPIER: &str = "\u{f10a}";
+    pub const VOLUME: &str = "\u{f10b}";
+    pub const MUET: &str = "\u{f10c}";
+    pub const ONDE: &str = "\u{f10d}";
+    pub const MISE: &str = "\u{f10e}";
+    pub const RESEAU: &str = "\u{f10f}";
+    pub const GAUCHE: &str = "\u{f110}";
+    pub const DROITE: &str = "\u{f111}";
+    pub const SORTIR: &str = "\u{f112}";
+    pub const PRISE: &str = "\u{f113}";
+    pub const REGARDER: &str = "\u{f114}";
+    pub const CLAVIER: &str = "\u{f115}";
+    pub const PELLICULE: &str = "\u{f116}";
+    pub const REPRENDRE: &str = "\u{f117}";
+    pub const SERVEUR: &str = "\u{f118}";
 }
 
 /// One family for all words. It can be narrowed, so a name fits in a short scene, and its figures are all as wide,

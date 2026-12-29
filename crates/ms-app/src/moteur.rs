@@ -61,6 +61,8 @@ pub struct Etat {
     pub direct: Option<ColorImage>,
     /// A video that was just finished: the id of its film.
     pub finie: Option<String>,
+    /// A project an AI wants on screen: its file and its title.
+    pub a_ouvrir: Option<(PathBuf, String)>,
     pub faute: Option<String>,
 }
 impl Etat {
@@ -159,6 +161,12 @@ async fn veille(m: Moteur, etat: Arc<Mutex<Etat>>, ctx: Context) {
                 Ok(LiveMessage::Remarks(id)) => {
                     let e = etat.lock().unwrap();
                     e.ouvert.as_ref().filter(|o| o.id == id).map(|o| o.dossier.clone())
+                }
+                Ok(LiveMessage::Open(id)) => {
+                    if let Ok(x) = m.queue.library().entry(&id).await {
+                        etat.lock().unwrap().a_ouvrir = Some((x.dir.join("film.json"), x.film.title));
+                    }
+                    None
                 }
                 Ok(LiveMessage::Activity(_)) => None,
                 Err(RecvError::Lagged(_)) => { entier = true; None }

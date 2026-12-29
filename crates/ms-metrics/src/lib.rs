@@ -70,9 +70,14 @@ impl MetricsCollector {
     }
 
     /// `address` is the pattern of the route: what the person asked for is never in it.
-    pub fn record_address(&self, address: &str, ms: f64, is_error: bool) {
+    pub fn record_address(&self, address: &str, ms: f64, status: u16) {
         if let Some(s) = self.diary.get() {
-            s.call("DEMANDES AU PROGRAMME", address, ms, is_error);
+            let refused = status >= 400;
+            s.call("DEMANDES AU PROGRAMME", address, ms, refused);
+            // « One error » says nothing: the number of the refusal says what to repair.
+            if refused {
+                s.call("REFUS", &format!("{status} {address}"), ms, true);
+            }
         }
     }
 

@@ -3,7 +3,7 @@
 
 use crate::ias::programme;
 use crate::programme::{Entree, Programme};
-use crate::Ordre;
+use crate::{Image, Ordre, Rendu};
 use ms_core::{dis, langue::l};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -124,28 +124,28 @@ impl Serveur {
         Err(l("Ce serveur ne répond pas.", "This server does not answer.").into())
     }
 
-    pub fn appelle(&mut self, outil: &str, avec: &Value) -> Result<String, String> {
+    pub fn appelle(&mut self, outil: &str, avec: &Value) -> Result<Rendu, String> {
         let avec = if avec.is_object() {
             avec.clone()
         } else {
             json!({})
         };
         let r = self.demande("tools/call", json!({"name": outil, "arguments": avec}), 600)?;
-        let mots: Vec<&str> = r["content"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|c| {
-                c["text"]
-                    .as_str()
-                    .unwrap_or("(une image, que tu ne peux pas voir ici)")
-            })
-            .collect();
+        let contenu = || r["content"].as_array().into_iter().flatten();
+        let mots: Vec<&str> = contenu().filter_map(|c| c["text"].as_str()).collect();
         let mots = mots.join("\n");
         if r["isError"] == true {
-            Err(mots)
-        } else {
-            Ok(mots)
+            return Err(mots);
         }
+        let images = contenu().filter(|c| c["type"] == "image").filter_map(|c| {
+            Some(Image {
+                genre: c["mimeType"].as_str()?.into(),
+                donnees: c["data"].as_str()?.into(),
+            })
+        });
+        Ok(Rendu {
+            mots,
+            images: images.collect(),
+        })
     }
 }

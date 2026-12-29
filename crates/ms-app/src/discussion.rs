@@ -1,19 +1,22 @@
 //! The conversation with the AI that works on the film: what it says, and each thing it does.
 
+use crate::archives::{self, Archive, Titre};
 use crate::mains::Mains;
 use crate::moteur::Moteur;
 use crate::style::l;
 use ms_agents::capacites::Skill;
 use ms_agents::ias::{Ia, Porte};
 use ms_agents::{
-    conso, Choix, Conso, Demarrage, Etat, Evenement, Genre, Greffe, Lien, Memoire, Ordre,
+    conso, Choix, Conso, Demande, Demarrage, Etat, Evenement, Genre, Greffe, Lien, Memoire, Modele,
+    Ordre,
 };
 use ms_core::dis;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub enum Bloc {
     Texte(String),
     Pensee {
@@ -37,8 +40,11 @@ pub enum Bloc {
         dit: Option<String>,
     },
     Connexion(Vec<Choix>),
+    /// Done, or refused, without asking the person.
+    Note(String),
     Faute(String),
 }
+#[derive(Serialize, Deserialize)]
 pub struct Tour {
     pub demande: String,
     pub blocs: Vec<Bloc>,
@@ -49,8 +55,11 @@ pub struct Tour {
 /// Who works, on what, with which hands.
 pub struct Poste {
     pub ia: &'static Ia,
-    pub modele: Option<String>,
+    pub modele: Option<Modele>,
+    pub effort: Option<String>,
     pub dossier: PathBuf,
+    /// The id of the film, as its tools want it.
+    pub film: String,
     pub mcp: Vec<Greffe>,
     pub skills: Vec<Skill>,
     pub donnees: PathBuf,
@@ -69,25 +78,43 @@ pub struct Discussion {
     /// The film has changed since the person last looked at the montage.
     pub a_ecrit: bool,
     /// What was asked, with what the AI is told around it: kept to ask again.
-    derniere: String,
+    derniere: Demande,
     /// It asked to sign in before any question.
     porte: Option<Vec<Choix>>,
     /// It could not start: it is not tried again until a question.
     ratee: bool,
     /// What the person has to do before the answer can start.
     pub attente: Option<&'static str>,
+    /// How hard the AI can think, and how hard it does.
+    pub efforts: (Vec<Modele>, Option<String>),
+    /// Who answers, with what, and the name its program gives to this conversation. Its `tours` stay empty here.
+    fiche: Archive,
+    /// Where it is kept, once something was said.
+    fichier: Option<PathBuf>,
+    /// The others of the same film, for its list.
+    pub autres: Vec<Titre>,
+    /// Something is not on the disk yet, and when it was last written.
+    a_garder: bool,
+    garde_a: f64,
+    /// Changes with the conversation: what is open in one stays closed in the other.
+    pub cle: u64,
 }
 
 pub fn consigne(p: &Poste) -> String {
     let mut c = format!(
-        "Tu travailles dans Motion Studio, un logiciel qui fait des vidéos. Le film ouvert est dans {}. \
+        "Tu travailles dans Motion Studio, un logiciel qui fait des vidéos. Le film ouvert est dans {} ; son id, pour les outils project_*, est {}. \
 Son fichier film.json décrit tout : le titre, la direction, et les plans (« scenes »), chacun avec son nom (id), sa durée en secondes (durationSec), \
 sa voix (voiceover), ses calques (layers) et ses repères (cues). L'idée de la personne est dans VISION.md. \
 Regarde le film avant de le changer. Change seulement ce qui est demandé, et garde un JSON qui se lit. \
 Si tu as les outils de Motion Studio, commence par lire son guide avec get_skill. \
+Ils passent avant tout : images, sons, rendu, mesure, découpe et export se font avec eux, jamais avec un script ou un programme lancé à côté. \
+Si l'un d'eux échoue, lis son message et corrige l'appel. Si aucun ne sait faire ce qu'il faut, dis lequel manque et demande avant de faire autrement. \
+Une commande refusée n'est pas à relancer sous une autre forme. \
+Travaille seulement sur ce film. Si la personne en nomme un autre, trouve-le avec project_list et mets-le à l'écran avec project_open. \
 Confie à un spécialiste ce qui gagne à l'être : écriture, image, son, relecture. \
 Réponds dans la langue de la personne, en peu de mots : ce que tu as fait, puis ce qui reste. Ne dis jamais qu'une chose est faite si elle ne l'est pas.",
-        p.dossier.display()
+        p.dossier.display(),
+        p.film
     );
     if !p.skills.is_empty() {
         c += "\n\nLa personne a choisi ces méthodes. Lis celle qui sert à la demande avant de commencer, et seulement celle-là :";
@@ -114,6 +141,8 @@ fn clair(nom: &str) -> String {
         return f.rsplit(['/', '\\']).next().unwrap_or(f).into();
     }
     match nom {
+        "voir_projets" | "project_list" => l("Regarde tes films", "Looks at your films"),
+        "ouvrir_projet" | "project_open" => l("Ouvre un autre film", "Opens another film"),
         "voir_film" => l("Regarde le film", "Looks at the film"),
         "lire_plan" => l("Lit un plan", "Reads a scene"),
         "ecrire_plan" => l("Écrit un plan", "Writes a scene"),
@@ -205,6 +234,38 @@ pub fn resume(blocs: &[Bloc]) -> String {
 }
 
 impl Tour {
+    pub fn neuf(demande: &str, de: f64) -> Self {
+        Self {
+            demande: demande.into(),
+            blocs: vec![],
+            de,
+            a: None,
+            conso: None,
+        }
+    }
+    /// Read from the disk: what was going on when the program closed is over.
+    pub fn reprend(&mut self) {
+        self.a = self.a.or(Some(self.de));
+        self.blocs.retain(|b| !matches!(b, Bloc::Connexion(_)));
+        for b in &mut self.blocs {
+            match b {
+                Bloc::Pas { etat, .. } if *etat == Etat::EnCours => *etat = Etat::Rate,
+                Bloc::Pensee { de, a, .. } => *a = a.or(Some(*de)),
+                Bloc::Permission { dit, .. } => {
+                    dit.get_or_insert_with(|| l("aucune", "none").into());
+                }
+                _ => {}
+            }
+        }
+    }
+    /// What the AI said, without its steps.
+    fn reponse(&self) -> String {
+        let t = self.blocs.iter().filter_map(|b| match b {
+            Bloc::Texte(t) => Some(t.as_str()),
+            _ => None,
+        });
+        t.collect::<Vec<_>>().join("\n")
+    }
     fn ajoute(&mut self, e: Evenement, t: f64) {
         // A thought ends when something else starts.
         if !matches!(e, Evenement::Pensee(_)) {
@@ -277,9 +338,13 @@ impl Tour {
                 self.blocs.push(Bloc::Faute(m));
                 self.a = Some(t);
             }
+            Evenement::Note(m) => self.blocs.push(Bloc::Note(m)),
             Evenement::Conso(c) => self.conso = Some(c),
             Evenement::Fini => self.a = Some(t),
-            Evenement::Pret(_) | Evenement::Memoire(_) => {}
+            Evenement::Pret(_)
+            | Evenement::Memoire(_)
+            | Evenement::Efforts { .. }
+            | Evenement::Session(_) => {}
         }
         if self.a.is_some() {
             // Nothing keeps turning once the answer is over.
@@ -300,12 +365,21 @@ impl Discussion {
     pub fn occupe(&self) -> bool {
         self.tours.last().is_some_and(|t| t.a.is_none())
     }
+    /// The AI waits for a yes or a no.
+    pub fn attend(&self) -> bool {
+        let fin = self.tours.last().filter(|_| self.occupe());
+        fin.is_some_and(|t| {
+            t.blocs
+                .iter()
+                .any(|b| matches!(b, Bloc::Permission { dit: None, .. }))
+        })
+    }
     /// The last answer ended badly, or the person has to do something: nothing goes on by itself.
     pub fn bloquee(&self) -> bool {
         let fin = self.tours.last().and_then(|t| t.blocs.last());
         self.ratee || matches!(fin, Some(Bloc::Faute(_) | Bloc::Connexion(_)))
     }
-    /// Another AI, another model or another film: the next question starts afresh.
+    /// The program of the AI stops. The next question takes the conversation up again.
     pub fn lache(&mut self) {
         self.lien = None;
         (self.porte, self.ratee) = (None, false);
@@ -314,23 +388,84 @@ impl Discussion {
             t.a = Some(t.de);
         }
     }
-    pub fn vide(&mut self) {
+    /// What the AI knows no longer holds, such as its tools: it starts again, and is told what was said.
+    pub fn renouvelle(&mut self) {
         self.lache();
-        self.tours.clear();
-        self.a_ecrit = false;
+        self.fiche.session = None;
+    }
+    pub fn vide(&mut self) {
+        self.enregistre(f64::INFINITY);
+        *self = Self {
+            autres: std::mem::take(&mut self.autres),
+            cle: self.cle + 1,
+            ..Self::default()
+        };
+    }
+    /// The last conversation of a film, as it was left.
+    pub fn retrouve(donnees: &Path, film: &str) -> (Self, Archive) {
+        let mut d = Self {
+            autres: archives::liste(donnees, film),
+            ..Self::default()
+        };
+        let a = d.autres.first().map(|t| t.fichier.clone());
+        let a = a.and_then(|f| d.ouvre(&f)).unwrap_or_default();
+        (d, a)
+    }
+    /// Puts another conversation of the same film in place of this one. Gives the AI and the model it had.
+    pub fn ouvre(&mut self, fichier: &Path) -> Option<Archive> {
+        let mut a = archives::lis(fichier)?;
+        self.vide();
+        self.tours = std::mem::take(&mut a.tours);
+        self.fiche.session = a.session.clone();
+        self.fichier = Some(fichier.to_owned());
+        Some(a)
+    }
+    pub fn efface(&mut self) {
+        if let Some(f) = self.fichier.take() {
+            let _ = std::fs::remove_file(&f);
+            self.autres.retain(|t| t.fichier != f);
+        }
+        (self.a_garder, self.tours) = (false, vec![]);
+        self.vide();
+    }
+    /// Which one is on screen, among `autres`.
+    pub fn est(&self, t: &Titre) -> bool {
+        self.fichier.as_ref() == Some(&t.fichier)
+    }
+    /// Keeps it on the disk: at once at each question and at each end, and now and then while it goes on.
+    fn enregistre(&mut self, maintenant: f64) {
+        let Some(f) = self.fichier.as_ref().filter(|_| self.a_garder) else {
+            return;
+        };
+        if self.occupe() && maintenant - self.garde_a < 3.0 {
+            return;
+        }
+        self.garde_a = maintenant;
+        self.fiche.tours = std::mem::take(&mut self.tours);
+        // A full disk must not stop the work: it is tried again at the next change.
+        self.a_garder = archives::garde(f, &self.fiche).is_err();
+        self.tours = std::mem::take(&mut self.fiche.tours);
     }
     /// Starts the AI and its tools before the first question: the first time, they are slow to come from the disk.
     pub fn prepare(&mut self, p: &Poste, ctx: &eframe::egui::Context) {
         if self.ratee {
             return;
         }
+        let finis = self.tours.iter().filter(|t| t.a.is_some());
+        let passe = finis.map(|t| (t.demande.clone(), t.reponse()));
+        let passe = passe.filter(|t| !t.1.is_empty()).collect();
+        let session = self.fiche.session.as_ref().filter(|s| s.0 == p.ia.nom);
+        let session = session.map(|s| s.1.clone());
         self.lien.get_or_insert_with(|| {
             let ctx = ctx.clone();
             Lien::ouvre(Demarrage {
                 ia: p.ia,
                 dossier: p.dossier.clone(),
                 consigne: consigne(p),
-                modele: p.modele.clone(),
+                modele: p.modele.as_ref().map(|m| m.id.clone()),
+                effort: p.effort.clone(),
+                session,
+                passe,
                 mcp: p.mcp.clone(),
                 outils: Arc::new(
                     Mains::new(p.dossier.clone(), p.skills.clone(), p.mcp.clone())
@@ -344,6 +479,24 @@ impl Discussion {
         (self.ratee, self.attente) = (false, None);
         self.prepare(p, ctx);
         self.ordonne(Ordre::Demande(self.derniere.clone()));
+        let f = &mut self.fiche;
+        f.ia = p.ia.nom.into();
+        f.modele = p.modele.clone();
+        f.effort = p.effort.clone();
+        if self.fichier.is_none() {
+            let fichier = archives::neuve(&p.donnees, &p.film);
+            let t = Titre {
+                ms: conso::maintenant(),
+                mots: self
+                    .tours
+                    .last()
+                    .map_or(String::new(), |t| t.demande.clone()),
+                fichier: fichier.clone(),
+            };
+            self.autres.insert(0, t);
+            self.fichier = Some(fichier);
+        }
+        (self.a_garder, self.garde_a) = (true, f64::NEG_INFINITY);
         if let (Some(m), Some(t)) = (self.porte.take(), self.tours.last_mut()) {
             t.ajoute(Evenement::SeConnecter(m), t.de);
         }
@@ -354,21 +507,23 @@ impl Discussion {
         p: &Poste,
         mots: &str,
         ou: Option<&str>,
+        images: Vec<PathBuf>,
         ctx: &eframe::egui::Context,
     ) {
-        self.derniere = ou.map_or(mots.to_owned(), |o| format!("({o})\n\n{mots}"));
-        self.tours.push(Tour {
-            demande: mots.to_owned(),
-            blocs: vec![],
-            de: ctx.input(|i| i.time),
-            a: None,
-            conso: None,
-        });
+        self.derniere = Demande {
+            mots: ou.map_or(mots.to_owned(), |o| format!("({o})\n\n{mots}")),
+            images,
+        };
+        self.tours.push(Tour::neuf(mots, ctx.input(|i| i.time)));
         self.envoie(p, ctx);
     }
     pub fn recommence(&mut self, p: &Poste, ctx: &eframe::egui::Context) {
         (self.lien, self.porte, self.memoire) = (None, None, None);
         if let Some(t) = self.tours.last_mut() {
+            // Read from the disk, a question no longer has what was said around it.
+            if self.derniere.mots.is_empty() {
+                self.derniere = t.demande.clone().into();
+            }
             (t.blocs, t.de, t.a) = (vec![], ctx.input(|i| i.time), None);
             self.envoie(p, ctx);
         }
@@ -405,6 +560,15 @@ impl Discussion {
                 }
                 Evenement::SeConnecter(_) => self.connectee = Some(false),
                 Evenement::Memoire(m) => self.memoire = Some(*m),
+                Evenement::Efforts { liste, actuel } => {
+                    self.efforts = (liste.clone(), actuel.clone());
+                }
+                Evenement::Session(s) => {
+                    if let Some(p) = p {
+                        self.fiche.session = Some((p.ia.nom.into(), s.clone()));
+                        self.a_garder = true;
+                    }
+                }
                 Evenement::Pas {
                     genre: Some(Genre::Ecrire),
                     ..
@@ -416,6 +580,9 @@ impl Discussion {
                             ia: p.ia.nom.into(),
                             modele: self.modele.clone().unwrap_or_default(),
                             conso: c.clone(),
+                            duree: (self.tours.last())
+                                .map_or(0, |t| ((maintenant - t.de).max(0.0) * 1e3) as u64),
+                            film: p.film.clone(),
                         };
                         // A lost line of accounts never stops a film.
                         let _ = conso::note(&p.donnees, &u);
@@ -425,6 +592,7 @@ impl Discussion {
             }
             let morte = matches!(e, Evenement::Faute(_));
             if self.occupe() {
+                self.a_garder = true;
                 self.attente = None;
                 if let Some(t) = self.tours.last_mut() {
                     t.ajoute(e, maintenant);
@@ -438,6 +606,7 @@ impl Discussion {
                 self.lien = None;
             }
         }
+        self.enregistre(maintenant);
     }
 }
 
@@ -470,13 +639,7 @@ mod tests {
 
     #[test]
     fn the_trace_keeps_the_subject_and_the_result_of_a_step() {
-        let mut t = Tour {
-            demande: String::new(),
-            blocs: vec![],
-            de: 0.0,
-            a: None,
-            conso: None,
-        };
+        let mut t = Tour::neuf("", 0.0);
         t.ajoute(Evenement::Pensee("je ".into()), 1.0);
         t.ajoute(Evenement::Pensee("lis".into()), 2.0);
         t.ajoute(

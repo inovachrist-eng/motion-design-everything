@@ -2,7 +2,7 @@
 //! the person by itself. What is typed there goes to the brand; only « signed in » comes back here.
 
 use crate::ias::{Ia, Parle};
-use crate::{acp, pose, service, Modele, Offre};
+use crate::{acp, cles, pose, service, Modele, Offre};
 use ms_core::langue::l;
 use std::sync::atomic::AtomicBool;
 
@@ -31,7 +31,25 @@ pub fn modeles(ia: &Ia, cle: Option<&str>) -> Result<Option<Offre>, String> {
         })
         .collect();
     let actuel = (liste.len() == 1).then(|| liste[0].clone());
-    Ok(Some(Offre { liste, actuel }))
+    Ok(Some(Offre {
+        liste,
+        actuel,
+        ..Offre::default()
+    }))
+}
+
+/// Leaves an AI: its account, or its key. False when only its own program can do it.
+pub fn sors(ia: &Ia) -> Result<bool, String> {
+    match ia.parle {
+        Parle::Acp(args) => match ia.trouve() {
+            Some(p) => acp::sors(&p, args),
+            None => Ok(true),
+        },
+        Parle::Service { .. } => {
+            cles::oublie(ia.nom);
+            Ok(cles::lis(ia.nom).is_none())
+        }
+    }
 }
 
 /// Blocks until the person is signed in, or `stop`. An empty fault means they gave up themselves.

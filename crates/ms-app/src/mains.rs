@@ -2,7 +2,8 @@
 
 use crate::{moteur::Moteur, texte};
 use ms_agents::capacites::Skill;
-use ms_agents::{Genre, Greffe, Outils, Serveur};
+use ms_agents::{avis_d_outil, Avis, Genre, Greffe, Outils, Rendu, Serveur};
+use ms_core::dis;
 use ms_films::AtelierFound;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -150,6 +151,12 @@ impl Outils for Mains {
         .into();
         if self.moteur.is_some() {
             l.push(("chercher_atelier", "Cherche ce qui existe déjà : composants, scripts, sons, styles, leçons. À faire avant d'écrire du neuf.".into(), json!({"type": "object", "properties": {"mots": {"type": "string"}}, "required": ["mots"]})));
+            l.push((
+                "voir_projets",
+                "Donne les films de la personne, avec leur id.".into(),
+                json!({"type": "object", "properties": {}}),
+            ));
+            l.push(("ouvrir_projet", "Met un autre film à l'écran, dans son onglet. Seulement quand la personne le nomme.".into(), json!({"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]})));
             l.push(("prendre_atelier", "Copie une chose de l'atelier dans le film, avec ce qu'il lui faut, et dit comment s'en servir.".into(), json!({"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]})));
         }
         if !self.skills.is_empty() {
@@ -168,7 +175,7 @@ impl Outils for Mains {
         match nom {
             "ecrire_plan" | "ecrire_film" | "prendre_atelier" => Genre::Ecrire,
             "voir_film" | "lire_plan" | "lire_fichier" | "lire_skill" => Genre::Lire,
-            "voir_outils" | "chercher_atelier" => Genre::Chercher,
+            "voir_outils" | "chercher_atelier" | "voir_projets" => Genre::Chercher,
             "appeler_outil" => Genre::Lancer,
             _ => Genre::Autre,
         }
@@ -191,7 +198,38 @@ impl Outils for Mains {
             )
         })
     }
-    fn appelle(&self, nom: &str, avec: &Value) -> Result<String, String> {
+    fn avis(&self, nom: &str, avec: &Value) -> Avis {
+        if nom != "appeler_outil" {
+            return Avis::Oui;
+        }
+        let mot = |c: &str| avec[c].as_str().unwrap_or_default();
+        match (mot("serveur"), mot("outil")) {
+            ("motion-studio", o) => avis_d_outil(o),
+            // What another server does, only the person knows.
+            (s, o) => Avis::Demande(dis!(
+                "Me servir de l’outil {o} de {s}.",
+                "Use the {o} tool of {s}."
+            )),
+        }
+    }
+    fn appelle(&self, nom: &str, avec: &Value) -> Result<Rendu, String> {
+        if nom != "appeler_outil" {
+            return self.fais(nom, avec).map(Rendu::from);
+        }
+        let _un = self.tour.lock();
+        let outil = avec["outil"].as_str().ok_or("Il manque l'outil.")?;
+        let nom = avec["serveur"].as_str().unwrap_or_default();
+        // A refusal of the tool is an answer: its server stays.
+        let r = self.serveur(nom, |s| Ok(s.appelle(outil, &avec["avec"])))?;
+        r.map(|r| Rendu {
+            mots: r.mots.chars().take(LONG).collect(),
+            images: r.images,
+        })
+    }
+}
+
+impl Mains {
+    fn fais(&self, nom: &str, avec: &Value) -> Result<String, String> {
         let _un = self.tour.lock();
         let code = || avec["code"].as_str().ok_or("Il manque le code.".to_owned());
         let morceau = |film: &str, i: usize| {
@@ -286,12 +324,25 @@ impl Outils for Mains {
                 let pris = serde_json::to_string(&pris.items).map_err(|e| e.to_string())?;
                 Ok(format!("{pris}\n\n{note}"))
             }
-            "appeler_outil" => {
-                let outil = avec["outil"].as_str().ok_or("Il manque l'outil.")?;
-                let nom = avec["serveur"].as_str().unwrap_or_default();
-                // A refusal of the tool is an answer: its server stays.
-                let r = self.serveur(nom, |s| Ok(s.appelle(outil, &avec["avec"])))?;
-                r.map(|t| t.chars().take(LONG).collect())
+            "voir_projets" => {
+                let m = self.moteur.as_ref().ok_or("Les projets ne sont pas là.")?;
+                let l =
+                    m.rt.block_on(m.queue.library().list())
+                        .map_err(|e| e.to_string())?;
+                let une = |f: &ms_films::Film| format!("- {} : {}", f.id, f.title);
+                Ok(l.iter().take(80).map(une).collect::<Vec<_>>().join("\n"))
+            }
+            "ouvrir_projet" => {
+                let m = self.moteur.as_ref().ok_or("Les projets ne sont pas là.")?;
+                let id = avec["id"].as_str().ok_or("Il manque l'id.")?;
+                let e =
+                    m.rt.block_on(m.queue.library().entry(id))
+                        .map_err(|e| e.to_string())?;
+                m.queue.journal().open_on_screen(&e.film.id);
+                Ok(format!(
+                    "« {} » s'ouvre dans son onglet. Ici, tu travailles toujours sur le film de cette discussion ; pour changer l'autre, donne son id ({}) aux outils project_* de motion-studio.",
+                    e.film.title, e.film.id
+                ))
             }
             _ => Err(format!("Il n'y a pas d'outil {nom}.")),
         }
@@ -301,6 +352,20 @@ impl Outils for Mains {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn its_own_tools_are_free_and_those_of_others_are_asked() {
+        let m = Mains::new(".".into(), vec![], vec![]);
+        let a = |s: &str| {
+            m.avis(
+                "appeler_outil",
+                &json!({"serveur": s, "outil": "project_render"}),
+            )
+        };
+        assert_eq!(m.avis("ecrire_plan", &json!({})), Avis::Oui);
+        assert_eq!(a("motion-studio"), Avis::Oui);
+        assert!(matches!(a("autre"), Avis::Demande(_)));
+    }
 
     #[test]
     fn writes_a_scene_and_never_leaves_the_film() {
@@ -321,11 +386,12 @@ mod tests {
                 "ecrire_plan",
                 &json!({"plan": "b", "code": "{\"id\": \"c\"}"})
             )
-            .unwrap(),
+            .unwrap()
+            .mots,
             "- {\"id\": \"b\"}\n+ {\"id\": \"c\"}"
         );
         assert_eq!(
-            m.appelle("lire_plan", &json!({"plan": 2})).unwrap(),
+            m.appelle("lire_plan", &json!({"plan": 2})).unwrap().mots,
             "{\"id\": \"c\"}"
         );
         assert!(m

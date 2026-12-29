@@ -12,6 +12,7 @@ ms-db = { path = "../ms-db" }
 ms-films = { path = "../ms-films" }
 ms-style = { path = "../ms-style" }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 

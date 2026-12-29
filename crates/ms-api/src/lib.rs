@@ -189,7 +189,9 @@ async fn metrics_middleware(State(state): State<AppState>, req: Request, next: N
     state.metrics.record_api_request(elapsed_us, is_error);
     if let Some(address) = address {
         let ms = elapsed_us as f64 / 1000.0;
-        state.metrics.record_address(&address, ms, is_error);
+        state
+            .metrics
+            .record_address(&address, ms, res.status().as_u16());
     }
     res
 }

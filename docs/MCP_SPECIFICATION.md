@@ -75,6 +75,7 @@ A project is a folder. These tools go through the local API: the portal and the 
 | `project_read` | Read a text or see a picture of the project |
 | `project_preview` | Check then **see** the film: a single picture with all the requested moments, each with its scene and its second. `around` returns twelve consecutive frames, to judge a gesture |
 | `project_list`, `project_get` | List the projects, read a project |
+| `project_open` | Put a project on the screen of the person, in its own tab |
 | `project_render` | Put a project in the queue |
 | `project_render_status` | Follow or stop a render; `wait_sec` avoids repeated calls, and a finished render arrives with twelve frames of the video and the list of atelier items to rate |
 | `project_share` | Light copy of a finished video, in `partage/`: 10 MB by default, the original stays whole |

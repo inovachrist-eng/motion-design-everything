@@ -9,7 +9,7 @@ use crate::trace::nombre;
 use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, Frame, Margin, Rect, ScrollArea, Sense, TextEdit, Ui,
 };
-use ms_agents::ias::{Ia, Porte, TOUTES};
+use ms_agents::ias::{toutes, Ia, Porte};
 use ms_agents::{cles, conso, Avance, Modele};
 use ms_core::dis;
 use std::path::Path;
@@ -28,6 +28,8 @@ pub struct PageModeles {
 pub enum Choix {
     Prend(&'static Ia),
     Modele(Option<Modele>),
+    /// Leaves an AI: its account, or its key.
+    Sors(&'static Ia),
 }
 
 struct Somme {
@@ -192,8 +194,9 @@ impl PageModeles {
             ui.add_space(3.0);
             ui.label(phrase(aide, 13.0, t.doux));
             ui.add_space(8.0);
-            let mut rang: Vec<usize> = (0..TOUTES.len()).filter(|i| TOUTES[*i].porte() == porte).collect();
-            rang.sort_by_key(|i| !r.etats[*i].prete(&TOUTES[*i]));
+            let mut rang = toutes();
+            rang.retain(|i| i.porte() == porte);
+            rang.sort_by_key(|i| !r.etat(i).prete(i));
             for i in rang {
                 self.ligne(ui, i, r, ici, modele, t, choix);
             }
@@ -205,15 +208,14 @@ impl PageModeles {
     fn ligne(
         &mut self,
         ui: &mut Ui,
-        i: usize,
+        ia: &'static Ia,
         r: &mut Reliees,
         ici: Option<&'static Ia>,
         modele: Option<&str>,
         t: &Teintes,
         choix: &mut Option<Choix>,
     ) {
-        let ia = &TOUTES[i];
-        let e = r.etats[i].clone();
+        let e = r.etat(ia);
         let (prete, prise) = (e.prete(ia), ici.is_some_and(|a| a.nom == ia.nom));
         let ctx = ui.ctx().clone();
         let ouverte = self.cle.as_ref().is_some_and(|c| c.0 == ia.nom);
@@ -306,12 +308,21 @@ impl PageModeles {
                 {
                     *choix = Some(Choix::Prend(ia));
                 }
+                if compte && prete && e.connectee == Some(true) {
+                    let aide = l("Le programme de la marque oublie ton compte sur ce PC. Tes discussions restent.", "The program of the brand forgets your account on this PC. Your conversations stay.");
+                    if puce(ui, "", l("Se déconnecter", "Sign out"), false, t)
+                        .on_hover_text(aide)
+                        .clicked()
+                    {
+                        self.faute = None;
+                        *choix = Some(Choix::Sors(ia));
+                    }
+                }
                 match ia.porte() {
                     Porte::Cle if e.cle => {
                         if puce(ui, "", l("Oublier la clé", "Forget the key"), false, t).clicked()
                         {
-                            cles::oublie(ia.nom);
-                            r.regarde(&ctx);
+                            *choix = Some(Choix::Sors(ia));
                         }
                     }
                     Porte::Cle if !ouverte => {
@@ -630,6 +641,8 @@ mod tests {
             ms,
             ia: ia.into(),
             modele: String::new(),
+            duree: 0,
+            film: String::new(),
             conso: Conso {
                 entree: n,
                 sortie: 1,

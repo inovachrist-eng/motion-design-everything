@@ -12,6 +12,10 @@ pub struct Usage {
     pub ia: String,
     pub modele: String,
     pub conso: Conso,
+    /// From the question to the end of the answer, in thousandths of a second. 0 when it was not kept.
+    pub duree: u64,
+    /// The film it worked on, by its id.
+    pub film: String,
 }
 pub fn maintenant() -> u64 {
     SystemTime::now()
@@ -31,7 +35,7 @@ pub fn note(donnees: &Path, u: &Usage) -> std::io::Result<()> {
     writeln!(
         f,
         "{}",
-        json!({"ms": u.ms, "ia": u.ia, "modele": u.modele, "entree": c.entree, "sortie": c.sortie, "cache": c.cache, "cout": c.cout})
+        json!({"ms": u.ms, "ia": u.ia, "modele": u.modele, "entree": c.entree, "sortie": c.sortie, "cache": c.cache, "cout": c.cout, "duree": u.duree, "film": u.film})
     )
 }
 pub fn lis(donnees: &Path) -> Vec<Usage> {
@@ -42,6 +46,8 @@ pub fn lis(donnees: &Path) -> Vec<Usage> {
             ms: v["ms"].as_u64()?,
             ia: v["ia"].as_str()?.into(),
             modele: v["modele"].as_str().unwrap_or_default().into(),
+            duree: n("duree"),
+            film: v["film"].as_str().unwrap_or_default().into(),
             conso: Conso {
                 entree: n("entree"),
                 sortie: n("sortie"),
@@ -68,6 +74,8 @@ mod tests {
             ms: 7,
             ia: "Claude".into(),
             modele: "m".into(),
+            duree: 1500,
+            film: "f".into(),
             conso: Conso {
                 entree: 3,
                 sortie: 2,
