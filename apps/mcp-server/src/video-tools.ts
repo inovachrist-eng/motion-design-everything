@@ -81,7 +81,7 @@ export function registerVideoTools(server: McpServer): void {
     return [picture(planche), say({ ...rest, words, check: checkFilm(root), next: 'get_skill mde/video-filmee. Read the face on the picture (each square is a tenth), then draw what is said.' })];
   }));
 
-  server.tool('study_video', 'Read how a video is made, to work in the same spirit: its cuts, its pace, its colours, its movement, and one picture of its shots. Nothing is copied from it. Writes donnees/style.json in the project (couleurs, rythme, textes): write $data.style.couleurs.accent and the like in film.json, and the whole look changes in one file. A local file only: the person downloads or records it themselves.', {
+  server.tool('study_video', 'Read how a video is made, to work in the same spirit: its cuts, its pace, its colours, its movement, and one picture of its shots. Nothing is copied from it. Writes donnees/style.json in the project (couleurs, rythme, textes): write $data.style.couleurs.accent and the like in film.json, and the whole look changes in one file. To keep what it teaches for other films: atelier_save, kind skill, one method for each idea. A local file only: the person downloads or records it themselves.', {
     project, video: z.string().min(1).describe('Full path of the video on this computer, or its path in the project'),
     from: z.number().min(0).optional(), to: z.number().positive().optional(),
   }, (a) => answer(async () => {

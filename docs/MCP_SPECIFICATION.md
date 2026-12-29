@@ -81,7 +81,7 @@ A project is a folder. These tools go through the local API: the window and the 
 | `project_share` | Light copy of a finished video, in `partage/`: 10 MB by default, the original stays whole |
 | `check_sound` | Check a sound without hearing it: volume, peak, silences, cut-off ending, and its shape in digits from 0 to 9 |
 | `project_prepare_video` | Prepare a video where the person films themselves: silences removed, real voice kept, passages of one scene, words placed, gridded sheet to locate the face, and a first film.json. `install_hearing` adds the listening program (199 MB), only after the person's yes |
-| `study_video` | Measure a video the person likes: rhythm of the shots, colours, place of the text. Writes `donnees/style.json`. The look, never the content |
+| `study_video` | Measure a video the person likes: rhythm of the shots, colours, place of the text. Writes `donnees/style.json`. The look, never the content. What it teaches is kept with `atelier_save`, kind `skill` |
 | `analyze_rhythm` | Tempo, beats and strong hits of a piece of music in the project |
 
 In the downloaded software, the server takes the program's FFmpeg, Node and browser (`/api/system`): the person has nothing to install. `check-package.mjs` checks this with an empty PATH, right up to the pictures returned to the AI.

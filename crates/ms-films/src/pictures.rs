@@ -56,6 +56,9 @@ impl Library {
         if let Some(sec) = self.known_length(key) {
             return Ok(sec);
         }
+        // The first thing written there, on a new computer.
+        std::fs::create_dir_all(self.pictures_dir())
+            .map_err(|e| fail("create picture folder", e))?;
         let said = self
             .places()
             .command("ffprobe")
@@ -185,8 +188,6 @@ impl Library {
         end: &str,
         out: &Path,
     ) -> Result<(), CoreError> {
-        std::fs::create_dir_all(self.pictures_dir())
-            .map_err(|e| fail("create picture folder", e))?;
         let mut cmd = self.places().command("ffmpeg");
         cmd.args(["-v", "error", "-y", "-threads", "1"]);
         for at in moments {

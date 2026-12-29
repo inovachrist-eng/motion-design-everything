@@ -37,9 +37,10 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Playing the real video with sound | Written (`lecteur.rs`, `son.rs`): FFmpeg reads, the sound leads |
 | Remarks on the picture, given to the AI | Written |
 | "Edit a video of me": choose or drop a filmed video | Written (`accueil.rs`). Not tried with a real person's video |
-| Atelier: one way of showing for each kind of thing | Written (`atelier.rs`). Its living network stays in the former portal |
+| Atelier: one way of showing for each kind of thing | Written (`atelier.rs`). Its network (`reseau.rs`) and its layouts (`mises.rs`) too |
+| Inspiration: a video goes in, an AI looks at it, its skills go to the atelier | Written (`etude.rs`, `inspiration.rs`). Tried with Antigravity on 29 December 2026: five skills from a film of 60 s, in 104 s |
 | Settings, French and English everywhere | Written (`reglages.rs`, `ms-core/src/langue.rs`) |
-| Voices, Library | In the former portal, opened from the Settings |
+| Voices | Written (`voix.rs`) |
 | Window in `ms-runtime`, closing to the hidden icon | Written (`bureau.rs`, `tray.rs`) |
 | Linux | Built and tested on GitHub's machines. The window opens there on Ubuntu 22.04 and 24.04, on a virtual screen. It needs `libxkbcommon-x11-0`, which GNOME and KDE already bring. Not seen on a real Linux desktop |
 
@@ -68,7 +69,6 @@ The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.
 - The application is a new part of the same program: `crates/ms-app`, started by `ms-runtime`. It calls `ms-films` directly, without going through the network.
 - The local server and the MCP tools all stay. What an AI does from outside is seen in the window at the same moment.
 - Closing the window destroys it and gives back its memory. The icon stays, the renders continue. Only "Quitter" (Quit) stops everything.
-- The old portal stays usable until the person accepts the last screen.
 - The working cycle of each screen is in `.claude/rules/interface.md`: photo, writing, impeccable, anti-slop, comparison, opinion.
 
 ## Steps

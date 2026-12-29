@@ -309,6 +309,13 @@ impl PageAtelier {
             _ => Vue::Objets,
         };
     }
+    /// Shows one item, whatever was looked for before.
+    pub fn ouvre(&mut self, id: String) {
+        (self.vue, self.genre, self.film) = (Vue::Objets, None, None);
+        self.cherche.clear();
+        self.entre();
+        self.choisis(&id);
+    }
     pub fn sors(&mut self) {
         self.son = None;
     }
@@ -704,7 +711,7 @@ impl PageAtelier {
                 let mut miens: Vec<AtelierCard> =
                     cartes.iter().filter(garde).filter(|c| !c.given).cloned().collect();
                 miens.sort_by(|a, b| b.life.total_cmp(&a.life));
-                let vide = miens.is_empty().then(|| {
+                let vide = (miens.is_empty() && self.cartes.is_some()).then(|| {
                     l(
                         "Vide pour l’instant. Chaque film y laisse ce qui a servi : une scène, une leçon, un son.",
                         "Empty for now. Each film leaves here what was useful: a scene, a lesson, a sound.",

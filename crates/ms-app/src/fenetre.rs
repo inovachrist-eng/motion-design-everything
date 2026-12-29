@@ -7,7 +7,9 @@ use crate::barre::{self, Barre, Geste, Ou};
 use crate::discussion::{Discussion, Poste};
 use crate::ecran::Ecran;
 use crate::essai::{Essai, Pilote};
+use crate::etude::Source;
 use crate::harnais::{Cible, Harnais, Vu};
+use crate::inspiration::{self, PageInspiration};
 use crate::modeles::{Choix, PageModeles};
 use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
@@ -77,6 +79,7 @@ enum Page {
     Accueil,
     Creation,
     Atelier,
+    Inspiration,
     Voix,
     Modeles,
     Outils,
@@ -106,6 +109,7 @@ struct Fenetre {
     vue: Vue,
     atelier: PageAtelier,
     voix: PageVoix,
+    inspiration: PageInspiration,
     suivi: Suivi,
     ffmpeg: PathBuf,
     adresse: Option<String>,
@@ -377,6 +381,7 @@ impl Fenetre {
                 Page::Outils => self.capacites.relis(),
                 Page::Atelier => self.atelier.entre(),
                 Page::Voix => self.voix.entre(),
+                Page::Inspiration => self.inspiration.entre(),
                 Page::Reglages => self.suivi.lis_systeme(),
                 Page::Accueil => self.accueil.relis(),
                 Page::Creation => {}
@@ -458,6 +463,17 @@ impl Fenetre {
             .clicked()
             {
                 self.va(Page::Atelier);
+            }
+            if bouton_icone(
+                ui,
+                icone::INSPIRATION,
+                "Inspiration",
+                self.page == Page::Inspiration,
+                t,
+            )
+            .clicked()
+            {
+                self.va(Page::Inspiration);
             }
             if bouton_icone(
                 ui,
@@ -742,6 +758,7 @@ impl eframe::App for Fenetre {
         };
         style::habille(&ctx, &t, self.vue.sombre);
         self.nouvelles(&ctx);
+        self.inspiration.suit(&self.qui, &ctx);
         if let Some((fichier, titre)) = a_ouvrir {
             self.ouvre(&ctx, &fichier, &titre, vec![]);
         }
@@ -768,7 +785,9 @@ impl eframe::App for Fenetre {
         // A video dropped anywhere on the window is one to edit.
         let depose = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_owned()));
         if let Some(v) = depose {
-            if est_video(&v) {
+            if est_video(&v) && self.page == Page::Inspiration {
+                self.inspiration.importe(Source::Fichier(v), &ctx);
+            } else if est_video(&v) {
                 self.va(Page::Accueil);
                 self.accueil.monte(v, &ctx);
             }
@@ -886,6 +905,37 @@ impl eframe::App for Fenetre {
                     self.va(Page::Creation);
                 }
             }
+            Page::Inspiration => {
+                let suite = egui::CentralPanel::default()
+                    .frame(plat(
+                        t.page,
+                        Margin {
+                            left: 44,
+                            right: 24,
+                            top: 14,
+                            bottom: 0,
+                        },
+                    ))
+                    .show(ui, |ui| self.inspiration.page(ui, &self.qui, &t))
+                    .inner;
+                match suite {
+                    Some(inspiration::Suite::Utilise(mots)) => {
+                        if let Some(e) = self.espaces.get_mut(self.ici) {
+                            e.barre.saisie = mots;
+                            self.va(Page::Creation);
+                        } else {
+                            self.barre.saisie = mots;
+                            self.va(Page::Accueil);
+                        }
+                    }
+                    Some(inspiration::Suite::Atelier(id)) => {
+                        self.va(Page::Atelier);
+                        self.atelier.ouvre(id);
+                    }
+                    Some(inspiration::Suite::Modeles) => self.va(Page::Modeles),
+                    None => {}
+                }
+            }
             Page::Reglages => {
                 let mut vue = self.vue;
                 egui::CentralPanel::default()
@@ -976,6 +1026,7 @@ impl eframe::App for Fenetre {
                     Page::Creation => vues,
                     Page::Atelier => self.atelier.pret(),
                     Page::Voix => self.voix.pret(),
+                    Page::Inspiration => self.inspiration.pret(),
                     Page::Reglages => self.suivi.etat().systeme.is_some(),
                     Page::Modeles | Page::Outils => true,
                 };
@@ -1040,6 +1091,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 accueil: Accueil::new(ctx, o.moteur.clone()),
                 atelier: PageAtelier::new(ctx, o.moteur.clone()),
                 voix: PageVoix::new(o.moteur.clone()),
+                inspiration: PageInspiration::new(o.moteur.clone()),
                 programme: o.moteur.clone(),
                 suivi: Suivi::new(o.moteur, ctx),
                 ffmpeg: places.tool("ffmpeg"),
@@ -1079,7 +1131,9 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
             }
             // An AI works from another folder: only a whole path means the same thing to it.
             if let Some(film) = o.film.and_then(|f| std::path::absolute(f).ok()) {
-                if est_video(&film) {
+                if est_video(&film) && o.montre.as_deref() == Some("inspiration") {
+                    f.inspiration.importe(Source::Fichier(film), ctx);
+                } else if est_video(&film) {
                     f.accueil.monte(film, ctx);
                 } else {
                     f.ouvre(ctx, &film, "Film", o.images);
@@ -1092,6 +1146,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                     f.atelier.nomme(v);
                 }
                 (Some("voix"), _) => f.va(Page::Voix),
+                (Some("inspiration"), _) => f.va(Page::Inspiration),
                 (Some("reglages"), _) => f.va(Page::Reglages),
                 (Some(o @ ("skills" | "mcp" | "plugins" | "auto")), _) => {
                     f.va(Page::Outils);

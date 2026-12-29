@@ -24,5 +24,8 @@
     "simple-icons": "^16.41.0",
     "tailwindcss": "^4.3.5",
     "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.0"
   }
 }

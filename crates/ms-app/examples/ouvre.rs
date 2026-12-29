@@ -1,4 +1,4 @@
-//! Opens the window with its data apart: `cargo run -p ms-app --example ouvre -- [film.json or a video] [--films DIR] [--images DIR] [--donnees DIR] [--essai DIR [--pas "x,y x,y! x,y!~mot"] [--attend SECONDS]] [--clair] [--montre modeles|skills|mcp|plugins|auto|atelier|reseau|mises|voix|reglages|plan|code] [--taille 1360x820]`
+//! Opens the window with its data apart: `cargo run -p ms-app --example ouvre -- [film.json or a video] [--films DIR] [--images DIR] [--donnees DIR] [--essai DIR [--pas "x,y x,y! x,y!~mot"] [--attend SECONDS]] [--clair] [--montre modeles|skills|mcp|plugins|auto|atelier|reseau|mises|inspiration|voix|reglages|plan|code] [--taille 1360x820]`
 
 use std::path::PathBuf;
 
