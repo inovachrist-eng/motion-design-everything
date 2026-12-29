@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import * as simpleIcons from 'simple-icons';
 import { renderLucideIcon } from './icons.ts';
 
 export interface BrandIconEntry {
@@ -76,12 +76,18 @@ const LUCIDE_UI_NAMES = [
   'clock', 'globe', 'server', 'bot', 'activity', 'award', 'rocket', 'check',
 ];
 
-const brandMap = new Map<string, BrandIconEntry>();
-for (const val of Object.values(simpleIcons)) {
-  if (val && typeof val === 'object' && 'slug' in val && 'path' in val && 'hex' in val) {
-    const entry = val as BrandIconEntry;
-    brandMap.set(entry.slug.toLowerCase(), entry);
+let known: Map<string, BrandIconEntry> | undefined;
+/** Five megabytes of logos: read at the first one asked for, not at each start of the AI server. */
+function brands(): Map<string, BrandIconEntry> {
+  if (known) return known;
+  known = new Map();
+  for (const val of Object.values(createRequire(import.meta.url)('simple-icons') as Record<string, unknown>)) {
+    if (val && typeof val === 'object' && 'slug' in val && 'path' in val && 'hex' in val) {
+      const entry = val as BrandIconEntry;
+      known.set(entry.slug.toLowerCase(), entry);
+    }
   }
+  return known;
 }
 
 export function getBrandIcon(rawName?: string): BrandIconEntry | undefined {
@@ -89,13 +95,13 @@ export function getBrandIcon(rawName?: string): BrandIconEntry | undefined {
   const key = String(rawName).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!key) return undefined;
   const resolved = ALIASES[key] || key;
-  const exact = brandMap.get(resolved);
+  const exact = brands().get(resolved);
   if (exact) return exact;
   // Never hijack known Lucide UI icon names with fuzzy brand prefix matches (e.g. 'shield' -> 'Shields.io')
   if (LUCIDE_UI_NAMES.includes(key) || LUCIDE_ALIASES[key]) return undefined;
   // Fuzzy prefix fallback for small models emitting near-miss brand slugs
   if (key.length >= 3) {
-    for (const [slug, entry] of brandMap.entries()) {
+    for (const [slug, entry] of brands().entries()) {
       const normTitle = entry.title.toLowerCase().replace(/[^a-z0-9]/g, '');
       if (slug.startsWith(key) || normTitle.startsWith(key)) {
         return entry;
@@ -150,7 +156,7 @@ export function renderSmartIcon(
 export function searchAvailableIcons(query: string, limit = 12): Array<{ name: string; source: 'simple-icons' | 'lucide'; hex?: string }> {
   const q = query.trim().toLowerCase();
   const results: Array<{ name: string; source: 'simple-icons' | 'lucide'; hex?: string }> = [];
-  for (const [slug, item] of brandMap.entries()) {
+  for (const [slug, item] of brands().entries()) {
     if (results.length >= limit) break;
     if (!q || slug.includes(q) || item.title.toLowerCase().includes(q)) {
       results.push({ name: slug, source: 'simple-icons', hex: `#${item.hex}` });

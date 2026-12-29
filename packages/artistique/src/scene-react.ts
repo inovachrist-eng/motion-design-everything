@@ -1,7 +1,7 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSync } from 'esbuild';
 
 const ENGINE = fileURLToPath(new URL('../../../', import.meta.url));
 const MODULES = path.join(ENGINE, 'node_modules');
@@ -28,7 +28,7 @@ export function bundleScene(name: string, root: string, code: string): string {
   const home = real(root);
   let built;
   try {
-    built = buildSync({
+    built = (createRequire(import.meta.url)('esbuild') as typeof import('esbuild')).buildSync({
       stdin: {
         contents: `import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';

@@ -1,4 +1,3 @@
-import { codeToHtml } from 'shiki/bundle/web';
 import { highlightCodeLine } from './syntax.ts';
 
 function esc(s: string): string {
@@ -68,6 +67,7 @@ export async function highlightBlockWithShiki(
 
   let renderedLines: string[] | null = null;
   try {
+    const { codeToHtml } = await import('shiki/bundle/web');
     const html = await codeToHtml(code, { lang, theme: theme === 'dark-plus' ? 'github-dark' : theme });
     const matches = [...html.matchAll(/<span class="line">([\s\S]*?)<\/span>(?=\n|<\/code>)/g)];
     if (matches.length > 0) {

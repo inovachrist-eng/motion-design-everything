@@ -86,6 +86,8 @@ A project is a folder. These tools go through the local API: the window and the 
 | `study_video` | Measure a video the person likes: rhythm of the shots, colours, place of the text. Writes `donnees/style.json`. The look, never the content. What it teaches is kept with `atelier_save`, kind `skill` |
 | `analyze_rhythm` | Tempo, beats and strong hits of a piece of music in the project |
 
+In the downloaded software, the server is one file: `scripts/regroupe-serveur.mjs` puts its 360 files in `apps/mcp-server/src/serveur.mjs`, and `index.ts` keeps its place because the AI programs already connected start it. Playwright, the logos and esbuild are read when they serve. In the repository, nothing changes.
+
 In the downloaded software, the server takes the program's FFmpeg, Node and browser (`/api/system`): the person has nothing to install. `check-package.mjs` checks this with an empty PATH, right up to the pictures returned to the AI.
 
 **The method arrives at the right time**, without being asked for, read from the `mde` skill itself (`skills-loader.ts`):

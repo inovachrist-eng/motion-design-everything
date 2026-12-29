@@ -13,6 +13,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { notices } from './notices.mjs';
+import { groupServer } from './regroupe-serveur.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const value = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -55,7 +56,7 @@ const put = (name, bytes, mode = 0o644) => {
 // their licence (Pixabay) forbids handing them out as files. The engine computes its own, see soundFile().
 const engine = path.join(out, 'moteur');
 const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json'];
-const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\/sfx\//.test(f) && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|icones|agent-bench|marque-version/.test(f));
+const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\/sfx\//.test(f) && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|icones|agent-bench|marque-version|regroupe-serveur/.test(f));
 for (const f of files) {
   fs.mkdirSync(path.dirname(path.join(engine, f)), { recursive: true });
   fs.copyFileSync(path.join(repo, f), path.join(engine, f));
@@ -64,6 +65,10 @@ for (const f of files) {
 execFileSync(win ? 'npm.cmd' : 'npm', ['ci', '--omit=dev', '--ignore-scripts=false', '--no-audit', '--no-fund', '--install-links=false', '--workspace', '@motion-studio/mcp-server', '--workspace', '@motion-studio/artistique', '--include-workspace-root'], { cwd: engine, stdio: 'inherit', shell: win });
 // Links to our own folders: nothing reads them, and a zip cannot hold them on Windows.
 fs.rmSync(path.join(engine, 'node_modules', '@motion-studio'), { recursive: true, force: true });
+
+// The AI server in one file: a slow disk must not make the AI program give up.
+const grouped = await groupServer(engine);
+console.log(`Serveur de l’IA : ${grouped.files} fichiers en un seul, ${Math.round(grouped.bytes / 1024)} Ko.`);
 
 // 3. The tools.
 const tools = path.join(out, 'outils');

@@ -26,6 +26,7 @@ All notable changes to **Motion Studio** are documented in this file.
 - A film whose drawing alone had changed was neither checked nor looked at, and its old video was shown as if it were up to date.
 - DeepSeek models that think stopped at the second question.
 - A microphone that gives nothing could have kept the dictation waiting for ever.
+- Connecting Claude Code, or another AI program, could fail the first time on a slow disk. The server they start is now one file instead of 360, and the big libraries are read only when they serve.
 
 ## [0.5.0]
 

@@ -5,7 +5,7 @@
 import http from 'node:http';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { chromium, type Browser } from 'playwright-core';
+import type { Browser } from 'playwright-core';
 import { findChrome } from '../../mde-stage/src/node/chrome.ts';
 import { parsePublicUrl, PUBLIC_ONLY, publicAddresses, type Guard } from './safe-fetch.ts';
 
@@ -40,6 +40,8 @@ export async function startGuardedProxy(guard: Guard = PUBLIC_ONLY): Promise<{ u
 export async function openGuardedBrowser(options: { guard?: Guard; chrome?: string } = {}): Promise<{ browser: Browser; close(): Promise<void> }> {
   const proxy = await startGuardedProxy(options.guard);
   try {
+    // Heavy: read when a page is really opened.
+    const { chromium } = await import('playwright-core');
     const browser = await chromium.launch({
       executablePath: options.chrome || findChrome(), headless: true,
       // "<-loopback>": without it, Chrome would reach this computer directly.

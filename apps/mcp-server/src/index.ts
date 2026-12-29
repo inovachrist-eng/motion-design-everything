@@ -1661,7 +1661,8 @@ export function createMotionStudioMcpServer(): McpServer {
   return server;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** Speaks with the AI that started this program. */
+export function serve(): void {
   const server = createMotionStudioMcpServer();
   const transport = new StdioServerTransport();
   server.connect(transport).catch((err) => {
@@ -1669,3 +1670,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   });
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) serve();

@@ -49,8 +49,12 @@ try {
   const load = async (name) => import(pathToFileURL(sdk.resolve(name)).href);
   const { Client } = await load('@modelcontextprotocol/sdk/client/index.js');
   const { StdioClientTransport } = await load('@modelcontextprotocol/sdk/client/stdio.js');
+  // A slow disk reads one file, not 360: an AI program gives up after 30 s.
+  need(/^import '\.\/serveur\.mjs';$/m.test(fs.readFileSync(path.join(engine, 'apps', 'mcp-server', 'src', 'index.ts'), 'utf8')), 'le serveur de l’IA tient en un seul fichier');
+  const asked = Date.now();
   client = new Client({ name: 'check-package', version: '1' });
   await client.connect(new StdioClientTransport({ command: system.tools.find((t) => t.name === 'node').path, args: ['--experimental-strip-types', '--no-warnings', path.join(engine, 'apps', 'mcp-server', 'src', 'index.ts')], env: { ...env, MOTION_STUDIO_API_URL: site }, cwd: os.tmpdir() }));
+  need(Date.now() - asked < 15_000, `il répond en ${((Date.now() - asked) / 1000).toFixed(1)} s au premier démarrage`);
   const ask = async (name, args) => { const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 200_000 }); if (r.isError) throw new Error(`${name} : ${r.content[0].text}`); return r.content; };
   const call = async (name, args) => JSON.parse((await ask(name, args))[0].text);
   const seen = (content) => content.some((c) => c.type === 'image' && c.data.length > 20_000);
