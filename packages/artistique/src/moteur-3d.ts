@@ -85,6 +85,10 @@ export class Engine3d {
   over3d(png?: Buffer): Promise<Answer> {
     return this.ask({ calque: png?.length ?? 0 }, png);
   }
+  /** The same as raw bytes, four for each point. */
+  over3dRaw(points: Buffer): Promise<Answer> {
+    return this.ask({ calquebrut: points.length }, points);
+  }
   /** Its peak memory in MB, or 0 when the system does not say. */
   memory(): number {
     if (process.platform === 'win32') {

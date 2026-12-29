@@ -2,7 +2,7 @@
 // k dit laquelle, s dit où sur elle, t est la seconde. Tout se calcule deux fois, au début et à la fin de la pose : l'écart est le flou de mouvement.
 struct Etat { monde: mat4x4f, vp: mat4x4f, b: vec4f, c: vec4f };
 struct Nuee {
-  e: array<Etat, 2>, // b : désordre, souffle, tracé, seconde ; c : première forme, seconde, passage
+  e: array<Etat, 2>, // b : désordre, souffle, tracé, seconde ; c : première forme, seconde, passage, en combien de bouts
   c1: vec4f, c2: vec4f,
   a: vec4f,          // nombre, fil, taille, éclat
   d: vec4f,          // points lus d'une image, coule, opaque, graine

@@ -1,11 +1,11 @@
-# Fonctionnalités à éviter
+# Features to avoid
 
-| Fonctionnalité | Origine | Raison du rejet |
+| Feature | Origin | Reason for the rejection |
 |---|---|---|
-| **Réécriture en Skia natif** | `genmotion` | Ferait perdre Tailwind CSS v4, Shiki, Three.js, Playwright et complexifierait la CI Windows/Linux. |
-| **Remplacement du moteur par Rust GPU UI** | `lumina` | Lumina est un compositeur UI, pas un moteur vidéo JSON→MP4. |
-| **Maintien de 3 moteurs parallèles** | `motionforge`, `motion-lab` | Double/triple la maintenance et les régressions visuelles. |
-| **Copie de code depuis `motion-lab`** | `motion-lab` | Dépôt sans licence (`no license`) — risque juridique. |
-| **Dépendance Python obligatoire (`numpy`/`scipy`/`matplotlib`)** | `ft-motion`, `motionforge` | Alourdit l'installation Windows locale ; FFmpeg + Node 24 suffisent pour le contact sheet. |
-| **Motion blur multi-subframe actif par défaut** | `ft-motion` | Multiplierait par 4–8× le temps de rendu sur CPU modeste (i5-7300U 2C/4T). |
-| **Duplication de 403 recettes non validées** | `motion-anything` | Risque de régression qualitative et d'incohérence avec `tokens.mde.json`. |
+| **Rewrite in native Skia** | `genmotion` | Would lose Tailwind CSS v4, Shiki, Three.js, Playwright and would complicate the Windows/Linux CI. |
+| **Replacement of the engine with Rust GPU UI** | `lumina` | Lumina is a UI compositor, not a JSON→MP4 video engine. |
+| **Maintaining 3 parallel engines** | `motionforge`, `motion-lab` | Doubles/triples the maintenance and the visual regressions. |
+| **Copying code from `motion-lab`** | `motion-lab` | Repository without a licence (`no license`): legal risk. |
+| **Mandatory Python dependency (`numpy`/`scipy`/`matplotlib`)** | `ft-motion`, `motionforge` | Makes the local Windows installation heavier; FFmpeg + Node 24 are enough for the contact sheet. |
+| **Multi-subframe motion blur active by default** | `ft-motion` | Would multiply the render time by 4–8× on a modest CPU (i5-7300U 2C/4T). |
+| **Duplicating 403 unvalidated recipes** | `motion-anything` | Risk of a regression in quality and of inconsistency with `tokens.mde.json`. |

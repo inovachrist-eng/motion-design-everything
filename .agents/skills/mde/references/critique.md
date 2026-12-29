@@ -1,63 +1,63 @@
-# Critiquer, auditer, améliorer
+# Critique, audit, improve
 
-But : que la personne n'ait plus à dire ce qu'on pouvait voir soi-même. Une liste de défauts sans correction lui laisse le travail.
+Goal: the person no longer has to say what we could have seen ourselves. A list of defects without fixes leaves them the work.
 
-## 1. Regarder pour de vrai
+## 1. Look for real
 
-- **Film :** aperçu aux instants qui comptent (arrivées, moment le plus chargé, raccords, dernière seconde), puis une planche du MP4 fini. Écouter ou mesurer le son : un effet prévu peut manquer sans aucune erreur.
-- **Page :** l'ouvrir en grand et à 390 px de large, faire le parcours entier, cliquer sur tout, provoquer le vide et l'erreur.
-- **Outils verts :** lire ce que le contrôle vérifie vraiment. Il a déjà accepté un titre sorti du cadre et un film sans ses sons.
+- **Film:** preview at the moments that count (arrivals, busiest moment, joins, last second), then a contact sheet of the finished MP4. Listen to the sound or measure it: a planned effect can be missing without any error.
+- **Page:** open it large and at 390 px wide, go through the whole journey, click on everything, provoke the empty state and the error.
+- **Green tools:** read what the check really verifies. It has already accepted a title outside the frame and a film without its sounds.
 
-Décrire d'abord ce qu'on **voit**, comme quelqu'un qui passe. Juger ensuite. Quand c'est possible, faire regarder par quelqu'un qui n'a pas fabriqué (autre session, autre modèle) : l'auteur voit ce qu'il a voulu faire.
+First describe what you **see**, like someone passing by. Judge afterwards. When possible, have it looked at by someone who did not make it (another session, another model): the author sees what they meant to do.
 
-## 2. Chercher à trois hauteurs
+## 2. Search at three levels
 
-| Hauteur | Questions |
+| Level | Questions |
 | --- | --- |
-| **L'idée** | Y a-t-il une histoire, ou une suite d'informations ? Une direction, ou un style par défaut ? Le début donne-t-il envie ? |
-| **La matière** | Images vraies et précises ? Icônes qui répondent aux mots ? Chiffres justes ? Quelque chose de vivant ? |
-| **L'exécution** | Texte coupé, caché, trop petit ; vide non voulu ; retard sur la voix ; lien mort ; état oublié ; lenteur |
+| **The idea** | Is there a story, or a string of information? A direction, or a default style? Does the beginning make you want more? |
+| **The material** | Images that are real and precise? Icons that answer the words? Right numbers? Something alive? |
+| **The execution** | Text cut off, hidden, too small; unwanted emptiness; late on the voice; dead link; forgotten state; slowness |
 
-Commencer par le haut : polir l'exécution d'une idée faible ne sauve rien. Et toujours se demander **ce qui manque** : c'est ce que les listes de contrôle ne voient pas.
+Start from the top: polishing the execution of a weak idea saves nothing. And always ask **what is missing**: that is what checklists do not see.
 
-**Trois essais rapides :**
+**Three quick tests:**
 
-- *Sans les mots.* Cacher tout le texte : l'image raconte-t-elle encore ? Sinon la force est dans la police, pas dans le film.
-- *Sans le son.* Puis le son seul. Chacun doit déjà raconter quelque chose.
-- *À côté d'un très bon.* Poser le plan le plus faible à côté d'un plan d'un film qu'on admire sur ce sujet. Dire ce qui manque en une phrase, et corriger cela.
+- *Without the words.* Hide all the text: does the picture still tell something? If not, the strength is in the font, not in the film.
+- *Without the sound.* Then the sound alone. Each must already tell something.
+- *Beside a very good one.* Put the weakest shot beside a shot from a film you admire on this subject. Say what is missing in one sentence, and fix that.
 
-Regarder et juger **avant** de lire les alertes des outils : elles attirent l'œil sur les petits défauts.
+Look and judge **before** reading the alerts of the tools: they draw the eye to small defects.
 
-## 3. Classer et corriger
+## 3. Rank and fix
 
-Écrire court : `où · ce qu'on voit · effet sur la personne qui regarde → correction`.
+Write short: `where · what is seen · effect on the person watching → fix`.
 
-- **Bloquant :** faux, cassé, illisible, dangereux, demande oubliée, droit manquant.
-- **Important :** générique, sans vie, confus, mal raconté.
-- **Finition :** le reste.
+- **Blocking:** wrong, broken, unreadable, dangerous, forgotten request, missing right.
+- **Important:** generic, lifeless, confusing, badly told.
+- **Finish:** the rest.
 
-Protéger d'abord : noter ce qui est fort et vérifier à la fin que c'est encore là. Corriger la cause, puis chercher la même ailleurs. Si trois essais échouent sur un même défaut, changer d'approche ou l'expliquer.
+Protect first: note what is strong and check at the end that it is still there. Fix the cause, then look for the same one elsewhere. If three attempts fail on the same defect, change approach or explain it.
 
-Pour un film, l'ordre des erreurs du validateur : structure, temps, espace, récit, style. Ne pas changer une règle ou un profil pour faire disparaître une alerte.
+For a film, the order of the validator's errors: structure, time, space, story, style. Do not change a rule or a profile to make an alert disappear.
 
-### « Plus fort », « plus calme »
+### "Stronger", "calmer"
 
-Une scène plate a presque toujours renoncé à ce que les autres font déjà bien. Pour la rendre plus forte : reprendre le geste, la matière et l'échelle du film à pleine puissance, **un seul mouvement mené jusqu'au bout**, et faire taire ce qui l'entoure. Ajouter des effets, des couleurs ou des polices fait l'inverse. Pour la calmer : enlever ce qui bouge sans raison, garder l'idée. Dans les deux cas, ne pas toucher aux scènes dont personne n'a parlé.
+A flat scene has almost always given up on what the others already do well. To make it stronger: take the gesture, the matter and the scale of the film at full power, **a single movement carried to the end**, and silence what surrounds it. Adding effects, colours or fonts does the opposite. To calm it: remove what moves without a reason, keep the idea. In both cases, do not touch the scenes nobody mentioned.
 
-## 4. Recommencer, et savoir s'arrêter
+## 4. Start again, and know when to stop
 
-À chaque tour, noter de 1 à 10, avec l'image qui le prouve : accroche · lisible sur un téléphone · mouvement · variété · composition · justesse · accord avec le son. Corriger les **trois plus basses**, regarder de nouveau.
+At each round, score from 1 to 10, with the picture that proves it: hook · readable on a phone · movement · variety · composition · accuracy · agreement with the sound. Fix the **three lowest**, look again.
 
-- Continuer tant qu'une note est sous 8. S'arrêter si deux tours de suite ne relèvent pas la plus basse : le problème est plus haut, dans l'idée ou la matière.
-- Ces notes servent à choisir quoi corriger. Elles ne se donnent pas à la personne comme une preuve.
-- Une scène n'est pas finie parce que son code marche : elle l'est quand son image a été regardée.
+- Continue as long as a score is under 8. Stop if two rounds in a row do not raise the lowest: the problem is higher up, in the idea or the material.
+- These scores serve to choose what to fix. They are not given to the person as a proof.
+- A scene is not finished because its code works: it is when its picture has been looked at.
 
-De ce qu'on voit à sa cause : [defauts.md](defauts.md).
+From what you see to its cause: [defauts.md](defauts.md).
 
-## 5. Comparer
+## 5. Compare
 
-Même instant, même taille, avant et après côte à côte. Si on hésite sur le gagnant, l'amélioration n'est pas suffisante. Dire ce qui reste imparfait, sans se donner de note.
+Same moment, same size, before and after side by side. If you hesitate on the winner, the improvement is not enough. Say what remains imperfect, without giving yourself a score.
 
-## Le film fini
+## The finished film
 
-`audit-mp4.mjs --deep` (durée, volume, silences, images noires ou figées), des images prélevées à chaque changement, et l'écart entre la voix et l'image : au-delà de 0,2 s, on le sent.
+`audit-mp4.mjs --deep` (duration, volume, silences, black or frozen pictures), pictures taken at each change, and the gap between the voice and the picture: beyond 0.2 s, it is felt.

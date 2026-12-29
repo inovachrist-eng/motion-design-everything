@@ -88,52 +88,52 @@ function buildFormat() {
     const own = Object.entries(o.shape).filter(([k]) => !shared.includes(k));
     return `| \`${o.shape.kind.value}\` | ${own.map(([k, f]) => `\`${k}${f.isOptional() ? '?' : ''}\``).join(', ')} |`;
   });
-  return `# Le film à voix : \`mde/v9\`
+  return `# The voiced film: \`mde/v9\`
 
-> Page générée depuis le code par \`npm run docs:sync\`. Ne pas la modifier à la main. Exemple complet : [film.json](../exemples/voix/film.json).
+> Page generated from the code by \`npm run docs:sync\`. Do not edit it by hand. Complete example: [film.json](../exemples/voix/film.json).
 
 ## Structure
 
-Projet \`{ $schema, title, transcriptRef, profile, fps, assets, acts }\` → acte \`{ key, sequences }\` → séquence \`{ key, scenes }\` → scène \`{ key, idea, beats, mood?, decor?, enter? }\` → temps \`{ key, say, function, show, camera }\`.
+Project \`{ $schema, title, transcriptRef, profile, fps, assets, acts }\` → act \`{ key, sequences }\` → sequence \`{ key, scenes }\` → scene \`{ key, idea, beats, mood?, decor?, enter? }\` → beat \`{ key, say, function, show, camera }\`.
 
-- \`transcriptRef\` : la transcription alignée. \`say\` la recopie mot pour mot ; vide, c'est une respiration.
-- \`assets.<nom>\` : \`{ src, manifest, plans? }\`. \`manifest\` est la fiche de l'image, \`plans\` le dossier de ses plans découpés.
-- \`profile\` : \`documentary.no-actor\`, sauf si un personnage validé existe.
-- \`mood\` : ${list(MOODS)}. \`enter\` : ${list(TRANSITIONS)}. \`decor\` : une image de \`assets\`, teintée derrière la scène. Sans ces champs, le moteur choisit.
-- \`function\` : ${list(FUNCTIONS)}.
+- \`transcriptRef\`: the aligned transcription. \`say\` copies it word for word; empty, it is a breath.
+- \`assets.<name>\`: \`{ src, manifest, plans? }\`. \`manifest\` is the card of the image, \`plans\` the folder of its cut-out layers.
+- \`profile\`: \`documentary.no-actor\`, unless an approved character exists.
+- \`mood\`: ${list(MOODS)}. \`enter\`: ${list(TRANSITIONS)}. \`decor\`: an image of \`assets\`, tinted behind the scene. Without these fields, the engine chooses.
+- \`function\`: ${list(FUNCTIONS)}.
 
-## Objets (\`show\`)
+## Objects (\`show\`)
 
-Champs communs : ${shared.filter((k) => k !== 'kind').map((k) => `\`${k}${common[k].isOptional() ? '?' : ''}\``).join(', ')}.
+Common fields: ${shared.filter((k) => k !== 'kind').map((k) => `\`${k}${common[k].isOptional() ? '?' : ''}\``).join(', ')}.
 
-- \`place\` : ${list(PLACES)}. \`size\` : ${enumOf(common.size)}. \`tone\` : ${list(TONES)}.
-- \`lower\` ne tient qu'une ligne en \`body\`. Un titre sur une photo va en \`main\`, un seul grand mot ou chiffre en \`center\`.
-- \`on\` : le mot de la voix qui fait entrer l'objet, ou un de ses morceaux.
-- \`exitMotion\` : ${enumOf(common.exitMotion)}. \`until\` : ${enumOf(common.until)}. \`lifecycle\` : ${enumOf(common.lifecycle)}.
-- \`sharedKey\` : le même nom sur deux objets de scènes voisines transforme l'un en l'autre.
+- \`place\`: ${list(PLACES)}. \`size\`: ${enumOf(common.size)}. \`tone\`: ${list(TONES)}.
+- \`lower\` holds only one line in \`body\`. A title on a photo goes in \`main\`, a single large word or number in \`center\`.
+- \`on\`: the word of the voice that brings in the object, or one of its pieces.
+- \`exitMotion\`: ${enumOf(common.exitMotion)}. \`until\`: ${enumOf(common.until)}. \`lifecycle\`: ${enumOf(common.lifecycle)}.
+- \`sharedKey\`: the same name on two objects of neighbouring scenes turns one into the other.
 
-| \`kind\` | Champs propres |
+| \`kind\` | Own fields |
 | --- | --- |
 ${kinds.join('\n')}
 
-- \`data\` : \`{ id, label, value, tone?, on? }\`. \`nodes\` : \`{ id, label, detail?, icon?, on? }\`. \`links\` : paires d'\`id\`. \`rows\` : \`{ id, label, cells, on? }\`.
-- \`art\` place un grand emblème à côté du texte ou du chiffre ; il lui faut un \`icon\`. \`mark\` souligne des mots.
-- Icônes : ${list([...ICON_NAMES].sort())}.
+- \`data\`: \`{ id, label, value, tone?, on? }\`. \`nodes\`: \`{ id, label, detail?, icon?, on? }\`. \`links\`: pairs of \`id\`. \`rows\`: \`{ id, label, cells, on? }\`.
+- \`art\` places a large emblem beside the text or the number; it needs an \`icon\`. \`mark\` underlines words.
+- Icons: ${list([...ICON_NAMES].sort())}.
 
-## Caméra
+## Camera
 
-\`mode\` : ${enumOf(camera.mode)}. \`framing\` : ${enumOf(camera.framing)}. \`transitionStyle\` : ${enumOf(camera.transitionStyle)}. \`continuity\` : ${enumOf(camera.continuity)}. \`subject\` est la clé d'un objet, ou d'un de ses morceaux : \`"ventes.paris"\`.
+\`mode\`: ${enumOf(camera.mode)}. \`framing\`: ${enumOf(camera.framing)}. \`transitionStyle\`: ${enumOf(camera.transitionStyle)}. \`continuity\`: ${enumOf(camera.continuity)}. \`subject\` is the key of an object, or of one of its pieces: \`"ventes.paris"\`.
 
-## Seuils contrôlés
+## Checked limits
 
-| Règle | Valeur |
+| Rule | Value |
 | --- | --- |
-| Durée d'un temps | ${rules.beatSec.min} à ${rules.beatSec.max} s |
-| Texte le plus petit accepté | ${rules.minTextPx} px ; viser bien plus grand |
-| Même composition de suite | ${rules.maxSameCompositionInARow} au plus |
-| Image immobile | ${rules.maxStaticSec} s au plus |
-| Respiration | ${rules.breath.maxSec} s par tranche de ${rules.breath.perSec} s |
-| Part minimale d'images réelles | ${Math.round(rules.minMediaShare * 100)} % |
+| Duration of a beat | ${rules.beatSec.min} to ${rules.beatSec.max} s |
+| Smallest text accepted | ${rules.minTextPx} px; aim much larger |
+| Same composition in a row | ${rules.maxSameCompositionInARow} at most |
+| Still picture | ${rules.maxStaticSec} s at most |
+| Breath | ${rules.breath.maxSec} s per stretch of ${rules.breath.perSec} s |
+| Minimum share of real images | ${Math.round(rules.minMediaShare * 100)}% |
 `;
 }
 

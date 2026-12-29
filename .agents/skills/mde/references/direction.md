@@ -1,35 +1,35 @@
-# Choisir une direction visuelle
+# Choosing a visual direction
 
-Sans direction choisie, tout projet glisse vers le même rendu : fond sombre ou crème, dégradé bleu-violet, cartes arrondies, trois icônes, une police neutre. Ce n'est pas laid, c'est personne. Une direction est un parti pris qu'on peut résumer en une phrase et qui répond seul aux cent petites questions suivantes.
+Without a chosen direction, every project slides towards the same render: dark or cream background, blue-purple gradient, rounded cards, three icons, a neutral font. It is not ugly, it is nobody. A direction is a stance that fits in one sentence and answers by itself the hundred small questions that follow.
 
-## La trouver
+## Finding it
 
-1. **Nommer le rendu attendu.** Qu'est-ce que tout le monde ferait sur ce sujet ? L'écrire, pour s'en éloigner. Son contraire exact est un cliché aussi.
-2. **Aller dans le monde du sujet.** À quoi ressemblent ses lieux, ses outils, ses papiers, ses enseignes, sa lumière, ses heures ? Un café a le marc, l'ardoise, la vapeur à contre-jour, les sacs de jute imprimés. Le web de 1998 a ses tableaux, ses gifs, ses compteurs de visites.
-3. **Lister sept choses concrètes de ce monde** : objets, lieux, rites, imprimés, écrans, musiques, écoles d'affiche. Au moins trois familles différentes. L'outil du métier est l'idée de tout le monde : une piste au plus.
-4. **Imaginer trois pistes vraiment différentes**, chacune en une phrase : une matière, une lumière, une typographie, une façon de bouger. Trois variantes de couleur ne sont pas trois pistes.
-5. **Choisir celle qui sert le mieux l'intention**, pas la plus sûre. À égalité, la plus reconnaissable. L'écrire dans `VISION.md`.
+1. **Name the expected render.** What would everyone do on this subject? Write it down, to move away from it. Its exact opposite is a cliché too.
+2. **Go into the world of the subject.** What do its places, tools, papers, signs, light and hours look like? A café has the coffee grounds, the slate, the steam against the light, the printed jute sacks. The web of 1998 has its tables, its gifs, its visit counters.
+3. **List seven concrete things of this world**: objects, places, rites, printed matter, screens, music, poster schools. At least three different families. The tool of the trade is everyone's idea: one lead at most.
+4. **Imagine three really different leads**, each in one sentence: a matter, a light, a typography, a way of moving. Three colour variants are not three leads.
+5. **Choose the one that best serves the intention**, not the safest. If equal, the most recognisable. Write it in `VISION.md`.
 
-S'engager à fond dans la piste choisie : à mi-chemin entre deux, on retombe dans le générique. Si une piste écartée avait une qualité que la gagnante n'a pas (sa densité, son calme), relever la gagnante jusque-là, sans lui prendre son costume.
+Commit fully to the chosen lead: halfway between two, you fall back into the generic. If a rejected lead had a quality the winner lacks (its density, its calm), raise the winner to that level, without taking its costume.
 
-Une charte, une référence ou une demande précise de la personne remplace ces étapes : on l'exécute à fond.
+Brand guidelines, a reference or a precise request from the person replace these steps: execute them fully.
 
-## La tenir
+## Holding it
 
-- **Un geste signature**, qu'on ne verrait pas ailleurs, présent du début à la fin. Dans le film Tailwind, une feuille de style lumineuse traverse tous les plans et finit par devenir le logo : elle fait le style *et* l'histoire.
-- **Une idée d'image**, tenue en grand : la photo plein cadre, la matière, l'objet seul, le mot géant ou le dessin. L'image remplit le cadre dans la plupart des plans, et l'échelle change franchement d'un plan à l'autre.
-- **Une couleur qui commande**, tirée du sujet, avec un sens stable. Le reste se tait.
-- **Une typographie qui a un ton de voix.** La police du système est un choix possible, pas une absence de choix.
-- **Une façon de bouger**, écrite en une phrase ([animation.md](animation.md)).
-- **Une seule lumière.** Des images de sources différentes passent par le même traitement : contraste, teinte, grain.
-- **De la profondeur quand elle raconte :** le premier plan passe devant le texte, on traverse un chiffre, on entre dans une photo.
+- **A signature gesture**, that would not be seen elsewhere, present from start to end. In the Tailwind film, a luminous style sheet crosses every shot and ends up becoming the logo: it makes the style *and* the story.
+- **An idea of picture**, held large: the full-frame photo, the matter, the object alone, the giant word or the drawing. The picture fills the frame in most shots, and the scale changes clearly from one shot to the next.
+- **A colour that commands**, taken from the subject, with a stable meaning. The rest keeps quiet.
+- **A typography that has a tone of voice.** The system font is a possible choice, not an absence of choice.
+- **A way of moving**, written in one sentence ([animation.md](animation.md)).
+- **A single light.** Images from different sources go through the same treatment: contrast, tint, grain.
+- **Depth when it tells something:** the foreground passes in front of the text, we go through a number, we enter a photo.
 
-Un exemple de direction écrite, pour une explication technique : [styles/editorial-tech.md](../styles/editorial-tech.md). À ne pas reprendre par défaut.
+An example of a written direction, for a technical explanation: [styles/editorial-tech.md](../styles/editorial-tech.md). Not to be used by default.
 
-## Doser
+## Dosing
 
-La hardiesse dépend du but. Un film de marque peut tout oser. Un outil utilisé chaque jour met son ambition dans la précision et la clarté. Et une vision volontairement laide, chargée ou vide mérite la même exigence qu'une vision élégante : une laideur *réussie* se compose.
+Boldness depends on the goal. A brand film can dare everything. A tool used every day puts its ambition in precision and clarity. And a vision that is deliberately ugly, crowded or empty deserves the same standard as an elegant one: a *successful* ugliness is composed.
 
-## Le test
+## The test
 
-Montrer une image au hasard sans titre. Reconnaît-on le sujet ? Reconnaît-on *ce* projet ?
+Show a picture at random without a title. Is the subject recognised? Is *this* project recognised?

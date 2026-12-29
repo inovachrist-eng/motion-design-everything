@@ -1,45 +1,46 @@
-# Une scène en vraie 3D, écrite dans `film.json`
+# A scene in real 3D, written in `film.json`
 
-`scene-3d` est dessinée par le moteur 3D de Motion Studio : ombres, reflets, brume, foule, en 40 ms par image environ sur un petit PC. Aucun code. Les titres et les dessins se posent par-dessus, dans les calques suivants.
+`scene-3d` is drawn by the 3D engine of Motion Studio: shadows, reflections, haze, crowd, in about 40 ms per picture on a small PC. No code. Titles and drawings are laid on top, in the next layers.
 
 ```json
 { "id": "salle", "durationSec": 6, "narrationMode": "silent",
   "layers": [
     { "use": "scene-3d", "props": { "lieu": "temple", "moment": "soir", "camera": "avance" } },
-    { "use": "./titre.tsx", "props": { "texte": "La salle aux cent colonnes" } }
+    { "use": "./titre.tsx", "props": { "texte": "The hall of a hundred columns" } }
   ] }
 ```
 
-Elle marche dans un film à calques (`mde/v5`, celui de [film.md](film.md)), pas dans le film à voix `mde/v9`. Elle va seule dans le premier calque, sans `place` ni `de` ni `a`. Une erreur est refusée avant le rendu, avec les noms possibles.
+It works in a film made of layers (`mde/v5`, the one of [film.md](film.md)), not in the voiced film `mde/v9`. It goes alone in the first layer, without `place`, `de` or `a`. An error is refused before the render, with the possible names.
 
-## Partir d'un lieu, puis le rendre à toi
+## Start from a place, then make it yours
 
-`lieu` : `desert`, `temple`, `pyramides`, `statue`, `ville`, `montagnes`, `mer`, `studio`, `village`, `foret`.
+`lieu`: `desert`, `temple`, `pyramides`, `statue`, `ville`, `montagnes`, `mer`, `studio`, `village`, `foret`.
 
-Un lieu tel quel, c'est le décor de tout le monde. Change au moins l'heure, la caméra et une chose posée dedans, celle dont parle la phrase. Sans `lieu`, la scène commence vide : `sol` et `objets` la remplissent, et la caméra se place seule pour tout voir.
+A place as it comes is everyone's setting. Change at least the time of day, the camera and one thing placed in it, the one the sentence talks about. Without `lieu`, the scene starts empty: `sol` and `objets` fill it, and the camera places itself to see everything.
 
-| Réglage | Valeurs |
+| Setting | Values |
 | --- | --- |
-| `moment` | `aube`, `jour`, `soir`, `nuit` |
+| `moment` | `aube` (dawn), `jour` (day), `soir` (evening), `nuit` (night) |
 | `sol` | `studio`, `poli`, `sable`, `dunes`, `collines`, `montagnes`, `herbe`, `neige`, `dalles`, `rue`, `terre`, `aucun` |
-| `eau` | hauteur de l'eau en mètres |
-| `camera` | `avance`, `recule`, `tourne`, `monte`, `longe`, `orbite`, `fixe` ; `force` de 0 à 3 |
+| `eau` | height of the water in metres |
+| `camera` | `avance`, `recule`, `tourne`, `monte`, `longe`, `orbite`, `fixe`; `force` from 0 to 3 |
 | `cadre` | `large`, `moyen`, `proche` |
 | `vue` | `{ "position": [x, y, z], "regard": [x, y, z], "focale": 1.6 }` |
-| `trajet` | points de passage : `[{ "a": 0, "position": […], "regard": […] }, { "a": 4, … }]` |
+| `trajet` | waypoints: `[{ "a": 0, "position": […], "regard": […] }, { "a": 4, … }]` |
 | `soleil` | `{ "cote": -40, "hauteur": 15, "couleur": "#ffb070", "force": 1 }` |
 | `ciel` | `{ "haut": "#…", "horizon": "#…", "ambiance": 0.6 }` |
-| `lumieres` | jusqu'à 4 lampes : `{ "position", "couleur", "force", "vacille" }` ; la première fait des ombres |
-| `brume`, `nuages`, `eclat` | 1 est la brume du lieu ; nuages de 0 à 1 ; halo des lumières |
+| `lumieres` | up to 4 lamps: `{ "position", "couleur", "force", "vacille" }`; the first one casts shadows |
+| `brume`, `nuages`, `eclat` | haze, 1 is that of the place; clouds from 0 to 1; halo of the lights |
+| `grain`, `vignette` | the grain and the shadow of the edges, already there: 1 by default, 0 removes them. No `finition` layer on top: it would have the page photographed at every picture |
 | `atmosphere` | `neige`, `poussiere`, `braises`, `pluie` |
-| `nettete` | `{ "sur": [x, y, z], "flou": 1 }` : flou devant et derrière |
-| `personnes` | combien, dans un lieu qui en a |
-| `couleur`, `image` | pour le `studio` |
-| `fond`, `nuees`, `flou_mouvement`, `reflets` | un fond uni, des points et des traits de lumière, le flou de ce qui bouge, l'éclairage de studio : [scene-hdr.md](scene-hdr.md) |
+| `nettete` | `{ "sur": [x, y, z], "flou": 1 }`: blurred in front and behind |
+| `personnes` | how many people, in a place that has some |
+| `couleur`, `image` | for the `studio` |
+| `fond`, `nuees`, `flou_mouvement`, `reflets` | a plain background, points and lines of light, the blur of what moves, studio lighting: [scene-hdr.md](scene-hdr.md) |
 
-Les mètres : x à droite, y en haut, z vers la personne qui regarde. Une personne mesure 1,75.
+Metres: x to the right, y up, z towards the person watching. A person is 1.75 tall.
 
-## Les objets
+## The objects
 
 ```json
 "objets": [
@@ -50,22 +51,22 @@ Les mètres : x à droite, y en haut, z vers la personne qui regarde. Une person
 ]
 ```
 
-- **Formes** : `boite`, `sphere`, `cylindre`, `cone`, `tore`, `socle`, `photo`, `ecran`, `pyramide`, `pyramide-lisse`, `obelisque`, `colonne`, `portique`, `mur`, `escalier`, `statue`, `personne`, `femme`, `palmier`, `arbre`, `sapin`, `herbe`, `rocher`, `falaise`, `bateau`, `maison`, `maison-terre`, `batiment`, `tour`, `lampadaire`, `vase`, `feu`.
-- **Un objet de près**, en métal ou en verre : `profil`, `nom` et `suit`, dans [scene-hdr.md](scene-hdr.md).
-- **Un modèle fait ailleurs** : `fichier`, un `.glb` déclaré dans `imports.assets` avec le type `modele`. Vérifie sa licence.
-- **`taille`** : un nombre est la hauteur ; `[largeur, hauteur, profondeur]` étire. `position` est le milieu du bas de l'objet, même pour une sphère ou un `.glb` : pour placer son centre, retire la moitié de la hauteur.
-- **`matiere`** : `platre`, `mat`, `plastique`, `noir`, `sable`, `neige`, `gres`, `calcaire`, `granit`, `marbre`, `or`, `cuivre`, `metal`, `roche`, `pierre-grise`, `terre`, `eau`, `facade`, `montagne`, `image`, `ecran`, `lin`, `nuit`, `turquoise`, `rouge`, `bois`, `ecorce`, `feuille`, `herbe`, `prairie`, `rue`, `poli`, `flamme`, `lampe`, `tuile`, `dalles`, `peau`. À toi : `{ "nom": "mat", "couleur": "#c33", "brillance": 0.4, "reflet": 0.2, "relief": 0.1, "lueur": 0 }`. `couleur` seule teinte l'objet.
-- **Plusieurs** : `repete` avec `nombre` (ou `[x, y, z]`), `pas` en rang, `zone` au hasard, `rond` en cercle, `couloir` pour garder un passage, `graine` pour un autre hasard.
-- **Bouger** : `cles` (`[{ "a": 1, "position": […], "tourne": 90, "taille": 1.2 }, …]`), `toupie`, `flotte`, `marche` (mètres par seconde), `apparait`, et `de`, `a` pour ne montrer qu'un temps. `"$voice.mot"` cale un instant sur la voix.
+- **Shapes**: `boite`, `sphere`, `cylindre`, `cone`, `tore`, `socle`, `photo`, `ecran`, `pyramide`, `pyramide-lisse`, `obelisque`, `colonne`, `portique`, `mur`, `escalier`, `statue`, `personne`, `femme`, `palmier`, `arbre`, `sapin`, `herbe`, `rocher`, `falaise`, `bateau`, `maison`, `maison-terre`, `batiment`, `tour`, `lampadaire`, `vase`, `feu`.
+- **An object up close**, in metal or glass: `profil`, `nom` and `suit`, in [scene-hdr.md](scene-hdr.md).
+- **A model made elsewhere**: `fichier`, a `.glb` declared in `imports.assets` with the type `modele`. Check its licence.
+- **`taille`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height.
+- **`matiere`**: `platre`, `mat`, `plastique`, `noir`, `sable`, `neige`, `gres`, `calcaire`, `granit`, `marbre`, `or`, `cuivre`, `metal`, `roche`, `pierre-grise`, `terre`, `eau`, `facade`, `montagne`, `image`, `ecran`, `lin`, `nuit`, `turquoise`, `rouge`, `bois`, `ecorce`, `feuille`, `herbe`, `prairie`, `rue`, `poli`, `flamme`, `lampe`, `tuile`, `dalles`, `peau`. Your own: `{ "nom": "mat", "couleur": "#c33", "brillance": 0.4, "reflet": 0.2, "relief": 0.1, "lueur": 0 }`. `couleur` alone tints the object.
+- **Several**: `repete` with `nombre` (or `[x, y, z]`), `pas` in rows, `zone` at random, `rond` in a circle, `couloir` to keep a passage, `graine` for another randomness.
+- **Move**: `cles` (`[{ "a": 1, "position": […], "tourne": 90, "taille": 1.2 }, …]`), `toupie`, `flotte`, `marche` (metres per second), `apparait`, and `de`, `a` to show only for a while. `"$voice.mot"` aligns a moment on the voice.
 
-## Que ce soit beau
+## Making it beautiful
 
-- **Un sujet, un premier plan, un fond.** Un objet près de la caméra, coupé par le bord, donne la profondeur plus sûrement que dix objets au loin.
-- **Le soleil bas** (`hauteur` de 8 à 25) et de côté. Il dessine les formes ; au-dessus, il les écrase.
-- **Une silhouette humaine** donne l'échelle. Sans elle, une pyramide mesure ce qu'on veut.
-- **Un seul mouvement par plan**, et assez lent pour lire. Le plan suivant change d'échelle ou de sens.
-- Les visages sont simples : personnes de loin, de dos, ou en contre-jour. De près, une vraie photo ou une vraie vidéo.
-- Un film entier en 3D fatigue. Elle sert où l'on ne peut pas filmer : un lieu disparu, l'intérieur d'une chose, un trajet impossible.
-- Du texte en volume : non. Le titre va dans un calque, il reste net.
+- **A subject, a foreground, a background.** An object close to the camera, cut by the edge, gives depth more surely than ten objects far away.
+- **The sun low** (`hauteur` from 8 to 25) and from the side. It draws the shapes; from above, it flattens them.
+- **A human silhouette** gives the scale. Without it, a pyramid is any size you like.
+- **A single movement per shot**, slow enough to read. The next shot changes scale or direction.
+- Faces are simple: people from afar, from behind, or backlit. Up close, a real photo or a real video.
+- A whole film in 3D is tiring. It serves where filming is impossible: a vanished place, the inside of a thing, an impossible journey.
+- Text in volume: no. The title goes in a layer, it stays sharp.
 
-Le reste, lumière et focales : [volume.md](volume.md). Mouvements : [camera.md](camera.md).
+The rest, light and focal lengths: [volume.md](volume.md). Movements: [camera.md](camera.md).

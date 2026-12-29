@@ -1,20 +1,22 @@
 ---
 name: logiciel-motion-studio
-description: Travailler sur le code du logiciel Motion Studio (portail, MCP, crates Rust, paquets) : analyser un projet externe, réutiliser un composant, mesurer une optimisation, garder la documentation juste, lire moins. Jamais pour faire un film (skill `mde`).
+description: Work on the code of the Motion Studio software (portal, MCP, Rust crates, packages). Analyse an external project, reuse a component, measure an optimisation, keep the documentation right, read less. Also when asked in French to « travailler sur le code du logiciel », « analyser un projet externe » or « mesurer une optimisation ». Never to make a film (skill `mde`).
 version: 1.0.0
 ---
-# Travailler sur Motion Studio
+# Working on Motion Studio
 
-**Lire moins.** `limit` sur tous les outils `list_*`. S'appuyer sur `compact_summary` et les identifiants avant d'ouvrir une source. Un seul skill à la fois (`list_skills`, puis `get_skill`).
+Answer in the language of the person.
 
-**Analyser un projet externe.** `scan_external_project(project_id, local_path)` : cadre, couleurs CSS, composants. `tree_fingerprint` inchangé : ne pas recommencer. `list_projects` donne le résumé.
+**Read less.** `limit` on every `list_*` tool. Rely on `compact_summary` and the identifiers before opening a source. One skill at a time (`list_skills`, then `get_skill`).
 
-**Réutiliser avant de créer.** `search_components` d'abord. Ressemblance de 80 % ou plus : composant commun (`abstract`) ; 55 à 79 % : adaptateur (`adapter`) ; moins : garder séparés (`keep_separate`). `createBrandAdapter` garde l'identité de chaque projet.
+**Analyse an external project.** `scan_external_project(project_id, local_path)`: framework, CSS colours, components. `tree_fingerprint` unchanged: do not start again. `list_projects` gives the summary.
 
-**Optimiser avec une preuve.** Mesurer avant (`get_system_metrics`, `list_renders`, `node scripts/bench-3d.mjs` pour la 3D), changer une chose, mesurer après. Le cache SHA-256 évite de refaire les scènes inchangées. Rien de risqué sans test ni retour en arrière.
+**Reuse before creating.** `search_components` first. Similarity of 80% or more: shared component (`abstract`); 55 to 79%: adapter (`adapter`); less: keep separate (`keep_separate`). `createBrandAdapter` keeps the identity of each project.
 
-**Garder la documentation juste.** Un contrat API, un schéma SQLite, un outil MCP ou un skill change : `docs/doc-map.json` dit quelle page suit, dans le même commit. Vérifier avec `node scripts/check-docs-drift.mjs --self-test`.
+**Optimise with a proof.** Measure before (`get_system_metrics`, `list_renders`, `node scripts/bench-3d.mjs` for 3D), change one thing, measure after. The SHA-256 cache avoids redoing unchanged scenes. Nothing risky without a test and a way back.
 
-**Ne jamais toucher aux données de la personne.** Tout programme d'essai se lance avec `--data-dir` vers un dossier à part, même pour lire son aide : sans lui, il ouvre la vraie base et la migre.
+**Keep the documentation right.** An API contract, a SQLite schema, an MCP tool or a skill changes: `docs/doc-map.json` says which page follows, in the same commit. Check with `node scripts/check-docs-drift.mjs --self-test`.
 
-**Reprendre sans perdre.** Une mission longue tient son état dans un fichier de `docs/architecture/` : fait et vérifié, prochaine action, décisions. Non testé s'écrit « non testé ».
+**Never touch the data of the person.** Any test program is started with `--data-dir` pointing to a separate folder, even to read its help: without it, it opens the real database and migrates it.
+
+**Resume without losing.** A long mission keeps its state in a file of `docs/architecture/`: done and checked, next action, decisions. Not tested is written "not tested".

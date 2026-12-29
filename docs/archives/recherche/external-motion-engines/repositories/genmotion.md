@@ -1,24 +1,24 @@
-# Genmotion — `Afnanksalal/genmotion`
+# Genmotion: `Afnanksalal/genmotion`
 
-1. **Présentation générale** : `https://github.com/Afnanksalal/genmotion` — `4★`, licence `MIT`, langage `TypeScript`, dernier push vérifié `2026-09-10`. Moteur de motion design déclaratif articulé autour d'un Creative IR.
-2. **Architecture technique** : Représentation intermédiaire typée (`docs/IR.md`), workers natifs Skia envoyant les frames vers FFmpeg (`high` = 1920px CRF 14), serveur MCP (`src/mcp.ts`) et skill dédiée (`skills/genmotion/`).
-3. **Technologies utilisées** : TypeScript, Skia (workers natifs), FFmpeg, MCP.
-4. **Principales innovations** : Creative IR très propre, pistes typées (numérique, couleur perceptuelle, point, rect, discret, plus court angle), timing par ressort physique, chemins SVG mesurés (trim/follow) et compositions imbriquées avec détection de cycles.
-5. **Fonctionnalités réellement implémentées** :
+1. **General presentation**: `https://github.com/Afnanksalal/genmotion`, `4★`, licence `MIT`, language `TypeScript`, last push verified `2026-09-10`. Declarative motion design engine built around a Creative IR.
+2. **Technical architecture**: Typed intermediate representation (`docs/IR.md`), native Skia workers sending the frames to FFmpeg (`high` = 1920px CRF 14), MCP server (`src/mcp.ts`) and dedicated skill (`skills/genmotion/`).
+3. **Technologies used**: TypeScript, Skia (native workers), FFmpeg, MCP.
+4. **Main innovations**: Very clean Creative IR, typed tracks (numeric, perceptual colour, point, rect, discrete, shortest angle), timing by physical spring, measured SVG paths (trim/follow) and nested compositions with cycle detection.
+5. **Features really implemented**:
    - Creative IR (`docs/IR.md`).
-   - Contrats explicites (`CAPABILITY-CONTRACTS.md`) et registre média (`MEDIA-LEDGER.md`).
-   - Interpolation perceptuelle, ressorts physiques, ancres partagées et rejet de cycles.
-   - Serveur MCP (`src/mcp.ts`) et skill `skills/genmotion/`.
-6. **Forces** : Rigueur d'ingénierie remarquable pour un moteur programmable par IA : séparation claire données / temps / rendu, interpolation OKLab et physique réaliste.
-7. **Faiblesses** : Faible adoption communautaire (`4★`), coût d'intégration des workers natifs Skia.
-8. **Limites et problèmes techniques** : Basculer MDE vers Skia impliquerait une réécriture complète du rendu HTML/Tailwind/Shiki/Three.js existant.
-9. **Qualité de la documentation** : Très élevée pour la taille du dépôt (`docs/IR.md`, `CAPABILITY-CONTRACTS.md`, `MEDIA-LEDGER.md`).
-10. **Qualité des tests** : Architecture conçue autour de contrats vérifiables.
-11. **Qualité de l'intégration avec les agents IA** : Très bonne (`src/mcp.ts` + `skills/genmotion/`).
-12. **Fonctionnalités réutilisables dans MDE** :
-    - **Solveur de ressort analytique (`solveSpring`)**.
-    - **Interpolation couleur perceptuelle OKLab (`mixOklabHex`)**.
-    - **Bruit déterministe seedé (`seededNoise`)**.
-13. **Difficulté d'intégration dans MDE** : **Faible** pour les primitives mathématiques (`packages/artistique/src/physics.ts`) ; **Élevée** pour le backend Skia (rejeté).
-14. **Risques et incompatibilités** : Dépendance native Skia incompatible avec la légèreté CI et Windows sans binaire précompilé.
-15. **Recommandations** : Adopter les mathématiques (ressort, OKLab, bruit seedé) et faire évoluer MDE incrémentalement (**ADR-001**).
+   - Explicit contracts (`CAPABILITY-CONTRACTS.md`) and media ledger (`MEDIA-LEDGER.md`).
+   - Perceptual interpolation, physical springs, shared anchors and cycle rejection.
+   - MCP server (`src/mcp.ts`) and skill `skills/genmotion/`.
+6. **Strengths**: Remarkable engineering rigour for an engine programmable by AI: clear separation of data / time / render, OKLab interpolation and realistic physics.
+7. **Weaknesses**: Low community adoption (`4★`), cost of integrating the native Skia workers.
+8. **Limits and technical problems**: Switching MDE to Skia would imply a complete rewrite of the existing HTML/Tailwind/Shiki/Three.js render.
+9. **Quality of the documentation**: Very high for the size of the repository (`docs/IR.md`, `CAPABILITY-CONTRACTS.md`, `MEDIA-LEDGER.md`).
+10. **Quality of the tests**: Architecture designed around verifiable contracts.
+11. **Quality of the integration with AI agents**: Very good (`src/mcp.ts` + `skills/genmotion/`).
+12. **Features reusable in MDE**:
+    - **Analytical spring solver (`solveSpring`)**.
+    - **Perceptual OKLab colour interpolation (`mixOklabHex`)**.
+    - **Seeded deterministic noise (`seededNoise`)**.
+13. **Difficulty of integration in MDE**: **Low** for the mathematical primitives (`packages/artistique/src/physics.ts`); **High** for the Skia backend (rejected).
+14. **Risks and incompatibilities**: Native Skia dependency incompatible with a light CI and with Windows without a precompiled binary.
+15. **Recommendations**: Adopt the mathematics (spring, OKLab, seeded noise) and evolve MDE incrementally (**ADR-001**).

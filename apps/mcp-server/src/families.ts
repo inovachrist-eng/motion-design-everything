@@ -8,7 +8,7 @@ const FAMILIES: [string, RegExp][] = [
   ['Atelier', /^atelier_/],
   ['Method', /^(get_skill|list_skills|more_tools)$/],
   ['Long narrated film', /^film_/],
-  ['Media', /^(web_search|read_webpage|capture_webpage|search_stock_media|download_media|search_icons|extract_video_audio)$/],
+  ['Media', /^(web_search|read_webpage|capture_webpage|search_stock_media|download_media|search_icons|extract_video_audio|study_video)$/],
   ['Sound', /^(list_voices|generate_voiceover|analyze_rhythm|check_sound)$/],
   ['Check', /^(audit_mp4_output|get_system_metrics|compare_performance|generate_optimization_report)$/],
   ['Portal database, not needed for a film', /^(list_workspaces|create_workspace|list_projects|create_project|scan_external_project|create_video|create_scene|render_video|get_render_status|cancel_render|list_renders|search_components)$/],
@@ -18,7 +18,7 @@ const OLDER = 'Direct work on a .mde.json file, from the source code';
 export const familyOf = (tool: string): string => FAMILIES.find(([, is]) => is.test(tool))?.[0] ?? OLDER;
 
 /** What a film needs. The rest waits behind `more_tools` when the person chose the light mode. */
-const FOR_A_FILM = /^(project_(create|write|read|preview|render|render_status|remarks|share)|atelier_(search|use|save|feedback)|get_skill|check_sound|analyze_rhythm|search_stock_media|download_media|more_tools)$/;
+const FOR_A_FILM = /^(project_(create|write|read|preview|render|render_status|remarks|share|prepare_video)|atelier_(search|use|save|feedback)|get_skill|check_sound|analyze_rhythm|study_video|search_stock_media|download_media|more_tools)$/;
 export const isLight = (): boolean => process.env.MDE_OUTILS === 'film';
 
 type Kept = { enable(): void; disable(): void };

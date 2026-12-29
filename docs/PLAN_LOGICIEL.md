@@ -1,128 +1,128 @@
-# Plan : MDE, un logiciel à télécharger
+# Plan: MDE, software to download
 
-État : accepté le 27 décembre 2026. Un commit par lot, une preuve à la fin de chaque lot. L'avancement est dans le tableau des lots.
+State: accepted on 27 December 2026. One commit per lot, one proof at the end of each lot. Progress is in the table of lots.
 
-## Décisions prises
+## Decisions made
 
-| Sujet | Choix |
+| Subject | Choice |
 | --- | --- |
-| Plateformes | Windows x64 et Linux x64. Pas de 32 bits. |
-| Navigateur de rendu | Téléchargé au premier lancement, version fixée, empreinte vérifiée |
-| Voix | Edge en ligne avec avertissement ; Piper hors ligne en option, après vérification de la licence de chaque voix |
+| Platforms | Windows x64 and Linux x64. No 32-bit. |
+| Render browser | Downloaded at the first launch, fixed version, fingerprint checked |
+| Voice | Edge online with a warning; Piper offline as an option, after checking the licence of each voice |
 | Licence | Apache-2.0 |
-| Public | Créateurs non développeurs qui ont Claude Code |
-| `apps/dashboard` | Retiré : le portail le remplace, l'ancien reste dans Git |
-| Espace de travail | Un dossier choisi par la personne ou par l'IA. Un projet = un dossier |
-| Outils MCP | Environ 15, les anciens derrière une option |
-| Projets du portail | Les dossiers de films créés par l'IA |
-| Construction et essais | GitHub Actions, sur une branche poussée |
-| Portail | React et React Router, compilé en HTML, CSS et JS, servi par Rust |
+| Audience | Creators who are not developers and who have Claude Code |
+| `apps/dashboard` | Removed: the portal replaces it, the old one stays in Git |
+| Workspace | A folder chosen by the person or by the AI. One project = one folder |
+| MCP tools | About 15, the old ones behind an option |
+| Projects of the portal | The film folders created by the AI |
+| Build and tries | GitHub Actions, on a pushed branch |
+| Portal | React and React Router, compiled to HTML, CSS and JS, served by Rust |
 
-## Le dépôt, rangé pour une personne qui arrive
+## The repository, arranged for someone who arrives
 
-| Dossier | Rôle |
+| Folder | Role |
 | --- | --- |
-| `portail/` | L'interface, en React |
-| `crates/` | Le programme, en Rust |
-| `packages/` | Les moteurs vidéo |
-| `apps/mcp-server/` | Les outils que l'IA utilise |
-| `.agents/skills/` | Le savoir-faire |
-| `scripts/` | Les commandes |
-| `docs/`, `docs/archives/` | Les explications ; les anciens plans |
+| `portail/` | The interface, in React |
+| `crates/` | The program, in Rust |
+| `packages/` | The video engines |
+| `apps/mcp-server/` | The tools the AI uses |
+| `.agents/skills/` | The know-how |
+| `scripts/` | The commands |
+| `docs/`, `docs/archives/` | The explanations; the old plans |
 
-Aucun autre fichier ne les importe, donc à retirer si tu es d'accord : `apps/render-worker`, `packages/media-engine`, `packages/scene-library`, `packages/video-engine`.
+No other file imports them, so to be removed if you agree: `apps/render-worker`, `packages/media-engine`, `packages/scene-library`, `packages/video-engine`.
 
-## Où vont les fichiers
+## Where the files go
 
-Un projet est un dossier, avec un seul chemin à donner à l'IA :
+A project is a folder, with a single path to give to the AI:
 
 ```text
-<espace de travail>/le-pain-leve/
-  VISION.md     l'idée, écrite à la création
-  film.json     le film
+<workspace>/le-pain-leve/
+  VISION.md     the idea, written at creation
+  film.json     the film
   medias/  voix/
-  sorties/      v01.mp4, v02.mp4 : seulement des vidéos finies
+  sorties/      v01.mp4, v02.mp4: only finished videos
 ```
 
-L'espace se choisit dans les Réglages, ou par l'outil MCP `workspace`. Au départ, c'est `Vidéos/Motion Studio` (`films/` quand on travaille dans le dépôt).
+The workspace is chosen in the Settings, or with the MCP tool `workspace`. At the start, it is `Vidéos/Motion Studio` (`films/` when working in the repository).
 
-Tout le reste (base, caches, brouillons de rendu, navigateur) va dans `%LOCALAPPDATA%\MotionStudio` sous Windows et `~/.local/share/MotionStudio` sous Linux.
+Everything else (database, caches, render drafts, browser) goes in `%LOCALAPPDATA%\MotionStudio` on Windows and `~/.local/share/MotionStudio` on Linux.
 
 ## Architecture
 
 ```text
-Développement                          Produit livré
+Development                            Delivered product
 portail/ (React, Vite, port 4790)      MotionStudio (Rust, 127.0.0.1:4789)
-   │ /api et /api/ws relayés              ├── /          le portail compilé, dans l'exécutable
-   ▼                                      ├── /api/*     la couche API
-MotionStudio (Rust, port 4789)            ├── /api/ws    le direct : étapes, progression, erreurs
+   │ /api and /api/ws relayed             ├── /          the compiled portal, in the executable
+   ▼                                      ├── /api/*     the API layer
+MotionStudio (Rust, port 4789)            ├── /api/ws    live: steps, progress, errors
                                           ├── /mcp       Claude Code
-                                          └── file SQLite → moteurs Node, navigateur, FFmpeg
+                                          └── SQLite queue → Node engines, browser, FFmpeg
 ```
 
-La logique vient du portail ESP32 de SCL Service Game : React compilé, servi par le programme natif, un seul client API, un contrat testé des deux côtés.
+The logic comes from the ESP32 portal of SCL Service Game: compiled React, served by the native program, a single API client, a contract tested on both sides.
 
-| Dans SCL (C++) | Dans MDE (Rust) |
+| In SCL (C++) | In MDE (Rust) |
 | --- | --- |
-| `sync-dist-to-cpp` copie le portail dans la carte | Le portail est inclus dans l'exécutable : aucun chemin à trouver |
-| `services/api.ts`, un seul client HTTP | `services/api/`, un seul client, délais, erreurs avec code |
-| `CONTRAT.md` et `esp32Routes.test.ts` | Types TypeScript et référence d'API générés depuis Rust ; la CI échoue s'ils diffèrent |
-| File d'une requête à la fois, pour ménager la carte | Inutile ici : Rust répond en parallèle |
-| `HashRouter` (`#/admin`) | Adresses normales (`/films/x`), Rust renvoie le portail pour les pages inconnues |
-| Interrogation toutes les 3 s | WebSocket, avec reprise après coupure |
+| `sync-dist-to-cpp` copies the portal into the board | The portal is included in the executable: no path to find |
+| `services/api.ts`, a single HTTP client | `services/api/`, a single client, timeouts, errors with a code |
+| `CONTRAT.md` and `esp32Routes.test.ts` | TypeScript types and API reference generated from Rust; CI fails if they differ |
+| Queue of one request at a time, to spare the board | Not needed here: Rust answers in parallel |
+| `HashRouter` (`#/admin`) | Normal addresses (`/films/x`), Rust returns the portal for unknown pages |
+| Polling every 3 s | WebSocket, resuming after a cut |
 
-Le portail ne lit jamais un fichier ni SQLite : tout passe par l'API. Le MCP utilise la même API et la même file.
+The portal never reads a file or SQLite: everything goes through the API. The MCP uses the same API and the same queue.
 
-### Le portail
+### The portal
 
 ```text
 portail/src/
-  app/          routes, thème, langue
-  pages/        une page = moins de 100 lignes
+  app/          routes, theme, language
+  pages/        one page = fewer than 100 lines
   features/     films, rendus, connexion, voix, docs, reglages
-  services/     api/ (client, types générés), direct.ts (WebSocket)
-  hooks/  components/  locales/  assets/ (polices embarquées)
+  services/     api/ (client, generated types), direct.ts (WebSocket)
+  hooks/  components/  locales/  assets/ (embedded fonts)
 ```
 
-| Adresse | Ce qu'on y fait |
+| Address | What you do there |
 | --- | --- |
-| `/` | Voir ce qui tourne, ce qui a échoué, les dernières vidéos |
-| `/films`, `/films/:id` | Ouvrir un film : scènes, fichiers, versions, vidéo |
-| `/rendus`, `/rendus/:id` | La file, puis la frise d'un rendu : étapes, durées, erreurs |
-| `/connexion` | Connecter Claude Code, jetons, lecture seule |
-| `/voix`, `/bibliotheque` | Écouter les voix ; galerie animée des objets et transitions |
-| `/docs/*`, `/reglages` | Aide hors ligne ; langue, thème, rendus simultanés |
+| `/` | See what is running, what failed, the latest videos |
+| `/films`, `/films/:id` | Open a film: scenes, files, versions, video |
+| `/rendus`, `/rendus/:id` | The queue, then the timeline of a render: steps, durations, errors |
+| `/connexion` | Connect Claude Code, tokens, read-only |
+| `/voix`, `/bibliotheque` | Listen to the voices; animated gallery of objects and transitions |
+| `/docs/*`, `/reglages` | Offline help; language, theme, simultaneous renders |
 
 ## Lots
 
-| Lot | Contenu | Terminé quand |
+| Lot | Content | Finished when |
 | --- | --- | --- |
-| 1. Le beau portail, branché | Direction visuelle, thèmes clair et sombre, barre latérale, Accueil et Films avec de vraies données ; client API unique, types générés, erreurs à codes ; portail inclus dans l'exécutable ; contrôle d'origine corrigé | L'exécutable seul, lancé d'un autre dossier, affiche les vrais films ; captures en grand et en 390 px validées |
-| 2. Paquet portable | Zip Windows et Linux avec moteurs, Node, FFmpeg, skills, polices ; premier lancement ; plus de rendu de secours caché ; port occupé expliqué ; une seule instance | Sur une machine propre de GitHub : dézipper, lancer, rendre une vidéo avec voix, images comparées au dépôt |
-| 3. File de rendus | Une seule file SQLite, priorité, pause, annulation, reprise ; page Rendus en direct | 2 films demandés ensemble finissent ; temps et mémoire mesurés avec 1, 2 et 3 rendus |
-| 4. MCP par le port | `/mcp`, jetons, lecture seule, environ 15 outils, page Connexion | Claude Code se connecte en une commande et rend un film ; une écriture en lecture seule est refusée |
-| 5. Icône | Menu complet, états, démarrage automatique, Linux sans icône | Chaque action du menu existe aussi dans le portail et en ligne de commande |
-| 6. Langues | Français, anglais, un fichier par langue | Un test échoue s'il manque une clé |
-| 7. Aide `/docs` | Guides hors ligne, références générées | Une personne neuve va du zip à la première vidéo avec l'aide seule |
-| 8. Outils de motion design | Liste classée, choix de l'utilisateur, puis réalisation | Chaque outil choisi fait un film |
+| 1. The beautiful portal, connected | Visual direction, light and dark themes, sidebar, Home and Films with real data; single API client, generated types, errors with codes; portal included in the executable; origin check fixed | The executable alone, launched from another folder, shows the real films; captures at full size and at 390 px validated |
+| 2. Portable package | Windows and Linux zip with engines, Node, FFmpeg, skills, fonts; first launch; no more hidden fallback render; busy port explained; a single instance | On a clean GitHub machine: unzip, launch, render a video with a voice, frames compared with the repository |
+| 3. Render queue | A single SQLite queue, priority, pause, cancel, resume; live Renders page | 2 films requested together finish; time and memory measured with 1, 2 and 3 renders |
+| 4. MCP through the port | `/mcp`, tokens, read-only, about 15 tools, Connection page | Claude Code connects in one command and renders a film; a write in read-only mode is refused |
+| 5. Icon | Full menu, states, automatic start, Linux without an icon | Every action of the menu also exists in the portal and on the command line |
+| 6. Languages | French, English, one file per language | A test fails if a key is missing |
+| 7. `/docs` help | Offline guides, generated references | A new person goes from the zip to the first video with the help alone |
+| 8. Motion design tools | Ranked list, choice by the user, then making them | Each chosen tool makes a film |
 
-Changement par rapport à l'ordre demandé : le portail passe du cinquième au premier lot, avec ses pages Accueil et Films. Les autres pages arrivent avec le lot qui les alimente, pour ne jamais afficher de fausses données.
+Change from the order requested: the portal moves from the fifth to the first lot, with its Home and Films pages. The other pages arrive with the lot that feeds them, so as never to show false data.
 
-## Avancement
+## Progress
 
-| Lot | État |
+| Lot | State |
 | --- | --- |
-| 1 | Fait : portail embarqué, vrais films, types générés, origine contrôlée |
-| 2 | Paquet fabriqué et essayé par `.github/workflows/pipeline.yml`, publié par `release.yml`. Reste : comparer les images avec celles du dépôt |
-| 3 | File commune au portail et au MCP, pause, arrêt, reprise. Reste : mesurer 2 et 3 rendus simultanés, changer la priorité depuis le portail |
-| 4 | Six outils de projet ajoutés, par stdio. Reste : `/mcp` par le port, jetons, lecture seule, tri des anciens outils |
-| 5 à 8 | À faire |
+| 1 | Done: embedded portal, real films, generated types, origin checked |
+| 2 | Package built and tried by `.github/workflows/pipeline.yml`, published by `release.yml`. Left: compare the frames with those of the repository |
+| 3 | Queue shared by the portal and the MCP, pause, stop, resume. Left: measure 2 and 3 simultaneous renders, change the priority from the portal |
+| 4 | Six project tools added, over stdio. Left: `/mcp` through the port, tokens, read-only, sorting the old tools |
+| 5 to 8 | To do |
 
-## Risques connus
+## Known risks
 
-- FFmpeg est embarqué en GPL v3, avec sa licence et l'adresse de son code source.
-- GSAP : sa licence gratuite exclut certains outils visuels d'animation concurrents de Webflow. À trancher avant toute publication.
-- Bruitages Pixabay : leur licence interdit de les distribuer en fichiers séparés. Le logiciel à télécharger ne les contient pas et calcule les siens (`soundFile`). Reste : les remplacer aussi dans le dépôt public, après écoute comparée.
-- Segoe UI et Bahnschrift n'existent pas sous Linux : polices libres embarquées, films existants inchangés.
-- Programme non signé : Windows peut afficher un avertissement.
-- Aligner une voix fournie par l'utilisateur demande Python et un modèle : hors du premier paquet.
+- FFmpeg is embedded under GPL v3, with its licence and the address of its source code.
+- GSAP: its free licence excludes some visual animation tools that compete with Webflow. To be settled before any publication.
+- Pixabay sound effects: their licence forbids distributing them as separate files. The software to download does not contain them and computes its own (`soundFile`). Left: replace them in the public repository too, after a listening comparison.
+- Segoe UI and Bahnschrift do not exist on Linux: free fonts embedded, existing films unchanged.
+- Unsigned program: Windows may show a warning.
+- Aligning a voice supplied by the user needs Python and a model: outside the first package.

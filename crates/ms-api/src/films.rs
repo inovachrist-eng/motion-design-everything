@@ -77,7 +77,11 @@ async fn detail(State(s): State<AppState>, Path(id): Path<String>) -> Answer<Fil
     Ok(Json(s.queue.library().detail(&id, renders).await?))
 }
 
-async fn send_file(path: PathBuf, req: Request, keep: &'static str) -> Result<Response, ApiError> {
+pub async fn send_file(
+    path: PathBuf,
+    req: Request,
+    keep: &'static str,
+) -> Result<Response, ApiError> {
     let mut res = ServeFile::new(path)
         .try_call(req)
         .await

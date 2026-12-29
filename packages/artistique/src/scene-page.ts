@@ -125,17 +125,28 @@ function runtime(this: void, given: { data: unknown; media: unknown; words: { w:
   };
 }
 
+/** Width and height of a JPEG, read in its first bytes: a component frames a face without waiting for the picture. */
+function sizeOfJpeg(file: string): { width: number; height: number } | undefined {
+  if (!fs.existsSync(file)) return undefined;
+  const b = fs.readFileSync(file);
+  for (let i = 2; i + 9 < b.length && b[i] === 0xff; i += 2 + b.readUInt16BE(i + 2)) {
+    const kind = b[i + 1]!;
+    if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind)) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+  }
+  return undefined;
+}
+
 /** Reads the page of a `custom-tailwind` scene and gives it the project's data, pictures and spoken words. */
 export function loadScenePage(from: string | { page: string }, given: { data: Record<string, unknown>; assets: Record<string, string>; startSec: number; durationSec?: number | undefined; bpm?: number | undefined; root?: string }): string {
   if (typeof from === 'string' && !fs.existsSync(from)) throw new Error(`Scene page not found: ${from}`);
   const page = typeof from === 'string' ? readPage(from, given.root ?? path.dirname(from)) : from.page;
-  const media: Record<string, string | { url: string; count: number; fps: number }> = {};
+  const media: Record<string, string | { url: string; count: number; fps: number; width?: number; height?: number }> = {};
   for (const [id, src] of Object.entries(given.assets)) {
     if (!pageUses(page, 'media', id)) continue;
     if (CLIP.test(src)) {
       const dir = extractFrames(src, MAX_CLIP_SEC * CLIP_FPS, { num: CLIP_FPS, den: 1 }, path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'mde8/clips'));
       // The render server turns file:/// links into its own, so the folder link stays whole.
-      media[id] = { url: `${pathToFileURL(dir).href}/`, count: fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).length, fps: CLIP_FPS };
+      media[id] = { url: `${pathToFileURL(dir).href}/`, count: fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).length, fps: CLIP_FPS, ...sizeOfJpeg(path.join(dir, '00001.jpg')) };
       continue;
     }
     const mime = MIME[path.extname(src).toLowerCase()];
@@ -144,9 +155,12 @@ export function loadScenePage(from: string | { page: string }, given: { data: Re
     if (size > MAX_IMAGE_BYTES) throw new Error(`Image "${id}" is too heavy for a scene page (${Math.round(size / 1048576)} MB, 12 at most)`);
     media[id] = `data:${mime};base64,${fs.readFileSync(src).toString('base64')}`;
   }
-  const words = Object.values(given.data).filter(isTranscript)
+  // A scene written in JSON names what it reads: it only carries that, so a change elsewhere does not draw it again.
+  const reads = ([k, v]: [string, unknown]) => typeof from === 'string' || pageUses(page, 'data', k, v) || (!isTranscript(v) && /\bMDE\s*\.\s*data\b(?!\s*(\.|\[\s*["'`]))/.test(page));
+  const carried = Object.entries(given.data).filter(reads);
+  const words = carried.map(([, v]) => v).filter(isTranscript)
     .flatMap((t) => t.words.map((w) => ({ w: w.w, start: w.start / t.sampleRate - given.startSec, end: w.end / t.sampleRate - given.startSec })));
-  const data = Object.fromEntries(Object.entries(given.data).filter(([, v]) => !isTranscript(v)));
+  const data = Object.fromEntries(carried.filter(([, v]) => !isTranscript(v)));
   const json = JSON.stringify({ data, media, words, startSec: given.startSec, durationSec: given.durationSec ?? null, bpm: given.bpm ?? null }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
   return `<script>(${runtime.toString()})(${json})</script>\n${page}`;
 }

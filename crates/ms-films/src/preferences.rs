@@ -16,7 +16,7 @@ impl Default for Preferences {
             power: Power::Normal,
             profile: "preview".into(),
             cache_gb: 4,
-            open_portal: false,
+            open_portal: true,
             ai_saving: false,
         }
     }

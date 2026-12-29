@@ -28,26 +28,50 @@ impl Atelier {
     /// Avec `flou_mouvement`, ce qui bouge est la moyenne de plusieurs instants ; ce qui ne bouge pas n'en coûte qu'un.
     pub fn dessine(&mut self, c: &Carte, t: f32) {
         let pose = self.p.scene.flou_mouvement.unwrap_or(0.).clamp(0., 1.) / self.ips.max(1.);
-        let n = if self.somme.is_some() {
-            ((self.bouge(t - pose / 2., t + pose / 2.) / PAS_FLOU).ceil() as u32).clamp(1, PARTS)
+        let compte = |d: f32| ((d / PAS_FLOU).ceil() as u32).clamp(1, PARTS);
+        let [n, tous] = if self.somme.is_some() {
+            self.bouge(t - pose / 2., t + pose / 2.).map(compte)
+        } else {
+            [1, 1]
+        };
+        self.morceaux = (tous as f32 / n as f32).round();
+        let part = pose / n as f32;
+        let mut calcul = 0.;
+        let mut noms = vec![];
+        // Without a card, the processor imitates one: each instant is long enough on its own.
+        let ensemble = if c.niveau.lissage > 1 {
+            (POINTS_ENVOI / (self.l * self.h)).max(1)
         } else {
             1
         };
-        let part = pose / n as f32;
-        let mut calcul = 0.;
+        let mut e = c.dev.create_command_encoder(&Default::default());
         for k in 0..n {
             let a = t - pose / 2. + part * k as f32;
-            calcul += self.instant(c, a.max(0.), a.max(0.) + part, k, n);
+            calcul += self.instant(c, &mut e, &mut noms, [a.max(0.), a.max(0.) + part], [k, n]);
+            if (k + 1).is_multiple_of(ensemble) && k + 1 < n {
+                let suite = c.dev.create_command_encoder(&Default::default());
+                self.porteur.finish_and_recall_on_submit(&e);
+                c.queue.submit([std::mem::replace(&mut e, suite).finish()]);
+            }
         }
-        if c.chrono.is_some() {
+        self.porteur.finish_and_recall_on_submit(&e);
+        self.prets.push(e.finish());
+        if c.niveau.lissage == 1 {
+            // The imitated card of Linux reads a picture it has not finished when both travel together: black tiles.
+            c.queue.submit(self.prets.drain(..));
+        }
+        if let Some(q) = &c.chrono {
+            c.queue.submit(self.prets.drain(..));
+            dit_chrono(c, q, &noms);
             eprintln!("instants {n}  processeur {calcul:.1} ms");
         }
     }
 
     /// Le plus grand chemin fait dans l'image entre deux instants, en pixels, hors nuées de points et de traits : elles ont leur flou à elles.
-    pub(super) fn bouge(&self, a: f32, b: f32) -> f32 {
+    /// First by what the camera sees at one of the two instants, then by everything, hidden or not.
+    pub(super) fn bouge(&self, a: f32, b: f32) -> [f32; 2] {
         let (a, b) = (a.max(0.), b.max(0.));
-        let ((oa, _, va), (_, _, vb)) = (self.camera(a), self.camera(b));
+        let ((oa, _, va), (ob, _, vb)) = (self.camera(a), self.camera(b));
         let moitie = vec2(self.l as f32, self.h as f32) / 2.;
         let ecart = |p: Vec3, q: Vec3| {
             let (x, y) = (va * p.extend(1.), vb * q.extend(1.));
@@ -60,7 +84,59 @@ impl Atelier {
             }
             ((x - y).truncate() * moitie).length()
         };
-        let mut plus = 0f32;
+        // The same rule as `choisit`: inside the picture, and larger than a pixel.
+        let voit = |vp: Mat4, o: Oeil| {
+            let (plans, petit) = (plans_de(vp), pixel(self.h, &o));
+            move |c: Vec3, r: f32| {
+                plans.iter().all(|f| f.dot(c.extend(1.)) > -r) && r > petit * (c - o.ro).length()
+            }
+        };
+        let (vu_a, vu_b) = (voit(va, oa), voit(vb, ob));
+        let mut plus = [0f32; 2];
+        let mut note = |d: f32, vu: bool| {
+            plus[1] = plus[1].max(d);
+            if vu {
+                plus[0] = plus[0].max(d);
+            }
+        };
+        let bouts = |m: Mat4, r: f32| {
+            [Vec3::ZERO, Vec3::X * r, Vec3::Y * r, Vec3::Z * r].map(|d| m.transform_point3(d))
+        };
+        let mut un_objet = false;
+        for lot in &self.lots {
+            if let Some(f) = &lot.fixes {
+                un_objet |= f.iter().any(|(_, c, r)| vu_a(*c, *r) || vu_b(*c, *r));
+                continue;
+            }
+            let Some((no, ..)) = lot.objet else {
+                continue;
+            };
+            let o = &self.p.objets[no];
+            let r = (lot.maille.haut * lot.grosseur).max_element();
+            let boule = |m: Mat4| {
+                let m = m * Mat4::from_scale(lot.grosseur);
+                let e = [m.x_axis, m.y_axis, m.z_axis].map(|x| x.truncate().length());
+                (
+                    m.transform_point3(lot.maille.centre),
+                    lot.maille.rayon * e[0].max(e[1]).max(e[2]),
+                )
+            };
+            let (x, y) = (self.p.places(o, a), self.p.places(o, b));
+            // Beyond 200 copies they are not all measured: the camera answers for the others.
+            un_objet |= x.len().max(y.len()) > 200;
+            for x in x.iter().chain(&y).take(400) {
+                let (c, r) = boule(x.m.into());
+                un_objet |= vu_a(c, r) || vu_b(c, r);
+            }
+            for (x, y) in x.iter().zip(&y).take(200) {
+                let (x, y) = (x.m.into(), y.m.into());
+                let ((c, k), (d, l)) = (boule(x), boule(y));
+                let vu = vu_a(c, k) || vu_b(d, l);
+                for (p, q) in bouts(x, r).into_iter().zip(bouts(y, r)) {
+                    note(ecart(p, q), vu);
+                }
+            }
+        }
         // La caméra, vue sur ce qui est près du sujet.
         if !self.lots.is_empty() {
             let (inv, loin) = (va.inverse(), (oa.ro - oa.ta).length() * 0.6);
@@ -69,47 +145,24 @@ impl Atelier {
                     vec3((k % 3) as f32 - 1., (k / 3) as f32 - 1., 0.9) * vec3(0.9, 0.9, 1.),
                 );
                 let p = oa.ro + (q - oa.ro).normalize_or_zero() * loin;
-                plus = plus.max(ecart(p, p));
+                note(ecart(p, p), un_objet);
             }
         }
-        let bouts = |m: Mat4, r: f32| {
-            [Vec3::ZERO, Vec3::X * r, Vec3::Y * r, Vec3::Z * r].map(|d| m.transform_point3(d))
-        };
-        for (lot, no) in self.lots.iter().filter_map(|l| Some((l, l.objet?.0))) {
-            if lot.fixes.is_some() {
-                continue;
-            }
-            let o = &self.p.objets[no];
-            let r = (lot.maille.haut * lot.grosseur).max_element();
-            for (x, y) in self
-                .p
-                .places(o, a)
-                .iter()
-                .zip(&self.p.places(o, b))
-                .take(200)
-            {
-                for (p, q) in bouts(x.m.into(), r).into_iter().zip(bouts(y.m.into(), r)) {
-                    plus = plus.max(ecart(p, q));
-                }
-            }
-        }
-        for n in self
-            .p
-            .scene
-            .nuees
-            .iter()
-            .flatten()
+        for n in (self.p.scene.nuees.iter().flatten())
             .filter(|n| matches!(n.genre(), "voile" | "plaque"))
         {
-            for (p, q) in bouts(self.p.etat(n, a).monde, 1.)
-                .into_iter()
-                .zip(bouts(self.p.etat(n, b).monde, 1.))
-            {
-                plus = plus.max(ecart(p, q));
+            let (x, y) = (self.p.etat(n, a), self.p.etat(n, b));
+            let vu = x.eclat > 0. || y.eclat > 0.;
+            for (p, q) in bouts(x.monde, 1.).into_iter().zip(bouts(y.monde, 1.)) {
+                note(ecart(p, q), vu);
             }
         }
         plus
     }
+}
+/// How small a thing is before it is not drawn, for each metre away from the camera.
+pub(super) fn pixel(h: u32, o: &Oeil) -> f32 {
+    0.7 / (h as f32 * o.foc)
 }
 
 /// La boîte de lumière qui couvre une tranche de ce que voit la caméra, calée sur la grille pour ne pas scintiller.

@@ -1,67 +1,77 @@
-# Architecture Globale — Motion Studio
+# Overall Architecture: Motion Studio
 
-## 1. Décision Fondamentale : Option A (Hybride Rust + Node.js)
+## 1. Founding Decision: Option A (Rust + Node.js Hybrid)
 
-Motion Studio adopte une architecture à **deux plans complémentaires** :
+> Since 0.5.0 the interface is the native window. The React dashboard described below is the former portal: it stays served for the voices and the layouts.
 
-1. **Control Plane & OS Runtime (Rust — `MotionStudio.exe`)**
-   - Un seul exécutable Windows léger (sans console en production via `windows_subsystem = "windows"`).
-   - Icône dans la zone de notification Windows (`tray-icon` + `muda`) permettant d'ouvrir l'interface, consulter l'état et arrêter proprement.
-   - Serveur HTTP + WebSocket/SSE (`axum` + `tokio`) lié strictement à `127.0.0.1:PORT`.
-   - Propriétaire exclusif de SQLite (`sqlx`), de la file de jobs, des logs structurés (`tracing`), du monitoring Windows (`ms-metrics`) et de la sécurité des chemins.
-   - Superviseur de processus (`ms-worker-host`) utilisant les **Windows Job Objects** pour garantir qu'aucun processus enfant (Node.js, Chromium, FFmpeg) ne reste orphelin.
+Motion Studio adopts an architecture with **two complementary planes**:
 
-2. **Creative & Render Plane (Node.js — Worker managé + Dashboard React)**
-   - **Dashboard (`apps/dashboard`)** : React 19 + Vite 8 + TypeScript + Tailwind CSS v4, servi directement par `MotionStudio.exe`.
-   - **Render Worker (`apps/render-worker`)** : lancé à la demande par Rust (avec idle timeout configurable), communiquant en JSON-RPC sur stdio/IPC local. Héberge **Remotion** (+ adaptateur optionnel **HyperFrames**) et l'ensemble des bibliothèques créatives JS/TS.
+1. **Control Plane & OS Runtime (Rust, `MotionStudio.exe`)**
+   - A single light Windows executable (no console in production, through `windows_subsystem = "windows"`).
+   - Icon in the Windows notification area (`tray-icon` + `muda`) to open the window and stop cleanly.
+   - The interface: a native window (`crates/ms-app`, egui on wgpu), on the main thread of the program. It calls `ms-films` directly.
+   - HTTP + WebSocket/SSE server (`axum` + `tokio`) bound strictly to `127.0.0.1:PORT`.
+   - Sole owner of SQLite (`sqlx`), the job queue, the structured logs (`tracing`), Windows monitoring (`ms-metrics`) and path security.
+   - Process supervisor (`ms-worker-host`) using **Windows Job Objects** to guarantee that no child process (Node.js, Chromium, FFmpeg) is left orphaned.
 
-## 2. Cartographie des Bibliothèques Frontend & Vidéo
+2. **Creative & Render Plane (Node.js: managed Worker + React Dashboard)**
+   - **Dashboard (`apps/dashboard`)**: React 19 + Vite 8 + TypeScript + Tailwind CSS v4, served directly by `MotionStudio.exe`.
+   - **Render Worker (`apps/render-worker`)**: started on demand by Rust (with a configurable idle timeout), communicating in JSON-RPC over stdio/local IPC. Hosts **Remotion** (+ optional **HyperFrames** adapter) and all the JS/TS creative libraries.
 
-Toutes les bibliothèques installées dans `apps/dashboard` trouvent leur place exacte sans duplication :
+## 2. Map of the Frontend & Video Libraries
 
-| Bibliothèque | Rôle dans le Dashboard (`apps/dashboard`) | Rôle dans le Moteur Vidéo (`packages/video-engine`) | Orchestration Rust |
+Every library installed in `apps/dashboard` has its exact place, without duplication:
+
+| Library | Role in the Dashboard (`apps/dashboard`) | Role in the Video Engine (`packages/video-engine`) | Rust orchestration |
 |---|---|---|---|
-| **GSAP + `@gsap/react`** | Scrubbing timeline, courbes d'easing interactives | Timelines complexes & kinetic typography synchronisées frame-par-frame (`tl.progress(frame / totalFrames)`) | Profil de rendu, métriques par frame |
-| **Motion** | Transitions d'interface, modals, drawers, micro-interactions | Transitions déclaratives de composants UI dans les démos produit | Compilé par Vite/Remotion |
-| **Three.js** | Prévisualisation 3D & inspecteur de caméra | Scènes 3D déterministes pilotées par numéro de frame | Monitoring GPU/VRAM/RAM + limite de concurrence |
-| **Lottie** | Prévisualisation d'assets vectoriels | Animations vectorielles JSON synchronisées à la frame | Indexation & cache SHA-256 |
-| **Lucide** | Jeu d'icônes unique (`currentColor`) | Icônes vectorielles nettes jusqu'en 4K | Indexation registre |
-| **Tailwind CSS v4** | Design system complet Bleu/Vert/Noir | Styling des scènes & templates avec injection dynamique des tokens BrandKit | Stockage BrandKit en SQLite |
-| **FFmpeg** | — | Encodage final, proxies, concaténation de scènes cachées, audio | Piloté directement par Rust |
+| **GSAP + `@gsap/react`** | Timeline scrubbing, interactive easing curves | Complex timelines & kinetic typography synchronised frame by frame (`tl.progress(frame / totalFrames)`) | Render profile, metrics per frame |
+| **Motion** | Interface transitions, modals, drawers, micro-interactions | Declarative transitions of UI components in product demos | Compiled by Vite/Remotion |
+| **Three.js** | 3D preview & camera inspector | Deterministic 3D scenes driven by frame number | GPU/VRAM/RAM monitoring + concurrency limit |
+| **Lottie** | Preview of vector assets | JSON vector animations synchronised to the frame | Indexing & SHA-256 cache |
+| **Lucide** | Single icon set (`currentColor`) | Vector icons that stay sharp up to 4K | Registry indexing |
+| **Tailwind CSS v4** | Complete Blue/Green/Black design system | Styling of scenes & templates with dynamic injection of BrandKit tokens | BrandKit storage in SQLite |
+| **FFmpeg** | — | Final encoding, proxies, concatenation of cached scenes, audio | Driven directly by Rust |
 
-## 3. Sécurité Locale
+## 3. Local Security
 
-- Bind exclusif sur `127.0.0.1` (jamais `0.0.0.0` par défaut).
-- Token de session local généré au démarrage + vérification stricte des en-têtes `Host` et `Origin` (anti-CSRF / anti-DNS rebinding).
-- Validation canonique des chemins + **allowlist explicite** des dossiers de projets connectés (protection path traversal).
-- Isolation d'exécution : le code généré par les agents IA (scènes, composants) s'exécute uniquement dans le worker Node.js non privilégié, jamais dans le runtime Rust.
+- Binds exclusively to `127.0.0.1` (never `0.0.0.0` by default).
+- Local session token generated at startup + strict check of the `Host` and `Origin` headers (anti-CSRF / anti-DNS rebinding).
+- Canonical path validation + **explicit allowlist** of the connected project folders (path traversal protection).
+- Execution isolation: code generated by AI agents (scenes, components) runs only in the unprivileged Node.js worker, never in the Rust runtime.
 
-## 4. Design System (Adapté de `vision-frontend`)
+## 4. Design System (Adapted from `vision-frontend`)
 
-- **Palette** :
-  - Surfaces sombres techniques : `#090A0D` (canvas), `#111318` (panneaux), `#181B22` (cartes), bordures `rgb(255 255 255 / 8%)` et `16%`.
-  - **Bleu structurant** (`#3B82F6` / `#2563EB`) : navigation active, sélection timeline, focus, série principale de charts.
-  - **Vert opérationnel** (`#10B981` / `#22C55E`) : état sain, progression active, rendus réussis, gains de performance.
-  - Sémantique stricte : ambre (attente/avertissement), rouge (erreur/régression).
-- **Règles héritées de `vision-frontend`** : rayons stricts (`0`, `6px`, `12px`, `full`), bordures `1px` avant ombres, glassmorphisme limité aux surfaces flottantes (jamais 2 couches, fallback opaque), icônes `lucide-react` uniquement, loaders gris neutres, charts Recharts alimentés exclusivement par des données réelles, accessibilité WCAG 2.2 AA.
+- **Palette**:
+  - Technical dark surfaces: `#090A0D` (canvas), `#111318` (panels), `#181B22` (cards), borders `rgb(255 255 255 / 8%)` and `16%`.
+  - **Structuring blue** (`#3B82F6` / `#2563EB`): active navigation, timeline selection, focus, main series of charts.
+  - **Operational green** (`#10B981` / `#22C55E`): healthy state, active progress, successful renders, performance gains.
+  - Strict semantics: amber (waiting/warning), red (error/regression).
+- **Rules inherited from `vision-frontend`**: strict radii (`0`, `6px`, `12px`, `full`), `1px` borders before shadows, glassmorphism limited to floating surfaces (never 2 layers, opaque fallback), `lucide-react` icons only, neutral grey loaders, Recharts charts fed exclusively with real data, WCAG 2.2 AA accessibility.
 
 
-## 5. Évolution MDE v5 & Unification Rust ↔ Artistique
-- `crates/ms-worker-host/src/lib.rs` délègue désormais les scènes Artistique (`voiceover` / `renderer: "artistique"`) à `scripts/render-artistique.mjs` (avec fallback `lavfi`).
-- `crates/ms-api/src/lib.rs` valide l'en-tête `Host` (anti-DNS-rebinding) et `X-Motion-Studio-Token` lorsque `MOTION_STUDIO_SESSION_TOKEN` est défini.
-- Documentation détaillée : `docs/architecture/mde-engine.md`, `docs/architecture/master-step-plan.md`, `docs/architecture/transitions-plan.md`.
+## 5. MDE v5 Evolution & Rust ↔ Artistique Unification
+- `crates/ms-worker-host/src/lib.rs` now delegates Artistique scenes (`voiceover` / `renderer: "artistique"`) to `scripts/render-artistique.mjs` (with a `lavfi` fallback).
+- `crates/ms-api/src/lib.rs` validates the `Host` header (anti-DNS rebinding) and `X-Motion-Studio-Token` when `MOTION_STUDIO_SESSION_TOKEN` is set.
+- Detailed documentation: `docs/architecture/mde-engine.md`, `docs/architecture/master-step-plan.md`, `docs/architecture/transitions-plan.md`.
 
-## Films, file des rendus et portail
+## Films, render queue and portal
 
-- `crates/ms-films` : trouve les projets de l'espace de travail, dessine leurs images, tient la file des rendus et sait où sont le moteur et ses outils (`places.rs`), dans le dépôt comme dans le paquet téléchargé.
-- `crates/ms-api/src/films.rs` : `/api/films`, `/api/queue`, `/api/renders`, `/api/film-workspace`, `/api/system` (outils, dossiers, et `moved_from` quand le programme a changé de dossier : le portail propose alors de refaire la connexion). `/api/ws` envoie la charge du PC et chaque changement de la file.
-- `crates/ms-films/src/atelier.rs` : l'atelier, mémoire commune aux films. Vide à l'installation. Les fichiers font foi (`<type>s/<id>/<id>.md`, `journal.jsonl`, `versions/`, `usages/`, `manques.jsonl`) ; la vie d'un élément se calcule de ses usages, de ses résultats et de ses voisins. `memory.rs` relit les projets : ce qui y est écrit à la main, et ce qui a servi ensemble. `packages/atelier-depart` est la bibliothèque du logiciel : cherchée avec la mémoire, jamais copiée dedans.
-- `crates/ms-films/src/journal.rs` et `remarks.rs` : ce que fait l'IA, montré en direct, et ce que la personne montre sur l'image.
-- [`docs/architecture/skills.md`](architecture/skills.md) : comment le savoir est rangé, et d'où il vient.
-- `packages/artistique/src/scene-react.ts` : une scène `.tsx` devient une page, dessinée à partir de `t`.
-- `packages/artistique/src/scene-use.ts` : une scène faite de composants réglés dans le JSON (`use`, `props`, `layers`). Chaque composant décrit ses réglages dans `reglages.json` ; ils sont contrôlés avant toute image.
-- `crates/ms-scene` : le programme `moteur-3d`, qui dessine les scènes `scene-3d` et les donne à FFmpeg. Voir [moteur-3d.md](architecture/moteur-3d.md).
-- `crates/ms-api/src/portal.rs` : le portail compilé, inclus dans l'exécutable.
-- Les types TypeScript de `portail/src/services/api/types/` sont écrits par `cargo test -p ms-films` ; la CI échoue s'ils diffèrent.
+- `crates/ms-films`: finds the projects of the workspace, draws their pictures, keeps the render queue and knows where the engine and its tools are (`places.rs`), in the repository as well as in the downloaded package.
+- `crates/ms-api/src/films.rs`: `/api/films`, `/api/queue`, `/api/renders`, `/api/film-workspace`, `/api/system` (tools, folders, and `moved_from` when the program has changed folder: the portal then offers to redo the connection). `/api/ws` sends the load of the PC and every change in the queue.
+- `crates/ms-films/src/atelier.rs`: the atelier, a memory shared by the films. Empty at installation. The files are the reference (`<type>s/<id>/<id>.md`, `journal.jsonl`, `versions/`, `usages/`, `manques.jsonl`); the life of an item is computed from its uses, its results and its neighbours. `memory.rs` rereads the projects: what is written there by hand, and what was used together. `packages/atelier-depart` is the software's library: searched along with the memory, never copied into it.
+- `crates/ms-films/src/journal.rs` and `remarks.rs`: what the AI does, shown live, and what the person points at on the picture.
+- `crates/ms-colis`: the Windows installer. The compressed package is placed at the end of the program (`colis.rs`), with its version and its checksum. `place.rs` prepares the new folder next to the old one, then swaps the two: an interruption leaves the old version. `systeme.rs` handles the registration in Windows, the shortcuts and the clean closing of the program. Without a package, the same program is `Desinstaller.exe`. Silent mode: `--silencieux --dossier X [--bureau] [--desinstaller]`.
+- `crates/ms-style`: colours, fonts, icons and movements shared by the application and the installer.
+- `crates/ms-runtime/src/diary.rs` and `crates/ms-metrics/src/session.rs`: the journal of each session. See [`OBSERVABILITY.md`](OBSERVABILITY.md).
+- [`docs/architecture/skills.md`](architecture/skills.md): how the knowledge is organised, and where it comes from.
+- `packages/artistique/src/scene-react.ts`: a `.tsx` scene becomes a page, drawn from `t`.
+- `packages/artistique/src/scene-use.ts`: a scene made of components set in the JSON (`use`, `props`, `layers`). Each component describes its settings in `reglages.json`; they are checked before any frame.
+- `crates/ms-scene`: the `moteur-3d` program, which draws the `scene-3d` scenes and hands them to FFmpeg. See [moteur-3d.md](architecture/moteur-3d.md).
+- `crates/ms-app`: the window. `fenetre.rs` holds the pages, `moteur.rs` follows the queue and the open film, `rendu.rs` asks for a video and shows it, `lecteur.rs` and `son.rs` play it (FFmpeg reads, the sound leads), `atelier.rs` and `reglages.rs` are pages. Every text is written in French and in English at the same place (`l`, `dis!` in `ms-core/src/langue.rs`).
+- `crates/ms-agents`: the AIs, without a window. `acp.rs` for the programs with an account, `service.rs` for a key or an AI on the PC, `mcp.rs` to use servers of tools, `capacites.rs` for what the person added. The reading tools of Motion Studio pass without a question; a tool that changes something is asked, once or for the whole conversation. `harnais.rs` in `ms-app` holds the automatic steps. See [portail-rust.md](architecture/portail-rust.md).
+- `crates/ms-runtime/src/bureau.rs` and `tray.rs`: the server lives on its own thread; the main thread is the window, or the icon near the clock while none is open. Closing the window frees its memory and stops nothing on Windows. The installer asks the program to leave through a named event, `Local\MotionStudio.Quitte.<pid>`, heard whether a window is open or not. On Linux, which has no icon, the program ends once the videos under way are done. If the window cannot be drawn, the former portal opens instead.
+- `POST /api/window`: a second copy of the program asks the first to come forward, answers `{"shown": true}`. False without a screen.
+- `crates/ms-api/src/portal.rs`: the former portal, compiled and included in the executable.
+- The TypeScript types of `portail/src/services/api/types/` are written by `cargo test -p ms-films`; CI fails if they differ.
 
-Au démarrage, un rendu interrompu reprend sa place dans la file. Le nombre de rendus simultanés suit le processeur et la mémoire, ou le réglage de la personne. Un rendu qui échoue donne les mots du moteur, jamais une vidéo de remplacement.
+At startup, an interrupted render takes back its place in the queue. The number of simultaneous renders follows the processor and the memory, or the person's setting. A render that fails gives the engine's own words, never a replacement video.

@@ -1,49 +1,49 @@
-# Orchestration des agents
+# Orchestration of the agents
 
-Propre à la branche `moteur/3d-rapide`. Rien ne démarre sans le feu vert de la personne.
+Specific to the branch `moteur/3d-rapide`. Nothing starts without the person's go-ahead.
 
-## Qui fait quoi
+## Who does what
 
-| Rôle | Modèle | Effort | Fichier |
+| Role | Model | Effort | File |
 | --- | --- | --- | --- |
-| Orchestrateur : découpe, décide, relit, fusionne | Opus 5.6 | extra | la session principale |
-| `moteur-rust` : le moteur et le programme | Opus | moyen | `.claude/agents/moteur-rust.md` |
-| `moteur-web` : dessin dans la page, shaders | Opus | moyen | `.claude/agents/moteur-web.md` |
-| `scenes-3d` : composants prêts à l'emploi | Opus | moyen | `.claude/agents/scenes-3d.md` |
-| `mesure` : lance le banc, rend des chiffres | Opus | faible | `.claude/agents/mesure.md` |
-| `relecture` : cherche les erreurs d'un changement | Opus | faible | `.claude/agents/relecture.md` |
+| Orchestrator: splits, decides, reviews, merges | Opus 5.6 | extra | the main session |
+| `moteur-rust`: the engine and the program | Opus | medium | `.claude/agents/moteur-rust.md` |
+| `moteur-web`: drawing in the page, shaders | Opus | medium | `.claude/agents/moteur-web.md` |
+| `scenes-3d`: ready-to-use components | Opus | medium | `.claude/agents/scenes-3d.md` |
+| `mesure`: runs the bench, returns figures | Opus | low | `.claude/agents/mesure.md` |
+| `relecture`: looks for the errors of a change | Opus | low | `.claude/agents/relecture.md` |
 
-## Pourquoi cela économise les jetons
+## Why this saves tokens
 
-Une session paie de nouveau tout ce qu'elle a déjà lu à chaque message. L'orchestrateur garde donc une conversation courte, et chaque agent repart d'une page blanche avec une consigne brève.
+A session pays again, at each message, for everything it has already read. So the orchestrator keeps a short conversation, and each agent starts from a blank page with a brief instruction.
 
-1. **La consigne tient en 15 lignes** : but, fichiers autorisés, preuve attendue. L'agent lit le reste lui-même.
-2. **La réponse tient en 15 lignes** : ce qui a changé, le chiffre avant et après, ce qui reste. Les longs résultats vont dans `tmp/agents/<lot>.md`.
-3. **L'orchestrateur ne relit pas les fichiers entiers** : il lit le diff et le rapport du banc.
-4. **Un agent par lot, un lot par agent.** Un agent qui a fini est remplacé, pas rallongé.
-5. **Deux échecs, on arrête.** L'agent rend ce qu'il sait ; l'orchestrateur change d'approche.
-6. **Pas d'agent pour un petit travail.** Moins de cinq commandes : l'orchestrateur le fait.
+1. **The instruction fits in 15 lines**: goal, files allowed, proof expected. The agent reads the rest itself.
+2. **The answer fits in 15 lines**: what changed, the figure before and after, what is left. Long results go in `tmp/agents/<lot>.md`.
+3. **The orchestrator does not reread whole files**: it reads the diff and the bench report.
+4. **One agent per lot, one lot per agent.** An agent that has finished is replaced, not extended.
+5. **Two failures, we stop.** The agent hands back what it knows; the orchestrator changes approach.
+6. **No agent for a small job.** Fewer than five commands: the orchestrator does it.
 
-## Règles du PC
+## Rules of the PC
 
-Le PC a 8 Go et quatre fils. Un seul travail lourd à la fois : un rendu, une compilation Rust ou un banc. Deux agents au plus en même temps, sur des fichiers différents. Les longues mesures vont sur GitHub Actions.
+The PC has 8 GB and four threads. A single heavy job at a time: a render, a Rust compilation or a bench. Two agents at most at the same time, on different files. Long measurements go to GitHub Actions.
 
-## Le déroulé d'un lot
+## How a lot unfolds
 
 ```text
-orchestrateur ──consigne──► agent qui écrit ──► agent « mesure » ──► rapport A | B
-      ▲                                                                │
-      └──── regarde la planche, fusionne ou renvoie une fois ◄── agent « relecture »
+orchestrator ──instruction──► agent that writes ──► "mesure" agent ──► report A | B
+      ▲                                                                  │
+      └── looks at the sheet, merges or sends back once ◄── "relecture" agent
 ```
 
-## Modèle de consigne
+## Instruction template
 
 ```text
-Lot : 3.2, ombres du temple
-But : la scène « temple » dessinée en triangles avec une ombre douce.
-Fichiers : benchmarks/moteur-3d/variantes/triangles.mjs seulement.
-Preuve : node scripts/bench-3d.mjs --a reference --b triangles --scenes temple
-         → plus rapide de 50 %, SSIM noté, planche jointe.
-Ne touche pas : le portail, les autres variantes.
-Réponds en 15 lignes au plus.
+Lot: 3.2, shadows of the temple
+Goal: the "temple" scene drawn in triangles with a soft shadow.
+Files: benchmarks/moteur-3d/variantes/triangles.mjs only.
+Proof: node scripts/bench-3d.mjs --a reference --b triangles --scenes temple
+       → 50% faster, SSIM noted, sheet attached.
+Do not touch: the portal, the other variants.
+Answer in 15 lines at most.
 ```

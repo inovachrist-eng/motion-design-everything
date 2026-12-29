@@ -1,0 +1,147 @@
+# From the web portal to a Rust application
+
+Decided by the person on 29 December 2026: the interface moves entirely to Rust. It must first equal the portal, then go beyond it.
+This file holds the state. Since 0.5.0, the window is the interface of the installed program. The example `ouvre` of `crates/ms-app` opens it alone, with its data apart.
+
+## Why
+
+Before 0.5.0, the program (`crates/ms-runtime`) was already in Rust, with its icon in the hidden icons area. It weighs 12 MB (measured on 29 December, without the window). But it showed its interface in the person's browser.
+
+| Open at the same time | Today | With the Rust application | And with an AI started from the application |
+| --- | ---: | ---: | ---: |
+| Brave | 720 MB | 0 | 0 |
+| Motion Studio | 250 MB | 50 to 150 MB | 50 to 150 MB |
+| Claude | 1,200 MB | 1,200 MB | 200 to 600 MB |
+| **Total** | **2,170 MB** | **1,250 to 1,350 MB** | **250 to 750 MB** |
+
+The first column comes from the person. The others are **estimates**, to be replaced by measurements at step 1. Measured the same day: Claude's window takes 983 MB and its engine 595 MB, with seven engine processes open.
+The render keeps its invisible browser to draw the films: that memory does not change.
+
+## Where it stands, on 29 December 2026
+
+The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison planned at step 1 was therefore not fully done.
+
+| Part | State |
+| --- | --- |
+| Home, each film as a glass folder | Written |
+| Workspace: the film takes the space, the chat bar is at the bottom | Written |
+| Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end | Written. The recorded voice does not follow the shots |
+| Chat: thinking, steps, sub-agents, permission, connection | Written. Tried with Antigravity on 29 December 2026: a title from the atelier added in 33 s, one permission asked |
+| Models page: 29 AIs, keys, exact model, usage | Written. The real Antigravity gave its 8 models and accepted the change |
+| "Tools of the AI" page: skills, MCP servers, plugins, automatic steps | Written (`outils.rs`). Skills and servers not yet tried with a real AI at work on a film |
+| One-click connection: the browser opens, the missing program is installed | Written for ChatGPT, Copilot, Grok and OpenCode; Antigravity, already installed, connects the same way. Gemini, Cursor, Kimi, Vibe and Qwen send to their own page |
+| Gauge of the AI's memory, in the conversation | Written |
+| Making the video: quality, progress, stop, the picture being drawn | Written (`rendu.rs`) |
+| Playing the real video with sound | Written (`lecteur.rs`, `son.rs`): FFmpeg reads, the sound leads |
+| Remarks on the picture, given to the AI | Written |
+| "Edit a video of me": choose or drop a filmed video | Written (`accueil.rs`). Not tried with a real person's video |
+| Atelier: one way of showing for each kind of thing | Written (`atelier.rs`). Its living network stays in the former portal |
+| Settings, French and English everywhere | Written (`reglages.rs`, `ms-core/src/langue.rs`) |
+| Voices, Library | In the former portal, opened from the Settings |
+| Window in `ms-runtime`, closing to the hidden icon | Written (`bureau.rs`, `tray.rs`) |
+| Linux | Built and tested on GitHub's machines. The window opens there on Ubuntu 22.04 and 24.04, on a virtual screen. It needs `libxkbcommon-x11-0`, which GNOME and KDE already bring. Not seen on a real Linux desktop |
+
+The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
+
+**The exact model.** With an account, the program gives its own list (`session/new`), and the choice is sent before the first question. If it refuses, the conversation stops and says so: never another model without a word.
+
+**The tools of the AI** (`capacites.rs`, `mcp.rs`, then `outils.rs` for the page). Kept in `capacites.json`, `skills/` and `plugins/` in the data folder. A program with an account receives the servers as they are. An AI with a key or on the PC has two doors, `voir_outils` and `appeler_outil`: a server is started at its first use. The values of `env` go in the Windows vault; a command that carries a key is refused. Not taken yet: servers at an internet address, the hooks and commands of plugins, and keeping keys on Linux.
+
+**The automatic steps** (`harnais.rs`). After a change of `film.json`, `validate-mde.mjs` reads it in about a second (measured). A refusal goes back to the AI, two times at most. Repairing a failed video and reading the film again cost tokens: they are off until the person switches them on.
+
+**Fewer tokens** (`service.rs`, `mains.rs`). At each step, an AI reads the whole conversation again.
+- What was read or written long ago is replaced by its first words once the conversation passes 120,000 characters, or 55% of a smaller memory. It is done by half and in one go, so the start stays the same in between and the services that keep it charge less for it.
+- One result never takes more than half of the room left.
+- `voir_outils` gives names and one sentence, and the shape of a tool only when asked: 2,140 characters instead of 44,421 for the tools of Motion Studio (measured).
+- Its own server starts in its light mode, `MDE_OUTILS=film`: 20 tools shown, the others one call away.
+- The atelier is searched with the words of each request. What fits well is named, three things at most, and `prendre_atelier` copies it into the film.
+- Under 12,000 tokens of memory, the gauge says how to enlarge it.
+
+**"Se connecter"** (Connect) (`porte.rs`, `pose.rs`). If the brand's program is missing, the application takes the official package on npm, at the version named by the main package, checks its SHA-512 fingerprint, then stores it in `ia/` in the data folder. Without a correct fingerprint, nothing is kept. The program then opens the browser; only "connected" comes back to the application. It stops with the window. There is no update of these programs yet.
+
+**The gauge** (`jauge.rs`, `memoire.rs`). The total and the size come from the AI: `usage_update` for ACP, the list of models for the services. The breakdown is estimated from the words that went through the application, and the screen says so. From 80%, it offers to start afresh. A price is shown only if the AI announces it.
+
+## Rules
+
+- The application is a new part of the same program: `crates/ms-app`, started by `ms-runtime`. It calls `ms-films` directly, without going through the network.
+- The local server and the MCP tools all stay. What an AI does from outside is seen in the window at the same moment.
+- Closing the window destroys it and gives back its memory. The icon stays, the renders continue. Only "Quitter" (Quit) stops everything.
+- The old portal stays usable until the person accepts the last screen.
+- The working cycle of each screen is in `.claude/rules/interface.md`: photo, writing, impeccable, anti-slop, comparison, opinion.
+
+## Steps
+
+| | Content | Finished when |
+| --- | --- | --- |
+| 1 | **Trial that chooses the tool.** The same simple Home page, with egui and with Slint: the portal's fonts, rounded picture, shadow, scrolling, a surface of the 3D engine | Memory open and closed, startup, smoothness and likeness measured on the small PC. Only one tool remains |
+| 2 | **The window.** Navigation, light and dark theme, two languages, keyboard, hidden icon, a single copy at a time | Closing then reopening ten times does not make the memory grow |
+| 3 | **Home and Settings** | Accepted by the person |
+| 4 | **Creation.** Video with sound, live drawing, remarks on the picture, editing timeline, code of the film, versions | A remark reaches the AI; a shot changes through the timeline or through the code |
+| 5 | **The AIs**: chat, direct connection, API keys, models on this PC, sub-agents | A ten-second film made without leaving the application, with one AI from each door |
+| 6 | **Voices, Library, Atelier** and its living network | Accepted; the network stays smooth |
+| 7 | **Going beyond**: see below, then remove the old portal | The person's opinion |
+
+## The difficult parts
+
+| Part | Why | First idea |
+| --- | --- | --- |
+| The video and its sound | Neither of the two tools plays it alone: to be checked | **Done differently**: FFmpeg, already in the package, reads the pictures and the sound; the same code serves Windows and Linux |
+| The animated home | Written with GSAP and SVG drawings | Redo it with `ms-scene`, in real 3D |
+| The atelier's network | 365 lines of drawing | The computation (`living-graph.ts`) can be translated; the drawing goes to the graphics card |
+| The quality of the text | The browser excels at it | Compared at step 1, small and large |
+| Screen readers and the keyboard | Given by the browser | AccessKit, to be checked in both tools |
+
+## The AIs in the application
+
+Requested on 29 December 2026: the twenty most used AIs, connected directly or by API, with a clear chat and sub-agents. The application can still be driven from outside through the MCP, as today.
+
+Three doors, a single chat:
+
+| Door | Who pays | For whom | How |
+| --- | --- | --- | --- |
+| **Direct** | The person's subscription | Codex (ChatGPT), Gemini, Copilot, Cursor, Grok, Kimi, Mistral Vibe, OpenCode, Junie, Kiro, Cline | Each brand's program, already installed and connected by the person, started through the open protocol ACP |
+| **By API key** | Per use | OpenAI, Anthropic, Google, DeepSeek, Qwen, Kimi, Z.ai (GLM), MiniMax, Mistral, xAI, Meta, Groq, OpenRouter | Two message shapes are enough: OpenAI's and Anthropic's |
+| **On this PC** | Nothing | LM Studio, Ollama | Same shape as OpenAI, local address |
+
+- A model that cannot call tools cannot make a film: it is shown as such, not hidden.
+- A key is typed in the application and goes into the Windows vault. Never in a file, a journal or a film.
+- The application never asks for, reads or keeps a password or a subscription token. Anthropic [forbids](https://code.claude.com/docs/en/legal-and-compliance) third-party software from offering the claude.ai connection, or from sending requests through a subscription, without an agreement. Reread on 29 December 2026: the direct door for Claude, written and working up to the sign-in, was therefore removed before 0.5.0. Claude works here with a key. With a subscription, the person keeps their own Claude Code, connected from the Settings through the MCP server. If Anthropic agrees one day, the code is in the history: `git show caa662e:crates/ms-agents/src/claude.rs`.
+- Antigravity: `agy acp` starts it in the application, and `agy mcp add` gives it Motion Studio's tools from outside.
+
+**The conductor.** For the "key" and "on this PC" doors, the application runs the loop itself: method of the `mde` skill, tools of the MCP server, token budget, stop at any moment.
+The sub-agents have a role, a short context and limited tools: writing, picture, sound, review. Each writes its own scene, never the same one. On 8 GB, a single render at a time, whatever their number.
+
+## The Creation screen
+
+Redone on 29 December at the person's request: they did not like the first attempt, with the timeline and a panel always open.
+
+| Zone | Content |
+| --- | --- |
+| Centre | The film, in the whole space, with the light of the shot behind it |
+| Bottom | The chat bar, the same as on the home page |
+| Left | The AI's icon opens the conversation |
+| When editing | The timeline comes from below, the shot and its code come from the right. The application offers this mode when a film is opened and after a change by the AI |
+
+- The code follows the chosen shot: clicking a shot shows its lines. A mistake is stated under its line, and the film keeps its last correct version.
+- Each action of the AI is a short line that unfolds. A change shows before and after, and can be undone.
+- A change made by hand and a change by the AI go through the same path: same checks, same way back.
+
+## Ideas taken from "Aqui Studio"
+
+Video shown by the person: an editing application made by a creator, connected to his AI subscription.
+
+| His idea | With us |
+| --- | --- |
+| Styles shown through real videos, with a sentence and "what it is made for" | The Library becomes styles you watch moving, chosen before writing |
+| Paste the link of a video to draw a style from it | Study a video that is **the person's own** or free to use, keep rhythm, framing and text, then delete the copy. Never copy a work |
+| Three tasks at the top of the home page: to edit, to publish, failed | The home page says what is waiting for the person: feedback to read, render finished, render failed |
+| Sound bank to listen to, then choose | Our free sound effects and music, with their licence |
+| "Agent connected" always visible | The connected AI, at the bottom of the menu |
+
+## Going beyond the portal
+
+- The drawing in progress shown directly, instead of a photo every 1.5 seconds.
+- The progress of the render on the taskbar icon, and a Windows notification when it is finished.
+- Drag a picture, a sound or a 3D model into the window to add it to the film.
+- The 3D engine in the interface itself, not only in the films.
+- Opening in less than a second: to be measured.

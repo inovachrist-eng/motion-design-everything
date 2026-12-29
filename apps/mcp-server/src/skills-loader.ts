@@ -45,7 +45,7 @@ export function loadSkillContent(asked: string): { entry: SkillRegistryEntry; co
 export function forMcp(content: string): string {
   return content
     .replace(/\[([^\]]+)\]\((?:references\/)?([a-z0-9-]+)\.md\)/g, 'get_skill `mde/$2`')
-    .split(/\r?\n\r?\n/).filter((p) => !p.startsWith('Sans MCP, depuis le dépôt')).join('\n\n').trim();
+    .split(/\r?\n\r?\n/).filter((p) => !p.startsWith('Without MCP, from the repository')).join('\n\n').trim();
 }
 
 /** One chapter of the skill, read from the guide itself: improving the guide improves what every AI receives. */
@@ -65,29 +65,31 @@ function tastes(workspace: string): string {
 /** What a good film needs before the first line is written: the method, the tastes, how to make it, where the rest is. */
 export function methodFor(workspace: string): string {
   return [
-    skillChapter('Décider seul'), skillChapter('La vision'), tastes(workspace), skillChapter('Ce qui ne se négocie pas'),
+    skillChapter('Decide alone'), skillChapter('The vision'), tastes(workspace), skillChapter('What is not negotiable'),
     forMcp(loadSkillContent('mde/film').content),
-    skillChapter('Où trouver le détail'),
+    skillChapter('Where to find the detail'),
   ].filter(Boolean).join('\n\n');
 }
 
 /** Said when a project is made: ten lines, then the page to ask for. */
 export function essentialFor(workspace: string): string {
-  return [`## L'essentiel
-1. Une idée par film : ce qu'on doit ressentir ou comprendre à la fin, en une phrase.
-2. L'atelier d'abord : \`atelier_use\` rend des scènes prêtes à régler. Si rien n'est proche, dessine : ce n'est pas un échec.
-3. Une image forte par scène, jamais une liste. L'objet du début revient à la fin, changé.
-4. Rien d'inventé : ni chiffre, ni avis, ni logo.
-5. Toute l'image se calcule depuis \`t\`, la seconde de la scène.
-6. \`project_write\`, \`project_preview\`, corriger, regarder encore, puis \`project_render\`.
+  return [`## The essential
+1. One idea per film: what people must feel or understand at the end, in one sentence.
+2. The atelier first: \`atelier_use\` returns scenes ready to set. If nothing is close, draw: it is not a failure.
+3. One strong picture per scene, never a list. The object of the beginning comes back at the end, changed.
+4. Nothing invented: no number, no review, no logo.
+5. The whole picture is computed from \`t\`, the second of the scene.
+6. \`project_write\`, \`project_preview\`, correct, look again, then \`project_render\`.
 
-**Maintenant, une seule fois : get_skill \`mde/methode\`.** C'est la méthode entière et la façon d'écrire film.json. Pour un showreel ou un film mené par la musique, ajoute get_skill \`mde/showreel\`.`, tastes(workspace)].filter(Boolean).join('\n\n');
+Answer in the language of the person, and write the film in the language they ask for.
+
+**Now, only once: get_skill \`mde/methode\`.** It is the whole method and the way to write film.json. For a showreel or a film led by the music, add get_skill \`mde/showreel\`. If the person gives a video of themselves: \`project_prepare_video\`, then get_skill \`mde/video-filmee\`.`, tastes(workspace)].filter(Boolean).join('\n\n');
 }
 
 const looked = new Set<string>();
 /** The five questions, when the pictures are there: whole at the first look, recalled in a line afterwards. */
 export function questionsFor(project: string): string {
-  if (looked.has(project)) return 'Regarde de nouveau avec les cinq questions : quel est maintenant le point le plus faible ?';
+  if (looked.has(project)) return 'Look again with the five questions: what is the weakest point now?';
   looked.add(project);
-  return skillChapter('Se critiquer');
+  return skillChapter('Criticise yourself');
 }

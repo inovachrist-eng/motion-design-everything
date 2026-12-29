@@ -131,6 +131,33 @@ impl Atelier {
     }
 }
 
+/// Which lots can share one draw order: same mesh, same picture, same way of being drawn. Glass keeps its order.
+pub(super) fn groupes(lots: &[Lot]) -> Vec<Vec<usize>> {
+    let cle = |l: &Lot| {
+        (
+            std::rc::Rc::as_ptr(&l.maille),
+            l.image,
+            l.porte_ombre,
+            l.eau,
+            l.mince,
+            l.objet.is_some(),
+        )
+    };
+    let mut rangs = HashMap::new();
+    let mut tous: Vec<Vec<usize>> = vec![];
+    for (k, l) in lots.iter().enumerate() {
+        if !l.verre {
+            let r = *rangs.entry(cle(l)).or_insert(tous.len());
+            if r < tous.len() {
+                tous[r].push(k);
+                continue;
+            }
+        }
+        tous.push(vec![k]);
+    }
+    tous
+}
+
 pub(super) fn exemplaire(m: glam::Affine3A, g: Vec3, mats: [u32; 4], hasard: f32) -> Exemplaire {
     let m = Mat4::from(m) * Mat4::from_scale(g);
     let e = vec3(

@@ -28,6 +28,18 @@
       "docs": ["docs/OBSERVABILITY.md", "docs/PERFORMANCE_PLAN.md"]
     },
     {
+      "name": "Desktop Window & AI Agents",
+      "codePrefixes": ["crates/ms-app/", "crates/ms-agents/", "crates/ms-style/"],
+      "severity": "recommended",
+      "docs": ["docs/architecture/portail-rust.md"]
+    },
+    {
+      "name": "Windows Installer",
+      "codePrefixes": ["crates/ms-colis/"],
+      "severity": "recommended",
+      "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/COMMENT_CA_MARCHE.md"]
+    },
+    {
       "name": "Portail Frontend",
       "codePrefixes": ["portail/src/"],
       "severity": "recommended",

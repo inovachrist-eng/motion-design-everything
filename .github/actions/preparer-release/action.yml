@@ -23,13 +23,15 @@ runs:
       env:
         VERSION: ${{ steps.version.outputs.version }}
       run: |
-        # The tried programs are not built again: only their version file changes.
+        # The tried programs are not built again: only their version changes.
+        unzip -q MotionStudio-windows-x64.zip MotionStudio-Installer.exe && rm MotionStudio-windows-x64.zip
+        node scripts/marque-version.mjs MotionStudio-Installer.exe "$VERSION"
+        zip -q1 MotionStudio-windows-x64.zip MotionStudio-Installer.exe
+        unzip -tq MotionStudio-windows-x64.zip
         mkdir -p MotionStudio && echo "$VERSION" > MotionStudio/version.txt
-        for zip in MotionStudio-windows-x64.zip MotionStudio-linux-x64.zip; do
-          zip -q "$zip" MotionStudio/version.txt
-          unzip -tq "$zip"
-          test "$(unzip -p "$zip" MotionStudio/version.txt)" = "$VERSION"
-        done
+        zip -q MotionStudio-linux-x64.zip MotionStudio/version.txt
+        unzip -tq MotionStudio-linux-x64.zip
+        test "$(unzip -p MotionStudio-linux-x64.zip MotionStudio/version.txt)" = "$VERSION"
         # The program must stay a program after the change.
         unzip -Z MotionStudio-linux-x64.zip MotionStudio/MotionStudio | grep -q '^-rwx'
         sha256sum MotionStudio-windows-x64.zip MotionStudio-linux-x64.zip | tee SHA256SUMS

@@ -1,51 +1,51 @@
-# Lumière, matière et personnages en volume
+# Light, matter and characters in volume
 
-Pourquoi une 3D paraît laide : une seule lumière blanche, tout de la même matière, un objet posé dans le vide, une caméra à hauteur de rien. Tout se corrige sans une forme de plus.
+Why a 3D picture looks ugly: a single white light, everything of the same matter, an object placed in the void, a camera at the height of nothing. All of it can be fixed without one more shape.
 
-## D'abord, faut-il de la 3D ?
+## First, is 3D needed?
 
-Un lieu, un objet, une foule : [scene-3d](scene-3d.md), réglée dans `film.json`, sans code et trois fois plus rapide que `monde-3d` de l'atelier. Une photo existe : la découper en plans, c'est plus vrai et bien plus rapide ([camera.md](camera.md)). Le reste de cette page sert quand on dessine soi-même.
+A place, an object, a crowd: [scene-3d](scene-3d.md), set in `film.json`, without code and three times faster than `monde-3d` of the atelier. A photo exists: cut it out in layers, it is truer and much faster ([camera.md](camera.md)). The rest of this page serves when you draw yourself.
 
-## Lumière
+## Light
 
-| Rôle | Où | Force |
+| Role | Where | Strength |
 | --- | --- | --- |
-| Principale | de côté, 30 à 60° au-dessus | 100 |
-| Remplissage | en face d'elle, teinte opposée | 15 à 30 |
-| Contour | derrière le sujet | 40 à 80 |
+| Key | from the side, 30 to 60° above | 100 |
+| Fill | opposite the key, opposite tint | 15 to 30 |
+| Rim | behind the subject | 40 to 80 |
 
-- **Une lumière chaude, des ombres froides**, ou l'inverse. Jamais gris sur gris.
-- Le soleil bas donne le relief. À midi, tout est plat.
-- La brume éloigne et sépare les plans ; trop forte, elle efface le sujet. Le sujet reste plus contrasté que le fond.
-- Un seul point très lumineux par image : c'est là que l'œil va.
+- **A warm light, cold shadows**, or the reverse. Never grey on grey.
+- The low sun gives the relief. At noon, everything is flat.
+- Haze pushes back and separates the planes; too strong, it erases the subject. The subject stays more contrasted than the background.
+- One very bright point per picture: that is where the eye goes.
 
-## Matière
+## Matter
 
-Trois choses changent tout : la **rugosité** varie dans la surface, la couleur n'est jamais unie (5 à 10 % d'écart), les arêtes accrochent la lumière (petit arrondi). Pas de blanc pur ni de noir pur : 0,03 à 0,85.
+Three things change everything: the **roughness** varies across the surface, the colour is never uniform (5 to 10% of variation), the edges catch the light (small rounding). No pure white and no pure black: 0.03 to 0.85.
 
-Plastique mat : rugosité 0,4. Pierre 0,9. Métal poli 0,2, et il lui faut quelque chose à refléter. Peau, cire : la lumière passe un peu, bord rouge doux.
+Matt plastic: roughness 0.4. Stone 0.9. Polished metal 0.2, and it needs something to reflect. Skin, wax: the light passes through a little, soft red edge.
 
-## Personnage simple
+## Simple character
 
-- Grosse tête (la moitié de la hauteur ou plus) : attachant. Une tête sur sept et demie : adulte réel, difficile à réussir.
-- Yeux bas et écartés, un point blanc dans chacun. Clignement de 0,12 s toutes les 2 à 5 s.
-- Il **pèse** : ombre de contact, genoux qui plient, regard qui part avant la tête, tête avant le corps.
-- De loin ou de dos, une silhouette juste bat un visage raté. Une vraie personne en vidéo bat les deux.
+- Big head (half the height or more): endearing. One head in seven and a half: real adult, hard to get right.
+- Eyes low and wide apart, a white dot in each. A blink of 0.12 s every 2 to 5 s.
+- It **weighs**: contact shadow, knees that bend, gaze that leaves before the head, head before the body.
+- From afar or from behind, a right silhouette beats a failed face. A real person on video beats both.
 
-## Caméra
+## Camera
 
-Focale longue (champ de 25 à 40°) pour un objet ou un visage ; large (55 à 70°) pour un lieu. Un avant-plan, un sujet, un fond. Poser la caméra à hauteur d'œil, ou franchement au sol, ou franchement haut.
+Long focal length (field of 25 to 40°) for an object or a face; wide (55 to 70°) for a place. A foreground, a subject, a background. Place the camera at eye level, or clearly on the ground, or clearly high.
 
-## Vite, même sans carte graphique
+## Fast, even without a graphics card
 
-Dans l'ordre de ce que ça rapporte :
+In order of what it brings:
 
-1. Ne pas calculer ce qui est vide : borner la scène, sauter le ciel.
-2. Calculer à 75 % puis agrandir avec un peu de netteté et de grain.
-3. Moins de pas au loin et dans les ombres.
-4. Préparer une fois ce qui ne change pas : bruit, relief, signes gravés, dans une image.
-5. Un décor presque immobile : une seule image, puis des plans.
+1. Do not compute what is empty: bound the scene, skip the sky.
+2. Compute at 75% then enlarge with a little sharpness and grain.
+3. Fewer steps far away and in the shadows.
+4. Prepare once what does not change: noise, relief, engraved signs, in an image.
+5. An almost still setting: a single picture, then layers.
 
-Une optimisation n'est gardée que mesurée et regardée : `node scripts/bench-3d.mjs` compare la vitesse et la ressemblance.
+An optimisation is kept only when measured and looked at: `node scripts/bench-3d.mjs` compares the speed and the likeness.
 
-Le hasard vient d'une formule sur la position ou l'indice, et le temps de `t` seulement : deux rendus donnent la même image.
+Randomness comes from a formula on the position or the index, and time from `t` only: two renders give the same picture.

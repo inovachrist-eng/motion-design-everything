@@ -1,14 +1,14 @@
-# ADR-001 : Évolution incrémentale du Creative IR plutôt que réécriture monolithique
+# ADR-001: Incremental evolution of the Creative IR rather than a monolithic rewrite
 
-- **Statut** : Accepté
-- **Date** : 2026-12-25
+- **Status**: Accepted
+- **Date**: 2026-12-25
 
-## Contexte
-L'audit externe compare MDE v5 à des moteurs natifs très différents : `genmotion` (workers Skia + Creative IR) et `lumina` (compositeur UI GPU en Rust). La tentation serait de réécrire le moteur en Rust ou Skia.
+## Context
+The external audit compares MDE v5 with very different native engines: `genmotion` (Skia workers + Creative IR) and `lumina` (GPU UI compositor in Rust). The temptation would be to rewrite the engine in Rust or Skia.
 
-## Décision
-**Conserver le cœur TypeScript/Node 24 + Chrome CDP + FFmpeg** et faire évoluer le format `.mde.json` v5 de manière incrémentale en important uniquement les primitives à forte valeur (`physics.ts`, `contact-sheet.mjs`, `TEXT_DENSITY_HIGH`, alignement audio-tail).
+## Decision
+**Keep the TypeScript/Node 24 + Chrome CDP + FFmpeg core** and evolve the `.mde.json` v5 format incrementally, importing only the high-value primitives (`physics.ts`, `contact-sheet.mjs`, `TEXT_DENSITY_HIGH`, audio-tail alignment).
 
-## Conséquences
-- **Positives** : zéro régression sur Tailwind v4, Shiki, Playwright, Three.js, `simple-icons` et la CI GitHub Actions ; coût de maintenance maîtrisé sur CPU 2C/4T.
-- **Compromis** : le rendu reste borné par la vitesse de capture Chromium pour les scènes WebGL/DOM lourdes, compensée par le cache SHA-256 et les profils `draft`/`preview`/`production`.
+## Consequences
+- **Positive**: zero regression on Tailwind v4, Shiki, Playwright, Three.js, `simple-icons` and the GitHub Actions CI; maintenance cost under control on a 2C/4T CPU.
+- **Trade-off**: the render stays bounded by the Chromium capture speed for heavy WebGL/DOM scenes, compensated by the SHA-256 cache and the `draft`/`preview`/`production` profiles.

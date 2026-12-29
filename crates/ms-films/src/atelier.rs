@@ -89,6 +89,9 @@ const GAPS: &str = "manques.jsonl";
 const FORMER: &str = ".anciens";
 /// Under this, only a common word brought it.
 const NEAR: f64 = 0.25;
+/// From here on, it is worth proposing without being asked.
+const SURE: f64 = 0.8;
+const SAID: &str = "mots : ";
 /// A long demand is not worse than a short one: beyond this many words, more words cost nothing.
 const ENOUGH_WORDS: usize = 5;
 
@@ -209,6 +212,11 @@ fn blank() -> AtelierCard {
         id: String::new(),
         kind: AtelierKind::Script,
         name: String::new(),
+        name_en: None,
+        summary_en: None,
+        conditions_en: None,
+        limits_en: None,
+        proof_en: None,
         summary: String::new(),
         words: vec![],
         state: AtelierState::Essai,
@@ -229,7 +237,50 @@ fn blank() -> AtelierCard {
         proof: None,
         given: false,
         films: vec![],
+        show: None,
+        colours: BTreeMap::new(),
     }
+}
+
+/// Drawn once for an item, to recognise it at a glance. It stays out of the projects that take it.
+fn is_preview(file: &str) -> bool {
+    matches!(file, "apercu.webp" | "apercu.jpg" | "apercu.png")
+}
+
+/// The file that shows an item best: a picture of it, then what it holds.
+fn shown(kind: AtelierKind, files: &[(PathBuf, String)]) -> Option<String> {
+    let ends = |ext: &[&str]| {
+        files
+            .iter()
+            .map(|(_, rel)| rel)
+            .find(|rel| {
+                Path::new(rel)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| ext.contains(&e.to_ascii_lowercase().as_str()))
+            })
+            .cloned()
+    };
+    let drawn = files.iter().map(|(_, rel)| rel).find(|rel| is_preview(rel));
+    drawn.cloned().or_else(|| match kind {
+        AtelierKind::Son => ends(&["mp3", "wav", "ogg", "m4a"]),
+        AtelierKind::Image => ends(&["webp", "jpg", "jpeg", "png", "svg"]),
+        AtelierKind::Composant | AtelierKind::Script => ends(&["tsx", "ts", "jsx", "js", "mjs"]),
+        _ => None,
+    })
+}
+
+/// The colours a style gives, each under its role. Anything else in the file is left alone.
+fn colours_of(dir: &Path) -> BTreeMap<String, String> {
+    let read = std::fs::read_to_string(dir.join("couleurs.json")).unwrap_or_default();
+    let all: BTreeMap<String, serde_json::Value> = serde_json::from_str(&read).unwrap_or_default();
+    all.into_iter()
+        .filter_map(|(role, v)| Some((role, v.as_str()?.to_owned())))
+        .filter(|(_, v)| {
+            v.strip_prefix('#')
+                .is_some_and(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        })
+        .collect()
 }
 
 fn words_of(text: &str) -> BTreeSet<String> {
@@ -583,6 +634,11 @@ impl Atelier {
             name: one("nom").unwrap_or_else(|| id.clone()),
             kind,
             summary: one("resume").unwrap_or_default(),
+            name_en: one("nom-en"),
+            summary_en: one("resume-en"),
+            conditions_en: one("conditions-en"),
+            limits_en: one("limites-en"),
+            proof_en: one("preuve-en"),
             words: many("mots"),
             state,
             version: one("version").and_then(|v| v.parse().ok()).unwrap_or(1),
@@ -599,14 +655,19 @@ impl Atelier {
             ..blank()
         };
         let from = if given { Source::Given } else { Source::Kept };
-        Some(Item {
+        let mut item = Item {
             card,
             dir,
             body,
             journal,
             own: 0.0,
             from,
-        })
+        };
+        item.card.show = shown(kind, &item.files());
+        if kind == AtelierKind::Style {
+            item.card.colours = colours_of(&item.dir);
+        }
+        Some(item)
     }
 
     fn read(&self) -> BTreeMap<String, Item> {
@@ -650,6 +711,13 @@ impl Atelier {
                     words: p.words.clone(),
                     links: p.links.clone(),
                     origin: Some(film.title.clone()),
+                    show: shown(
+                        p.kind,
+                        &p.files
+                            .iter()
+                            .map(|f| (f.clone(), relative(&film.dir, f)))
+                            .collect::<Vec<_>>(),
+                    ),
                     ..blank()
                 };
                 all.insert(
@@ -881,6 +949,14 @@ impl Atelier {
         Self::found(&self.mind(), ask, kind, limit)
     }
 
+    /// What to propose without being asked: only what the words name, and well.
+    pub fn suited(&self, ask: &str, limit: usize) -> Vec<AtelierFound> {
+        let mut found = self.search(ask, None, 12);
+        found.retain(|f| f.score >= SURE && f.why.starts_with(SAID));
+        found.truncate(limit);
+        found
+    }
+
     fn found(mind: &Mind, ask: &str, kind: Option<AtelierKind>, limit: usize) -> Vec<AtelierFound> {
         let all = &mind.items;
         let asked = words_of(ask);
@@ -919,7 +995,7 @@ impl Atelier {
                 let ease = if c.adjustable { 1.2 } else { 1.0 };
                 let words = asked.len().min(ENOUGH_WORDS.max(said.len())) as f64;
                 let score = score / words * (0.3 + 0.7 * c.life) * ease;
-                found.insert(&c.id, (score, format!("mots : {}", said.join(", "))));
+                found.insert(&c.id, (score, format!("{SAID}{}", said.join(", "))));
             }
         }
         if !asked.is_empty() {
@@ -1245,7 +1321,8 @@ impl Atelier {
             let to = dir.join("atelier").join(&id);
             // A project may have changed its copy: it is never written over.
             let kept = to.exists();
-            let files = item.files();
+            let mut files = item.files();
+            files.retain(|(_, rel)| !is_preview(rel));
             if !kept {
                 let note = format!("{id}.md");
                 let note = (item.dir.join(&note), note);
@@ -1411,6 +1488,16 @@ impl Atelier {
             );
         }
         out
+    }
+
+    /// A file of an item, to show it. Only those the item says it has.
+    pub fn file(&self, id: &str, name: &str) -> Result<PathBuf, CoreError> {
+        let files = self.get(id)?.files();
+        files
+            .into_iter()
+            .find(|(_, rel)| rel == name)
+            .map(|(path, _)| path)
+            .ok_or_else(|| CoreError::NotFound(format!("file {name} of {id}")))
     }
 
     pub fn folder(&self, id: Option<&str>) -> Result<PathBuf, CoreError> {
@@ -1670,7 +1757,19 @@ mod tests {
             if c.kind == AtelierKind::Composant {
                 check_component(&a.folder(Some(&c.id)).unwrap(), &c.id).unwrap();
             }
+            // Each kind has something to show, and that file is really served.
+            if let Some(file) = &c.show {
+                assert!(a.file(&c.id, file).unwrap().is_file(), "{}", c.id);
+            }
+            match c.kind {
+                AtelierKind::Composant | AtelierKind::Script | AtelierKind::Son => {
+                    assert!(c.show.is_some(), "{} shows nothing", c.id);
+                }
+                AtelierKind::Style => assert_eq!(c.colours.len(), 5, "{}", c.id),
+                _ => {}
+            }
         }
+        assert!(a.file("rythme", "../polices/polices.ts").is_err());
         assert_eq!(a.tidy().len(), 0, "{:?}", a.tidy());
         for words in ["montrer une quantité", "show a quantity"] {
             assert_eq!(a.search(words, None, 3)[0].card.id, "matiere-de-points");

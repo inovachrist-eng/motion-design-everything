@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { pictureUrl } from '@services/api/client';
+import { atelierFileUrl, pictureUrl } from '@services/api/client';
+import type { AtelierCard } from '@services/api/types/AtelierCard';
 import type { AtelierFilm } from '@services/api/types/AtelierFilm';
 import type { AtelierKind } from '@services/api/types/AtelierKind';
 import { iconOf } from './kinds';
@@ -49,3 +50,14 @@ export async function signOf(kind: AtelierKind, color: string) {
   await image.decode();
   return image;
 }
+
+export const PICTURE = /\.(webp|jpe?g|png|svg)$/i;
+/** The picture that shows an item: its own, else that of the last film it served in. */
+export function pictureOf(card: AtelierCard, films: AtelierFilm[]): string | undefined {
+  if (card.show && PICTURE.test(card.show)) return atelierFileUrl(card);
+  const film = films.find((f) => f.has_video && card.films.includes(f.id));
+  return film && card.kind === 'composant' ? pictureUrl(film) : undefined;
+}
+
+/** Its summary is already written in the picture: no need to say it twice. */
+export const saysItself = (card: AtelierCard) => card.kind === 'lecon' || card.kind === 'skill';

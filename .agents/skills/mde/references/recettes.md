@@ -1,51 +1,51 @@
-# Recettes par type de film
+# Recipes by type of film
 
-Lire seulement celle qui sert. Chacune dit ce qui porte le film, ses chiffres, et l'erreur classique. La direction visuelle vient toujours du sujet ([direction.md](direction.md)).
+Read only the one that serves. Each says what carries the film, its numbers, and the classic mistake. The visual direction always comes from the subject ([direction.md](direction.md)).
 
-## Des mots seuls
+## Words alone
 
-- 1 à 4 mots à la fois, qui remplissent 50 à 80 % de la largeur. Un mot fort par phrase : plus grand, plus gras ou d'une autre couleur, pas les trois.
-- Le geste **joue** le mot : « tombe » tombe, « loin » s'éloigne. Quatre gestes au plus dans le film.
-- 0,25 à 0,5 s pour arriver, 0,35 s de tenue au moins. Une inversion de couleurs, gardée pour la phrase clé.
-- *Erreur :* chaque mot arrive pareil. Varier l'échelle avant de varier l'effet.
+- 1 to 4 words at a time, filling 50 to 80% of the width. One strong word per sentence: larger, bolder or of another colour, not all three.
+- The gesture **plays** the word: "falls" falls, "far" moves away. Four gestures at most in the film.
+- 0.25 to 0.5 s to arrive, 0.35 s of hold at least. One colour inversion, kept for the key sentence.
+- *Mistake:* every word arrives the same way. Vary the scale before varying the effect.
 
-## Expliquer un mécanisme
+## Explaining a mechanism
 
-- Un seul décor, sans coupe : la caméra s'approche. Montrer dans l'ordre de l'histoire, pas du plan.
-- Le trait se dessine, la pointe arrive, **puis** quelque chose circule, **puis** la cible réagit. 12 éléments au plus, 8 en vertical.
-- Montrer la **panne** : c'est elle qui fait comprendre. Le chemin mort s'efface entièrement.
-- *Erreur :* tout affiché dès le début, avec un surligneur qui se promène.
+- A single setting, without a cut: the camera gets closer. Show in the order of the story, not of the plan.
+- The line is drawn, the tip arrives, **then** something circulates, **then** the target reacts. 12 elements at most, 8 in vertical.
+- Show the **breakdown**: it is what makes people understand. The dead path disappears completely.
+- *Mistake:* everything displayed from the start, with a highlighter wandering around.
 
-## Raconter des chiffres
+## Telling numbers
 
-- Données réelles seulement, source à l'écran. Une valeur unique fait avancer la courbe, le compteur et l'axe ensemble.
-- Le meilleur moment : la valeur **sort du cadre** et l'échelle se réajuste. Tenir juste avant.
-- 2 à 4 repères nommés. Chiffres à largeur fixe, sinon le compteur tremble.
-- Une quantité se voit mieux en objets du sujet qu'en barres : `matiere-de-points`, `foule-comptee` (atelier).
-- *Erreur :* un tableau de bord animé.
+- Real data only, source on screen. A single value drives the curve, the counter and the axis together.
+- The best moment: the value **leaves the frame** and the scale adjusts. Hold just before.
+- 2 to 4 named markers. Fixed-width digits, otherwise the counter shakes.
+- A quantity is seen better as objects of the subject than as bars: `matiere-de-points`, `foule-comptee` (atelier).
+- *Mistake:* an animated dashboard.
 
-## Dessin à la main
+## Hand drawing
 
-- Le trait vit : trois versions du même dessin, changées toutes les 2 à 4 images. Le fond change moins souvent, ou pas.
-- L'objet lui-même : [dessin.md](dessin.md).
-- Papier, hachures dans le sens de la forme, couleur qui déborde un peu. Poses franches, tenues, peu d'images entre deux.
-- *Erreur :* le tremblement partout, sans pose lisible.
+- The line is alive: three versions of the same drawing, changed every 2 to 4 frames. The background changes less often, or not at all.
+- The object itself: [dessin.md](dessin.md).
+- Paper, hatching in the direction of the shape, colour that spills over a little. Clear poses, held, few pictures in between.
+- *Mistake:* the shaking everywhere, without a readable pose.
 
-## Documentaire
+## Documentary
 
-- Une phrase d'accroche qui contredit ce qu'on croit savoir, dans les 5 premières secondes. Une personne, un objet ou un lieu suivi du début à la fin.
-- Alterner lieu, visage ou main, preuve (carte, date, document), respiration. Une reconstitution se dit à l'écran.
-- Source première pour chaque fait, écrite dans le projet avant la voix.
-- *Erreur :* une voix qui lit un article sur des photos qui zooment.
+- An opening sentence that contradicts what people think they know, in the first 5 seconds. A person, an object or a place followed from start to end.
+- Alternate place, face or hand, proof (map, date, document), breath. A re-enactment is stated on screen.
+- Primary source for each fact, written in the project before the voice.
+- *Mistake:* a voice reading an article over photos that zoom.
 
-## Produit, marque
+## Product, brand
 
-- Le problème vécu avant le produit. Le produit en gros plan, utilisé par une main, avec son vrai écran.
-- Une promesse, une preuve, un geste à faire. Le logo naît de quelque chose déjà vu dans le film.
-- *Erreur :* trois avantages dans trois cartes.
+- The problem lived before the product. The product in close-up, used by a hand, with its real screen.
+- A promise, a proof, a gesture to make. The logo is born from something already seen in the film.
+- *Mistake:* three benefits in three cards.
 
-## Vertical, téléphone
+## Vertical, phone
 
-- 1080 × 1920. L'important entre 14 % et 65 % de la hauteur : l'application couvre le haut et le bas, et 120 px à droite. Sujet dans les 2 premières secondes, compréhensible sans le son.
-- Du nouveau toutes les 2 à 4 s. La dernière image peut rejoindre la première.
-- Recomposer pour chaque format, jamais recadrer un 16:9.
+- 1080 × 1920. The important part between 14% and 65% of the height: the app covers the top and the bottom, and 120 px on the right. Subject in the first 2 seconds, understandable without the sound.
+- Something new every 2 to 4 s. The last picture can join the first.
+- Recompose for each format, never crop a 16:9.

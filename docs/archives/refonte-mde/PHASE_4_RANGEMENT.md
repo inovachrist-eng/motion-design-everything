@@ -1,18 +1,18 @@
-# Refonte du skill MDE — phase 4, rangement
+# Redesign of the MDE skill: phase 4, tidying up
 
-Date : 2026-12-27.
+Date: 2026-12-27.
 
-| Sujet | Avant | Maintenant |
+| Subject | Before | Now |
 | --- | --- | --- |
-| Bruitages du rendu | Dans le skill tiers `media-use` | `packages/mde-render/sfx`, avec leurs crédits |
-| Recherche de Chrome | Une adresse Windows recopiée dans quatre scripts, une liste dans le moteur v9 | Une seule fonction, `packages/mde-stage/src/node/chrome.ts` |
-| Liens de la documentation | 27 liens vers le disque `D:` | Relatifs ; un test refuse les autres |
-| Détection du skill | Aucune | Le guide lui-même dans `.agents/skills/mde`, et un renvoi court dans `.claude/skills/mde` |
-| Dossier des skills | `skills/` et `.agents/skills` | `.agents/skills` seulement |
-| `llms.txt` et `docs/SKILLS_SPECIFICATION.md` | Décrivaient des skills supprimés | Réécrits |
-| Chargeur de skills du MCP | Dépendait du dossier de lancement | Trouve le dépôt seul |
+| Sound effects of the render | In the third-party skill `media-use` | `packages/mde-render/sfx`, with their credits |
+| Finding Chrome | A Windows address copied into four scripts, a list in the v9 engine | A single function, `packages/mde-stage/src/node/chrome.ts` |
+| Links in the documentation | 27 links to the `D:` disk | Relative; a test refuses the others |
+| Detection of the skill | None | The guide itself in `.agents/skills/mde`, and a short pointer in `.claude/skills/mde` |
+| Folder of the skills | `skills/` and `.agents/skills` | `.agents/skills` only |
+| `llms.txt` and `docs/SKILLS_SPECIFICATION.md` | Described deleted skills | Rewritten |
+| Skill loader of the MCP | Depended on the launch folder | Finds the repository by itself |
 
-## Reste ouvert
+## Still open
 
-- `media-use` n'est plus utilisé par le moteur. Son retrait était prévu en phase 1 ; il attend l'accord de l'auteur.
-- Licence Pixabay : l'usage dans un film est permis, la redistribution des sons seuls dans un dépôt public reste à vérifier.
+- `media-use` is no longer used by the engine. Its removal was planned in phase 1; it awaits the author's agreement.
+- Pixabay licence: use in a film is allowed, the redistribution of the sounds alone in a public repository remains to be checked.

@@ -1,41 +1,41 @@
-# Le son
+# Sound
 
-Un film muet avec une musique posée dessus se sent tout de suite. Le son se construit avec les images.
+A silent film with music laid on top is felt at once. The sound is built with the pictures.
 
-## L'ordre
+## The order
 
-1. **La voix d'abord**, si elle existe : elle donne toutes les durées ([recit.md](recit.md)).
-2. Puis les **moments forts** : trois à six dans un film court.
-3. Puis la **musique**, choisie ou coupée pour que ses accents tombent dessus.
-4. Puis les **lieux** (vent, rue, salle), très bas : ils rendent une image vraie.
-5. En dernier les **bruitages**, un par événement important, jamais un par objet.
+1. **The voice first**, if it exists: it gives all the durations ([recit.md](recit.md)).
+2. Then the **strong moments**: three to six in a short film.
+3. Then the **music**, chosen or cut so that its accents fall on them.
+4. Then the **places** (wind, street, room), very low: they make a picture true.
+5. Last the **sound effects**, one per important event, never one per object.
 
-## Caler
+## Aligning
 
-- `analyze_rhythm` rend le tempo, la seconde de chaque battement et les coups les plus forts. Écris `direction.bpm` : chaque composant reçoit `temps`.
-- À `b` battements par minute, un temps dure `60 / b` s : 100 → 0,6 s. Couper sur un premier temps, une mesure sur deux ou quatre. Couper sur tous fatigue.
-- L'image arrive 2 à 3 images **avant** le coup, pas après : l'œil lit plus lentement que l'oreille.
-- Avec une voix, le mot commande et la musique s'adapte. Un écart de plus de 0,2 s se sent.
-- Un moment fort s'annonce : montée de 0,5 à 1,5 s, **silence de 0,1 à 0,3 s**, coup, traîne.
-- Le silence complet, une fois par film, vaut tous les effets.
+- `analyze_rhythm` returns the tempo, the second of each beat and the strongest hits. Write `direction.bpm`: each component receives `temps`.
+- At `b` beats per minute, a beat lasts `60 / b` s: 100 → 0.6 s. Cut on a first beat, one bar in two or four. Cutting on all of them is tiring.
+- The picture arrives 2 to 3 frames **before** the hit, not after: the eye reads more slowly than the ear.
+- With a voice, the word commands and the music adapts. A gap of more than 0.2 s is felt.
+- A strong moment is announced: rise of 0.5 to 1.5 s, **silence of 0.1 to 0.3 s**, hit, tail.
+- Complete silence, once per film, is worth all the effects.
 
-## Niveaux
+## Levels
 
-| Élément | Sous la voix |
+| Element | Under the voice |
 | --- | --- |
-| Musique pendant la voix | 14 à 20 dB de moins |
-| Musique sans voix | 6 à 10 dB de moins |
-| Ambiance | 22 à 30 dB de moins |
-| Bruitage | 8 à 14 dB de moins |
+| Music during the voice | 14 to 20 dB less |
+| Music without a voice | 6 to 10 dB less |
+| Ambience | 22 to 30 dB less |
+| Sound effect | 8 to 14 dB less |
 
-La musique descend 0,2 s avant la voix et remonte en 0,6 à 1 s. Le film entier : −16 à −14 LUFS, crête sous −1 dB. Le mesurer sur le MP4, pas le supposer.
+The music goes down 0.2 s before the voice and comes back up in 0.6 to 1 s. The whole film: −16 to −14 LUFS, peak under −1 dB. Measure it on the MP4, do not assume it.
 
-## Fabriquer ou trouver
+## Make or find
 
-`atelier_search` avec `kind: "son"` montre ce qui existe déjà, avec son tempo. Où brancher chaque son dans film.json (`soundtrack`, `audioTrack`, `music`, `soundbeds`) : [film-json.md](film-json.md).
+`atelier_search` with `kind: "son"` shows what already exists, with its tempo. Where to plug each sound in film.json (`soundtrack`, `audioTrack`, `music`, `soundbeds`): [film-json.md](film-json.md).
 
-Un son trouvé garde sa licence et son adresse ([medias.md](medias.md)). Sans source libre, le calculer : vent = bruit filtré qui respire, eau = bruit plus aigu, tambour = note grave qui descend en 35 ms, corde = boucle de bruit adoucie. La même graine donne toujours le même son.
+A sound found keeps its licence and its address ([medias.md](medias.md)). Without a free source, compute it: wind = filtered noise that breathes, water = higher noise, drum = low note that drops in 35 ms, string = softened noise loop. The same seed always gives the same sound.
 
-## Vérifier
+## Check
 
-Écouter le début, chaque moment fort et la fin. Sans oreille, `check_sound` : volume, crête, silences, fin coupée, et la forme du son en une ligne de chiffres. Pas de script pour ça. Écrire « non écouté » si personne n'a écouté.
+Listen to the beginning, each strong moment and the end. Without an ear, `check_sound`: volume, peak, silences, cut-off end, and the shape of the sound in one line of digits. No script for that. Write "not listened to" if nobody has listened.

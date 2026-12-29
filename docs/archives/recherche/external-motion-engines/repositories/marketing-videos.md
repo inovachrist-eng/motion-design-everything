@@ -1,19 +1,19 @@
-# Marketing Videos — `sub-level/marketing-videos`
+# Marketing Videos: `sub-level/marketing-videos`
 
-1. **Présentation générale** : `https://github.com/sub-level/marketing-videos` — `131★`, licence `MIT`, langage `TypeScript`, dernier push vérifié `2026-10-07`. Pipeline de création vidéo marketing piloté par Claude Code et Remotion.
-2. **Architecture technique** : Dépôt de production vidéo avec intégration MCP prête à l'emploi (`.mcp.json.example`) autour de Remotion.
-3. **Technologies utilisées** : TypeScript, Remotion, Claude Code, MCP.
-4. **Principales innovations** : Configuration MCP reproductible dès le clonage (`.mcp.json.example`) orientée pipeline marketing.
-5. **Fonctionnalités réellement implémentées** :
-   - Pipeline Claude Code + Remotion.
+1. **General presentation**: `https://github.com/sub-level/marketing-videos`, `131★`, licence `MIT`, language `TypeScript`, last push verified `2026-10-07`. Marketing video creation pipeline driven by Claude Code and Remotion.
+2. **Technical architecture**: Video production repository with ready-to-use MCP integration (`.mcp.json.example`) around Remotion.
+3. **Technologies used**: TypeScript, Remotion, Claude Code, MCP.
+4. **Main innovations**: MCP configuration reproducible as soon as it is cloned (`.mcp.json.example`), oriented towards a marketing pipeline.
+5. **Features really implemented**:
+   - Claude Code + Remotion pipeline.
    - `.mcp.json.example`.
-6. **Forces** : Simplicité de mise en route pour un agent externe via MCP.
-7. **Faiblesses** : Périmètre étroit (vidéos marketing Remotion) comparé à un moteur multi-layouts + 3D + documentaire.
-8. **Limites et problèmes techniques** : Peu de primitives de composition avancées réutilisables.
-9. **Qualité de la documentation** : Concise et pratique.
-10. **Qualité des tests** : Non auditée en profondeur dans cette passe.
-11. **Qualité de l'intégration avec les agents IA** : Bonne (démarrage rapide `.mcp.json.example`).
-12. **Fonctionnalités réutilisables dans MDE** : Inspiration pour documenter proprement la connexion MCP dans `llms.txt` et `skills/mde/references/layouts-and-mcp.md`.
-13. **Difficulté d'intégration dans MDE** : **Très faible**.
-14. **Risques et incompatibilités** : Aucun.
-15. **Recommandations** : Conserver le serveur MCP de MDE comme point d'entrée principal et le rendre immédiatement découvrable depuis `llms.txt`.
+6. **Strengths**: Easy to get started for an external agent through MCP.
+7. **Weaknesses**: Narrow scope (Remotion marketing videos) compared with a multi-layout + 3D + documentary engine.
+8. **Limits and technical problems**: Few reusable advanced composition primitives.
+9. **Quality of the documentation**: Concise and practical.
+10. **Quality of the tests**: Not audited in depth in this pass.
+11. **Quality of the integration with AI agents**: Good (quick start with `.mcp.json.example`).
+12. **Features reusable in MDE**: Inspiration to document the MCP connection properly in `llms.txt` and `skills/mde/references/layouts-and-mcp.md`.
+13. **Difficulty of integration in MDE**: **Very low**.
+14. **Risks and incompatibilities**: None.
+15. **Recommendations**: Keep MDE's MCP server as the main entry point and make it immediately discoverable from `llms.txt`.

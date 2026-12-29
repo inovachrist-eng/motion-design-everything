@@ -1,107 +1,107 @@
-# Skills et mémoire de MDE
+# MDE's skills and memory
 
-Document central. Il dit comment le savoir de MDE est rangé, d'où viennent ses idées, ce qui a été mesuré et ce qui reste à faire. Les règles d'écriture sont dans [SKILLS_SPECIFICATION.md](../SKILLS_SPECIFICATION.md).
+Central document. It says how MDE's knowledge is organised, where its ideas come from, what was measured and what is left to do. The writing rules are in [SKILLS_SPECIFICATION.md](../SKILLS_SPECIFICATION.md).
 
-## Quatre niveaux de lecture
+## Four levels of reading
 
-| Niveau | Ce que l'IA reçoit | Quand |
+| Level | What the AI receives | When |
 | --- | --- | --- |
-| 1 | La description de `mde` et le chemin court du MCP | toujours |
-| 2 | L'essentiel en dix lignes par `project_create`, puis `SKILL.md` et `film.md` d'un coup par `get_skill("mde/methode")` | un film commence |
-| 3 | Une page de `references/`, demandée par son nom | un besoin précis |
-| 4 | `VISION.md`, `REPRISE.md`, fiches de l'atelier, `film.json` | ce film-là |
+| 1 | The description of `mde` and the MCP's short path | always |
+| 2 | The essentials in ten lines through `project_create`, then `SKILL.md` and `film.md` in one go through `get_skill("mde/methode")` | a film begins |
+| 3 | A page of `references/`, requested by its name | a precise need |
+| 4 | `VISION.md`, `REPRISE.md`, entries of the atelier, `film.json` | that film |
 
-Une règle est écrite à un seul endroit. Un test refuse une page que `SKILL.md` n'annonce pas, ou qui dépasse 9 000 octets.
+A rule is written in only one place. A test refuses a page that `SKILL.md` does not announce, or that exceeds 9,000 bytes.
 
-## La mémoire : l'atelier
+## The memory: the atelier
 
-Vide à l'installation. Trois choses distinctes, trouvées par la même recherche :
+Empty at installation. Three distinct things, found by the same search:
 
-| Où | Contenu | Qui l'écrit |
+| Where | Content | Who writes it |
 | --- | --- | --- |
-| La mémoire de la personne | fiches gardées, usages, recherches sans réponse | l'IA, et le programme |
-| Les projets | code écrit à la main, vu comme `candidat` | personne : le programme relit les dossiers |
-| La bibliothèque (`packages/atelier-depart`) | composants prêtés par le logiciel | ce dépôt ; jamais copiée dans la mémoire |
+| The person's memory | entries kept, uses, searches without an answer | the AI, and the program |
+| The projects | code written by hand, seen as `candidat` | nobody: the program rereads the folders |
+| The library (`packages/atelier-depart`) | components lent by the software | this repository; never copied into the memory |
 
-La force d'un lien vient des films : 0,2 après un film commun, 0,36 après deux, 0,49 après trois. Un mauvais retour l'affaiblit. Une recherche réveille les voisins sur deux pas, et ce qui est relié à tout réveille peu.
+The strength of a link comes from the films: 0.2 after one film in common, 0.36 after two, 0.49 after three. Bad feedback weakens it. A search wakes up the neighbours over two steps, and what is linked to everything wakes up little.
 
-Une connaissance est une fiche `<type>s/<id>/<id>.md`, reliée par `[[liens]]`, lisible dans Obsidian. Son `id` ne change jamais.
+A piece of knowledge is an entry `<type>s/<id>/<id>.md`, linked by `[[links]]`, readable in Obsidian. Its `id` never changes.
 
-| Champ | Sens |
+| Field | Meaning |
 | --- | --- |
-| `nom`, `resume`, `mots` | ce que c'est, comment on le trouve |
-| `conditions`, `limites` | quand s'en servir, ce qu'il fait mal |
-| `besoin` | ce qui est copié avec lui |
-| `etat`, `preuve` | `candidat`, `essai` ou `valide` ; ce qui a été vu ou mesuré |
-| `version`, `versions/` | l'ancienne version reste sur le disque |
-| `journal.jsonl` | usages, bons et mauvais résultats |
+| `nom`, `resume`, `mots` | what it is, how to find it |
+| `conditions`, `limites` | when to use it, what it does badly |
+| `besoin` | what is copied with it |
+| `etat`, `preuve` | `candidat`, `essai` or `valide`; what was seen or measured |
+| `version`, `versions/` | the old version stays on the disk |
+| `journal.jsonl` | uses, good and bad results |
 
-Trois garanties, testées dans `crates/ms-films/src/atelier.rs` :
+Three guarantees, tested in `crates/ms-films/src/atelier.rs`:
 
-- **« Validé » demande une preuve.** Écrit à la main sans preuve ni bon retour, l'élément reste un essai.
-- **Une nouvelle version repart en essai**, sans hériter de la preuve de l'ancienne.
-- **Les conditions et les limites se transmettent** à la nouvelle version si elle n'en dit rien.
+- **"Validated" requires a proof.** Written by hand without proof or good feedback, the item stays a trial.
+- **A new version starts again as a trial**, without inheriting the proof of the old one.
+- **The conditions and the limits are passed on** to the new version if it says nothing about them.
 
-## Le cycle
+## The cycle
 
-Regarder le film → trouver le plus faible → chercher dans l'atelier → corriger → regarder de nouveau → `atelier_feedback` → `atelier_save` si cela peut resservir. Une règle générale va dans une page du skill ; un geste précis va dans l'atelier.
+Watch the film → find the weakest part → search the atelier → correct → watch again → `atelier_feedback` → `atelier_save` if it can be used again. A general rule goes into a page of the skill; a precise gesture goes into the atelier.
 
-## Les six dépôts étudiés
+## The six repositories studied
 
-Étudiés le 27 et 28 décembre 2026, dans leur code et pas seulement leur présentation. Les quatre premiers ont été lus en entier. Taste Skill et Impeccable sont faits pour des sites web et très gros : ont été lus leur guide principal et, au moins pour leurs règles principales, les pages sur l'histoire, l'idée d'image, le dessin, l'écriture, le mouvement, la création, la critique et l'amplification. Leurs scripts, leurs bibliothèques de modèles et leurs pages propres au web n'ont pas été étudiés.
+Studied on 27 and 28 December 2026, in their code and not only their presentation. The first four were read in full. Taste Skill and Impeccable are made for websites and are very large: what was read is their main guide and, at least for their main rules, the pages on story, image idea, drawing, writing, movement, creation, critique and amplification. Their scripts, their template libraries and their web-specific pages were not studied.
 
-| Dépôt | Licence | Sa force | Sa limite | Ce que MDE en tire |
+| Repository | Licence | Its strength | Its limit | What MDE takes from it |
 | --- | --- | --- | --- | --- |
-| [hculap/skill-motion-graphic](https://github.com/hculap/skill-motion-graphic) | MIT | critique notée avec règle d'arrêt, temps pur | un seul genre | les sept notes et l'arrêt, `critique.md` |
-| [mattypark/Motion-graphics-skill](https://github.com/mattypark/Motion-graphics-skill) | aucune | fichier de reprise, voix d'abord | 54 Ko dans un seul fichier | des principes seulement, réécrits : `REPRISE.md`, ordre du son |
-| [iart-ai/motion-design-skills](https://github.com/iart-ai/motion-design-skills) | MIT | un langage de mouvement par film | beaucoup de pages proches | la phrase du mouvement, durées et distance, `animation.md` |
-| [iamsaipreetham/motion-design-skills](https://github.com/iamsaipreetham/motion-design-skills) | MIT | cinq recettes précises, tableau des défauts | les mêmes blocs répétés cinq fois | `recettes.md`, `volume.md`, `defauts.md` |
-| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT | refus du générique, comparaison à des pairs | sites web seulement | `dessin.md`, le moment fort tiré d'un fait, la chose qui voyage, les tics d'écriture. Installé pour le web |
-| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 | sept pistes hors du cliché, plus fort sans plus d'effets | sites web seulement | `direction.md`, essais rapides et « plus fort » dans `critique.md`. Installé pour le web |
+| [hculap/skill-motion-graphic](https://github.com/hculap/skill-motion-graphic) | MIT | scored critique with a stopping rule, pure time | a single genre | the seven scores and the stop, `critique.md` |
+| [mattypark/Motion-graphics-skill](https://github.com/mattypark/Motion-graphics-skill) | none | resume file, voice first | 54 KB in a single file | principles only, rewritten: `REPRISE.md`, order of the sound |
+| [iart-ai/motion-design-skills](https://github.com/iart-ai/motion-design-skills) | MIT | one language of movement per film | many similar pages | the movement sentence, durations and distance, `animation.md` |
+| [iamsaipreetham/motion-design-skills](https://github.com/iamsaipreetham/motion-design-skills) | MIT | five precise recipes, table of defects | the same blocks repeated five times | `recettes.md`, `volume.md`, `defauts.md` |
+| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT | refusal of the generic, comparison with peers | websites only | `dessin.md`, the strong moment drawn from a fact, the thing that travels, writing tics. Installed for the web |
+| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 | seven leads beyond the cliché, stronger without more effects | websites only | `direction.md`, quick trials and "stronger" in `critique.md`. Installed for the web |
 
-### Comparaison
+### Comparison
 
-| Sujet | Commun aux dépôts | Contradiction | MDE avant | MDE maintenant |
+| Subject | Common to the repositories | Contradiction | MDE before | MDE now |
 | --- | --- | --- | --- | --- |
-| Direction | refuser le générique | styles prêts contre style tiré du sujet | déjà fort | le sujet décide ; une façon de bouger s'ajoute |
-| Récit | une idée par plan | | déjà fort | la fiche d'une scène |
-| Animation | courbes, décalage, anticipation | rebond libre contre rebond interdit | presque rien de chiffré | `animation.md` ; le ressort pour un seul objet |
-| 3D | lumière en trois points, ombre de contact | | caméra seulement | `scene-3d.md`, `volume.md`, `monde-3d` |
-| Son | voix d'abord, montée puis coup | −14 contre −16 LUFS | une ligne | `son.md` ; entre −16 et −14 |
-| Défauts | tableau « on voit, cause, correction » | | dispersé | `defauts.md` |
-| Critique | revoir les images plusieurs fois | notes contre absence de note | cinq questions | notes pour choisir quoi corriger, jamais comme preuve |
-| Reprise | fichier d'état | journal qui grossit contre fichier réécrit | absente | `REPRISE.md`, réécrit, vingt lignes |
+| Direction | refuse the generic | ready-made styles against a style drawn from the subject | already strong | the subject decides; a way of moving is added |
+| Story | one idea per shot | | already strong | the record of a scene |
+| Animation | curves, offset, anticipation | free bounce against forbidden bounce | almost nothing with figures | `animation.md`; the spring for a single object |
+| 3D | three-point light, contact shadow | | camera only | `scene-3d.md`, `volume.md`, `monde-3d` |
+| Sound | voice first, rise then hit | −14 against −16 LUFS | one line | `son.md`; between −16 and −14 |
+| Defects | table "what is seen, cause, correction" | | scattered | `defauts.md` |
+| Critique | look at the pictures again several times | scores against no score | five questions | scores to choose what to correct, never as proof |
+| Resuming | state file | journal that grows against a file rewritten | absent | `REPRISE.md`, rewritten, twenty lines |
 
-## Extensions installées dans Claude Code
+## Extensions installed in Claude Code
 
-`impeccable@impeccable` 4.13.21 et `taste-skill@taste-skill` 2.6.0, pour l'utilisateur, par la place de marché. Une seule voie d'installation, donc pas de doublon. Elles servent aux **pages web** ; les films suivent `mde`.
+`impeccable@impeccable` 4.13.21 and `taste-skill@taste-skill` 2.6.0, for the user, through the marketplace. A single installation route, so no duplicate. They are used for **web pages**; films follow `mde`.
 
-À savoir : les deux posent des crochets qui se lancent pendant le travail, et Impeccable télécharge son moteur dans `%USERPROFILE%\.impeccable`. `.agents/skills/impeccable` reste la copie que lisent les autres agents ; Claude Code ne la lit pas.
+Good to know: both set hooks that run during the work, and Impeccable downloads its engine into `%USERPROFILE%\.impeccable`. `.agents/skills/impeccable` remains the copy read by the other agents; Claude Code does not read it.
 
-## Ce qui a changé le 28 décembre 2026
+## What changed on 28 December 2026
 
-- Sept pages nouvelles : `animation`, `dessin`, `son`, `volume`, `recettes`, `defauts`, `scene-3d`.
-- Récit, direction et critique complétés : moment fort tiré d'un fait, tics d'écriture, sept pistes, essais sans mots et sans son.
-- Cinq petits skills du logiciel réunis en un seul, `logiciel-motion-studio`, avec toutes leurs règles.
-- Deux composants réglés en JSON, tirés du film « Dark in Nubia » : `photo-eclairee` et `signes-graves`.
-- Une leçon mesurée : `shader-rapide-et-propre`.
-- Montagnes refaites dans `monde-3d` : les hauts sommets poussaient au mauvais endroit.
+- Seven new pages: `animation`, `dessin`, `son`, `volume`, `recettes`, `defauts`, `scene-3d`.
+- Story, direction and critique completed: strong moment drawn from a fact, writing tics, seven leads, trials without words and without sound.
+- Five small skills of the software brought together in one, `logiciel-motion-studio`, with all their rules.
+- Two components set in JSON, drawn from the film "Dark in Nubia": `photo-eclairee` and `signes-graves`.
+- One measured lesson: `shader-rapide-et-propre`.
+- Mountains redone in `monde-3d`: the high peaks grew in the wrong place.
 
-| Mesure | Avant | Après |
+| Measurement | Before | After |
 | --- | --- | --- |
-| Skills au registre | 7 | 3 |
-| Lu d'office au début d'un film (guide, hors goûts), en caractères | 8 598 | 8 952 dans le paquet |
-| Pages à la demande | 13, 45 389 caractères | 20, 72 873 caractères |
-| Temps par image 3D, huit lieux et les plans | 100 | 49 à 92 dans la page, 10 à 44 avec `scene-3d`, voir [moteur-3d.md](moteur-3d.md) |
+| Skills in the registry | 7 | 3 |
+| Read automatically at the start of a film (guide, not counting tastes), in characters | 8,598 | 8,952 in the package |
+| Pages on request | 13, 45,389 characters | 20, 72,873 characters |
+| Time per 3D frame, eight places and the planes | 100 | 49 to 92 in the page, 10 to 44 with `scene-3d`, see [moteur-3d.md](moteur-3d.md) |
 
-## Ce qui n'est pas prouvé
+## What is not proven
 
-- Aucun film entier n'a encore été fait par une IA faible avec ces nouvelles pages. L'effet sur la qualité reste donc une attente, pas un résultat.
-- `photo-eclairee` et `signes-graves` ont été regardés dans un film d'essai de vingt secondes, pas dans un film livré : ils restent en essai.
-- Une fiche de départ améliorée n'est pas mise à jour chez une personne qui l'a déjà : seules les fiches nouvelles arrivent.
+- No whole film has yet been made by a weak AI with these new pages. The effect on quality therefore remains an expectation, not a result.
+- `photo-eclairee` and `signes-graves` were looked at in a twenty-second test film, not in a delivered film: they stay on trial.
+- An improved starter entry is not updated for a person who already has it: only new entries arrive.
 
-## Prochaines améliorations
+## Next improvements
 
-1. L'épreuve qui compte : le même sujet donné à une IA faible, avec l'ancien et le nouveau guide (`scripts/agent-bench.mjs`), regardé sans savoir lequel est lequel.
-2. Musique et ambiances calculées par MDE, à partir des sons du film « Dark in Nubia ».
-3. Mettre à jour les fiches de départ que la personne n'a pas modifiées.
+1. The test that counts: the same subject given to a weak AI, with the old and the new guide (`scripts/agent-bench.mjs`), watched without knowing which is which.
+2. Music and ambiences computed by MDE, from the sounds of the film "Dark in Nubia".
+3. Update the starter entries that the person has not changed.

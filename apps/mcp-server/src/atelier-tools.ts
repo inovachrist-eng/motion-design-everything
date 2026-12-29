@@ -13,7 +13,7 @@ const kind = z.enum(['composant', 'script', 'skill', 'son', 'image', 'style', 'l
 const id = z.string().min(1);
 const at = (path: string) => `/api/atelier/items/${encodeURIComponent(path)}`;
 
-type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; conditions?: string | null; limits?: string | null; proof?: string | null; needs: string[]; links: string[]; linked_by: string[]; adjustable?: boolean; given?: boolean; origin?: string | null };
+type Card = { id: string; kind: string; name: string; summary: string; state: string; uses: number; good: number; bad: number; life: number; licence: string | null; conditions?: string | null; conditions_en?: string | null; limits?: string | null; limits_en?: string | null; proof?: string | null; needs: string[]; links: string[]; linked_by: string[]; adjustable?: boolean; given?: boolean; origin?: string | null };
 /** What helps to choose, without the rest: a search is read often. `library` came with the program, the rest was learnt here. */
 export const short = (c: Card, why?: string) => ({
   id: c.id, kind: c.kind, name: c.name, summary: c.summary, state: c.state, uses: c.uses, life: Math.round(c.life * 100) / 100,
@@ -21,8 +21,8 @@ export const short = (c: Card, why?: string) => ({
   ...(c.adjustable ? { from_json: true } : {}),
   ...(c.given ? { library: true } : {}),
   ...(c.state === 'candidat' ? { made_for: c.origin ?? undefined } : {}),
-  ...(c.conditions ? { conditions: c.conditions } : {}),
-  ...(c.limits ? { limits: c.limits } : {}),
+  ...(c.conditions ? { conditions: c.conditions_en ?? c.conditions } : {}),
+  ...(c.limits ? { limits: c.limits_en ?? c.limits } : {}),
   ...(c.licence ? { licence: c.licence } : {}),
   links: [...new Set([...c.needs, ...c.links, ...c.linked_by])],
   ...(why ? { why } : {}),
@@ -36,7 +36,7 @@ export const readyScene = (id: string, rules: Rules) => ({
 
 /** Under this, only a common word brought it: showing it would send the film the wrong way. */
 const NEAR = 0.25;
-export const NOTHING_NEAR = 'Rien de proche dans l’atelier : dessine-le toi-même, puis garde-le avec atelier_save. Autres mots possibles : le geste (éclater, tisser, couler, tourner) plutôt que le sujet.';
+export const NOTHING_NEAR = 'Nothing close in the atelier: draw it yourself, then keep it with atelier_save. Other possible words: the gesture (burst, weave, flow, spin) rather than the subject.';
 
 /** What the atelier already has for these words. */
 export async function known(words: string, limit = 6, of?: string) {
@@ -78,7 +78,7 @@ export function howTo(root: string, id: string, files: string[]): { note?: strin
   return { ...(note ? { note } : {}), ...(code.length ? { import: `./${code[0]!.f}`, offers: code.flatMap((c) => (code.length > 1 ? [`— ${c.f}`, ...c.offers] : c.offers)).slice(0, 40) } : {}) };
 }
 
-async function take(id: string, project: string) {
+export async function take(id: string, project: string) {
   const taken = await apiRequest<{ project: string; items: { id: string; files: string[]; settings?: Rules | null }[] }>(`${at(id)}/take`, { method: 'POST', body: JSON.stringify({ project }) });
   const settings = taken.items.find((i) => i.id === id)?.settings;
   const items = taken.items.map(({ settings: has, ...i }) => ({ ...i, ...(has ? {} : howTo(taken.project, i.id, i.files)) }));

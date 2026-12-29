@@ -5,7 +5,7 @@ mod films;
 mod portal;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{MatchedPath, Path, Query, Request, State};
 use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -34,11 +34,16 @@ pub struct AppState {
     pub bind_addr: String,
     pub queue: RenderQueue,
     pub atelier: Atelier,
+    /// Shows the window. Absent when the program runs without a screen.
+    pub window: Option<OpenWindow>,
 }
+/// Asks the desktop side of the program to show its window.
+pub type OpenWindow = Arc<dyn Fn() + Send + Sync>;
 
 pub fn build_router(state: AppState) -> Router {
     let api_routes = Router::new()
         .route("/health", get(health))
+        .route("/window", post(show_window))
         .route("/metrics/live", get(metrics_live))
         .route("/metrics/history", get(metrics_history))
         .route("/recommendations", get(list_recommendations))
@@ -174,10 +179,18 @@ async fn local_origin_guard(req: Request, next: Next) -> Response {
 
 async fn metrics_middleware(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let start = Instant::now();
+    let address = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map(|p| format!("{} {}", req.method(), p.as_str()));
     let res = next.run(req).await;
     let elapsed_us = start.elapsed().as_micros() as u64;
     let is_error = res.status().is_client_error() || res.status().is_server_error();
     state.metrics.record_api_request(elapsed_us, is_error);
+    if let Some(address) = address {
+        let ms = elapsed_us as f64 / 1000.0;
+        state.metrics.record_address(&address, ms, is_error);
+    }
     res
 }
 
@@ -215,6 +228,14 @@ impl IntoResponse for ApiError {
         )
             .into_response()
     }
+}
+
+/// A second copy of the program, or an AI, asks for the window.
+async fn show_window(State(state): State<AppState>) -> Json<serde_json::Value> {
+    if let Some(open) = &state.window {
+        open();
+    }
+    Json(serde_json::json!({ "shown": state.window.is_some() }))
 }
 
 async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
@@ -653,6 +674,7 @@ mod tests {
         );
         let library = ms_films::Library::new(Arc::new(places));
         let state = AppState {
+            window: None,
             atelier: Atelier::new(library.places().atelier.clone(), library.clone()),
             queue: RenderQueue::open(db.clone(), library).await.unwrap(),
             db,

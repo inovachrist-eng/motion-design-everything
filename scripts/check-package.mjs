@@ -63,7 +63,7 @@ try {
   const film = JSON.parse(born[0].text);
   need(born[1]?.text.includes('mde/methode') && born[1].text.length < 9000, 'le projet commence par l’essentiel, et dit où est la suite');
   const method = (await ask('get_skill', { name: 'mde/methode' }))[0].text;
-  need(['## Décider seul', '## La vision', '## Ce qui ne se négocie pas', '# Faire un film court'].every((c) => method.includes(c)), `la méthode du skill arrive en une demande (${method.length} caractères)`);
+  need(['## Decide alone', '## The vision', '## What is not negotiable', '# Making a short film'].every((c) => method.includes(c)), `la méthode du skill arrive en une demande (${method.length} caractères)`);
   const pages = [...new Set([...method.matchAll(/get_skill `(mde\/[a-z0-9-]+)`/g)].map((m) => m[1]))];
   for (const name of pages) await ask('get_skill', { name });
   need(pages.length > 9, `les ${pages.length} pages du skill s’ouvrent sans le dépôt`);
@@ -85,10 +85,10 @@ try {
   console.log((await (await fetch(`${site}/api/renders/${id}`)).json()).events.map((e) => `    ${e.at} ${e.step}`).join('\n'));
   need(now.status === 'done', `rendu : ${now.status}`);
   need(seen(said), 'l’IA reçoit le film fini en images');
-  need(said.some((c) => c.text?.startsWith('## Livrer')), 'la façon de livrer arrive avec le film fini');
+  need(said.some((c) => c.text?.startsWith('## Deliver')), 'la façon de livrer arrive avec le film fini');
   const look = await ask('project_preview', { project: film.id, at: [1] });
   need(seen(look), 'l’IA voit son film sans le code ni un terminal');
-  need(look.some((c) => c.text?.startsWith('## Se critiquer')), 'les cinq questions arrivent avec les images');
+  need(look.some((c) => c.text?.startsWith('## Criticise yourself')), 'les cinq questions arrivent avec les images');
 
   const video = now.video;
   const probe = JSON.parse(execFileSync(exe('outils/ffmpeg/bin', 'ffprobe'), ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', video], { encoding: 'utf8' }));
@@ -108,13 +108,19 @@ try {
   execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-3', '-i', video, '-frames:v', '1', lieu]);
   need(fs.statSync(lieu).size > 150_000, `la scène 3D est dessinée par le moteur du paquet (${fs.statSync(lieu).size} octets)`);
   need((await fetch(`${site}/api/films/${film.id}/picture?strip=true`)).ok, 'le portail montre le film');
-  const keep = value('keep');
-  if (keep) { fs.mkdirSync(keep, { recursive: true }); fs.copyFileSync(video, path.join(keep, 'film.mp4')); fs.copyFileSync(picture, path.join(keep, 'image.png')); fs.copyFileSync(react, path.join(keep, 'react.png')); fs.copyFileSync(lieu, path.join(keep, 'lieu.png')); }
   console.log('Le paquet fonctionne.');
 } catch (e) {
   console.error(`ÉCHEC  ${e.message}\n--- journal du programme\n${log.join('').slice(-4000)}`);
   process.exitCode = 1;
 } finally {
+  // Kept above all when it failed: a flat picture says why better than its size.
+  const keep = value('keep');
+  if (keep) {
+    fs.mkdirSync(keep, { recursive: true });
+    for (const name of fs.existsSync(work) ? fs.readdirSync(work, { recursive: true }).map(String) : []) {
+      if (/(^|[\\/])((image|react|lieu)\.png|[^\\/]+\.mp4|render-report\.json)$/.test(name) && !/scenes?[\\/]/.test(name)) fs.copyFileSync(path.join(work, name), path.join(keep, path.basename(name)));
+    }
+  }
   await client?.close();
   program.kill();
 }

@@ -2,21 +2,23 @@
 nom: Le mot est l’acteur
 type: lecon
 resume: Ce qui sépare un motion design vivant d’une suite d’effets : le mot joue son sens, le volume est lisse, une scène naît de l’autre
-mots: [showreel, motion, typographie, transition, rythme, flou, 3d, gout]
+nom-en: The word is the actor
+resume-en: What separates living motion design from a string of effects: the word plays its meaning, the volume is smooth, one scene is born from the other
+mots: [showreel, motion, typographie, transition, rythme, flou, 3d, gout, typography, rhythm, blur, taste]
 etat: essai
 version: 1
 besoin: []
 origine: Motion Studio
 ---
 
-Deux showreels sur la même musique, comparés image par image en décembre 2026.
+Two showreels on the same music, compared picture by picture in December 2026.
 
-Le premier a déplu : des lettres faites de traits, des milliers de losanges, des dessins sans lien entre eux. Le second a tenu grâce à cinq choix :
+The first one was disliked: letters made of strokes, thousands of diamonds, drawings with no link between them. The second held up thanks to five choices:
 
-1. **Une vraie police, énorme.** Des lettres faites maison ont l'air d'un essai.
-2. **Le geste dit le mot.** WEIGHT frappe, SLICE se coupe. Le même geste sur tous les mots ne dit rien.
-3. **Un vrai flou de mouvement** sur ce qui va vite, rien sur ce qui se pose. [[gestes]]
-4. **Un volume lisse** avec une seule lumière et une ombre là où les objets se touchent. Une forme à facettes partout devient un tic. [[ruban-tisse]]
-5. **Un objet qui traverse le film** et une couleur qui passe d'une scène à l'autre : la fin d'une scène est déjà le début de la suivante.
+1. **A real typeface, huge.** Home-made letters look like a test.
+2. **The gesture says the word.** WEIGHT strikes, SLICE gets cut. The same gesture on every word says nothing.
+3. **A real motion blur** on what goes fast, none on what settles. [[gestes]]
+4. **A smooth volume** with a single light and a shadow where the objects touch. A faceted shape everywhere becomes a tic. [[ruban-tisse]]
+5. **An object that crosses the film** and a colour that passes from one scene to the next: the end of a scene is already the beginning of the following one.
 
-Une idée neuve toutes les deux secondes environ, l'impact sur le temps, puis un vrai silence avant le dernier coup. Jamais d'image vide au milieu, jamais de chiffre décoratif, jamais de repère trop petit pour être lu.
+A new idea about every two seconds, the impact on the beat, then a real silence before the last hit. Never an empty picture in the middle, never a decorative number, never a marker too small to be read.

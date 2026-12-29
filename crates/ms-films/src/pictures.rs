@@ -14,6 +14,27 @@ fn fail(what: &str, e: impl std::fmt::Display) -> CoreError {
     CoreError::Internal(format!("{what}: {e}"))
 }
 
+/// The pictures already drawn of each scene, in the order of the film: the number of the scene, from 0, and the file.
+pub fn drawn(film: &Path) -> Vec<(usize, PathBuf)> {
+    let number = |p: &Path| -> Option<usize> {
+        let name = p.file_name()?.to_str()?.strip_prefix("scene-")?;
+        let name = name.strip_suffix(".png")?;
+        name.split('-')
+            .next()?
+            .parse::<usize>()
+            .ok()?
+            .checked_sub(1)
+    };
+    let mut all: Vec<_> = std::fs::read_dir(film.join("tmp/apercu"))
+        .into_iter()
+        .flatten()
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter_map(|p| Some((number(&p)?, p)))
+        .collect();
+    all.sort();
+    all
+}
+
 impl Library {
     fn pictures_dir(&self) -> PathBuf {
         self.places().data.join("cache/films")

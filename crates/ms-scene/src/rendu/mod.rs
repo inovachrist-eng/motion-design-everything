@@ -34,6 +34,8 @@ const MOYENNE: wgpu::BlendComponent = wgpu::BlendComponent {
 };
 /// Au plus tant d'images pour en faire une floue, et tant de pixels entre deux.
 const PARTS: u32 = 10;
+/// Pixels drawn at most in one submission, one full HD picture with all its instants: Windows stops a card that works two seconds without a break.
+const POINTS_ENVOI: u32 = PARTS * 1920 * 1080;
 const PAS_FLOU: f32 = 7.;
 const PROCHE: f32 = 0.08;
 const NB_MATIERES: usize = 128;
@@ -170,6 +172,8 @@ struct Fin {
     matrice: Mat4,
     net: Vec4,
     plus: Vec4,
+    /// Le grain et l'ombre des bords, 1 pour ce que le moteur fait d'office.
+    film: Vec4,
 }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -266,6 +270,8 @@ pub struct Atelier {
     pub h: u32,
     p: Prete,
     lots: Vec<Lot>,
+    /// Lots with the same mesh and picture, drawn in one order. The material travels with each copy.
+    groupes: Vec<Vec<usize>>,
     images: Vec<wgpu::BindGroup>,
     vue: [wgpu::Buffer; 2],
     fin: [wgpu::Buffer; 2],
@@ -303,6 +309,12 @@ pub struct Atelier {
     apart: Option<Apart>,
     /// Où s'ajoutent les images d'une même pose, et de quoi finir l'image depuis là.
     somme: Option<(wgpu::TextureView, [wgpu::BindGroup; 2])>,
+    /// In how many pieces the path of a point would be cut if hidden objects still counted: its brightness follows them.
+    morceaux: f32,
+    /// Carries the values of each instant inside the orders, so that one submission holds the whole picture.
+    porteur: wgpu::util::StagingBelt,
+    /// Orders written, not sent yet.
+    prets: Vec<wgpu::CommandBuffer>,
     /// Images par seconde du film : la durée d'une pose en dépend.
     pub ips: f32,
 }

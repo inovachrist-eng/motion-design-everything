@@ -2,12 +2,14 @@
 nom: Un seul geste fort
 type: lecon
 resume: Une transition ou un effet répété à chaque scène lasse : garder le mouvement spectaculaire pour un moment
-mots: [transition, effet, sobriete, rythme]
+nom-en: A single strong gesture
+resume-en: A transition or an effect repeated at each scene is tiring: keep the spectacular movement for one moment
+mots: [transition, effet, sobriete, rythme, effect, restraint, rhythm]
 etat: essai
 version: 1
 origine: Motion Studio
 ---
 
-Un même effet vu cinq fois devient un tic. Choisir l'instant le plus important du film et lui donner le mouvement le plus fort. Partout ailleurs, une coupe franche sur un mot ou un objet qui passe d'une scène à l'autre.
+The same effect seen five times becomes a tic. Choose the most important moment of the film and give it the strongest movement. Everywhere else, a clean cut on a word or an object that passes from one scene to the next.
 
-Le ressort de [[rythme]] suit la même règle.
+The spring (`ressort`) of [[rythme]] follows the same rule.

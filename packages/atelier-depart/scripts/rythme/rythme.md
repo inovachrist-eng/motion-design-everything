@@ -2,17 +2,19 @@
 nom: Rythme
 type: script
 resume: Courbes de temps communes à tous les composants : arriver, voyager, respirer, décaler
-mots: [courbe, temps, ease, ressort, animation]
+nom-en: Rhythm
+resume-en: Time curves shared by all the components: arrive, travel, breathe, stagger
+mots: [courbe, temps, ease, ressort, animation, curve, time, spring, timing]
 etat: essai
 version: 1
 origine: Motion Studio
 ---
 
-Toutes les fonctions prennent `t`, la seconde de la scène, et rendent un nombre : la même seconde donne toujours la même image.
+All the functions take `t`, the second of the scene, and return a number: the same second always gives the same picture.
 
-- `arrive(t, debut, duree)` : de 0 à 1, vite puis doucement. Pour ce qui entre.
-- `voyage(t, debut, duree)` : doux aux deux bouts. Pour ce qui se déplace.
-- `ressort(t, debut)` : dépasse un peu puis se pose. À réserver à un seul objet par scène.
-- `souffle(t, periode)` : va et vient entre -1 et 1. Pour qu'une image fixe reste vivante.
+- `arrive(t, debut, duree)`: from 0 to 1, fast then gently. For what enters.
+- `voyage(t, debut, duree)`: gentle at both ends. For what moves across.
+- `ressort(t, debut)`: overshoots a little then settles. To be kept for a single object per scene.
+- `souffle(t, periode)`: back and forth between -1 and 1. So that a still picture stays alive.
 
-Voir [[un-seul-geste-fort]].
+See [[un-seul-geste-fort]].

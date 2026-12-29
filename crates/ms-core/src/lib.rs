@@ -1,6 +1,7 @@
 //! Core domain types, path validation, and security policies for Motion Studio.
 
 pub mod error;
+pub mod langue;
 pub mod models;
 pub mod security;
 

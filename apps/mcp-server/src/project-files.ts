@@ -21,7 +21,7 @@ const MAX_TEXT = 60_000;
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 const text = (x: unknown): Content => ({ type: 'text', text: compactJson(x) });
-const picture = (file: string): Content => ({ type: 'image', data: fs.readFileSync(file).toString('base64'), mimeType: PICTURE[path.extname(file).toLowerCase()]! });
+export const picture = (file: string): Content => ({ type: 'image', data: fs.readFileSync(file).toString('base64'), mimeType: PICTURE[path.extname(file).toLowerCase()]! });
 /** An answer, or the reason of the refusal in words: never a stack. */
 const answer = async (work: () => Promise<Content[]>) => {
   try { return { content: await work() }; } catch (e) {
@@ -219,6 +219,6 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
       ...(at ? ['--preview-at', at.map((s) => Number(s.toFixed(4))).join(',')] : []), ...(scenes?.length ? ['--only-scenes', scenes.join(',')] : [])], { cwd: repo, timeout: PATIENCE, maxBuffer: 20e6 });
     const made = JSON.parse(stdout.trim().split(/\r?\n/).pop()!) as { sheet?: string; columns?: number; shots: { scene: string; t: number; file: string }[] };
     if (!made.sheet) throw new Error('The preview made no picture');
-    return [text({ film, columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`) }), picture(made.sheet), { type: 'text', text: around ? 'Douze images qui se suivent. Le mouvement se lit-il ? Un saut, un arrêt, un écart inégal entre deux images se corrigent ici.' : questionsFor(root) }];
+    return [text({ film, columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`) }), picture(made.sheet), { type: 'text', text: around ? 'Twelve pictures in a row. Does the movement read? A jump, a stop, an uneven gap between two pictures are corrected here.' : questionsFor(root) }];
   }));
 }

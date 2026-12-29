@@ -1,41 +1,41 @@
-# Showreel, bande démo, film mené par la musique
+# Showreel, demo reel, film led by the music
 
-Ici, pas d'information à faire comprendre : on montre une main et un œil. La méthode reste la même, sauf quatre choses.
+Here, no information to get across: we show a hand and an eye. The method stays the same, except for four things.
 
-## Ce qui change
+## What changes
 
-- **La musique est l'histoire.** `analyze_rhythm` d'abord. Écris une ligne par groupe de quatre ou huit battements : ce qu'on entend, ce qu'on voit.
-- **Une idée neuve toutes les deux secondes environ**, et une seule à la fois. Quinze secondes : cinq à sept idées, pas douze.
-- **Un fil malgré tout** : un objet, une couleur, qui traverse le film et ferme la boucle. Sans lui, c'est un catalogue.
-- « Quelque chose d'inutile sort » devient « ce qui n'étonne pas sort ».
+- **The music is the story.** `analyze_rhythm` first. Write one line per group of four or eight beats: what is heard, what is seen.
+- **A new idea about every two seconds**, and only one at a time. Fifteen seconds: five to seven ideas, not twelve.
+- **A thread all the same**: an object, a colour, that crosses the film and closes the loop. Without it, it is a catalogue.
+- "Something useless goes" becomes "what does not surprise goes".
 
-## La construction qui marche, en 32 battements
+## The construction that works, in 32 beats
 
-| Battements | Rôle |
+| Beats | Role |
 | --- | --- |
-| 0 à 4 | Un geste simple et parfait. La première image n'est jamais vide |
-| 4 à 8 | Une rafale : un mot par battement, chacun joue son sens |
-| 8 à 16 | Un passage du simple au riche, puis un temps suspendu |
-| 16 à 24 | Le morceau de bravoure, plus long que les autres : laisse regarder |
-| 24 à 27 | L'accélération |
-| 27,5 à 28 | **Le silence.** Presque rien à l'image |
-| 28 à 32 | Le nom, d'un coup, puis il reste lisible deux secondes |
+| 0 to 4 | A simple, perfect gesture. The first picture is never empty |
+| 4 to 8 | A burst: one word per beat, each plays its meaning |
+| 8 to 16 | A passage from simple to rich, then a suspended moment |
+| 16 to 24 | The showpiece, longer than the others: let people look |
+| 24 to 27 | The acceleration |
+| 27.5 to 28 | **The silence.** Almost nothing on screen |
+| 28 to 32 | The name, in one hit, then it stays readable for two seconds |
 
-## Ce qui fait professionnel
+## What looks professional
 
-1. **Une vraie police, énorme**, deux tiers du cadre. Élément `polices` de l'atelier. Jamais de lettres faites de traits.
-2. **Le mot est l'acteur** : WEIGHT frappe, SLICE se coupe, STRETCH s'étire. Élément `mot-qui-agit`.
-3. **Le vrai flou de mouvement**, dix à douze images mêlées sur les gestes vifs. `flou` dans `gestes`.
-4. **La 3D lisse** : une lumière, un reflet doux, une ombre au contact. Les nuées de petites facettes et les losanges partout lassent tout de suite. Élément `ruban-tisse`.
-5. **Chaque passage vient d'un objet** : la balle grossit et devient le fond, les points couvrent l'écran, l'œil du tunnel s'ouvre. Pas deux fois le même.
-6. **L'impact tombe sur le coup**, le geste commence avant. Vérifie avec `project_preview` et `around`, douze images qui se suivent.
+1. **A real typeface, huge**, two thirds of the frame. Item `polices` of the atelier. Never letters made of strokes.
+2. **The word is the actor**: WEIGHT strikes, SLICE gets cut, STRETCH stretches. Item `mot-qui-agit`.
+3. **Real motion blur**, ten to twelve pictures blended on quick gestures. `flou` in `gestes`.
+4. **Smooth 3D**: one light, a soft reflection, a shadow at the contact. Swarms of small facets and diamonds everywhere tire people at once. Item `ruban-tisse`.
+5. **Each transition comes from an object**: the ball grows and becomes the background, the dots cover the screen, the eye of the tunnel opens. Not the same one twice.
+6. **The impact falls on the hit**, the gesture starts before. Check with `project_preview` and `around`, twelve pictures in a row.
 
-## Ce qui trahit l'amateur
+## What gives the amateur away
 
-Un cadre vide entre deux scènes, des compteurs et des codes trop petits pour être lus, des chiffres qui ne mesurent rien, des traits décoratifs, le même geste sur tous les mots, une musique qui commence en fondu alors que l'image frappe.
+An empty frame between two scenes, counters and codes too small to be read, numbers that measure nothing, decorative lines, the same gesture on every word, music that fades in while the picture strikes.
 
-## Éléments prêts
+## Ready items
 
-`mot-qui-agit`, `trame-vivante` (accepte une photo), `nuee-en-mot`, `ruban-tisse`, `tunnel-de-formes`, `finition`, avec les outils `gestes`, `polices`, `relief`, `balle`. Prends-en deux ou trois, règle-les pour ce sujet, et dessine toi-même le geste d'ouverture et la fin : c'est là qu'on te reconnaît.
+`mot-qui-agit`, `trame-vivante` (accepts a photo), `nuee-en-mot`, `ruban-tisse`, `tunnel-de-formes`, `finition`, with the tools `gestes`, `polices`, `relief`, `balle`. Take two or three, set them for this subject, and draw the opening gesture and the ending yourself: that is where you are recognised.
 
-La bande-son : `"soundtrack": "./voix/musique.wav"` et `"bpm": 128`. Tous les réglages : [film-json.md](film-json.md).
+The soundtrack: `"soundtrack": "./voix/musique.wav"` and `"bpm": 128`. All the settings: [film-json.md](film-json.md).

@@ -1,84 +1,84 @@
-# Récit et rythme
+# Story and rhythm
 
-## Trouver l'histoire
+## Finding the story
 
-Un sujet n'est pas une histoire. « Le café » est un sujet ; « une cerise que tout le monde jette devient ce que tout le monde attend le matin » est une histoire. Il faut quelqu'un ou quelque chose, qui veut ou subit, un obstacle, et un changement.
+A subject is not a story. "Coffee" is a subject; "a cherry everyone throws away becomes what everyone waits for in the morning" is a story. It takes someone or something, who wants or endures, an obstacle, and a change.
 
-1. **Chercher le vrai.** Lire la source première : le récit du créateur, le mode d'emploi, l'archive. Le détail qui surprend y est presque toujours, et il est meilleur que ce qu'on inventerait.
-2. **Écrire l'histoire en une phrase**, avec un « mais » ou un « pourtant ». Sans ce mot, il n'y a pas de tension.
-3. **Ouvrir sur une question ou une contradiction**, pas sur une définition. La réponse arrive tard.
-4. **Donner une raison à chaque scène :** elle répond à la précédente et en appelle une autre (« donc », « mais »). Si le lien est « et puis », couper ou déplacer.
-5. **Finir sur un retournement ou un écho du début**, pas sur un résumé.
+1. **Look for the truth.** Read the primary source: the creator's account, the manual, the archive. The surprising detail is almost always there, and it is better than what we would invent.
+2. **Write the story in one sentence**, with a "but" or a "yet". Without that word, there is no tension.
+3. **Open on a question or a contradiction**, not on a definition. The answer comes late.
+4. **Give each scene a reason:** it answers the previous one and calls for another ("so", "but"). If the link is "and then", cut or move.
+5. **End on a reversal or an echo of the beginning**, not on a summary.
 
-**Une chose voyage.** Un objet, une personne, une heure ou un lieu du début revient au moins deux fois, le même mais **changé** : plein puis vide, neuf puis usé, ici puis là-bas. La dernière image répond à la première avec ce qu'on a appris.
+**Something travels.** An object, a person, an hour or a place from the beginning comes back at least twice, the same but **changed**: full then empty, new then worn, here then there. The last picture answers the first with what we have learnt.
 
-Un film sans voix raconte aussi : par l'ordre des images, un objet qui change, trois ou quatre mots à l'écran.
+A film without a voice tells a story too: through the order of the pictures, an object that changes, three or four words on screen.
 
-## Le moment fort sort d'un fait
+## The strong moment comes from a fact
 
-Chercher dans la source le fait qui peut **se voir changer**, et lui donner le plus grand mouvement du film. Un effet qui ne montre aucun fait n'est pas un moment fort.
+Look in the source for the fact that can **be seen changing**, and give it the largest movement of the film. An effect that shows no fact is not a strong moment.
 
-| Le sujet donne | On le montre par |
+| The subject gives | Show it with |
 | --- | --- |
-| une heure, une nuit, une saison | la lumière qui tourne sur le même lieu |
-| une quantité difficile à imaginer | la même chose en objets connus, puis le recul |
-| un avant et un après | le même cadre, l'un dans l'autre |
-| une fabrication, une procédure | un objet qui se construit sous les yeux |
-| un trajet | une traversée sans coupe, de lieu en lieu |
-| un détail et l'ensemble | un recul de très près à très loin |
-| une cause cachée | on suit la trace, du signe jusqu'à l'origine |
+| an hour, a night, a season | the light turning over the same place |
+| a quantity hard to imagine | the same thing in familiar objects, then pulling back |
+| a before and an after | the same frame, one inside the other |
+| a making, a procedure | an object being built before our eyes |
+| a journey | a crossing without a cut, from place to place |
+| a detail and the whole | pulling back from very close to very far |
+| a hidden cause | we follow the trail, from the sign to the origin |
 
-## Écrire sans tics
+## Writing without tics
 
-Une voix écrite par une IA se reconnaît, et on décroche. Relire à voix haute et enlever :
+A voice written by an AI is recognised, and people drop out. Read aloud and remove:
 
-- « plongez », « au cœur de », « véritable », « bien plus que », « à l'ère de », « révolutionnaire », « incontournable », « voyage » quand personne ne voyage ;
-- « ce n'est pas X, c'est Y », la question suivie de sa réponse, les paires « Un lieu. Une histoire. », les listes par trois à chaque phrase ;
-- le détail précis inventé pour faire vrai : une heure, un prénom, un pourcentage. C'est faux, donc interdit ;
-- la phrase qui marcherait pour n'importe quel sujet. La remplacer par le fait.
+- in French, « plongez », « au cœur de », « véritable », « bien plus que », « à l'ère de », « révolutionnaire », « incontournable », « voyage » when nobody is travelling; in another language, their equivalents ("dive in", "at the heart of", "much more than", "in the age of", "revolutionary", "must-have", "journey");
+- "it's not X, it's Y", the question followed by its answer, the pairs "One place. One story.", the lists of three in every sentence;
+- the precise detail invented to sound true: an hour, a first name, a percentage. It is false, so it is forbidden;
+- the sentence that would work for any subject. Replace it with the fact.
 
-## La voix
+## The voice
 
-1. Le texte écrit, s'il existe, fait foi pour l'orthographe ; l'audio fait foi pour le temps.
-2. Lancer `align-narration.py` avec `--text`. Il liste dans `differsFromScript` ce qui ne correspond pas : réécouter ces passages, puis corriger avec `--corrections`. Ne rien deviner.
-3. Voix de synthèse : `node scripts/tts-local.mjs --text … --out …`. Écrire comme on parle, 4,5 mots par seconde au plus, sans indication de mise en scène. Convertir en WAV 48 kHz avant l'alignement.
-4. Dans un film à voix, `say` recopie la voix mot pour mot, dans l'ordre, sans trou.
+1. The written text, if it exists, is the reference for the spelling; the audio is the reference for the time.
+2. Run `align-narration.py` with `--text`. It lists in `differsFromScript` what does not match: listen to these passages again, then correct with `--corrections`. Guess nothing.
+3. Synthetic voice: `node scripts/tts-local.mjs --text … --out …`. Write as people speak, 4.5 words per second at most, without stage directions. Convert to WAV 48 kHz before the alignment.
+4. In a voiced film, `say` copies the voice word for word, in order, without a gap.
 
-## Découper
+## Breaking down
 
-- **Lire tout** avant d'écrire une scène. Trouver les retournements : ce sont les actes.
-- Une séquence = une question. Une scène = une idée, écrite dans `idea`. Un temps (`beat`) = 1,5 à 8 s.
-- Un documentaire long tient en 5 ou 6 actes ; un film de moins de 30 s n'en a qu'un.
-- **Première image :** le sujet se comprend en 2 s. Le titre, s'il y en a un, arrive grand et tôt.
-- **Dernière image :** elle conclut et reste au moins 2 s. Un générique seulement s'il doit créditer.
+- **Read everything** before writing a scene. Find the reversals: they are the acts.
+- A sequence = a question. A scene = an idea, written in `idea`. A beat (`beat`) = 1.5 to 8 s.
+- A long documentary fits in 5 or 6 acts; a film of less than 30 s has only one.
+- **First picture:** the subject is understood in 2 s. The title, if there is one, arrives large and early.
+- **Last picture:** it concludes and stays at least 2 s. Closing credits only if someone must be credited.
 
-## La fiche d'une scène
+## The card of a scene
 
-Une ligne par scène, avant de fabriquer. Si une case reste vide, la scène n'est pas prête :
+One line per scene, before making it. If a box stays empty, the scene is not ready:
 
-`ce qu'on comprend (une seule chose) · l'image · ce qui change · ce qui mène à la suivante · durée`
+`what is understood (one thing only) · the picture · what changes · what leads to the next · duration`
 
-La durée laisse le temps de lire **et** de regarder. Relire la colonne « ce qu'on comprend » de haut en bas : c'est le film. Marquer un seul moment fort, et ce qui le précède de calme.
+The duration leaves time to read **and** to look. Read the column "what is understood" again from top to bottom: that is the film. Mark a single strong moment, and the calm that precedes it.
 
-## Du sens à l'image
+## From meaning to picture
 
-| `function` | Le spectateur doit… | Premier choix |
+| `function` | The viewer must… | First choice |
 | --- | --- | --- |
-| `figure` | retenir un chiffre | Le nombre seul, très grand, avec son unité lisible |
-| `comparison` | voir un écart | Barres à la même échelle |
-| `trend` | suivre une évolution | Courbe, avec le point important annoté |
-| `context` | se situer | Vraie photo ou vidéo |
-| `testimony` | entendre quelqu'un | Citation et source |
-| `mechanism` | comprendre un enchaînement | Schéma construit étape par étape |
-| `question` | se demander | Texte court, image calme |
-| `statement` | retenir une idée | Une phrase, une image tenue |
-| `rupture` | être surpris | Changement net d'échelle ou de lumière |
+| `figure` | remember a number | The number alone, very large, with its unit readable |
+| `comparison` | see a gap | Bars at the same scale |
+| `trend` | follow an evolution | Curve, with the important point annotated |
+| `context` | know where they are | Real photo or video |
+| `testimony` | hear someone | Quote and source |
+| `mechanism` | understand a chain of events | Diagram built step by step |
+| `question` | wonder | Short text, calm picture |
+| `statement` | remember an idea | A sentence, a held picture |
+| `rupture` | be surprised | Clear change of scale or light |
 
-## Rythme
+## Rhythm
 
-- L'objet apparaît **quand son mot est prononcé**, jamais plus de 0,2 s après.
-- Alterner dense et calme : pas plus de trois scènes denses de suite, un temps calme par minute.
-- Pas trois fois de suite la même composition ni la même transition.
-- Temps de lecture sans voix : 0,5 s + 0,3 s par mot.
-- Ne pas remplir un silence : laisser l'image vivre.
-- Ne pas écrire à l'écran la phrase entendue : écrire le mot, le chiffre ou le nom à retenir. Sous-titres seulement s'ils sont demandés, dans un `.srt` à côté.
+- The object appears **when its word is spoken**, never more than 0.2 s after.
+- Alternate dense and calm: no more than three dense scenes in a row, one calm beat per minute.
+- Not three times in a row the same composition or the same transition.
+- Reading time without a voice: 0.5 s + 0.3 s per word.
+- Do not fill a silence: let the picture live.
+- Do not write on screen the sentence being heard: write the word, the number or the name to remember. Subtitles only if they are asked for, in a `.srt` beside.

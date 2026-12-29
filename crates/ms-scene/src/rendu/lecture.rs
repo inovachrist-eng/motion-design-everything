@@ -2,6 +2,20 @@
 use super::*;
 
 impl Atelier {
+    /// Quatre octets par point, rouge d'abord, transparence non multipliée : rien à déballer.
+    pub fn calque_brut(&mut self, c: &Carte, octets: &[u8]) -> Result<(), String> {
+        let attendu = (self.l * self.h * 4) as usize;
+        if octets.len() != attendu {
+            return Err(format!(
+                "calque : {} octets au lieu de {attendu}",
+                octets.len()
+            ));
+        }
+        self.calque_vide = false;
+        self.pose_calque(c, octets);
+        Ok(())
+    }
+
     /// Pose par-dessus l'image ce que la page a dessiné : les mots, les couches. `None` l'enlève.
     pub fn calque(&mut self, c: &Carte, png: Option<&[u8]>) -> Result<(), String> {
         let (l, h) = (self.l, self.h);
@@ -21,9 +35,15 @@ impl Atelier {
             None => vec![0; (l * h * 4) as usize],
         };
         self.calque_vide = png.is_none();
+        self.pose_calque(c, &o);
+        Ok(())
+    }
+
+    fn pose_calque(&self, c: &Carte, octets: &[u8]) {
+        let (l, h) = (self.l, self.h);
         c.queue.write_texture(
             self.calque.as_image_copy(),
-            &o,
+            octets,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(l * 4),
@@ -35,7 +55,6 @@ impl Atelier {
                 depth_or_array_layers: 1,
             },
         );
-        Ok(())
     }
 
     /// Demande les octets de l'image dessinée, au format de l'encodeur (NV12).
@@ -56,7 +75,7 @@ impl Atelier {
             q.dispatch_workgroups(self.l.div_ceil(32), self.h.div_ceil(16), 1);
         }
         e.copy_buffer_to_buffer(&self.octets, 0, &tampon, 0, self.octets.size());
-        let ordre = c.queue.submit([e.finish()]);
+        let ordre = c.queue.submit(self.prets.drain(..).chain([e.finish()]));
         self.attente.push_back(attend(tampon, ordre));
     }
     pub fn en_attente(&self) -> usize {
@@ -94,11 +113,11 @@ impl Atelier {
         }
         range(&tout, fichier)
     }
-    pub fn photo(&self, c: &Carte, fichier: &Path, largeur: Option<u32>) -> Result<(), String> {
+    pub fn photo(&mut self, c: &Carte, fichier: &Path, largeur: Option<u32>) -> Result<(), String> {
         range(&self.lue(c, largeur)?, fichier)
     }
     /// La dernière image dessinée, à la largeur demandée.
-    fn lue(&self, c: &Carte, largeur: Option<u32>) -> Result<image::RgbImage, String> {
+    fn lue(&mut self, c: &Carte, largeur: Option<u32>) -> Result<image::RgbImage, String> {
         let large = (self.l * 4).next_multiple_of(256);
         let tampon = c.dev.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -123,7 +142,7 @@ impl Atelier {
                 depth_or_array_layers: 1,
             },
         );
-        let ordre = c.queue.submit([e.finish()]);
+        let ordre = c.queue.submit(self.prets.drain(..).chain([e.finish()]));
         let mut o = vec![];
         lit(
             c,
@@ -191,10 +210,21 @@ pub(super) fn dit_chrono(c: &Carte, q: &wgpu::QuerySet, etapes: &[&str]) {
             .collect();
         let ms =
             |a: u64, b: u64| (b.saturating_sub(a)) as f32 * c.queue.get_timestamp_period() / 1e6;
+        // A picture made of several instants: the total of each step.
+        let mut somme: Vec<(&str, f32)> = vec![];
+        for k in 1..n {
+            let d = ms(t[k - 1], t[k]);
+            match somme.iter_mut().find(|s| s.0 == etapes[k]) {
+                Some(s) => s.1 += d,
+                None => somme.push((etapes[k], d)),
+            }
+        }
+        somme.push(("total", ms(t[0], t[n - 1])));
         eprintln!(
             "{}",
-            (1..n)
-                .map(|k| format!("{} {:.1}", etapes[k], ms(t[k - 1], t[k])))
+            somme
+                .iter()
+                .map(|(n, d)| format!("{n} {d:.1}"))
                 .collect::<Vec<_>>()
                 .join("  ")
         );

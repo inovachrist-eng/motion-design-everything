@@ -11,6 +11,10 @@ members = [
     "crates/ms-scene",
     "crates/ms-api",
     "crates/ms-runtime",
+    "crates/ms-agents",
+    "crates/ms-app",
+    "crates/ms-colis",
+    "crates/ms-style",
 ]
 
 [workspace.package]

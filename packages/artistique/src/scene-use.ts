@@ -85,6 +85,8 @@ BUILT_IN[SCENE_3D] = { name: 'Scene3d', settings: {
   nuees: free('Points, traits ou voiles de lumière', [{ genre: 'traits', forme: 'circuit', nombre: 400, couleur: ['#0aa6d8', '#d8fbff'], cles: [{ a: 2, trace: 1 }], trace: 0 }]),
   reflets: { type: 'nombre', role: 'Éclairage de studio pour le métal et le verre, 1 dans scene-hdr', min: 0, max: 2 },
   flou_mouvement: { type: 'nombre', role: 'Flou de ce qui bouge, 0,5 est celui du cinéma', min: 0, max: 1 },
+  grain: { type: 'nombre', role: "Grain de l'image, 1 d'office", min: 0, max: 8 },
+  vignette: { type: 'nombre', role: "Ombre des bords, 1 d'office", min: 0, max: 3 },
 } };
 BUILT_IN[SCENE_HDR] = { name: 'SceneHdr', settings: BUILT_IN[SCENE_3D]!.settings };
 
@@ -155,7 +157,8 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
       const found = follow(value, where);
       if (!found) return;
       if (found.asset) {
-        if (rule.type !== 'libre' && rule.type !== found.asset) wrong(`${rule.type}, not an import of type ${found.asset}`);
+        // An element may be a picture: the component receives its address.
+        if (rule.type !== 'libre' && rule.type !== found.asset && !(rule.type === 'element' && found.asset === 'image')) wrong(`${rule.type}, not an import of type ${found.asset}`);
         return;
       }
       if (!found.known) { if (value.startsWith('$voice.') && !['seconde', 'nombre', 'libre'].includes(rule.type)) wrong(`${rule.type}, not a moment of the voice`); return; }

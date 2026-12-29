@@ -1,476 +1,479 @@
-<h1 align="center">Comment marche Motion Design Everything</h1>
+<h1 align="center">How Motion Design Everything works</h1>
 
 <p align="center">
-  Tu décris une vidéo à ton IA. Ton ordinateur la dessine, image par image, et te rend un MP4.<br>
-  Ce guide montre comment, sans rien connaître au code.
+  You describe a video to your AI. Your computer draws it, frame by frame, and gives you an MP4.<br>
+  This guide shows how, without any knowledge of code.
 </p>
 
 <p align="center">
-  <img src="guide-visuel/film-eau.webp" width="100%" alt="Un film court : des montagnes sous la neige, un voilier au soir, une jarre devant une maison, une palmeraie, une ville la nuit, puis les montagnes de nouveau">
+  <img src="guide-visuel/film-eau.webp" width="100%" alt="A short film: mountains under snow, a sailing boat in the evening, a jar in front of a house, a palm grove, a city at night, then the mountains again">
 </p>
 
-<p align="center"><sub>« Le chemin de l'eau », un vrai film de MDE. Rien n'a été filmé : chaque image est calculée. Ses fichiers sont dans <a href="../examples/le-chemin-de-l-eau/film.json">examples/le-chemin-de-l-eau</a>.</sub></p>
+<p align="center"><sub>"Le chemin de l'eau" (The path of water), a real MDE film. Nothing was filmed: every frame is computed. Its files are in <a href="../examples/le-chemin-de-l-eau/film.json">examples/le-chemin-de-l-eau</a>.</sub></p>
 
-| Tu veux | Va à |
+| You want to | Go to |
 | --- | --- |
-| Comprendre en une minute | [L'essentiel](#lessentiel) |
-| T'en servir | [1. Commencer](#1-commencer) |
-| Savoir qui fait quoi | [2. Le studio](#2-le-studio--qui-fait-quoi) · [3. Les skills](#3-les-skills--le-métier-de-lia) |
-| Voir comment une image naît | [4. Le mouvement](#4-comment-une-image-se-met-à-bouger) · [5. Les effets](#5-les-effets-visuels) · [6. La 3D](#6-la-3d-et-la-caméra) · [7. Le trajet d'un chiffre](#7-le-trajet-dun-chiffre-jusquau-film) |
-| Ouvrir le capot | [8. Rust, Node.js et le SDK](#8-sous-le-capot--rust-nodejs-et-le-sdk) |
-| Une réponse rapide | [9. Questions fréquentes](#9-questions-fréquentes) · [Le petit dictionnaire](#le-petit-dictionnaire) |
+| Understand in one minute | [The essentials](#the-essentials) |
+| Use it | [1. Getting started](#1-getting-started) |
+| Know who does what | [2. The studio](#2-the-studio-who-does-what) · [3. The skills](#3-the-skills-the-ais-trade) |
+| See how a picture is born | [4. Movement](#4-how-a-picture-starts-to-move) · [5. The effects](#5-the-visual-effects) · [6. 3D](#6-3d-and-the-camera) · [7. The journey of a number](#7-the-journey-of-a-number-to-the-film) |
+| Look under the hood | [8. Rust, Node.js and the SDK](#8-under-the-hood-rust-nodejs-and-the-sdk) |
+| Get a quick answer | [9. Common questions](#9-common-questions) · [The small dictionary](#the-small-dictionary) |
 
-## L'essentiel
+## The essentials
 
-**1. Tu dis ce que tu veux voir.** Par exemple : « un village au bord du désert, le soir, et la caméra s'approche ».
+**1. You say what you want to see.** For example: "a village at the edge of the desert, in the evening, and the camera moves closer".
 
-**2. L'IA l'écrit en quelques lignes**, dans un fichier que tu peux lire :
+**2. The AI writes it in a few lines**, in a file you can read:
 
 ```json
 { "use": "scene-3d", "props": { "lieu": "village", "moment": "soir", "camera": "avance" } }
 ```
 
-**3. MDE dessine.** Change un seul mot, `moment`, et la lumière change toute seule : `aube`, `jour`, `soir`, `nuit`.
+**3. MDE draws.** Change a single word, `moment`, and the light changes by itself: `aube` (dawn), `jour` (day), `soir` (evening), `nuit` (night).
 
-<p align="center"><img src="guide-visuel/heures-3d.webp" width="100%" alt="Le même village à l'aube, le jour, le soir et la nuit : la lumière, les ombres et le ciel changent"></p>
+<p align="center"><img src="guide-visuel/heures-3d.webp" width="100%" alt="The same village at dawn, by day, in the evening and at night: the light, the shadows and the sky change"></p>
 
-**4. L'IA regarde le résultat, le critique et le corrige.** Puis MDE assemble les images et le son.
+**4. The AI looks at the result, criticises it and corrects it.** Then MDE assembles the pictures and the sound.
 
-**5. Tu regardes ton film** et tu demandes un changement avec tes mots. Seule la partie touchée est refaite.
+**5. You watch your film** and ask for a change in your own words. Only the part concerned is redone.
 
-## 1. Commencer
+## 1. Getting started
 
-| Étape | Ce que tu fais |
+| Step | What you do |
 | --- | --- |
-| **1. Télécharger** | Prends le zip de ton système dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest) : environ 170 Mo pour Windows, 210 Mo pour Linux. Dézippe-le où tu veux |
-| **2. Ouvrir** | Double-clique sur `MotionStudio.exe` (sous Linux, `./MotionStudio --open` dans un terminal). L'icône MDE arrive près de l'heure ; clique dessus, puis sur « Ouvrir le portail » |
-| **3. Relier ton IA** | Dans le portail, page **Connexion IA**, choisis ton logiciel et copie ce qui est écrit. Claude Code, Codex, Cursor, VS Code et d'autres sont prêts |
-| **4. Demander** | Parle à ton IA comme à une personne |
+| **1. Download** | Take the zip for your system from the [latest release](https://github.com/inovachrist-eng/motion-design-everything/releases/latest): about 170 MB for Windows, 210 MB for Linux. Unzip it |
+| **2. Install and open** | Windows: launch `MotionStudio-Installer.exe`, keep the suggested folder or choose your own, then "Ouvrir Motion Studio" (Open Motion Studio). Linux: `./MotionStudio`. The window opens. When you close it on Windows, the program waits near the clock; click its icon to come back |
+| **3. Connect your AI** | On the **Modèles** (Models) page: with your account, with a key, or with a model of your PC. An AI you already use elsewhere, such as Claude Code or Cursor, is connected from the **Réglages** (Settings) |
+| **4. Ask** | Write your idea in the bar at the bottom, as you would to a person. Or press **Monter une vidéo de moi** (Edit a video of me) and choose a video where you speak |
 
 > [!NOTE]
-> Windows peut afficher « Windows a protégé votre ordinateur » : le programme n'est pas encore signé. Au premier lancement, il télécharge aussi le navigateur qui dessine les films (130 Mo, une seule fois).
+> Windows may show "Windows protected your PC": the program is not signed yet. At the first launch, it also downloads the browser that draws the films (130 MB, only once).
 
-Une demande qui marche bien donne **le sujet, la durée et les faits** :
+**Updating**: launch the new installer. It recognises the version in place and keeps your films, your memory and your settings. **Uninstalling**: Windows Settings, Apps. Your films stay.
 
-> Fais-moi un film de 20 secondes sur ma boulangerie : 1 240 pains par jour, 7 boutiques, 92 % de clients satisfaits.
+A request that works well gives **the subject, the length and the facts**:
 
-Tu peux aussi être très court : « une vidéo sur mon pain ». L'IA choisit le reste et te dit ses choix. Ensuite, corrige avec tes mots : « plus lent au début », « la nuit plutôt que le jour ».
+> Make me a 20-second film about my bakery: 1,240 loaves a day, 7 shops, 92% of customers satisfied.
 
-## 2. Le studio : qui fait quoi
+You can also be very short: "a video about my bread". The AI chooses the rest and tells you its choices. Then correct it in your own words: "slower at the beginning", "at night rather than by day".
 
-<p align="center"><img src="guide-visuel/vue-ensemble.svg" width="100%" alt="Toi, l'IA et le portail parlent au programme, qui utilise l'atelier et les moteurs pour fabriquer le MP4"></p>
+## 2. The studio: who does what
 
-Imagine un studio de cinéma :
+<p align="center"><img src="guide-visuel/vue-ensemble.svg" width="100%" alt="You, the AI and the portal talk to the program, which uses the atelier and the engines to make the MP4"></p>
 
-| Dans un studio | Dans MDE | Ce que ça t'apporte |
+Imagine a film studio:
+
+| In a studio | In MDE | What it gives you |
 | --- | --- | --- |
-| Le client, qui a l'idée | **Toi** | Tu demandes avec tes mots |
-| Le réalisateur, qui écrit les scènes | **L'IA**, par exemple Claude Code | Tu n'écris pas de code |
-| L'école où il a appris | **Les skills** | Peu de mots suffisent |
-| Son téléphone vers le studio | **Le MCP**, la liste des outils de l'IA | L'IA crée, regarde et rend le film elle-même |
-| Le chef de plateau | **Le programme**, `MotionStudio.exe` | Il range les demandes dans une file, pour ne pas étouffer ton ordinateur |
-| Les décors déjà prêts | **L'atelier** | Le prochain film part de ce qui a déjà marché |
-| Les caméras et le montage | **Les moteurs** | Ils dessinent chaque image, en plat ou en 3D, et ajoutent le son |
-| La salle de projection | **Le portail**, une page de ton navigateur | Tu suis le travail en direct |
+| The client, who has the idea | **You** | You ask in your own words |
+| The director, who writes the scenes | **The AI**, for example Claude Code | You write no code |
+| The school where they learned | **The skills** | A few words are enough |
+| Their phone to the studio | **The MCP**, the list of the AI's tools | The AI creates, watches and renders the film itself |
+| The floor manager | **The program**, `MotionStudio.exe` | It puts the requests in a queue, so as not to choke your computer |
+| The sets already built | **The atelier** | The next film starts from what already worked |
+| The cameras and the editing | **The engines** | They draw every frame, flat or in 3D, and add the sound |
+| The screening and editing room | **The window** of Motion Studio | You follow the work live, play the video, point at what is wrong, move the scenes |
 
-### Le film : une pile de calques
+### The film: a stack of layers
 
-Un film est un fichier, `film.json`, qui liste des **scènes**. Une scène empile des **calques**, comme des feuilles transparentes.
+A film is a file, `film.json`, that lists **scenes**. A scene stacks **layers**, like transparent sheets.
 
-<p align="center"><img src="guide-visuel/calques.svg" width="100%" alt="Un fond, un objet et un texte se superposent pour donner l'image finale"></p>
+<p align="center"><img src="guide-visuel/calques.svg" width="100%" alt="A background, an object and a text are stacked to give the final picture"></p>
 
-On change donc un calque sans toucher aux autres. Et quand une scène change, elle seule est redessinée :
+So one layer can be changed without touching the others. And when a scene changes, it alone is redrawn:
 
-<p align="center"><img src="guide-visuel/cache.svg" width="100%" alt="Quand la scène 3 change, elle seule est redessinée"></p>
+<p align="center"><img src="guide-visuel/cache.svg" width="100%" alt="When scene 3 changes, it alone is redrawn"></p>
 
-### La file : un film après l'autre
+### The queue: one film after another
 
-<p align="center"><img src="guide-visuel/file-des-rendus.svg" width="100%" alt="Un film demandé attend, est dessiné, puis il est fini ou échoué avec la raison"></p>
+<p align="center"><img src="guide-visuel/file-des-rendus.svg" width="100%" alt="A requested film waits, is drawn, then it is finished or failed with the reason"></p>
 
-Tu peux demander plusieurs films d'un coup. Sur un petit PC, ils passent un par un.
+You can ask for several films at once. On a small PC, they go through one by one.
 
-### L'atelier : la mémoire
+### The atelier: the memory
 
-Il est vide quand tu installes le logiciel, et il se remplit tout seul. À chaque création, il retient ce que l'IA a fabriqué, ce qui a servi ensemble et ce qu'elle a cherché sans le trouver. Plus deux choses servent ensemble, plus leur lien est fort : en trouver une mène à l'autre.
+It is empty when you install the software, and it fills up by itself. With each creation, it remembers what the AI made, what was used together and what it looked for without finding. The more two things are used together, the stronger their link: finding one leads to the other.
 
-À côté, le logiciel prête sa bibliothèque d'effets prêts à l'emploi. Elle n'encombre pas ta mémoire : un effet n'y apparaît que lorsqu'un de tes films s'en est servi.
+Beside it, the software lends its library of ready-to-use effects. It does not clutter your memory: an effect appears there only once one of your films has used it.
 
-<p align="center"><img src="guide-visuel/atelier.svg" width="100%" alt="Réseau d'effets reliés ; Rythme et Dessin servent à beaucoup d'autres"></p>
+<p align="center"><img src="guide-visuel/atelier.svg" width="100%" alt="Network of linked effects; Rythme and Dessin are used by many others"></p>
 
-Ce qui sert souvent reste en tête. Ce qui ne sert plus s'efface peu à peu des recherches, sans être supprimé. Une fiche n'est dite « a fait ses preuves » que si quelque chose le montre.
+What is used often stays at the top. What is no longer used fades little by little from the searches, without being deleted. An entry is only called "proven" if something shows it.
 
 <details>
-<summary><b>Les outils que l'IA appelle, dans l'ordre</b></summary>
+<summary><b>The tools the AI calls, in order</b></summary>
 
 <br>
 
-| L'IA appelle | Ce qui se passe |
+| The AI calls | What happens |
 | --- | --- |
-| `project_create` | Le dossier du film est créé ; l'IA reçoit l'essentiel de la méthode, tes goûts et les effets proches du sujet |
-| `atelier_use` | Les effets choisis sont copiés dans le film |
-| `project_write` | Les scènes sont écrites, puis contrôlées |
-| `project_preview` | L'IA **voit** son film à plusieurs instants, et corrige |
-| `project_render` | Le film part dans la file |
-| `atelier_save` | Ce qui a marché est gardé pour le prochain film |
+| `project_create` | The film's folder is created; the AI receives the essentials of the method, your tastes and the effects close to the subject |
+| `atelier_use` | The chosen effects are copied into the film |
+| `project_write` | The scenes are written, then checked |
+| `project_preview` | The AI **sees** its film at several moments, and corrects it |
+| `project_render` | The film goes into the queue |
+| `atelier_save` | What worked is kept for the next film |
 
 </details>
 
-## 3. Les skills : le métier de l'IA
+## 3. The skills: the AI's trade
 
-Le MCP donne des **mains** à l'IA. Un **skill** lui donne le **métier** : un guide écrit, qu'elle lit avant de travailler. Celui des films s'appelle `mde`. Il a vingt pages, et l'IA n'ouvre que celles qui servent.
+The MCP gives the AI **hands**. A **skill** gives it the **trade**: a written guide, which it reads before working. The one for films is called `mde`. It has twenty pages, and the AI opens only those that are useful.
 
-<p align="center"><img src="guide-visuel/skills.svg" width="100%" alt="Une demande courte passe par le guide mde, qui n'ouvre que la page utile parmi vingt"></p>
+<p align="center"><img src="guide-visuel/skills.svg" width="100%" alt="A short request goes through the mde guide, which opens only the useful page out of twenty"></p>
 
-| Ce qu'elle y apprend | Quelques pages | Ce que tu vois à l'écran |
+| What it learns there | A few pages | What you see on screen |
 | --- | --- | --- |
-| **Raconter** | récit, direction | Un début qui accroche, un moment fort, une fin |
-| **Faire bouger** | animation, caméra, mise en scène | Des gestes qui ont du poids, une caméra qui a une raison d'avancer |
-| **Dessiner** | dessin, volume, scène 3D | Des objets reconnaissables, une lumière choisie |
-| **Faire entendre** | son | Une voix claire et une musique qui lui laisse la place |
-| **Se corriger** | critique, défauts | L'IA regarde ses vraies images et corrige le point faible avant de te montrer |
+| **Telling a story** | story, direction | An opening that catches you, a strong moment, an ending |
+| **Making things move** | animation, camera, staging | Gestures that have weight, a camera that has a reason to move forward |
+| **Drawing** | drawing, volume, 3D scene | Recognisable objects, a chosen light |
+| **Making it heard** | sound | A clear voice and music that leaves it room |
+| **Correcting itself** | critique, defects | The AI looks at its real frames and corrects the weak point before showing you |
 
-Elle reçoit le bon conseil **au bon moment**, même sans avoir accès au code :
+It receives the right advice **at the right time**, even without access to the code:
 
-| Quand | Ce que MDE lui donne |
+| When | What MDE gives it |
 | --- | --- |
-| **Le projet est créé** | La méthode, tes goûts et la liste des pages utiles |
-| **Elle regarde son film** | Les questions d'un directeur artistique exigeant |
-| **Le film est fini** | La façon de te le présenter |
+| **The project is created** | The method, your tastes and the list of useful pages |
+| **It watches its film** | The questions of a demanding art director |
+| **The film is finished** | How to present it to you |
 
-Trois règles ne bougent jamais : aucun chiffre inventé, chaque photo garde sa licence et son auteur, et tes goûts, notés dans `VISION.md`, passent avant les siens.
+Three rules never move: no invented figure, every photo keeps its licence and its author, and your tastes, noted in `VISION.md`, come before its own.
 
 > [!TIP]
-> Un skill est du texte. Une leçon ajoutée sert à tous les films suivants, sans toucher au code.
+> A skill is text. A lesson added to it serves every film that follows, without touching the code.
 
-## 4. Comment une image se met à bouger
+## 4. How a picture starts to move
 
-<p align="center"><img src="guide-visuel/image-par-image.svg" width="100%" alt="Un pain qui arrive par le haut, à cinq instants"></p>
+<p align="center"><img src="guide-visuel/image-par-image.svg" width="100%" alt="A loaf arriving from above, at five moments"></p>
 
-C'est le principe du dessin animé. À 30 images par seconde, l'œil voit un mouvement continu.
+This is the principle of the cartoon. At 30 frames per second, the eye sees a continuous movement.
 
-MDE n'enregistre pas l'écran : il **calcule** l'image de chaque instant. Un ordinateur lent met plus de temps, mais il produit la même fluidité.
+MDE does not record the screen: it **computes** the picture of each moment. A slow computer takes more time, but it produces the same smoothness.
 
-Ensuite, tout est dans la façon de bouger :
+After that, everything is in the way of moving:
 
-<p align="center"><img src="guide-visuel/mouvements.svg" width="100%" alt="Quatre courbes : arrive, voyage, ressort, souffle, chacune suivie par une bille"></p>
+<p align="center"><img src="guide-visuel/mouvements.svg" width="100%" alt="Four curves: arrive, voyage, ressort, souffle, each followed by a ball"></p>
 
-| Mouvement | L'effet sur le spectateur | Pour quoi |
+| Movement | The effect on the viewer | What for |
 | --- | --- | --- |
-| `arrive` | Net, décidé | Un titre, un chiffre qui entre |
-| `voyage` | Calme, naturel | La caméra, un objet qui se déplace |
-| `ressort` | Vivant, joyeux | Un objet qui se pose |
-| `souffle` | Présent, jamais figé | Un décor, une lumière |
+| `arrive` (arrives) | Crisp, decided | A title, a number coming in |
+| `voyage` (travels) | Calm, natural | The camera, an object that moves |
+| `ressort` (spring) | Lively, joyful | An object that lands |
+| `souffle` (breath) | Present, never frozen | A set, a light |
 
-## 5. Les effets visuels
+## 5. The visual effects
 
-Voici huit effets de l'atelier, dessinés par MDE pour une boulangerie imaginaire.
+Here are eight effects from the atelier, drawn by MDE for an imaginary bakery.
 
 <table>
   <tr>
-    <td width="50%"><img src="guide-visuel/effet-foule.webp" width="100%" alt="La caméra recule sur 1 240 pains"><br><b>Foule comptée</b><br>Un objet, puis des centaines, au nombre exact.<br><i>Fait ressentir une grande quantité.</i></td>
-    <td width="50%"><img src="guide-visuel/effet-part.webp" width="100%" alt="92 pains sur 100 s'allument"><br><b>Part allumée</b><br>Une vague en allume 92 sur 100.<br><i>Remplace un camembert, et se retient mieux.</i></td>
+    <td width="50%"><img src="guide-visuel/effet-foule.webp" width="100%" alt="The camera pulls back over 1,240 loaves"><br><b>Counted crowd</b><br>One object, then hundreds, in the exact number.<br><i>Makes a large quantity felt.</i></td>
+    <td width="50%"><img src="guide-visuel/effet-part.webp" width="100%" alt="92 loaves out of 100 light up"><br><b>Lit share</b><br>A wave lights up 92 out of 100.<br><i>Replaces a pie chart, and is easier to remember.</i></td>
   </tr>
   <tr>
-    <td><img src="guide-visuel/effet-rue.webp" width="100%" alt="Les rideaux de sept boutiques se lèvent"><br><b>Rue qui s'ouvre</b><br>Les rideaux se lèvent un à un.<br><i>Compte des lieux et donne une ambiance.</i></td>
-    <td><img src="guide-visuel/effet-jours.webp" width="100%" alt="Le soleil se lève trois fois"><br><b>Jours qui passent</b><br>Le soleil se lève et se couche.<br><i>Fait sentir l'attente.</i></td>
+    <td><img src="guide-visuel/effet-rue.webp" width="100%" alt="The shutters of seven shops go up"><br><b>Street that opens</b><br>The shutters go up one by one.<br><i>Counts places and gives an atmosphere.</i></td>
+    <td><img src="guide-visuel/effet-jours.webp" width="100%" alt="The sun rises three times"><br><b>Days going by</b><br>The sun rises and sets.<br><i>Makes the wait felt.</i></td>
   </tr>
   <tr>
-    <td><img src="guide-visuel/effet-points.webp" width="100%" alt="Des points se séparent en deux groupes"><br><b>Matière de points</b><br>Des grains se séparent en groupes.<br><i>Compare deux masses d'un coup d'œil.</i></td>
-    <td><img src="guide-visuel/effet-mots.webp" width="100%" alt="La phrase Le pain respire naît mot par mot"><br><b>Mots portés par la voix</b><br>Chaque mot naît quand la voix le dit.<br><i>Dirige l'attention sur un seul mot.</i></td>
+    <td><img src="guide-visuel/effet-points.webp" width="100%" alt="Points separate into two groups"><br><b>Matter made of points</b><br>Grains separate into groups.<br><i>Compares two masses at a glance.</i></td>
+    <td><img src="guide-visuel/effet-mots.webp" width="100%" alt="The sentence Le pain respire (The bread breathes) is born word by word"><br><b>Words carried by the voice</b><br>Each word is born when the voice says it.<br><i>Directs attention to a single word.</i></td>
   </tr>
   <tr>
-    <td><img src="guide-visuel/effet-profondeur.webp" width="100%" alt="La caméra avance vers la rue, le texte grossit plus vite"><br><b>Plans en profondeur</b><br>Le proche bouge plus vite que le lointain.<br><i>Donne du relief à une image plate.</i></td>
-    <td><img src="guide-visuel/effet-orbite.webp" width="100%" alt="Trois cartes tournent autour d'un centre"><br><b>Cartes en orbite</b><br>Celle dont on parle vient devant.<br><i>Présente plusieurs choses sans les aligner.</i></td>
+    <td><img src="guide-visuel/effet-profondeur.webp" width="100%" alt="The camera moves towards the street, the text grows faster"><br><b>Planes in depth</b><br>What is near moves faster than what is far.<br><i>Gives relief to a flat picture.</i></td>
+    <td><img src="guide-visuel/effet-orbite.webp" width="100%" alt="Three cards turn around a centre"><br><b>Cards in orbit</b><br>The one being talked about comes to the front.<br><i>Presents several things without lining them up.</i></td>
   </tr>
 </table>
 
-Le **grand chiffre** des quatre premiers est un neuvième effet, posé par-dessus. Les effets se combinent.
+The **large number** in the first four is a ninth effect, placed on top. The effects combine.
 
-### Passer d'une scène à l'autre
+### Going from one scene to the next
 
 <table>
   <tr>
-    <td width="20%"><img src="guide-visuel/passage-cut.webp" width="100%" alt="Coupe nette"><br><b>cut</b><br><i>Net, rapide</i></td>
-    <td width="20%"><img src="guide-visuel/passage-dissolve.webp" width="100%" alt="Fondu"><br><b>dissolve</b><br><i>Doux, le temps passe</i></td>
-    <td width="20%"><img src="guide-visuel/passage-fadeblack.webp" width="100%" alt="Passage par le noir"><br><b>fadeblack</b><br><i>Une page se tourne</i></td>
-    <td width="20%"><img src="guide-visuel/passage-circleopen.webp" width="100%" alt="Ouverture en cercle"><br><b>circleopen</b><br><i>Une révélation</i></td>
-    <td width="20%"><img src="guide-visuel/passage-zoomin.webp" width="100%" alt="Zoom avant"><br><b>zoomin</b><br><i>On entre dans le sujet</i></td>
+    <td width="20%"><img src="guide-visuel/passage-cut.webp" width="100%" alt="Clean cut"><br><b>cut</b><br><i>Clean, fast</i></td>
+    <td width="20%"><img src="guide-visuel/passage-dissolve.webp" width="100%" alt="Dissolve"><br><b>dissolve</b><br><i>Gentle, time passes</i></td>
+    <td width="20%"><img src="guide-visuel/passage-fadeblack.webp" width="100%" alt="Passage through black"><br><b>fadeblack</b><br><i>A page is turned</i></td>
+    <td width="20%"><img src="guide-visuel/passage-circleopen.webp" width="100%" alt="Opening in a circle"><br><b>circleopen</b><br><i>A reveal</i></td>
+    <td width="20%"><img src="guide-visuel/passage-zoomin.webp" width="100%" alt="Zoom in"><br><b>zoomin</b><br><i>We enter the subject</i></td>
   </tr>
 </table>
 
-### Le son
+### Sound
 
-| Élément | Son effet |
+| Element | Its effect |
 | --- | --- |
-| La voix | Elle commande : les mots et les objets arrivent quand elle les dit |
-| La musique | Elle donne l'humeur, et baisse quand la voix parle |
-| Les petits sons | Ils donnent du poids à un geste : un choc, un souffle, une note |
+| The voice | It is in command: the words and the objects arrive when it says them |
+| The music | It gives the mood, and goes down when the voice speaks |
+| The small sounds | They give weight to a gesture: a knock, a breath, a note |
 
-## 6. La 3D et la caméra
+## 6. 3D and the camera
 
-MDE a son propre moteur 3D. L'IA choisit un lieu, une heure et un mouvement de caméra, puis pose des objets. Pas besoin de Blender ni d'un autre logiciel.
+MDE has its own 3D engine. The AI chooses a place, a time of day and a camera movement, then sets down objects. No need for Blender or any other software.
 
-<p align="center"><img src="guide-visuel/lieux-3d.webp" width="100%" alt="Dix lieux : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village et forêt"></p>
+<p align="center"><img src="guide-visuel/lieux-3d.webp" width="100%" alt="Ten places: desert, temple, pyramids, statue, city, mountains, sea, studio, village and forest"></p>
 
-<p align="center"><sub>Les dix lieux de départ, tels quels : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village, forêt.</sub></p>
+<p align="center"><sub>The ten starting places, as they are: desert, temple, pyramids, statue, city, mountains, sea, studio, village, forest.</sub></p>
 
-| On peut changer | Par exemple |
+| You can change | For example |
 | --- | --- |
-| **L'heure** | aube, jour, soir, nuit |
-| **Le temps qu'il fait** | neige, pluie, poussière, braises, brume |
-| **Ce qu'on pose dedans** | 32 formes, d'une jarre à une maison, ou un modèle `.glb` trouvé ailleurs |
-| **La matière** | or, bois, marbre, eau, une photo à toi |
-| **La caméra** | elle avance, recule, monte, longe, tourne autour |
+| **The time of day** | dawn, day, evening, night |
+| **The weather** | snow, rain, dust, embers, mist |
+| **What is placed in it** | 32 shapes, from a jar to a house, or a `.glb` model found elsewhere |
+| **The material** | gold, wood, marble, water, a photo of your own |
+| **The camera** | it moves forward, pulls back, rises, runs alongside, turns around |
 
-### Pourquoi c'est rapide
+### Why it is fast
 
-<p align="center"><img src="guide-visuel/triangles.svg" width="100%" alt="Avant, chaque point de l'image était cherché un par un ; maintenant la forme est faite de triangles préparés une fois"></p>
+<p align="center"><img src="guide-visuel/triangles.svg" width="100%" alt="Before, each point of the picture was searched for one by one; now the shape is made of triangles prepared once"></p>
 
-C'est la méthode des jeux vidéo. Mesuré sur un portable à puce graphique intégrée, en 1920×1080, sans compter les titres ni l'encodage :
+This is the method of video games. Measured on a laptop with an integrated graphics chip, in 1920×1080, not counting the titles or the encoding:
 
-| Scène | Avant | Maintenant |
+| Scene | Before | Now |
 | --- | --- | --- |
-| Désert | 387 ms par image | **40 ms** |
-| Pyramides | 140 ms | **36 ms** |
+| Desert | 387 ms per frame | **40 ms** |
+| Pyramids | 140 ms | **36 ms** |
 | Temple | 109 ms | **35 ms** |
-| Ville | 110 ms | **42 ms** |
+| City | 110 ms | **42 ms** |
 
-Dans un vrai film, les titres et l'encodage s'ajoutent : « Le chemin de l'eau » dure 24 secondes et a demandé environ deux minutes sur ce même PC.
+In a real film, the titles and the encoding come on top: "Le chemin de l'eau" lasts 24 seconds and took about two minutes on this same PC.
 
-**Ce qu'il ne sait pas faire :** des visages de près, du texte en volume, de la fumée ou du tissu qui vole. Pour ça, une vraie photo ou une vraie vidéo est plus belle.
+**What it cannot do:** faces up close, text with volume, smoke or fabric in the wind. For that, a real photo or a real video looks better.
 
-### Comment la profondeur tient sur un écran plat
+### How depth fits on a flat screen
 
-<p align="center"><img src="guide-visuel/perspective.svg" width="100%" alt="Deux pains de même taille : le plus proche occupe plus de place sur l'écran que le plus lointain"></p>
+<p align="center"><img src="guide-visuel/perspective.svg" width="100%" alt="Two loaves of the same size: the nearer one takes up more room on the screen than the farther one"></p>
 
-C'est la **perspective**. MDE refait ce calcul pour chaque forme, à chaque image. Il ajoute ensuite la lumière et le brouillard, qui efface doucement ce qui est loin.
+This is **perspective**. MDE redoes this calculation for every shape, at every frame. It then adds the light and the fog, which gently fades what is far away.
 
-### Quelle profondeur choisir ?
+### Which depth to choose?
 
-| Niveau | Ce que c'est | Son nom dans MDE | Quand l'utiliser |
+| Level | What it is | Its name in MDE | When to use it |
 | --- | --- | --- | --- |
-| **1. Les plans** | Des images plates, plus ou moins loin | `plans-en-profondeur` | Donner vie à une photo |
-| **2. Les cartes** | Des cartes plates qui tournent dans l'espace | `cartes-en-orbite` | Présenter plusieurs choses |
-| **3. Les scènes 3D** | Un lieu en volume, avec ombres et reflets | `scene-3d` | Montrer ce qu'on ne peut pas filmer |
+| **1. Planes** | Flat pictures, more or less far away | `plans-en-profondeur` | Giving life to a photo |
+| **2. Cards** | Flat cards that turn in space | `cartes-en-orbite` | Presenting several things |
+| **3. 3D scenes** | A place with volume, with shadows and reflections | `scene-3d` | Showing what cannot be filmed |
 
 > [!TIP]
-> Plus de 3D ne veut pas dire plus beau. Le guide de MDE conseille d'abord une vraie photo découpée en plans. La 3D sert quand le **volume** ou le **voyage** apporte quelque chose.
+> More 3D does not mean more beautiful. MDE's guide first recommends a real photo cut into planes. 3D is useful when the **volume** or the **journey** brings something.
 
 <details>
-<summary><b>Deux autres façons, plus anciennes</b></summary>
+<summary><b>Two other, older ways</b></summary>
 
 <br>
 
-**Les petits objets** du moteur des longs documentaires, construits pièce par pièce. Il y en a 16, en voici six :
+**The small objects** of the engine for long documentaries, built piece by piece. There are 16, here are six of them:
 
-<p align="center"><img src="guide-visuel/objets-3d.webp" width="80%" alt="Une maison, une usine, des pièces, des personnes, une balance et des marches se construisent en volume"></p>
+<p align="center"><img src="guide-visuel/objets-3d.webp" width="80%" alt="A house, a factory, coins, people, a pair of scales and steps are built in volume"></p>
 
-**Le monde stylisé** `spatial-world`, fait de formes simples que la caméra traverse sans coupure :
+**The stylised world** `spatial-world`, made of simple shapes that the camera crosses without a cut:
 
-<p align="center"><img src="guide-visuel/monde-3d.webp" width="80%" alt="La caméra avance vers une arche, tourne, passe près d'une tour puis arrive devant un grand anneau"></p>
+<p align="center"><img src="guide-visuel/monde-3d.webp" width="80%" alt="The camera moves towards an arch, turns, passes near a tower, then arrives in front of a large ring"></p>
 
 </details>
 
-### La caméra
+### The camera
 
-Il n'y a pas de vraie caméra : c'est un point de vue calculé. Elle peut donc aller partout.
+There is no real camera: it is a computed point of view. So it can go anywhere.
 
-<p align="center"><img src="guide-visuel/gestes-camera.svg" width="100%" alt="Six gestes : avancer, zoomer, glisser, tourner autour, pencher, faire le point"></p>
+<p align="center"><img src="guide-visuel/gestes-camera.svg" width="100%" alt="Six gestures: move forward, zoom, slide, turn around, tilt, focus"></p>
 
-**Avancer** et **zoomer** se ressemblent, mais regarde le pain. Quand la caméra avance, il grossit plus vite que la montagne : on se déplace. Quand elle zoome, tout grossit pareil : on reste sur place.
+**Moving forward** and **zooming** look alike, but watch the loaf. When the camera moves forward, it grows faster than the mountain: we are moving. When it zooms, everything grows the same: we stay where we are.
 
-Pour une `scene-3d`, un mot suffit : `avance`, `monte`, `longe`, `orbite`. Pour un trajet précis, on pose des points de passage et MDE trace la courbe.
+For a `scene-3d`, one word is enough: `avance` (forward), `monte` (up), `longe` (alongside), `orbite` (around). For a precise path, you set down waypoints and MDE draws the curve.
 
 <details>
-<summary><b>Diriger la caméra point par point</b></summary>
+<summary><b>Directing the camera point by point</b></summary>
 
 <br>
 
-L'exemple vient du monde stylisé `spatial-world`. Une `scene-3d` suit la même idée avec `trajet`.
+The example comes from the stylised world `spatial-world`. A `scene-3d` follows the same idea with `trajet`.
 
-On ne la pilote pas image par image. On pose quelques **points de passage**, et MDE trace une courbe douce entre eux.
+You do not drive it frame by frame. You set down a few **waypoints**, and MDE draws a smooth curve between them.
 
-<p align="center"><img src="guide-visuel/vol-camera.svg" width="100%" alt="Vue du ciel du monde 3D : la caméra suit une courbe par quatre points, avec l'image vue à chacun"></p>
+<p align="center"><img src="guide-visuel/vol-camera.svg" width="100%" alt="The 3D world seen from the sky: the camera follows a curve through four points, with the picture seen at each one"></p>
 
-Un point de passage s'écrit en une ligne :
+A waypoint is written in one line:
 
 ```json
 { "atSec": 2.6, "eye": [-520, 340, 560], "target": [0, 230, -300], "fovDeg": 48, "rollDeg": -2 }
 ```
 
-| Réglage | En clair | Son effet |
+| Setting | In plain words | Its effect |
 | --- | --- | --- |
-| `atSec` | À quelle seconde | Le rythme du voyage |
-| `eye` | Où est la caméra | De près : intime. De haut : on comprend l'ensemble |
-| `target` | Ce qu'elle regarde | Le sujet de l'image |
-| `fovDeg` | La largeur de vue | Large : vertige et espace. Étroite : tout se resserre |
-| `rollDeg` | L'inclinaison | Un peu de vitesse ou de tension |
-| `focusDist` | La distance nette | Les photos placées ailleurs deviennent floues |
+| `atSec` | At which second | The rhythm of the journey |
+| `eye` | Where the camera is | Up close: intimate. From above: you understand the whole |
+| `target` | What it looks at | The subject of the picture |
+| `fovDeg` | The width of the view | Wide: vertigo and space. Narrow: everything tightens |
+| `rollDeg` | The tilt | A little speed or tension |
+| `focusDist` | The sharp distance | Photos placed elsewhere become blurred |
 
 </details>
 
-## 7. Le trajet d'un chiffre jusqu'au film
+## 7. The journey of a number to the film
 
-Suivons un seul nombre, **1 240 pains par jour**. La bille orange suit son trajet.
+Let us follow a single number, **1,240 loaves a day**. The orange ball follows its path.
 
-<p align="center"><img src="guide-visuel/chemin-de-la-donnee.svg" width="100%" alt="Le nombre 1240 est écrit dans un fichier, désigné par la scène, contrôlé, donné à l'effet, dessiné image par image, assemblé avec le son, puis rangé dans le film"></p>
+<p align="center"><img src="guide-visuel/chemin-de-la-donnee.svg" width="100%" alt="The number 1240 is written in a file, pointed to by the scene, checked, given to the effect, drawn frame by frame, assembled with the sound, then put away in the film"></p>
 
-| Étape | Ce qui entre | Ce qui sort | Pourquoi |
+| Step | What goes in | What comes out | Why |
 | --- | --- | --- | --- |
-| **1. Écrire** | Ton chiffre | Un fichier de données | Il n'existe qu'à un seul endroit |
-| **2. Désigner** | Le nom du chiffre | Une scène | Personne ne le recopie, donc pas de faute de frappe |
-| **3. Contrôler** | La scène | Un accord, ou une erreur claire | Une erreur se voit avant d'avoir attendu le rendu |
-| **4. Calculer** | 1240 | La place de 1 240 pains | Le dessin dit exactement le chiffre |
-| **5. Dessiner** | L'instant `t` | Une image fixe | La même demande donne toujours la même image |
-| **6. Assembler** | Les images et le son | Une vidéo par scène, puis le film | Les scènes inchangées sont réutilisées |
-| **7. Ranger** | Le film fini | `sorties/v01.mp4` | Un film raté ou coupé n'arrive jamais ici |
+| **1. Write** | Your number | A data file | It exists in only one place |
+| **2. Point to it** | The name of the number | A scene | Nobody copies it out, so no typing mistake |
+| **3. Check** | The scene | An approval, or a clear error | An error shows before you have waited for the render |
+| **4. Compute** | 1240 | The place of 1,240 loaves | The drawing says exactly the number |
+| **5. Draw** | The moment `t` | A still picture | The same request always gives the same picture |
+| **6. Assemble** | The pictures and the sound | One video per scene, then the film | Unchanged scenes are reused |
+| **7. Put away** | The finished film | `sorties/v01.mp4` | A failed or interrupted film never gets here |
 
 <details>
-<summary><b>Et si quelque chose se passe mal ?</b></summary>
+<summary><b>And if something goes wrong?</b></summary>
 
 <br>
 
-| Problème | Ce que fait MDE |
+| Problem | What MDE does |
 | --- | --- |
-| Le nom du chiffre est mal écrit | Il s'arrête à l'étape 3 et dit lequel |
-| Une scène ne se dessine pas | Il arrête le rendu et donne la scène et la seconde |
-| Le programme est fermé en plein rendu | Le film reprend sa place dans la file au prochain lancement |
-| Tu refais un rendu | L'ancien film reste, le nouveau s'appelle `v02` |
+| The name of the number is misspelled | It stops at step 3 and says which one |
+| A scene does not draw | It stops the render and gives the scene and the second |
+| The program is closed in the middle of a render | The film takes back its place in the queue at the next launch |
+| You render again | The old film stays, the new one is called `v02` |
 
 </details>
 
 <details>
-<summary><b>Où sont rangés les fichiers d'un film ?</b></summary>
+<summary><b>Where are the files of a film kept?</b></summary>
 
 <br>
 
 ```text
 mon-film/
-├── VISION.md      l'idée, en quelques lignes
-├── film.json      les scènes
-├── donnees/       les chiffres
-├── medias/        les photos et les vidéos
-├── voix/          la voix enregistrée
-└── sorties/       les films finis
+├── VISION.md      the idea, in a few lines
+├── film.json      the scenes
+├── donnees/       the figures
+├── medias/        the photos and the videos
+├── voix/          the recorded voice
+└── sorties/       the finished films
 ```
 
 </details>
 
-## 8. Sous le capot : Rust, Node.js et le SDK
+## 8. Under the hood: Rust, Node.js and the SDK
 
-Cette partie est pour les curieux. MDE est fait de deux mondes, chacun pour ce qu'il fait le mieux : **Rust** organise et dessine la 3D, **Node.js** dessine le reste.
+This part is for the curious. MDE is made of two worlds, each for what it does best: **Rust** organises and draws the 3D, **Node.js** draws the rest.
 
-<p align="center"><img src="guide-visuel/rust-et-node.svg" width="100%" alt="Rust demande un rendu à Node.js, qui répond avec l'avancement et appelle le moteur 3D pour les scènes en volume"></p>
+<p align="center"><img src="guide-visuel/rust-et-node.svg" width="100%" alt="Rust asks Node.js for a render, which answers with the progress and calls the 3D engine for scenes with volume"></p>
 
-### Rust : le chef de plateau et la 3D
+### Rust: the floor manager and the 3D
 
-Rust est un langage qui donne des programmes rapides et légers. MDE en a deux : `MotionStudio.exe`, qui organise tout, et `moteur-3d.exe`, qui dessine les scènes en volume.
+Rust is a language that gives fast and light programs. MDE has two: `MotionStudio.exe`, which organises everything, and `moteur-3d.exe`, which draws the scenes with volume.
 
-| L'avantage | Ce que ça change pour toi |
+| The advantage | What it changes for you |
 | --- | --- |
-| **Léger** | `MotionStudio.exe` occupe environ 23 Mo de mémoire au repos : il peut rester ouvert toute la journée |
-| **Un seul fichier** | Le portail est rangé dedans : pas de serveur web à installer |
-| **Solide** | Rust repère beaucoup d'erreurs avant même que le programme démarre |
-| **Il fait plusieurs choses à la fois** | Le portail répond pendant qu'un film se dessine |
-| **Il tient ses équipes** | Tu arrêtes un rendu : il ferme aussi le navigateur et FFmpeg, rien ne traîne |
-| **Il se souvient** | La file est enregistrée : elle survit à un redémarrage |
+| **Light** | `MotionStudio.exe` takes about 23 MB of memory at rest: it can stay open all day |
+| **Its own window** | Drawn by the graphics card, without a browser |
+| **Solid** | Rust spots many errors before the program even starts |
+| **It does several things at once** | The window answers while a film is being drawn |
+| **It keeps hold of its teams** | You stop a render: it also closes the browser and FFmpeg, nothing is left running |
+| **It remembers** | The queue is saved: it survives a restart |
 
 <details>
-<summary><b>Les bibliothèques Rust, une par une</b></summary>
+<summary><b>The Rust libraries, one by one</b></summary>
 
 <br>
 
-| Bibliothèque | Son rôle dans MDE |
+| Library | Its role in MDE |
 | --- | --- |
-| `axum` | Répond au portail et aux outils de l'IA, sur ton ordinateur seulement |
-| `tokio` | Mène plusieurs tâches en même temps |
-| `sqlx` et SQLite | Gardent la file, les rendus et les réglages |
-| `rust-embed` | Range le portail à l'intérieur du programme |
-| `sysinfo` | Mesure le processeur et la mémoire |
-| `tray-icon` | Affiche l'icône près de l'horloge |
-| `sha2` | Donne à un fichier une empreinte, pour savoir s'il a changé |
-| `wgpu` | Dans le moteur 3D : fait travailler la carte graphique, sous Windows comme sous Linux |
-| `ts-rs` | Écrit pour le portail la forme exacte des données, pour que les deux restent d'accord |
+| `eframe` (egui) | Draws the window and its pages |
+| `axum` | Answers the AI's tools and the former portal, on your computer only |
+| `tokio` | Carries out several tasks at the same time |
+| `sqlx` and SQLite | Keep the queue, the renders and the settings |
+| `rust-embed` | Stores the former portal inside the program |
+| `sysinfo` | Measures the processor and the memory |
+| `tray-icon` | Shows the icon near the clock |
+| `sha2` | Gives a file a fingerprint, to know whether it has changed |
+| `wgpu` | In the 3D engine: puts the graphics card to work, on Windows as on Linux |
+| `ts-rs` | Writes for the portal the exact shape of the data, so that the two stay in agreement |
 
 </details>
 
-### Node.js : l'équipe de tournage
+### Node.js: the film crew
 
-Node.js fait tourner du JavaScript hors du navigateur. MDE l'a choisi pour une raison simple : **le web a déjà d'excellents outils de texte et d'animation**.
+Node.js runs JavaScript outside the browser. MDE chose it for a simple reason: **the web already has excellent tools for text and animation**.
 
-Rust le démarre pour un rendu et l'arrête à la fin. Entre deux films, le moteur ne prend donc aucune mémoire.
+Rust starts it for a render and stops it at the end. So between two films, the engine takes no memory.
 
 <table>
-  <tr><th>Étape</th><th>Bibliothèque</th><th>Ce qu'elle fait</th></tr>
-  <tr><td rowspan="2"><b>Vérifier</b></td><td><code>zod</code></td><td>Refuse une demande mal remplie, et dit pourquoi</td></tr>
-  <tr><td><code>esbuild</code></td><td>Prépare en un instant les effets écrits en React</td></tr>
-  <tr><td rowspan="4"><b>Dessiner</b></td><td><code>react</code></td><td>Construit chaque effet comme une pièce à réglages</td></tr>
-  <tr><td><code>tailwindcss</code></td><td>Donne les couleurs, les tailles et les espaces</td></tr>
-  <tr><td><code>lucide</code>, <code>simple-icons</code></td><td>Fournissent les icônes et les logos</td></tr>
-  <tr><td><code>shiki</code></td><td>Colorie le code informatique montré à l'écran</td></tr>
-  <tr><td><b>Animer</b></td><td><code>gsap</code></td><td>Règle les entrées et les sorties dans les mises en page toutes prêtes</td></tr>
-  <tr><td><b>Parler</b></td><td><code>msedge-tts</code></td><td>Lit le texte à voix haute et donne la seconde de chaque mot</td></tr>
-  <tr><td><b>Filmer</b></td><td><code>playwright-core</code></td><td>Pilote un navigateur invisible, dans le moteur des longs documentaires</td></tr>
-  <tr><td><b>Écouter l'IA</b></td><td><code>@modelcontextprotocol/sdk</code></td><td>Présente les outils MCP à l'IA</td></tr>
+  <tr><th>Step</th><th>Library</th><th>What it does</th></tr>
+  <tr><td rowspan="2"><b>Check</b></td><td><code>zod</code></td><td>Refuses a request that is badly filled in, and says why</td></tr>
+  <tr><td><code>esbuild</code></td><td>Prepares in an instant the effects written in React</td></tr>
+  <tr><td rowspan="4"><b>Draw</b></td><td><code>react</code></td><td>Builds each effect as a part with settings</td></tr>
+  <tr><td><code>tailwindcss</code></td><td>Gives the colours, the sizes and the spacing</td></tr>
+  <tr><td><code>lucide</code>, <code>simple-icons</code></td><td>Provide the icons and the logos</td></tr>
+  <tr><td><code>shiki</code></td><td>Colours the computer code shown on screen</td></tr>
+  <tr><td><b>Animate</b></td><td><code>gsap</code></td><td>Sets the entrances and exits in the ready-made layouts</td></tr>
+  <tr><td><b>Speak</b></td><td><code>msedge-tts</code></td><td>Reads the text aloud and gives the second of each word</td></tr>
+  <tr><td><b>Film</b></td><td><code>playwright-core</code></td><td>Drives an invisible browser, in the engine for long documentaries</td></tr>
+  <tr><td><b>Listen to the AI</b></td><td><code>@modelcontextprotocol/sdk</code></td><td>Presents the MCP tools to the AI</td></tr>
 </table>
 
-FFmpeg n'est pas une bibliothèque : c'est un programme à part, que Node.js appelle pour monter la vidéo.
+FFmpeg is not a library: it is a separate program, which Node.js calls to edit the video.
 
-### Le SDK Artistique : le traducteur
+### The Artistique SDK: the translator
 
-Un **SDK** est une boîte à outils pour fabriquer quelque chose. Celui de MDE s'appelle **Artistique**. Il transforme quelques lignes en une image animée.
+An **SDK** is a toolbox for making something. MDE's is called **Artistique**. It turns a few lines into an animated picture.
 
-<p align="center"><img src="guide-visuel/sdk.svg" width="100%" alt="Le SDK reçoit une description courte, la contrôle, en fait une page web, et cette page donne l'image de n'importe quel instant"></p>
+<p align="center"><img src="guide-visuel/sdk.svg" width="100%" alt="The SDK receives a short description, checks it, turns it into a web page, and this page gives the picture of any moment"></p>
 
-L'IA dit **quoi** montrer. Le SDK s'occupe du **comment**. Il accepte deux façons de travailler :
+The AI says **what** to show. The SDK takes care of the **how**. It accepts two ways of working:
 
-| Façon | Ce que c'est | Pour quoi |
+| Way | What it is | What for |
 | --- | --- | --- |
-| **Les mises en page prêtes** | 29 modèles en 6 familles : édition, cinéma, données, code, 3D, capture de site | Aller vite |
-| **Les effets de l'atelier** | Des pièces à réglages, à combiner, avec tes propres dessins | Un film qui ne ressemble qu'à lui |
+| **The ready-made layouts** | 29 templates in 6 families: editorial, cinema, data, code, 3D, site capture | Going fast |
+| **The atelier's effects** | Parts with settings, to combine, with your own drawings | A film that looks like no other |
 
-**Sa force : économiser la mémoire.** Il ne garde jamais tout le film ouvert.
+**Its strength: saving memory.** It never keeps the whole film open.
 
-<p align="center"><img src="guide-visuel/memoire.svg" width="100%" alt="MDE garde une seule scène en mémoire et range les scènes finies sur le disque"></p>
+<p align="center"><img src="guide-visuel/memoire.svg" width="100%" alt="MDE keeps a single scene in memory and stores the finished scenes on disk"></p>
 
-Une scène est dessinée, rangée sur le disque, puis oubliée. Sur quatre films d'essai, sans 3D, un rendu complet a pris entre 600 et 735 Mo au plus fort, navigateur compris, sur un PC de 8 Go. Le moteur 3D en ajoute quand un film s'en sert : jusqu'à 724 Mo dans nos mesures. Un ordinateur plus puissant dessine plusieurs scènes à la fois, pour aller plus vite.
+A scene is drawn, stored on disk, then forgotten. On four test films, without 3D, a full render took between 600 and 735 MB at its peak, browser included, on a PC with 8 GB. The 3D engine adds some when a film uses it: up to 724 MB in our measurements. A more powerful computer draws several scenes at a time, to go faster.
 
-**Son effet :** l'IA écrit moins, se trompe moins, et un petit ordinateur suffit.
+**Its effect:** the AI writes less, makes fewer mistakes, and a small computer is enough.
 
-## 9. Questions fréquentes
+## 9. Common questions
 
-| Question | Réponse |
+| Question | Answer |
 | --- | --- |
-| **Combien de temps pour un film ?** | Cela dépend de l'ordinateur et du film. Exemple mesuré sur un portable de 8 Go sans carte graphique dédiée : un film 3D de 24 secondes, en 1920×1080, en environ deux minutes |
-| **Est-ce que tout reste chez moi ?** | Le film est dessiné et rangé chez toi. Passent par Internet : l'IA, si elle répond en ligne, la recherche de photos, et la voix Edge si tu la choisis (son texte est envoyé à Microsoft) |
-| **C'est payant ?** | MDE est gratuit et libre. L'IA que tu relies a son propre prix |
-| **Quel ordinateur faut-il ?** | Windows ou Linux. Un portable de 8 Go suffit, une carte graphique va plus vite. Sous Linux, la 3D demande un pilote Vulkan. Mac n'a jamais été essayé |
-| **Et si le résultat ne me plaît pas ?** | Dis-le avec tes mots. L'ancien film reste, le nouveau s'appelle `v02` |
-| **Où sont mes films ?** | Dans `Vidéos/Motion Studio`, un dossier par film. Tu peux changer d'endroit dans les Réglages |
+| **How long does a film take?** | It depends on the computer and the film. Example measured on an 8 GB laptop without a dedicated graphics card: a 24-second 3D film, in 1920×1080, in about two minutes |
+| **Does everything stay with me?** | The film is drawn and stored on your computer. What goes through the Internet: the AI, if it answers online, the photo search, and the Edge voice if you choose it (its text is sent to Microsoft) |
+| **Do I have to pay?** | MDE is free of charge and open source. The AI you connect has its own price |
+| **What computer do I need?** | Windows or Linux. An 8 GB laptop is enough, a graphics card goes faster. On Linux, 3D needs a Vulkan driver. Mac has never been tried |
+| **And if I do not like the result?** | Say so in your own words. The old film stays, the new one is called `v02` |
+| **Where are my films?** | In `Vidéos/Motion Studio` (your Videos folder), one folder per film. You can change the place in the Settings |
 
-Pour lancer MDE depuis son code, au lieu du zip : `.\scripts\start-dev.ps1`, expliqué dans le [README](../README.md#travailler-sur-mde).
+To launch MDE from its code, instead of the zip: `.\scripts\start-dev.ps1`, explained in the [README](../README.md#working-on-mde).
 
-Trois films à ouvrir et à copier : [le chemin de l'eau](../examples/le-chemin-de-l-eau/film.json) (3D), [la visite des effets](../examples/visite-des-effets/film.json) (la boulangerie de ce guide), [le monde stylisé](../examples/visite-3d/film.json).
+Three films to open and copy: [the path of water](../examples/le-chemin-de-l-eau/film.json) (3D), [the tour of the effects](../examples/visite-des-effets/film.json) (the bakery of this guide), [the stylised world](../examples/visite-3d/film.json).
 
-## Le petit dictionnaire
+## The small dictionary
 
-| Mot | En clair |
+| Word | In plain words |
 | --- | --- |
-| **Rendu** | Le moment où l'ordinateur fabrique la vidéo |
-| **Scène** | Un moment du film, avec son décor |
-| **Calque** | Une couche de l'image, posée sur les autres |
-| **Composant** | Un effet tout prêt, avec des réglages |
-| **Skill** | Un guide que l'IA lit avant de travailler |
-| **MCP** | La liste d'outils qu'une IA peut utiliser |
-| **JSON** | Un fichier texte rangé, lisible par l'ordinateur et par toi |
-| **Moteur 3D** | Le programme qui dessine un lieu en volume, avec sa lumière |
-| **ms** | Une milliseconde : il y en a 1 000 dans une seconde |
-| **Perspective** | Ce qui est loin paraît plus petit |
-| **SDK** | Une boîte à outils pour fabriquer quelque chose |
-| **Rust** | Le langage du programme et du moteur 3D |
-| **Node.js** | Ce qui fait tourner le moteur de dessin |
-| **Bibliothèque** | Du code déjà écrit par d'autres, qu'on réutilise |
-| **FFmpeg** | L'outil qui transforme des images en vidéo |
-| **MP4** | Le fichier vidéo final, lisible partout |
+| **Render** | The moment when the computer makes the video |
+| **Scene** | A moment of the film, with its set |
+| **Layer** | One sheet of the picture, placed on the others |
+| **Component** | A ready-made effect, with settings |
+| **Skill** | A guide the AI reads before working |
+| **MCP** | The list of tools an AI can use |
+| **JSON** | A tidy text file, readable by the computer and by you |
+| **3D engine** | The program that draws a place with volume, with its light |
+| **ms** | A millisecond: there are 1,000 in a second |
+| **Perspective** | What is far away looks smaller |
+| **SDK** | A toolbox for making something |
+| **Rust** | The language of the program and of the 3D engine |
+| **Node.js** | What runs the drawing engine |
+| **Library** | Code already written by others, which we reuse |
+| **FFmpeg** | The tool that turns pictures into video |
+| **MP4** | The final video file, readable everywhere |
 
-Pour aller plus loin : [l'architecture](ARCHITECTURE.md), [le moteur 3D](architecture/moteur-3d.md), [les skills](architecture/skills.md), [les outils de l'IA](MCP_SPECIFICATION.md), [le plan du logiciel](PLAN_LOGICIEL.md).
+Going further: [the architecture](ARCHITECTURE.md), [the 3D engine](architecture/moteur-3d.md), [the skills](architecture/skills.md), [the AI's tools](MCP_SPECIFICATION.md), [the software plan](PLAN_LOGICIEL.md).

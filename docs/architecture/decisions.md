@@ -1,137 +1,137 @@
-# Décisions Architecturales (ADR) — Motion Studio
+# Architectural Decisions (ADR): Motion Studio
 
-> Journal des décisions structurantes issues de l'audit du 2026-12-25.
-
----
-
-## ADR-001 — Unification progressive du Dual-Engine sans réécriture totale
-
-- **Problème identifié** : Le dépôt contient deux moteurs déconnectés — le Control Plane Rust (`crates/*`) dont le renderer ne génère que des rectangles unis `lavfi`, et le moteur Artistique (`packages/artistique` + `scripts/render-artistique.mjs`) qui produit les vraies vidéos mais hors contrôle Rust/DB/UI.
-- **Options envisagées** :
-  1. Supprimer le backend Rust et tout passer en Node.js.
-  2. Réécrire le moteur de rendu HTML/vidéo en Rust.
-  3. Conserver les deux rôles complémentaires et les reconnecter progressivement (Phase 1 sur Artistique, Phase 4 supervision par `ms-worker-host`).
-- **Solution choisie** : **Option 3**.
-- **Raisonnement** : Le backend Rust (SQLite, métriques, analyzer, sécurité, tray Windows) est déjà propre et fonctionnel ; le moteur Artistique produit déjà de vraies vidéos. Les reconnecter évite une réécriture coûteuse.
-- **Conséquences** : Améliorations immédiates en Phase 1/2 sans bloquer sur Rust ; unification propre en Phase 4.
-- **Alternatives rejetées** : Réécriture complète (trop risquée) ; abandon de Rust (perte des métriques, DB, analyzer et supervision OS).
+> Journal of the structuring decisions that came out of the audit of 2026-12-25.
 
 ---
 
-## ADR-002 — Architecture de rendu économe en CPU/RAM (Adaptative à l'hôte)
+## ADR-001: Gradual unification of the Dual-Engine without a total rewrite
 
-- **Problème identifié** : Sur un hôte `Intel i5-7300U` (2 cœurs / 4 threads, 7,9 Go RAM), `--concurrency 3` lance 3 Chrome + 3 FFmpeg (~18 threads x264) + SVG `<feTurbulence>` par frame, provoquant une saturation CPU/RAM et un fort ralentissement du PC, plus 898 Mo de cache non purgé.
-- **Options envisagées** :
-  1. Laisser l'utilisateur passer `--concurrency 1` manuellement.
-  2. Rendre le moteur auto-adaptatif aux ressources (`os.availableParallelism()`, `os.freemem()`), plafonner `-threads` FFmpeg, abaisser la priorité des processus enfants, supprimer `<feTurbulence>` par frame, ajouter un profil `draft` et une purge LRU du cache.
-- **Solution choisie** : **Option 2**.
-- **Raisonnement** : Un agent IA ou un utilisateur ne doit pas avoir à deviner les flags CPU/RAM pour ne pas figer sa machine.
-- **Conséquences** : Builds fluides sur machines modestes, gains de vitesse mesurables sur la rasterisation par frame, disque maîtrisé.
-- **Alternatives rejetées** : Option 1 (fragile, mauvaise UX pour les agents et humains).
-
----
-
-## ADR-003 — Évolution MDE v4 → v5 additive et rétro-compatible
-
-- **Problème identifié** : Le format `.mde.json` v4 est lisible par les LLM mais dépourvu de validation stricte (`packages/shared-schemas` = 1 ligne), de patch partiel, de Design Tokens structurés et de composition libre.
-- **Options envisagées** :
-  1. Casser v4 et inventer un nouveau format de zéro.
-  2. Faire évoluer v4 de manière additive vers v5 avec un schéma Zod strict dans `packages/shared-schemas` et un normaliseur automatique v4→v5.
-- **Solution choisie** : **Option 2**.
-- **Raisonnement** : Préserve tous les projets existants (`tailwind-doc.mde.json`) tout en ouvrant la voie au Scene Graph, à la Timeline et aux validations actionnables.
-- **Conséquences** : Migration sans friction ; détection des erreurs avant tout lancement de Chrome/FFmpeg.
-- **Alternatives rejetées** : Refonte cassante (dette de migration immédiate).
+- **Problem identified**: The repository contains two disconnected engines: the Rust Control Plane (`crates/*`), whose renderer only generates plain `lavfi` rectangles, and the Artistique engine (`packages/artistique` + `scripts/render-artistique.mjs`), which produces the real videos but outside the control of Rust/DB/UI.
+- **Options considered**:
+  1. Remove the Rust backend and move everything to Node.js.
+  2. Rewrite the HTML/video render engine in Rust.
+  3. Keep the two complementary roles and reconnect them gradually (Phase 1 on Artistique, Phase 4 supervision by `ms-worker-host`).
+- **Solution chosen**: **Option 3**.
+- **Reasoning**: The Rust backend (SQLite, metrics, analyzer, security, Windows tray) is already clean and working; the Artistique engine already produces real videos. Reconnecting them avoids a costly rewrite.
+- **Consequences**: Immediate improvements in Phase 1/2 without being blocked on Rust; clean unification in Phase 4.
+- **Alternatives rejected**: Complete rewrite (too risky); abandoning Rust (loss of the metrics, DB, analyzer and OS supervision).
 
 ---
 
-## ADR-004 — Scene Graph indépendant de React & abandon de la dépendance fantôme Remotion
+## ADR-002: Render architecture sparing with CPU/RAM (Adaptive to the host)
 
-- **Problème identifié** : `packages/scene-library` et `docs/ARCHITECTURE.md` référencent Remotion alors qu'il n'est pas installé, tandis que `compiler.ts` couple directement les données à des chaînes HTML/GSAP figées.
-- **Options envisagées** :
-  1. Installer et intégrer Remotion partout.
-  2. Construire un Scene Graph déclaratif indépendant de React + Timeline frame-based, compilé vers des adaptateurs légers (HTML/Tailwind/GSAP, SVG, Canvas, WebGL/Three.js).
-- **Solution choisie** : **Option 2**.
-- **Raisonnement** : Évite le verrouillage sur Remotion (licence, poids, complexité React) et correspond directement à la vision d'un moteur déclaratif multi-adaptateurs.
-- **Conséquences** : Modèle de scène portable, testable sans navigateur, compatible avec les rendus 2D et 3D futurs.
-- **Alternatives rejetées** : Remotion (dépendance lourde jamais réellement utilisée dans le dépôt).
-
----
-
-## ADR-005 — Rationalisation du MCP Gateway & durcissement sécurité (SSRF)
-
-- **Problème identifié** : `apps/mcp-server` expose 22 outils dont des doublons (`render_artistique_video` / `render_mde_project`), des chemins Windows hardcodés (`D:/CODAGE/...`), un rendu bloquant 15 min, aucun outil de patch partiel ; `capture-web.mjs` n'a aucune protection SSRF.
-- **Options envisagées** :
-  1. Continuer à empiler des outils MCP ad hoc.
-  2. Rationaliser autour d'outils cohérents, asynchrones et composables (`validate_mde`, `patch_scene`, `preview_scene`, `render_video`), enrichir Resources/Prompts et sécuriser `capture-web.mjs` (blocage IP privées/loopback/metadata/redirections).
-- **Solution choisie** : **Option 2**.
-- **Raisonnement** : Réduit le contexte LLM, supprime les timeouts bloquants et ferme une faille de sécurité critique (SSRF).
-- **Conséquences** : Meilleur taux de réussite des agents IA, sécurité réseau maîtrisée, portabilité multi-postes.
-- **Alternatives rejetées** : Statu quo (dette MCP et risque sécurité inacceptables).
+- **Problem identified**: On an `Intel i5-7300U` host (2 cores / 4 threads, 7.9 GB RAM), `--concurrency 3` starts 3 Chromes + 3 FFmpegs (~18 x264 threads) + a per-frame SVG `<feTurbulence>`, causing CPU/RAM saturation and a strong slowdown of the PC, plus 898 MB of unpurged cache.
+- **Options considered**:
+  1. Let the user pass `--concurrency 1` manually.
+  2. Make the engine adapt itself to the resources (`os.availableParallelism()`, `os.freemem()`), cap FFmpeg `-threads`, lower the priority of the child processes, remove the per-frame `<feTurbulence>`, add a `draft` profile and an LRU purge of the cache.
+- **Solution chosen**: **Option 2**.
+- **Reasoning**: An AI agent or a user should not have to guess the CPU/RAM flags in order not to freeze their machine.
+- **Consequences**: Smooth builds on modest machines, measurable speed gains on per-frame rasterisation, disk under control.
+- **Alternatives rejected**: Option 1 (fragile, bad UX for agents and humans).
 
 ---
 
-## ADR-006 — Direction artistique pour `tailwind-documentary` v2 (sortir du « slideware »)
+## ADR-003: MDE v4 → v5 evolution, additive and backward compatible
 
-- **Problème identifié** : L'inspection des previews (`scene-01.png`, `scene-04.png`, `scene-15.png`, `scene-18.png`) montre des slides répétitifs de 24s, une police `Segoe UI`, des ponctuations orphelines (`?`), un scroll web mal cadré, du code sans coloration syntaxique et zéro sous-titres.
-- **Options envisagées** :
-  1. Ajuster uniquement quelques couleurs dans `tailwind-doc.mde.json`.
-  2. Améliorer structurellement le compilateur Artistique (polices locales, `text-wrap: balance`, coloration syntaxique, sous-titres synchronisés, waypoints de scroll web, rythme visuel) puis produire `tailwind-documentary` v2 comme vitrine de référence.
-- **Solution choisie** : **Option 2**.
-- **Raisonnement** : Corriger le moteur bénéficie à toutes les futures vidéos générées par les agents, pas seulement à ce documentaire.
-- **Conséquences** : Saut qualitatif immédiat et mesurable dès la Phase 2.
-- **Alternatives rejetées** : Retouche cosmétique locale (ne résout pas le problème structurel).
-
----
-
-## ADR-007 — Synchronisation Audio / Voix / Scènes pilotée par timestamps TTS & timeline frame-exacte
-
-- **Problème identifié** : La synchronisation son/voix/scènes est mauvaise : `minDuration: 24..26` crée 5 à 8s de silence mort par scène, `tts-local.mjs` jette les timestamps `WordBoundary`/`SentenceBoundary` de `msedge-tts` (tout s'affiche en 1,2s), les SFX à `t=0` entrent en collision avec `acrossfade` et la voix, le GSAP exit chevauche `xfade`, et les lots `xfade`/`acrossfade` accumulent une dérive AAC.
-- **Options envisagées** :
-  1. Ajuster manuellement `minDuration` dans chaque `.mde.json`.
-  2. Construire un vrai moteur de synchronisation audio-visuelle dès la Phase 2 : capture des timestamps `WordBoundary`/`SentenceBoundary` côté `tts-local.mjs`, durée de scène pilotée par la voix réelle + respiration calibrée (`0.4–0.6s`), beats visuels & sous-titres synchronisés sur les timestamps, muxing sans dérive (`aresample=async=1:first_pts=0`, offsets alignés sur les frames exactes), suppression du double fondu GSAP/xfade, ducking musical (`sidechaincompress`) et SFX calés proprement.
-- **Solution choisie** : **Option 2** (promue en **Phase 2 / `P2-03bis`**, prérequis direct de `tailwind-documentary` v2).
-- **Raisonnement** : Une vidéo avec une mauvaise synchro voix/image reste amateure même avec de beaux graphismes. Les timestamps sont déjà disponibles gratuitement dans `msedge-tts`.
-- **Conséquences** : Rythme narratif naturel, zéro silence mort involontaire, révélations visuelles calées sur la voix, sous-titres exacts et zéro dérive A/V.
-- **Alternatives rejetées** : Option 1 (ajustement manuel fragile et sans synchro intra-scène).
-
+- **Problem identified**: The `.mde.json` v4 format can be read by LLMs but lacks strict validation (`packages/shared-schemas` = 1 line), partial patch, structured Design Tokens and free composition.
+- **Options considered**:
+  1. Break v4 and invent a new format from scratch.
+  2. Evolve v4 additively towards v5 with a strict Zod schema in `packages/shared-schemas` and an automatic v4→v5 normaliser.
+- **Solution chosen**: **Option 2**.
+- **Reasoning**: Preserves all the existing projects (`tailwind-doc.mde.json`) while opening the way to the Scene Graph, the Timeline and actionable validations.
+- **Consequences**: Migration without friction; errors detected before any launch of Chrome/FFmpeg.
+- **Alternatives rejected**: Breaking redesign (immediate migration debt).
 
 ---
 
-## ADR-008 — Unification du payload métier sous `scene.content` et de l'identifiant sous `key` en `mde/v7` (`7.0.0`)
+## ADR-004: Scene Graph independent of React & abandoning the ghost dependency Remotion
 
-- **Problème identifié** : L'audit forensique de `entrainement/3/v4.1/storyboard.mde.json` (44 scènes) révèle 9 clés racines de payload concurrentes (`content`, `data`, `archetypeData`, `chart`, `flowDiagram`, `timelineRail`, `stats`, `quote`, `dialogue`), une divergence interne sur `video-overlay-card` (`mode`/`callout` vs `frameMode`/`callouts`), et un double identifiant (`key` vs `id`).
-- **Solution choisie** : En `mde/v7` strict (`schemas/storyboard-v7.schema.json`), `key` est l'unique identifiant canonique (`id` interdit) et `content` est l'unique clé de payload métier (ou `composition` pour le Scene Graph libre). Migration automatique assurée par `scripts/mde-migrate.mjs --to v7`.
-- **Alternatives rejetées** : Créer une 10e clé (`payload`) ou tolérer `data` + `content` en parallèle dans le validateur strict.
-
----
-
-## ADR-009 — Introduction de `MDE IR` (`MdeIrProject`) entre validation statique et backends
-
-- **Problème identifié** : L'hydratation mutative `hydrateV6ToRuntime` provoquait des calculs temporels dupliqués (dérive A/V de `+5.04s` sur les transitions `cut` et `+12.6s` sur le curseur lip-sync RMS) et l'invalidation à 100 % du cache MP4 via `sceneIndex`/`totalScenes`.
-- **Solution choisie** : `packages/artistique/src/ir.ts` produit un `MdeIrProject` immuable avec tokens aplatis, calcul frame-exact (`overlapOutFrames === 0` sur `cut`), découpage `rmsSlice` aligné sur `timelineStartFrame`, `depGraph` et `cacheHash` pur.
+- **Problem identified**: `packages/scene-library` and `docs/ARCHITECTURE.md` reference Remotion although it is not installed, while `compiler.ts` couples the data directly to fixed HTML/GSAP strings.
+- **Options considered**:
+  1. Install and integrate Remotion everywhere.
+  2. Build a declarative Scene Graph independent of React + frame-based Timeline, compiled to light adapters (HTML/Tailwind/GSAP, SVG, Canvas, WebGL/Three.js).
+- **Solution chosen**: **Option 2**.
+- **Reasoning**: Avoids lock-in to Remotion (licence, weight, React complexity) and matches directly the vision of a declarative multi-adapter engine.
+- **Consequences**: Portable scene model, testable without a browser, compatible with future 2D and 3D renders.
+- **Alternatives rejected**: Remotion (heavy dependency never really used in the repository).
 
 ---
 
-## ADR-010 — Registre déclaratif de `targetableSlots` et machine à états (FSM) des cues
+## ADR-005: Rationalisation of the MCP Gateway & security hardening (SSRF)
 
-- **Problème identifié** : Sur `v4.1`, 23/44 scènes ciblaient `"subtitle"` inexistant, 6/6 scènes `character-stage` envoyaient `trigger`/`attitude` vers `title`/`subtitle`, `v4-40` ciblait `bars[0]` sur un `line` chart, et 8 scènes dupliquaient `reveal`.
-- **Solution choisie** : `packages/artistique/src/component-manifest.ts` déclare pour chaque composant ses `targetableSlots`, sa matrice `SUPPORTED_ACTIONS_BY_SLOT_KIND`, ses bornes de durée (`durationBounds`) et son `costProfile`. Le validateur suit l'état `{ hidden, visible }` par slot.
-
----
-
-## ADR-011 — Pipeline de validation statique unique à 6 niveaux (zéro effet de bord avant rendu)
-
-- **Problème identifié** : `render-artistique.mjs` appelait `resolveMdeProject()` (captures Playwright) avant `validateMdeStrict()`, tandis que `validate-mde.mjs` ne chargeait ni `visionRef` ni `tokensRef`.
-- **Solution choisie** : `validateMdeProjectMultilevel()` (`packages/artistique/src/validator-v7.ts`) exécute de façon pure les 6 niveaux (Syntaxe, Sémantique/Slots, Temporel/Audio, Géométrie, Ressources, Capacités/Contrats) avant toute capture web ou rendu Chrome/FFmpeg, en émettant des `MdeDiagnostic` structurés.
-
----
-
-## ADR-012 — Contrats par expressions JSON typées fermées (`ContractExpr`) — Zéro JS arbitraire
-
-- **Solution choisie** : `packages/artistique/src/contract-engine.ts` évalue un AST JSON fermé (`exists`, `eq`, `gt`, `contrastGte`, `implies`, `and`, `or`, `not`, etc.) sans `eval()` ni `new Function()`.
+- **Problem identified**: `apps/mcp-server` exposes 22 tools including duplicates (`render_artistique_video` / `render_mde_project`), hardcoded Windows paths (`D:/CODAGE/...`), a 15 min blocking render, no partial patch tool; `capture-web.mjs` has no SSRF protection.
+- **Options considered**:
+  1. Continue to pile up ad hoc MCP tools.
+  2. Rationalise around consistent, asynchronous and composable tools (`validate_mde`, `patch_scene`, `preview_scene`, `render_video`), enrich Resources/Prompts and secure `capture-web.mjs` (blocking private/loopback/metadata IPs and redirects).
+- **Solution chosen**: **Option 2**.
+- **Reasoning**: Reduces the LLM context, removes blocking timeouts and closes a critical security flaw (SSRF).
+- **Consequences**: Better success rate for AI agents, network security under control, portability across machines.
+- **Alternatives rejected**: Status quo (unacceptable MCP debt and security risk).
 
 ---
 
-## ADR-013 — Consolidation TypeScript d'abord, Rust `ms-mde-core` ciblé sur les chemins chauds validés
+## ADR-006: Art direction for `tailwind-documentary` v2 (leaving "slideware" behind)
 
-- **Solution choisie** : Toutes les règles sémantiques v7, `MDE IR` et manifestes sont consolidés en TypeScript pur (~13 ms pour 44 scènes). Le traitement audio PCM RMS passe en **streaming chunké** (corrigeant le crash `64 Mo` sur 60 min). `crates/ms-mde-core` est mis à jour pour lire `chapters[]` hiérarchiques et reste prêt pour une extension NAPI-RS ultérieure.
+- **Problem identified**: Inspection of the previews (`scene-01.png`, `scene-04.png`, `scene-15.png`, `scene-18.png`) shows repetitive 24 s slides, a `Segoe UI` font, orphan punctuation (`?`), badly framed web scroll, code without syntax highlighting and zero subtitles.
+- **Options considered**:
+  1. Adjust only a few colours in `tailwind-doc.mde.json`.
+  2. Improve the Artistique compiler structurally (local fonts, `text-wrap: balance`, syntax highlighting, synchronised subtitles, web scroll waypoints, visual rhythm), then produce `tailwind-documentary` v2 as the reference showcase.
+- **Solution chosen**: **Option 2**.
+- **Reasoning**: Correcting the engine benefits all the future videos generated by the agents, not only this documentary.
+- **Consequences**: Immediate and measurable leap in quality from Phase 2.
+- **Alternatives rejected**: Local cosmetic touch-up (does not solve the structural problem).
+
+---
+
+## ADR-007: Audio / Voice / Scene synchronisation driven by TTS timestamps & a frame-exact timeline
+
+- **Problem identified**: Sound/voice/scene synchronisation is bad: `minDuration: 24..26` creates 5 to 8 s of dead silence per scene, `tts-local.mjs` throws away the `WordBoundary`/`SentenceBoundary` timestamps of `msedge-tts` (everything is shown in 1.2 s), SFX at `t=0` collide with `acrossfade` and the voice, the GSAP exit overlaps `xfade`, and the `xfade`/`acrossfade` batches accumulate AAC drift.
+- **Options considered**:
+  1. Adjust `minDuration` manually in each `.mde.json`.
+  2. Build a real audiovisual synchronisation engine from Phase 2: capture of the `WordBoundary`/`SentenceBoundary` timestamps in `tts-local.mjs`, scene duration driven by the real voice + calibrated breathing space (`0.4–0.6s`), visual beats & subtitles synchronised with the timestamps, muxing without drift (`aresample=async=1:first_pts=0`, offsets aligned to exact frames), removal of the double GSAP/xfade fade, music ducking (`sidechaincompress`) and SFX properly timed.
+- **Solution chosen**: **Option 2** (promoted to **Phase 2 / `P2-03bis`**, direct prerequisite of `tailwind-documentary` v2).
+- **Reasoning**: A video with bad voice/picture sync remains amateurish even with beautiful graphics. The timestamps are already available for free in `msedge-tts`.
+- **Consequences**: Natural narrative rhythm, zero unintended dead silence, visual reveals timed to the voice, exact subtitles and zero A/V drift.
+- **Alternatives rejected**: Option 1 (fragile manual adjustment without sync inside a scene).
+
+
+---
+
+## ADR-008: Unification of the business payload under `scene.content` and of the identifier under `key` in `mde/v7` (`7.0.0`)
+
+- **Problem identified**: The forensic audit of `entrainement/3/v4.1/storyboard.mde.json` (44 scenes) reveals 9 competing root payload keys (`content`, `data`, `archetypeData`, `chart`, `flowDiagram`, `timelineRail`, `stats`, `quote`, `dialogue`), an internal divergence on `video-overlay-card` (`mode`/`callout` vs `frameMode`/`callouts`), and a double identifier (`key` vs `id`).
+- **Solution chosen**: In strict `mde/v7` (`schemas/storyboard-v7.schema.json`), `key` is the only canonical identifier (`id` forbidden) and `content` is the only business payload key (or `composition` for the free Scene Graph). Automatic migration handled by `scripts/mde-migrate.mjs --to v7`.
+- **Alternatives rejected**: Creating a 10th key (`payload`) or tolerating `data` + `content` in parallel in the strict validator.
+
+---
+
+## ADR-009: Introduction of `MDE IR` (`MdeIrProject`) between static validation and backends
+
+- **Problem identified**: The mutating hydration `hydrateV6ToRuntime` caused duplicated time computations (A/V drift of `+5.04s` on `cut` transitions and `+12.6s` on the RMS lip-sync cursor) and 100% invalidation of the MP4 cache through `sceneIndex`/`totalScenes`.
+- **Solution chosen**: `packages/artistique/src/ir.ts` produces an immutable `MdeIrProject` with flattened tokens, frame-exact computation (`overlapOutFrames === 0` on `cut`), `rmsSlice` splitting aligned with `timelineStartFrame`, `depGraph` and pure `cacheHash`.
+
+---
+
+## ADR-010: Declarative registry of `targetableSlots` and state machine (FSM) of the cues
+
+- **Problem identified**: On `v4.1`, 23/44 scenes targeted a non-existent `"subtitle"`, 6/6 `character-stage` scenes sent `trigger`/`attitude` to `title`/`subtitle`, `v4-40` targeted `bars[0]` on a `line` chart, and 8 scenes duplicated `reveal`.
+- **Solution chosen**: `packages/artistique/src/component-manifest.ts` declares for each component its `targetableSlots`, its `SUPPORTED_ACTIONS_BY_SLOT_KIND` matrix, its duration bounds (`durationBounds`) and its `costProfile`. The validator tracks the state `{ hidden, visible }` per slot.
+
+---
+
+## ADR-011: Single static validation pipeline with 6 levels (zero side effects before the render)
+
+- **Problem identified**: `render-artistique.mjs` called `resolveMdeProject()` (Playwright captures) before `validateMdeStrict()`, while `validate-mde.mjs` loaded neither `visionRef` nor `tokensRef`.
+- **Solution chosen**: `validateMdeProjectMultilevel()` (`packages/artistique/src/validator-v7.ts`) runs the 6 levels in a pure way (Syntax, Semantics/Slots, Time/Audio, Geometry, Resources, Capabilities/Contracts) before any web capture or Chrome/FFmpeg render, emitting structured `MdeDiagnostic` objects.
+
+---
+
+## ADR-012: Contracts through closed typed JSON expressions (`ContractExpr`), zero arbitrary JS
+
+- **Solution chosen**: `packages/artistique/src/contract-engine.ts` evaluates a closed JSON AST (`exists`, `eq`, `gt`, `contrastGte`, `implies`, `and`, `or`, `not`, etc.) without `eval()` or `new Function()`.
+
+---
+
+## ADR-013: TypeScript consolidation first, Rust `ms-mde-core` targeted at validated hot paths
+
+- **Solution chosen**: All the v7 semantic rules, `MDE IR` and manifests are consolidated in pure TypeScript (~13 ms for 44 scenes). RMS PCM audio processing moves to **chunked streaming** (fixing the `64 MB` crash on 60 min). `crates/ms-mde-core` is updated to read hierarchical `chapters[]` and stays ready for a later NAPI-RS extension.

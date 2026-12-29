@@ -1,44 +1,44 @@
-# Plan de Performance & Optimisation — Motion Studio
+# Performance & Optimisation Plan: Motion Studio
 
-## 1. Discipline : Mesurer Avant d'Optimiser
-Toute optimisation suit le cycle : **Baseline mesurée → Modification → Nouvelle mesure → Rapport de diff**. Aucune optimisation risquée n'est appliquée sans test et possibilité de rollback.
+## 1. Discipline: Measure Before Optimising
+Every optimisation follows the cycle: **Measured baseline → Change → New measurement → Diff report**. No risky optimisation is applied without a test and a possible rollback.
 
-## 2. Profils de Rendu Vidéo
+## 2. Video Render Profiles
 
-| Profil | Résolution / Scale | FPS | Codec / CRF | Usage |
+| Profile | Resolution / Scale | FPS | Codec / CRF | Use |
 |---|---|---|---|---|
-| `draft` | 0.5x (ex. 960×540) | 24 / 30 | H.264 rapide (`ultrafast`, CRF 28) | Itération agent IA & validation rapide |
-| `preview` | 0.75x (ex. 1280×720) | 30 | H.264 (`veryfast`, CRF 23) | Revue visuelle humaine |
-| `production` | 1.0x (1920×1080) | 30 / 60 | H.264 (`medium`, CRF 18) | Livraison standard |
-| `high_quality` | 1.0x / 4K | 60 | H.264 / ProRes (`slow`, CRF 14) | Master final |
+| `draft` | 0.5x (e.g. 960×540) | 24 / 30 | Fast H.264 (`ultrafast`, CRF 28) | AI agent iteration & quick validation |
+| `preview` | 0.75x (e.g. 1280×720) | 30 | H.264 (`veryfast`, CRF 23) | Visual review by a human |
+| `production` | 1.0x (1920×1080) | 30 / 60 | H.264 (`medium`, CRF 18) | Standard delivery |
+| `high_quality` | 1.0x / 4K | 60 | H.264 / ProRes (`slow`, CRF 14) | Final master |
 
-## 3. Optimisations de Rendu Vérifiées
-- **Cache par scène (hash)** : `sha256(scene_config + assets_hashes + brandkit_hash + profile)`. Les scènes inchangées ne sont pas re-rendues ; Rust pilote FFmpeg pour concaténer sans ré-encodage (`-c copy`) quand les paramètres de flux correspondent.
-- **Concurrence adaptative** : `ms-worker-host` calcule `concurrency` Remotion selon la RAM libre et les cœurs CPU mesurés par `ms-metrics`.
-- **Cache d'assets & polices** : pré-indexation par SHA-256 côté Rust pour éviter les rechargements multiples dans Chromium.
-- **Reprise & Annulation** : découpage en segments `frameRange` pour les vidéos longues + arrêt instantané via Windows Job Objects.
+## 3. Verified Render Optimisations
+- **Cache per scene (hash)**: `sha256(scene_config + assets_hashes + brandkit_hash + profile)`. Unchanged scenes are not rendered again; Rust drives FFmpeg to concatenate without re-encoding (`-c copy`) when the stream parameters match.
+- **Adaptive concurrency**: `ms-worker-host` computes Remotion's `concurrency` from the free RAM and the CPU cores measured by `ms-metrics`.
+- **Asset & font cache**: pre-indexing by SHA-256 on the Rust side to avoid repeated reloads in Chromium.
+- **Resume & Cancel**: split into `frameRange` segments for long videos + immediate stop through Windows Job Objects.
 
-### Mesurer la mémoire
-`node --experimental-strip-types scripts/bench-mde.mjs --films sdk,<film.json>` donne, pour de vrais films, le pic de mémoire, qui la tient (navigateur, FFmpeg, moteur) et le temps par seconde de film. `--chrome <chemin>` compare deux navigateurs.
+### Measuring memory
+`node --experimental-strip-types scripts/bench-mde.mjs --films sdk,<film.json>` gives, for real films, the memory peak, who holds it (browser, FFmpeg, engine) and the time per second of film. `--chrome <path>` compares two browsers.
 
-## 4. Optimisation des Tokens IA
-- Résumés compacts pré-calculés (< 300 tokens par projet/vidéo).
-- Fingerprints SHA-256 pour n'analyser que les fichiers modifiés.
-- Pagination stricte sur tous les endpoints et outils MCP.
-- Chargement des Skills à la demande via `.agents/skills/registry.json`.
+## 4. AI Token Optimisation
+- Compact pre-computed summaries (< 300 tokens per project/video).
+- SHA-256 fingerprints to analyse only the files that changed.
+- Strict pagination on all MCP endpoints and tools.
+- Skills loaded on demand through `.agents/skills/registry.json`.
 
-## Utiliser tout le matériel (27 décembre 2026)
+## Using all the hardware (27 December 2026)
 
-Film `precis-03`, 20 s en 1080p, sans cache, sur un i5-7300U (2 cœurs, 4 fils), HD 620, 8 Go, disque dur. Une mesure de chaque.
+Film `precis-03`, 20 s in 1080p, without cache, on an i5-7300U (2 cores, 4 threads), HD 620, 8 GB, hard disk. One measurement of each.
 
-| | Avant | Après |
+| | Before | After |
 | --- | --- | --- |
-| Durée | 125,6 s | **67,8 s** |
-| Processeur | 56 % | 66 % |
-| Carte graphique (dessin) | 10 % | 22 % |
-| Mémoire libre au plus bas | 2 789 Mo | 2 411 Mo |
-| Taille du film | 28,0 Mo | 36,6 Mo |
+| Duration | 125.6 s | **67.8 s** |
+| Processor | 56% | 66% |
+| Graphics card (drawing) | 10% | 22% |
+| Lowest free memory | 2,789 MB | 2,411 MB |
+| Size of the film | 28.0 MB | 36.6 MB |
 
-- **Deux scènes à la fois** sur un petit PC quand 2,5 Go sont libres au départ, sinon une seule.
-- **Compression par la puce Intel** (`h264_qsv`), deux crans plus fine que `libx264`. Face aux images d'origine, l'écart de SSIM est de 0,0005 en moyenne sur quatre images. NVENC et AMF restent réservés aux brouillons : leur qualité n'a pas été comparée.
-- Pour revenir à l'ancienne façon : `--concurrency 1 --encoder x264`.
+- **Two scenes at a time** on a small PC when 2.5 GB are free at the start, otherwise only one.
+- **Compression by the Intel chip** (`h264_qsv`), two notches finer than `libx264`. Against the original frames, the SSIM difference is 0.0005 on average over four frames. NVENC and AMF stay reserved for drafts: their quality has not been compared.
+- To go back to the old way: `--concurrency 1 --encoder x264`.

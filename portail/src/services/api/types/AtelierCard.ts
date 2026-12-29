@@ -9,7 +9,11 @@ export type AtelierCard = { id: string, kind: AtelierKind, name: string,
 /**
  * What it does and when to use it.
  */
-summary: string, words: Array<string>, state: AtelierState, version: number, 
+summary: string, 
+/**
+ * The same in English, when its note says them.
+ */
+name_en: string | null, summary_en: string | null, conditions_en: string | null, limits_en: string | null, proof_en: string | null, words: Array<string>, state: AtelierState, version: number, 
 /**
  * Items copied with it.
  */
@@ -37,4 +41,12 @@ given: boolean,
 /**
  * Projects where it was born or served.
  */
-films: Array<string>, };
+films: Array<string>, 
+/**
+ * The file that shows it best, in its folder: its picture, its sound, else its code.
+ */
+show: string | null, 
+/**
+ * Colours of a style, by role: `fond`, `texte`, `accent`…
+ */
+colours: { [key in string]?: string }, };

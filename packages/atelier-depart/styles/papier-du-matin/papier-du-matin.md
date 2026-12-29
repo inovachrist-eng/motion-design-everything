@@ -2,13 +2,15 @@
 nom: Papier du matin
 type: style
 resume: Clair, texturé, encre presque noire et vert profond : artisanat, cuisine, nature, pédagogie
-mots: [clair, palette, artisanat, papier, vert]
+nom-en: Morning paper
+resume-en: Light, textured, almost black ink and deep green: crafts, cooking, nature, teaching
+mots: [clair, palette, artisanat, papier, vert, light, crafts, paper, green]
 etat: essai
 version: 1
 origine: Motion Studio
 ---
 
-- Fond `#eef0ea`, encre `#17201b`, secondaire `#5d6b62`, accent `#0f6b4a`.
-- Les photos gardent leur lumière naturelle, avec un coin arrondi de 28 px et une ombre longue.
+- Background `#eef0ea`, plane `#dde2d6`, ink `#17201b`, secondary `#5d6b62`, accent `#0f6b4a`.
+- Photos keep their natural light, with a rounded corner of 28 px and a long shadow.
 
-Se marie avec [[cartes-en-orbite]].
+Goes well with [[cartes-en-orbite]].

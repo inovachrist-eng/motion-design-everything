@@ -1,63 +1,63 @@
-# Mise en scène
+# Staging
 
-Des repères qui ont bien marché, pas des lois. Quand la vision du projet demande autre chose (un vide immense, un texte minuscule, un chaos), suivre la vision et vérifier que l'effet voulu se produit vraiment.
+Reference points that worked well, not laws. When the vision of the project asks for something else (an immense void, a tiny text, chaos), follow the vision and check that the wanted effect really happens.
 
-## Lisible sur un téléphone (cadre de 1920 × 1080)
+## Readable on a phone (frame of 1920 × 1080)
 
-| Texte | Taille |
+| Text | Size |
 | --- | --- |
-| Chiffre ou mot principal | 160 à 320 px |
-| Titre | 72 à 110 px |
-| Texte, étiquette, code | 40 px au moins |
-| Source, crédit | 30 px au moins |
+| Main number or word | 160 to 320 px |
+| Title | 72 to 110 px |
+| Text, label, code | 40 px at least |
+| Source, credit | 30 px at least |
 
-- Une unité est aussi importante que son chiffre : au moins le quart de sa taille.
-- Si le texte ne tient pas, **enlever du texte**, jamais réduire la police. Quand un schéma grandit, la caméra se rapproche ou les parties finies s'effacent.
-- Contraste de 4,5 au moins. Sur une photo : zone calme, ou voile sombre derrière le texte.
-- Marges : 96 px sur les côtés, 64 px en haut et en bas. Les images, elles, vont jusqu'au bord.
-- En français : espace insécable avant `: ; ! ? %` et dans `1 240`.
+- A unit is as important as its number: at least a quarter of its size.
+- If the text does not fit, **remove text**, never reduce the font. When a diagram grows, the camera gets closer or the finished parts fade out.
+- Contrast of 4.5 at least. On a photo: calm area, or dark veil behind the text.
+- Margins: 96 px on the sides, 64 px at the top and bottom. Images go to the edge.
+- In French: non-breaking space before `: ; ! ? %` and in `1 240`.
 
-## Remplir le cadre
+## Fill the frame
 
-- Le sujet occupe **au moins les deux tiers** de la largeur ou de la hauteur. Un petit schéma centré dans un grand vide est le défaut le plus fréquent.
-- L'espace libre se choisit : il est autour du sujet, pas un coin oublié.
-- Un seul sujet à la fois : le plus grand, le plus contrasté. Le reste est atténué ou sorti.
-- 3 à 5 éléments actifs au plus.
-- Une couleur d'accent, réservée à ce qu'il faut regarder. Une couleur garde le même sens pendant tout le film.
-- Varier l'échelle d'une scène à l'autre : gros plan, vue large, texte seul.
+- The subject takes **at least two thirds** of the width or the height. A small diagram centred in a large void is the most frequent defect.
+- Free space is chosen: it is around the subject, not a forgotten corner.
+- One subject at a time: the largest, the most contrasted. The rest is dimmed or taken out.
+- 3 to 5 active elements at most.
+- One accent colour, reserved for what must be looked at. A colour keeps the same meaning during the whole film.
+- Vary the scale from one scene to the next: close-up, wide view, text alone.
 
-## Bouger pour dire quelque chose
+## Move to say something
 
-- Compléter la phrase « ça bouge parce que… ». Si la réponse est « pour que ça vive », ne pas bouger la caméra : faire évoluer le contenu.
-- Il se passe quelque chose au moins toutes les **3 secondes** : une barre pousse, un mot s'éclaire, la caméra rejoint l'idée suivante.
-- **Garder l'objet et changer ce qu'il montre** vaut mieux que le remplacer : le point devient barre, le chiffre devient sa part.
-- Arriver doucement, sortir deux fois plus vite. Un titre posé ne bouge plus.
-- Varier les arrivées : glisser, pousser, se dessiner, se découvrir. Le fondu partout endort.
-- Une transition naît de ce qui est à l'écran : on entre dans la photo, la page tourne, l'élément emporte le cadre.
-- Aucun objet ne reste sans raison. Dans un film à voix, donner une sortie (`exitMotion`) ou une durée (`until`).
+- Complete the sentence "it moves because…". If the answer is "to make it lively", do not move the camera: make the content evolve.
+- Something happens at least every **3 seconds**: a bar grows, a word lights up, the camera joins the next idea.
+- **Keeping the object and changing what it shows** is better than replacing it: the point becomes a bar, the number becomes its share.
+- Arrive gently, leave twice as fast. A settled title no longer moves.
+- Vary the arrivals: slide, push, draw itself, uncover itself. Fades everywhere put people to sleep.
+- A transition is born from what is on screen: we enter the photo, the page turns, the element carries the frame away.
+- No object stays without a reason. In a voiced film, give an exit (`exitMotion`) or a duration (`until`).
 
-| Caméra | Quand |
+| Camera | When |
 | --- | --- |
-| `hold` | Il faut lire ou comparer |
-| `push` | Un détail devient le sujet |
-| `pull` | Le détail reprend sa place |
-| `track` | L'idée suivante est à côté |
-| `reveal` | Un élément hors cadre change le sens |
-| `rack` | Deux plans se répondent |
+| `hold` | There is something to read or compare |
+| `push` | A detail becomes the subject |
+| `pull` | The detail takes its place again |
+| `track` | The next idea is beside |
+| `reveal` | An element outside the frame changes the meaning |
+| `rack` | Two planes answer each other |
 
-Du petit texte à lire demande `framing: "close"` : `push` seul ne suffit pas toujours.
+Small text to read asks for `framing: "close"`: `push` alone is not always enough.
 
-## Schémas
+## Diagrams
 
-- Construits étape par étape, au rythme de la voix ; jamais montrés entiers d'un coup, sauf s'ils sont le point de départ.
-- Les flèches touchent leurs boîtes et se dessinent dans le sens de la lecture.
-- Même échelle pour ce qui se compare ; un axe commence à zéro, ou le dit.
-- Noms et logos nus, sans pastille ni cadre décoratif (`search_icons`).
+- Built step by step, at the pace of the voice; never shown whole at once, unless they are the starting point.
+- Arrows touch their boxes and are drawn in the reading direction.
+- Same scale for what is compared; an axis starts at zero, or says so.
+- Bare names and logos, without a badge or a decorative frame (`search_icons`).
 
-## Relief
+## Depth
 
-Dans l'ordre : vraie photo découpée en plans (`plans`), superposition et ombre, perspective d'une page, icône en volume. Une vraie 3D seulement si le volume est l'information. Jamais un film tout en 3D.
+In order: real photo cut out in layers (`plans`), overlap and shadow, perspective of a page, solid icon. Real 3D only if the volume is the information. Never a film all in 3D.
 
-## Son
+## Sound
 
-Discret, toujours sous la voix. Un son par événement important, pas un par objet.
+Discreet, always under the voice. One sound per important event, not one per object.

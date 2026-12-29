@@ -1,50 +1,50 @@
-# Mise en scène v9
+# v9 staging
 
-`"$schema": "mde/v9"` garde tout le format v8 (voix, mots, plans, contrôles) et change le dessin : chaque idée a son décor en plusieurs plans, et on passe d'une idée à l'autre de huit façons. Un projet `mde/v8` reste dessiné exactement comme avant.
+`"$schema": "mde/v9"` keeps the whole v8 format (voice, words, shots, checks) and changes the drawing: each idea has its set in several planes, and there are eight ways of going from one idea to another. An `mde/v8` project is still drawn exactly as before.
 
-## Ce que l'auteur peut écrire
+## What the author can write
 
-| Champ | Où | Effet |
+| Field | Where | Effect |
 | --- | --- | --- |
-| `mood` | scène | `paper`, `night` ou `accent`. Sans lui, le moteur alterne |
-| `decor` | scène | Photo du projet teintée, derrière le contenu : silhouette détourée, ou photo entière |
-| `enter` | scène | `slide`, `rise`, `dive`, `card`, `doors`, `window`, `sheet`, `page`. Sans lui, le moteur choisit |
-| `mark` | texte | Mots du titre soulignés au marqueur |
-| `icon`, `art` | titre, chiffre | Grand objet en volume à côté, à gauche ou à droite |
-| `plans` | média | Dossier des plans découpés : la photo prend de la profondeur |
+| `mood` | scene | `paper`, `night` or `accent`. Without it, the engine alternates |
+| `decor` | scene | Tinted photo of the project, behind the content: cut-out silhouette, or whole photo |
+| `enter` | scene | `slide`, `rise`, `dive`, `card`, `doors`, `window`, `sheet`, `page`. Without it, the engine chooses |
+| `mark` | text | Words of the title underlined with a marker |
+| `icon`, `art` | title, number | Large object with volume beside it, on the left or the right |
+| `plans` | media | Folder of the cut-out planes: the photo gains depth |
 
-Aucune coordonnée, aucun angle, aucune couleur : tout cela reste au moteur.
+No coordinate, no angle, no colour: all of that stays with the engine.
 
-## Contrôles ajoutés
+## Added checks
 
-| Code | Refuse |
+| Code | Refuses |
 | --- | --- |
-| `MDE9_STAGING_IN_V8` | Un champ v9 dans un projet v8 |
-| `MDE9_DECOR_UNKNOWN` | Un décor sans silhouette détourée |
-| `MDE9_PLANS_OUTDATED` | Des plans découpés dans une autre version de la photo |
-| `MDE9_LINT_REPEATED_TRANSITION` | Trois fois la même transition de suite, ou plus de 35 % du film |
+| `MDE9_STAGING_IN_V8` | A v9 field in a v8 project |
+| `MDE9_DECOR_UNKNOWN` | A set without a cut-out silhouette |
+| `MDE9_PLANS_OUTDATED` | Planes cut out of another version of the photo |
+| `MDE9_LINT_REPEATED_TRANSITION` | The same transition three times in a row, or more than 35% of the film |
 
-## Par le MCP
+## Through the MCP
 
-| Outil | Rôle |
+| Tool | Role |
 | --- | --- |
-| `film_elements` | Liste ce que le moteur sait montrer |
-| `film_check` | Contrôle le projet |
-| `film_preview` | Renvoie une image par scène, en planches |
-| `film_render` | Lance le rendu, avec tous les contrôles |
-| `film_status`, `film_cancel` | Suit ou arrête le rendu |
+| `film_elements` | Lists what the engine can show |
+| `film_check` | Checks the project |
+| `film_preview` | Returns one picture per scene, in sheets |
+| `film_render` | Starts the render, with all the checks |
+| `film_status`, `film_cancel` | Follows or stops the render |
 
-`.mcp.json` déclare le serveur pour Claude Code. En terminal : `node apps/mcp-server/call.mjs film_check '{"project_path":"…"}'`.
+`.mcp.json` declares the server for Claude Code. In a terminal: `node apps/mcp-server/call.mjs film_check '{"project_path":"…"}'`.
 
-## Fichiers
+## Files
 
-- `packages/mde-core/src/staging.ts` : ambiances et choix des transitions.
-- `packages/mde-stage/src/depth.ts` : décors, passages, rideau de chapitre.
-- `packages/mde-stage/src/solids.ts` : objets en volume.
-- `apps/mcp-server/src/film-tools.ts` : outils du MCP.
+- `packages/mde-core/src/staging.ts`: moods and choice of the transitions.
+- `packages/mde-stage/src/depth.ts`: sets, passages, chapter curtain.
+- `packages/mde-stage/src/solids.ts`: objects with volume.
+- `apps/mcp-server/src/film-tools.ts`: tools of the MCP.
 
-La découpe des photos en plans se fait aujourd'hui à la main, par un tracé pour chaque photo.
+Cutting photos into planes is done by hand today, with an outline for each photo.
 
-## Beaucoup d'images réelles
+## Many real pictures
 
-Un titre, un chiffre ou une légende se pose directement sur une photo ou une vidéo plein écran (`kind: "photo"` ou `"clip"`, `place: "full"`). Un schéma prend une photo entière en `decor`. Le crédit de chaque image s'affiche tant qu'elle est à l'écran.
+A title, a number or a caption is placed directly on a full-screen photo or video (`kind: "photo"` or `"clip"`, `place: "full"`). A diagram takes a whole photo as `decor`. The credit of each picture is shown as long as it is on screen.

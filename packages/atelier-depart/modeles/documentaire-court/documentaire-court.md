@@ -2,15 +2,17 @@
 nom: Documentaire court
 type: modele
 resume: Trame de 60 à 120 secondes : une image qui intrigue, une question, trois preuves, un retour à l’image du début
-mots: [documentaire, trame, histoire, structure, scenario]
+nom-en: Short documentary
+resume-en: Outline of 60 to 120 seconds: a picture that intrigues, a question, three proofs, a return to the picture of the beginning
+mots: [documentaire, trame, histoire, structure, scenario, documentary, outline, story, screenplay]
 etat: essai
 version: 1
 origine: Motion Studio
 ---
 
-1. **0 à 6 s.** Une image réelle et étrange, sans titre. La voix dit un fait qui surprend.
-2. **6 à 15 s.** La question, en grand : [[mots-portes-par-la-voix]].
-3. **15 à 70 s.** Trois preuves, chacune avec sa composition : un lieu ([[plans-en-profondeur]]), une quantité ([[matiere-de-points]]), des objets ou des gens ([[cartes-en-orbite]]).
-4. **Fin.** L'image du début revient, et elle ne dit plus la même chose.
+1. **0 to 6 s.** A real, strange picture, without a title. The voice says a fact that surprises.
+2. **6 to 15 s.** The question, in large: [[mots-portes-par-la-voix]].
+3. **15 to 70 s.** Three proofs, each with its composition: a place ([[plans-en-profondeur]]), a quantity ([[matiere-de-points]]), objects or people ([[cartes-en-orbite]]).
+4. **End.** The picture of the beginning comes back, and it no longer says the same thing.
 
-Lire d'abord [[de-vraies-images]] et [[la-voix-commande]]. Couleurs : [[nuit-chaude]] ou [[papier-du-matin]].
+Read [[de-vraies-images]] and [[la-voix-commande]] first. Colours: [[nuit-chaude]] or [[papier-du-matin]].

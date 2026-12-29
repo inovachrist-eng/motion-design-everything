@@ -43,6 +43,7 @@ import { registerAtelierTools } from './atelier-tools.ts';
 import { nameFamilies } from './families.ts';
 import { registerWebTools } from './web-tools.ts';
 import { registerWorkspaceTools } from './workspace-tools.ts';
+import { registerVideoTools } from './video-tools.ts';
 
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -60,6 +61,7 @@ Short way for a video:
 5. project_render, then project_render_status with wait_sec: returns the finished video in pictures.
 6. atelier_save and atelier_feedback: leave something better for the next one.
 7. project_remarks: what the person pointed at in the picture, with its second and its scene. Read it whenever they ask for a change, correct, then answer each one.
+The person gives a video of THEMSELVES (talking to the camera) and wants motion design on it: project_create, then project_prepare_video, then get_skill "mde/video-filmee". They like the editing of a video they have: study_video.
 To go further on one point (story, camera and 3D, pictures, web page, audit): get_skill with "mde/<page>"; "mde" is the whole method. Showreel, pure motion or music-led film: get_skill "mde/showreel". All that film.json accepts: "mde/film-json". Every tool says its family first, between brackets: for a film, [Film], [Atelier] and [Method] are enough. Voice-led documentary: get_skill "mde/format", then the film_* tools. Pictures and videos: search_stock_media, download_media. Logos and icons: search_icons.`;
 
 interface AsyncMdeJob {
@@ -155,6 +157,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   // First in the list: what most films need.
   registerWorkspaceTools(server);
+  registerVideoTools(server);
   registerProjectFiles(server, REPO_ROOT);
   registerAtelierTools(server);
 

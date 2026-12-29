@@ -1,138 +1,138 @@
-# Audit Technique & Performance — Motion Studio
+# Technical & Performance Audit: Motion Studio
 
-> Date : 2026-12-25 | Commit : `78d8cbe` (`main`) | Mode : Lecture seule (Phase 1)
+> Date: 2026-12-25 | Commit: `78d8cbe` (`main`) | Mode: Read-only (Phase 1)
 
 ---
 
-## 1. Organisation réelle du projet : le « Dual-Engine Split »
+## 1. Actual organisation of the project: the "Dual-Engine Split"
 
-L'exploration intégrale du dépôt révèle une réalité architecturale critique : **le projet contient deux moteurs indépendants qui ne communiquent pas entre eux**.
+A full exploration of the repository reveals a critical architectural reality: **the project contains two independent engines that do not communicate with each other**.
 
-### Plan A — Control Plane Rust & UI (`crates/*`, `apps/dashboard`, `portail`)
-- **Crates Rust fonctionnelles** :
-  - `crates/ms-core` : modèles métier (`Workspace`, `Project`, `Video`, `Scene`, `RenderJob`, `RenderProfile`), `PathGuard` (`security.rs`), erreurs (`CoreError`).
-  - `crates/ms-db` : SQLite via `sqlx` avec 4 migrations (`0001_init.sql` à `0004_observability.sql`).
-  - `crates/ms-api` : serveur Axum sur `127.0.0.1:4789` (REST + WebSocket + garde `Origin` + métriques par requête).
-  - `crates/ms-metrics` : collecte live CPU/RAM/latence (`sysinfo`), ring buffer 300 points, comparateur de rendus et générateur de recommandations.
-  - `crates/ms-analyzer` : scanner de projets externes React/Vite (extraction de tokens CSS, détection de composants, calcul de similarité).
-  - `crates/ms-worker-host` : superviseur de jobs (`RenderManager`) et bridge TTS (`tts.rs`).
-  - `crates/ms-runtime` : binaire Windows avec icône tray (`tray.rs`), servant `portail/dist` ou `apps/dashboard/dist`.
-- **Faille majeure du Plan A** : dans `crates/ms-worker-host/src/lib.rs` (`render_scene_ffmpeg`, lignes 222–260), le rendu vidéo ne lance ni Remotion, ni Node, ni Artistique : il génère de simples **rectangles de couleur unie via FFmpeg `lavfi`** (`color=c={bg}:s={width}x{height}:r={fps}:d={duration_secs}`).
-- **Duplication Frontend** : `apps/dashboard` et `portail` ont des `package.json` quasi identiques (React 19, Vite 8, Tailwind v4, GSAP, Motion, Three.js, Lottie, HyperFrames). De plus, `apps/dashboard/package-lock.json` est commité dans un membre de workspace npm.
+### Plane A: Rust Control Plane & UI (`crates/*`, `apps/dashboard`, `portail`)
+- **Working Rust crates**:
+  - `crates/ms-core`: business models (`Workspace`, `Project`, `Video`, `Scene`, `RenderJob`, `RenderProfile`), `PathGuard` (`security.rs`), errors (`CoreError`).
+  - `crates/ms-db`: SQLite through `sqlx` with 4 migrations (`0001_init.sql` to `0004_observability.sql`).
+  - `crates/ms-api`: Axum server on `127.0.0.1:4789` (REST + WebSocket + `Origin` guard + metrics per request).
+  - `crates/ms-metrics`: live CPU/RAM/latency collection (`sysinfo`), 300-point ring buffer, render comparator and recommendation generator.
+  - `crates/ms-analyzer`: scanner of external React/Vite projects (extraction of CSS tokens, detection of components, similarity computation).
+  - `crates/ms-worker-host`: job supervisor (`RenderManager`) and TTS bridge (`tts.rs`).
+  - `crates/ms-runtime`: Windows binary with a tray icon (`tray.rs`), serving `portail/dist` or `apps/dashboard/dist`.
+- **Major flaw of Plane A**: in `crates/ms-worker-host/src/lib.rs` (`render_scene_ffmpeg`, lines 222–260), the video render starts neither Remotion, nor Node, nor Artistique: it generates simple **plain colour rectangles through FFmpeg `lavfi`** (`color=c={bg}:s={width}x{height}:r={fps}:d={duration_secs}`).
+- **Frontend duplication**: `apps/dashboard` and `portail` have almost identical `package.json` files (React 19, Vite 8, Tailwind v4, GSAP, Motion, Three.js, Lottie, HyperFrames). In addition, `apps/dashboard/package-lock.json` is committed inside an npm workspace member.
 
-### Plan B — Moteur Artistique / MDE v4 (`packages/artistique`, `scripts/*`)
-- **Ce qui produit réellement les vidéos aujourd'hui** :
-  - `packages/artistique/src/types.ts` : contrat TypeScript `.mde.json` (`ArtistiqueVideoSpec` / `MdeProjectSpec`).
-  - `packages/artistique/src/resolver.ts` : résolveur d'injection de dépendances (`imports.assets`, `imports.web`, `imports.data`, `imports.audio`).
-  - `packages/artistique/src/compiler.ts` : compilateur HTML/Tailwind v4 + icônes Lucide SVG + timeline GSAP (13 layouts fixes).
-  - `scripts/render-artistique.mjs` : orchestrateur complet (TTS Edge Neural → compilation Tailwind v4 → workers Chrome CDP → pipe JPEG vers FFmpeg → fusion `xfade` par lots de 8 → concat final).
-  - `scripts/capture-web.mjs` : capture de sites web via `playwright-core` + Chrome système.
-  - `scripts/search-stock-media.mjs` : recherche Wikimedia Commons sans clé API.
-- **Faille majeure du Plan B** : totalement déconnecté de SQLite, de `RenderManager`, de `ms-metrics`, du versionnement et de l'UI.
+### Plane B: Artistique Engine / MDE v4 (`packages/artistique`, `scripts/*`)
+- **What actually produces the videos today**:
+  - `packages/artistique/src/types.ts`: TypeScript contract `.mde.json` (`ArtistiqueVideoSpec` / `MdeProjectSpec`).
+  - `packages/artistique/src/resolver.ts`: dependency injection resolver (`imports.assets`, `imports.web`, `imports.data`, `imports.audio`).
+  - `packages/artistique/src/compiler.ts`: HTML/Tailwind v4 compiler + Lucide SVG icons + GSAP timeline (13 fixed layouts).
+  - `scripts/render-artistique.mjs`: complete orchestrator (Edge Neural TTS → Tailwind v4 compilation → Chrome CDP workers → JPEG pipe to FFmpeg → `xfade` merge in batches of 8 → final concat).
+  - `scripts/capture-web.mjs`: website capture through `playwright-core` + system Chrome.
+  - `scripts/search-stock-media.mjs`: Wikimedia Commons search without an API key.
+- **Major flaw of Plane B**: totally disconnected from SQLite, from `RenderManager`, from `ms-metrics`, from versioning and from the UI.
 
-### Packages squelettes ou déconnectés
-| Package / App | État réel |
+### Skeleton or disconnected packages
+| Package / App | Actual state |
 |---|---|
-| `packages/shared-schemas/src/index.ts` | 1 ligne (`SHARED_SCHEMAS_VERSION = '0.1.0'`), **0 schéma**. |
-| `apps/render-worker/src/index.ts` | 25 lignes d'interfaces TS uniquement, aucun worker exécutable. |
-| `packages/media-engine/` | `package.json` seul, aucun dossier `src/`. |
-| `packages/scene-library/src/templates.ts` | 4 descripteurs statiques référençant `'remotion'` (non installé). |
-| `packages/component-registry/src/registry.ts` | 2 entrées mockées (`SharedButton`, `SharedHero`). |
-| `packages/video-engine/src/*` | `brand-kit.ts`, `gsap-bridge.ts`, `profiles.ts` — jamais importés par `render-artistique.mjs`. |
+| `packages/shared-schemas/src/index.ts` | 1 line (`SHARED_SCHEMAS_VERSION = '0.1.0'`), **0 schemas**. |
+| `apps/render-worker/src/index.ts` | 25 lines of TS interfaces only, no executable worker. |
+| `packages/media-engine/` | `package.json` alone, no `src/` folder. |
+| `packages/scene-library/src/templates.ts` | 4 static descriptors referencing `'remotion'` (not installed). |
+| `packages/component-registry/src/registry.ts` | 2 mocked entries (`SharedButton`, `SharedHero`). |
+| `packages/video-engine/src/*` | `brand-kit.ts`, `gsap-bridge.ts`, `profiles.ts`: never imported by `render-artistique.mjs`. |
 
 ---
 
-## 2. Flux réels observés
+## 2. Actual flows observed
 
-1. **Flux Vidéo Réel (MDE v4)** :
-   `Agent / Humain` → écrit `*.mde.json` → `MCP render_mde_project` (ou CLI) → `execFileAsync('node', ['scripts/render-artistique.mjs'])` → `resolveMdeProject()` (appelle `capture-web.mjs` en `spawnSync`) → `synthesizeSceneAudio()` (`tts-local.mjs` + `ffprobe`) → `compileTailwind()` → `compileSceneHtml()` → `3 workers Chrome CDP` → `Page.captureScreenshot(jpeg)` → pipe `ffmpeg libx264` → `mergeBatchWithXfade` (lots de 8) → `concat` → `.mp4`.
-2. **Flux Control Plane (Rust)** :
-   `MCP create_video / create_scene / render_video` → HTTP `127.0.0.1:4789` → `ms-api` → SQLite → `RenderManager::spawn_render` → `ffmpeg lavfi color=...` → `.mp4` (écran uni coloré).
+1. **Actual Video Flow (MDE v4)**:
+   `Agent / Human` → writes `*.mde.json` → `MCP render_mde_project` (or CLI) → `execFileAsync('node', ['scripts/render-artistique.mjs'])` → `resolveMdeProject()` (calls `capture-web.mjs` in `spawnSync`) → `synthesizeSceneAudio()` (`tts-local.mjs` + `ffprobe`) → `compileTailwind()` → `compileSceneHtml()` → `3 Chrome CDP workers` → `Page.captureScreenshot(jpeg)` → pipe `ffmpeg libx264` → `mergeBatchWithXfade` (batches of 8) → `concat` → `.mp4`.
+2. **Control Plane Flow (Rust)**:
+   `MCP create_video / create_scene / render_video` → HTTP `127.0.0.1:4789` → `ms-api` → SQLite → `RenderManager::spawn_render` → `ffmpeg lavfi color=...` → `.mp4` (plain coloured screen).
 
 ---
 
-## 3. Classification des capacités
+## 3. Classification of capabilities
 
-| Capacité | État | Justification vérifiée |
+| Capability | State | Verified justification |
 |---|---|---|
-| Compilation HTML + Tailwind v4 offline | **EXISTANT** | Fonctionnel et testé (`artistique.test.ts`). |
-| TTS Neural (Edge) + fallback SAPI + loudnorm | **EXISTANT** | Fonctionnel (`tts-local.mjs`, `render-artistique.mjs`). |
-| Cache de scènes par SHA-256 (écriture atomique) | **EXISTANT** | Fonctionnel (`render-artistique.mjs`, commit `78d8cbe`). |
-| API Rust + SQLite + Metrics + Analyzer | **EXISTANT** | Bien structuré, compilable, avec migrations et tests. |
-| Format `.mde.json` (DI assets/web/data/audio) | **PARTIEL** | Expressif pour slides, mais sans validation Zod ni patch partiel. |
-| Serveur MCP (`apps/mcp-server`) | **FRAGILE** | 22 outils dont doublons, chemins Windows hardcodés, rendu bloquant 15 min, 1 Resource, 1 Prompt. |
-| Capture Web (`capture-web.mjs`) | **FRAGILE** | Fonctionne mais **zéro protection SSRF**. |
-| Rendu vidéo unifié | **FRAGILE** | Dual-Engine Split (Rust `lavfi` vs Node CDP). |
-| Scene Graph indépendant de React | **ABSENT** | HTML généré par concaténation de templates dans `compiler.ts`. |
-| Timeline indépendante frame-based | **ABSENT** | Animations GSAP hardcodées en secondes dans `compiler.ts`. |
-| Quality Engine (détection overflow/orphelins) | **ABSENT** | Aucune vérification visuelle ou structurelle pré-rendu. |
-| Sous-titres synchronisés / alignement audio | **ABSENT** | Aucune génération SRT/VTT ni overlay synchronisé. |
-| Architecture Multi-Agents & Permissions | **ABSENT** | Non implémenté (à reporter en Horizon 3). |
+| Offline HTML + Tailwind v4 compilation | **EXISTING** | Working and tested (`artistique.test.ts`). |
+| Neural TTS (Edge) + SAPI fallback + loudnorm | **EXISTING** | Working (`tts-local.mjs`, `render-artistique.mjs`). |
+| Scene cache by SHA-256 (atomic write) | **EXISTING** | Working (`render-artistique.mjs`, commit `78d8cbe`). |
+| Rust API + SQLite + Metrics + Analyzer | **EXISTING** | Well structured, compiles, with migrations and tests. |
+| `.mde.json` format (DI assets/web/data/audio) | **PARTIAL** | Expressive for slides, but without Zod validation or partial patch. |
+| MCP server (`apps/mcp-server`) | **FRAGILE** | 22 tools including duplicates, hardcoded Windows paths, 15 min blocking render, 1 Resource, 1 Prompt. |
+| Web Capture (`capture-web.mjs`) | **FRAGILE** | Works but **zero SSRF protection**. |
+| Unified video render | **FRAGILE** | Dual-Engine Split (Rust `lavfi` vs Node CDP). |
+| Scene Graph independent of React | **ABSENT** | HTML generated by concatenating templates in `compiler.ts`. |
+| Independent frame-based Timeline | **ABSENT** | GSAP animations hardcoded in seconds in `compiler.ts`. |
+| Quality Engine (detection of overflow/orphans) | **ABSENT** | No visual or structural check before the render. |
+| Synchronised subtitles / audio alignment | **ABSENT** | No SRT/VTT generation and no synchronised overlay. |
+| Multi-Agent Architecture & Permissions | **ABSENT** | Not implemented (to be deferred to Horizon 3). |
 
 ---
 
-## 4. Audit Performance — Pourquoi le PC a fortement ralenti
+## 4. Performance Audit: Why the PC slowed down so much
 
-### Configuration matérielle mesurée
-- **CPU** : `Intel(R) Core(TM) i5-7300U @ 2.60GHz` (**2 cœurs physiques / 4 threads logiques**)
-- **RAM** : **7,9 Go**
-- **Charge d'un build type (`tailwind-documentary`)** : 24 scènes × ~24s × 30 fps ≈ **17 280 frames 1920×1080**.
+### Hardware configuration measured
+- **CPU**: `Intel(R) Core(TM) i5-7300U @ 2.60GHz` (**2 physical cores / 4 logical threads**)
+- **RAM**: **7.9 GB**
+- **Load of a typical build (`tailwind-documentary`)**: 24 scenes × ~24 s × 30 fps ≈ **17,280 1920×1080 frames**.
 
-### Les 6 goulots d'étranglement identifiés dans le code
+### The 6 bottlenecks identified in the code
 
-1. **Sursouscription CPU massive (`scripts/render-artistique.mjs:36, 260–280`)** :
-   - `--concurrency 3` par défaut lance **3 instances complètes de Chrome headless** en parallèle + **3 processus `ffmpeg -c:v libx264 -preset fast`** simultanés.
-   - Sans `-threads`, `libx264` alloue par défaut `1,5 × threads logiques = 6 threads` par encodeur → **18 threads d'encodage + 3 navigateurs multi-processus sur 2 cœurs physiques**. Résultat : saturation CPU à 100% et *context-switching* permanent.
-2. **Saturation RAM & Swap disque (7,9 Go hôte)** :
-   - 3 Chrome headless (~400–700 Mo chacun = 1,5–2,1 Go) + 3 pipelines FFmpeg 1080p + Node + IDE/OS dépassent la RAM physique disponible et déclenchent un swap massif sur le fichier d'échange Windows.
-3. **Filtre SVG `<feTurbulence>` plein écran + double `blur-3xl` recalculés à chaque frame (`packages/artistique/src/compiler.ts:482–495`)** :
-   - Chaque frame 1920×1080 force Chromium à recalculer 2 halos `blur-3xl` (640px/560px) et un `<svg><filter><feTurbulence type="fractalNoise"/></filter><rect width="100%" height="100%"/></svg>` sur **17 280 frames**. C'est l'opération la plus coûteuse en rasterisation logicielle/iGPU.
-4. **Capture 30 fps de ~22 secondes d'images quasi statiques (`scripts/render-artistique.mjs:285–297`)** :
-   - Sur une scène de 24s, l'entrée GSAP finit vers `1,2s` et la sortie commence à `23,65s`. Pendant ~22s, seul `#art-progress` (une barre de 6px) bouge, mais le moteur exécute 720 allers-retours WebSocket CDP (`Runtime.evaluate` + `Page.captureScreenshot` JPEG + base64) par scène.
-5. **Double encodage & décodage simultané de 8 flux 1080p (`scripts/render-artistique.mjs:318–375`)** :
-   - `mergeBatchWithXfade` décode 8 MP4 1080p simultanément en RAM et ré-encode l'intégralité des 8 scènes en `libx264 -crf 18` sans limite `-threads`.
-6. **Absence de priorité OS basse & gonflement du cache disque** :
-   - Aucune priorité `BELOW_NORMAL` sur Chrome/FFmpeg (l'OS et l'UI deviennent gelés).
-   - `.artistique-cache` occupe déjà **898,03 Mo (2 049 fichiers)** sans politique d'éviction LRU/TTL.
-
----
-
-## 4.bis Audit Synchronisation Audio / Voix / Scènes
-
-L'analyse du pipeline audio/vidéo révèle **5 défauts structurels** expliquant la mauvaise synchronisation entre la voix, les effets sonores, la musique et les scènes :
-
-1. **Silences morts de 5 à 8 secondes par scène (`scripts/render-artistique.mjs:115`, `tailwind-doc.mde.json`)** :
-   - La durée de scène est calculée par `Math.max(minDur, Math.ceil((audio.durationSec + 0.9) * 10) / 10)`.
-   - Or `tailwind-doc.mde.json` fixe `minDuration: 24..26` alors qu'une voix off française de ~70 mots à `+2%` dure ~16–19s → **5 à 8 secondes de silence vide et d'écran figé** à la fin de presque chaque scène.
-2. **Révélation visuelle déconnectée de la narration (`scripts/tts-local.mjs:27–38`, `packages/artistique/src/compiler.ts:500–535`)** :
-   - `tts-local.mjs` ignore les événements `WordBoundary` / `SentenceBoundary` fournis par `msedge-tts` et ne conserve que le `.mp3` brut.
-   - Sans timestamps de mots/phrases, toutes les cartes, statistiques, lignes de code et barres apparaissent dans les **1,2 premières secondes**, alors que le narrateur en parle pendant les 18 secondes suivantes.
-3. **Dérive audio/vidéo cumulative dans `xfade` + `acrossfade` (`scripts/render-artistique.mjs:330–355`)** :
-   - `xfadeOffset` utilise `probeDurationSec` (durée conteneur MP4) au lieu d'offsets alignés à la frame exacte ; les échantillons de *priming* AAC (~21 ms par segment) accumulés sur des lots de 8 scènes créent une dérive A/V progressive.
-4. **Collisions SFX & doubles fondus de transition (`scripts/render-artistique.mjs:251–258`, `compiler.ts:535`)** :
-   - Le SFX (`whoosh-cinematic.mp3`, `impact-bass-1.mp3`) démarre toujours à `t = 0.000s`, en collision directe avec l'`acrossfade` de la scène précédente et le début de la voix (`adelay=200|200`).
-   - Le fondu de sortie GSAP (`dur - 0.35`) chevauche le `xfade` FFmpeg (`0.45–0.60s`), générant des frames vides ou fantômes pendant les transitions.
-5. **Absence de ducking musical dynamique (`scripts/render-artistique.mjs:391`)** :
-   - La musique de fond est mixée à volume constant (`volume=0.09` via `amix`), sans `sidechaincompress` (ducking) quand la voix parle ni fondus d'entrée/sortie propres.
+1. **Massive CPU oversubscription (`scripts/render-artistique.mjs:36, 260–280`)**:
+   - The default `--concurrency 3` starts **3 full instances of headless Chrome** in parallel + **3 simultaneous `ffmpeg -c:v libx264 -preset fast` processes**.
+   - Without `-threads`, `libx264` allocates by default `1.5 × logical threads = 6 threads` per encoder → **18 encoding threads + 3 multi-process browsers on 2 physical cores**. Result: CPU saturation at 100% and permanent *context switching*.
+2. **RAM saturation & disk swap (7.9 GB host)**:
+   - 3 headless Chromes (~400–700 MB each = 1.5–2.1 GB) + 3 FFmpeg 1080p pipelines + Node + IDE/OS exceed the available physical RAM and trigger massive swapping to the Windows page file.
+3. **Full-screen SVG `<feTurbulence>` filter + double `blur-3xl` recomputed at each frame (`packages/artistique/src/compiler.ts:482–495`)**:
+   - Each 1920×1080 frame forces Chromium to recompute 2 `blur-3xl` halos (640px/560px) and an `<svg><filter><feTurbulence type="fractalNoise"/></filter><rect width="100%" height="100%"/></svg>` over **17,280 frames**. This is the most expensive operation in software/iGPU rasterisation.
+4. **30 fps capture of ~22 seconds of almost static pictures (`scripts/render-artistique.mjs:285–297`)**:
+   - On a 24 s scene, the GSAP entrance finishes around `1.2s` and the exit begins at `23.65s`. For ~22 s, only `#art-progress` (a 6px bar) moves, but the engine performs 720 CDP WebSocket round trips (`Runtime.evaluate` + `Page.captureScreenshot` JPEG + base64) per scene.
+5. **Double encoding & simultaneous decoding of 8 1080p streams (`scripts/render-artistique.mjs:318–375`)**:
+   - `mergeBatchWithXfade` decodes 8 1080p MP4s simultaneously in RAM and re-encodes all 8 scenes in `libx264 -crf 18` without a `-threads` limit.
+6. **No low OS priority & swelling of the disk cache**:
+   - No `BELOW_NORMAL` priority on Chrome/FFmpeg (the OS and the UI freeze).
+   - `.artistique-cache` already takes up **898.03 MB (2,049 files)** without an LRU/TTL eviction policy.
 
 ---
 
-## 5. Audit visuel de `productions/tailwind-documentary`
+## 4.bis Audit of Audio / Voice / Scene Synchronisation
 
-L'inspection directe des captures (`preview/scene-01.png`, `scene-04.png`, `scene-15.png`, `scene-18.png`) explique précisément pourquoi le résultat paraît « moche / slideware » :
-1. **Typographie générique & ponctuation orpheline** : police système `Segoe UI` ; sur `scene-01.png`, le `?` se retrouve seul sur la 4e ligne.
-2. **Monotonie "PowerPoint"** : les 24 scènes partagent exactement la même structure (badge pilule + H1 + sous-titre + cartes + barre de progression) et la même animation d'entrée, puis restent figées ~22s.
-3. **Cadrage web cassé (`scene-15.png`)** : `yPercent: -42` scrolle `tailwindcss.com` en plein milieu d'une grille de logos coupée en deux en haut du cadre.
-4. **Code sans coloration syntaxique (`scene-04.png`)** : texte monochrome plat sans numéros de ligne ni mise en évidence de diff.
-5. **Graphiques étriqués (`scene-18.png`)** : le label `5ms` tient à peine dans sa barre sur une échelle linéaire 378ms vs 5ms.
-6. **Zéro sous-titres synchronisés ni beats visuels** calés sur la narration vocale.
+Analysis of the audio/video pipeline reveals **5 structural defects** that explain the bad synchronisation between the voice, the sound effects, the music and the scenes:
+
+1. **Dead silences of 5 to 8 seconds per scene (`scripts/render-artistique.mjs:115`, `tailwind-doc.mde.json`)**:
+   - The scene duration is computed by `Math.max(minDur, Math.ceil((audio.durationSec + 0.9) * 10) / 10)`.
+   - But `tailwind-doc.mde.json` sets `minDuration: 24..26` while a French voice-over of ~70 words at `+2%` lasts ~16–19 s → **5 to 8 seconds of empty silence and frozen screen** at the end of almost every scene.
+2. **Visual reveal disconnected from the narration (`scripts/tts-local.mjs:27–38`, `packages/artistique/src/compiler.ts:500–535`)**:
+   - `tts-local.mjs` ignores the `WordBoundary` / `SentenceBoundary` events provided by `msedge-tts` and keeps only the raw `.mp3`.
+   - Without word/sentence timestamps, all the cards, statistics, lines of code and bars appear in the **first 1.2 seconds**, while the narrator talks about them during the following 18 seconds.
+3. **Cumulative audio/video drift in `xfade` + `acrossfade` (`scripts/render-artistique.mjs:330–355`)**:
+   - `xfadeOffset` uses `probeDurationSec` (MP4 container duration) instead of offsets aligned to the exact frame; the AAC *priming* samples (~21 ms per segment) accumulated over batches of 8 scenes create a progressive A/V drift.
+4. **SFX collisions & double transition fades (`scripts/render-artistique.mjs:251–258`, `compiler.ts:535`)**:
+   - The SFX (`whoosh-cinematic.mp3`, `impact-bass-1.mp3`) always starts at `t = 0.000s`, in direct collision with the `acrossfade` of the previous scene and the start of the voice (`adelay=200|200`).
+   - The GSAP exit fade (`dur - 0.35`) overlaps the FFmpeg `xfade` (`0.45–0.60s`), generating empty or ghost frames during transitions.
+5. **No dynamic music ducking (`scripts/render-artistique.mjs:391`)**:
+   - The background music is mixed at constant volume (`volume=0.09` through `amix`), without `sidechaincompress` (ducking) when the voice speaks and without clean fade-in/fade-out.
 
 ---
 
-## 6. Écarts entre Documentation et Réalité
+## 5. Visual audit of `productions/tailwind-documentary`
 
-`docs/ARCHITECTURE.md` affirme l'existence de :
-- Windows Job Objects dans `ms-worker-host` → **non implémenté**.
-- Token de session local + vérification `Host` dans `ms-api` → **non implémenté** (seul `Origin` est vérifié).
-- Worker Node JSON-RPC hébergeant Remotion (`apps/render-worker`) → **stub de 25 lignes**, Remotion non installé.
-- Concurrence adaptative pilotée par `ms-metrics` → **non implémenté**.
+Direct inspection of the captures (`preview/scene-01.png`, `scene-04.png`, `scene-15.png`, `scene-18.png`) explains precisely why the result looks "ugly / slideware":
+1. **Generic typography & orphan punctuation**: system font `Segoe UI`; on `scene-01.png`, the `?` ends up alone on the 4th line.
+2. **"PowerPoint" monotony**: the 24 scenes share exactly the same structure (pill badge + H1 + subtitle + cards + progress bar) and the same entrance animation, then stay frozen for ~22 s.
+3. **Broken web framing (`scene-15.png`)**: `yPercent: -42` scrolls `tailwindcss.com` into the middle of a grid of logos cut in two at the top of the frame.
+4. **Code without syntax highlighting (`scene-04.png`)**: flat monochrome text without line numbers or diff highlighting.
+5. **Cramped charts (`scene-18.png`)**: the label `5ms` barely fits in its bar on a linear scale of 378ms vs 5ms.
+6. **Zero synchronised subtitles and zero visual beats** timed to the voice narration.
+
+---
+
+## 6. Gaps between Documentation and Reality
+
+`docs/ARCHITECTURE.md` states the existence of:
+- Windows Job Objects in `ms-worker-host` → **not implemented**.
+- Local session token + `Host` check in `ms-api` → **not implemented** (only `Origin` is checked).
+- Node JSON-RPC worker hosting Remotion (`apps/render-worker`) → **25-line stub**, Remotion not installed.
+- Adaptive concurrency driven by `ms-metrics` → **not implemented**.

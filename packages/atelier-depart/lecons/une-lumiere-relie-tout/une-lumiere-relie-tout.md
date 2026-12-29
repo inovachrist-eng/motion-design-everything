@@ -2,17 +2,19 @@
 nom: Une lumière relie tout
 type: lecon
 resume: Un même objet lumineux traverse le film et devient autre chose à chaque lieu, au lieu de couper entre deux photos
-mots: [passage, raccord, fil, metamorphose, lumiere, documentaire]
+nom-en: One light links everything
+resume-en: The same luminous object crosses the film and becomes something else at each place, instead of cutting between two photos
+mots: [passage, raccord, fil, metamorphose, lumiere, documentaire, match cut, thread, metamorphosis, light, documentary]
 etat: essai
 version: 1
 origine: Motion Studio
 ---
 
-Dans « Qui paie l'addition ? », les fenêtres d'un parlement s'éteignent sur le mot « votent ». La dernière grossit et devient l'écran d'une caisse. Deux photos sans rapport racontent alors une seule histoire. La personne a trouvé ce film magnifique.
+In « Qui paie l'addition ? » ("Who pays the bill?"), the windows of a parliament go out on the word « votent » ("vote"). The last one grows and becomes the screen of a cash register. Two unrelated photos then tell a single story. The person found this film magnificent.
 
-- Chercher dans les deux images une forme et une couleur communes : une fenêtre et un écran, une roue et une horloge.
-- Garder cette forme au même endroit du cadre pendant le passage, et laisser le nouveau décor apparaître autour d'elle.
-- Un nombre se pose derrière le bâtiment, dans la photo, plutôt que dessus : voir [[plans-en-profondeur]].
-- Un seul passage de ce genre par film : [[un-seul-geste-fort]].
+- Look in the two pictures for a common shape and colour: a window and a screen, a wheel and a clock.
+- Keep this shape at the same place in the frame during the passage, and let the new setting appear around it.
+- A number is placed behind the building, in the photo, rather than on top: see [[plans-en-profondeur]].
+- A single passage of this kind per film: [[un-seul-geste-fort]].
 
-Ce qui restait imparfait : un crédit de photo trop petit pour un téléphone, le 9 et le 3 de « 1936 » cachés par la tour, le titre collé à l'écran de caisse. Vérifier que rien d'important ne passe derrière le sujet.
+What remained imperfect: a photo credit too small for a phone, the 9 and the 3 of "1936" hidden by the tower, the title stuck to the screen of the cash register. Check that nothing important passes behind the subject.

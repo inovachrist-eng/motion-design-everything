@@ -1,77 +1,77 @@
-# MDE v8 — Architecture
+# MDE v8: Architecture
 
-- Statut : **validé le 2026-12-26**. Aucun code v8 n'existe.
-- Date : 2026-12-26. S'appuie sur [AUDIT_COMPLET.md](../archives/audit-v8/AUDIT_COMPLET.md) ; les identifiants `GOV-`, `V5-`, `V6-`, `RIV-`, `REN-`, `AUD-` y renvoient.
-- Suite : [rendu et Rive](HYBRID_RENDER_AND_RIVE_SPEC.md), [skills](SKILLS_V8_BLUEPRINT.md), [feuille de route](ROADMAP_AND_MIGRATION.md).
+- Status: **approved on 2026-12-26**. No v8 code exists.
+- Date: 2026-12-26. Builds on [AUDIT_COMPLET.md](../archives/audit-v8/AUDIT_COMPLET.md); the identifiers `GOV-`, `V5-`, `V6-`, `RIV-`, `REN-`, `AUD-` refer to it.
+- What follows: [render and Rive](HYBRID_RENDER_AND_RIVE_SPEC.md), [skills](SKILLS_V8_BLUEPRINT.md), [roadmap](ROADMAP_AND_MIGRATION.md).
 
-## 1. Décisions
+## 1. Decisions
 
-| # | Décision | Raison |
+| # | Decision | Reason |
 |---|---|---|
-| D1 | **L'unité de composition devient la séquence**, un plateau continu qui contient plusieurs scènes | Aujourd'hui, une scène = une page = un MP4 : aucun objet ne peut passer de l'une à l'autre (V5-05) |
-| D2 | **L'auteur n'écrit ni seconde ni coordonnée.** Il cite le texte prononcé et déclare des intentions | Supprime les ancres fictives (GOV-06) et la caméra à l'aveugle (V6-02) |
-| D3 | **Un seul compilateur-validateur, en TypeScript** | Voir § 3 |
-| D4 | **Les règles se mesurent sur ce qui est affiché**, jamais sur un nom choisi par l'auteur | C'est la faille qui a produit la v6 (GOV-01) |
-| D5 | **Le moteur seul écrit les transformations** des objets | Élimine la classe de bugs du badge central (V5-01) |
-| D6 | **La v8 fonctionne sans personnage.** Rive s'active quand un `.riv` valide existe | Aucun rig disponible (RIV-04) |
-| D7 | Nouveaux packages à côté de l'existant, pas de réécriture en place | La chaîne v5 reste utilisable jusqu'au bout |
+| D1 | **The unit of composition becomes the sequence**, a continuous stage that contains several scenes | Today, one scene = one page = one MP4: no object can pass from one to the other (V5-05) |
+| D2 | **The author writes neither seconds nor coordinates.** They quote the spoken text and declare intentions | Removes fictitious anchors (GOV-06) and the blind camera (V6-02) |
+| D3 | **A single compiler-validator, in TypeScript** | See § 3 |
+| D4 | **The rules are measured on what is displayed**, never on a name chosen by the author | This is the flaw that produced v6 (GOV-01) |
+| D5 | **Only the engine writes the transformations** of the objects | Eliminates the class of bugs of the central badge (V5-01) |
+| D6 | **v8 works without a character.** Rive is switched on when a valid `.riv` exists | No rig available (RIV-04) |
+| D7 | New packages beside what exists, no rewrite in place | The v5 chain stays usable to the end |
 
-## 2. Les 6 couches
+## 2. The 6 layers
 
 ```text
-1 Authoring     mde/v8 (JSON) · SDK atomique · MCP
+1 Authoring     mde/v8 (JSON) · atomic SDK · MCP
       ↓
-2 Compiler      parse → types → références → alignement audio → mesure → résolution → IR en ticks
+2 Compiler      parse → types → references → audio alignment → measurement → resolution → IR in ticks
       ↓
-3 Validator     structure · temps · espace · linter documentaire
+3 Validator     structure · time · space · documentary linter
       ↓
-4 Choreography  caméra · magic move · placement (appelée par le compilateur)
+4 Choreography  camera · magic move · placement (called by the compiler)
       ↓
-5 Runtime       plateau 2.5D · vidéo · Rive · 3D courte → segments → MP4
+5 Runtime       2.5D stage · video · Rive · short 3D → segments → MP4
       ↓
-6 Visual QA     images clés · diagnostics · patch → retour en 1
+6 Visual QA     key frames · diagnostics · patch → back to 1
 ```
 
-| Couche | Emplacement | Entrée → sortie | Interdit |
+| Layer | Location | Input → output | Forbidden |
 |---|---|---|---|
-| 1 | `packages/mde-core/authoring`, `apps/mcp-server` | intention → `mde/v8` | Calculer une position ou un temps |
-| 2–4 | `packages/mde-core` | `mde/v8` + mesures → IR + diagnostics | Lancer Chrome ou FFmpeg, lire l'horloge |
-| 5a | `packages/mde-stage` (navigateur) | IR + tick → image | Prendre une décision de mise en scène |
-| 5b | `packages/mde-render` (Node) | IR → segments → MP4 | Modifier l'IR |
-| 6 | `packages/mde-qa` | IR + images → diagnostics | Corriger en silence |
+| 1 | `packages/mde-core/authoring`, `apps/mcp-server` | intention → `mde/v8` | Computing a position or a time |
+| 2–4 | `packages/mde-core` | `mde/v8` + measurements → IR + diagnostics | Launching Chrome or FFmpeg, reading the clock |
+| 5a | `packages/mde-stage` (browser) | IR + tick → picture | Making a staging decision |
+| 5b | `packages/mde-render` (Node) | IR → segments → MP4 | Changing the IR |
+| 6 | `packages/mde-qa` | IR + pictures → diagnostics | Correcting silently |
 
-`mde-core` est une bibliothèque de fonctions pures. Les accès disque, `ffprobe`, Chrome et l'alignement audio passent par des **sondes** fournies en entrée. On peut donc tester tout le compilateur sans navigateur.
+`mde-core` is a library of pure functions. Disk access, `ffprobe`, Chrome and audio alignment go through **probes** supplied as input. The whole compiler can therefore be tested without a browser.
 
-## 3. Frontière Rust / TypeScript
+## 3. Rust / TypeScript boundary
 
-**Mesures** (i5-7300U, 2 cœurs, une série courte) :
+**Measurements** (i5-7300U, 2 cores, one short series):
 
-| Étape | Coût |
+| Step | Cost |
 |---|---|
-| Validation TypeScript de la v5 entière, sans disque | 33 ms au premier passage, 2 à 3 ms ensuite |
-| Capture 2D, par image | ≈ 0,115 s, plus ≈ 12 s de démarrage |
-| Rendu complet v6 | ≤ 0,133 s par image, d'après les dates de fichiers |
+| TypeScript validation of the whole v5, without disk | 33 ms on the first pass, 2 to 3 ms afterwards |
+| 2D capture, per frame | ≈ 0.115 s, plus ≈ 12 s of startup |
+| Complete v6 render | ≤ 0.133 s per frame, from the file dates |
 
-Même au pire, valider pèse 33 ms face à environ 40 minutes de rendu. Porter ce noyau en Rust ne ferait gagner aucun temps visible, et maintenir deux validateurs a déjà créé des règles divergentes (RUST-01).
+Even at worst, validating weighs 33 ms against about 40 minutes of render. Porting this core to Rust would save no visible time, and maintaining two validators has already created diverging rules (RUST-01).
 
-| | Rôle en v8 |
+| | Role in v8 |
 |---|---|
-| **TypeScript** | Format, compilateur, IR, validateur, linter, chorégraphie, plateau, rendu, MCP |
-| **Rust, inchangé** | Plan de contrôle existant : `ms-api`, `ms-db`, `ms-runtime`, `ms-metrics`, `ms-analyzer`, `ms-worker-host` |
-| **Rust, retiré du parcours** | `ms-mde-core` et `mde-native`, gelés puis supprimés au lot 5 |
+| **TypeScript** | Format, compiler, IR, validator, linter, choreography, stage, render, MCP |
+| **Rust, unchanged** | Existing control plane: `ms-api`, `ms-db`, `ms-runtime`, `ms-metrics`, `ms-analyzer`, `ms-worker-host` |
+| **Rust, taken out of the path** | `ms-mde-core` and `mde-native`, frozen then removed in lot 5 |
 
-**Ce qui rouvrirait la question** : compilation d'un projet de 60 min au-delà de 2 s, ou plus de 5 % du temps de rendu. L'IR étant du JSON pur produit par des fonctions pures, un portage resterait possible sans toucher au format.
+**What would reopen the question**: compiling a 60 min project in more than 2 s, or more than 5% of the render time. As the IR is pure JSON produced by pure functions, a port would remain possible without touching the format.
 
-Les idées utiles de Rust sont gardées comme **règles du compilateur** : propriété, durée de vie et libération garantie (§ 7).
+The useful ideas of Rust are kept as **rules of the compiler**: ownership, lifetime and guaranteed release (§ 7).
 
-## 4. Format `mde/v8`
+## 4. `mde/v8` format
 
-Quatre niveaux : `acts → sequences → scenes → beats`.
-- **Acte** : partie du récit. **Séquence** : un plateau continu, 15 à 60 s. **Scène** : une idée. **Beat** : une intention visuelle, 2,5 à 6 s.
-- **`say`** : l'extrait exact de la narration. Le compilateur en déduit début et durée. Mis bout à bout, les `say` doivent couvrir tout le texte : un oubli ou un doublon est une erreur. Un `say` vide est un **intermède** : il occupe le silence entre deux mots ; plusieurs intermèdes de suite se le partagent.
-- **`on`** : le mot qui déclenche une action à l'intérieur du beat.
+Four levels: `acts → sequences → scenes → beats`.
+- **Act**: a part of the story. **Sequence**: a continuous stage, 15 to 60 s. **Scene**: one idea. **Beat**: one visual intention, 2.5 to 6 s.
+- **`say`**: the exact extract of the narration. The compiler deduces start and duration from it. Put end to end, the `say` texts must cover the whole text: an omission or a duplicate is an error. An empty `say` is an **interlude**: it occupies the silence between two words; several interludes in a row share it.
+- **`on`**: the word that triggers an action inside the beat.
 
-### Exemple v8
+### v8 example
 
 ```json
 {
@@ -140,57 +140,57 @@ Quatre niveaux : `acts → sequences → scenes → beats`.
 }
 ```
 
-Le texte des `say` illustre le format ; il devra reprendre la transcription réelle. `"source": "À renseigner"` ferait échouer la compilation, volontairement.
+The text of the `say` fields illustrates the format; it will have to use the real transcription. `"source": "À renseigner"` (to be filled in) would make the compilation fail, on purpose.
 
-### Avant / après, même idée
+### Before / after, same idea
 
 | | v5 | v6 | v8 |
 |---|---|---|---|
-| Lien entre `207 %` et le graphique | Aucun, deux pages | Aucun, une carte et un bloc | `sharedKey: "jp-debt"` : le chiffre devient la barre |
-| Temps | `durationSec: 10.99`, `atSec` | `atSec: 0.8`, `atWord: "pilot"` | Phrase et mot cités, résolus ou refusés |
-| Caméra | `cameraMove: "zoom-in"`, effet d'entrée | 23 waypoints `eye`/`target` | `mode` + `subject` + `framing` |
-| Position | Fixée par le layout | `[240, 0, -1760]` | `place: "main"` |
-| Fin de vie | Coupe | `exitSec`, disparition sèche | `lifecycle` + `exitMotion` |
+| Link between `207 %` and the chart | None, two pages | None, a card and a block | `sharedKey: "jp-debt"`: the figure becomes the bar |
+| Time | `durationSec: 10.99`, `atSec` | `atSec: 0.8`, `atWord: "pilot"` | Sentence and word quoted, resolved or refused |
+| Camera | `cameraMove: "zoom-in"`, entrance effect | 23 `eye`/`target` waypoints | `mode` + `subject` + `framing` |
+| Position | Fixed by the layout | `[240, 0, -1760]` | `place: "main"` |
+| End of life | Cut | `exitSec`, abrupt disappearance | `lifecycle` + `exitMotion` |
 
-### Valeurs autorisées
+### Allowed values
 
-- `function` : `figure`, `comparison`, `trend`, `context`, `testimony`, `mechanism`, `question`, `statement`, `rupture`.
-- `place` : `full`, `main`, `center`, `left`, `right`, `inset`, `lower`. Les rectangles réels viennent des tokens et du format (16:9 ou 9:16).
-- `size` : `hero`, `title`, `body`, `label`.
-- `exitMotion` : `recede`, `slide-out`, `collapse`, `dissolve`, `cut-with-scene`.
-- `kind` : les layouts 2D conservés deviennent des genres d'objets (`bar-chart`, `line-chart`, `donut`, `balance`, `flow`, `matrix`, `timeline`, `tree`), plus `number`, `text`, `quote`, `clip`, `photo`, `document`, `actor`, `scene3d`.
+- `function`: `figure`, `comparison`, `trend`, `context`, `testimony`, `mechanism`, `question`, `statement`, `rupture`.
+- `place`: `full`, `main`, `center`, `left`, `right`, `inset`, `lower`. The real rectangles come from the tokens and the format (16:9 or 9:16).
+- `size`: `hero`, `title`, `body`, `label`.
+- `exitMotion`: `recede`, `slide-out`, `collapse`, `dissolve`, `cut-with-scene`.
+- `kind`: the 2D layouts kept become kinds of objects (`bar-chart`, `line-chart`, `donut`, `balance`, `flow`, `matrix`, `timeline`, `tree`), plus `number`, `text`, `quote`, `clip`, `photo`, `document`, `actor`, `scene3d`.
 
-Un champ inconnu est une erreur. Une couleur hexadécimale aussi : on cite un rôle (`accent`, `ink`…).
+An unknown field is an error. So is a hexadecimal colour: you quote a role (`accent`, `ink`…).
 
 ## 5. Compilation
 
-| Phase | Travail | Échec typique |
+| Phase | Work | Typical failure |
 |---|---|---|
-| 1. Parse | Schéma strict | `MDE8_UNKNOWN_FIELD` |
-| 2. Types | Données requises selon `kind` | `MDE8_CHART_MISSING_SOURCE` |
-| 3. Références | Assets, sujets caméra, `sharedKey` par paires | `MDE8_SHAREDKEY_UNPAIRED` |
-| 4. Alignement | `say` et `on` → ticks | `MDE8_WORD_NOT_FOUND` |
-| 5. Mesure | Sonde Chrome : boîtes réelles des textes et des panneaux, polices locales chargées | `MDE8_FONT_MISSING` |
-| 6. Résolution | Placement, caméra, trajectoires, entrées et sorties | `MDE8_FRAMING_IMPOSSIBLE` |
-| 7. Contrats | `requires`, `invariants`, `ensures` | `MDE8_CONTRACT_*` |
-| 8. IR | Pistes en ticks, ressources, segments, empreintes | — |
+| 1. Parse | Strict schema | `MDE8_UNKNOWN_FIELD` |
+| 2. Types | Data required depending on `kind` | `MDE8_CHART_MISSING_SOURCE` |
+| 3. References | Assets, camera subjects, `sharedKey` in pairs | `MDE8_SHAREDKEY_UNPAIRED` |
+| 4. Alignment | `say` and `on` → ticks | `MDE8_WORD_NOT_FOUND` |
+| 5. Measurement | Chrome probe: real boxes of the texts and panels, local fonts loaded | `MDE8_FONT_MISSING` |
+| 6. Resolution | Placement, camera, trajectories, entrances and exits | `MDE8_FRAMING_IMPOSSIBLE` |
+| 7. Contracts | `requires`, `invariants`, `ensures` | `MDE8_CONTRACT_*` |
+| 8. IR | Tracks in ticks, resources, segments, fingerprints | — |
 
-La phase 5 est essentielle : sans largeur de texte réelle, aucun contrôle de débordement n'est honnête. Ses résultats sont mis en cache par texte, police et taille.
+Phase 5 is essential: without a real text width, no overflow check is honest. Its results are cached by text, font and size.
 
-## 6. IR et temps
+## 6. IR and time
 
-**240 000 ticks par seconde**, toujours entiers.
+**240,000 ticks per second**, always integers.
 
-| Base | Ticks par unité |
+| Base | Ticks per unit |
 |---|---|
-| 24 / 25 / 30 / 60 images/s | 10 000 / 9 600 / 8 000 / 4 000 |
-| 23,976 / 29,97 images/s | 10 010 / 8 008 |
-| Échantillon audio 48 kHz | 5 |
+| 24 / 25 / 30 / 60 frames/s | 10,000 / 9,600 / 8,000 / 4,000 |
+| 23.976 / 29.97 frames/s | 10,010 / 8,008 |
+| 48 kHz audio sample | 5 |
 
-Une heure fait 864 000 000 ticks : exact en JavaScript, sans dérive. Les secondes n'existent qu'à l'affichage. Une image `n` correspond au tick `n × ticksParImage`, jamais à une somme de durées.
+One hour makes 864,000,000 ticks: exact in JavaScript, without drift. Seconds exist only for display. A frame `n` corresponds to the tick `n × ticksPerFrame`, never to a sum of durations.
 
 ```ts
-type Tick = number; // entier, vérifié à la construction
+type Tick = number; // integer, checked at construction
 
 interface IrProject {
   schema: 'mde/v8-ir';
@@ -203,99 +203,99 @@ interface IrProject {
 interface IrSequence {
   key: string;
   start: Tick;
-  end: Tick;                  // exclu
+  end: Tick;                  // exclusive
   objects: IrObject[];
-  camera: Track<CameraPose>;  // trajectoire résolue
+  camera: Track<CameraPose>;  // resolved trajectory
   moves: IrMagicMove[];
-  segments: IrSegment[];      // plages d'images à rendre
+  segments: IrSegment[];      // ranges of frames to render
 }
 
 interface IrObject {
   key: string;
   kind: string;
-  register: 'editorial' | 'media' | 'actor' | 'spatial3d'; // déduit, jamais déclaré
-  owner: string;              // beat propriétaire
+  register: 'editorial' | 'media' | 'actor' | 'spatial3d'; // deduced, never declared
+  owner: string;              // owning beat
   life: { enter: Tick; settled: Tick; exitStart: Tick; exit: Tick };
   lifecycle: 'ephemeral' | 'morph-carrier' | 'act-anchor';
-  z: number;                  // plan de profondeur
-  box: Track<Rect>;           // boîte mesurée puis résolue
+  z: number;                  // depth plane
+  box: Track<Rect>;           // box measured then resolved
   opacity: Track<number>;
   slots: Record<string, Rect>;
 }
 ```
 
-Une `Track` est une liste de clés en ticks avec un easing nommé. L'état au tick `t` est une **fonction pure de `t`** : c'est ce qui autorise le rendu par segments et la reprise.
+A `Track` is a list of keys in ticks with a named easing. The state at tick `t` is a **pure function of `t`**: this is what allows rendering by segments and resuming.
 
-## 7. Cycle de vie et propriété
+## 7. Life cycle and ownership
 
-| `lifecycle` | Fin de vie | Règle vérifiée |
+| `lifecycle` | End of life | Rule checked |
 |---|---|---|
-| `ephemeral` (défaut) | Sort avec son beat ou sa scène | `exitMotion` obligatoire ; `exit` ≤ fin de la scène |
-| `morph-carrier` | Devient un autre objet | Exactement un objet de destination, dans la scène suivante |
-| `act-anchor` | Repère d'acte discret | Un seul à la fois, zone réservée, aucun chevauchement, fin = fin d'acte |
+| `ephemeral` (default) | Leaves with its beat or its scene | `exitMotion` mandatory; `exit` ≤ end of the scene |
+| `morph-carrier` | Becomes another object | Exactly one destination object, in the next scene |
+| `act-anchor` | Discreet act marker | Only one at a time, reserved area, no overlap, end = end of act |
 
-**Ressources.** Chaque vidéo, instance Rive, contexte 3D ou police a un propriétaire et une fenêtre `[acquire, release)`. Le compilateur refuse :
-- un usage hors de la fenêtre ;
-- une ressource sans propriétaire ou sans usage ;
-- un pic simultané au-delà de 2 vidéos, 3 acteurs Rive ou 1 contexte 3D.
+**Resources.** Each video, Rive instance, 3D context or font has an owner and a window `[acquire, release)`. The compiler refuses:
+- a use outside the window;
+- a resource without an owner or without a use;
+- a simultaneous peak above 2 videos, 3 Rive actors or 1 3D context.
 
-Le test de charge vérifie ensuite que le runtime a libéré autant de ressources qu'il en a acquis.
+The load test then checks that the runtime released as many resources as it acquired.
 
-## 8. Contrats
+## 8. Contracts
 
-Le moteur d'expressions actuel (`contract-engine.ts`, sans `eval`) est réutilisé et étendu.
+The current expression engine (`contract-engine.ts`, without `eval`) is reused and extended.
 
-| Type | Vérifié | Exemple |
+| Type | Checked | Example |
 |---|---|---|
-| `requires` | Avant résolution | Un `bar-chart` a une unité, une source et au moins 2 valeurs |
-| `invariants` | À chaque clé de l'IR | Aucun texte important hors de la zone de sécurité |
-| `ensures` | Après résolution | À la fin d'un *magic move*, l'objet porté coïncide avec sa destination (≤ 1 px) |
+| `requires` | Before resolution | A `bar-chart` has a unit, a source and at least 2 values |
+| `invariants` | At each key of the IR | No important text outside the safe area |
+| `ensures` | After resolution | At the end of a *magic move*, the carried object coincides with its destination (≤ 1 px) |
 
-Les contrats vivent avec chaque genre d'objet, dans le code. L'auteur ne peut ni en désactiver ni en assouplir.
+The contracts live with each kind of object, in the code. The author can neither disable nor loosen any of them.
 
-## 9. Validateur
+## 9. Validator
 
-### Structure, temps, espace (bloquants)
+### Structure, time, space (blocking)
 
-- **Structure** : clé orpheline, valeur factice, asset inutilisé ou absent, input Rive inexistant.
-- **Temps** : `say` non couvert, mot introuvable, beat hors de 1,5–8 s, chevauchement impossible.
-- **Espace** : texte hors zone, texte sous 22 px effectifs à 1080p, collision entre objets non parents, sujet masqué à plus de 5 %, mot seul en dernière ligne d'un titre.
+- **Structure**: orphan key, dummy value, unused or absent asset, non-existent Rive input.
+- **Time**: `say` not covered, word not found, beat outside 1.5–8 s, impossible overlap.
+- **Space**: text outside the area, text under 22 effective px at 1080p, collision between objects that are not parents, subject hidden by more than 5%, single word on the last line of a title.
 
-### Linter documentaire
+### Documentary linter
 
-**L'unique source des seuils est `packages/mde-core/rules/documentary.rules.json`** ; ce tableau l'explique, et les skills en afficheront une copie générée.
+**The only source of the thresholds is `packages/mde-core/rules/documentary.rules.json`**; this table explains it, and the skills will show a generated copy.
 
-| Règle | Seuil | Mesuré sur | Niveau |
+| Rule | Threshold | Measured on | Level |
 |---|---|---|---|
-| Part de 3D | ≤ 15 % du film, ≤ 8 s par plan | Temps d'écran | Erreur |
-| 3D sans rôle | `purpose` parmi `relief`, `emblem`, `data-to-world` | Objet | Erreur |
-| Donnée en 3D sans lecture 2D | Interdit | Objet | Erreur |
-| Part d'éditorial et data | 35–45 % | Temps d'écran | Avertissement |
-| Part de médias réels | 20–30 % ; erreur sous 10 % | Temps d'écran | Avertissement / erreur |
-| Part d'acteurs | 15–25 % | Temps d'écran | Avertissement |
-| Même composition d'affilée | ≤ 2 beats | Signature mesurée : genres, zones, cadrage | Erreur |
-| Même genre dominant | ≤ 25 % des beats d'un acte | Objets affichés | Avertissement |
-| Plan figé | ≤ 3 s sans **changement de contenu ni mouvement motivé** | IR | Erreur |
-| Respiration | ≤ 5 s, une par minute au plus, `statement` ou `rupture` | IR | Dérogation à la règle précédente |
-| Caméra sans motif | Tout mouvement cite un sujet nouveau ou un beat déclencheur | IR | Erreur |
-| Oscillation | Plus d'un retour en arrière en 10 s, sans coupe de séquence entre les deux | Trajectoire résolue | Erreur |
-| Espace libre | ≥ 25 % de l'image, hors plein cadre | Boîtes mesurées | Avertissement |
-| Scènes liées | ≥ 40 % des passages dans une séquence portés par un *magic move* ou un travelling | IR | Avertissement |
+| Share of 3D | ≤ 15% of the film, ≤ 8 s per shot | Screen time | Error |
+| 3D without a role | `purpose` among `relief`, `emblem`, `data-to-world` | Object | Error |
+| Data in 3D without a 2D reading | Forbidden | Object | Error |
+| Share of editorial and data | 35–45% | Screen time | Warning |
+| Share of real media | 20–30%; error below 10% | Screen time | Warning / error |
+| Share of actors | 15–25% | Screen time | Warning |
+| Same composition in a row | ≤ 2 beats | Measured signature: kinds, areas, framing | Error |
+| Same dominant kind | ≤ 25% of the beats of an act | Displayed objects | Warning |
+| Frozen shot | ≤ 3 s without **a change of content or a motivated movement** | IR | Error |
+| Breathing space | ≤ 5 s, one per minute at most, `statement` or `rupture` | IR | Exemption from the previous rule |
+| Camera without a motive | Every movement cites a new subject or a triggering beat | IR | Error |
+| Oscillation | More than one move back in 10 s, without a sequence cut between the two | Resolved trajectory | Error |
+| Free space | ≥ 25% of the picture, except full frame | Measured boxes | Warning |
+| Linked scenes | ≥ 40% of the transitions within a sequence carried by a *magic move* or a tracking shot | IR | Warning |
 
-**Profil `documentary.no-actor`** (défaut actuel) : la part des acteurs est redistribuée en éditorial **45–65 %** et médias **25–40 %** ; le plafond 3D passe à **10 %**. Ces trois chiffres sont ma proposition.
+**Profile `documentary.no-actor`** (current default): the actors' share is redistributed to editorial **45–65%** and media **25–40%**; the 3D ceiling goes down to **10%**. These three figures are my proposal.
 
-**Contrôle des règles elles-mêmes** : la v6 convertie doit être refusée par au moins 4 règles distinctes. La v5 (éditorial ≈ 60 %, vidéo 21,6 %) ne doit pas l'être sur ses proportions : trop de 2D avertit, trop de 3D bloque.
+**Checking the rules themselves**: the converted v6 must be refused by at least 4 distinct rules. v5 (editorial ≈ 60%, video 21.6%) must not be refused on its proportions: too much 2D warns, too much 3D blocks.
 
-### Précisions apportées au lot 1
+### Details added in lot 1
 
-- `until: "scene"` prolonge un objet jusqu'à la fin de sa scène ; par défaut il sort avec son beat.
-- `reviewed` sur un mot de la transcription : relu à l'oreille, il est accepté malgré une confiance faible. `generated` sur une fiche média : image non réelle.
-- La caméra ne dézoome jamais sous 1 : un texte ne peut donc pas passer sous 22 px. L'espace libre est garanti par les zones, sans règle dédiée.
-- Lot 2 : `check` estime les largeurs de texte ; `render` les mesure dans Chrome avant de compiler.
-- Lot 2 : chaque idée non reliée a son propre emplacement sur le plateau. Pour y aller, il faut un `track` ; un `hold` est refusé.
-- Lot 2 : un élément de graphique ou de schéma peut citer un mot d'un beat suivant de sa scène, si l'objet a `until: "scene"`.
-- Avec `check`, les largeurs de texte sont **estimées**. Le mot seul en fin de titre n'est donc qu'un avertissement, et le masquage du sujet sera contrôlé dans le navigateur (lot 3).
-- La règle du genre dominant s'applique à partir de 8 beats par acte ; en dessous, un pourcentage n'a pas de sens.
+- `until: "scene"` extends an object to the end of its scene; by default it leaves with its beat.
+- `reviewed` on a word of the transcription: checked by ear, it is accepted despite low confidence. `generated` on a media record: a picture that is not real.
+- The camera never zooms out below 1: a text therefore cannot go below 22 px. Free space is guaranteed by the areas, without a dedicated rule.
+- Lot 2: `check` estimates the text widths; `render` measures them in Chrome before compiling.
+- Lot 2: each unlinked idea has its own location on the stage. To go there, a `track` is needed; a `hold` is refused.
+- Lot 2: an element of a chart or a diagram can cite a word from a later beat of its scene, if the object has `until: "scene"`.
+- With `check`, the text widths are **estimated**. The single word at the end of a title is therefore only a warning, and the hiding of the subject will be checked in the browser (lot 3).
+- The dominant kind rule applies from 8 beats per act; below that, a percentage makes no sense.
 
 ## 10. Diagnostics
 
@@ -307,31 +307,31 @@ Les contrats vivent avec chaque genre d'objet, dans le code. L'auteur ne peut ni
   "sceneKey": "compare-france",
   "objectKey": "chart.fr",
   "propertyPath": "acts[0].sequences[0].scenes[1].beats[0].show[0]",
-  "rootCause": "Le label « France » dépasse de 38 px à droite pendant le mouvement reveal.",
+  "rootCause": "The label \"France\" overflows by 38 px on the right during the reveal movement.",
   "measured": { "overflowPx": 38, "atTick": 1840000 },
-  "suggestedFix": { "intent": "Élargir le cadrage", "patch": [{ "op": "setCameraIntent", "scene": "compare-france", "beat": "bars", "framing": "wide" }] }
+  "suggestedFix": { "intent": "Widen the framing", "patch": [{ "op": "setCameraIntent", "scene": "compare-france", "beat": "bars", "framing": "wide" }] }
 }
 ```
 
-- `measured` est obligatoire pour une erreur temporelle ou spatiale.
-- `suggestedFix` **ne propose jamais de changer de registre** (leçon de GOV-04).
-- `--allow-invalid` disparaît. Un brouillon peut être rendu avec erreurs, mais uniquement en profil `draft`, avec un bandeau visible.
+- `measured` is mandatory for a temporal or spatial error.
+- `suggestedFix` **never proposes to change register** (lesson of GOV-04).
+- `--allow-invalid` disappears. A draft can be rendered with errors, but only in the `draft` profile, with a visible banner.
 
-## 11. SDK et MCP
+## 11. SDK and MCP
 
-Toute modification passe par une transaction : `{ baseRevision, ops[] }` → compilation → nouvelle révision, ou refus sans effet.
+Every change goes through a transaction: `{ baseRevision, ops[] }` → compilation → new revision, or refusal without effect.
 
-| Opération | Effet |
+| Operation | Effect |
 |---|---|
 | `upsertScene`, `removeScene`, `moveScene` | Structure |
-| `upsertBeat`, `splitBeat` | Découpage |
-| `upsertObject`, `removeObject` | Contenu |
-| `setCameraIntent` | Caméra |
-| `bindMagicMove`, `unbindMagicMove` | Continuité |
-| `replaceAsset` | Média |
+| `upsertBeat`, `splitBeat` | Breakdown |
+| `upsertObject`, `removeObject` | Content |
+| `setCameraIntent` | Camera |
+| `bindMagicMove`, `unbindMagicMove` | Continuity |
+| `replaceAsset` | Media |
 
-Le serveur MCP expose une cinquantaine d'outils. Le parcours v8 en compte **neuf** : `mde_guide`, `mde_create`, `mde_read`, `mde_apply`, `mde_check`, `mde_preview`, `mde_render`, `mde_status`, `mde_media_search`. Les anciens restent disponibles jusqu'au lot 5, sans être présentés par défaut.
+The MCP server exposes about fifty tools. The v8 path has **nine**: `mde_guide`, `mde_create`, `mde_read`, `mde_apply`, `mde_check`, `mde_preview`, `mde_render`, `mde_status`, `mde_media_search`. The old ones stay available until lot 5, without being presented by default.
 
-## 12. Hors périmètre
+## 12. Out of scope
 
-Éditeur visuel, rendu distribué, format vertical optimisé, génération de fichiers `.riv`, voix de synthèse nouvelle. Le format les laisse possibles.
+Visual editor, distributed render, optimised vertical format, generation of `.riv` files, new synthetic voice. The format leaves them possible.

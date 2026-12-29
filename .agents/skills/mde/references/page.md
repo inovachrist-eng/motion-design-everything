@@ -1,61 +1,61 @@
-# La page sur mesure
+# The custom page
 
-Une scène `custom-tailwind` dont l'image est une page HTML, dessinée à la seconde près. À choisir pour un film muet, une échelle graduée, du code, une visite de page, un schéma précis.
+A `custom-tailwind` scene whose picture is an HTML page, drawn to the exact second. To choose for a silent film, a graduated scale, code, a page tour, a precise diagram.
 
-## Le projet
+## The project
 
 ```json
 {
-  "$schema": "mde/v5", "schemaVersion": "5.0.0", "title": "Ventes 2026",
+  "$schema": "mde/v5", "schemaVersion": "5.0.0", "title": "Sales 2026",
   "direction": { "format": "16:9", "theme": "light-editorial", "fps": 30, "syncMode": "fixed", "voiceSource": "silent", "captions": false, "hideFooter": true, "sfx": false },
   "imports": {
     "data": { "ventes": "./ventes.json" },
     "assets": { "boutique": { "type": "image", "src": "./medias/boutique.jpg" } }
   },
-  "scenes": [{ "id": "ventes", "layout": "custom-tailwind", "title": "Ventes 2026", "narrationMode": "silent",
+  "scenes": [{ "id": "ventes", "layout": "custom-tailwind", "title": "Sales 2026", "narrationMode": "silent",
     "durationSec": 12, "cues": [{ "atSec": 1 }, { "atSec": 4.5 }, { "atSec": 8 }], "customHtmlRef": "./scene.html" }]
 }
 ```
 
-- **Avec une voix :** `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix.wav"`, la durée de la scène égale à celle de la voix, le texte dit dans `voiceover`, et la transcription dans `imports.data`.
-- `cues` : les secondes où quelque chose change. Le validateur s'en sert pour repérer un film figé.
-- 20 s par scène au plus. Au-delà, couper en deux scènes avec `"transition": { "type": "cut", "duration": 0 }`.
-- Deux scènes peuvent utiliser la même page : `MDE.startSec` dit où commence la scène dans le film. Dessiner avec `t + MDE.startSec` rend la coupe invisible.
+- **With a voice:** `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix.wav"`, the duration of the scene equal to that of the voice, the spoken text in `voiceover`, and the transcription in `imports.data`.
+- `cues`: the seconds when something changes. The validator uses them to spot a frozen film.
+- 20 s per scene at most. Beyond that, cut into two scenes with `"transition": { "type": "cut", "duration": 0 }`.
+- Two scenes can use the same page: `MDE.startSec` says where the scene starts in the film. Drawing with `t + MDE.startSec` makes the cut invisible.
 
-## Ce que reçoit la page : `window.MDE`
+## What the page receives: `window.MDE`
 
-| Nom | Rôle |
+| Name | Role |
 | --- | --- |
-| `MDE.data.ventes` | Le JSON importé. **Ne jamais recopier un chiffre à la main.** |
-| `MDE.media.boutique` | L'image importée, à mettre dans `src` ou `background` |
-| `MDE.play(canvas, MDE.media.atelier, s)` | Dessine la seconde `s` d'une vidéo importée (`"type": "video"`, 20 s au plus) dans un `<canvas>`. Le moteur attend l'image. Demander une seconde hors de la vidéo arrête le rendu |
-| `MDE.words`, `MDE.at('budget', 1)` | Les mots de la voix ; la seconde de la scène où un mot est dit, première fois |
-| `MDE.startSec`, `MDE.durationSec` | Début de la scène dans le film, et sa durée |
-| `MDE.onTime((t) => …)` | Dessine l'image de la seconde `t` |
-| `MDE.seg(t, début, durée)` | De 0 à 1, régulier |
-| `MDE.enter(t, début, durée)` | De 0 à 1, arrivée douce : pour ce qui apparaît |
-| `MDE.move(t, début, durée)` | De 0 à 1, doux aux deux bouts : pour ce qui se déplace |
-| `MDE.lerp(a, b, x)`, `MDE.clamp(x)` | Mélange et bornes |
+| `MDE.data.ventes` | The imported JSON. **Never copy a number by hand.** |
+| `MDE.media.boutique` | The imported image, to put in `src` or `background` |
+| `MDE.play(canvas, MDE.media.atelier, s)` | Draws second `s` of an imported video (`"type": "video"`, 20 s at most) in a `<canvas>`. The engine waits for the picture. Asking for a second outside the video stops the render |
+| `MDE.words`, `MDE.at('budget', 1)` | The words of the voice; the second of the scene when a word is said, first time |
+| `MDE.startSec`, `MDE.durationSec` | Start of the scene in the film, and its duration |
+| `MDE.onTime((t) => …)` | Draws the picture of second `t` |
+| `MDE.seg(t, start, duration)` | From 0 to 1, even |
+| `MDE.enter(t, start, duration)` | From 0 to 1, gentle arrival: for what appears |
+| `MDE.move(t, start, duration)` | From 0 to 1, gentle at both ends: for what moves across |
+| `MDE.lerp(a, b, x)`, `MDE.clamp(x)` | Mix and bounds |
 
-Une erreur dans la page arrête le rendu et donne la seconde fautive.
+An error in the page stops the render and gives the faulty second.
 
-## Règles de la page
+## Rules of the page
 
-1. Un conteneur `position:fixed; inset:0; width:1920px; height:1080px; overflow:hidden` (1080 × 1920 en vertical). Sans lui, la page est réduite à une colonne centrale.
-2. **L'image dépend seulement de `t`.** Pas de `requestAnimationFrame`, `setTimeout`, transition CSS, `Math.random` ni date.
-3. Tous les temps dans un seul objet en haut du script : `const T = { titre: 0.2, courbe: 1, total: 8 }`.
-4. Positions calculées depuis les données par une seule fonction d'échelle ; les étiquettes suivent leur point.
-5. Déplacer avec `transform` ou les attributs SVG, un seul élément par chose qui bouge : le point qui devient barre est le même objet.
-6. Rien ne vient d'Internet : polices du système (`Segoe UI`, `Bahnschrift`, `Cascadia Code`) ou fichiers du projet.
-7. Largeur d'un texte : la mesurer (`getBBox`, `getBoundingClientRect`), ne pas la deviner.
+1. A container `position:fixed; inset:0; width:1920px; height:1080px; overflow:hidden` (1080 × 1920 in vertical). Without it, the page is reduced to a central column.
+2. **The picture depends only on `t`.** No `requestAnimationFrame`, `setTimeout`, CSS transition, `Math.random` or date.
+3. All the times in a single object at the top of the script: `const T = { titre: 0.2, courbe: 1, total: 8 }`.
+4. Positions computed from the data by a single scale function; the labels follow their point.
+5. Move with `transform` or the SVG attributes, a single element per thing that moves: the point that becomes a bar is the same object.
+6. Nothing comes from the Internet: system fonts (`Segoe UI`, `Bahnschrift`, `Cascadia Code`) or files of the project.
+7. Width of a text: measure it (`getBBox`, `getBoundingClientRect`), do not guess it.
 
-## Recettes qui ont bien marché
+## Recipes that worked well
 
-- **Récit filmé :** une vraie vidéo plein cadre par phrase (`MDE.play`), un lent zoom, un dégradé sombre sous le texte, un seul gros mot. Un objet dessiné traverse les plans et relie l'histoire. Exemple : `entrainement/2/v8`.
-- **Année dans l'image :** un calque noir au texte blanc en `mix-blend-mode: multiply` montre la vidéo dans les chiffres, puis la caméra traverse un chiffre.
-- **Frise à l'échelle :** `x = lerp(gauche, droite, (année - min) / (max - min))`, graduations discrètes. Un grand vide entre deux dates se montre : la caméra le parcourt.
-- **Courbe puis détail :** le dernier point grossit en colonne, la colonne se découpe, les morceaux rejoignent leur place.
-- **Code avant puis après :** un `span` par morceau. Ce qui existe des deux côtés se déplace, le reste s'efface ou s'écrit. 44 px au moins.
-- **Visite d'une page web :** la capture entière sur un plan en `perspective`, la caméra voyage et s'arrête 1,5 s sur chaque sujet, assez près pour lire.
-- **Boucle :** les mêmes cartes restent à l'écran, seul leur état change au rythme de la voix.
-- **Une seule photo :** elle remplit le cadre, un lent mouvement va vers le sujet, le texte se pose sur une zone calme.
+- **Filmed story:** a real full-frame video per sentence (`MDE.play`), a slow zoom, a dark gradient under the text, a single big word. A drawn object crosses the shots and links the story. Example: `entrainement/2/v8`.
+- **Year in the picture:** a black layer with white text in `mix-blend-mode: multiply` shows the video inside the digits, then the camera goes through a digit.
+- **Timeline to scale:** `x = lerp(left, right, (year - min) / (max - min))`, discreet tick marks. A large gap between two dates is shown: the camera travels through it.
+- **Curve then detail:** the last point grows into a column, the column splits, the pieces go to their place.
+- **Code before then after:** one `span` per piece. What exists on both sides moves, the rest fades or is written. 44 px at least.
+- **Tour of a web page:** the whole capture on a plane in `perspective`, the camera travels and stops 1.5 s on each subject, close enough to read.
+- **Loop:** the same cards stay on screen, only their state changes at the pace of the voice.
+- **A single photo:** it fills the frame, a slow movement goes towards the subject, the text sits on a calm area.

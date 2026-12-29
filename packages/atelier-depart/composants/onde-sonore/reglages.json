@@ -1,0 +1,13 @@
+{
+  "onde": {"type": "libre", "role": "Les hauteurs du son : $data.moi-onde, rendu par project_prepare_video ; ou { parSeconde, hauteurs }", "requis": true, "exemple": {"parSeconde": 10, "hauteurs": [0.1, 0.5, 0.9, 0.4, 0.7, 1, 0.3, 0.6, 0.8, 0.2, 0.5, 0.9, 0.3, 0.7, 0.4, 0.9, 0.6, 0.2, 0.8, 0.5]}},
+  "forme": {"type": "choix", "role": "ligne : le son défile ; cercle : il rayonne, autour d'une bulle ou d'un objet", "defaut": "ligne", "choix": ["ligne", "cercle"]},
+  "son": {"type": "seconde", "role": "Seconde du son au début de la scène ; sans elle, celle du film"},
+  "debut": {"type": "seconde", "role": "Seconde où l'onde apparaît", "defaut": 0},
+  "couleur": {"type": "couleur", "role": "Ce qui vient", "defaut": "#f4f1ea"},
+  "accent": {"type": "couleur", "role": "Ce qu'on vient d'entendre", "defaut": "#ff5a1f"},
+  "secondes": {"type": "nombre", "role": "Secondes visibles d'un bord à l'autre", "defaut": 3.2, "min": 0.8, "max": 30},
+  "hauteur": {"type": "nombre", "role": "Hauteur du son le plus fort, de 0 à 1", "defaut": 0.34, "min": 0.03, "max": 1},
+  "x": {"type": "nombre", "role": "Milieu du cercle, de gauche à droite", "defaut": 0.5, "min": 0, "max": 1},
+  "y": {"type": "nombre", "role": "Milieu, de haut en bas", "defaut": 0.5, "min": 0, "max": 1},
+  "rayon": {"type": "nombre", "role": "Rayon du cercle, en part du petit côté", "defaut": 0.2, "min": 0.03, "max": 0.6}
+}

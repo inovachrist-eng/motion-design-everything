@@ -1,4 +1,4 @@
-struct Fin { ecran: vec4f, regle: vec4f, matrice: mat4x4f, net: vec4f, plus: vec4f };
+struct Fin { ecran: vec4f, regle: vec4f, matrice: mat4x4f, net: vec4f, plus: vec4f, film: vec4f };
 @group(0) @binding(0) var<uniform> F: Fin;
 @group(0) @binding(1) var A: texture_2d<f32>;
 @group(0) @binding(2) var B: texture_2d<f32>;
@@ -55,9 +55,9 @@ fn cercle(d: f32) -> f32 { return clamp(abs(d - F.regle.z) / max(d, .1) * F.ecra
     c = s / w; }
   }
   c *= F.regle.x; c += textureSampleLevel(B, lisse, v.uv, 0.).rgb * F.regle.y;
-  let q = (v.uv - .5) * vec2f(1., .8); c *= 1. - .55 * dot(q, q);
+  let q = (v.uv - .5) * vec2f(1., .8); c *= max(1. - .55 * F.film.y * dot(q, q), 0.);
   c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14); c = pow(clamp(c, vec3f(0.), vec3f(1.)), vec3f(1. / 2.2));
-  c += (hasard(v.clip.xy + fract(F.ecran.z * 7.13) * 217.) - .5) * .014;
+  c += (hasard(v.clip.xy + fract(F.ecran.z * 7.13) * 217.) - .5) * .014 * F.film.x;
   // Les mots et les images de la page, posés par-dessus.
   let o = textureLoad(C, vec2i(v.uv * vec2f(textureDimensions(C))), 0);
   return vec4f(mix(clamp(c, vec3f(0.), vec3f(1.)), o.rgb, o.a), 1.);

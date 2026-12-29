@@ -35,7 +35,8 @@ struct Point { q: vec3f, r: f32, l: f32, demi: f32, dir: u32, reste: u32 };
   var v = vec2f(0.); if (U.e[0].b.w != U.e[1].b.w) { v = e.xy - ecran(place(id, k, s, 0u), 0u).xy; }
   let demi = min(length(v), U.n.z * .4) * .5; var dir = vec2f(1., 0.); if (length(v) > .01) { dir = normalize(v); }
   // La même lumière, étalée sur le chemin parcouru.
-  o.l = l * 3.1416 * r / (3.1416 * r + 4. * demi);
+  // Its brightness is the one of a single piece of the path: `fsPoint` adds the pieces.
+  o.l = l * 3.1416 * r / (3.1416 * r + 4. * demi / U.e[1].c.w);
   o.q = vec3f(e.xy - dir * demi, e.z); o.r = r; o.demi = demi; o.dir = pack2x16snorm(dir); o.reste = pack2x16unorm(vec2f(select(dit.x, h.z, dit.x < 0.), flou / r));
   // Hors de l'image : rien à dessiner.
   if (any(abs(o.q.xy) > U.n.yz * .5 + demi + r * 1.5)) { o.r = 0.; }
@@ -50,10 +51,19 @@ struct Point { q: vec3f, r: f32, l: f32, demi: f32, dir: u32, reste: u32 };
   z.clip = vec4f((p.q.xy + dir * o.x + vec2f(-dir.y, dir.x) * o.y) / (U.n.yz * .5), p.q.z, 1.);
   return z;
 }
-@fragment fn fsPoint(v: Vers) -> @location(0) vec4f {
-  let d = length(vec2f(max(abs(v.uv.x) - v.taille.y, 0.), v.uv.y)) / v.taille.x;
+fn grain(p: vec2f, demi: f32, r: f32, flou: f32) -> f32 {
+  let d = length(vec2f(max(abs(p.x) - demi, 0.), p.y)) / r;
   // Net : un grain doux. Flou : le disque d'un objectif, un peu plus clair au bord.
-  let a = mix(exp(-3. * d * d) * S(1.5, 1.1, d), S(1.02, .86, d) * (.72 + .4 * S(.5, .95, d)), S(.3, .8, v.taille.z));
+  return mix(exp(-3. * d * d) * S(1.5, 1.1, d), S(1.02, .86, d) * (.72 + .4 * S(.5, .95, d)), S(.3, .8, flou));
+}
+@fragment fn fsPoint(v: Vers) -> @location(0) vec4f {
+  // The path in `m` pieces, each with round ends: they overlap, so a streak is bright in the middle and fades at both ends.
+  let m = U.e[1].c.w; let bout = v.taille.y / m; let r = v.taille.x; var a = 0.;
+  // Only the pieces that can reach this pixel.
+  let ici = (v.uv.x + v.taille.y) / max(2. * bout, 1e-4) - .5; let loin = .5 + 1.5 * r / max(2. * bout, 1e-4);
+  let der = i32(min(floor(ici + loin), m - 1.));
+  for (var j = i32(max(ceil(ici - loin), 0.)); j <= der; j++) { a += grain(v.uv - vec2f((2. * f32(j) + 1.) * bout - v.taille.y, 0.), bout, r, v.taille.z); }
+  a /= m;
   return vec4f(v.c * a, min(a, 1.) * U.d.z);
 }
 

@@ -1,209 +1,209 @@
-# MDE v8 — Blueprint des skills
+# MDE v8: Blueprint of the skills
 
-- Statut : **validé le 2026-12-26**. Aucun skill n'a été créé, modifié ou retiré.
-- Suite de [SKILLS_AUDIT.md](../archives/audit-v8/SKILLS_AUDIT.md) ; format et règles dans [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md).
+- Status: **approved on 2026-12-26**. No skill has been created, changed or removed.
+- Follows [SKILLS_AUDIT.md](../archives/audit-v8/SKILLS_AUDIT.md); format and rules in [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md).
 
-## 1. Principes
+## 1. Principles
 
-1. **Une règle chiffrée n'existe qu'à un endroit** : `documentary.rules.json`. Les skills en reçoivent un tableau généré, jamais recopié à la main.
-2. **Un skill enseigne à choisir ; le compilateur fait respecter.** Pas de liste d'interdits que la machine sait déjà vérifier.
-3. **Aucun skill ne cite une fonction absente du moteur.** Un test compile chaque exemple JSON.
-4. **Aucune interdiction sans issue réelle.** L'ancienne règle « personnage SVG interdit » ne laissait que la 3D.
-5. **Un seul emplacement source** : `skills/`. Les autres dossiers d'agents reçoivent une copie générée.
-6. **Court** : 150 lignes par skill au plus, détails dans `references/`.
+1. **A rule with a figure exists in only one place**: `documentary.rules.json`. The skills receive a generated table of it, never copied by hand.
+2. **A skill teaches how to choose; the compiler enforces.** No list of prohibitions that the machine can already check.
+3. **No skill cites a function absent from the engine.** A test compiles each JSON example.
+4. **No prohibition without a real way out.** The old rule "SVG character forbidden" left only 3D.
+5. **A single source location**: `skills/`. The other agent folders receive a generated copy.
+6. **Short**: 150 lines per skill at most, details in `references/`.
 
 ## 2. Organisation
 
 ```text
-skills/mde/SKILL.md                     point d'entrée : quel skill, dans quel ordre
-skills/mde-documentary-director/        narration → actes, scènes, beats, registres
-skills/mde-spatial-choreographer/       placement, caméra, continuité
-skills/mde-rive-character-director/     acteurs ; actif seulement avec un .riv validé
+skills/mde/SKILL.md                     way in: which skill, in which order
+skills/mde-documentary-director/        narration → acts, scenes, beats, registers
+skills/mde-spatial-choreographer/       placement, camera, continuity
+skills/mde-rive-character-director/     actors; active only with a validated .riv
 skills/mde-visual-auditor-repair/       diagnostics → corrections
 ```
 
-Ordre : `director` → `choreographer` → (`rive`) → `mde_check` → `auditor-repair`.
+Order: `director` → `choreographer` → (`rive`) → `mde_check` → `auditor-repair`.
 
-| Skill | Peut modifier | Ne touche pas |
+| Skill | May change | Does not touch |
 |---|---|---|
-| Director | Actes, scènes, beats, `show`, assets | `camera`, `sharedKey` |
-| Choreographer | `camera`, `place`, `size`, `lifecycle`, `sharedKey`, `exitMotion` | Narration, données |
-| Rive director | `pose`, `emotion`, regard des acteurs | Le reste |
-| Auditor | Ce que cite le diagnostic | Règles, seuils, profil |
+| Director | Acts, scenes, beats, `show`, assets | `camera`, `sharedKey` |
+| Choreographer | `camera`, `place`, `size`, `lifecycle`, `sharedKey`, `exitMotion` | Narration, data |
+| Rive director | `pose`, `emotion`, gaze of the actors | The rest |
+| Auditor | What the diagnostic cites | Rules, thresholds, profile |
 
 ## 3. `mde-documentary-director`
 
-**Description (déclencheur)** : « Transforme une narration alignée en découpage documentaire `mde/v8`. À utiliser pour créer ou restructurer un documentaire MDE. »
+**Description (trigger)**: "Turns an aligned narration into an `mde/v8` documentary breakdown. To use to create or restructure an MDE documentary."
 
-### Méthode
+### Method
 
-1. **Lire tout le texte** avant d'écrire une scène. Résumer la thèse en une phrase.
-2. **Découper en actes** selon les retournements du récit.
-3. **Découper en séquences** de 15 à 60 s : un lieu mental, une question.
-4. **Étiqueter chaque phrase** avec sa fonction cognitive.
-5. **Choisir le registre** avec la matrice ci-dessous.
-6. **Écrire les beats**, `say` cité mot pour mot.
-7. **Chercher les médias** et remplir leur fiche. Rien de convaincant : changer l'image prévue, pas inventer une source.
-8. **Relire la courbe visuelle** (§ 3.3), puis lancer `mde_check`.
+1. **Read the whole text** before writing a scene. Sum up the thesis in one sentence.
+2. **Cut into acts** following the reversals of the story.
+3. **Cut into sequences** of 15 to 60 s: one mental place, one question.
+4. **Label each sentence** with its cognitive function.
+5. **Choose the register** with the matrix below.
+6. **Write the beats**, `say` quoted word for word.
+7. **Look for the media** and fill in their record. Nothing convincing: change the planned picture, do not invent a source.
+8. **Reread the visual curve** (§ 3.3), then run `mde_check`.
 
-### 3.1 Fonction → registre
+### 3.1 Function → register
 
-| `function` | Ce que le spectateur doit faire | Premier choix | Si indisponible | À éviter |
+| `function` | What the viewer must do | First choice | If unavailable | To avoid |
 |---|---|---|---|---|
-| `figure` | Retenir un chiffre | `number` seul, grand | Chiffre sur photo sobre | Chiffre dans un bloc 3D |
-| `comparison` | Voir un écart | `bar-chart`, échelle commune | `balance` | Deux cartes côte à côte |
-| `trend` | Suivre une évolution | `line-chart` annotée | `timeline` | Barres sans axe |
-| `context` | Se situer | `clip` ou `photo` réels | Carte, document | Image générée présentée comme réelle |
-| `testimony` | Entendre quelqu'un | `quote` + source | Document d'origine | Visage inventé d'une personne réelle |
-| `mechanism` | Comprendre un enchaînement | `flow` construit étape par étape | `tree`, `matrix` | Schéma complet d'un coup |
-| `question` | Se demander | `text` court, beaucoup de vide | Acteur `think` | Icône point d'interrogation |
-| `statement` | Retenir une idée | `text` sur fond calme | Photo tenue | Paragraphe |
-| `rupture` | Être surpris | Changement net de registre ou d'échelle | Silence visuel ≤ 5 s | Accumulation d'effets |
+| `figure` | Remember a number | `number` alone, large | Number on a plain photo | Number in a 3D block |
+| `comparison` | See a gap | `bar-chart`, common scale | `balance` | Two cards side by side |
+| `trend` | Follow a change | Annotated `line-chart` | `timeline` | Bars without an axis |
+| `context` | Know where they are | Real `clip` or `photo` | Map, document | Generated picture presented as real |
+| `testimony` | Hear someone | `quote` + source | Original document | Invented face of a real person |
+| `mechanism` | Understand a chain of events | `flow` built step by step | `tree`, `matrix` | Complete diagram all at once |
+| `question` | Wonder | Short `text`, a lot of empty space | `think` actor | Question mark icon |
+| `statement` | Remember an idea | `text` on a calm background | Held photo | Paragraph |
+| `rupture` | Be surprised | Clear change of register or scale | Visual silence ≤ 5 s | Piling up of effects |
 
-Un acteur Rive (`explain`, `react`) complète `mechanism`, `question` et `testimony` quand le profil l'autorise. Il commente ; il ne remplace jamais une donnée.
+A Rive actor (`explain`, `react`) complements `mechanism`, `question` and `testimony` when the profile allows it. It comments; it never replaces data.
 
-### 3.2 Exemple
+### 3.2 Example
 
-> « La Banque du Japon détient environ la moitié de cette dette. »
+> "The Bank of Japan holds about half of this debt."
 
-| Mauvais | Bon |
+| Bad | Good |
 |---|---|
-| Deux monolithes 3D, « BoJ » et « Dette », caméra en orbite | La barre `jp-debt` déjà à l'écran se partage en deux ; la moitié BoJ se colore sur le mot « moitié » |
+| Two 3D monoliths, "BoJ" and "Debt", camera in orbit | The `jp-debt` bar already on screen splits in two; the BoJ half takes colour on the word "half" |
 
-### 3.3 Respiration
+### 3.3 Breathing space
 
-Noter chaque beat de 1 (calme) à 3 (dense), puis vérifier :
-- jamais plus de trois 3 d'affilée ;
-- au moins un 1 par minute ;
-- un changement de registre au moins toutes les 20 à 30 s ;
-- chaque acte finit sur un beat calme ou une question.
+Score each beat from 1 (calm) to 3 (dense), then check:
+- never more than three 3s in a row;
+- at least one 1 per minute;
+- a change of register at least every 20 to 30 s;
+- each act ends on a calm beat or a question.
 
-Ces repères aident à relire. Seules les règles du linter bloquent.
+These markers help with rereading. Only the linter's rules block.
 
-### 3.4 Éthique
+### 3.4 Ethics
 
-- Toute donnée porte sa source ; sinon elle ne va pas à l'écran.
-- Pas de portrait dessiné d'une personne réelle avec des propos qui lui sont attribués. On utilise la citation sourcée.
-- Une illustration ne passe jamais pour une archive.
+- All data carries its source; otherwise it does not go on screen.
+- No drawn portrait of a real person with words attributed to them. The sourced quotation is used.
+- An illustration never passes for archive footage.
 
 ## 4. `mde-spatial-choreographer`
 
-**Description** : « Règle le placement, la caméra et la continuité d'un storyboard `mde/v8` déjà découpé. »
+**Description**: "Sets the placement, the camera and the continuity of an `mde/v8` storyboard that is already broken down."
 
-### Méthode
+### Method
 
-1. **Un sujet par beat.** S'il y en a deux, l'un devient secondaire (`size: "body"`) ou le beat est coupé.
-2. **Garder 25 à 35 % d'espace libre.** On enlève un élément avant de réduire une police.
-3. **Relier les scènes d'une séquence**, dans cet ordre de préférence : objet porté (`sharedKey`), travelling vers le sujet suivant, coupe franche.
-4. **Choisir la caméra en dernier.**
-5. **Donner une sortie à chaque objet.**
+1. **One subject per beat.** If there are two, one becomes secondary (`size: "body"`) or the beat is cut.
+2. **Keep 25 to 35% of free space.** An element is removed before a font is reduced.
+3. **Link the scenes of a sequence**, in this order of preference: carried object (`sharedKey`), tracking shot to the next subject, clean cut.
+4. **Choose the camera last.**
+5. **Give every object an exit.**
 
-### Quand bouger la caméra
+### When to move the camera
 
 | Situation | Mode |
 |---|---|
-| Il faut lire ou comparer | `hold` |
-| Un détail devient le sujet | `push` |
-| Le détail reprend sa place dans l'ensemble | `pull` |
-| L'idée suivante est à côté | `track` |
-| Un élément hors cadre change le sens | `reveal` |
-| Deux plans se répondent | `rack` |
+| It is necessary to read or compare | `hold` |
+| A detail becomes the subject | `push` |
+| The detail takes back its place in the whole | `pull` |
+| The next idea is beside it | `track` |
+| An element out of frame changes the meaning | `reveal` |
+| Two planes answer each other | `rack` |
 
-**Test** : compléter « la caméra bouge parce que… ». Si la réponse est « pour que ça vive », choisir `hold`.
+**Test**: complete "the camera moves because…". If the answer is "to make it lively", choose `hold`.
 
-`hold` n'est pas une faute : pendant ce temps, c'est le contenu qui évolue (une barre pousse, un mot s'accentue).
+`hold` is not a fault: during that time, it is the content that changes (a bar grows, a word is accented).
 
-### Continuité
+### Continuity
 
-- Porter un objet seulement si c'est **la même idée** : le chiffre qui devient sa barre, la photo qui devient une vignette.
-- Une paire non prise en charge est une erreur : choisir un travelling.
-- Une coupe franche convient à une `rupture`.
+- Carry an object only if it is **the same idea**: the figure that becomes its bar, the photo that becomes a thumbnail.
+- An unsupported pair is an error: choose a tracking shot.
+- A clean cut suits a `rupture`.
 
 ## 5. `mde-rive-character-director`
 
-**Description** : « Dirige les acteurs Rive d'un storyboard `mde/v8`. Inactif si aucun contrat `.rive.json` validé n'existe. »
+**Description**: "Directs the Rive actors of an `mde/v8` storyboard. Inactive if no validated `.rive.json` contract exists."
 
-**Porte d'entrée** : lire le contrat avec `mde_guide`. Absent → répondre que les acteurs ne sont pas disponibles et s'arrêter. Ni SVG de remplacement, ni 3D.
+**Entry gate**: read the contract with `mde_guide`. Absent → answer that the actors are not available and stop. No replacement SVG, no 3D.
 
-| Règle de jeu | Raison |
+| Rule of acting | Reason |
 |---|---|
-| Une intention par beat : une pose et une émotion | Deux gestes en 3 s se brouillent |
-| La pose arrive 100 à 200 ms avant le mot | Effet naturel |
-| Le regard va vers l'objet du beat | Guide l'attention |
-| Hors champ dès que la donnée doit être lue | L'acteur ne concurrence pas le graphique |
-| Retour à `neutral` entre deux réactions | Évite l'agitation |
+| One intention per beat: one pose and one emotion | Two gestures in 3 s blur each other |
+| The pose arrives 100 to 200 ms before the word | Natural effect |
+| The gaze goes to the object of the beat | Guides attention |
+| Off screen as soon as the data must be read | The actor does not compete with the chart |
+| Back to `neutral` between two reactions | Avoids restlessness |
 
-Clignements et respiration appartiennent au moteur : le skill ne les écrit pas.
+Blinks and breathing belong to the engine: the skill does not write them.
 
 ## 6. `mde-visual-auditor-repair`
 
-**Description** : « Lit les diagnostics et planches-contacts d'un projet `mde/v8` et propose les corrections minimales. »
+**Description**: "Reads the diagnostics and contact sheets of an `mde/v8` project and proposes the minimal corrections."
 
-### Boucle
+### Loop
 
-1. `mde_check`. Regrouper les diagnostics par `rootCause` : une cause peut en produire dix.
-2. Corriger dans l'ordre : structure → temps → espace → récit → style.
-3. Appliquer **la plus petite modification** avec `mde_apply`.
-4. Relancer `mde_check` et `mde_preview` sur les scènes touchées.
-5. Trois tentatives sur la même cause : s'arrêter, montrer l'image et expliquer.
+1. `mde_check`. Group the diagnostics by `rootCause`: one cause can produce ten of them.
+2. Correct in this order: structure → time → space → story → style.
+3. Apply **the smallest change** with `mde_apply`.
+4. Run `mde_check` and `mde_preview` again on the scenes touched.
+5. Three attempts on the same cause: stop, show the picture and explain.
 
-### Regarder les images
+### Looking at the pictures
 
-Pour chaque beat, répondre à partir de l'image et non du JSON :
-- Qu'est-ce qu'on voit en premier ? Est-ce le sujet ?
-- Comprend-on l'idée sans le son ?
-- Un élément est-il coupé, masqué, illisible ou en trop ?
-- Quel lien avec l'image précédente ?
+For each beat, answer from the picture and not from the JSON:
+- What is seen first? Is it the subject?
+- Is the idea understood without the sound?
+- Is an element cut off, hidden, unreadable or superfluous?
+- What link with the previous picture?
 
-### Interdits
+### Forbidden
 
-- Assouplir une règle, changer de profil ou passer en `draft` pour faire disparaître une erreur.
-- Allonger un beat pour éviter le linter.
-- Remplacer un registre par un autre uniquement pour satisfaire un quota : on revient au Director.
-- Annoncer « corrigé » sans nouvelle image.
+- Loosening a rule, changing profile or switching to `draft` to make an error disappear.
+- Lengthening a beat to avoid the linter.
+- Replacing one register with another only to satisfy a quota: go back to the Director.
+- Announcing "fixed" without a new picture.
 
-## 7. Règles chiffrées
+## 7. Rules with figures
 
-La version de référence est le tableau du § 9 d'[ARCHITECTURE_V8.md](ARCHITECTURE_V8.md#9-validateur), puis `documentary.rules.json` une fois créé. Chaque skill reçoit un bloc généré :
+The reference version is the table of § 9 of [ARCHITECTURE_V8.md](ARCHITECTURE_V8.md#9-validator), then `documentary.rules.json` once created. Each skill receives a generated block:
 
 ```markdown
 <!-- mde:rules:start profile=documentary.no-actor -->
-…tableau généré, ne pas modifier…
+…generated table, do not change…
 <!-- mde:rules:end -->
 ```
 
-`docs:check` échoue si un bloc diffère du fichier de règles, **ou si un genre d'objet existe dans le code sans figurer dans le catalogue** : ce second contrôle aurait signalé l'oubli de `spatial-world`.
+`docs:check` fails if a block differs from the rules file, **or if a kind of object exists in the code without being in the catalogue**: this second check would have reported the omission of `spatial-world`.
 
 ## 8. Anti-stagnation
 
-| Mauvais réflexe | Remède |
+| Bad reflex | Remedy |
 |---|---|
-| Faire osciller la caméra | Faire évoluer le contenu |
-| Ajouter des étiquettes | Couper le beat en deux idées |
-| Changer de layout à chaque scène | Garder l'objet et changer ce qu'il montre |
-| Prolonger un clip en boucle | Trouver un second plan ou raccourcir |
-| Renommer un genre pour paraître varié | Sans effet : la règle mesure l'image |
+| Making the camera oscillate | Make the content change |
+| Adding labels | Cut the beat into two ideas |
+| Changing layout at each scene | Keep the object and change what it shows |
+| Extending a clip in a loop | Find a second shot or shorten |
+| Renaming a kind to look varied | No effect: the rule measures the picture |
 
-## 9. Vérifier les skills
+## 9. Checking the skills
 
-| Test | Réussite |
+| Test | Success |
 |---|---|
-| Exemples | Tous les JSON compilent ou produisent l'erreur annoncée |
-| Contradictions | Aucun seuil écrit en dur hors du bloc généré |
-| Déclenchement | 20 demandes types, au moins 18 ouvrent le bon skill |
-| Efficacité | 3 narrations de 90 s jamais vues, 2 tailles de modèle : zéro erreur bloquante en 3 corrections au plus |
-| Dérive 3D | Sur ces 6 storyboards : 3D ≤ 10 %, aucune donnée uniquement en 3D |
-| Aveugle | Extraits comparés sans indication de version par toi, éventuellement un second spectateur |
+| Examples | All the JSON compiles or produces the announced error |
+| Contradictions | No hard-coded threshold outside the generated block |
+| Triggering | 20 typical requests, at least 18 open the right skill |
+| Effectiveness | 3 narrations of 90 s never seen before, 2 model sizes: zero blocking errors in 3 corrections at most |
+| 3D drift | On these 6 storyboards: 3D ≤ 10%, no data only in 3D |
+| Blind | Extracts compared without indication of the version by you, possibly a second viewer |
 
-Le dernier test tranche : un storyboard valide peut rester ennuyeux.
+The last test settles it: a valid storyboard can still be boring.
 
-## 10. Devenir des skills actuels
+## 10. What becomes of the current skills
 
-La décision par skill est au § 6 de [SKILLS_AUDIT.md](../archives/audit-v8/SKILLS_AUDIT.md). Ordre prévu :
+The decision for each skill is in § 6 of [SKILLS_AUDIT.md](../archives/audit-v8/SKILLS_AUDIT.md). Planned order:
 
-1. Créer les nouveaux sans toucher aux anciens.
-2. Les tester sur l'extrait pilote.
-3. Retirer du registre ceux qui sont remplacés, en les déplaçant dans `skills/_archive/`.
-4. Aucune suppression définitive sans ton accord.
+1. Create the new ones without touching the old ones.
+2. Test them on the pilot extract.
+3. Remove from the registry those that are replaced, moving them to `skills/_archive/`.
+4. No permanent deletion without your agreement.
 
-**Les consignes qui poussent au tout-3D restent actives d'ici là.** Un documentaire lancé avant le lot 4 avec les skills actuels risque de refaire la v6.
+**The instructions that push towards all-3D stay active until then.** A documentary started before lot 4 with the current skills risks making v6 again.

@@ -1,42 +1,42 @@
-# Skills de MDE
+# MDE skills
 
-Vue d'ensemble, comparaison avec d'autres projets et mesures : [architecture/skills.md](architecture/skills.md).
+Overview, comparison with other projects and measurements: [architecture/skills.md](architecture/skills.md).
 
-## Où ils sont
+## Where they are
 
-Tout est dans `.agents/skills`. Le registre `.agents/skills/registry.json` donne la liste, lue aussi par le MCP (`list_skills`, `get_skill`).
+Everything is in `.agents/skills`. The registry `.agents/skills/registry.json` gives the list, also read by the MCP (`list_skills`, `get_skill`).
 
-| Skill | Rôle |
+| Skill | Role |
 | --- | --- |
-| `mde` | Faire un film, de l'idée au MP4. Le seul skill à utiliser pour cela |
-| `artistique-sdk` | Ancien format de scènes, encore utile au code et aux sites |
-| `logiciel-motion-studio` | Concerne le code du logiciel, pas les films. Réunit cinq anciens petits skills |
+| `mde` | Make a film, from the idea to the MP4. The only skill to use for that |
+| `artistique-sdk` | Old scene format, still useful for code and websites |
+| `logiciel-motion-studio` | About the code of the software, not the films. Brings together five old small skills |
 
-Ce que les films apprennent ne va pas dans un skill, mais dans l'atelier (`atelier_*`) : voir `references/atelier.md` du skill `mde`.
+What the films teach does not go into a skill, but into the atelier (`atelier_*`): see `references/atelier.md` of the `mde` skill.
 
-Le MCP lit ces moments dans les chapitres de `SKILL.md`, par leur titre. Renommer un chapitre fait échouer `skills-loader.test.ts` : c'est voulu.
+The MCP reads these moments in the chapters of `SKILL.md`, by their title. Renaming a chapter makes `skills-loader.test.ts` fail: this is intended.
 
-Un composant y est rangé avec `reglages.json`, qui décrit chaque réglage : l'IA l'emploie depuis le JSON du film sans lire son code. `references/moteurs.md` donne les commandes et les sons, pour ne pas fouiller le moteur.
+A component is kept there with `reglages.json`, which describes each setting: the AI uses it from the film's JSON without reading its code. `references/moteurs.md` gives the commands and the sounds, to avoid digging through the engine.
 
-Essai de référence : `precis-03`, un film fait avec le MCP seul (`benchmarks/results/precis-v3.json`). Une leçon d'un essai s'ajoute en une ligne à la page concernée, comme celle des foules trop denses dans `film.md`.
+Reference trial: `precis-03`, a film made with the MCP alone (`benchmarks/results/precis-v3.json`). A lesson from a trial is added in one line to the page concerned, like the one about crowds that are too dense in `film.md`.
 
-## Comment un agent trouve `mde`
+## How an agent finds `mde`
 
-| Agent | Porte d'entrée |
+| Agent | Way in |
 | --- | --- |
-| Agents qui lisent `.agents/skills` | `.agents/skills/mde/SKILL.md`, le guide lui-même |
-| Claude Code | `.claude/skills/mde/SKILL.md`, un renvoi de quelques lignes |
-| Client MCP | L'essentiel arrive avec `project_create`, la méthode entière avec `get_skill("mde/methode")` ; sans rien demander, les questions de critique avec `project_preview`, la livraison avec le film fini. Le reste par `get_skill("mde")` ou `get_skill("mde/camera")` |
-| Autre IA | `llms.txt`, à la racine |
+| Agents that read `.agents/skills` | `.agents/skills/mde/SKILL.md`, the guide itself |
+| Claude Code | `.claude/skills/mde/SKILL.md`, a pointer of a few lines |
+| MCP client | The essentials arrive with `project_create`, the whole method with `get_skill("mde/methode")`; without asking for anything, the critique questions with `project_preview`, the delivery with the finished film. The rest through `get_skill("mde")` or `get_skill("mde/camera")` |
+| Other AI | `llms.txt`, at the root |
 
-Claude Code ne lit que `.claude/skills` : le renvoi reste donc nécessaire. Il ne contient aucune règle, et un test vérifie que sa description reste celle de l'original.
+Claude Code reads only `.claude/skills`: the pointer therefore remains necessary. It contains no rule, and a test checks that its description stays the same as the original's.
 
-`.agents/skills` contient aussi `impeccable` et `media-use`, écrits par d'autres (voir [CREDITS.md](../CREDITS.md)).
+`.agents/skills` also contains `impeccable` and `media-use`, written by others (see [CREDITS.md](../CREDITS.md)).
 
-## Règles d'écriture
+## Writing rules
 
-- `references/film.md` suffit pour un film court : composants, JSON, dessin sur mesure, commandes. Les autres pages s'ouvrent pour un besoin précis. L'IA relit tout ce qu'elle a ouvert à chaque étape : une page de trop se paie vingt fois.
-- `SKILL.md` reste court ; le détail va dans `references/`, lu au besoin.
-- Les liens sont relatifs, jamais vers un disque. Un test le vérifie.
-- Une règle est écrite à un seul endroit.
-- `format.md` et `catalog.llm.md` sont générés : `npm run docs:sync`.
+- `references/film.md` is enough for a short film: components, JSON, custom drawing, commands. The other pages are opened for a precise need. The AI rereads everything it has opened at each step: one page too many is paid for twenty times.
+- `SKILL.md` stays short; the detail goes in `references/`, read when needed.
+- Links are relative, never to a disk. A test checks it.
+- A rule is written in only one place.
+- `format.md` and `catalog.llm.md` are generated: `npm run docs:sync`.

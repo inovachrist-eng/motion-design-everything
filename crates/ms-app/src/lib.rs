@@ -1,0 +1,32 @@
+//! The window of Motion Studio. State of the work: `docs/architecture/portail-rust.md`.
+
+mod accueil;
+mod atelier;
+mod barre;
+mod discussion;
+mod ecran;
+mod fenetre;
+mod film;
+mod frise;
+mod harnais;
+mod images;
+mod lecteur;
+mod mains;
+mod memoire;
+mod modeles;
+mod moteur;
+mod outils;
+mod reglages;
+mod reliees;
+mod rendu;
+mod son;
+mod texte;
+mod trace;
+mod volets;
+
+use ms_style::{essai, mouvement, style, verre};
+
+pub use fenetre::{ouvre, Ouverture, Poignee};
+pub use moteur::Moteur;
+pub use ms_films::Places;
+pub use ms_style::essai::{Essai, Etape};
