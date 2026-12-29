@@ -2,7 +2,7 @@
 
 use crate::mouvement::{arrivee, eveil};
 use crate::reliees::Reliees;
-use crate::style::{dessin, ecris, icone, l, puce, texte, touche, Teintes};
+use crate::style::{dessin, ecris, etiquette, icone, l, puce, texte, touche, Teintes};
 use eframe::egui::{
     self, pos2, vec2, Area, Color32, Context, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers,
     Popup, PopupCloseBehavior, Rect, RectAlign, Sense, TextEdit, Ui,
@@ -71,15 +71,30 @@ fn rond(ui: &mut Ui, quoi: &str, nom: &str, actif: bool, t: &Teintes) -> bool {
 
 fn qui(
     ui: &mut Ui,
-    ia: Option<&'static Ia>,
+    ia: Option<(&'static Ia, Option<&str>)>,
     occupe: bool,
     r: &Reliees,
     t: &Teintes,
 ) -> Option<Geste> {
     let mut geste = None;
-    let nom = ia.map_or(l("Choisir une IA", "Choose an AI"), |i| i.nom);
+    let nom = ia.map_or(l("Choisir une IA", "Choose an AI"), |i| i.0.nom);
     let g = ui.painter().layout_job(texte(nom, 13.0, 600.0, t.encre));
-    let (b, rep) = ui.allocate_exact_size(vec2(g.size().x + 50.0, 32.0), Sense::click());
+    let a_connecter = ia.is_some_and(|i| r.a_connecter(i.0));
+    let modele = if a_connecter {
+        l("à connecter", "not signed in")
+    } else {
+        ia.and_then(|i| i.1).unwrap_or_default()
+    };
+    let m = etiquette(ui.painter(), modele, 13.0, 440.0, t.doux, 170.0);
+    let suite = if modele.is_empty() {
+        0.0
+    } else {
+        m.size().x + 7.0
+    };
+    let (b, rep) = ui.allocate_exact_size(vec2(g.size().x + suite + 50.0, 32.0), Sense::click());
+    if !modele.is_empty() {
+        rep.clone().on_hover_text(modele);
+    }
     let vu = eveil(ui.ctx(), rep.id.with("vu"), rep.hovered());
     ui.painter()
         .rect_filled(b, 16.0, t.creux.gamma_multiply(0.35 + 0.65 * vu));
@@ -89,17 +104,18 @@ fn qui(
         3.5,
         if occupe {
             t.vif
-        } else if ia.is_some() {
+        } else if ia.is_some() && !a_connecter {
             t.doux
         } else {
             t.mal
         },
     );
-    ui.painter().galley(
-        pos2(b.left() + 25.0, b.center().y - g.size().y / 2.0),
-        g,
-        t.encre,
-    );
+    let y = b.center().y;
+    let fin = b.left() + 25.0 + g.size().x;
+    ui.painter()
+        .galley(pos2(b.left() + 25.0, y - g.size().y / 2.0), g, t.encre);
+    ui.painter()
+        .galley(pos2(fin + 7.0, y - m.size().y / 2.0), m, t.doux);
     dessin(
         ui.painter(),
         pos2(b.right() - 13.0, b.center().y),
@@ -110,7 +126,14 @@ fn qui(
     touche(
         ui,
         &rep,
-        &dis!("IA : {nom}. Changer", "AI: {nom}. Change"),
+        &if modele.is_empty() {
+            dis!("IA : {nom}. Changer", "AI: {nom}. Change")
+        } else {
+            dis!(
+                "IA : {nom}, {modele}. Changer",
+                "AI: {nom}, {modele}. Change"
+            )
+        },
         false,
         t,
     );
@@ -164,10 +187,21 @@ fn qui(
                 rep.clicked()
             };
             for i in r.pretes() {
-                let ici = ia.is_some_and(|a| a.nom == i.nom);
+                let ici = ia.is_some_and(|a| a.0.nom == i.nom);
                 if ligne(ui, if ici { icone::FAIT } else { "" }, i.nom, i.chez(), ici) {
                     geste = Some(Geste::Choisit(i));
                 }
+            }
+            if ia.is_some()
+                && ligne(
+                    ui,
+                    icone::MODELES,
+                    l("Choisir son modèle", "Choose its model"),
+                    "",
+                    false,
+                )
+            {
+                geste = Some(Geste::Modeles);
             }
             if ligne(
                 ui,
@@ -196,7 +230,7 @@ impl Barre {
         &mut self,
         ctx: &Context,
         ou: &Ou,
-        ia: Option<&'static Ia>,
+        ia: Option<(&'static Ia, Option<&str>)>,
         occupe: bool,
         r: &Reliees,
         t: &Teintes,

@@ -2,7 +2,7 @@
 //! through here, so they are an estimate and are told as such.
 
 /// Characters for one token, about, in French and in the code of a film.
-const LETTRES: f64 = 3.5;
+pub(crate) const LETTRES: f64 = 3.5;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Memoire {

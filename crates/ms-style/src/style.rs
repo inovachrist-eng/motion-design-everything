@@ -324,7 +324,13 @@ pub fn dessin(p: &Painter, centre: Pos2, quoi: &str, taille: f32, teinte: Color3
 
 /// Something to press: says its name to a screen reader, and shows where the keyboard is.
 pub fn touche(ui: &Ui, rep: &Response, nom: &str, choisi: bool, t: &Teintes) {
-    rep.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), choisi, nom));
+    rep.widget_info(|| {
+        if choisi {
+            WidgetInfo::selected(Role::Button, ui.is_enabled(), true, nom)
+        } else {
+            WidgetInfo::labeled(Role::Button, ui.is_enabled(), nom)
+        }
+    });
     if rep.hovered() && ui.is_enabled() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -336,6 +342,26 @@ pub fn touche(ui: &Ui, rep: &Response, nom: &str, choisi: bool, t: &Teintes) {
             egui::StrokeKind::Outside,
         );
     }
+}
+
+/// On or off. The knob slides, and the word for a screen reader is the name of what it switches.
+pub fn interrupteur(ui: &mut Ui, nom: &str, oui: bool, t: &Teintes) -> Response {
+    let (r, rep) = ui.allocate_exact_size(vec2(44.0, 36.0), Sense::click());
+    let la = eveil(ui.ctx(), rep.id.with("la"), oui);
+    let vu = eveil(ui.ctx(), rep.id.with("vu"), rep.hovered());
+    let b = egui::Rect::from_center_size(r.center(), vec2(38.0, 22.0));
+    let fond = t.creux.lerp_to_gamma(t.filet, 0.6 + 0.4 * vu);
+    ui.painter()
+        .rect_filled(b, 11.0, fond.lerp_to_gamma(t.encre, la));
+    let x = b.left() + 11.0 + la * 16.0;
+    ui.painter().circle_filled(
+        egui::pos2(x, b.center().y),
+        7.5 + 0.7 * vu,
+        t.doux.lerp_to_gamma(t.page, la),
+    );
+    touche(ui, &rep, nom, false, t);
+    rep.widget_info(|| WidgetInfo::selected(Role::Switch, ui.is_enabled(), oui, nom));
+    rep
 }
 
 /// A button that is one drawing. Its name shows when the pointer waits on it.

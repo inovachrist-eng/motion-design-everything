@@ -14,6 +14,8 @@ use ms_core::dis;
 
 /// From here on, the person is told.
 const PLEINE: f32 = 0.8;
+/// Under this many tokens, an AI on the PC forgets the film while it works. Ollama starts at 4,096.
+const PETITE: u64 = 12_000;
 fn parts() -> [&'static str; 3] {
     l(
         ["Consigne et outils", "Ce que l’IA a lu", "La discussion"],
@@ -157,7 +159,10 @@ pub fn detail(ui: &mut Ui, m: &Memoire, occupe: bool, t: &Teintes) -> bool {
                 ligne(ui, id.with("libre"), l("Libre", "Free"), libre, t.filet, false, t);
             }
             ui.add_space(10.0);
-            let (mots, encre) = if alerte {
+            let petite = m.place.is_some_and(|p| p < PETITE);
+            let (mots, encre) = if petite && alerte {
+                (l("Sa mémoire est trop petite pour un film. Agrandis-la dans son logiciel (« context length »), à 16 000 au moins.", "Its memory is too small for a film. Make it larger in its program (“context length”), at least 16,000."), t.mal)
+            } else if alerte {
                 (l("Bientôt pleine : le début de la discussion risque d’être oublié.", "Nearly full: the start of the conversation may be forgotten."), t.mal)
             } else {
                 (l("L’IA relit tout ceci à chaque demande. Le total vient d’elle, la répartition est estimée.", "The AI reads all this again at each request. The total comes from it, the shares are estimated."), t.doux)

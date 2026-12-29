@@ -2,17 +2,21 @@
 
 use crate::jauge::Jauge;
 use crate::programme::{Entree, Programme};
-use crate::{Avance, Choix, Conso, Demarrage, Etat, Evenement, Genre, Ordre, Voix};
+use crate::{
+    Avance, Choix, Conso, Demarrage, Etat, Evenement, Genre, Greffe, Modele, Offre, Ordre, Voix,
+};
+use ms_core::dis;
 use ms_core::langue::l;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const BONJOUR: u64 = 1;
 const SESSION: u64 = 2;
 const CONNEXION: u64 = 3;
+const MODELE: u64 = 4;
 const PREMIERE: u64 = 10;
 /// JSON-RPC number of « sign in first ».
 const INCONNU: i64 = -32000;
@@ -56,6 +60,89 @@ fn moyens(v: &Value) -> Vec<Choix> {
         })
     };
     v.as_array().into_iter().flatten().filter_map(un).collect()
+}
+
+/// The models a session says it has, and the setting that holds them. Without a setting, they have their own request.
+fn offre(r: &Value) -> (Offre, Option<String>) {
+    let un = |m: &Value, id: &str| {
+        let id = m[id].as_str()?;
+        Some(Modele {
+            id: id.into(),
+            nom: m["name"].as_str().unwrap_or(id).into(),
+        })
+    };
+    let reglage = r["configOptions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|c| c["category"] == "model" && c["type"] == "select");
+    // Some say both ways, and the model with how hard it thinks only in the older one: the more precise is kept.
+    let nombre = |v: &Value| v.as_array().map_or(0, Vec::len);
+    let reglage =
+        reglage.filter(|c| nombre(&r["models"]["availableModels"]) <= nombre(&c["options"]));
+    let (liste, actuel): (Vec<Modele>, _) = match reglage {
+        Some(c) => {
+            // Flat, or sorted in groups.
+            let tous = c["options"].as_array().into_iter().flatten();
+            let l = tous.flat_map(|o| match o["options"].as_array() {
+                Some(g) => g.iter().filter_map(|m| un(m, "value")).collect(),
+                None => un(o, "value").into_iter().collect::<Vec<_>>(),
+            });
+            (l.collect(), &c["currentValue"])
+        }
+        None => {
+            let l = r["models"]["availableModels"].as_array();
+            (
+                l.into_iter()
+                    .flatten()
+                    .filter_map(|m| un(m, "modelId"))
+                    .collect(),
+                &r["models"]["currentModelId"],
+            )
+        }
+    };
+    let actuel = actuel.as_str().map(|id| {
+        let connu = liste.iter().find(|m| m.id == id).cloned();
+        connu.unwrap_or_else(|| Modele {
+            id: id.into(),
+            nom: id.into(),
+        })
+    });
+    let reglage = reglage.and_then(|c| c["id"].as_str().map(str::to_owned));
+    (Offre { liste, actuel }, reglage)
+}
+
+/// Opens a session only to read the models: nothing is asked, nothing is spent.
+pub fn modeles(programme: &Path, args: &[&str]) -> Result<Option<Offre>, String> {
+    let args: Vec<String> = args.iter().map(|a| (*a).into()).collect();
+    let ici = std::env::temp_dir();
+    let (_ordres, a_faire) = channel();
+    let mut p = Programme::lance(programme, &args, &ici, &[], a_faire)?;
+    p.envoie(&bonjour())?;
+    let fin = Instant::now() + Duration::from_secs(45);
+    while Instant::now() < fin {
+        let v = match p.recu.recv_timeout(Duration::from_millis(200)) {
+            Ok(Entree::Ligne(v)) if v["method"].is_null() => v,
+            Ok(Entree::Mort | Entree::Quitte) => return Err(p.derniers_mots()),
+            _ => continue,
+        };
+        match (v["id"].as_u64(), v["error"]["message"].as_str()) {
+            (Some(BONJOUR), None) => p.envoie(&requete(
+                SESSION,
+                "session/new",
+                json!({"cwd": ici, "mcpServers": []}),
+            ))?,
+            (Some(SESSION), None) => return Ok(Some(offre(&v["result"]).0)),
+            (_, Some(_)) if v["error"]["code"].as_i64() == Some(INCONNU) => return Ok(None),
+            (_, Some(m)) => return Err(m.into()),
+            _ => {}
+        }
+    }
+    Err(l(
+        "Ce programme ne répond pas. Réessaie.",
+        "This program does not answer. Try again.",
+    )
+    .into())
 }
 
 /// What a line of the session says.
@@ -129,7 +216,7 @@ pub fn entre(
     let args: Vec<String> = args.iter().map(|a| (*a).into()).collect();
     let ici = std::env::temp_dir();
     let (_ordres, a_faire) = channel();
-    let mut p = Programme::lance(programme, &args, &ici, a_faire)?;
+    let mut p = Programme::lance(programme, &args, &ici, &[], a_faire)?;
     p.envoie(&bonjour())?;
     let mut moyen = None;
     loop {
@@ -172,6 +259,15 @@ pub fn entre(
     }
 }
 
+fn perdu(ia: &str, modele: &str) -> String {
+    dis!(
+        "{} ne donne pas le modèle « {} ». Choisis-en un autre dans Modèles.",
+        "{} does not give the model “{}”. Choose another one in Models.",
+        ia,
+        modele
+    )
+}
+
 pub fn mene(
     d: &Demarrage,
     args: &[&str],
@@ -183,12 +279,8 @@ pub fn mene(
         "This program is not on this PC.",
     ))?;
     let args: Vec<String> = args.iter().map(|a| (*a).into()).collect();
-    let mut p = Programme::lance(&programme, &args, &d.dossier, ordres)?;
-    let mcp: Vec<Value> = d
-        .mcp
-        .iter()
-        .map(|(c, a)| json!({"name": "motion-studio", "command": c, "args": a, "env": []}))
-        .collect();
+    let mut p = Programme::lance(&programme, &args, &d.dossier, &[], ordres)?;
+    let mcp: Vec<Value> = d.mcp.iter().map(Greffe::acp).collect();
     let ouvre = requete(
         SESSION,
         "session/new",
@@ -198,6 +290,9 @@ pub fn mene(
     let (mut entrees, mut session, mut suivante, mut attend) =
         (Vec::new(), None::<String>, PREMIERE, Vec::<String>::new());
     let (mut consigne, mut jauge) = (Some(d.consigne.clone()), Jauge::default());
+    // The model asked for, until the program says it took it: no question leaves before.
+    let mut voulu = None::<Modele>;
+    let mut par_reglage = false;
     loop {
         let e = p.recu.recv().unwrap_or(Entree::Quitte);
         match e {
@@ -222,6 +317,12 @@ pub fn mene(
                     if let Some(e) = lis(&v["params"]["update"]) {
                         dit.dis(e);
                     }
+                    // It can change by itself, when the one in use is full.
+                    if v["params"]["update"]["sessionUpdate"] == "config_option_update" && par_reglage && voulu.is_none() {
+                        if let Some(m) = offre(&v["params"]["update"]).0.actuel {
+                            dit.dis(Evenement::Pret(Some(m.nom)));
+                        }
+                    }
                 }
                 (Some("session/request_permission"), _) => {
                     let un = |o: &Value| Some(Choix { id: o["optionId"].as_str()?.into(), nom: o["name"].as_str()?.into(), oui: o["kind"].as_str().is_some_and(|k| k.starts_with("allow")) });
@@ -244,8 +345,29 @@ pub fn mene(
                         (CONNEXION, None) => p.envoie(&ouvre)?,
                         (SESSION, None) => {
                             session = v["result"]["sessionId"].as_str().map(str::to_owned);
-                            dit.dis(Evenement::Pret(v["result"]["models"]["currentModelId"].as_str().map(str::to_owned)));
+                            let (o, reglage) = offre(&v["result"]);
+                            par_reglage = reglage.is_some();
+                            let autre = d.modele.as_deref().filter(|m| o.actuel.as_ref().is_none_or(|a| a.id != *m));
+                            match autre {
+                                None => dit.dis(Evenement::Pret(o.actuel.map(|m| m.nom))),
+                                Some(id) => {
+                                    let m = o.liste.into_iter().find(|m| m.id == id).ok_or_else(|| perdu(d.ia.nom, id))?;
+                                    let (methode, quoi) = match reglage {
+                                        Some(c) => ("session/set_config_option", json!({"sessionId": session, "configId": c, "value": id})),
+                                        None => ("session/set_model", json!({"sessionId": session, "modelId": id})),
+                                    };
+                                    p.envoie(&requete(MODELE, methode, quoi))?;
+                                    voulu = Some(m);
+                                }
+                            }
                         }
+                        (MODELE, None) => {
+                            let dit_par_elle = offre(&v["result"]).0.actuel;
+                            dit.dis(Evenement::Pret(dit_par_elle.or(voulu.take()).map(|m| m.nom)));
+                            voulu = None;
+                        }
+                        // Never another model than the one chosen, without a word.
+                        (MODELE, Some(m)) => return Err(format!("{} {m}", perdu(d.ia.nom, &voulu.map_or_else(String::new, |v| v.nom)))),
                         (SESSION, Some(_)) if v["error"]["code"].as_i64() == Some(INCONNU) && !entrees.is_empty() => dit.dis(Evenement::SeConnecter(entrees.clone())),
                         (PREMIERE.., None) => {
                             if let Some(c) = conso(&v["result"]["usage"]) {
@@ -260,8 +382,9 @@ pub fn mene(
                 _ => {}
             },
         }
-        if let Some(s) = &session {
+        if let Some(s) = session.as_ref().filter(|_| voulu.is_none()) {
             for q in attend.drain(..) {
+                let q = d.complete(q);
                 jauge.parle(&q);
                 // The first question carries who the AI is here: the protocol has no other place for it.
                 let q = consigne.take().map_or(q.clone(), |c| format!("{c}\n\n{q}"));
@@ -304,6 +427,28 @@ mod tests {
             lis(&json!({"sessionUpdate": "available_commands_update"})),
             None
         );
+    }
+
+    #[test]
+    fn says_its_models_in_the_two_known_ways() {
+        let noms = |o: &Offre| o.liste.iter().map(|m| m.nom.clone()).collect::<Vec<_>>();
+        let (o, c) = offre(
+            &json!({"models": {"currentModelId": "b", "availableModels": [{"modelId": "a", "name": "A 1"}, {"modelId": "b", "name": "B 2"}]}}),
+        );
+        assert_eq!((noms(&o), c), (vec!["A 1".into(), "B 2".into()], None));
+        assert_eq!(o.actuel.unwrap().nom, "B 2");
+        let (o, c) = offre(&json!({"configOptions": [
+            {"id": "mode", "category": "mode", "type": "select", "currentValue": "x", "options": [{"value": "x", "name": "X"}]},
+            {"id": "m", "category": "model", "type": "select", "currentValue": "a", "options": [
+                {"group": "g", "name": "G", "options": [{"value": "a", "name": "A 1"}]}, {"group": "h", "name": "H", "options": [{"value": "b", "name": "B 2"}]}]}]}));
+        assert_eq!(noms(&o), ["A 1", "B 2"]);
+        assert_eq!((o.actuel.unwrap().id, c), ("a".into(), Some("m".into())));
+        assert_eq!(offre(&json!({"sessionId": "s"})).0, Offre::default());
+        // Antigravity says both: two models in its setting, eight with how hard they think.
+        let (o, c) = offre(&json!({
+            "models": {"currentModelId": "a-high", "availableModels": [{"modelId": "a-high", "name": "A (High)"}, {"modelId": "a-low", "name": "A (Low)"}]},
+            "configOptions": [{"id": "m", "category": "model", "type": "select", "currentValue": "a", "options": [{"value": "a", "name": "A"}]}]}));
+        assert_eq!((o.actuel.unwrap().nom, c), ("A (High)".into(), None));
     }
 
     #[test]

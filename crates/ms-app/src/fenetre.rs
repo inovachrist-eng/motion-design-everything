@@ -6,17 +6,21 @@ use crate::barre::{self, Barre, Geste, Ou};
 use crate::discussion::{Discussion, Poste};
 use crate::ecran::Ecran;
 use crate::essai::{Essai, Pilote};
+use crate::harnais::{Harnais, Vu};
 use crate::modeles::{Choix, PageModeles};
 use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
+use crate::outils::PageOutils;
 use crate::reglages::{self, Vue};
 use crate::reliees::Reliees;
+use crate::rendu::pourquoi;
 use crate::style::{self, bouton_icone, icone, l, Teintes};
 use crate::trace::{self, Voulu};
 use crate::volets::Volet;
 use eframe::egui::{self, vec2, Frame, Margin, Panel, Rect, Ui, ViewportCommand};
+use ms_agents::capacites::Capacites;
 use ms_agents::ias::{nommee, Ia};
-use ms_agents::Ordre;
+use ms_agents::{Greffe, Ordre};
 use ms_films::Places;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -59,7 +63,7 @@ pub struct Ouverture {
     pub images: Vec<PathBuf>,
     pub essai: Option<Essai>,
     pub clair: bool,
-    /// `modeles`, `atelier`, `reglages`, `plan` or `code`: what to show first.
+    /// `modeles`, `skills`, `mcp`, `plugins`, `auto`, `atelier`, `reglages`, `plan` or `code`: what to show first.
     pub montre: Option<String>,
     pub taille: [f32; 2],
 }
@@ -70,6 +74,7 @@ enum Page {
     Creation,
     Atelier,
     Modeles,
+    Outils,
     Reglages,
 }
 /// The question « montage? » is asked once a film, and again when an AI has changed it.
@@ -87,9 +92,16 @@ struct Fenetre {
     discute: bool,
     barre: Barre,
     modeles: PageModeles,
+    outils: PageOutils,
+    capacites: Capacites,
+    harnais: Harnais,
+    /// What the AI can use has changed while it was working.
+    a_relancer: bool,
+    moteur: PathBuf,
+    programme: Moteur,
     reliees: Reliees,
     ia: Option<&'static Ia>,
-    modele: Option<String>,
+    modele: Option<ms_agents::Modele>,
     demande: Montage,
     vue: Vue,
     atelier: PageAtelier,
@@ -106,7 +118,7 @@ impl Fenetre {
         self.donnees.join("fenetre.json")
     }
     fn retiens(&self) {
-        let v = serde_json::json!({"ia": self.ia.map(|i| i.nom), "modele": self.modele, "sombre": self.vue.sombre, "calme": self.vue.calme});
+        let v = serde_json::json!({"ia": self.ia.map(|i| i.nom), "modele": self.modele.as_ref().map(|m| &m.id), "modele_nom": self.modele.as_ref().map(|m| &m.nom), "sombre": self.vue.sombre, "calme": self.vue.calme});
         let _ = std::fs::create_dir_all(&self.donnees)
             .and_then(|_| std::fs::write(self.reglages(), v.to_string()));
     }
@@ -114,11 +126,75 @@ impl Fenetre {
         let dossier = self.ecran.as_ref()?.film.fichier.parent()?.to_owned();
         Some(Poste {
             ia: self.ia?,
-            modele: self.modele.clone(),
+            modele: self.modele.as_ref().map(|m| m.id.clone()),
             dossier,
-            mcp: self.mcp.clone(),
+            mcp: self
+                .maison()
+                .into_iter()
+                .chain(self.capacites.greffes.iter().cloned())
+                .collect(),
+            skills: self.capacites.a_dire(),
             donnees: self.donnees.clone(),
+            moteur: self.programme.clone(),
         })
+    }
+    /// The tools of Motion Studio itself, and where the program listens now.
+    fn maison(&self) -> Option<Greffe> {
+        let (commande, args) = self.mcp.clone()?;
+        let url = self
+            .portail
+            .clone()
+            .map(|u| ("MOTION_STUDIO_API_URL".into(), u));
+        // Its light mode: the tools of a film first, the others one call away. Every tool shown is paid at each question.
+        let leger = ("MDE_OUTILS".into(), "film".into());
+        Some(Greffe {
+            nom: "motion-studio".into(),
+            commande,
+            args,
+            env: url.into_iter().chain([leger]).collect(),
+        })
+    }
+    /// What Motion Studio does by itself once the AI has worked, or a video has failed.
+    fn veille(&mut self, ctx: &egui::Context) {
+        let Some(e) = &mut self.ecran else { return };
+        let film = e.film.fichier.clone();
+        let (rendu, rate) = {
+            let etat = self.suivi.etat();
+            let id = etat
+                .ouvert
+                .as_ref()
+                .map(|o| o.id.clone())
+                .unwrap_or_default();
+            let rate = etat.rate(&id);
+            (
+                etat.rendu(&id).map(|r| r.id.clone()),
+                rate.map(|r| {
+                    (
+                        r.id.clone(),
+                        pourquoi(r.error.as_deref().unwrap_or_default()),
+                    )
+                }),
+            )
+        };
+        let vu = Vu {
+            film: &film,
+            occupe: self.discussion.occupe(),
+            bloque: self.discussion.bloquee(),
+            rendu: rendu.as_deref(),
+            rate: rate.as_ref().map(|r| (r.0.as_str(), r.1.as_str())),
+        };
+        let node = self.mcp.as_ref().map(|m| PathBuf::from(&m.0));
+        let outils = node.as_deref().map(|n| (n, self.moteur.as_path()));
+        let Some((mots, detail)) = self.harnais.suit(self.capacites.auto, &vu, outils, ctx) else {
+            return;
+        };
+        if let Some((id, _)) = rate {
+            e.echec_vu = id;
+        }
+        if let Some(p) = self.poste() {
+            self.discussion.demande(&p, &mots, Some(&detail), ctx);
+            self.discute = true;
+        }
     }
     fn prend(&mut self, ia: &'static Ia) {
         if self.ia.is_none_or(|a| a.nom != ia.nom) {
@@ -145,6 +221,7 @@ impl Fenetre {
                 self.ecran = Some(e);
                 self.suivi.regarde(fichier.parent().unwrap_or(fichier));
                 self.discussion.vide();
+                self.harnais.autre_film();
                 self.discute = false;
                 self.page = Page::Creation;
                 self.accueil.faute = None;
@@ -183,12 +260,14 @@ impl Fenetre {
             })
         });
         self.discute = true;
+        self.harnais.demande();
         self.discussion.demande(&p, mots, ou.as_deref(), ctx);
     }
     fn va(&mut self, p: Page) {
         if self.page != p {
             match p {
                 Page::Modeles => self.modeles.entre(),
+                Page::Outils => self.capacites.relis(),
                 Page::Atelier => self.atelier.entre(),
                 Page::Reglages => self.suivi.lis_systeme(),
                 Page::Accueil => self.accueil.relis(),
@@ -272,6 +351,20 @@ impl Fenetre {
             {
                 self.va(Page::Modeles);
             }
+            if bouton_icone(
+                ui,
+                icone::OUTIL,
+                l(
+                    "Outils de l’IA : skills, MCP, plugins",
+                    "Tools of the AI: skills, MCP, plugins",
+                ),
+                self.page == Page::Outils,
+                t,
+            )
+            .clicked()
+            {
+                self.va(Page::Outils);
+            }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
                 if bouton_icone(
                     ui,
@@ -351,13 +444,17 @@ impl Fenetre {
             mince: montage == Some(true),
         };
         let occupe = creation && self.discussion.occupe();
-        match self
-            .barre
-            .montre(ctx, &ou, self.ia, occupe, &self.reliees, t)
-        {
+        // What answers, as it says it, before what was asked for.
+        let modele = self.discussion.modele.clone();
+        let modele = modele.or(self.modele.as_ref().map(|m| m.nom.clone()));
+        let ia = self.ia.map(|i| (i, modele.as_deref()));
+        match self.barre.montre(ctx, &ou, ia, occupe, &self.reliees, t) {
             Some(Geste::Envoie(mots)) if creation => self.demande(ctx, &mots),
             Some(Geste::Envoie(mots)) => self.accueil.commence(&mots),
-            Some(Geste::Arrete) => self.discussion.ordonne(Ordre::Arrete),
+            Some(Geste::Arrete) => {
+                self.harnais.arrete();
+                self.discussion.ordonne(Ordre::Arrete);
+            }
             Some(Geste::Choisit(i)) => self.prend(i),
             Some(Geste::Modeles) => self.va(Page::Modeles),
             Some(Geste::Montage(m)) => {
@@ -447,6 +544,17 @@ impl eframe::App for Fenetre {
         let poste = self.poste();
         self.discussion
             .recois(poste.as_ref(), ctx.input(|i| i.time));
+        if let (Some(c), Some(ia)) = (self.discussion.connectee.take(), self.ia) {
+            if ia.porte() == ms_agents::ias::Porte::Compte {
+                self.reliees.sait(ia.nom, c);
+            }
+        }
+        if self.a_relancer && !self.discussion.occupe() {
+            // The next question starts with the new tools.
+            self.a_relancer = false;
+            self.discussion.lache();
+        }
+        self.veille(&ctx);
         // The person starts to write: the AI gets ready meanwhile.
         if let (Page::Creation, false, Some(p)) = (self.page, self.barre.saisie.is_empty(), &poste)
         {
@@ -592,8 +700,27 @@ impl eframe::App for Fenetre {
                     self.retiens();
                 }
             }
+            Page::Outils => {
+                let maison = self.maison();
+                let neuf = egui::CentralPanel::default()
+                    .frame(plat(
+                        t.page,
+                        Margin {
+                            left: 44,
+                            right: 24,
+                            top: 14,
+                            bottom: 0,
+                        },
+                    ))
+                    .show(ui, |ui| {
+                        self.outils
+                            .page(ui, &mut self.capacites, maison.as_ref(), &t)
+                    })
+                    .inner;
+                self.a_relancer |= neuf;
+            }
             Page::Modeles => {
-                let modele = self.modele.clone();
+                let modele = self.modele.as_ref().map(|m| m.id.clone());
                 let choix = egui::CentralPanel::default()
                     .frame(plat(
                         t.page,
@@ -633,7 +760,7 @@ impl eframe::App for Fenetre {
                     Page::Creation => self.ecran.as_ref().is_none_or(|e| e.vues.pretes()),
                     Page::Atelier => self.atelier.pret(),
                     Page::Reglages => self.suivi.etat().systeme.is_some(),
-                    Page::Modeles => true,
+                    Page::Modeles | Page::Outils => true,
                 };
             p.image(&ctx, pret);
         }
@@ -694,6 +821,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 mcp: mcp(&places),
                 accueil: Accueil::new(ctx, o.moteur.clone()),
                 atelier: PageAtelier::new(ctx, o.moteur.clone()),
+                programme: o.moteur.clone(),
                 suivi: Suivi::new(o.moteur, ctx),
                 ffmpeg: places.tool("ffmpeg"),
                 portail: o.portail,
@@ -706,9 +834,17 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                     ..Default::default()
                 },
                 modeles: PageModeles::default(),
+                outils: PageOutils::default(),
+                capacites: Capacites::lis(&donnees, &places.engine),
+                harnais: Harnais::default(),
+                a_relancer: false,
+                moteur: places.engine.clone(),
                 reliees: Reliees::new(ctx),
                 ia: garde["ia"].as_str().and_then(nommee),
-                modele: garde["modele"].as_str().map(str::to_owned),
+                modele: garde["modele"].as_str().map(|id| ms_agents::Modele {
+                    id: id.into(),
+                    nom: garde["modele_nom"].as_str().unwrap_or(id).into(),
+                }),
                 demande: Montage::Repondu,
                 donnees,
                 pilote: o.essai.map(Pilote::new),
@@ -725,6 +861,10 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 (Some("modeles"), _) => f.page = Page::Modeles,
                 (Some("atelier"), _) => f.va(Page::Atelier),
                 (Some("reglages"), _) => f.va(Page::Reglages),
+                (Some(o @ ("skills" | "mcp" | "plugins" | "auto")), _) => {
+                    f.va(Page::Outils);
+                    f.outils.nomme(o);
+                }
                 (Some(v), Some(e)) => {
                     (e.montage, e.volet) = (true, Volet::nomme(Some(v)));
                     f.demande = Montage::Repondu;

@@ -8,6 +8,10 @@ All notable changes to **Motion Studio** are documented in this file.
 - **A native application, in Rust.** The window is drawn by the graphics card, without a browser. Closing it leaves the program near the clock, and the renders go on. Launching the program again brings the window forward.
 - **Films as glass folders**, a bar at the bottom to say what you want, and an editing mode with a timeline, the settings of each scene and its code.
 - **Conversation with the AI**: what it reads, writes and hands over is seen step by step. Twenty-nine to choose from, with an account, with a key or on the PC, and the tokens they announce. Claude works with a key; a Claude subscription is used from Claude Code, connected from the Settings.
+- **The exact model**: the list comes from the AI itself, and the one you choose is the one that answers.
+- **Tools of the AI**: add skills, MCP servers and plugins, try them, switch them on or off. An AI on the PC or with a key can use them as well as one with an account.
+- **Automatic steps**: the engine checks the film after each change and the AI corrects what it refuses. On request, it repairs a failed video and reads its work again.
+- **Fewer tokens**: what the atelier holds is proposed before writing, tools are described when they serve, and an old reading leaves the conversation.
 - **Making and watching the video**: quality, progress, the picture being drawn, then the video with its sound. Point at the picture to say what is wrong; the AI receives it.
 - **Edit a video of me**: choose or drop a video where someone speaks. The silences go, the real voice stays, and the drawings come around the person.
 - **Atelier**: each thing is shown as what it is. A component by its picture, a sound by its wave, a style by its colours, a model of film by its acts.
@@ -16,6 +20,10 @@ All notable changes to **Motion Studio** are documented in this file.
 ### Added: installing
 - **One file to launch on Windows**: it installs, recognises the version in place, updates and uninstalls.
 - **One journal per session**, named by its dates. Measurements, nothing personal.
+
+### Fixed
+- A film made from your own video could be refused by the engine. When a video fails, the window now says why and offers to give it to the AI.
+- On Linux without a graphics card, parts of a 3D scene could stay black.
 
 ### Changed
 - The documentation and the skills are in English. `README.fr.md` stays in French, and the AI answers in the language of the person.

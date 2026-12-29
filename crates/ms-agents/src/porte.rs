@@ -2,7 +2,7 @@
 //! the person by itself. What is typed there goes to the brand; only « signed in » comes back here.
 
 use crate::ias::{Ia, Parle};
-use crate::{acp, pose};
+use crate::{acp, pose, service, Modele, Offre};
 use ms_core::langue::l;
 use std::sync::atomic::AtomicBool;
 
@@ -12,6 +12,26 @@ pub enum Avance {
     Telecharge(u64, u64),
     Demarre,
     Navigateur,
+}
+
+/// The models an AI has now. `None`: the person must sign in before it says them.
+pub fn modeles(ia: &Ia, cle: Option<&str>) -> Result<Option<Offre>, String> {
+    if let Parle::Acp(args) = ia.parle {
+        let programme = ia.trouve().ok_or(l(
+            "Ce programme n'est pas sur ce PC.",
+            "This program is not on this PC.",
+        ))?;
+        return acp::modeles(&programme, args);
+    }
+    let liste: Vec<Modele> = service::modeles(ia, cle)?
+        .into_iter()
+        .map(|id| Modele {
+            nom: id.clone(),
+            id,
+        })
+        .collect();
+    let actuel = (liste.len() == 1).then(|| liste[0].clone());
+    Ok(Some(Offre { liste, actuel }))
 }
 
 /// Blocks until the person is signed in, or `stop`. An empty fault means they gave up themselves.

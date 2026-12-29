@@ -1,8 +1,11 @@
 //! What an AI that only has words can do to the open film: read it, write its scenes, read its folder.
 
-use crate::texte;
-use ms_agents::{Genre, Outils};
+use crate::{moteur::Moteur, texte};
+use ms_agents::capacites::Skill;
+use ms_agents::{Genre, Greffe, Outils, Serveur};
+use ms_films::AtelierFound;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
@@ -10,6 +13,11 @@ pub struct Mains {
     pub dossier: PathBuf,
     /// One change at a time, or the second would write over the first.
     tour: Mutex<()>,
+    skills: Vec<Skill>,
+    greffes: Vec<Greffe>,
+    /// Started at their first use, and kept until the conversation ends.
+    ouverts: Mutex<HashMap<String, Serveur>>,
+    moteur: Option<Moteur>,
 }
 const LONG: usize = 24_000;
 
@@ -29,11 +37,51 @@ pub fn ecart(avant: &str, apres: &str) -> String {
 }
 
 impl Mains {
-    pub fn new(dossier: PathBuf) -> Self {
+    pub fn new(dossier: PathBuf, skills: Vec<Skill>, greffes: Vec<Greffe>) -> Self {
         Self {
             dossier,
             tour: Mutex::new(()),
+            skills,
+            greffes,
+            ouverts: Mutex::default(),
+            moteur: None,
         }
+    }
+    /// With the atelier at hand: what it holds is taken, not written again.
+    pub fn avec(mut self, moteur: Moteur) -> Self {
+        self.moteur = Some(moteur);
+        self
+    }
+    /// One line for each thing that helps.
+    fn ranges(l: &[AtelierFound]) -> String {
+        let une = |f: &AtelierFound| {
+            let dit: String = f.card.summary.chars().take(170).collect();
+            format!("- {} ({:?}) : {dit}", f.card.id, f.card.kind)
+        };
+        l.iter().map(une).collect::<Vec<_>>().join("\n")
+    }
+    fn serveur<T>(
+        &self,
+        nom: &str,
+        fais: impl FnOnce(&mut Serveur) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let g = self.greffes.iter().find(|g| g.nom == nom).ok_or_else(|| {
+            let l: Vec<&str> = self.greffes.iter().map(|g| g.nom.as_str()).collect();
+            format!(
+                "Il n'y a pas de serveur « {nom} ». Il y a : {}.",
+                l.join(", ")
+            )
+        })?;
+        let mut o = self.ouverts.lock().map_err(|e| e.to_string())?;
+        if !o.contains_key(nom) {
+            o.insert(nom.into(), Serveur::ouvre(g, &self.dossier)?);
+        }
+        let r = fais(o.get_mut(nom).ok_or("Serveur perdu.")?);
+        if r.is_err() {
+            // It may have stopped: the next call starts it again.
+            o.remove(nom);
+        }
+        r
     }
     fn film(&self) -> PathBuf {
         self.dossier.join("film.json")
@@ -67,45 +115,81 @@ impl Mains {
             .or(numero.filter(|n| *n < plans.len()))
             .ok_or_else(|| format!("Il n'y a pas de plan {q}. Le film en a {}.", plans.len()))
     }
-    /// A file of the film, and never one beside it.
-    fn dedans(&self, nom: &str) -> Result<PathBuf, String> {
+    /// A file of the folder, and never one beside it.
+    fn dedans(dossier: &Path, nom: &str) -> Result<PathBuf, String> {
         let p = Path::new(nom);
         if p.components()
             .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
         {
-            return Err("Seuls les fichiers du film se lisent ici.".into());
+            return Err("Seuls les fichiers de ce dossier se lisent ici.".into());
         }
-        let vrai = self
-            .dossier
+        let vrai = dossier
             .join(p)
             .canonicalize()
             .map_err(|_| format!("Il n'y a pas de fichier {nom}."))?;
-        let chez = self.dossier.canonicalize().map_err(|e| e.to_string())?;
+        let chez = dossier.canonicalize().map_err(|e| e.to_string())?;
         if vrai.starts_with(chez) {
             Ok(vrai)
         } else {
-            Err("Seuls les fichiers du film se lisent ici.".into())
+            Err("Seuls les fichiers de ce dossier se lisent ici.".into())
         }
     }
 }
 
 impl Outils for Mains {
-    fn liste(&self) -> Vec<(&'static str, &'static str, Value)> {
+    fn liste(&self) -> Vec<(&'static str, String, Value)> {
         let plan = json!({"description": "Numéro à partir de 1, ou nom du plan", "type": ["integer", "string"]});
-        vec![
+        let mut l: Vec<(&'static str, String, Value)> = [
             ("voir_film", "Donne le film en entier, sans le détail des plans : titre, direction, et pour chaque plan son nom, sa durée, sa voix et ses calques.", json!({"type": "object", "properties": {}})),
             ("lire_plan", "Donne le code JSON complet d'un plan.", json!({"type": "object", "properties": {"plan": plan}, "required": ["plan"]})),
             ("ecrire_plan", "Remplace un plan par son nouveau code JSON complet. Lis-le d'abord.", json!({"type": "object", "properties": {"plan": plan, "code": {"type": "string"}}, "required": ["plan", "code"]})),
             ("ecrire_film", "Écrit film.json en entier. Seulement pour un film qui n'existe pas encore.", json!({"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]})),
             ("lire_fichier", "Lit un fichier texte du dossier du film, comme VISION.md ou un calque.", json!({"type": "object", "properties": {"fichier": {"type": "string"}}, "required": ["fichier"]})),
         ]
+        .map(|(n, u, f)| (n, u.to_owned(), f))
+        .into();
+        if self.moteur.is_some() {
+            l.push(("chercher_atelier", "Cherche ce qui existe déjà : composants, scripts, sons, styles, leçons. À faire avant d'écrire du neuf.".into(), json!({"type": "object", "properties": {"mots": {"type": "string"}}, "required": ["mots"]})));
+            l.push(("prendre_atelier", "Copie une chose de l'atelier dans le film, avec ce qu'il lui faut, et dit comment s'en servir.".into(), json!({"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]})));
+        }
+        if !self.skills.is_empty() {
+            let noms: Vec<&str> = self.skills.iter().map(|s| s.nom.as_str()).collect();
+            l.push(("lire_skill", "Donne une méthode choisie par la personne, ou un des fichiers qu'elle cite.".into(), json!({"type": "object", "properties": {"nom": {"type": "string", "enum": noms}, "fichier": {"type": "string"}}, "required": ["nom"]})));
+        }
+        // Two doors for all the servers: their tools, sometimes a hundred, are read only when they serve.
+        if !self.greffes.is_empty() {
+            let noms: Vec<&str> = self.greffes.iter().map(|g| g.nom.as_str()).collect();
+            l.push(("voir_outils", format!("Donne les outils d'un serveur : {}. motion-studio dessine des images du film, lance le rendu et vérifie le son. Avec « outil » : comment s'en servir.", noms.join(", ")), json!({"type": "object", "properties": {"serveur": {"type": "string", "enum": noms}, "outil": {"type": "string"}}, "required": ["serveur"]})));
+            l.push(("appeler_outil", "Se sert d'un outil d'un serveur. Lis d'abord sa forme avec voir_outils.".into(), json!({"type": "object", "properties": {"serveur": {"type": "string", "enum": noms}, "outil": {"type": "string"}, "avec": {"type": "object"}}, "required": ["serveur", "outil"]})));
+        }
+        l
     }
     fn genre(&self, nom: &str) -> Genre {
         match nom {
-            "ecrire_plan" | "ecrire_film" => Genre::Ecrire,
-            "voir_film" | "lire_plan" | "lire_fichier" => Genre::Lire,
+            "ecrire_plan" | "ecrire_film" | "prendre_atelier" => Genre::Ecrire,
+            "voir_film" | "lire_plan" | "lire_fichier" | "lire_skill" => Genre::Lire,
+            "voir_outils" | "chercher_atelier" => Genre::Chercher,
+            "appeler_outil" => Genre::Lancer,
             _ => Genre::Autre,
         }
+    }
+    fn aide(&self, question: &str) -> Option<String> {
+        let m = self.moteur.as_ref()?;
+        // Where the person is comes first, in brackets: only their words are looked for.
+        let mots = match question
+            .strip_prefix('(')
+            .and_then(|q| q.split_once(")\n\n"))
+        {
+            Some((_, mots)) => mots,
+            None => question,
+        };
+        let l = m.atelier.suited(mots, 3);
+        (!l.is_empty()).then(|| {
+            format!(
+                "Déjà dans l'atelier, à reprendre si cela convient plutôt que d'écrire du neuf :\n{}",
+                Self::ranges(&l)
+            )
+        })
     }
     fn appelle(&self, nom: &str, avec: &Value) -> Result<String, String> {
         let _un = self.tour.lock();
@@ -150,9 +234,64 @@ impl Outils for Mains {
                 Ok("film.json est écrit.".into())
             }
             "lire_fichier" => {
-                let p = self.dedans(avec["fichier"].as_str().unwrap_or_default())?;
+                let p = Self::dedans(&self.dossier, avec["fichier"].as_str().unwrap_or_default())?;
                 let s = std::fs::read_to_string(p).map_err(|_| "Ce fichier n'est pas du texte.")?;
                 Ok(s.chars().take(LONG).collect())
+            }
+            "lire_skill" => {
+                let q = avec["nom"].as_str().unwrap_or_default();
+                let s = self.skills.iter().find(|s| s.nom == q);
+                let s = s.ok_or_else(|| format!("Il n'y a pas de skill « {q} »."))?;
+                let p = Self::dedans(&s.dossier, avec["fichier"].as_str().unwrap_or("SKILL.md"))?;
+                let t = std::fs::read_to_string(p).map_err(|_| "Ce fichier n'est pas du texte.")?;
+                Ok(t.chars().take(LONG).collect())
+            }
+            "voir_outils" => self.serveur(avec["serveur"].as_str().unwrap_or_default(), |s| {
+                // Their shapes weigh ten times their names: one is given only when it is asked for.
+                if let Some(q) = avec["outil"].as_str() {
+                    let o = s.outils.iter().find(|o| o.nom == q);
+                    let o = o.ok_or_else(|| format!("Ce serveur n'a pas d'outil « {q} »."))?;
+                    let usage: String = o.usage.chars().take(1500).collect();
+                    return Ok(format!("{} : {usage}\n{}", o.nom, o.forme));
+                }
+                let l: Vec<String> = s
+                    .outils
+                    .iter()
+                    .map(|o| {
+                        let dit = o.usage.split(". ").next().unwrap_or_default();
+                        let dit: String = dit.chars().take(110).collect();
+                        format!("{} : {dit}", o.nom)
+                    })
+                    .collect();
+                Ok(l.join("\n").chars().take(LONG).collect())
+            }),
+            "chercher_atelier" => {
+                let m = self.moteur.as_ref().ok_or("L'atelier n'est pas là.")?;
+                let mots = avec["mots"].as_str().unwrap_or_default();
+                let l = m.atelier.search(mots, None, 6);
+                if l.is_empty() {
+                    return Ok("Rien de proche. À écrire.".into());
+                }
+                Ok(Self::ranges(&l))
+            }
+            "prendre_atelier" => {
+                let m = self.moteur.as_ref().ok_or("L'atelier n'est pas là.")?;
+                let id = avec["id"].as_str().ok_or("Il manque l'id.")?;
+                let film = self.dossier.to_string_lossy();
+                let pris =
+                    m.rt.block_on(m.atelier.take(id, &film))
+                        .map_err(|e| e.to_string())?;
+                let note = m.atelier.detail(id).map(|d| d.body).unwrap_or_default();
+                let note: String = note.chars().take(2500).collect();
+                let pris = serde_json::to_string(&pris.items).map_err(|e| e.to_string())?;
+                Ok(format!("{pris}\n\n{note}"))
+            }
+            "appeler_outil" => {
+                let outil = avec["outil"].as_str().ok_or("Il manque l'outil.")?;
+                let nom = avec["serveur"].as_str().unwrap_or_default();
+                // A refusal of the tool is an answer: its server stays.
+                let r = self.serveur(nom, |s| Ok(s.appelle(outil, &avec["avec"])))?;
+                r.map(|t| t.chars().take(LONG).collect())
             }
             _ => Err(format!("Il n'y a pas d'outil {nom}.")),
         }
@@ -167,7 +306,7 @@ mod tests {
     fn writes_a_scene_and_never_leaves_the_film() {
         let d = std::env::temp_dir().join(format!("ms-app-mains-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        let m = Mains::new(d.clone());
+        let m = Mains::new(d.clone(), vec![], vec![]);
         assert!(m.appelle("voir_film", &json!({})).is_err());
         m.appelle(
             "ecrire_film",
@@ -203,6 +342,22 @@ mod tests {
             .appelle("lire_fichier", &json!({"fichier": "film.json"}))
             .is_ok());
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn what_the_atelier_holds_is_proposed_only_when_the_words_name_it() {
+        let d = std::env::temp_dir().join(format!("ms-app-aide-{}", std::process::id()));
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let places = ms_films::Places::find(&exe, Some(d.join("data")), Some(d.join("films")));
+        let m = rt.block_on(Moteur::seul(places)).unwrap();
+        let mains = Mains::new(d.clone(), vec![], vec![]).avec(m);
+        assert!(mains
+            .aide("(ici)\n\najoute des sous-titres")
+            .unwrap()
+            .contains("sous-titres"));
+        assert_eq!(mains.aide("bonjour"), None);
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

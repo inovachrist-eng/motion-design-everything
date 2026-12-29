@@ -25,11 +25,27 @@ Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 
 **Tu découvres MDE ?** Lis [Comment ça marche, en images](docs/COMMENT_CA_MARCHE.md), sans code. **Tu veux l'essayer ?** Prends le zip dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest).
 
+## Un atelier pour l'IA de ton choix
+
+MDE travaille pour la vidéo comme un agent travaille pour le code : l'IA lit ton film, le change, le contrôle et te montre chaque étape.
+
+| Tu choisis | Ce que ça fait |
+| --- | --- |
+| **L'IA, et son modèle précis** | Sur ton PC avec Ollama ou LM Studio, avec une clé, ou avec un compte que tu as déjà, comme Antigravity. Le modèle choisi est celui qui répond |
+| **Les skills** | Des méthodes, dans un dossier avec un `SKILL.md`. L'IA en lit une seulement quand ta demande en a besoin |
+| **Les serveurs MCP** | Des programmes qui lui donnent d'autres outils. Colle leur texte `mcp.json` ou leur commande |
+| **Les plugins** | Un dossier qui apporte ensemble des skills et des serveurs. Ses serveurs restent éteints jusqu'à ce que tu les allumes |
+| **Les automatismes** | Le moteur contrôle le film après chaque changement, et l'IA corrige ce qu'il refuse. Si tu le veux, elle répare aussi une vidéo ratée et relit son travail |
+
+Il est fait pour les petits PC et les petits budgets. Ce que l'atelier contient déjà est proposé avant d'écrire du neuf, un outil n'est décrit que quand il sert, et ce qui a été lu il y a longtemps quitte la discussion. La liste des outils envoyée à l'IA est passée de 51 747 à 18 665 signes (mesuré).
+
+MDE est aussi lui-même un serveur MCP : Claude Code et d'autres peuvent le piloter de l'extérieur.
+
 ## Où est quoi
 
 | Dossier | Ce qu'on y trouve | Langage |
 | --- | --- | --- |
-| [`crates/ms-app`](crates/ms-app) | **La fenêtre** : films, montage, discussion avec l'IA, atelier, modèles, réglages | Rust (egui) |
+| [`crates/ms-app`](crates/ms-app) | **La fenêtre** : films, montage, discussion avec l'IA, ses outils et ses modèles, atelier, réglages | Rust (egui) |
 | [`crates/`](crates) | **Le programme** : ouvre la fenêtre, sert l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
 | [`portail/`](portail) | **L'ancien portail**, dans le navigateur : les voix et les mises en page y sont encore | React |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |

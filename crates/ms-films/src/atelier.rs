@@ -89,6 +89,9 @@ const GAPS: &str = "manques.jsonl";
 const FORMER: &str = ".anciens";
 /// Under this, only a common word brought it.
 const NEAR: f64 = 0.25;
+/// From here on, it is worth proposing without being asked.
+const SURE: f64 = 0.8;
+const SAID: &str = "mots : ";
 /// A long demand is not worse than a short one: beyond this many words, more words cost nothing.
 const ENOUGH_WORDS: usize = 5;
 
@@ -946,6 +949,14 @@ impl Atelier {
         Self::found(&self.mind(), ask, kind, limit)
     }
 
+    /// What to propose without being asked: only what the words name, and well.
+    pub fn suited(&self, ask: &str, limit: usize) -> Vec<AtelierFound> {
+        let mut found = self.search(ask, None, 12);
+        found.retain(|f| f.score >= SURE && f.why.starts_with(SAID));
+        found.truncate(limit);
+        found
+    }
+
     fn found(mind: &Mind, ask: &str, kind: Option<AtelierKind>, limit: usize) -> Vec<AtelierFound> {
         let all = &mind.items;
         let asked = words_of(ask);
@@ -984,7 +995,7 @@ impl Atelier {
                 let ease = if c.adjustable { 1.2 } else { 1.0 };
                 let words = asked.len().min(ENOUGH_WORDS.max(said.len())) as f64;
                 let score = score / words * (0.3 + 0.7 * c.life) * ease;
-                found.insert(&c.id, (score, format!("mots : {}", said.join(", "))));
+                found.insert(&c.id, (score, format!("{SAID}{}", said.join(", "))));
             }
         }
         if !asked.is_empty() {

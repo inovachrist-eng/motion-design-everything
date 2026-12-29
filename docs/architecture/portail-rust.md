@@ -27,7 +27,8 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Workspace: the film takes the space, the chat bar is at the bottom | Written |
 | Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end | Written. The recorded voice does not follow the shots |
 | Chat: thinking, steps, sub-agents, permission, connection | Written |
-| Models page: 29 AIs, keys, models, usage | Written |
+| Models page: 29 AIs, keys, exact model, usage | Written. The real Antigravity gave its 8 models and accepted the change |
+| "Tools of the AI" page: skills, MCP servers, plugins, automatic steps | Written (`outils.rs`). Not yet tried with a real AI at work on a film |
 | One-click connection: the browser opens, the missing program is installed | Written for ChatGPT, Copilot, Grok and OpenCode; Antigravity, already installed, connects the same way. Gemini, Cursor, Kimi, Vibe and Qwen send to their own page |
 | Gauge of the AI's memory, in the conversation | Written |
 | Making the video: quality, progress, stop, the picture being drawn | Written (`rendu.rs`) |
@@ -41,6 +42,20 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Linux | Built and tested on GitHub's machines. The window was not seen on a real Linux desktop |
 
 The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
+
+**The exact model.** With an account, the program gives its own list (`session/new`), and the choice is sent before the first question. If it refuses, the conversation stops and says so: never another model without a word.
+
+**The tools of the AI** (`capacites.rs`, `mcp.rs`, then `outils.rs` for the page). Kept in `capacites.json`, `skills/` and `plugins/` in the data folder. A program with an account receives the servers as they are. An AI with a key or on the PC has two doors, `voir_outils` and `appeler_outil`: a server is started at its first use. The values of `env` go in the Windows vault; a command that carries a key is refused. Not taken yet: servers at an internet address, the hooks and commands of plugins, and keeping keys on Linux.
+
+**The automatic steps** (`harnais.rs`). After a change of `film.json`, `validate-mde.mjs` reads it in about a second (measured). A refusal goes back to the AI, two times at most. Repairing a failed video and reading the film again cost tokens: they are off until the person switches them on.
+
+**Fewer tokens** (`service.rs`, `mains.rs`). At each step, an AI reads the whole conversation again.
+- What was read or written long ago is replaced by its first words once the conversation passes 120,000 characters, or 55% of a smaller memory. It is done by half and in one go, so the start stays the same in between and the services that keep it charge less for it.
+- One result never takes more than half of the room left.
+- `voir_outils` gives names and one sentence, and the shape of a tool only when asked: 2,140 characters instead of 44,421 for the tools of Motion Studio (measured).
+- Its own server starts in its light mode, `MDE_OUTILS=film`: 20 tools shown, the others one call away.
+- The atelier is searched with the words of each request. What fits well is named, three things at most, and `prendre_atelier` copies it into the film.
+- Under 12,000 tokens of memory, the gauge says how to enlarge it.
 
 **"Se connecter"** (Connect) (`porte.rs`, `pose.rs`). If the brand's program is missing, the application takes the official package on npm, at the version named by the main package, checks its SHA-512 fingerprint, then stores it in `ia/` in the data folder. Without a correct fingerprint, nothing is kept. The program then opens the browser; only "connected" comes back to the application. It stops with the window. There is no update of these programs yet.
 

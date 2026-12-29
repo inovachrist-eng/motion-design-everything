@@ -2,7 +2,7 @@
 
 use eframe::egui::Context;
 use ms_agents::ias::{Ia, Parle, Porte, TOUTES};
-use ms_agents::{cles, modeles, Avance};
+use ms_agents::{cles, modeles, Avance, Offre};
 use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +16,7 @@ pub struct Etat {
     pub cle: bool,
     /// Its local service answers.
     pub ouvert: bool,
-    /// Known once the person signed in from here: a program says it only when it is opened.
+    /// A program says it only when it is opened.
     pub connectee: Option<bool>,
 }
 impl Etat {
@@ -28,7 +28,8 @@ impl Etat {
         }
     }
 }
-pub type Modeles = Result<Vec<String>, String>;
+/// `None`: it says them once the person has signed in.
+pub type Modeles = Result<Option<Offre>, String>;
 enum Recu {
     Etats(Vec<Etat>),
     Vu,
@@ -48,8 +49,8 @@ pub struct Reliees {
     /// The models each AI said it has, or why it did not say.
     pub modeles: Vec<(&'static str, Option<Modeles>)>,
     entrees: Vec<Entree>,
-    /// Those the person signed in with since the window opened.
-    connues: Vec<&'static str>,
+    /// Those that said, since the window opened, whether the person is signed in.
+    connues: Vec<(&'static str, bool)>,
     /// Sign-ins that ended, for the window to act on.
     pub finies: Vec<(&'static Ia, Result<(), String>)>,
     envoi: Sender<Recu>,
@@ -160,7 +161,9 @@ impl Reliees {
                 Recu::Entree(ia, fin) => {
                     self.entrees.retain(|e| e.nom != ia.nom);
                     if fin.is_ok() {
-                        self.connues.push(ia.nom);
+                        self.sait(ia.nom, true);
+                        // It says its models now.
+                        self.modeles.retain(|m| m.0 != ia.nom);
                     }
                     if let Some(i) = TOUTES.iter().position(|j| j.nom == ia.nom) {
                         self.etats[i].programme = ia.trouve();
@@ -170,6 +173,9 @@ impl Reliees {
                 }
                 Recu::Vu => self.regarde = false,
                 Recu::Modeles(nom, m) => {
+                    if let Ok(o) = &m {
+                        self.sait(nom, o.is_some());
+                    }
                     if let Some(place) = self.modeles.iter_mut().find(|p| p.0 == nom) {
                         place.1 = Some(m);
                     }
@@ -177,12 +183,24 @@ impl Reliees {
             }
         }
     }
+    pub fn sait(&mut self, nom: &'static str, connectee: bool) {
+        self.connues.retain(|c| c.0 != nom);
+        self.connues.push((nom, connectee));
+        self.retient();
+    }
     fn retient(&mut self) {
         for (i, e) in TOUTES.iter().zip(&mut self.etats) {
-            if self.connues.contains(&i.nom) && e.programme.is_some() {
-                e.connectee = Some(true);
+            if e.programme.is_some() && i.porte() == Porte::Compte {
+                e.connectee = self.connues.iter().find(|c| c.0 == i.nom).map(|c| c.1);
             }
         }
+    }
+    pub fn a_connecter(&self, ia: &Ia) -> bool {
+        let e = TOUTES
+            .iter()
+            .zip(&self.etats)
+            .find(|(i, _)| i.nom == ia.nom);
+        e.is_some_and(|(_, e)| e.connectee == Some(false))
     }
     pub fn pretes(&self) -> impl Iterator<Item = &'static Ia> + '_ {
         TOUTES

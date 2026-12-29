@@ -53,6 +53,8 @@ pub(crate) struct Ecran {
     pub note: Option<([f32; 2], String)>,
     /// Words ready for the AI.
     pub a_dire: Option<String>,
+    /// The failed video the person already knows about.
+    pub echec_vu: String,
 }
 
 pub(crate) fn heure(t: f32) -> String {
@@ -123,6 +125,7 @@ impl Ecran {
             commente: false,
             note: None,
             a_dire: None,
+            echec_vu: String::new(),
         })
     }
     /// Width over height.

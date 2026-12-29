@@ -1,12 +1,16 @@
 //! The conversation with the AI that works on the film: what it says, and each thing it does.
 
 use crate::mains::Mains;
+use crate::moteur::Moteur;
 use crate::style::l;
-use ms_agents::ias::Ia;
-use ms_agents::{conso, Choix, Conso, Demarrage, Etat, Evenement, Genre, Lien, Memoire, Ordre};
+use ms_agents::capacites::Skill;
+use ms_agents::ias::{Ia, Porte};
+use ms_agents::{
+    conso, Choix, Conso, Demarrage, Etat, Evenement, Genre, Greffe, Lien, Memoire, Ordre,
+};
 use ms_core::dis;
 use serde_json::Value;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Debug, PartialEq)]
@@ -47,8 +51,10 @@ pub struct Poste {
     pub ia: &'static Ia,
     pub modele: Option<String>,
     pub dossier: PathBuf,
-    pub mcp: Option<(String, Vec<String>)>,
+    pub mcp: Vec<Greffe>,
+    pub skills: Vec<Skill>,
     pub donnees: PathBuf,
+    pub moteur: Moteur,
 }
 #[derive(Default)]
 pub struct Discussion {
@@ -56,6 +62,8 @@ pub struct Discussion {
     pub tours: Vec<Tour>,
     /// The model that answers, as it names itself.
     pub modele: Option<String>,
+    /// Whether the person is signed in to it, once it has said so.
+    pub connectee: Option<bool>,
     /// How full its memory is, as it last said.
     pub memoire: Option<Memoire>,
     /// The film has changed since the person last looked at the montage.
@@ -70,8 +78,8 @@ pub struct Discussion {
     pub attente: Option<&'static str>,
 }
 
-pub fn consigne(dossier: &Path) -> String {
-    format!(
+pub fn consigne(p: &Poste) -> String {
+    let mut c = format!(
         "Tu travailles dans Motion Studio, un logiciel qui fait des vidéos. Le film ouvert est dans {}. \
 Son fichier film.json décrit tout : le titre, la direction, et les plans (« scenes »), chacun avec son nom (id), sa durée en secondes (durationSec), \
 sa voix (voiceover), ses calques (layers) et ses repères (cues). L'idée de la personne est dans VISION.md. \
@@ -79,8 +87,20 @@ Regarde le film avant de le changer. Change seulement ce qui est demandé, et ga
 Si tu as les outils de Motion Studio, commence par lire son guide avec get_skill. \
 Confie à un spécialiste ce qui gagne à l'être : écriture, image, son, relecture. \
 Réponds dans la langue de la personne, en peu de mots : ce que tu as fait, puis ce qui reste. Ne dis jamais qu'une chose est faite si elle ne l'est pas.",
-        dossier.display()
-    )
+        p.dossier.display()
+    );
+    if !p.skills.is_empty() {
+        c += "\n\nLa personne a choisi ces méthodes. Lis celle qui sert à la demande avant de commencer, et seulement celle-là :";
+        for s in &p.skills {
+            let dit: String = s.dit.chars().take(240).collect();
+            c += &format!("\n- {} : {dit}", s.nom);
+            // An AI with its own program reads the file; the others have a tool for it.
+            if p.ia.porte() == Porte::Compte {
+                c += &format!(" ({})", s.dossier.join("SKILL.md").display());
+            }
+        }
+    }
+    c
 }
 
 /// The name of a step, for a person.
@@ -106,8 +126,14 @@ fn clair(nom: &str) -> String {
         "project_write" => l("Écrit le film", "Writes the film"),
         "project_preview" => l("Dessine des images", "Draws pictures"),
         "project_render" => l("Lance le rendu", "Starts the render"),
+        "lire_skill" => l("Lit une méthode", "Reads a method"),
+        "voir_outils" => l("Regarde les outils", "Looks at the tools"),
+        "appeler_outil" => l("Se sert d’un outil", "Uses a tool"),
+        "atelier_use" | "prendre_atelier" => l("Prend dans l’atelier", "Takes from the atelier"),
         "check_sound" => l("Écoute le son", "Listens to the sound"),
-        "atelier_search" => l("Cherche dans l’atelier", "Searches the atelier"),
+        "atelier_search" | "chercher_atelier" => {
+            l("Cherche dans l’atelier", "Searches the atelier")
+        }
         _ => return nom.replace('_', " "),
     }
     .into()
@@ -266,6 +292,11 @@ impl Discussion {
     pub fn occupe(&self) -> bool {
         self.tours.last().is_some_and(|t| t.a.is_none())
     }
+    /// The last answer ended badly, or the person has to do something: nothing goes on by itself.
+    pub fn bloquee(&self) -> bool {
+        let fin = self.tours.last().and_then(|t| t.blocs.last());
+        self.ratee || matches!(fin, Some(Bloc::Faute(_) | Bloc::Connexion(_)))
+    }
     /// Another AI, another model or another film: the next question starts afresh.
     pub fn lache(&mut self) {
         self.lien = None;
@@ -290,10 +321,13 @@ impl Discussion {
             Lien::ouvre(Demarrage {
                 ia: p.ia,
                 dossier: p.dossier.clone(),
-                consigne: consigne(&p.dossier),
+                consigne: consigne(p),
                 modele: p.modele.clone(),
                 mcp: p.mcp.clone(),
-                outils: Arc::new(Mains::new(p.dossier.clone())),
+                outils: Arc::new(
+                    Mains::new(p.dossier.clone(), p.skills.clone(), p.mcp.clone())
+                        .avec(p.moteur.clone()),
+                ),
                 reveille: Arc::new(move || ctx.request_repaint()),
             })
         });
@@ -357,7 +391,11 @@ impl Discussion {
     pub fn recois(&mut self, p: Option<&Poste>, maintenant: f64) {
         while let Some(e) = self.lien.as_ref().and_then(Lien::suivant) {
             match &e {
-                Evenement::Pret(m) => self.modele = m.clone().or(self.modele.take()),
+                Evenement::Pret(m) => {
+                    self.modele = m.clone().or(self.modele.take());
+                    self.connectee = Some(true);
+                }
+                Evenement::SeConnecter(_) => self.connectee = Some(false),
                 Evenement::Memoire(m) => self.memoire = Some(*m),
                 Evenement::Pas {
                     genre: Some(Genre::Ecrire),

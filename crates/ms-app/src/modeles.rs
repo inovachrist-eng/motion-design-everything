@@ -10,7 +10,7 @@ use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, Frame, Margin, Rect, ScrollArea, Sense, TextEdit, Ui,
 };
 use ms_agents::ias::{Ia, Porte, TOUTES};
-use ms_agents::{cles, conso, Avance};
+use ms_agents::{cles, conso, Avance, Modele};
 use ms_core::dis;
 use std::path::Path;
 
@@ -27,7 +27,7 @@ pub struct PageModeles {
 }
 pub enum Choix {
     Prend(&'static Ia),
-    Modele(Option<String>),
+    Modele(Option<Modele>),
 }
 
 struct Somme {
@@ -77,10 +77,10 @@ fn etat(i: &Ia, e: &Etat) -> &'static str {
         (Porte::Compte, true, _) if e.connectee == Some(false) => {
             l("pas connecté", "not signed in")
         }
-        (Porte::Compte, true, _) if e.connectee == Some(true) => "connecté",
+        (Porte::Compte, true, _) if e.connectee == Some(true) => l("connecté", "signed in"),
         (Porte::Compte, true, _) => l("trouvé sur ce PC", "found on this PC"),
         (Porte::Compte, ..) => "",
-        (Porte::Ici, true, _) => "ouvert",
+        (Porte::Ici, true, _) => l("ouvert", "open"),
         (Porte::Ici, _, true) => l("installé, fermé", "installed, closed"),
         (Porte::Ici, ..) => "",
         (Porte::Cle, true, _) => l("clé gardée par Windows", "key kept by Windows"),
@@ -423,7 +423,7 @@ impl PageModeles {
         }
     }
 
-    /// The models of the AI at work. The first choice lets the brand decide.
+    /// The models of the AI at work. The first choice is the one that answers when nobody chooses.
     fn modeles(
         &mut self,
         ui: &mut Ui,
@@ -433,51 +433,79 @@ impl PageModeles {
         t: &Teintes,
         choix: &mut Option<Choix>,
     ) {
-        let liste: Vec<String> = match ia.porte() {
-            // They say their models only once a conversation is open.
-            Porte::Compte => return,
-            _ => match r.modeles_de(ia.nom) {
-                None => {
-                    r.demande_modeles(ui.ctx(), ia);
-                    return;
-                }
-                Some(None) => {
-                    ui.label(phrase(
-                        l(
-                            "Je demande la liste de ses modèles.",
-                            "Asking for the list of its models.",
-                        ),
-                        13.0,
-                        t.doux,
-                    ));
-                    return;
-                }
-                Some(Some(Err(e))) => {
-                    ui.label(phrase(e.as_str(), 13.0, t.mal));
-                    ui.add_space(8.0);
-                    return;
-                }
-                Some(Some(Ok(l))) => l.clone(),
-            },
+        let offre = match r.modeles_de(ia.nom) {
+            None => {
+                r.demande_modeles(ui.ctx(), ia);
+                return;
+            }
+            Some(None) => {
+                ui.label(phrase(
+                    l(
+                        "Je demande la liste de ses modèles.",
+                        "Asking for the list of its models.",
+                    ),
+                    13.0,
+                    t.doux,
+                ));
+                ui.add_space(8.0);
+                return;
+            }
+            Some(Some(Err(e))) => {
+                ui.label(phrase(e.as_str(), 13.0, t.mal));
+                ui.add_space(8.0);
+                return;
+            }
+            Some(Some(Ok(None))) => {
+                ui.label(phrase(
+                    dis!(
+                        "Connecte-toi : {} donne la liste de ses modèles juste après.",
+                        "Sign in: {} gives the list of its models right after.",
+                        ia.nom
+                    ),
+                    13.0,
+                    t.doux,
+                ));
+                ui.add_space(8.0);
+                return;
+            }
+            Some(Some(Ok(Some(o)))) => o.clone(),
         };
         ui.add_space(4.0);
+        let seule = offre.actuel.is_none() && ia.porte() != Porte::Compte;
+        if seule && modele.is_none() {
+            ui.label(phrase(
+                l(
+                    "Choisis le modèle qui te répondra.",
+                    "Choose the model that will answer you.",
+                ),
+                13.0,
+                t.encre,
+            ));
+            ui.add_space(4.0);
+        }
         ScrollArea::vertical()
             .id_salt(("modeles", ia.nom))
             .max_height(150.0)
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                    if puce(ui, "", l("Son choix", "Its choice"), modele.is_none(), t)
-                        .on_hover_text(l(
-                            "La marque choisit le modèle",
-                            "The brand chooses the model",
-                        ))
-                        .clicked()
-                    {
-                        *choix = Some(Choix::Modele(None));
+                    if !seule {
+                        let nom = offre.actuel.as_ref().map_or_else(
+                            || l("Par défaut", "Default").to_owned(),
+                            |m| dis!("Par défaut : {}", "Default: {}", m.nom),
+                        );
+                        if puce(ui, "", &nom, modele.is_none(), t)
+                            .on_hover_text(l(
+                                "Le modèle qui répond si tu n’en choisis pas",
+                                "The model that answers when you do not choose",
+                            ))
+                            .clicked()
+                        {
+                            *choix = Some(Choix::Modele(None));
+                        }
                     }
-                    for m in &liste {
-                        if puce(ui, "", m, modele == Some(m), t).clicked() {
+                    for m in &offre.liste {
+                        if puce(ui, "", &m.nom, modele == Some(m.id.as_str()), t).clicked() {
                             *choix = Some(Choix::Modele(Some(m.clone())));
                         }
                     }

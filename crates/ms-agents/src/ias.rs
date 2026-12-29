@@ -290,6 +290,14 @@ fn dossiers() -> Vec<PathBuf> {
     }
     d
 }
+/// A program by its name, as a terminal finds it, or by its whole path.
+pub fn programme(nom: &str) -> Option<PathBuf> {
+    let p = Path::new(nom);
+    if p.is_absolute() {
+        return p.is_file().then(|| p.into());
+    }
+    dans(&dossiers(), nom)
+}
 impl Ia {
     /// Who makes it, for a person.
     pub fn chez(&self) -> &'static str {

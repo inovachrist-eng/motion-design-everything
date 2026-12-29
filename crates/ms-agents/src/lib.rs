@@ -5,19 +5,21 @@
 //! receives those of the caller (`Outils`), and can hand a task to a sub-agent.
 
 mod acp;
+pub mod capacites;
 pub mod cles;
 pub mod conso;
 pub mod ias;
 mod jauge;
+mod mcp;
 mod porte;
 mod pose;
 mod programme;
 mod service;
 pub use acp::par_navigateur;
 pub use jauge::Memoire;
-pub use porte::{entre, Avance};
+pub use mcp::{Greffe, Outil, Serveur};
+pub use porte::{entre, modeles, Avance};
 pub use pose::range_dans;
-pub use service::modeles;
 
 use serde_json::Value;
 use std::path::PathBuf;
@@ -53,6 +55,18 @@ pub struct Choix {
     pub id: String,
     pub nom: String,
     pub oui: bool,
+}
+/// A model of an AI: how to ask for it, and its name for a person.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Modele {
+    pub id: String,
+    pub nom: String,
+}
+/// The models an AI has, and the one that answers when nobody chooses.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Offre {
+    pub liste: Vec<Modele>,
+    pub actuel: Option<Modele>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Evenement {
@@ -96,9 +110,13 @@ pub enum Ordre {
 /// What an AI without hands can do. Called from its own thread.
 pub trait Outils: Send + Sync {
     /// Name, use, and the shape of what it receives.
-    fn liste(&self) -> Vec<(&'static str, &'static str, Value)>;
+    fn liste(&self) -> Vec<(&'static str, String, Value)>;
     fn genre(&self, nom: &str) -> Genre;
     fn appelle(&self, nom: &str, avec: &Value) -> Result<String, String>;
+    /// What is already made and fits this question, in a few words: reusing it costs less than writing it again.
+    fn aide(&self, _question: &str) -> Option<String> {
+        None
+    }
 }
 
 /// Roles a task can be handed to. The same for every AI that can delegate.
@@ -115,12 +133,23 @@ pub struct Demarrage {
     pub dossier: PathBuf,
     /// Who it is and what is expected of it.
     pub consigne: String,
+    /// The `id` of the model the person chose.
     pub modele: Option<String>,
-    /// The MCP server of Motion Studio, for the programs that take one.
-    pub mcp: Option<(String, Vec<String>)>,
+    /// The servers of tools, the one of Motion Studio first, for the programs that take them.
+    pub mcp: Vec<Greffe>,
     pub outils: Arc<dyn Outils>,
     /// Told each time an event waits.
     pub reveille: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl Demarrage {
+    /// The question, then what can be reused for it.
+    fn complete(&self, question: String) -> String {
+        match self.outils.aide(&question) {
+            Some(a) => format!("{question}\n\n({a})"),
+            None => question,
+        }
+    }
 }
 
 /// An open conversation. Letting it go stops the program behind it.

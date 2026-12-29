@@ -21,8 +21,25 @@ pub(crate) struct Faits {
     pub peut: bool,
     pub video: bool,
     pub rendu: Option<Render>,
+    /// The last one asked for, when it could not be made.
+    pub rate: Option<Render>,
     pub retours: Vec<Remark>,
     pub qualite: String,
+}
+
+/// The words of the engine that name the fault, out of a report written for programs.
+pub(crate) fn pourquoi(rapport: &str) -> String {
+    let nommee = rapport.split("\"error\"").nth(1).unwrap_or(rapport);
+    let dit = nommee
+        .split_once("\"message\": \"")
+        .and_then(|(_, m)| m.split_once("\",\n"))
+        .map(|(m, _)| m.replace("\\\"", "\""));
+    let dit = dit.or_else(|| {
+        let mut l = rapport.lines().map(str::trim);
+        l.rfind(|l| l.chars().any(char::is_alphabetic))
+            .map(str::to_owned)
+    });
+    dit.map_or_else(|| "?".into(), |m| m.chars().take(400).collect())
 }
 
 /// A line of a menu: what is chosen, and what it is for.
@@ -71,6 +88,7 @@ impl Ecran {
         };
         let f = Faits {
             rendu: e.rendu(&o.id).cloned(),
+            rate: e.rate(&o.id).filter(|r| r.id != self.echec_vu).cloned(),
             peut: o.peut,
             video: o.video.is_some(),
             retours: o.retours.into_iter().filter(|r| !r.done).collect(),
@@ -204,6 +222,9 @@ impl Ecran {
             {
                 s.rends(&f.id, &f.qualite);
             }
+            if let Some(r) = &f.rate {
+                self.echec(ui, r, t);
+            }
         }
         if f.video {
             ui.add_space(6.0);
@@ -244,6 +265,61 @@ impl Ecran {
                 (self.lecture, self.commente, self.dernier) = (false, false, -1.0);
             }
         }
+    }
+
+    /// A video that could not be made says why, and offers to hand it to the AI.
+    fn echec(&mut self, ui: &mut Ui, r: &Render, t: &Teintes) {
+        let mots = pourquoi(r.error.as_deref().unwrap_or_default());
+        ui.add_space(6.0);
+        let rep = puce(
+            ui,
+            icone::ALERTE,
+            l(
+                "La vidéo n’a pas pu être faite",
+                "The video could not be made",
+            ),
+            true,
+            t,
+        );
+        Popup::menu(&rep)
+            .gap(6.0)
+            .frame(
+                Frame::new()
+                    .fill(t.surface)
+                    .corner_radius(14.0)
+                    .inner_margin(Margin::same(16))
+                    .stroke((1.0, t.filet))
+                    .shadow(ombre(120)),
+            )
+            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                ui.set_width(320.0);
+                ui.label(texte(
+                    l("Ce que dit le moteur", "What the engine says"),
+                    13.0,
+                    640.0,
+                    t.encre,
+                ));
+                ui.vertical(|ui| ui.label(phrase(mots.as_str(), 13.5, t.doux)));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if bouton(ui, l("Demander à l’IA", "Ask the AI"), true, t).clicked() {
+                        self.a_dire = Some(format!(
+                            "{} {mots}",
+                            l(
+                                "La vidéo n’a pas pu être faite. Corrige le film. Le moteur dit :",
+                                "The video could not be made. Fix the film. The engine says:"
+                            )
+                        ));
+                        self.echec_vu.clone_from(&r.id);
+                        ui.close();
+                    }
+                    if puce(ui, "", l("Masquer", "Hide"), false, t).clicked() {
+                        self.echec_vu.clone_from(&r.id);
+                        ui.close();
+                    }
+                });
+            });
     }
 
     /// The places the person pointed at, and the one being written.
@@ -294,13 +370,11 @@ impl Ecran {
                 )
                 .show(|ui| {
                     ui.set_width(270.0);
-                    ui.label(phrase(r.text.as_str(), 14.0, t.encre));
+                    // In a menu, a line is stretched to both sides: words are not.
+                    ui.vertical(|ui| ui.label(phrase(r.text.as_str(), 14.0, t.encre)));
                     if let Some(a) = &r.answer {
-                        ui.label(phrase(
-                            format!("{} {a}", l("L’IA :", "The AI:")),
-                            13.0,
-                            t.doux,
-                        ));
+                        let dit = format!("{} {a}", l("L’IA :", "The AI:"));
+                        ui.vertical(|ui| ui.label(phrase(dit, 13.0, t.doux)));
                     }
                     if bouton(ui, l("C’est réglé", "It is fixed"), false, t).clicked() {
                         s.regle(&f.id, &r.id);
@@ -405,5 +479,18 @@ impl Ecran {
             }
             self.commente = false;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pourquoi;
+
+    #[test]
+    fn a_failure_is_said_in_one_sentence() {
+        let r = "\"actual\": \"mde/v5\"\n },\n {\n \"severity\": \"error\",\n \"code\": \"X\",\n \"message\": \"Import \\\"a\\\" is never used.\",\n \"suggestion\": \"Use it.\"\n }";
+        assert_eq!(pourquoi(r), "Import \"a\" is never used.");
+        assert_eq!(pourquoi("  at x\npolice absente\n}\n"), "police absente");
+        assert_eq!(pourquoi(""), "?");
     }
 }

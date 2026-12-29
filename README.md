@@ -25,11 +25,27 @@ Everything runs on your computer, on `127.0.0.1`.
 
 **New to MDE?** Read [How it works, in pictures](docs/COMMENT_CA_MARCHE.md), no code involved. **Want to try it?** Take the zip from the [latest release](https://github.com/inovachrist-eng/motion-design-everything/releases/latest).
 
+## A workshop for the AI you choose
+
+MDE works for video the way a coding agent works for code: the AI reads your film, changes it, checks it and tells you each step.
+
+| You choose | What it does |
+| --- | --- |
+| **The AI, and its exact model** | On your PC with Ollama or LM Studio, with a key, or with an account you already have such as Antigravity. The model you pick is the one that answers |
+| **Skills** | Methods in a folder with a `SKILL.md`. The AI reads one only when your request needs it |
+| **MCP servers** | Programs that give it more tools. Paste their `mcp.json` text or their command |
+| **Plugins** | A folder that brings skills and servers together. Its servers stay off until you switch them on |
+| **Automatic steps** | The engine checks the film after each change, and the AI corrects what it refuses. On request, it also repairs a failed video and reads its work again |
+
+It is made for small computers and small budgets. What the atelier already holds is proposed before anything is written again, tools are described only when they serve, and what was read long ago leaves the conversation. The list of tools sent to the AI went from 51,747 to 18,665 characters (measured).
+
+MDE is also an MCP server itself: Claude Code and others can drive it from outside.
+
 ## What is where
 
 | Folder | What you find there | Language |
 | --- | --- | --- |
-| [`crates/ms-app`](crates/ms-app) | **The window**: films, editing, conversation with the AI, atelier, models, settings | Rust (egui) |
+| [`crates/ms-app`](crates/ms-app) | **The window**: films, editing, conversation with the AI, its tools and models, atelier, settings | Rust (egui) |
 | [`crates/`](crates) | **The program**: opens the window, serves the API and the icon, keeps the render queue. **The 3D engine** ([`ms-scene`](crates/ms-scene)) draws the scenes that have volume | Rust |
 | [`portail/`](portail) | **The former portal**, in the browser: voices and layouts are still there | React |
 | [`packages/`](packages) | **The video engines**: drawing, animation, checks, sound | TypeScript |

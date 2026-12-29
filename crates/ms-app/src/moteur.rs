@@ -70,6 +70,14 @@ impl Etat {
             r.film_id == film && matches!(r.status, RenderStatus::Queued | RenderStatus::Running)
         })
     }
+    /// The last video asked for, when it could not be made.
+    pub fn rate(&self, film: &str) -> Option<&Render> {
+        let siens = self.file.as_ref()?.renders.iter();
+        siens
+            .filter(|r| r.film_id == film)
+            .max_by(|a, b| a.created_at.cmp(&b.created_at))
+            .filter(|r| r.status == RenderStatus::Failed)
+    }
     fn change(&mut self, r: Render) {
         let Some(f) = &mut self.file else { return };
         match f.renders.iter_mut().find(|x| x.id == r.id) {

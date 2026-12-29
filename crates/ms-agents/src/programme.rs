@@ -78,6 +78,7 @@ impl Programme {
         programme: &Path,
         args: &[String],
         dossier: &Path,
+        env: &[(String, String)],
         ordres: Receiver<Ordre>,
     ) -> Result<Self, String> {
         let mut c = Command::new(programme);
@@ -87,6 +88,7 @@ impl Programme {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         sans_fenetre(&mut c);
+        c.envs(env.iter().map(|(n, v)| (n, v)));
         let mut enfant = c.spawn().map_err(|e| {
             dis!(
                 "{} ne démarre pas : {e}",
