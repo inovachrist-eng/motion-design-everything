@@ -93,6 +93,18 @@ The long specifications pasted into those messages are not repeated line by line
 | Beautiful installation page | **Done** | Sets and letters produced by our 3D engine, ball taken from "Le point sur les i". **Your opinion decides** |
 | One text journal per session, named by its dates | **Done** | `[opening][closing].txt`. Times as `14h32`: Windows forbids ":". Measurements, no title and no name |
 
+### 0.5.1, asked on 29 December
+
+| Request | State | Proof, or what is missing |
+| --- | --- | --- |
+| Audit first, then the 22 points | **Done**, three partly | The table, point by point: [AUDIT_0.5.1.md](../../AUDIT_0.5.1.md), section 7 |
+| A page where your AI analyses a video and creates skills in the atelier | **Done** | Page Inspiration. A link to a site is not taken yet: a file only |
+| The portal removed, on the PC and in the repository | **Done** | Its three last pages are in the window |
+| The test: a painting analysed by a surveillance camera, as a GIF and an MP4 | **Done** | Made by Claude Code with the tools of Motion Studio, not by an AI in the window |
+| Connecting a Claude subscription inside the application | **Done differently** | Anthropic does not allow it for distributed software: a key, or your own Claude Code |
+| Speaking instead of typing | **Partly done** | The listening program (69 MB) waits for your yes |
+| Version 0.5.1 | **Ready, not published** | It comes out when the branch joins `main` |
+
 ## 3. The plan
 
 The atelier first, as requested. A step is finished when its proof exists, not when the code is written.

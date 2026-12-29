@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lastTag, nextVersion, notesOf } from './next-version.mjs';
+import { lastTag, nextVersion, notesOf, writtenVersion } from './next-version.mjs';
 
 const c = (...subjects) => subjects.map((subject) => ({ subject, body: '' }));
 test('the commits choose the version', () => {
@@ -21,4 +21,11 @@ test('old names are not versions, and numbers are compared as numbers', () => {
 });
 test('the notes keep what a person can see', () => {
   assert.equal(notesOf(c('feat: un portail', 'ci: z', 'fix: un son')), '## Nouveautés\n\n- un portail\n\n## Corrections\n\n- un son\n');
+});
+
+test('the version written in the changelog wins while it is not out', () => {
+  assert.equal(writtenVersion('# Changelog\n\n## [0.5.1]\n\n## [0.5.0]\n', '0.5.0'), '0.5.1');
+  assert.equal(writtenVersion('## [0.5.1]\n', '0.5.1'), undefined);
+  assert.equal(writtenVersion('## [0.9.0]\n', '0.10.0'), undefined);
+  assert.equal(writtenVersion('nothing', '0.1.0'), undefined);
 });

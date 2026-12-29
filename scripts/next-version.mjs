@@ -2,6 +2,7 @@
 /**
  * Gives the next version from the commits since the last one: "feat:" is a new minor version, "fix:" or "perf:"
  * a patch, "feat!:" or BREAKING CHANGE a major one (a minor one before 1.0). Anything else publishes nothing.
+ * The version written at the top of CHANGELOG.md, when it is newer than the last one, wins over that count: a person chose it.
  *   node scripts/next-version.mjs [--level auto|patch|minor|major] [--notes <file>]
  * Prints the version, or nothing when there is nothing to publish.
  */
@@ -28,6 +29,13 @@ export function nextVersion(last, commits, asked = 'auto') {
   return { major: `${major + 1}.0.0`, minor: `${major}.${minor + 1}.0`, patch: `${major}.${minor}.${patch + 1}` }[level];
 }
 
+/** The version a person wrote at the top of the changelog, unless it is already out. */
+export function writtenVersion(changelog, last) {
+  const written = /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog)?.[1];
+  const newer = written && written.localeCompare(last, 'en', { numeric: true }) > 0;
+  return newer ? written : undefined;
+}
+
 export function notesOf(commits) {
   const all = commits.map(parse).filter(Boolean);
   const part = (title, keep) => { const l = all.filter(keep); return l.length ? `## ${title}\n\n${l.map((c) => `- ${c.text}`).join('\n')}\n` : ''; };
@@ -45,7 +53,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const tag = lastTag(git('tag', '--merged', 'HEAD').split('\n'));
   const last = tag?.slice(1) ?? /^version = "([\d.]+)"/m.exec(fs.readFileSync(new URL('../Cargo.toml', import.meta.url), 'utf8'))[1];
   const commits = git('log', '--no-merges', '--format=%s%x1f%b%x1e', tag ? `${tag}..HEAD` : 'HEAD').split('\x1e').map((c) => c.trim().split('\x1f')).filter(([s]) => s).map(([subject, body]) => ({ subject, body }));
-  const next = nextVersion(last, commits, level);
+  const written = level === 'auto' && levelOf(commits) ? writtenVersion(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), last) : undefined;
+  const next = written ?? nextVersion(last, commits, level);
   if (value('notes')) fs.writeFileSync(value('notes'), notesOf(commits));
   console.error(`Dernière : ${tag ?? `aucune (base ${last})`} · ${commits.length} commits · prochaine : ${next ?? 'aucune'}`);
   if (next) console.log(next);

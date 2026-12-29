@@ -37,6 +37,7 @@ Claude Code reads only `.claude/skills`: the pointer therefore remains necessary
 
 - `references/film.md` is enough for a short film: components, JSON, custom drawing, commands. The other pages are opened for a precise need. The AI rereads everything it has opened at each step: one page too many is paid for twenty times.
 - `SKILL.md` stays short; the detail goes in `references/`, read when needed.
+- A method that serves one tool has its page, named by the answer of that tool: `video-filmee.md` for `project_prepare_video`, `image-etudiee.md` for `study_picture`. The AI opens it only when it holds the material.
 - Links are relative, never to a disk. A test checks it.
 - A rule is written in only one place.
 - `format.md` and `catalog.llm.md` are generated: `npm run docs:sync`.

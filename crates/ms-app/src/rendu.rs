@@ -207,8 +207,8 @@ impl Ecran {
             self.direct = None;
         }
         if o.video != self.video {
-            let ecrit = self.film.fichier.metadata().and_then(|m| m.modified()).ok();
-            // Opened: a video older than the text of the film would tell another one.
+            let ecrit = ms_films::library::written(&self.film.fichier);
+            // Opened: a video older than the film, or than one of its drawings, would tell another one.
             self.voit_video = o
                 .video
                 .as_ref()

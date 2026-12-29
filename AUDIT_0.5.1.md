@@ -81,3 +81,44 @@ Order of work: phases 1 to 5 of the mission. "Window" is `crates/ms-app/src`, "a
 3. "Neon": taken as the Gemini Neon model.
 4. No picture came with the request of phase 5. The test uses a painting in the public domain.
 5. Downloading from any site (#7) and hearing speech (#8) need programs that are not in the package. They are fetched only after a yes.
+
+## 7. Result, on 29 December 2026
+
+`PASS`: the proof expected in section 5 exists. `PARTIAL`: works, one part of the proof is missing and named.
+Machine of the trials: 2 cores, 8 GB. "Real AI": Antigravity with Gemini Hydrogen, in the window, on a copy of a film.
+
+| # | Result | Proof |
+| --- | --- | --- |
+| 1 | PASS | A move shows its picture in 2 ms (measured; test `a_move_of_the_hand_shows_its_picture_at_once`, limit 100 ms) |
+| 2 | PASS | Window closed then opened again: the conversation with the real AI was there and went on. `memoire.rs` |
+| 3 | PASS | `raccourcis.rs`, `F1` lists them; menus seen on films and scenes |
+| 4 | PASS | Table of tests in `permis.rs`: usual, noted, asked |
+| 5 | PASS | A dropped picture copied to `medias/` and received by a fake service (`images: 1`); the effort is sent (`reasoning_effort`, test in `service.rs`) |
+| 6 | PASS | `portail/` is gone; the three pages are `voix.rs`, `mises.rs`, `reseau.rs` |
+| 7, 19 | PARTIAL | A file: five skills from a 60 s film in 104 s, with the real AI. A link to a site needs a program that is not in the package, not tried |
+| 8 | PARTIAL | Recording, refusals and the offer to download are there. Real speech not tried: the listening program (69 MB) waits for a yes |
+| 9 | PASS | Zoom, move, full screen, safe areas, seen in pictures; the editing code of the timeline is untouched |
+| 10 | PARTIAL | The film is read again every 120 ms, and the scene touched is marked. The whole delay, from the AI to the screen, was not timed |
+| 11 | PASS | Skills name the pages and tools that exist; `docs:check` and `check-docs-drift` pass |
+| 12 | PASS | The journal of a session gives the code and the number of times, without the content (`ms-metrics/src/session.rs`) |
+| 13 | PASS | GIF, MP4, zip, stop and error tried through `project_export`; GIF also by a click in the window |
+| 14 | PASS | An address of one's own added, tried ("2 modèles", 0.6 s) and used with a fake service; usage by AI, model and project |
+| 15 | PASS | Steps, tools, time and tokens seen live with the real AI |
+| 16 | PASS | See below |
+| 17 | PASS | The real AI changed one drawing, received 18 pictures of the six scenes 44 s later and judged them. This trial found a fault: a drawing changed without `film.json` was not looked at. Corrected (`library::written`, with its test) |
+| 18 | PASS | `study_picture` on a real painting: 2.7 s, cut-out, mesh, skeleton and palette looked at |
+| 20 | PASS | Two films open, one conversation each (`Espace` in `fenetre.rs`) |
+| 21 | PASS | A fake DeepSeek that refuses without `reasoning_content` accepts the second turn |
+| 22 | PASS | A fake AI receives `logout`. Never tried on the person's real account, on purpose |
+
+### The test of phase 5
+
+Picture: *The Fifer*, Manet, 1866, public domain. Everything went through the tools of the MCP server of Motion Studio, in its light mode: `project_create`, `get_skill`, `atelier_search`, `atelier_use`, `project_write`, `study_picture`, `project_preview`, `project_render`, `project_render_status`, `project_export`. The AI that called them was Claude Code, not an AI inside the window.
+
+- **Six stages**, 15.8 s, each one a block of the timeline. Pictures of each stage looked at in the preview, in the finished video and in the GIF.
+- **The painting is not drawn again**: the subject comes from `sujet.png`, its own pixels. Colours, shares and angles are measured. The scores of the boxes, the match and the threat belong to the staging.
+- **No text over the face**, also during the zoom.
+- **The loop**: the last picture differs from the first by 0.82 out of 255 on average, as much as between two neighbouring pictures of the same film (0.27 to 2.82).
+- **Out**: GIF 540 × 960, 15 pictures a second, 237 pictures, 27.7 MB; MP4 1080 × 1920, 30 a second, 25.6 MB. Final render: a little under two minutes.
+- **Outside the tools**: only the measurement of the loop and the contact sheets of the finished files, made to check, not to make.
+- **What was missing and was added**: `study_picture`, a monospace typeface, and the method `mde/image-etudiee`.

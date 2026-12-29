@@ -238,7 +238,9 @@ mod entree {
         /// The next tenth of a second, or nothing when the person stopped before it came.
         pub fn lis(&mut self, p: &Partage) -> Result<Vec<i16>, String> {
             let i = self.suivant;
-            while self.blocs[i].0.dwFlags & WHDR_DONE == 0 {
+            let marque = &raw const self.blocs[i].0.dwFlags;
+            // SAFETY: Windows writes this mark from outside the program: it is read again at each turn.
+            while unsafe { marque.read_volatile() } & WHDR_DONE == 0 {
                 if p.fini.load(Relaxed) {
                     return Ok(Vec::new());
                 }

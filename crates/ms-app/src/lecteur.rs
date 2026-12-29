@@ -214,3 +214,37 @@ impl Lecteur {
         Tour::A(if joue { t } else { debut })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_move_of_the_hand_shows_its_picture_at_once() {
+        let photo = image::RgbImage::from_fn(480, 270, |x, y| {
+            image::Rgb([
+                (x * 7 % 256) as u8,
+                (y * 5 % 256) as u8,
+                (x * y % 256) as u8,
+            ])
+        });
+        let mut jpeg = std::io::Cursor::new(Vec::new());
+        photo
+            .write_to(&mut jpeg, image::ImageFormat::Jpeg)
+            .expect("a picture");
+        let mut l = Lecteur::new("ffmpeg".into(), "rien.mp4".into(), 16.0 / 9.0);
+        l.apprend(Reel {
+            step: 0.25,
+            pictures: std::sync::Arc::new(vec![jpeg.into_inner(); 40]),
+        });
+        let ctx = Context::default();
+        let quickest = [0.1, 4.0, 60.0].map(|t| {
+            let start = std::time::Instant::now();
+            l.glisse(&ctx, t);
+            assert!(l.image().is_some());
+            start.elapsed()
+        });
+        println!("{quickest:?}");
+        assert!(quickest.iter().min().unwrap().as_millis() < 100);
+    }
+}

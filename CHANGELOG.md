@@ -2,6 +2,31 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.5.1]
+
+### Added
+- **Several films at once.** Each film keeps its conversation, its AI at work and its place while you look at another. Conversations are there again after a restart.
+- **Three levels of permission.** The usual work asks nothing, an install is noted, what deletes or leaves the project asks. You can sign out of an AI's account.
+- **Inspiration**: import a video you like, an AI looks at it and writes skills that go to the atelier.
+- **`study_picture`**: takes a still picture apart without drawing it again. Subject cut out, silhouette, outline, mesh, skeleton with its angles, dominant colours, empty places for a panel. Its method: `mde/image-etudiee`.
+- **Exports**: a looping GIF, an MP4 as it is or under a size, the whole project as a zip. Progress, stop and errors, from the window and from the AI (`project_export`).
+- **The AI looks at its work**: after a change, it receives pictures of each scene and judges them before it delivers. Also with a key.
+- **The bar takes files and dictation.** Drop a picture, choose the effort in one click, speak instead of typing. Dictation works on the computer, once its listening program is downloaded.
+- **Your own address**: any service that speaks like OpenAI is added, tried and used from Models. Tokens, time and cost by AI, by model and by project.
+- **The keyboard does everything**: undo, redo, search, pages, zoom, full screen, and a menu under the right click. `F1` lists the keys.
+- **A monospace typeface** for films (`MONO`, JetBrains Mono).
+
+### Changed
+- **The former portal is gone.** Voices, layouts and the network of the atelier are pages of the window.
+- The picture of the film zooms, moves, goes full screen and shows what stays readable once published. The editing does not change.
+- The AI goes through the tools of Motion Studio first. A command that would go round them is stopped with the name of the right tool, and noted.
+
+### Fixed
+- Moving in a finished video shows its picture at once.
+- A film whose drawing alone had changed was neither checked nor looked at, and its old video was shown as if it were up to date.
+- DeepSeek models that think stopped at the second question.
+- A microphone that gives nothing could have kept the dictation waiting for ever.
+
 ## [0.5.0]
 
 ### Added: Motion Studio has its own window

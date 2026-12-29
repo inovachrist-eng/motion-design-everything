@@ -3,6 +3,7 @@
 
 use crate::style::l;
 use ms_agents::capacites::Auto;
+use ms_films::library::written;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -55,10 +56,6 @@ pub struct Vu<'a> {
     pub rate: Option<(&'a str, &'a str)>,
     /// The last video of this film that was finished.
     pub faite: Option<&'a str>,
-}
-
-fn ecrit(f: &Path) -> Option<SystemTime> {
-    f.metadata().and_then(|m| m.modified()).ok()
 }
 
 /// The faults of a film, out of the report of the engine. Warnings are left to the person.
@@ -157,7 +154,7 @@ impl Harnais {
         };
         if v.occupe {
             if !self.occupait {
-                (self.occupait, self.avant) = (true, ecrit(v.film));
+                (self.occupait, self.avant) = (true, written(v.film));
             }
             return None;
         }
@@ -165,7 +162,7 @@ impl Harnais {
             && auto.controle | auto.relit
             && !self.tenu
             && !v.bloque
-            && ecrit(v.film) != self.avant
+            && written(v.film) != self.avant
         {
             self.controle = outils.map(|(node, moteur)| {
                 controle(

@@ -68,6 +68,43 @@ fn short_hash(text: &str) -> String {
     hex::encode(Sha256::digest(text.as_bytes()))[..16].to_string()
 }
 
+/// When a film was last written: its film.json, or a drawing beside it. A film can change without its film.json.
+pub fn written(film: &Path) -> Option<std::time::SystemTime> {
+    const DRAWN: [&str; 9] = [
+        "tsx", "ts", "jsx", "js", "css", "html", "wgsl", "glsl", "json",
+    ];
+    // What the program makes itself, or what is not a drawing.
+    const ASIDE: [&str; 7] = [
+        "tmp",
+        "sorties",
+        "partage",
+        "medias",
+        "voix",
+        "atelier",
+        "node_modules",
+    ];
+    fn newest(dir: &Path, deep: u8) -> Option<std::time::SystemTime> {
+        let all = std::fs::read_dir(dir).ok()?.flatten();
+        all.filter_map(|e| {
+            let (path, m) = (e.path(), e.metadata().ok()?);
+            if m.is_dir() {
+                let name = e.file_name();
+                let aside = ASIDE.iter().any(|a| name == *a);
+                return if aside || deep == 0 {
+                    None
+                } else {
+                    newest(&path, deep - 1)
+                };
+            }
+            let kind = path.extension()?.to_str()?;
+            DRAWN.contains(&kind).then(|| m.modified().ok())?
+        })
+        .max()
+    }
+    let own = film.metadata().ok()?.modified().ok();
+    own.max(film.parent().and_then(|d| newest(d, 2)))
+}
+
 /// The id of the project of this folder.
 pub fn id_of(dir: &Path) -> String {
     short_hash(&dir.to_string_lossy())
@@ -553,6 +590,27 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drawing_changed_alone_changes_the_film() {
+        let dir = std::env::temp_dir().join(format!("written-{}", ms_core::new_id()));
+        std::fs::create_dir_all(dir.join("sorties")).unwrap();
+        let film = dir.join("film.json");
+        std::fs::write(&film, "{}").unwrap();
+        let first = written(&film);
+        assert!(first.is_some());
+        let later = first.unwrap() + Duration::from_secs(60);
+        let date = |name: &str| {
+            let f = std::fs::File::create(dir.join(name)).unwrap();
+            f.set_modified(later).unwrap();
+        };
+        date("sorties/v01.json");
+        date("photo.jpg");
+        assert_eq!(written(&film), first, "what is made from the film");
+        date("scene.tsx");
+        assert_eq!(written(&film), Some(later));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[tokio::test]
     async fn a_folder_with_a_project_is_a_film_and_its_material_is_not() {
