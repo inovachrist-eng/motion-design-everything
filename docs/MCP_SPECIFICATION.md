@@ -79,6 +79,8 @@ Un projet est un dossier. Ces outils passent par l'API locale : le portail et l'
 | `project_render_status` | Suivre ou arrêter un rendu ; `wait_sec` évite les appels répétés, et un rendu fini arrive avec douze images de la vidéo et la liste des éléments de l'atelier à noter |
 | `project_share` | Copie légère d'une vidéo finie, dans `partage/` : 10 Mo par défaut, l'original reste entier |
 | `check_sound` | Contrôler un son sans l'entendre : volume, crête, silences, fin coupée, et sa forme en chiffres de 0 à 9 |
+| `project_prepare_video` | Préparer une vidéo où la personne se filme : silences retirés, vraie voix gardée, passages d'une scène, mots placés, planche quadrillée pour situer le visage, et un premier film.json. `install_hearing` ajoute le programme d'écoute (199 Mo), seulement après le oui de la personne |
+| `study_video` | Mesurer une vidéo que la personne aime : rythme des plans, couleurs, place des textes. Écrit `donnees/style.json`. L'allure, jamais le contenu |
 | `analyze_rhythm` | Tempo, battements et coups forts d'une musique du projet |
 
 Dans le logiciel téléchargé, le serveur prend FFmpeg, Node et le navigateur du programme (`/api/system`) : la personne n'a rien à installer. `check-package.mjs` le vérifie avec un PATH vide, jusqu'aux images rendues à l'IA.

@@ -157,7 +157,8 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
       const found = follow(value, where);
       if (!found) return;
       if (found.asset) {
-        if (rule.type !== 'libre' && rule.type !== found.asset) wrong(`${rule.type}, not an import of type ${found.asset}`);
+        // An element may be a picture: the component receives its address.
+        if (rule.type !== 'libre' && rule.type !== found.asset && !(rule.type === 'element' && found.asset === 'image')) wrong(`${rule.type}, not an import of type ${found.asset}`);
         return;
       }
       if (!found.known) { if (value.startsWith('$voice.') && !['seconde', 'nombre', 'libre'].includes(rule.type)) wrong(`${rule.type}, not a moment of the voice`); return; }

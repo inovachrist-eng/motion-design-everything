@@ -1476,7 +1476,7 @@ async function main() {
           const resolved = path.resolve(p);
           // A film may live outside the engine's folder: its own folder is allowed too.
           // So is the folder where the pictures of its clips are cut: the program keeps it with its own data.
-          const inside = [ROOT, path.dirname(path.resolve(SPEC_PATH)), CACHE_DIR, ...(process.env.MDE_CACHE_DIR ? [path.resolve(process.env.MDE_CACHE_DIR)] : [])].some((dir) => !path.relative(dir, resolved).startsWith('..') && !path.isAbsolute(path.relative(dir, resolved)));
+          const inside = [ROOT, path.dirname(path.resolve(SPEC_PATH)), CACHE_DIR, path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache')].some((dir) => !path.relative(dir, resolved).startsWith('..') && !path.isAbsolute(path.relative(dir, resolved)));
           if (inside && fs.existsSync(resolved)) {
             targetPath = resolved;
           }

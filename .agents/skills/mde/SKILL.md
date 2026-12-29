@@ -1,6 +1,6 @@
 ---
 name: mde
-description: Crée, critique, audite et améliore des films d'animation, des pages web et des visuels à partir d'une demande courte ou floue. À utiliser pour toute vidéo ou motion design (explication, marque, produit, documentaire), pour une page ou un écran à montrer, et dès que quelqu'un dit « fais-moi une vidéo sur… », « rends ça mieux », « c'est moche », « il manque un truc », « regarde ce que tu en penses », même sans autre précision.
+description: Crée, critique, audite et améliore des films d'animation, des pages web et des visuels à partir d'une demande courte ou floue. À utiliser pour toute vidéo ou motion design (explication, marque, produit, documentaire), pour une page ou un écran à montrer, et dès que quelqu'un dit « fais-moi une vidéo sur… », « monte ma vidéo », « mets du motion design sur ma vidéo », « rends ça mieux », « c'est moche », « il manque un truc », « regarde ce que tu en penses », même sans autre précision.
 ---
 
 # MDE — beaucoup de qualité à partir de peu de mots
@@ -59,6 +59,7 @@ Parce que la confiance se perd une seule fois :
 | Besoin | Fichier |
 | --- | --- |
 | Un film court | [film.md](references/film.md) |
+| La personne donne une vidéo d'elle : montage et dessin autour | [video-filmee.md](references/video-filmee.md) |
 | Showreel, bande démo, film mené par la musique | [showreel.md](references/showreel.md) |
 | Tous les réglages de film.json | [film-json.md](references/film-json.md) |
 | Reprendre ce qui a marché, ranger pour la suite | [atelier](references/atelier.md) |

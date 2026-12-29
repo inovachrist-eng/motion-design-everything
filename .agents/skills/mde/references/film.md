@@ -2,6 +2,8 @@
 
 Pour un film de moins d'une minute environ, ce guide, `VISION.md` et cette page suffisent. **N'ouvre un autre guide que pour un besoin précis** (le tableau « Où trouver le détail » du guide). Ne lis ni le code du moteur, ni celui des composants : `atelier_use` rend le mode d'emploi, et les messages d'erreur disent le reste.
 
+**La personne donne une vidéo d'elle ?** Commence par `project_prepare_video`, puis lis [video-filmee.md](video-filmee.md).
+
 ## 1. Prendre ce qui existe
 
 `project_create` montre déjà ce que l'atelier a de proche ; `atelier_search` cherche avec les mots d'une scène. Puis `atelier_use` avec tous les `ids` voulus, en un appel : il rend `scene`, à coller dans film.json, et `settings`. Prends un composant quand il montre ce qu'il faut ; dessine toi-même l'image dont on se souviendra. Un objet dessiné une fois en tracés sert dans toutes les scènes.

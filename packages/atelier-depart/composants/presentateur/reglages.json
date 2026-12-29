@@ -1,0 +1,9 @@
+{
+  "video": {"type": "video", "role": "Le passage filmé, rendu par project_prepare_video", "requis": true, "exemple": "$assets.moi-1"},
+  "visage": {"type": "objet", "role": "Où est le visage dans la vidéo, de 0 à 1 : lis-le sur la planche quadrillée", "defaut": {"x": 0.5, "y": 0.4}, "champs": {"x": {"type": "nombre", "role": "De gauche à droite", "min": 0, "max": 1}, "y": {"type": "nombre", "role": "De haut en bas", "min": 0, "max": 1}}, "exemple": {"x": 0.5, "y": 0.42}},
+  "cadres": {"type": "liste", "role": "Où se tient la personne, et quand elle change de place. Le premier dit le départ", "defaut": [{"a": 0, "cadre": "plein"}], "min": 1, "de": {"type": "objet", "role": "Une place", "champs": {"a": {"type": "seconde", "role": "Seconde de la scène, ou $voice.mot", "requis": true}, "cadre": {"type": "choix", "role": "plein ; serre : gros plan ; gauche, droite, haut, bas : la moitié libre est pour ton dessin ; bulle : petit rond ; parti : on n'entend plus que la voix", "requis": true, "choix": ["plein", "serre", "gauche", "droite", "haut", "bas", "bulle", "parti"]}, "sec": {"type": "seconde", "role": "Durée du déplacement, 0 pour une coupe franche"}}}, "exemple": [{"a": 0, "cadre": "plein"}, {"a": 2.4, "cadre": "gauche"}]},
+  "coupes": {"type": "liste", "role": "Secondes où un blanc a été retiré, données par project_prepare_video : le cadre y change un peu, et le saut ne se voit plus", "defaut": [], "de": {"type": "seconde", "role": "Seconde"}},
+  "debut": {"type": "seconde", "role": "Seconde du passage où commence la scène", "defaut": 0},
+  "coin": {"type": "choix", "role": "Coin de la bulle", "defaut": "bas-droite", "choix": ["bas-droite", "bas-gauche", "haut-droite", "haut-gauche"]},
+  "respiration": {"type": "nombre", "role": "Avance très lente vers le visage", "defaut": 0.03, "min": 0, "max": 0.2}
+}

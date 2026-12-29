@@ -21,7 +21,7 @@ const MAX_TEXT = 60_000;
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 const text = (x: unknown): Content => ({ type: 'text', text: compactJson(x) });
-const picture = (file: string): Content => ({ type: 'image', data: fs.readFileSync(file).toString('base64'), mimeType: PICTURE[path.extname(file).toLowerCase()]! });
+export const picture = (file: string): Content => ({ type: 'image', data: fs.readFileSync(file).toString('base64'), mimeType: PICTURE[path.extname(file).toLowerCase()]! });
 /** An answer, or the reason of the refusal in words: never a stack. */
 const answer = async (work: () => Promise<Content[]>) => {
   try { return { content: await work() }; } catch (e) {

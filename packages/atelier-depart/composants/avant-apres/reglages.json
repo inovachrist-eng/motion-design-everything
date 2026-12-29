@@ -1,0 +1,10 @@
+{
+  "avant": {"type": "element", "role": "Une image ($assets.x) ou un autre élément ({ use, props })", "requis": true, "exemple": "$assets.a"},
+  "apres": {"type": "element", "role": "Le même cadre, après", "requis": true, "exemple": "$assets.b"},
+  "passages": {"type": "liste", "role": "Où va la limite, et quand : 0 tout avant, 1 tout après, 0,5 moitié-moitié", "defaut": [{"a": 0.8, "vers": 1}], "de": {"type": "objet", "role": "Un passage", "champs": {"a": {"type": "seconde", "role": "Seconde, ou $voice.mot", "requis": true}, "vers": {"type": "nombre", "role": "Où elle s'arrête", "requis": true, "min": 0, "max": 1}, "sec": {"type": "seconde", "role": "Durée"}}}, "exemple": [{"a": 0.8, "vers": 0.5}, {"a": 3, "vers": 1}]},
+  "depart": {"type": "nombre", "role": "Où elle est au début", "defaut": 0, "min": 0, "max": 1},
+  "mots": {"type": "liste", "role": "Les deux mots ; vide pour n'en mettre aucun", "defaut": ["Avant", "Après"], "max": 2, "de": {"type": "texte", "role": "Un mot"}},
+  "biais": {"type": "nombre", "role": "Pente de la limite", "defaut": 0.12, "min": -1, "max": 1},
+  "lumiere": {"type": "couleur", "role": "Couleur de la limite", "defaut": "#ffffff"},
+  "encre": {"type": "couleur", "role": "Couleur des mots", "defaut": "#ffffff"}
+}

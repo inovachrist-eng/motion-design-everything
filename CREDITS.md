@@ -86,6 +86,7 @@ Nous avons aussi étudié [Motion-graphics-skill](https://github.com/mattypark/M
 | --- | --- |
 | [MsEdgeTTS](https://github.com/Migushthe2nd/MsEdgeTTS), avec les voix de Microsoft Edge | MIT |
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (SYSTRAN), avec le modèle Whisper d'OpenAI | MIT |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp), avec le modèle Whisper d'OpenAI. Téléchargé seulement si la personne le demande | MIT |
 
 **Interface et outils**
 
@@ -96,6 +97,19 @@ Nous avons aussi étudié [Motion-graphics-skill](https://github.com/mattypark/M
 | [Zod](https://zod.dev) | MIT |
 | [SDK du Model Context Protocol](https://modelcontextprotocol.io) | MIT |
 | [Node.js](https://nodejs.org) et [SQLite](https://sqlite.org) | Voir leurs sites |
+
+**Application de bureau**
+
+| Technologie | Licence |
+| --- | --- |
+| [egui](https://github.com/emilk/egui) et [wgpu](https://github.com/gfx-rs/wgpu) | MIT ou Apache 2.0 |
+| [ureq](https://github.com/algesten/ureq), [flate2](https://github.com/rust-lang/flate2-rs), [tar](https://github.com/alexcrichton/tar-rs) et [base64](https://github.com/marshallpierce/rust-base64) | MIT ou Apache 2.0 |
+| [windows-rs](https://github.com/microsoft/windows-rs), [zstd-rs](https://github.com/gyscos/zstd-rs) et [winresource](https://github.com/BenjaminRi/winresource), pour l'installeur | MIT ou Apache 2.0, BSD 3 clauses, MIT |
+| [self-replace](https://github.com/mitsuhiko/self-replace), pour la désinstallation | Apache 2.0 |
+| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), les lettres de la page d'installation | SIL OFL 1.1 |
+| [Instrument Sans](https://github.com/Instrument/instrument-sans), la police des mots | SIL OFL 1.1 |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), la police du code | SIL OFL 1.1 |
+| [Lucide](https://lucide.dev), les icônes | ISC |
 
 **Côté Rust :** Tokio, Axum, Tower, SQLx, Serde, tracing, sysinfo, tray-icon et windows-sys. La liste complète est dans [Cargo.toml](Cargo.toml).
 

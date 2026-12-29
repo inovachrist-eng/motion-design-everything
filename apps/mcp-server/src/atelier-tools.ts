@@ -78,7 +78,7 @@ export function howTo(root: string, id: string, files: string[]): { note?: strin
   return { ...(note ? { note } : {}), ...(code.length ? { import: `./${code[0]!.f}`, offers: code.flatMap((c) => (code.length > 1 ? [`— ${c.f}`, ...c.offers] : c.offers)).slice(0, 40) } : {}) };
 }
 
-async function take(id: string, project: string) {
+export async function take(id: string, project: string) {
   const taken = await apiRequest<{ project: string; items: { id: string; files: string[]; settings?: Rules | null }[] }>(`${at(id)}/take`, { method: 'POST', body: JSON.stringify({ project }) });
   const settings = taken.items.find((i) => i.id === id)?.settings;
   const items = taken.items.map(({ settings: has, ...i }) => ({ ...i, ...(has ? {} : howTo(taken.project, i.id, i.files)) }));

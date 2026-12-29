@@ -81,7 +81,7 @@ export function essentialFor(workspace: string): string {
 5. Toute l'image se calcule depuis \`t\`, la seconde de la scène.
 6. \`project_write\`, \`project_preview\`, corriger, regarder encore, puis \`project_render\`.
 
-**Maintenant, une seule fois : get_skill \`mde/methode\`.** C'est la méthode entière et la façon d'écrire film.json. Pour un showreel ou un film mené par la musique, ajoute get_skill \`mde/showreel\`.`, tastes(workspace)].filter(Boolean).join('\n\n');
+**Maintenant, une seule fois : get_skill \`mde/methode\`.** C'est la méthode entière et la façon d'écrire film.json. Pour un showreel ou un film mené par la musique, ajoute get_skill \`mde/showreel\`. Si la personne donne une vidéo d'elle : \`project_prepare_video\`, puis get_skill \`mde/video-filmee\`.`, tastes(workspace)].filter(Boolean).join('\n\n');
 }
 
 const looked = new Set<string>();
