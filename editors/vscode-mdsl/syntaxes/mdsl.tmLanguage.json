@@ -1,0 +1,227 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "MDE language",
+  "scopeName": "source.mdsl",
+  "fileTypes": [
+    "mdsl"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#code-block"
+    },
+    {
+      "include": "#raw"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#key"
+    },
+    {
+      "include": "#values"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.mdsl",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.mdsl",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "code-block": {
+      "name": "meta.embedded.block.code.mdsl",
+      "begin": "(`{3,})\\s*$",
+      "end": "^\\s*\\1\\s*$",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.begin.mdsl"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.mdsl"
+        }
+      },
+      "contentName": "string.unquoted.code.mdsl"
+    },
+    "raw": {
+      "name": "string.quoted.other.raw.mdsl",
+      "begin": "(`+)",
+      "end": "(?<!`)\\1(?!`)"
+    },
+    "strings": {
+      "name": "string.quoted.double.mdsl",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.mdsl",
+          "match": "\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4})"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "match": "\\b(let)\\s+([A-Za-z_][\\w-]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.let.mdsl"
+            },
+            "2": {
+              "name": "variable.other.declaration.mdsl"
+            }
+          }
+        },
+        {
+          "match": "\\b(template)\\s+([A-Za-z_][\\w-]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.template.mdsl"
+            },
+            "2": {
+              "name": "entity.name.function.template.mdsl"
+            }
+          }
+        },
+        {
+          "match": "\\b(include)\\s+([A-Za-z_][\\w-]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.include.mdsl"
+            },
+            "2": {
+              "name": "entity.name.function.template.mdsl"
+            }
+          }
+        },
+        {
+          "match": "\\b(for)\\s+([A-Za-z_][\\w-]*)\\s+(in)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.loop.mdsl"
+            },
+            "2": {
+              "name": "variable.other.declaration.mdsl"
+            },
+            "3": {
+              "name": "keyword.control.loop.mdsl"
+            }
+          }
+        },
+        {
+          "name": "keyword.control.conditional.mdsl",
+          "match": "\\b(if|else)\\b"
+        },
+        {
+          "name": "keyword.control.import.mdsl",
+          "match": "^\\s*(import)\\b"
+        },
+        {
+          "match": "^\\s*(scene)\\s+([\\w-]+)",
+          "captures": {
+            "1": {
+              "name": "storage.type.scene.mdsl"
+            },
+            "2": {
+              "name": "entity.name.section.scene.mdsl"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(default)\\s+(scene|layer)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.default.mdsl"
+            },
+            "2": {
+              "name": "storage.type.mdsl"
+            }
+          }
+        },
+        {
+          "name": "storage.type.mdsl",
+          "match": "(?:^|(?<=[{,]))\\s*(mde|asset|data|layer|cue|object|swarm|light|waypoint|keyframe|props)\\b"
+        }
+      ]
+    },
+    "key": {
+      "match": "(?:^|(?<=[{,]))\\s*(?!(?:let|template|include|for|if|else|import|scene|default|mde|asset|data|layer|cue|object|swarm|light|waypoint|keyframe|props)\\b)([A-Za-z_][\\w-]*)(?=\\s)",
+      "captures": {
+        "1": {
+          "name": "variable.other.property.mdsl"
+        }
+      }
+    },
+    "values": {
+      "patterns": [
+        {
+          "name": "constant.language.mdsl",
+          "match": "\\b(true|false|null|pi)\\b"
+        },
+        {
+          "name": "variable.other.readwrite.mdsl",
+          "match": "\\$[A-Za-z_][\\w-]*(?:\\.[\\w-]+)*"
+        },
+        {
+          "name": "constant.other.color.mdsl",
+          "match": "#[0-9a-fA-F]{3,8}\\b"
+        },
+        {
+          "name": "string.unquoted.path.mdsl",
+          "match": "\\.{1,2}/[\\w./-]+"
+        },
+        {
+          "match": "(-?\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)(ms|min|s|m|cm|mm|deg|rad)?\\b",
+          "captures": {
+            "1": {
+              "name": "constant.numeric.mdsl"
+            },
+            "2": {
+              "name": "keyword.other.unit.mdsl"
+            }
+          }
+        },
+        {
+          "name": "support.function.mdsl",
+          "match": "\\b(min|max|abs|sqrt|floor|ceil|round|sin|cos|tan|pow|clamp)\\b(?=\\s*\\()"
+        },
+        {
+          "name": "string.unquoted.word.mdsl",
+          "match": "\\b[A-Za-z_][\\w-]*"
+        },
+        {
+          "name": "keyword.operator.range.mdsl",
+          "match": "\\.\\."
+        },
+        {
+          "name": "keyword.operator.mdsl",
+          "match": "==|!=|<=|>=|[+\\-*/%<>=]"
+        },
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#raw"
+        },
+        {
+          "include": "#strings"
+        }
+      ]
+    }
+  }
+}

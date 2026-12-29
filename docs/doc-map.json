@@ -59,7 +59,7 @@
     },
     {
       "name": "MDE Language",
-      "codePrefixes": ["crates/ms-mde-lang/"],
+      "codePrefixes": ["crates/ms-mde-lang/", "editors/vscode-mdsl/"],
       "severity": "mandatory",
       "docs": ["docs/architecture/mde-dsl.md", ".agents/skills/mde/references/film-mdsl.md"]
     }

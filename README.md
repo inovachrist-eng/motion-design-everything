@@ -105,7 +105,7 @@ cargo run -p ms-mde-lang --bin mde-lang -- compile film.mdsl -o film.json
 cargo run -p ms-mde-lang --bin mde-lang -- decompile film.json -o film.mdsl
 ```
 
-You rarely run these yourself: when a project has a `film.mdsl`, the AI writes that file, and MDE compiles it each time the film is saved or previewed. Learn more: [the language, as the AI learns it](.agents/skills/mde/references/film-mdsl.md), and [why and how it was made](docs/architecture/mde-dsl.md) (in French).
+You rarely run these yourself: when a project has a `film.mdsl`, the AI writes that file, and MDE compiles it each time the film is saved or previewed. Learn more: [the language, as the AI learns it](.agents/skills/mde/references/film-mdsl.md), and [why and how it was made](docs/architecture/mde-dsl.md) (in French). To write it by hand, [the VS Code extension](editors/vscode-mdsl) colours it and completes it.
 
 ## A workshop for the AI you choose
 
@@ -156,6 +156,7 @@ The window calls the program directly, without going through the network. The fo
 | [`crates/ms-app`](crates/ms-app) | **The window**: films, editing, conversation with the AI, its tools and models, atelier, settings | Rust (egui) |
 | [`crates/`](crates) | **The program**: opens the window, serves the API and the icon, keeps the render queue. **The 3D engine** ([`ms-scene`](crates/ms-scene)) draws the scenes that have volume | Rust |
 | [`crates/ms-mde-lang`](crates/ms-mde-lang) | **The MDE language**: `film.mdsl`, a short text compiled into `film.json`, and the `mde-lang` command | Rust, no dependency |
+| [`editors/vscode-mdsl`](editors/vscode-mdsl) | **Colours and snippets** for `film.mdsl` in VS Code, Cursor or Windsurf | JSON |
 | [`portail/`](portail) | **The former portal**, in the browser: voices and layouts are still there | React |
 | [`packages/`](packages) | **The video engines**: drawing, animation, checks, sound | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **The socket for AIs**: the tools Claude Code uses | TypeScript |

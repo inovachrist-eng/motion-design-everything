@@ -105,7 +105,7 @@ cargo run -p ms-mde-lang --bin mde-lang -- compile film.mdsl -o film.json
 cargo run -p ms-mde-lang --bin mde-lang -- decompile film.json -o film.mdsl
 ```
 
-Tu les lances rarement toi-même : quand un projet a un `film.mdsl`, l'IA écrit ce fichier, et MDE le compile à chaque fois que le film est enregistré ou prévisualisé. Pour aller plus loin : [le langage, tel que l'IA l'apprend](.agents/skills/mde/references/film-mdsl.md) (en anglais), et [pourquoi et comment il a été fait](docs/architecture/mde-dsl.md).
+Tu les lances rarement toi-même : quand un projet a un `film.mdsl`, l'IA écrit ce fichier, et MDE le compile à chaque fois que le film est enregistré ou prévisualisé. Pour aller plus loin : [le langage, tel que l'IA l'apprend](.agents/skills/mde/references/film-mdsl.md) (en anglais), et [pourquoi et comment il a été fait](docs/architecture/mde-dsl.md). Pour l'écrire à la main, [l'extension VS Code](editors/vscode-mdsl) le colore et le complète.
 
 ## Un atelier pour l'IA de ton choix
 
@@ -156,6 +156,7 @@ La fenêtre appelle le programme directement, sans passer par le réseau. L'anci
 | [`crates/ms-app`](crates/ms-app) | **La fenêtre** : films, montage, discussion avec l'IA, ses outils et ses modèles, atelier, réglages | Rust (egui) |
 | [`crates/`](crates) | **Le programme** : ouvre la fenêtre, sert l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
 | [`crates/ms-mde-lang`](crates/ms-mde-lang) | **Le langage MDE** : `film.mdsl`, un texte court compilé en `film.json`, et la commande `mde-lang` | Rust, sans dépendance |
+| [`editors/vscode-mdsl`](editors/vscode-mdsl) | **Couleurs et extraits** pour `film.mdsl` dans VS Code, Cursor ou Windsurf | JSON |
 | [`portail/`](portail) | **L'ancien portail**, dans le navigateur : les voix et les mises en page y sont encore | React |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
