@@ -9,6 +9,7 @@ ms-analyzer = { path = "../ms-analyzer" }
 ms-core = { path = "../ms-core" }
 ms-db = { path = "../ms-db" }
 ms-films = { path = "../ms-films" }
+ms-mde-lang = { path = "../ms-mde-lang" }
 ms-metrics = { path = "../ms-metrics" }
 ms-worker-host = { path = "../ms-worker-host" }
 serde.workspace = true

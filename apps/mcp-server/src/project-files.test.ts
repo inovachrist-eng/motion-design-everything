@@ -1,8 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
-import { atelierItemsOf, checkFilm, fileIn, shareCopy, strip, writeFiles } from './project-files.ts';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { apiRequest } from './client.ts';
+import { atelierItemsOf, checkFilm, compileFilm, fileIn, refuseHandEditOfMadeFilm, shareCopy, strip, writeFiles } from './project-files.ts';
+
+vi.mock('./client.ts', async (real) => ({ ...(await real<typeof import('./client.ts')>()), apiRequest: vi.fn() }));
 
 let root: string;
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-projet-')); });
@@ -35,6 +38,30 @@ it('says at once what is wrong in film.json', () => {
   expect(checkFilm(root)).toMatchObject({ ok: false });
   writeFiles(root, [{ path: 'film.json', content: film({ couleur: '#102030' }) }]);
   expect(checkFilm(root)).toMatchObject({ ok: true, seconds: 3 });
+});
+
+it('keeps film.mdsl as the source of film.json', async () => {
+  expect(await compileFilm(root)).toBeNull();
+  expect(writeFiles(root, [{ path: 'film.mdsl', content: 'mde 5\nscene a 3s' }])).toEqual(['film.mdsl']);
+  expect(() => refuseHandEditOfMadeFilm(root, ['film.json'])).toThrow(/change film\.mdsl/);
+  expect(() => refuseHandEditOfMadeFilm(root, ['film.mdsl', 'titre.tsx'])).not.toThrow();
+  expect(() => refuseHandEditOfMadeFilm(root, ['film.promises.mdsl'])).toThrow(/promises of the person/);
+  expect(() => refuseHandEditOfMadeFilm(root, ['scenes/../FILM.PROMISES.MDSL'])).toThrow(/promises of the person/);
+});
+
+it('gives the lines of film.mdsl where the render will refuse the film', async () => {
+  writeFiles(root, [{ path: 'film.mdsl', content: 'mde 5\nscene a "Un" 4s\nscene a "Deux" 4s' }]);
+  vi.mocked(apiRequest).mockResolvedValueOnce({
+    ok: true,
+    film: { $schema: 'mde/v5', scenes: [{ id: 'a' }, { id: 'a' }] },
+    diagnostics: [],
+    checks: [
+      { severity: 'error', code: 'DUPLICATE_SCENE_ID', message: 'Duplicate scene id "a".', explain: 'Chaque scène a un id à elle.', file: 'film.mdsl', line: 3, col: 1 },
+      { severity: 'warning', code: 'NON_SPOKEN_SHORT', message: 'court', file: 'film.mdsl', line: 1, col: 1 },
+    ],
+  });
+  expect(await compileFilm(root)).toEqual({ at: ['film.mdsl:3 DUPLICATE_SCENE_ID'], rules: ['DUPLICATE_SCENE_ID: Chaque scène a un id à elle.'] });
+  expect(JSON.parse(fs.readFileSync(path.join(root, 'film.json'), 'utf8')).scenes).toHaveLength(2);
 });
 
 it('finds the twelve pictures around a second, at the pace of the film', () => {

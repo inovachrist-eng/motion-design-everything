@@ -1,0 +1,250 @@
+{
+ "films": [
+  {
+   "file": "crates/ms-mde-lang/tests/artistique/films/contenu.mde.json",
+   "pages": false,
+   "issues": [
+    [
+     "HALLUCINATED_FIELD",
+     "flux",
+     "error"
+    ],
+    [
+     "MISSING_LAYOUT_PAYLOAD",
+     "flux",
+     "error"
+    ],
+    [
+     "UNKNOWN_METAPHOR_KIND",
+     "meta",
+     "error"
+    ],
+    [
+     "MISSING_LAYOUT_PAYLOAD",
+     "code",
+     "error"
+    ],
+    [
+     "OFF_TOKEN_COLOR",
+     "bleu",
+     "error"
+    ],
+    [
+     "SIGN_CONTRADICTION",
+     "signe",
+     "error"
+    ],
+    [
+     "CLIP_AUDIO_SOURCE_MISSING",
+     "clip",
+     "warning"
+    ],
+    [
+     "MISSING_LAYOUT_PAYLOAD",
+     "avant",
+     "error"
+    ],
+    [
+     "LONG_SCENE_MISSING_CUES",
+     "long",
+     "error"
+    ],
+    [
+     "MISSING_LAYOUT_PAYLOAD",
+     "donut",
+     "error"
+    ],
+    [
+     "HARDCODED_HEX_IN_STORYBOARD",
+     "",
+     "warning"
+    ]
+   ]
+  },
+  {
+   "file": "crates/ms-mde-lang/tests/artistique/films/doublons.mde.json",
+   "pages": false,
+   "issues": [
+    [
+     "DUPLICATE_SCENE_ID",
+     "a",
+     "error"
+    ],
+    [
+     "DUPLICATE_SCENE_TITLE",
+     "a",
+     "error"
+    ],
+    [
+     "DUPLICATE_VOICEOVER",
+     "a",
+     "error"
+    ],
+    [
+     "EMPTY_VOICEOVER",
+     "c",
+     "error"
+    ],
+    [
+     "NARRATION_STAGE_DIRECTION",
+     "d",
+     "error"
+    ],
+    [
+     "META_PROMPT_LEAK",
+     "e",
+     "error"
+    ],
+    [
+     "TEXT_DENSITY_HIGH",
+     "g",
+     "warning"
+    ],
+    [
+     "META_PROMPT_LEAK",
+     "h",
+     "error"
+    ],
+    [
+     "ORPHAN_IMPORT",
+     "",
+     "error"
+    ],
+    [
+     "ORPHAN_IMPORT",
+     "",
+     "error"
+    ],
+    [
+     "VISUAL_MONOTONY",
+     "",
+     "warning"
+    ],
+    [
+     "NON_SPOKEN_SHORT",
+     "",
+     "warning"
+    ]
+   ]
+  },
+  {
+   "file": "crates/ms-mde-lang/tests/artistique/films/monotone.mde.json",
+   "pages": false,
+   "issues": [
+    [
+     "MOOD_MONOTONY",
+     "",
+     "error"
+    ],
+    [
+     "TRANSITION_MONOTONY",
+     "",
+     "error"
+    ],
+    [
+     "VISUAL_MONOTONY",
+     "",
+     "warning"
+    ]
+   ]
+  },
+  {
+   "file": "crates/ms-mde-lang/tests/artistique/films/rythme.mde.json",
+   "pages": false,
+   "issues": [
+    [
+     "CUES_WITHOUT_TARGET",
+     "s1",
+     "error"
+    ],
+    [
+     "DEAD_RHYTHM_GAP",
+     "s1",
+     "error"
+    ],
+    [
+     "STATIC_CHARACTER_POSE",
+     "s2",
+     "error"
+    ],
+    [
+     "SCENE_WITHOUT_DURATION",
+     "s8",
+     "error"
+    ],
+    [
+     "SCENE_WITHOUT_DURATION",
+     "s9",
+     "error"
+    ],
+    [
+     "VOICE_SOURCE_CONFLICT",
+     "",
+     "error"
+    ],
+    [
+     "MOOD_MONOTONY",
+     "",
+     "error"
+    ],
+    [
+     "TRANSITION_MONOTONY",
+     "",
+     "error"
+    ],
+    [
+     "VISUAL_MONOTONY",
+     "",
+     "warning"
+    ]
+   ]
+  },
+  {
+   "file": "examples/le-chemin-de-l-eau/film.json",
+   "pages": true,
+   "issues": [
+    [
+     "VISUAL_MONOTONY",
+     "",
+     "warning"
+    ]
+   ]
+  },
+  {
+   "file": "examples/losange-cube/losange-cube.mde.json",
+   "pages": true,
+   "issues": []
+  },
+  {
+   "file": "examples/premiere-video/ma-video.mde.json",
+   "pages": true,
+   "issues": []
+  },
+  {
+   "file": "examples/visite-des-effets/film.json",
+   "pages": true,
+   "issues": [
+    [
+     "VISUAL_MONOTONY",
+     "",
+     "warning"
+    ]
+   ]
+  },
+  {
+   "file": ".agents/skills/mde/exemples/page/film.json",
+   "pages": true,
+   "issues": []
+  },
+  {
+   "file": "benchmarks/inputs/bench-10/projet.json",
+   "pages": false,
+   "issues": []
+  },
+  {
+   "file": "benchmark/analysis/nexora-scene-hdr/film.json",
+   "pages": true,
+   "issues": []
+  }
+ ]
+}

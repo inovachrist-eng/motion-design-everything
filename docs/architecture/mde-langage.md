@@ -1,6 +1,6 @@
 # MDE, a language and not a catalogue
 
-Written on 28 December 2026, after rereading the person's requests. First part: what they want and what got in the way. Second part: the plan. Nothing in the second part is coded, except where it is written.
+Written on 28 December 2026, after rereading the person's requests. The text language that compiles into `film.json`, with the analysis of its strengths and weaknesses, is in [mde-dsl.md](mde-dsl.md). First part: what they want and what got in the way. Second part: the plan. Nothing in the second part is coded, except where it is written.
 
 ## 1. What the person wants
 
