@@ -64,6 +64,7 @@ Because trust is lost only once:
 | Showreel, demo reel, film led by the music | [showreel.md](references/showreel.md) |
 | Every setting of film.json | [film-json.md](references/film-json.md) |
 | The same film in fewer words: `film.mdsl` | [film-mdsl.md](references/film-mdsl.md) |
+| Types, `extern` for components, and the promises of the person in `film.promises.mdsl` | [film-mdsl-safety.md](references/film-mdsl-safety.md) |
 | Reuse what worked, store for later | [atelier](references/atelier.md) |
 | Visual direction | [direction.md](references/direction.md) |
 | Story, breakdown into scenes, voice | [recit.md](references/recit.md) |

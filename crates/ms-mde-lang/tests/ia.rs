@@ -304,7 +304,7 @@ fn a_promise_is_written_apart_and_with_known_words() {
 #[test]
 fn the_typed_example_of_the_guide_compiles() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../.agents/skills/mde/references/film-mdsl.md");
+        .join("../../.agents/skills/mde/references/film-mdsl-safety.md");
     let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
     let part = text.split("## Say what is accepted").nth(1).unwrap();
     let block = part
