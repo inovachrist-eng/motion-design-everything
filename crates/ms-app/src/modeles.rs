@@ -1,5 +1,6 @@
 //! The page of the models: which AIs are linked, how to link another, and what each one used.
 
+use crate::marques;
 use crate::mouvement::{arrivee, eveil, glisse};
 use crate::reliees::{Etat, Reliees};
 use crate::style::{
@@ -9,7 +10,7 @@ use crate::trace::nombre;
 use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, Frame, Margin, Rect, ScrollArea, Sense, TextEdit, Ui,
 };
-use ms_agents::ias::{toutes, Ia, Porte};
+use ms_agents::ias::{self, toutes, Ia, Porte};
 use ms_agents::{cles, conso, Avance, Modele};
 use ms_core::dis;
 use std::path::Path;
@@ -24,26 +25,60 @@ pub struct PageModeles {
     /// The AI whose key is being written, and the key. It leaves this place for the store of Windows only.
     cle: Option<(&'static str, String)>,
     faute: Option<(&'static str, String)>,
+    /// The service of the person being written.
+    neuf: Option<Neuf>,
+    /// Those the person asked to try: what they answered stays on screen.
+    essayes: Vec<&'static str>,
+    tri: Tri,
+}
+#[derive(Default)]
+struct Neuf {
+    nom: String,
+    base: String,
+    cle: String,
+    faute: Option<String>,
+}
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Tri {
+    #[default]
+    Ia,
+    Modele,
+    Projet,
 }
 pub enum Choix {
     Prend(&'static Ia),
     Modele(Option<Modele>),
     /// Leaves an AI: its account, or its key.
     Sors(&'static Ia),
+    /// A service the person had added goes, with its key.
+    Retire(&'static Ia),
 }
 
 struct Somme {
+    /// An AI, a model or the id of a film.
+    quoi: String,
     ia: String,
+    /// All its answers together, in thousandths of a second, and how many said it.
+    duree: (u64, u64),
     reponses: usize,
     lus: u64,
     ecrits: u64,
     cout: Option<f64>,
 }
-fn sommes(u: &[conso::Usage]) -> Vec<Somme> {
+fn sommes(u: &[conso::Usage], tri: Tri) -> Vec<Somme> {
     let mut s: Vec<Somme> = Vec::new();
     for u in u {
-        let i = s.iter().position(|s| s.ia == u.ia).unwrap_or_else(|| {
+        let quoi = match tri {
+            Tri::Ia => &u.ia,
+            Tri::Modele => &u.modele,
+            Tri::Projet => &u.film,
+        };
+        // The same model may be sold by two brands. A project counts once, whoever worked on it.
+        let meme = |s: &Somme| s.quoi == *quoi && (tri != Tri::Modele || s.ia == u.ia);
+        let i = s.iter().position(meme).unwrap_or_else(|| {
             s.push(Somme {
+                quoi: quoi.clone(),
+                duree: (0, 0),
                 ia: u.ia.clone(),
                 reponses: 0,
                 lus: 0,
@@ -53,6 +88,10 @@ fn sommes(u: &[conso::Usage]) -> Vec<Somme> {
             s.len() - 1
         });
         s[i].reponses += 1;
+        if u.duree > 0 {
+            s[i].duree.0 += u.duree;
+            s[i].duree.1 += 1;
+        }
         s[i].lus += u.conso.entree + u.conso.cache;
         s[i].ecrits += u.conso.sortie;
         if let Some(c) = u.conso.cout {
@@ -61,6 +100,23 @@ fn sommes(u: &[conso::Usage]) -> Vec<Somme> {
     }
     s.sort_by_key(|s| std::cmp::Reverse(s.lus + s.ecrits));
     s
+}
+/// How long an answer takes on average, for a person.
+fn moyenne((ms, n): (u64, u64)) -> Option<String> {
+    let s = ms.checked_div(n)? as f64 / 1000.0;
+    Some(match s {
+        s if s < 10.0 => dis!("{} s", "{} s", virgule(s, 1)),
+        s if s < 90.0 => format!("{s:.0} s"),
+        s => format!("{:.0} min", s / 60.0),
+    })
+}
+fn virgule(n: f64, apres: usize) -> String {
+    let t = format!("{n:.apres$}");
+    if crate::style::anglais() {
+        t
+    } else {
+        t.replace('.', ",")
+    }
 }
 /// What was used on each of the last days, today at the end.
 fn par_jour(u: &[conso::Usage], maintenant: u64) -> [u64; JOURS] {
@@ -132,6 +188,7 @@ impl PageModeles {
         r: &mut Reliees,
         ici: Option<&'static Ia>,
         modele: Option<&str>,
+        titre_de: &dyn Fn(&str) -> Option<String>,
         t: &Teintes,
     ) -> Option<Choix> {
         if !std::mem::replace(&mut self.lu, true) {
@@ -157,16 +214,18 @@ impl PageModeles {
             let gauche = if deux { large - droite - 44.0 } else { large };
             if deux {
                 ui.horizontal_top(|ui| {
-                    ui.vertical(|ui| self.connexions(ui, gauche, r, ici, modele, t, &mut choix));
+                    ui.vertical(|ui| {
+                        self.connexions(ui, gauche, donnees, r, ici, modele, t, &mut choix)
+                    });
                     ui.add_space(44.0);
                     ui.vertical(|ui| {
                         ui.set_width(droite);
-                        self.consommation(ui, t);
+                        self.consommation(ui, titre_de, t);
                     });
                 });
             } else {
-                self.connexions(ui, gauche, r, ici, modele, t, &mut choix);
-                self.consommation(ui, t);
+                self.connexions(ui, gauche, donnees, r, ici, modele, t, &mut choix);
+                self.consommation(ui, titre_de, t);
             }
             ui.add_space(40.0);
         });
@@ -178,6 +237,7 @@ impl PageModeles {
         &mut self,
         ui: &mut Ui,
         large: f32,
+        donnees: &Path,
         r: &mut Reliees,
         ici: Option<&'static Ia>,
         modele: Option<&str>,
@@ -202,6 +262,7 @@ impl PageModeles {
             }
             ui.add_space(28.0);
         }
+        self.ailleurs(ui, donnees, r, t);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -235,14 +296,18 @@ impl PageModeles {
         } else {
             t.encre.lerp_to_gamma(t.doux, 0.55)
         };
+        let force = if prete { 1.0 } else { 0.3 };
+        marques::pose(ui.painter(), pos2(b.left() + 10.0, y), ia, 19.0, force, t);
         let m = ecris(
             ui.painter(),
-            pos2(b.left(), y),
+            pos2(b.left() + 34.0, y),
             texte(ia.nom, 14.5, 600.0, encre),
         );
         let avance = r.avance(ia.nom);
         let dit = avance.map_or_else(|| etat(ia, &e).to_owned(), en_cours);
-        let suite = if dit.is_empty() {
+        let suite = if ia.perso {
+            ia.adresse_dite().to_owned()
+        } else if dit.is_empty() {
             ia.chez().to_owned()
         } else {
             format!("{}, {}", ia.chez(), dit)
@@ -253,7 +318,7 @@ impl PageModeles {
             13.0,
             440.0,
             t.doux,
-            (b.width() - m.width() - 210.0).max(40.0),
+            (b.width() - m.width() - if ia.perso { 400.0 } else { 300.0 }).max(40.0),
         );
         ui.painter()
             .galley(pos2(m.right() + 12.0, y - g.size().y / 2.0), g, t.doux);
@@ -318,6 +383,15 @@ impl PageModeles {
                         *choix = Some(Choix::Sors(ia));
                     }
                 }
+                if ia.perso && puce(ui, "", l("Retirer", "Remove"), false, t).clicked() {
+                    *choix = Some(Choix::Retire(ia));
+                }
+                if !compte && prete && puce(ui, "", l("Tester", "Test"), false, t).clicked() {
+                    self.faute = None;
+                    self.essayes.retain(|n| *n != ia.nom);
+                    self.essayes.push(ia.nom);
+                    r.demande_modeles(&ctx, ia);
+                }
                 match ia.porte() {
                     Porte::Cle if e.cle => {
                         if puce(ui, "", l("Oublier la clé", "Forget the key"), false, t).clicked()
@@ -356,6 +430,34 @@ impl PageModeles {
         );
         if ouverte {
             self.champ_cle(ui, ia, r, t);
+        }
+        if self.essayes.contains(&ia.nom) {
+            let (mots, encre) = match r.modeles_de(ia.nom) {
+                Some(Some(Ok(o))) => {
+                    let n = o.as_ref().map_or(0, |o| o.liste.len());
+                    let ms = r.delais.get(ia.nom).copied().unwrap_or(0);
+                    let s = virgule(ms as f64 / 1000.0, 1);
+                    let modeles = if n > 1 {
+                        l("modèles", "models")
+                    } else {
+                        l("modèle", "model")
+                    };
+                    (
+                        dis!(
+                            "La connexion marche : réponse en {s} s, {n} {modeles}.",
+                            "The connection works: answer in {s} s, {n} {modeles}."
+                        ),
+                        t.encre,
+                    )
+                }
+                Some(Some(Err(e))) => (e.clone(), t.mal),
+                _ => (dis!("J’appelle {}.", "Calling {}.", ia.nom), t.doux),
+            };
+            ui.horizontal(|ui| {
+                ui.add_space(34.0);
+                ui.label(phrase(mots, 13.0, encre));
+            });
+            ui.add_space(8.0);
         }
         if prise {
             self.modeles(ui, ia, r, modele, t, choix);
@@ -434,6 +536,122 @@ impl PageModeles {
         }
     }
 
+    /// Any service that speaks as OpenAI does, by its address: at home, or behind a company's door.
+    fn ailleurs(&mut self, ui: &mut Ui, donnees: &Path, r: &mut Reliees, t: &Teintes) {
+        ui.label(titre(
+            l("Une autre adresse", "Another address"),
+            17.0,
+            t.encre,
+        ));
+        ui.add_space(3.0);
+        ui.label(phrase(l(
+            "Tout service qui parle comme OpenAI : llama.cpp, vLLM, Jan, un serveur de ton entreprise.",
+            "Any service that speaks as OpenAI does: llama.cpp, vLLM, Jan, a server of your company.",
+        ), 13.0, t.doux));
+        ui.add_space(10.0);
+        let Some(n) = &mut self.neuf else {
+            if puce(
+                ui,
+                icone::PLUS,
+                l("Ajouter une adresse", "Add an address"),
+                true,
+                t,
+            )
+            .clicked()
+            {
+                self.neuf = Some(Neuf::default());
+            }
+            return;
+        };
+        let champ = |ui: &mut Ui, nom: &str, vide: &str, dans: &mut String, cache: bool| {
+            ui.horizontal(|ui| {
+                let (b, _) = ui.allocate_exact_size(vec2(110.0, 34.0), Sense::hover());
+                ecris(
+                    ui.painter(),
+                    pos2(b.left(), b.center().y),
+                    texte(nom, 13.5, 560.0, t.encre),
+                );
+                Frame::new()
+                    .fill(t.surface)
+                    .stroke((1.0, t.filet))
+                    .corner_radius(9.0)
+                    .inner_margin(Margin::symmetric(10, 7))
+                    .show(ui, |ui| {
+                        let c = TextEdit::singleline(dans)
+                            .id_salt(("ailleurs", nom))
+                            .password(cache)
+                            .frame(Frame::new())
+                            .background_color(Color32::TRANSPARENT)
+                            .hint_text(texte(vide, 13.5, 430.0, t.doux))
+                            .desired_width((ui.available_width() - 20.0).min(330.0));
+                        let r = ui.add(c);
+                        r.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::TextInput, true, nom)
+                        });
+                    });
+            });
+            ui.add_space(8.0);
+        };
+        champ(
+            ui,
+            l("Nom", "Name"),
+            l("Mon serveur", "My server"),
+            &mut n.nom,
+            false,
+        );
+        champ(
+            ui,
+            l("Adresse", "Address"),
+            "http://localhost:8000/v1",
+            &mut n.base,
+            false,
+        );
+        champ(
+            ui,
+            l("Clé", "Key"),
+            l(
+                "Seulement si elle en demande une",
+                "Only if it asks for one",
+            ),
+            &mut n.cle,
+            true,
+        );
+        if let Some(f) = &n.faute {
+            ui.label(phrase(f.as_str(), 13.0, t.mal));
+            ui.add_space(8.0);
+        }
+        let mut fini = false;
+        ui.horizontal(|ui| {
+            let plein = !n.nom.trim().is_empty() && !n.base.trim().is_empty();
+            let va = ui.add_enabled_ui(plein, |ui| {
+                bouton(ui, l("Ajouter et tester", "Add and test"), true, t).clicked()
+            });
+            if va.inner {
+                match ias::ajoute(donnees, &n.nom, &n.base) {
+                    Ok(ia) => {
+                        let cle = n.cle.trim();
+                        if let Err(e) = if cle.is_empty() {
+                            Ok(())
+                        } else {
+                            cles::garde(ia.nom, cle)
+                        } {
+                            self.faute = Some((ia.nom, e));
+                        }
+                        self.essayes.push(ia.nom);
+                        r.regarde(ui.ctx());
+                        r.demande_modeles(ui.ctx(), ia);
+                        fini = true;
+                    }
+                    Err(e) => n.faute = Some(e),
+                }
+            }
+            fini |= bouton(ui, l("Annuler", "Cancel"), false, t).clicked();
+        });
+        if fini {
+            self.neuf = None;
+        }
+    }
+
     /// The models of the AI at work. The first choice is the one that answers when nobody chooses.
     fn modeles(
         &mut self,
@@ -461,6 +679,8 @@ impl PageModeles {
                 ui.add_space(8.0);
                 return;
             }
+            // Said just above when it was asked for.
+            Some(Some(Err(_))) if self.essayes.contains(&ia.nom) => return,
             Some(Some(Err(e))) => {
                 ui.label(phrase(e.as_str(), 13.0, t.mal));
                 ui.add_space(8.0);
@@ -525,7 +745,12 @@ impl PageModeles {
         ui.add_space(12.0);
     }
 
-    fn consommation(&self, ui: &mut Ui, t: &Teintes) {
+    fn consommation(
+        &mut self,
+        ui: &mut Ui,
+        titre_de: &dyn Fn(&str) -> Option<String>,
+        t: &Teintes,
+    ) {
         Frame::new().fill(t.surface).corner_radius(18.0).inner_margin(Margin::same(22)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(titre(l("Consommation", "Use"), 17.0, t.encre));
@@ -541,22 +766,113 @@ impl PageModeles {
             let total: u64 = jours.iter().sum();
             ui.label(titre(nombre(total), 34.0, t.encre));
             ui.label(texte(l("jetons sur 14 jours", "tokens over 14 days"), 13.0, 450.0, t.doux));
-            ui.add_space(16.0);
+            ui.add_space(14.0);
+            let tout = recents.iter().fold((0, 0), |d, u| if u.duree > 0 { (d.0 + u.duree, d.1 + 1) } else { d });
+            let cout = recents.iter().filter_map(|u| u.conso.cout).reduce(|a, b| a + b);
+            let faits = [
+                (recents.len().to_string(), if recents.len() > 1 { l("réponses", "answers") } else { l("réponse", "answer") }),
+                (moyenne(tout).unwrap_or_else(|| "?".into()), l("par réponse", "per answer")),
+                (cout.map_or_else(|| "?".into(), dollars), l("annoncés", "reported")),
+            ];
+            let (b, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
+            for (i, (combien, quoi)) in faits.iter().enumerate() {
+                let x = b.left() + b.width() / 3.0 * i as f32;
+                ecris(ui.painter(), pos2(x, b.top() + 12.0), texte(combien, 17.0, 640.0, t.encre));
+                ecris(ui.painter(), pos2(x, b.top() + 33.0), texte(*quoi, 12.5, 450.0, t.doux));
+            }
+            ui.add_space(14.0);
             barres(ui, &jours, t);
-            ui.add_space(18.0);
-            for s in sommes(&recents) {
-                let (b, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
-                ecris(ui.painter(), pos2(b.left(), b.top() + 13.0), texte(&s.ia, 14.0, 600.0, t.encre));
-                ecris(ui.painter(), pos2(b.left(), b.top() + 32.0), texte(dis!("{} lus, {} écrits", "{} read, {} written", nombre(s.lus), nombre(s.ecrits)), 12.5, 450.0, t.doux));
-                let haut = s.cout.map_or(l("Prix non annoncé", "Price not given").to_owned(), |c| format!("{c:.2} $"));
-                for (mot, y, encre) in [(haut, 13.0, if s.cout.is_some() { t.encre } else { t.doux }), (format!("{} {}", s.reponses, if s.reponses > 1 { l("réponses", "answers") } else { l("réponse", "answer") }), 32.0, t.doux)] {
-                    let g = ui.painter().layout_job(texte(mot, 12.5, 480.0, encre));
-                    ui.painter().galley(pos2(b.right() - g.size().x, b.top() + y - g.size().y / 2.0), g, encre);
+            ui.add_space(16.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                for (tri, nom) in [(Tri::Ia, l("Par IA", "By AI")), (Tri::Modele, l("Par modèle", "By model")), (Tri::Projet, l("Par projet", "By project"))] {
+                    if puce(ui, "", nom, self.tri == tri, t).clicked() {
+                        self.tri = tri;
+                    }
                 }
-                ui.add_space(6.0);
+            });
+            ui.add_space(10.0);
+            for s in sommes(&recents, self.tri) {
+                self.somme(ui, &s, titre_de, t);
             }
         });
     }
+    fn somme(
+        &self,
+        ui: &mut Ui,
+        s: &Somme,
+        titre_de: &dyn Fn(&str) -> Option<String>,
+        t: &Teintes,
+    ) {
+        let (b, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
+        let nom = match self.tri {
+            Tri::Ia => s.quoi.clone(),
+            Tri::Modele if s.quoi.is_empty() => {
+                dis!("{}, modèle non dit", "{}, model not said", s.ia)
+            }
+            Tri::Modele => s.quoi.clone(),
+            Tri::Projet => titre_de(&s.quoi).unwrap_or_else(|| {
+                l("Projet retiré ou non noté", "Project removed or not noted").to_owned()
+            }),
+        };
+        let mut x = b.left();
+        if let Some(ia) = ias::nommee(&s.ia).filter(|_| self.tri != Tri::Projet) {
+            marques::pose(
+                ui.painter(),
+                pos2(x + 9.0, b.top() + 22.0),
+                ia,
+                18.0,
+                1.0,
+                t,
+            );
+            x += 32.0;
+        }
+        let haut = s
+            .cout
+            .map_or(l("Prix non annoncé", "Price not given").to_owned(), dollars);
+        let n = format!(
+            "{} {}",
+            s.reponses,
+            if s.reponses > 1 {
+                l("réponses", "answers")
+            } else {
+                l("réponse", "answer")
+            }
+        );
+        let n = moyenne(s.duree).map_or(n.clone(), |d| format!("{n}, {d}"));
+        let mut droite: f32 = 0.0;
+        for (mot, y, encre) in [
+            (haut, 13.0, if s.cout.is_some() { t.encre } else { t.doux }),
+            (n, 32.0, t.doux),
+        ] {
+            let g = ui.painter().layout_job(texte(mot, 12.5, 480.0, encre));
+            droite = droite.max(g.size().x);
+            ui.painter().galley(
+                pos2(b.right() - g.size().x, b.top() + y - g.size().y / 2.0),
+                g,
+                encre,
+            );
+        }
+        let place = b.right() - x - droite - 14.0;
+        let jetons = dis!(
+            "{} lus, {} écrits",
+            "{} read, {} written",
+            nombre(s.lus),
+            nombre(s.ecrits)
+        );
+        for (mot, taille, gras, y, encre) in [
+            (nom, 14.0, 600.0, 13.0, t.encre),
+            (jetons, 12.5, 450.0, 32.0, t.doux),
+        ] {
+            let g = etiquette(ui.painter(), &mot, taille, gras, encre, place);
+            ui.painter()
+                .galley(pos2(x, b.top() + y - g.size().y / 2.0), g, encre);
+        }
+        ui.add_space(6.0);
+    }
+}
+fn dollars(c: f64) -> String {
+    format!("{} $", virgule(c, 2))
 }
 
 /// One bar for each day; the pointer reads it.
@@ -657,10 +973,15 @@ mod tests {
         ];
         let j = par_jour(&l, 100 * JOUR + 5);
         assert_eq!((j[13], j[12], j.iter().sum::<u64>()), (10, 101, 111));
-        let s = sommes(&l);
+        let s = sommes(&l, Tri::Ia);
         assert_eq!(
-            (s[0].ia.as_str(), s[0].reponses, s[0].cout, s[1].cout),
+            (s[0].quoi.as_str(), s[0].reponses, s[0].cout, s[1].cout),
             ("B", 2, Some(0.5), None)
         );
+        // Nobody said the model: the two brands stay apart. The project is the same for all.
+        assert_eq!(sommes(&l, Tri::Modele).len(), 2);
+        let p = sommes(&l, Tri::Projet);
+        assert_eq!((p.len(), p[0].reponses, moyenne(p[0].duree)), (1, 3, None));
+        assert_eq!(moyenne((4500, 3)).unwrap(), "1,5 s");
     }
 }

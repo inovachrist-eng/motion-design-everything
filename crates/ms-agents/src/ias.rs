@@ -342,12 +342,19 @@ impl Ia {
         }
     }
     /// How hard it can be asked to think, by the words of its own documentation.
-    pub(crate) fn efforts(&self) -> &'static [&'static str] {
+    pub fn efforts(&self) -> &'static [&'static str] {
         match self.nom {
             "DeepSeek" => &["low", "high", "max"],
             "API OpenAI" | "API Gemini" | "Groq" | "OpenRouter" => &["low", "medium", "high"],
             "API Grok" => &["low", "high"],
             _ => &[],
+        }
+    }
+    /// The address the person gave, for one of theirs.
+    pub fn adresse_dite(&self) -> &'static str {
+        match self.parle {
+            Parle::Service { base } => base,
+            Parle::Acp(_) => "",
         }
     }
     pub fn porte(&self) -> Porte {

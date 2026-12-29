@@ -62,7 +62,7 @@ const FILM: [Ligne; 11] = [
     ),
     ("Ctrl E", "Ctrl E", "Exporter", "Export"),
 ];
-const RESTE: [Ligne; 11] = [
+const RESTE: [Ligne; 12] = [
     (
         "M",
         "M",
@@ -90,6 +90,7 @@ const RESTE: [Ligne; 11] = [
     ("Ctrl Z", "Ctrl Z", "Annuler", "Undo"),
     ("Ctrl Maj Z", "Ctrl Shift Z", "Refaire", "Redo"),
     ("Ctrl K", "Ctrl K", "Écrire à l’IA", "Write to the AI"),
+    ("Ctrl M", "Ctrl M", "Dicter à l’IA", "Dictate to the AI"),
     ("Ctrl F", "Ctrl F", "Chercher", "Search"),
     (
         "Ctrl 1 à 8",

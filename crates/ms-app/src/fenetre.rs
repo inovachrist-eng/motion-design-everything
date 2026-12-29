@@ -10,6 +10,7 @@ use crate::essai::{Essai, Pilote};
 use crate::etude::Source;
 use crate::harnais::{Cible, Harnais, Vu};
 use crate::inspiration::{self, PageInspiration};
+use crate::jointes;
 use crate::modeles::{Choix, PageModeles};
 use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
@@ -120,6 +121,13 @@ struct Fenetre {
     aide: bool,
     /// The film takes the whole screen.
     plein: bool,
+    /// Files on their way to a project: its folder, and what will be asked once they are there.
+    copies: Vec<Copie>,
+}
+struct Copie {
+    fichier: PathBuf,
+    mots: String,
+    recu: std::sync::mpsc::Receiver<Result<Vec<PathBuf>, String>>,
 }
 
 impl Fenetre {
@@ -242,6 +250,10 @@ impl Fenetre {
                     ..Qui::default()
                 }
             });
+            // The next one says its own ways to think.
+            if let Some(e) = self.espaces.get_mut(self.ici) {
+                e.discussion.efforts = Default::default();
+            }
         }
     }
     /// Leaves an AI everywhere: its work stops before its account goes.
@@ -317,10 +329,7 @@ impl Fenetre {
                     ecran,
                     discussion,
                     harnais: Harnais::default(),
-                    barre: Barre {
-                        hauteur: self.barre.hauteur,
-                        ..Default::default()
-                    },
+                    barre: Barre::haute(self.barre.hauteur),
                 });
                 self.montre(self.espaces.len() - 1);
                 self.page = Page::Creation;
@@ -352,10 +361,66 @@ impl Fenetre {
         let Some(e) = self.espaces.get_mut(self.ici) else {
             return;
         };
-        let Some(p) = poste else {
+        if poste.is_none() {
             // The words are not lost while an AI is chosen.
             e.barre.saisie = mots.to_owned();
             self.va(Page::Modeles);
+            return;
+        }
+        if e.barre.jointes.is_empty() {
+            self.envoie(ctx, self.ici, mots, &[]);
+            return;
+        }
+        // A video can weigh a lot: the window goes on while it is copied.
+        e.barre.copie = true;
+        let (envoi, recu) = std::sync::mpsc::channel();
+        let (dossier, ctx) = (e.dossier(), ctx.clone());
+        let siens: Vec<_> = e.barre.jointes.iter().map(|j| j.fichier.clone()).collect();
+        std::thread::spawn(move || {
+            let un = |f: &PathBuf| {
+                ms_films::library::bring(&dossier, f)
+                    .map_err(|e| format!("{} : {e}", jointes::nom(f)))
+            };
+            let _ = envoi.send(siens.iter().map(un).collect());
+            ctx.request_repaint();
+        });
+        self.copies.push(Copie {
+            fichier: e.ecran.film.fichier.clone(),
+            mots: mots.to_owned(),
+            recu,
+        });
+    }
+    /// The files of a request have reached their project: it leaves.
+    fn copies(&mut self, ctx: &egui::Context) {
+        for c in std::mem::take(&mut self.copies) {
+            let Ok(r) = c.recu.try_recv() else {
+                self.copies.push(c);
+                continue;
+            };
+            let la = |e: &Espace| e.ecran.film.fichier == c.fichier;
+            let Some(i) = self.espaces.iter().position(la) else {
+                continue;
+            };
+            let b = &mut self.espaces[i].barre;
+            b.copie = false;
+            match r {
+                Ok(f) => {
+                    b.jointes.clear();
+                    self.envoie(ctx, i, &c.mots, &f);
+                }
+                Err(e) => {
+                    b.saisie = c.mots;
+                    b.faute = Some(dis!(
+                        "Un fichier n’a pas pu être copié. {e}",
+                        "A file could not be copied. {e}"
+                    ));
+                }
+            }
+        }
+    }
+    fn envoie(&mut self, ctx: &egui::Context, i: usize, mots: &str, fichiers: &[PathBuf]) {
+        let poste = self.poste(i);
+        let (Some(p), Some(e)) = (poste, self.espaces.get_mut(i)) else {
             return;
         };
         let film = &e.ecran.film;
@@ -376,7 +441,16 @@ impl Fenetre {
         });
         e.discute = true;
         e.harnais.demande();
-        e.discussion.demande(&p, mots, ou.as_deref(), vec![], ctx);
+        let avec = (!fichiers.is_empty()).then(|| jointes::consigne(&p.dossier, fichiers));
+        let ou: Vec<String> = ou.into_iter().chain(avec).collect();
+        let ou = (!ou.is_empty()).then(|| ou.join(" "));
+        let vues = fichiers
+            .iter()
+            .filter(|f| jointes::sorte(f) == jointes::Sorte::Image);
+        let vues = vues.cloned().collect();
+        e.discussion.demande(&p, mots, ou.as_deref(), vues, ctx);
+        let noms = fichiers.iter().map(|f| jointes::nom(f)).collect();
+        e.discussion.joint(noms);
     }
     fn va(&mut self, p: Page) {
         if self.page != p {
@@ -440,6 +514,10 @@ impl Fenetre {
                 });
             }
             barre::vise(ctx);
+        }
+        if appuie(M::COMMAND, Key::M) && matches!(self.page, Page::Accueil | Page::Creation) {
+            let m = self.programme.clone();
+            self.barre_ici().dicte(&m, ctx);
         }
         if appuie(M::COMMAND, Key::F) {
             let champ = if self.page == Page::Atelier {
@@ -595,6 +673,13 @@ impl Fenetre {
         });
     }
 
+    fn barre_ici(&mut self) -> &mut Barre {
+        match self.espaces.get_mut(self.ici) {
+            Some(e) if self.page == Page::Creation => &mut e.barre,
+            _ => &mut self.barre,
+        }
+    }
+
     fn conversation(&mut self, ui: &mut Ui, t: &Teintes) {
         let ctx = ui.ctx().clone();
         let poste = self.poste(self.ici);
@@ -648,6 +733,21 @@ impl Fenetre {
             .and_then(|e| e.film.plans.get(e.choisi))
             .map(|p| p.cle.clone());
         let montage = film.filter(|e| !e.film.plans.is_empty()).map(|e| e.montage);
+        let qui = self.qui();
+        let mut efforts = e.map_or(vec![], |e| e.discussion.efforts.0.clone());
+        if efforts.is_empty() {
+            let dits = qui.ia.map_or(&[][..], |i| i.efforts());
+            efforts = dits
+                .iter()
+                .map(|e| ms_agents::Modele {
+                    id: (*e).into(),
+                    nom: (*e).into(),
+                })
+                .collect();
+        }
+        let effort = qui.effort.clone();
+        let effort = effort.or(e.and_then(|e| e.discussion.efforts.1.clone()));
+        let programme = self.programme.clone();
         let ou = Ou {
             place,
             aide: if creation {
@@ -664,6 +764,9 @@ impl Fenetre {
             plan: plan.as_deref(),
             montage,
             mince: montage == Some(true),
+            efforts: &efforts,
+            effort: effort.as_deref(),
+            moteur: &programme,
         };
         let occupe = e.is_some_and(|e| e.discussion.occupe());
         // What answers, as it says it, before what was asked for.
@@ -681,6 +784,12 @@ impl Fenetre {
             Some(Geste::Envoie(mots)) => self.accueil.commence(&mots),
             Some(Geste::Choisit(i)) => self.prend(i),
             Some(Geste::Modeles) => self.va(Page::Modeles),
+            Some(Geste::Effort(n)) => {
+                self.change_qui(|q| q.effort = n.clone());
+                if let Some(e) = self.espaces.get_mut(self.ici).filter(|_| creation) {
+                    e.discussion.efforts.1 = n;
+                }
+            }
             Some(Geste::Arrete) => {
                 if let Some(e) = self.espaces.get_mut(self.ici) {
                     e.harnais.arrete();
@@ -821,6 +930,7 @@ impl eframe::App for Fenetre {
         };
         style::habille(&ctx, &t, self.vue.sombre);
         self.nouvelles(&ctx);
+        self.copies(&ctx);
         if !self.aide {
             self.clavier(&ctx);
         }
@@ -831,6 +941,10 @@ impl eframe::App for Fenetre {
         match self.accueil.recois(&ctx) {
             Some(Suite::Commence(f, idee)) => {
                 self.ouvre(&ctx, &f.fichier, &f.titre, vec![]);
+                let jointes = std::mem::take(&mut self.barre.jointes);
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.barre.jointes = jointes;
+                }
                 self.demande(&ctx, &idee);
             }
             Some(Suite::Ouvre(f)) => self.ouvre(&ctx, &f.fichier, &f.titre, vec![]),
@@ -848,14 +962,27 @@ impl eframe::App for Fenetre {
             }
             None => {}
         }
-        // A video dropped anywhere on the window is one to edit.
-        let depose = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_owned()));
-        if let Some(v) = depose {
-            if est_video(&v) && self.page == Page::Inspiration {
-                self.inspiration.importe(Source::Fichier(v), &ctx);
-            } else if est_video(&v) {
+        // A video dropped alone out of a film is one to edit. Anything else goes with the next request.
+        let depose: Vec<PathBuf> = ctx.input(|i| {
+            let l = i.raw.dropped_files.iter();
+            l.map(|f| f.path().to_owned()).collect()
+        });
+        match &depose[..] {
+            [] => {}
+            [v] if est_video(v) && self.page == Page::Inspiration => {
+                self.inspiration.importe(Source::Fichier(v.clone()), &ctx);
+            }
+            [v] if est_video(v) && self.page != Page::Creation => {
                 self.va(Page::Accueil);
-                self.accueil.monte(v, &ctx);
+                self.accueil.monte(v.clone(), &ctx);
+            }
+            _ => {
+                if !matches!(self.page, Page::Accueil | Page::Creation) {
+                    self.va(Page::Accueil);
+                }
+                let b = self.barre_ici();
+                jointes::ajoute(&mut b.jointes, depose, &ctx);
+                barre::vise(&ctx);
             }
         }
         let plein = self.page == Page::Creation && self.espace().is_some_and(|e| e.ecran.plein);
@@ -1085,6 +1212,7 @@ impl eframe::App for Fenetre {
                             &mut self.reliees,
                             ia,
                             modele.as_deref(),
+                            &|film| self.accueil.titre_de(film),
                             &t,
                         )
                     })
@@ -1093,6 +1221,14 @@ impl eframe::App for Fenetre {
                     Some(Choix::Prend(i)) => self.prend(i),
                     Some(Choix::Modele(m)) => self.change_qui(|q| q.modele = m.clone()),
                     Some(Choix::Sors(i)) => self.quitte(&ctx, i),
+                    Some(Choix::Retire(i)) => {
+                        if let Err(e) = ms_agents::ias::retire(&self.donnees, i.nom) {
+                            self.modeles.echoue(i.nom, e);
+                        } else {
+                            self.oublie(i);
+                            self.reliees.regarde(&ctx);
+                        }
+                    }
                     None => {}
                 }
             }
@@ -1179,10 +1315,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 vue,
                 espaces: Vec::new(),
                 ici: 0,
-                barre: Barre {
-                    hauteur: 104.0,
-                    ..Default::default()
-                },
+                barre: Barre::haute(104.0),
                 modeles: PageModeles::default(),
                 outils: PageOutils::default(),
                 capacites: Capacites::lis(&donnees, &places.engine),
@@ -1201,6 +1334,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 pilote: o.essai.map(Pilote::new),
                 aide: false,
                 plein: false,
+                copies: Vec::new(),
             };
             // The films that were open come back, with their conversations. The first page stays in front.
             let films = garde["films"].as_array().into_iter().flatten();

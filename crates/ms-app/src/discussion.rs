@@ -54,6 +54,9 @@ pub enum Bloc {
 #[derive(Serialize, Deserialize)]
 pub struct Tour {
     pub demande: String,
+    /// Names of the files the person joined.
+    #[serde(default)]
+    pub jointes: Vec<String>,
     pub blocs: Vec<Bloc>,
     pub de: f64,
     pub a: Option<f64>,
@@ -244,6 +247,7 @@ impl Tour {
     pub fn neuf(demande: &str, de: f64) -> Self {
         Self {
             demande: demande.into(),
+            jointes: vec![],
             blocs: vec![],
             de,
             a: None,
@@ -533,6 +537,12 @@ impl Discussion {
         };
         self.tours.push(Tour::neuf(mots, ctx.input(|i| i.time)));
         self.envoie(p, ctx);
+    }
+    /// Says under the last question what came with it.
+    pub fn joint(&mut self, noms: Vec<String>) {
+        if let Some(t) = self.tours.last_mut() {
+            t.jointes = noms;
+        }
     }
     pub fn recommence(&mut self, p: &Poste, ctx: &eframe::egui::Context) {
         (self.lien, self.porte, self.memoire) = (None, None, None);

@@ -73,6 +73,31 @@ pub fn id_of(dir: &Path) -> String {
     short_hash(&dir.to_string_lossy())
 }
 
+/// Copies a file of the person in `medias/` of a project, under a plain name that takes the place of no other.
+pub fn bring(dir: &Path, file: &Path) -> std::io::Result<PathBuf> {
+    let folder = dir.join("medias");
+    if file.parent() == Some(folder.as_path()) {
+        return Ok(file.to_owned());
+    }
+    std::fs::create_dir_all(&folder)?;
+    let ext = file.extension().unwrap_or_default().to_string_lossy();
+    let name = ms_core::slugify(&file.file_stem().unwrap_or_default().to_string_lossy());
+    let name = if name.is_empty() {
+        "fichier".into()
+    } else {
+        name
+    };
+    let place = (1..)
+        .map(|k| match k {
+            1 => folder.join(format!("{name}.{}", ext.to_lowercase())),
+            k => folder.join(format!("{name}-{k}.{}", ext.to_lowercase())),
+        })
+        .find(|p| !p.exists())
+        .unwrap_or_default();
+    std::fs::copy(file, &place)?;
+    Ok(place)
+}
+
 /// Changes with the file: an old picture is never shown for a new video.
 pub fn picture_key(video: &Path) -> String {
     let (size, ms) = stamp(video);

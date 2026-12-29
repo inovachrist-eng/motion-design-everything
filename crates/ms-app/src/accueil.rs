@@ -278,6 +278,10 @@ impl Accueil {
             idea: Some(idee.to_owned()),
         }));
     }
+    pub fn titre_de(&self, film: &str) -> Option<String> {
+        let f = self.fiches.as_ref()?.as_ref().ok()?;
+        f.iter().find(|f| f.id == film).map(|f| f.titre.clone())
+    }
     pub fn pret(&self) -> bool {
         self.prepare.is_none() && self.fiches.is_some() && self.vues.values().all(Option::is_some)
     }

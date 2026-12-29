@@ -58,6 +58,7 @@ fn main() {
         Some(Etape {
             a: [x.parse().ok()?, y.parse().ok()?],
             clic: m.ends_with('!'),
+            droit: false,
             ecrit: String::new(),
         })
     };

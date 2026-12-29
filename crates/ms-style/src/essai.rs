@@ -13,7 +13,7 @@ pub struct Etape {
     pub clic: bool,
     /// The press is made with the right button.
     pub droit: bool,
-    /// Words written once there. Between brackets, a key: `[F1]`, `[ctrl+K]`.
+    /// Words written once there. Between brackets, a key: `[F1]`, `[ctrl+K]`. After `@`, a file dropped on the window.
     pub ecrit: String,
 }
 
@@ -24,6 +24,18 @@ pub struct Essai {
     pub etapes: Vec<Etape>,
     /// Seconds to stay once all is pressed, one picture every four: an AI needs its time.
     pub attend: f32,
+}
+
+/// A file dropped by a trial.
+#[derive(Debug)]
+struct Depose(PathBuf);
+impl egui::DroppedFile for Depose {
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.0).map_err(|e| e.to_string())
+    }
 }
 
 const PAR_SECONDE: usize = 30;
@@ -107,6 +119,10 @@ impl Pilote {
                         repeat: false,
                         modifiers,
                     });
+                }
+            } else if let Some(f) = etape.ecrit.strip_prefix('@') {
+                if reste == TRAJET + 14 {
+                    brut.dropped_files.push(Arc::new(Depose(f.into())));
                 }
             } else if !etape.ecrit.is_empty() && nom.is_none() && reste == TRAJET + 14 {
                 brut.events.push(Event::Text(etape.ecrit));

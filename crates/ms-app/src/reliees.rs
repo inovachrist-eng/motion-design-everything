@@ -35,7 +35,7 @@ pub type Modeles = Result<Option<Offre>, String>;
 enum Recu {
     Etats(HashMap<&'static str, Etat>),
     Vu,
-    Modeles(&'static str, Modeles),
+    Modeles(&'static str, Modeles, u64),
     Avance(&'static str, Avance),
     Entree(&'static Ia, Result<(), String>),
     Sortie(&'static Ia, Result<bool, String>),
@@ -51,6 +51,8 @@ pub struct Reliees {
     pub regarde: bool,
     /// The models each AI said it has, or why it did not say.
     pub modeles: Vec<(&'static str, Option<Modeles>)>,
+    /// What each one took to say them, in thousandths of a second.
+    pub delais: HashMap<&'static str, u64>,
     entrees: Vec<Entree>,
     /// Those that said, since the window opened, whether the person is signed in.
     connues: Vec<(&'static str, bool)>,
@@ -88,6 +90,7 @@ impl Reliees {
             etats: HashMap::new(),
             regarde: false,
             modeles: Vec::new(),
+            delais: HashMap::new(),
             entrees: Vec::new(),
             connues: Vec::new(),
             finies: Vec::new(),
@@ -123,8 +126,11 @@ impl Reliees {
         self.modeles.push((ia.nom, None));
         let (envoi, ctx) = (self.envoi.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let m = modeles(ia, cles::lis(ia.nom).as_deref());
-            let _ = envoi.send(Recu::Modeles(ia.nom, m));
+            let cle = cles::lis(ia.nom);
+            let depart = std::time::Instant::now();
+            let m = modeles(ia, cle.as_deref());
+            let ms = depart.elapsed().as_millis() as u64;
+            let _ = envoi.send(Recu::Modeles(ia.nom, m, ms));
             ctx.request_repaint();
         });
     }
@@ -192,7 +198,8 @@ impl Reliees {
                     }
                     self.sorties.push((ia, fin));
                 }
-                Recu::Modeles(nom, m) => {
+                Recu::Modeles(nom, m, ms) => {
+                    self.delais.insert(nom, ms);
                     if let Ok(o) = &m {
                         self.sait(nom, o.is_some());
                     }

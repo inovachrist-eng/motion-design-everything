@@ -519,7 +519,16 @@ fn tour(
             .inner_margin(Margin::symmetric(14, 9))
             .show(ui, |ui| {
                 ui.set_max_width(ui.available_width() * 0.86);
-                ui.add(egui::Label::new(phrase(tour.demande.as_str(), 14.0, t.encre)).wrap());
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                    ui.add(egui::Label::new(phrase(tour.demande.as_str(), 14.0, t.encre)).wrap());
+                    for nom in &tour.jointes {
+                        ui.horizontal(|ui| {
+                            let (r, _) = ui.allocate_exact_size(vec2(15.0, 18.0), Sense::hover());
+                            style::dessin(ui.painter(), r.center(), icone::JOINDRE, 13.0, t.doux);
+                            ui.add(egui::Label::new(phrase(nom.as_str(), 12.5, t.doux)).truncate());
+                        });
+                    }
+                });
             });
     });
     ui.add_space(8.0);
