@@ -97,7 +97,7 @@ jobs:
       - run: npm ci
       - run: choco install ffmpeg --no-progress -y
       - run: npx vitest run packages
-      - run: node --test scripts/agent-bench.test.mjs
+      - run: node --test scripts/agent-bench.test.mjs scripts/bench-rendu.test.mjs scripts/render-artistique.test.mjs
       - run: python -B scripts/test_align_narration.py
       - run: npm run docs:check
 

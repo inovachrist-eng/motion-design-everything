@@ -11,8 +11,16 @@ export interface Vue {
   p?: readonly number[];
 }
 /** `pas` : essais le long d'un rayon ; `loin` : distance vue ; `prudence` : part du chemin parcourue à chaque essai. */
-export interface Lieu { formes: string; /** Les formes dessinent l'image entière elles-mêmes (`main`), sans monde ni caméra. */ page?: boolean; pas?: number; loin?: number; prudence?: number; pasOmbre?: number; ombreLoin?: number }
-export interface Options { largeur?: number; hauteur?: number; /** Traverse d'abord le vide en petit : la même image, plus vite. */ passeRapide?: boolean; image?: TexImageSource }
+export interface Lieu { formes: string; /** Les mêmes formes, qui sautent ce qui est trop loin pour compter. */ serrees?: string; /** Les formes dessinent l'image entière elles-mêmes (`main`), sans monde ni caméra. */ page?: boolean; pas?: number; loin?: number; prudence?: number; pasOmbre?: number; ombreLoin?: number }
+export interface Options { largeur?: number; hauteur?: number; /** Traverse d'abord le vide en petit : la même image, plus vite. */ passeRapide?: boolean; image?: TexImageSource; essais?: Essais }
+/** Des raccourcis de calcul, éteints d'office, sauf `serrees`. Chacun s'allume seul, pour être mesuré seul. */
+export interface Essais {
+  /** Le bruit est lu dans une texture préparée une fois. */ table?: boolean;
+  /** `serrees` est pris quand le lieu en a : la même image. `false` le refuse. */ serrees?: boolean;
+  /** Blocs voisins consultés par la passe rapide : 1 d'office, 0 = le sien seulement. */ voisins?: number;
+  /** Essais permis le long d'un rayon, à la place de ceux du lieu. Plus haut : les trous des crêtes lointaines disparaissent. */ pas?: number;
+  /** Change seulement le hasard du départ : dit combien deux images justes se ressemblent. */ graine?: number;
+}
 export interface Toile { dessine(t: number, duree: number, vue: Vue): void; ferme(): void; rapide: boolean }
 
 const BLOC = 8;
@@ -26,7 +34,14 @@ export function ouvreToile(toile: HTMLCanvasElement, lieu: Lieu, options: Option
   const g = toile.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   if (!g) throw new Error('La 3D demande WebGL2, absent de ce navigateur.');
   const { pas = 96, loin = 160, prudence = 0.9, pasOmbre = 22, ombreLoin = 22 } = lieu;
-  const nombres = `#define PAS ${pas}\n#define LOIN ${loin.toFixed(1)}\n#define FAC ${prudence.toFixed(3)}\n#define DEB 0.050\n#define OMB ${pasOmbre}\n#define OMX ${ombreLoin.toFixed(1)}\n#define BLOC ${BLOC}\n`;
+  const nombres = `#define PAS ${options.essais?.pas ?? pas}\n#define LOIN ${loin.toFixed(1)}\n#define FAC ${prudence.toFixed(3)}\n#define DEB 0.050\n#define OMB ${pasOmbre}\n#define OMX ${ombreLoin.toFixed(1)}\n#define BLOC ${BLOC}\n`;
+
+  const essais = options.essais ?? {};
+  const decimal = !!g.getExtension('EXT_color_buffer_float');
+  const table = !!essais.table && decimal;
+  const drapeaux = `${table ? '#define TABLE\n' : ''}${essais.voisins === undefined ? '' : `#define VOISINS ${essais.voisins}\n`}${essais.graine ? `#define GRAINE ${essais.graine.toFixed(1)}\n` : ''}`;
+  const base = BASE.replace('\n', `\n${drapeaux}`);
+  const formes = (essais.serrees !== false && lieu.serrees) || lieu.formes;
 
   const programme = (fragment: string) => {
     const pr = g.createProgram()!;
@@ -45,9 +60,9 @@ export function ouvreToile(toile: HTMLCanvasElement, lieu: Lieu, options: Option
   };
 
   // The quick pass keeps distances: it needs a picture made of decimal numbers. Without it, the drawing is the same, slower.
-  const rapide = !lieu.page && options.passeRapide !== false && !!g.getExtension('EXT_color_buffer_float');
-  const grand = programme(`${BASE}${nombres}${rapide ? '#define RAPIDE\n' : ''}${lieu.formes}\n${lieu.page ? '' : RENDU}`);
-  const petit = rapide ? programme(`${BASE}${nombres}${lieu.formes}\n${PASSE}`) : undefined;
+  const rapide = !lieu.page && options.passeRapide !== false && decimal;
+  const grand = programme(`${base}${nombres}${rapide ? '#define RAPIDE\n' : ''}${formes}\n${lieu.page ? '' : RENDU}`);
+  const petit = rapide ? programme(`${base}${nombres}${formes}\n${PASSE}`) : undefined;
 
   g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
   g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
@@ -69,6 +84,25 @@ export function ouvreToile(toile: HTMLCanvasElement, lieu: Lieu, options: Option
   g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
   const source = options.image as { naturalWidth?: number; width?: number; naturalHeight?: number; height?: number } | undefined;
   const forme = [Number(source?.naturalWidth ?? source?.width ?? 16), Number(source?.naturalHeight ?? source?.height ?? 9)] as const;
+
+  if (table) {
+    // Drawn by the card with the same sum as `h2`: the same numbers, read instead of computed.
+    const bruit = image(2);
+    g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA32F, 512, 512);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
+    const f = g.createFramebuffer();
+    const cuit = programme(`${BASE}void main(){vec2 i=floor(gl_FragCoord.xy)-256.;sortie=vec4(h2(i),h2(i+vec2(1,0)),h2(i+vec2(0,1)),h2(i+1.));}`);
+    g.activeTexture(g.TEXTURE0);
+    g.bindFramebuffer(g.FRAMEBUFFER, f);
+    g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, bruit, 0);
+    g.viewport(0, 0, 512, 512);
+    g.useProgram(cuit.pr);
+    g.drawArrays(g.TRIANGLES, 0, 3);
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
+    g.deleteFramebuffer(f);
+    g.deleteProgram(cuit.pr);
+  }
 
   const [pl, ph] = [Math.ceil(L / BLOC), Math.ceil(H / BLOC)];
   let cadre: WebGLFramebuffer | null = null;
@@ -96,7 +130,7 @@ export function ouvreToile(toile: HTMLCanvasElement, lieu: Lieu, options: Option
     const p = new Float32Array(12);
     p.set((v.p ?? []).slice(0, 12));
     g.uniform1fv(ou('P[0]'), p);
-    g.uniform1i(ou('uTex'), 0); g.uniform1i(ou('uLoin'), 1); g.uniform2f(ou('uTexR'), forme[0], forme[1]);
+    g.uniform1i(ou('uTex'), 0); g.uniform1i(ou('uLoin'), 1); if (table) g.uniform1i(ou('uBruit'), 2); g.uniform2f(ou('uTexR'), forme[0], forme[1]);
   };
 
   return {

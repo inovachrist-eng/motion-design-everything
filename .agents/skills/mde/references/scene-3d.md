@@ -31,6 +31,7 @@ Un lieu tel quel, c'est le décor de tout le monde. Change au moins l'heure, la 
 | `ciel` | `{ "haut": "#…", "horizon": "#…", "ambiance": 0.6 }` |
 | `lumieres` | jusqu'à 4 lampes : `{ "position", "couleur", "force", "vacille" }` ; la première fait des ombres |
 | `brume`, `nuages`, `eclat` | 1 est la brume du lieu ; nuages de 0 à 1 ; halo des lumières |
+| `grain`, `vignette` | le grain et l'ombre des bords, déjà là : 1 d'office, 0 les enlève. Pas de calque `finition` par-dessus : il ferait photographier la page à chaque image |
 | `atmosphere` | `neige`, `poussiere`, `braises`, `pluie` |
 | `nettete` | `{ "sur": [x, y, z], "flou": 1 }` : flou devant et derrière |
 | `personnes` | combien, dans un lieu qui en a |

@@ -14,6 +14,9 @@ export type Cadre = (typeof CADRES)[number];
 interface Place extends Lieu { ro: V3; ta: V3; foc: number; /** Plus bas, la caméra entrerait dans le sol. */ sol: number; brume: number; lampe?: V3; lampeCouleur?: V3 }
 
 // P[0] part de nuit (fenêtres, lampes) ; P[1] nombre de personnes.
+// The king by thirds: a part whose box is farther than what is already found cannot be the nearest.
+const PRES = `float roiPres(vec3 p){float d=1e3;if(p.y<2.6)d=roiBas(p);if(bo(p-vec3(0,1.6,.02),vec3(.44,.72,.20))*.6<d)d=min(d,roiHaut(p));if(bo(p-vec3(0,2.35,.03),vec3(.17,.25,.19))*.6<d)d=min(d,roiTete(p));return d;}
+float roi(vec3 p)`;
 export const lieux: Record<NomLieu, Place> = {
   desert: {
     ro: [-7, 3.1, 13], ta: [2, 1.6, -6], foc: 1.35, sol: 1.2, brume: 0.011, loin: 170, pas: 100, ombreLoin: 26,
@@ -21,6 +24,15 @@ export const lieux: Record<NomLieu, Place> = {
 float dune(vec2 p){float a=n2(p*.032+3.)*7.5+n2(p*.085+1.)*2.3;float c=n2(p*.05+9.);return a-4.6+abs(c-.5)*2.2-2.*S(26.,4.,length(p-vec2(1.,0.)));}
 vec2 map(vec3 p){vec2 r=vec2((p.y-dune(p.xz))*.62,1.);
  for(int i=Z;i<5;i++){if(float(i)>=P[1])break;float f=float(i);vec2 c=vec2(-4.6+f*2.15+.4*h1(f+2.)+uT*.32,-1.5+f*.5);vec3 q=p-vec3(c.x,dune(c)-.05,c.y);q.y-=abs(sin(uT*2.6+f*1.7))*.03;q.xz=R(-1.35)*q.xz;r=U(r,gens(q,f==1.||f==4.?6.:7.,f==2.?5.:7.));}
+ return r;}`,
+    serrees: `${GENS}
+float dune(vec2 p){float a=n2(p*.032+3.)*7.5+n2(p*.085+1.)*2.3;float c=n2(p*.05+9.);return a-4.6+abs(c-.5)*2.2-2.*S(26.,4.,length(p-vec2(1.,0.)));}
+// Where each person stands is found once per pixel, not once per step.
+vec3 PE[5];
+#define AVANT for(int i=Z;i<5;i++){float f=float(i);vec2 c=vec2(-4.6+f*2.15+.4*h1(f+2.)+uT*.32,-1.5+f*.5);PE[i]=vec3(c.x,dune(c)-.05+abs(sin(uT*2.6+f*1.7))*.03,c.y);}
+vec2 map(vec3 p){vec2 r=vec2((p.y-dune(p.xz))*.62,1.);
+ if(bo(p-(PE[0]+PE[4])*.5-vec3(0,.9,0),vec3(5.3,3.2,1.8))*.7>r.x)return r;
+ for(int i=Z;i<5;i++){float f=float(i);if(f>=P[1])break;vec3 q=p-PE[i];if(length(q-vec3(0,.88,0))-1.15>r.x)continue;q.xz=R(-1.35)*q.xz;r=U(r,gens(q,f==1.||f==4.?6.:7.,f==2.?5.:7.));}
  return r;}`,
   },
   temple: {
@@ -37,11 +49,19 @@ float ter(vec2 p){return n2(p*.045)*3.4+n2(p*.16)*.7;}
 vec2 map(vec3 p){float g=ter(p.xz);vec2 r=vec2((p.y-g)*.8,1.);vec2 id=vec2(clamp(floor(p.x/11.+.5),-5.,5.),clamp(floor(p.z/12.+.5),-7.,0.));float h=h2(id+5.);vec2 c=id*vec2(11.,12.)+(vec2(h1(h*13.),h1(h*29.))-.5)*3.6;
  if(h>.22){float H=6.+h*5.5;vec3 q=vec3(p.x-c.x,p.y-ter(c)+.5,p.z-c.y);r=U(r,vec2(pyr(q,H,h>.8?1.:.86+.1*h),2.));}
  vec2 f=abs(p.xz-id*vec2(11.,12.));r.x=min(r.x,max(.6,min(5.5-f.x,6.-f.y)+.6)+max(p.y-14.,0.)+max(abs(p.x)-60.,0.)+max(max(p.z-6.,-90.-p.z),0.));return r;}`,
+    serrees: `${PYRAMIDE}
+float ter(vec2 p){return n2(p*.045)*3.4+n2(p*.16)*.7;}
+vec2 map(vec3 p){vec2 r=vec2(1e3,1.);vec2 id=vec2(clamp(floor(p.x/11.+.5),-5.,5.),clamp(floor(p.z/12.+.5),-7.,0.));float h=h2(id+5.);vec2 c=id*vec2(11.,12.)+(vec2(h1(h*13.),h1(h*29.))-.5)*3.6;
+ if(h>.22){float H=6.+h*5.5;vec3 q=vec3(p.x-c.x,p.y-ter(c)+.5,p.z-c.y);r=U(r,vec2(pyr(q,H,h>.8?1.:.86+.1*h),2.));}
+ if((p.y-4.1)*.8<r.x)r=U(vec2((p.y-ter(p.xz))*.8,1.),r);
+ vec2 f=abs(p.xz-id*vec2(11.,12.));r.x=min(r.x,max(.6,min(5.5-f.x,6.-f.y)+.6)+max(p.y-14.,0.)+max(abs(p.x)-60.,0.)+max(max(p.z-6.,-90.-p.z),0.));return r;}`,
   },
   statue: {
     ro: [-1.9, 1.5, 4.7], ta: [0.1, 1.55, 0], foc: 1.6, sol: 0.35, brume: 0.028, loin: 60, pas: 110, ombreLoin: 14, lampe: [1.9, 2.5, 1.7], lampeCouleur: [4.2, 2.6, 1.3],
     formes: `${STATUE}${COLONNE}
 vec2 map(vec3 p){vec2 r=vec2(p.y+n2(p.xz*2.)*.015,2.6);r=U(r,vec2(roi(p),3.));vec3 q=vec3(abs(p.x)-3.4,p.y,p.z+3.2);float id=clamp(floor(q.z/3.6+.5),-4.,0.);q.z-=id*3.6;return U(r,vec2(colonne(q,6.4),2.));}`,
+    serrees: `${STATUE.replace('min(roiBas(p),min(roiHaut(p),roiTete(p)))*.88', 'roiPres(p)*.88').replace('float roi(vec3 p)', PRES)}${COLONNE}
+vec2 map(vec3 p){vec2 r=vec2(roi(p),3.);if(p.y<r.x)r=U(vec2(p.y+n2(p.xz*2.)*.015,2.6),r);vec3 q=vec3(abs(p.x)-3.4,p.y,p.z+3.2);float id=clamp(floor(q.z/3.6+.5),-4.,0.);q.z-=id*3.6;return U(r,vec2(colonne(q,6.4),2.));}`,
   },
   ville: {
     ro: [-2.4, 2.2, 18], ta: [1.4, 9.5, -40], foc: 1.05, sol: 0.8, brume: 0.0095, loin: 210, pas: 120, ombreLoin: 60,
@@ -71,6 +91,13 @@ vec2 bat(vec3 p){vec3 q=p-vec3(2.5+uT*.28,.42+.08*sin(uT*1.1),-12.);q.xz=R(.5)*q
  float w=.62*(1.-pow(abs(q.x)/2.3,2.2));float c=max(max(abs(q.z)-w*S(-.95,.25,q.y),abs(q.x)-2.3),max(q.y-.32-.10*q.x*q.x*.35,-q.y-.9))*.7;vec2 r=vec2(min(c,ca(q,vec3(.25,0,0),vec3(.2,5.5,0),.045)),10.);
  float h=clamp((q.y-.75)/4.5,0.,1.);float v=max(max(abs(q.z-.32*sin(h*3.14)*S(-2.2,.2,q.x))-.018,-(q.x+2.1*(1.-h))),max(q.x-.15,max(.75-q.y,q.y-5.25)))*.6;r=U(r,vec2(v,7.));float f=max(max(abs(q.z-.22*sin(h*3.14))-.018,q.x-2.*(1.-h)),max(.35-q.x,max(.6-q.y,q.y-4.9)))*.6;return U(r,vec2(f,7.));}
 vec2 map(vec3 p){vec2 r=vec2((p.y-va(p.xz))*.8,9.);r=U(r,bat(p));vec3 q=p-vec3(-20.,-2.,-52.);float b=bo(q-vec3(0,5.,0),vec3(15.,12.,12.));if(b>3.)return U(r,vec2(b,8.));float k=co(q,13.,12.,4.5)-n3(q*vec3(.42,.16,.42))*4.2-n3(q*1.1)*.7+1.6;k=max(k,q.y-10.-n2(q.xz*.5)*2.);return U(r,vec2(k*.55,8.));}
+#define MIROIR vec3(.10,.085,.08)`,
+    serrees: `
+float va(vec2 p){return (n2(p*vec2(.22,.42)+uT*.35)*.55+n2(p.yx*vec2(.8,.5)-uT*.5)*.18);}
+vec2 bat(vec3 p){vec3 q=p-vec3(2.5+uT*.28,.42+.08*sin(uT*1.1),-12.);q.xz=R(.5)*q.xz;q.xy=R(.05*sin(uT*.9)+.05)*q.xy;float bb=bo(q-vec3(0,2.6,0),vec3(2.6,3.4,.9));if(bb>.7)return vec2(bb+.1,10.);
+ float w=.62*(1.-pow(abs(q.x)/2.3,2.2));float c=max(max(abs(q.z)-w*S(-.95,.25,q.y),abs(q.x)-2.3),max(q.y-.32-.10*q.x*q.x*.35,-q.y-.9))*.7;vec2 r=vec2(min(c,ca(q,vec3(.25,0,0),vec3(.2,5.5,0),.045)),10.);
+ float h=clamp((q.y-.75)/4.5,0.,1.);float v=max(max(abs(q.z-.32*sin(h*3.14)*S(-2.2,.2,q.x))-.018,-(q.x+2.1*(1.-h))),max(q.x-.15,max(.75-q.y,q.y-5.25)))*.6;r=U(r,vec2(v,7.));float f=max(max(abs(q.z-.22*sin(h*3.14))-.018,q.x-2.*(1.-h)),max(.35-q.x,max(.6-q.y,q.y-4.9)))*.6;return U(r,vec2(f,7.));}
+vec2 map(vec3 p){vec2 r=vec2((p.y-va(p.xz))*.8,9.);r=U(r,bat(p));vec3 q=p-vec3(-20.,-2.,-52.);float b=bo(q-vec3(0,5.,0),vec3(15.,12.,12.));if(b>3.||b*.5>r.x)return U(r,vec2(b,8.));float k=co(q,13.,12.,4.5)-n3(q*vec3(.42,.16,.42))*4.2-n3(q*1.1)*.7+1.6;k=max(k,q.y-10.-n2(q.xz*.5)*2.);return U(r,vec2(k*.55,8.));}
 #define MIROIR vec3(.10,.085,.08)`,
   },
   studio: {

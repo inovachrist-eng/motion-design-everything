@@ -183,6 +183,29 @@ Traverser d'abord le vide en petit (variante `allege`), sur le PC de référence
 
 La cible de 40 ms est atteinte par le moteur Rust, pas par la page.
 
+## Le rendu entier, plus rapide sans perte visible
+
+28 décembre 2026, PC de référence (i5-7300U, HD 620), six plans de Dark in Nubia, 30 images chacun, l'ancien programme contre le nouveau. Une image = dessin, lecture et envoi à l'encodeur.
+
+| Plan | Avant | Après | Écart |
+| --- | --- | --- | --- |
+| ouverture (moteur) | 536 ms | 285 ms | −47 % |
+| eclat | 357 ms | 166 ms | −53 % |
+| kerma | 234 ms | 122 ms | −48 % |
+| reisner (photo) | 185 ms | 94 ms | −49 % |
+| meroe (moteur) | 561 ms | 321 ms | −43 % |
+| ferlini | 957 ms | 450 ms | −53 % |
+
+La préparation d'un plan est plus longue : le programme compare d'abord trois images à une vraie photo.
+
+- **Pixels bruts** (`packages/artistique/src/direct-picture.ts`) : la page est dessinée dans une toile, changée en NV12 par la carte et envoyée telle quelle à FFmpeg. Une page trop différente de sa photo revient toute seule à la photo. `--pictures photo` force l'ancienne façon.
+- **Mémoire** : le navigateur gardait 12 Mo par image, soit 2,7 Go après 200. Il fait le ménage toutes les 20 images : 0,6 Go après 400.
+- **Formes serrées** (`serrees`, allumé d'office) : un objet dont la boîte est loin n'est pas calculé. Même image au point près ; désert −75 %, pyramides −8 %.
+- **Cônes sans blocs voisins** (`voisins: 0, pas: 300`, éteint d'office) : encore plus rapide, et plus juste sur les crêtes. Mais si les distances d'un lieu sont surestimées, le défaut devient des carrés (monument du plan « kandake »). À n'allumer qu'après avoir regardé le plan.
+- **Retirés** : la sur-relaxation (de −11 à +10 % selon la scène), le bruit lu dans une texture (1 à 3 s de plus à l'ouverture, reste en essai sous `table`).
+
+Refaire la mesure : `node scripts/bench-rendu.mjs --film <film.json> --cas <cas.json> --scenes a,b --images 45 --passes 3`.
+
 ## Se servir du banc
 
 ```bash

@@ -35,7 +35,7 @@ dite!(Scene {
     lieu: String, moment: String, vue: PointDeVue, camera: String, cadre: String, force: f32, trajet: Vec<CleCamera>,
     sol: String, eau: f32, objets: Vec<Objet>, lumieres: Vec<Lumiere>, soleil: Soleil, ciel: Ciel,
     brume: f32, nuages: f32, atmosphere: String, eclat: f32, nettete: Nettete, personnes: u32, couleur: String, image: String,
-    fond: UnOu<String, Vec<String>>, nuees: Vec<Nuee>, flou_mouvement: f32, reflets: f32,
+    fond: UnOu<String, Vec<String>>, nuees: Vec<Nuee>, flou_mouvement: f32, reflets: f32, grain: f32, vignette: f32,
 });
 impl Scene {
     /// La force des reflets de studio. Un studio les a d'office : sans eux, l'or n'a rien à refléter.
@@ -319,7 +319,9 @@ impl Prete {
             fond,
             nuees,
             flou_mouvement,
-            reflets
+            reflets,
+            grain,
+            vignette
         );
         if dite.lieu.is_some() {
             scene.brume = base.brume;

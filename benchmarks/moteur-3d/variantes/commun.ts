@@ -1,11 +1,11 @@
 /** Ce que toutes les variantes partagent : ouvrir une scène du banc et la dessiner à un instant. */
 import { lieux, vueDe, type Reglages } from '../../../packages/atelier-depart/composants/monde-3d/lieux.ts';
-import { ouvreToile } from '../../../packages/atelier-depart/composants/monde-3d/toile.ts';
+import { ouvreToile, type Essais } from '../../../packages/atelier-depart/composants/monde-3d/toile.ts';
 
 export interface Scene { monde?: Reglages; plans?: number; duree: number; instants: number[] }
 export interface Dessin { /** Dessine et n'a fini que lorsque la carte graphique a fini. */ dessine(t: number): void; ferme(): void }
 
-export function monde(place: HTMLElement, scene: Scene, options: { largeur: number; passeRapide: boolean }): Dessin {
+export function monde(place: HTMLElement, scene: Scene, options: { largeur: number; passeRapide: boolean; essais?: Essais }): Dessin {
   const toile = document.createElement('canvas');
   toile.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   place.append(toile);

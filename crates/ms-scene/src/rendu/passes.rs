@@ -234,8 +234,10 @@ impl Etape for Objets {
         // Le verre vient après ce qu'il laisse voir, le plus loin d'abord.
         let mut verre = x.garde(&x.devant, |l| l.verre);
         verre.reverse();
-        q.set_pipeline(&n.verre);
-        x.trace(&mut q, &verre, true);
+        if !verre.is_empty() {
+            q.set_pipeline(&n.verre);
+            x.trace(&mut q, &verre, true);
+        }
         if a.grains > 0 {
             q.set_bind_group(1, &a.images[0], &[]);
             q.set_pipeline(&n.grain);
@@ -320,10 +322,10 @@ impl Atelier {
     pub(super) fn instant(
         &mut self,
         c: &Carte,
-        avant: f32,
-        t: f32,
-        k_part: u32,
-        parts: u32,
+        e: &mut wgpu::CommandEncoder,
+        noms: &mut Vec<&'static str>,
+        [avant, t]: [f32; 2],
+        [k_part, parts]: [u32; 2],
     ) -> f32 {
         let depart = std::time::Instant::now();
         let (oeil, ouvert, vp) = self.camera(t);
@@ -406,8 +408,8 @@ impl Atelier {
             studio: self.studio,
             nombre: Vec4::new(self.lampes_dites.len() as f32, 0., 0., 0.),
         };
-        c.queue
-            .write_buffer(&self.vue[0], 0, bytemuck::bytes_of(&vue));
+        let porteur = &mut self.porteur;
+        ecrit(porteur, e, &self.vue[0], bytemuck::bytes_of(&vue));
         // Ce que voit l'eau : la scène à l'envers.
         let vp_reflet = vp
             * Mat4::from_translation(vec3(0., 2. * m0, 0.))
@@ -420,8 +422,7 @@ impl Atelier {
             let r = c.niveau.reflet as f32;
             vue.ecran.x /= r;
             vue.ecran.y /= r;
-            c.queue
-                .write_buffer(&self.vue[1], 0, bytemuck::bytes_of(&vue));
+            ecrit(porteur, e, &self.vue[1], bytemuck::bytes_of(&vue));
         }
 
         // Qui est vu, par qui.
@@ -438,14 +439,14 @@ impl Atelier {
         let mut choisit =
             |vp: Option<Mat4>, garde: &dyn Fn(&Lot) -> bool, petit: f32| -> Tranches {
                 let plans = vp.map(plans_de);
-                self.lots
+                self.groupes
                     .iter()
-                    .enumerate()
-                    .filter(|(_, l)| garde(l))
-                    .filter_map(|(k, _)| {
+                    .filter(|g| garde(&self.lots[g[0]]))
+                    .filter_map(|g| {
                         let a = copies.len() as u32;
-                        let mut vus: Vec<_> = tous[k]
+                        let mut vus: Vec<_> = g
                             .iter()
+                            .flat_map(|k| &tous[*k])
                             .filter(|(_, q, r)| {
                                 plans
                                     .as_ref()
@@ -457,15 +458,12 @@ impl Atelier {
                         // Le plus proche d'abord : ce qui est caché derrière n'est pas calculé.
                         vus.sort_by(|a, b| a.0.total_cmp(&b.0));
                         copies.extend(vus.into_iter().map(|e| e.1));
-                        (copies.len() as u32 > a).then_some((k, a..copies.len() as u32))
+                        (copies.len() as u32 > a).then_some((g[0], a..copies.len() as u32))
                     })
                     .collect()
             };
-        let pixel = 0.7 / (self.h as f32 * oeil.foc);
+        let pixel = pixel(self.h, &oeil);
         let vus = choisit(Some(vp), &|_| true, pixel);
-        // Les objets avant le sol, qui passe presque toujours dessous.
-        let mut devant = vus.clone();
-        devant.sort_by_key(|(k, _)| self.lots[*k].objet.is_none());
         let reflets = if self.reflet.is_some() {
             choisit(Some(vp_reflet), &|l| !l.eau && !l.verre, pixel * 4.)
         } else {
@@ -498,6 +496,9 @@ impl Atelier {
             })
             .collect()
         };
+        // Les objets avant le sol, qui passe presque toujours dessous.
+        let mut devant = vus.clone();
+        devant.sort_by_key(|(k, _)| self.lots[*k].objet.is_none());
         self.lampe_faite = self.lots.iter().all(|l| l.fixes.is_some());
         if copies.is_empty() {
             copies.push(bytemuck::Zeroable::zeroed());
@@ -511,10 +512,9 @@ impl Atelier {
                 mapped_at_creation: false,
             });
         }
-        c.queue.write_buffer(&self.copies, 0, octets);
+        ecrit(porteur, e, &self.copies, octets);
         for (k, m) in soleils.iter().chain(faces.iter().map(|f| &f.0)).enumerate() {
-            c.queue
-                .write_buffer(&self.soleils[k].0, 0, bytemuck::bytes_of(m));
+            ecrit(porteur, e, &self.soleils[k].0, bytemuck::bytes_of(m));
         }
         let net = p.scene.nettete.as_ref();
         let sur = net.and_then(|n| n.sur).map_or(oeil.ta, Vec3::from);
@@ -550,24 +550,28 @@ impl Atelier {
                 0.,
                 0.,
             ),
+            film: Vec4::new(
+                p.scene.grain.unwrap_or(1.).clamp(0., 8.),
+                p.scene.vignette.unwrap_or(1.).clamp(0., 3.),
+                0.,
+                0.,
+            ),
         };
-        c.queue
-            .write_buffer(&self.fin[1], 0, bytemuck::bytes_of(&fin));
+        ecrit(porteur, e, &self.fin[1], bytemuck::bytes_of(&fin));
         fin.ecran.w = 0.;
-        c.queue
-            .write_buffer(&self.fin[0], 0, bytemuck::bytes_of(&fin));
+        ecrit(porteur, e, &self.fin[0], bytemuck::bytes_of(&fin));
 
         let un_metre = self.h as f32 / 2. / (ouvert / 2.).tan();
         let nettete = net.map_or(0., |n| n.flou.unwrap_or(1.).clamp(0., 3.));
         for (g, n) in self.nuees.iter().zip(p.scene.nuees.iter().flatten()) {
-            let e = [(avant, vp_avant), (t, vp)].map(|(t, vp)| (p.etat(n, t), t, vp));
-            let fini = &e[1].0;
+            let bouts = [(avant, vp_avant), (t, vp)].map(|(t, vp)| (p.etat(n, t), t, vp));
+            let fini = &bouts[1].0;
             let r = RegleNuee {
-                e: e.map(|(e, t, vp)| EtatGpu {
+                e: bouts.map(|(e, t, vp)| EtatGpu {
                     monde: e.monde,
                     vp,
                     b: Vec4::new(e.desordre, e.souffle, e.trace, t),
-                    c: Vec4::new(e.forme.0, e.forme.1, e.forme.2, 0.),
+                    c: Vec4::new(e.forme.0, e.forme.1, e.forme.2, self.morceaux),
                 }),
                 c1: g.couleurs[0].extend(1.),
                 c2: g.couleurs[1].extend(1.),
@@ -599,7 +603,7 @@ impl Atelier {
                     n.opaque.unwrap_or(0.8).clamp(0., 1.),
                 ),
             };
-            c.queue.write_buffer(&g.regle, 0, bytemuck::bytes_of(&r));
+            ecrit(porteur, e, &g.regle, bytemuck::bytes_of(&r));
         }
 
         let x = Tirage {
@@ -613,25 +617,28 @@ impl Atelier {
             ombres,
             faces: faces.into_iter().map(|f| f.1).collect(),
         };
-        let mut e = c.dev.create_command_encoder(&Default::default());
-        let mut noms = vec![];
         let mut heure = |e: &mut wgpu::CommandEncoder, nom: &'static str| {
             if let Some(q) = &c.chrono {
                 e.write_timestamp(q, noms.len() as u32);
                 noms.push(nom);
             }
         };
-        heure(&mut e, "");
-        let derniere = k_part + 1 == parts;
+        heure(e, "entre");
         for etape in ETAPES.iter().filter(|p| p.quand().maintenant(x.part)) {
-            etape.trace(&x, &mut e);
-            heure(&mut e, etape.nom());
+            etape.trace(&x, e);
+            heure(e, etape.nom());
         }
-        c.queue.submit([e.finish()]);
-        let ms = depart.elapsed().as_secs_f32() * 1000.;
-        if let Some(q) = c.chrono.as_ref().filter(|_| derniere) {
-            dit_chrono(c, q, &noms);
-        }
-        ms
+        depart.elapsed().as_secs_f32() * 1000.
+    }
+}
+/// Writes inside the orders, between two instants of the same submission.
+fn ecrit(
+    porteur: &mut wgpu::util::StagingBelt,
+    e: &mut wgpu::CommandEncoder,
+    vers: &wgpu::Buffer,
+    octets: &[u8],
+) {
+    if let Some(n) = wgpu::BufferSize::new(octets.len() as u64) {
+        porteur.write_buffer(e, vers, 0, n).copy_from_slice(octets);
     }
 }

@@ -25,6 +25,7 @@ import { collectSceneSfxEvents, ensureSfxLibrary, soundFile } from '../packages/
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
 import { Engine3d, engine3dMark, filesOf, findEngine3d, HOW_TO_GET, withCode, withFiles } from '../packages/artistique/src/moteur-3d.ts';
+import { alike, DIRECT_FLAG, directInput, directScript, TIDY_EVERY } from '../packages/artistique/src/direct-picture.ts';
 import { scene3dOf } from '../packages/artistique/src/scene-use.ts';
 import { drawingFlags, findChrome } from '../packages/mde-stage/src/node/chrome.ts';
 
@@ -121,6 +122,28 @@ export function pruneCacheLru(cacheDir, maxMb, pinnedStems = new Set()) {
 }
 
 /**
+ * Renames a finished file. On Windows an antivirus or a file explorer may hold it for a moment: wait for it,
+ * rather than lose a whole render for a tenth of a second.
+ */
+export function renameWhenFree(from, to, patienceMs = 15_000, rename = fs.renameSync) {
+  for (const until = Date.now() + patienceMs; ;) {
+    try { rename(from, to); return; } catch (e) {
+      if (!['EBUSY', 'EPERM', 'EACCES'].includes(e.code) || Date.now() >= until) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+}
+
+/**
+ * The next scene for a worker. Two scenes of the 3D engine at once take five times longer than one (measured: 51 s against 9 s):
+ * while one is drawn, the other worker takes a scene of the page. Nothing when only such scenes are left.
+ */
+export function nextScene(queue, engineBusy, usesEngine) {
+  const at = engineBusy ? queue.findIndex((j) => !usesEngine(j)) : 0;
+  return at < 0 ? undefined : queue.splice(at, 1)[0];
+}
+
+/**
  * Runs FFmpeg into a temporary file, then renames it. A failure throws and leaves no
  * partial output behind, so a broken merge can neither ship nor be reused from cache.
  */
@@ -131,7 +154,7 @@ export function runFfmpegAtomic(args, outPath, label) {
     fs.rmSync(tmpPath, { force: true });
     throw new Error(`FFmpeg ${label} failed: ${(res.stderr || res.error?.message || 'no output').slice(-600)}`);
   }
-  fs.renameSync(tmpPath, outPath);
+  renameWhenFree(tmpPath, outPath);
 }
 
 /**
@@ -292,6 +315,12 @@ export function buildSoundbedsFilterComplex(soundbeds, sceneTimings) {
 async function main() {
   const phaseMarks = [performance.now()];
   const captureDetail = { chromeBootSec: 0, pageReadySec: 0 }; // summed over workers
+  /** Where the time of the pictures goes, scene by scene, in milliseconds. */
+  const clock = [];
+  // To measure: only so many pictures of each scene, taken from its middle, and no film at the end.
+  const BENCH_PICTURES = Number(arg('bench-pictures', '0'));
+  // `--pictures photo` : the page is photographed, as before.
+  const DIRECT = !process.argv.includes('--preview-only') && arg('pictures', 'direct') !== 'photo';
   const SPEC_PATH = arg('spec');
   const OUT_MP4 = arg('out');
   const PROFILE_NAME = arg('profile', 'production');
@@ -324,7 +353,8 @@ async function main() {
   const adaptive = computeAdaptiveConfig(undefined, POWER);
   const CONCURRENCY = Math.max(
     1,
-    Math.min(4, Number(arg('concurrency', String(adaptive.defaultConcurrency)))),
+    // With raw pictures the graphics card is the busy one: on a small PC two scenes at once take as long as one after the other (47 s and 47 s, measured), or longer beside the 3D engine.
+    Math.min(4, Number(arg('concurrency', String(DIRECT && adaptive.logicalCores <= 4 ? 1 : adaptive.defaultConcurrency)))),
   );
   const FF_THREADS = String(adaptive.ffmpegThreads);
   const encoderArg = arg('encoder', 'auto');
@@ -799,12 +829,12 @@ async function main() {
     // A 3D scene depends on the program that draws it and on the files it opens.
     const scene3d = scene3dOf(scene);
     const mark3d = scene3d ? `|3d:${engineMark()}|${sha256(JSON.stringify(withCode(scene3d, specDir)))}${filesOf(scene3d).map((k) => { const s = fs.statSync(resolvedAssets[k]); return `|${k}:${s.size}:${s.mtimeMs}`; }).join('')}` : '';
-    const sceneKey = sha256(`v7|${PROFILE_NAME}|${VIDEO_ENCODER}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}${mark3d}`);
+    const sceneKey = sha256(`v8|${PROFILE_NAME}|${VIDEO_ENCODER}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}${mark3d}`);
     const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
     const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
     const previewPath = path.join(PREVIEW_DIR, `scene-${String(idx + 1).padStart(2, '0')}.png`);
     fs.writeFileSync(htmlPath, html, 'utf8');
-    return { scene, idx, audio, totalFrames, exactDurationSec, nominalFrames: stepFrames, overlapOutFrames: overlapOutFrames || 0, htmlPath, mp4Path, previewPath, sceneKey };
+    return { scene, idx, audio, totalFrames: BENCH_PICTURES ? Math.min(BENCH_PICTURES, totalFrames) : totalFrames, exactDurationSec, nominalFrames: stepFrames, overlapOutFrames: overlapOutFrames || 0, htmlPath, mp4Path, previewPath, sceneKey };
   });
 
   const journalPath = OUT_MP4 ? path.join(path.dirname(OUT_MP4), 'render-journal.json') : '';
@@ -843,9 +873,10 @@ async function main() {
   const tellScene = (what, job) => { if (!PREVIEW_ONLY) process.stderr.write(`${what} ${job.scene.id ?? job.scene.key ?? job.idx + 1}\n`); };
   for (const job of PREVIEW_ONLY ? [] : sceneJobs.filter((j) => !uncached.includes(j))) tellScene('scene-prete', job);
 
-  async function runWorker(workerIdx, queue) {
-    const port = BASE_PORT ? BASE_PORT + workerIdx : 0;
-    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), `ms-chrome-${workerIdx}-`));
+  /** One browser for the whole render: a second scene at once is one more page in it, not one more browser. */
+  async function openBrowser() {
+    const port = BASE_PORT;
+    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-chrome-'));
     const bootStart = performance.now();
 
     const chrome = spawn(
@@ -869,6 +900,7 @@ async function main() {
         '--hide-scrollbars',
         '--disable-gpu-sandbox',
         ...drawingFlags(CHROME),
+        ...(DIRECT ? [DIRECT_FLAG] : []),
         '--force-device-scale-factor=1',
         '--allow-file-access-from-files',
         'about:blank',
@@ -881,26 +913,43 @@ async function main() {
       chromeErr += d.toString();
     });
 
-    async function waitForWsUrl() {
-      // The first start of the day may be long: Windows reads the whole browser before letting it run. As long as it lives, wait.
-      const until = Date.now() + 100_000;
-      while (Date.now() < until && chrome.exitCode === null) {
-        try {
-          const at = port || Number(fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
-          const res = await fetch(`http://127.0.0.1:${at}/json`);
-          const tabs = await res.json();
-          const page = tabs.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-          if (page) return page.webSocketDebuggerUrl;
-        } catch {
-          // retry
-        }
-        await new Promise((r) => setTimeout(r, 250));
+    const close = () => {
+      chrome.kill();
+      try {
+        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
+      } catch {
+        // Windows may hold Chrome lock briefly; OS temp will clean up
       }
-      throw new Error(chrome.exitCode === null ? `The browser did not answer in 100 s. ${chromeErr.slice(-400)}` : `The browser closed by itself (code ${chrome.exitCode}): ${chromeErr.slice(-400)}`);
+    };
+    // The first start of the day may be long: Windows reads the whole browser before letting it run. As long as it lives, wait.
+    const until = Date.now() + 100_000;
+    while (Date.now() < until && chrome.exitCode === null) {
+      try {
+        const at = port || Number(fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+        const tabs = await (await fetch(`http://127.0.0.1:${at}/json`)).json();
+        const free = tabs.filter((t) => t.type === 'page' && t.webSocketDebuggerUrl).map((t) => t.webSocketDebuggerUrl);
+        if (free.length) {
+          captureDetail.chromeBootSec += (performance.now() - bootStart) / 1000;
+          const newPage = async () => free.shift() ?? (await (await fetch(`http://127.0.0.1:${at}/json/new?about:blank`, { method: 'PUT' })).json()).webSocketDebuggerUrl;
+          const why = () => `(code ${chrome.exitCode ?? chrome.signalCode ?? 'none'}) ${chromeErr.slice(-600)}`;
+          return { newPage, close, why };
+        }
+      } catch {
+        // retry
+      }
+      await new Promise((r) => setTimeout(r, 250));
     }
+    const why = chrome.exitCode === null ? 'The browser did not answer in 100 s.' : `The browser closed by itself (code ${chrome.exitCode}):`;
+    close();
+    throw new Error(`${why} ${chromeErr.slice(-400)}`);
+  }
 
-    const wsUrl = await waitForWsUrl();
-    const ws = new WebSocket(wsUrl);
+  /** Who receives the raw pictures of a page, by scene. */
+  const receivers = new Map();
+  let engineBusy = false;
+  const usesEngine = (j) => Boolean(scene3dOf(j.scene));
+  async function runWorker(browser, queue) {
+    const ws = new WebSocket(await browser.newPage());
     await new Promise((resolve, reject) => {
       ws.addEventListener('open', resolve, { once: true });
       ws.addEventListener('error', reject, { once: true });
@@ -908,6 +957,14 @@ async function main() {
 
     let msgId = 1;
     const pending = new Map();
+    // A browser that dies answers nothing more: say it, rather than wait for ever.
+    ws.addEventListener('close', async (end) => {
+      if (!pending.size) return;
+      const lost = [...pending.values()];
+      pending.clear();
+      await new Promise((r) => setTimeout(r, 300)); // its last words
+      for (const { reject } of lost) reject(new Error(`The browser closed during the render: ${end.code} ${end.reason} ${browser.why()}`));
+    });
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(ev.data.toString());
       if (msg.id && pending.has(msg.id)) {
@@ -935,12 +992,14 @@ async function main() {
     });
 
     let engine3d;
-    captureDetail.chromeBootSec += (performance.now() - bootStart) / 1000;
+    let mine = false; // this worker is the one that draws with the 3D engine
 
     try {
-      while (queue.length > 0) {
-        const job = queue.shift();
+      for (;;) {
+        if (mine) engineBusy = mine = false;
+        const job = nextScene(queue, engineBusy, usesEngine);
         if (!job) break;
+        if (usesEngine(job)) engineBusy = mine = true;
         const pageStart = performance.now();
 
         const sceneUrl = localBaseUrl
@@ -1036,13 +1095,22 @@ async function main() {
 
         // A 3D scene: the engine draws it and feeds the encoder; the page is only laid over it, and photographed only when it changed.
         const is3d = Boolean(scene3dOf(job.scene));
+        let over = false; // the page over the 3D picture comes as raw bytes
+        let taken = 0;
+        /** One raw picture. The browser does not see what each one leaves behind (12 MB, measured): it is told to tidy up. */
+        const takeDirect = async (t, now = '') => {
+          taken += 1;
+          if (taken % (is3d ? Math.ceil(TIDY_EVERY / 2) : TIDY_EVERY) === 0) await cdp('HeapProfiler.collectGarbage');
+          mustDraw(t, await cdp('Runtime.evaluate', { expression: `window.__direct.take(${t.toFixed(4)})${now}`, awaitPromise: true }));
+        };
         const page3d = async (t) => {
+          if (over) return takeDirect(t, '.then(() => window.__direct.end())');
           mustDraw(t, await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})`, awaitPromise: true }));
           await engine3d.over3d(Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true })).data, 'base64'));
         };
         /** Asked once for the whole scene: each question to the page costs 100 ms while the graphics card draws. */
         const changes3d = async () => {
-          const r = await cdp('Runtime.evaluate', { expression: `window.__changes3d(${job.totalFrames}, ${fps})`, awaitPromise: true, returnByValue: true });
+          const r = await cdp('Runtime.evaluate', { expression: `window.__changes3d(${BENCH_PICTURES ? Math.round(job.exactDurationSec * fps) : job.totalFrames}, ${fps})`, awaitPromise: true, returnByValue: true });
           mustDraw(0, r);
           return new Set(r.result.value);
         };
@@ -1054,11 +1122,16 @@ async function main() {
             window.__changes3d = async (count, fps) => {
               const look = (e) => (e.tagName === 'SCRIPT' || e.id === 'art-bg-root' ? '' : e.cloneNode(false).outerHTML + [...e.childNodes].map((c) => (c.nodeType === 1 ? look(c) : c.nodeType === 3 ? c.data : '')).join(''));
               const out = [];
+              const painted = () => document.querySelector('.art-stage canvas,.art-stage video,.art-stage iframe') || document.getAnimations().length;
+              // Painted from end to end: every picture is taken, no need to play the whole scene once more to know it.
+              let always = true;
+              for (let i = 0; i < 9 && always; i++) { const work = window.seekTo((count - 1) * i / 8 / fps); if (work) await work; always = Boolean(painted()); }
+              if (always) return [...Array(count).keys()];
               for (let f = 0, last; f < count; f++) {
                 const work = window.seekTo(f / fps);
                 if (work) await work;
                 // What moves by itself, or is painted, cannot be compared: photographed each time.
-                const now = document.querySelector('.art-stage canvas,.art-stage video,.art-stage iframe') || document.getAnimations().length ? f : look(document.body);
+                const now = painted() ? f : look(document.body);
                 if (now !== last) out.push(f);
                 last = now;
               }
@@ -1127,10 +1200,49 @@ async function main() {
         const delayMs = Math.round(VOICE_LEAD_IN * 1000);
         const durStr = job.exactDurationSec.toFixed(4);
 
+        const hasVideoEl =
+          job.scene.layout === 'video-overlay-card' ||
+          (typeof job.scene.background === 'object' && job.scene.background?.type === 'video');
+        /** Raw pictures when the page can give them and they are the ones a photo shows; else a photo of each, and why. */
+        const goDirect = async () => {
+          if (!DIRECT || !localBaseUrl || profile.scale !== 1 || baseDims.width !== width || baseDims.height !== height) return 'not asked';
+          const run = async (expression) => {
+            const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+            if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description?.split('\n')[0] || r.exceptionDetails.text);
+            return r.result.value;
+          };
+          if (hasVideoEl || (await run(`Boolean(document.querySelector('video,iframe'))`))) return 'a video or a frame inside';
+          try {
+            const photos = [];
+            const times = [0.12, 0.5, 0.88].map((k) => k * job.exactDurationSec);
+            for (const t of times) {
+              await run(`window.seekTo(${t.toFixed(4)})`);
+              const format = is3d ? 'png' : 'jpeg';
+              photos.push(`data:image/${format};base64,${(await cdp('Page.captureScreenshot', { format, ...(is3d ? { optimizeForSpeed: true } : { quality: 90 }) })).data}`);
+            }
+            await run(directScript(width, height, `/picture/${job.sceneKey}`, is3d));
+            // The first drawing prepares everything: it is not the one that is judged.
+            await run('window.__direct.look(0)');
+            for (const [i, t] of times.entries()) {
+              await run(`window.__direct.look(${t.toFixed(4)})`);
+              const gap = await run(`window.__direct.look(${t.toFixed(4)}, ${JSON.stringify(photos[i])})`);
+              if (!alike(gap)) throw new Error(`not the same picture at ${t.toFixed(2)} s (${gap.mean.toFixed(2)}, ${gap.tile.toFixed(2)})`);
+            }
+            return '';
+          } catch (e) {
+            await cdp('Runtime.evaluate', { expression: 'window.__direct?.undo()' });
+            return e.message;
+          }
+        };
+        const checkStart = performance.now();
+        let whyPhoto = is3d ? '' : await goDirect();
+        const direct = !is3d && !whyPhoto;
+        const checkMs = performance.now() - checkStart;
+
         const ffArgs = [
           '-y',
           '-threads', FF_THREADS,
-          ...(is3d ? ['-f', 'rawvideo', '-pix_fmt', 'nv12', '-color_range', 'tv', '-colorspace', 'bt470bg', '-s', `${width}x${height}`] : ['-f', 'image2pipe', '-vcodec', 'mjpeg']),
+          ...(direct ? directInput(width, height) : is3d ? ['-f', 'rawvideo', '-pix_fmt', 'nv12', '-color_range', 'tv', '-colorspace', 'bt470bg', '-s', `${width}x${height}`] : ['-f', 'image2pipe', '-vcodec', 'mjpeg']),
           '-r', String(fps),
           '-i', '-',
         ];
@@ -1185,17 +1297,36 @@ async function main() {
         }
 
         tellScene('scene', job);
+        const spent = { scene: job.scene.id ?? job.scene.key ?? job.idx + 1, engine: is3d, pictures: job.totalFrames, direct, ...(whyPhoto ? { whyPhoto } : {}), checkMs, moveMs: 0, photoMs: 0, encoderMs: 0, photos: 0, totalMs: 0 };
+        clock.push(spent);
+        const sceneStart = performance.now();
+        const timed = async (what, work) => { const from = performance.now(); try { return await work; } finally { spent[what] += performance.now() - from; } };
+        const first = BENCH_PICTURES ? Math.max(0, Math.floor((Math.round(job.exactDurationSec * fps) - job.totalFrames) / 2)) : 0;
         if (is3d) {
           await open3d(['ffmpeg', '-v', 'error', ...ffArgs]);
+          let checkEnd = 0;
           const changed = await changes3d();
+          // Worth its preparation only when the page moves over the picture.
+          if (changed.size > 24) {
+            const from = performance.now();
+            whyPhoto = await goDirect();
+            checkEnd = performance.now() - from;
+            over = !whyPhoto;
+            spent.direct = over;
+            if (whyPhoto) spent.whyPhoto = whyPhoto;
+            else receivers.set(`/picture/${job.sceneKey}`, (points) => engine3d.over3dRaw(points));
+          }
           const before = [];
-          for (let f = 0; f < job.totalFrames; f++) {
+          spent.openMs = performance.now() - sceneStart;
+          spent.checkMs = Math.round(checkEnd);
+          if (first && !changed.has(first)) await page3d(first / fps);
+          for (let f = first; f < first + job.totalFrames; f++) {
             const t = f / fps;
-            if (changed.has(f)) await page3d(t);
+            if (changed.has(f)) { spent.photos += 1; await timed('photoMs', page3d(t)); }
             if (f === previewFrame) await engine3d.ask({ photo: { t, fichier: path.resolve(job.previewPath) } });
             // The page prepares the next picture while this one is drawn.
             before.push(engine3d.ask({ image: t }));
-            if (before.length > 2) await before.shift();
+            if (before.length > 2) await timed('encoderMs', before.shift());
             tellPicture();
             if (LIVE_PICTURE && Date.now() - lastShown >= 1500) {
               lastShown = Date.now();
@@ -1206,8 +1337,10 @@ async function main() {
             }
           }
           await Promise.all(before);
+          receivers.delete(`/picture/${job.sceneKey}`);
           await close3d();
-          fs.renameSync(tmpMp4Path, job.mp4Path);
+          spent.totalMs = performance.now() - sceneStart;
+          renameWhenFree(tmpMp4Path, job.mp4Path);
           tellScene('scene-prete', job);
           continue;
         }
@@ -1231,55 +1364,66 @@ async function main() {
         const staticHoldSec = Math.max(3.8, lastCueSec);
         let lastJpegBuf = null;
 
-        const hasVideoEl =
-          job.scene.layout === 'video-overlay-card' ||
-          (typeof job.scene.background === 'object' && job.scene.background?.type === 'video');
-        for (let f = 0; f < job.totalFrames; f++) {
+        if (direct) receivers.set(`/picture/${job.sceneKey}`, async (picture) => {
+          await timed('encoderMs', give(picture));
+          tellPicture();
+        });
+        for (let f = first; f < first + job.totalFrames; f++) {
           const t = f / fps;
           if (isStaticScene && lastJpegBuf && t > staticHoldSec && f !== previewFrame) {
             await give(lastJpegBuf);
             continue;
           }
+          if (direct) {
+            await timed('photoMs', takeDirect(t));
+            if (f === previewFrame || (LIVE_PICTURE && Date.now() - lastShown >= 1500)) {
+              const seen = await cdp('Page.captureScreenshot', { format: f === previewFrame ? 'png' : 'jpeg', ...(f === previewFrame ? {} : { quality: 80 }) });
+              if (f === previewFrame) fs.writeFileSync(job.previewPath, Buffer.from(seen.data, 'base64'));
+              else showPicture(Buffer.from(seen.data, 'base64'));
+            }
+            continue;
+          }
           if (hasVideoEl) {
-            await waitVideosReady(t);
+            await timed('moveMs', waitVideosReady(t));
           } else {
-            mustDraw(t, await cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})`, awaitPromise: true }));
+            mustDraw(t, await timed('moveMs', cdp('Runtime.evaluate', { expression: `window.seekTo(${t.toFixed(4)})`, awaitPromise: true })));
           }
           if (f === previewFrame) {
             const { data: pngData } = await cdp('Page.captureScreenshot', { format: 'png' });
             fs.writeFileSync(job.previewPath, Buffer.from(pngData, 'base64'));
           }
-          const { data } = await cdp('Page.captureScreenshot', {
+          spent.photos += 1;
+          const { data } = await timed('photoMs', cdp('Page.captureScreenshot', {
             format: 'jpeg',
             quality: profile.jpegQuality,
             optimizeForSpeed: profile.optimizeForSpeed,
-          });
+          }));
           const buf = Buffer.from(data, 'base64');
           lastJpegBuf = buf;
-          await give(buf);
+          await timed('encoderMs', give(buf));
           tellPicture();
           showPicture(buf);
         }
+        if (direct) {
+          mustDraw(job.exactDurationSec, await timed('photoMs', cdp('Runtime.evaluate', { expression: 'window.__direct.end()', awaitPromise: true })));
+          receivers.delete(`/picture/${job.sceneKey}`);
+        }
         ff.stdin.end();
-        const code = await ffDone;
+        const code = await timed('encoderMs', ffDone);
+        spent.totalMs = performance.now() - sceneStart;
         if (code !== 0) {
           if (fs.existsSync(tmpMp4Path)) fs.unlinkSync(tmpMp4Path);
           throw new Error(`FFmpeg failed for scene ${job.idx + 1}: ${ffErr.slice(-500)}`);
         }
-        fs.renameSync(tmpMp4Path, job.mp4Path);
+        renameWhenFree(tmpMp4Path, job.mp4Path);
         tellScene('scene-prete', job);
         // Explicit GPU/WebGL/video/WASM cleanup between scenes to bound memory on 30-60 min docs
         await cdp('Runtime.evaluate', { expression: 'if (typeof window.__mdeDisposeScene === "function") window.__mdeDisposeScene();' }).catch(() => {});
       }
     } finally {
+      if (mine) engineBusy = false;
       engine3d?.stop();
       ws.close();
-      chrome.kill();
-      try {
-        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
-      } catch {
-        // Windows may hold Chrome lock briefly; OS temp will clean up
-      }
     }
   }
 
@@ -1309,6 +1453,19 @@ async function main() {
     localServer = http.createServer((req, res) => {
       try {
         const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        if (req.method === 'POST') {
+          const give = receivers.get(reqUrl.pathname);
+          const parts = [];
+          req.on('data', (d) => parts.push(d));
+          req.on('end', async () => {
+            try {
+              if (!give) throw new Error('nobody waits for it');
+              await give(Buffer.concat(parts));
+              res.end();
+            } catch (e) { res.writeHead(500); res.end(e.message); }
+          });
+          return;
+        }
         let targetPath = '';
         if (reqUrl.pathname.startsWith('/cache/')) {
           targetPath = path.join(CACHE_DIR, path.basename(decodeURIComponent(reqUrl.pathname.slice(7))));
@@ -1369,14 +1526,18 @@ async function main() {
     return localBaseUrl;
   }
 
+  let workerCount = 0;
   if (uncached.length > 0) {
     await startLocalMediaServer();
+    let browser;
     try {
       const queue = [...uncached];
-      // Two 3D engines on a small graphics card take five times longer than one (measured: 51 s against 9 s).
-      const workerCount = Math.min(uncached.some((j) => scene3dOf(j.scene)) ? 1 : CONCURRENCY, queue.length);
-      await Promise.all(Array.from({ length: workerCount }, (_, i) => runWorker(i, queue)));
+      // One scene of the 3D engine at a time, and scenes of the page beside it.
+      workerCount = Math.min(CONCURRENCY, uncached.filter((j) => !usesEngine(j)).length + (uncached.some(usesEngine) ? 1 : 0));
+      browser = await openBrowser();
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker(browser, queue)));
     } finally {
+      browser?.close();
       if (localServer) {
         await new Promise((resolve) => localServer.close(() => resolve()));
         localServer = null;
@@ -1385,6 +1546,11 @@ async function main() {
   }
 
   phaseMarks.push(performance.now());
+  for (const c of clock) for (const k of Object.keys(c)) if (k.endsWith('Ms')) c[k] = Math.round(c[k]);
+  if (BENCH_PICTURES) {
+    console.log(JSON.stringify({ ok: true, captureSec: Number(((phaseMarks.at(-1) - phaseMarks.at(-2)) / 1000).toFixed(2)), workers: workerCount, videoEncoder: VIDEO_ENCODER, clock, files: sceneJobs.map((j) => ({ scene: j.scene.id ?? j.scene.key, file: j.mp4Path })) }));
+    return;
+  }
   if (!PREVIEW_ONLY) process.stderr.write('etape montage\n');
 
   if (PREVIEW_ONLY) {
@@ -1925,6 +2091,8 @@ async function main() {
       renderedScenes: uncached.length,
       phases: { prepareSec: phaseSec(0), captureSec: phaseSec(1), chromeBootSec: Number(captureDetail.chromeBootSec.toFixed(2)), pageReadySec: Number(captureDetail.pageReadySec.toFixed(2)), assembleSec: phaseSec(2) },
       concurrency: CONCURRENCY,
+      workers: workerCount,
+      clock,
       ffmpegThreads: Number(FF_THREADS),
       videoEncoder: VIDEO_ENCODER,
       gpuTier: GPU_TIER,

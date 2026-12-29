@@ -465,10 +465,12 @@ impl Atelier {
                 (t, g)
             })
             .collect();
+        let ensembles = super::objets::groupes(&lots);
         Ok(Atelier {
             l,
             h,
             lots,
+            groupes: ensembles,
             images,
             vue,
             fin,
@@ -504,6 +506,9 @@ impl Atelier {
             nuees,
             apart,
             somme,
+            morceaux: 1.,
+            porteur: wgpu::util::StagingBelt::new(dev.clone(), 1 << 20),
+            prets: vec![],
             ips: 30.,
             p,
             copies: tampon(80 * 1024, wgpu::BufferUsages::VERTEX),

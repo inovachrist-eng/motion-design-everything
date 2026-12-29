@@ -98,7 +98,7 @@ impl Carte {
             dev.create_query_set(&wgpu::QuerySetDescriptor {
                 label: None,
                 ty: wgpu::QueryType::Timestamp,
-                count: 16,
+                count: 128,
             })
         });
         Ok(Carte {

@@ -41,6 +41,7 @@ Les longs cahiers des charges collés dans ces messages ne sont pas repris ligne
 | --- | --- | --- |
 | Un moteur 3D à nous, en Rust | **Fait** | `crates/ms-scene`, composant `scene-3d` |
 | Que les films s'en servent | **Pas fait** | Aucun des trois films récents ne l'utilise |
+| Accélérer le rendu sans toucher à la qualité | **Fait sur la branche `optimisations`** | 49 % de temps en moins par image sur six plans ; aucun film entier rendu avec, et pas encore dans le logiciel installé |
 | Un film en moins de dix minutes, sans perte | **Pas prouvé** | Showreel de 15 s : 6 min 10 s. Dark in Nubia : plus d'une heure et demie, avant le nouveau moteur |
 | Blender jamais obligatoire | **Fait** | Un fichier `.glb` suffit |
 | HDR 10 bits | **Pas fait dans le moteur** | Mercure le fait avec du code à part |
@@ -87,6 +88,8 @@ Le même jour, un duel de trois scènes contre Three.js a montré que le moteur 
 Puis un vrai showreel de 10 secondes a été fait deux fois, avec le moteur et avec Three.js. Là, **Three.js gagne : 69 s contre 92 s.** Le flou de mouvement du moteur redessine tout jusqu'à dix fois. Le plan pour passer sous 35 s est écrit, pas commencé : [plan-moteur.md](plan-moteur.md).
 
 Le plan de la prochaine version, où une scène s'écrit au lieu d'être choisie dans une liste, est dans [mde-langage.md](mde-langage.md). Il n'est pas commencé. L'entraînement 5, une vidéo d'une minute faite par le MCP, a servi à trouver ce qui manque.
+
+Étape 8, le 28 décembre au soir : deux plans de Mercure refaits avec le moteur (projet « Mercure moteur », 14 s). Temps : 0,23 s par image contre 1,17 s pour les deux plans d'origine, qui sortent en HDR 10 bits avec un encodage plus lent ; la comparaison n'est donc pas à réglages égaux. Image : l'original reste nettement plus beau, d'après l'IA. **L'avis de la personne manque.** Il manque au moteur les couleurs de couche mince, les reflets des objets entre eux et sur le liquide, les formes qui fusionnent, les mots en volume sans fichier à côté (des lettres `.glb` marchent déjà, comme dans « Le point sur les i ») et le HDR. Un calque WebGL dans `film.json` couvre déjà le reste, sauf le HDR : c'est ainsi que le Mercure d'origine est fait. Le film d'origine est arrêté à 7 plans sur 9, à sa demande.
 
 Avant l'étape 3, le benchmark demandé le 28 décembre passe d'abord : [benchmark/README.md](../../benchmark/README.md). Il apporte aussi la preuve de l'étape 5. Le logiciel ne change pas pendant qu'on le mesure.
 

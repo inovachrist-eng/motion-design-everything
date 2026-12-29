@@ -25,6 +25,8 @@ enum Ordre {
     },
     /// Tant d'octets de PNG suivent ; 0 enlève le calque.
     Calque(usize),
+    /// Tant d'octets bruts suivent, quatre par point.
+    CalqueBrut(usize),
     /// Dessine cette seconde et la donne à l'encodeur.
     Image(f32),
     /// Dessine cette seconde dans un fichier.
@@ -65,7 +67,7 @@ pub fn sert() -> Result<(), String> {
         let ouverte =
             |s: &mut Option<Seance>| s.take().ok_or_else(|| "aucune scène ouverte".to_string());
         // Les octets qui suivent un ordre sont lus même quand il échoue : le suivant reste lisible.
-        let png = if let Ordre::Calque(n @ 1..) = ordre {
+        let png = if let Ordre::Calque(n @ 1..) | Ordre::CalqueBrut(n) = ordre {
             let mut o = vec![0; n];
             entree.read_exact(&mut o).map_err(|e| e.to_string())?;
             Some(o)
@@ -103,6 +105,10 @@ pub fn sert() -> Result<(), String> {
             let r = match ordre {
                 Ordre::Calque(_) => {
                     s.a.calque(&c, png.as_deref())?;
+                    json!({ "calque": true })
+                }
+                Ordre::CalqueBrut(_) => {
+                    s.a.calque_brut(&c, png.as_deref().unwrap_or_default())?;
                     json!({ "calque": true })
                 }
                 Ordre::Image(t) => {

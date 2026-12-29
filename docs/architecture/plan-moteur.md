@@ -55,6 +55,23 @@ Chaque étape est mesurée avant et après avec ce même film. Une étape qui ne
 
 Ordre conseillé : 1 et 2 d'abord, elles portent presque tout le gain. Puis 5, qui manque le plus pour créer.
 
+## Fait le 28 décembre 2026
+
+| Plan | Avant | Après |
+|---|---|---|
+| WEIGHT | 190 ms | 157 ms |
+| TIMING | 513 ms | 325 ms |
+| FLOW | 183 ms | 85 ms |
+| DEPTH | 194 ms | 178 ms |
+| CLAUDE | 124 ms | 109 ms |
+
+Un seul tour, sans encodage ; le bruit va de 5 à 15 %.
+
+- **Étapes 1, 3 et 4 faites.** Pour l'étape 3, le gain vient du dessin du plus proche au plus loin, pas du nombre d'ordres.
+- **Réserve :** FLOW à 1,80 s est environ 3 % plus clair (ressemblance 0,980), même aspect à l'œil.
+- **Essayé et retiré :** couper le MSAA 4× quand le flou a au moins 4 passages. Beaucoup plus rapide, mais les bords deviennent des escaliers.
+- **Pas essayé :** le flou par vitesse (étape 2), et ne redessiner que la zone qui bouge.
+
 ## Refaire la mesure
 
 ```powershell

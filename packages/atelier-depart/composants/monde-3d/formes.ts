@@ -8,7 +8,14 @@ uniform sampler2D uTex, uLoin; uniform vec2 uTexR;
 #define R(a) mat2(cos(a),-sin(a),sin(a),cos(a))
 float h1(float n){return fract(sin(n*91.345)*47453.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+#ifdef TABLE
+// The four corners of each square are already in a texture; outside of it they are computed as before.
+uniform highp sampler2D uBruit;
+float n2(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);vec4 h;if(max(abs(i.x),abs(i.y))<255.)h=texelFetch(uBruit,ivec2(i)+256,0);else h=vec4(h2(i),h2(i+vec2(1,0)),h2(i+vec2(0,1)),h2(i+1.));
+  vec2 g=mix(h.xz,h.yw,f.x);return mix(g.x,g.y,f.y);}
+#else
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+#endif
 float n3(vec3 p){return (n2(p.xy+p.z*3.1)+n2(p.yz*1.03+7.+p.x*2.7)+n2(p.zx*.97+13.+p.y*2.3))/3.;}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n2(p);p=p*2.03+11.7;a*=.5;}return s;}
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
@@ -137,20 +144,29 @@ vec3 eclaire(vec3 p,vec3 rd,float t,float m){
     c=mix(c,k,f*.92);}
   return c+EM;
 }
+#ifndef VOISINS
+#define VOISINS 1
+#endif
+#ifndef GRAINE
+#define GRAINE 0.
+#endif
 // Where to start: the quick pass has already crossed the empty space, for this pixel and its neighbours.
 float depart(){
   #ifdef RAPIDE
   ivec2 c=ivec2(gl_FragCoord.xy)/BLOC,m=textureSize(uLoin,0)-1;float t=1e9;
-  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)t=min(t,texelFetch(uLoin,clamp(c+ivec2(x,y),ivec2(0),m),0).r);
+  for(int y=-VOISINS;y<=VOISINS;y++)for(int x=-VOISINS;x<=VOISINS;x++)t=min(t,texelFetch(uLoin,clamp(c+ivec2(x,y),ivec2(0),m),0).r);
   return max(DEB,t);
   #else
   return DEB;
   #endif
 }
 void main(){
+  #ifdef AVANT
+  AVANT
+  #endif
   vec2 uv=(gl_FragCoord.xy-.5*uR)/uR.y;uv=R(uRoll)*uv;
   vec3 f=normalize(uTa-uRo),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);vec3 rd=normalize(uv.x*r+uv.y*u+uFoc*f);
-  float t=depart()+h2(gl_FragCoord.xy+fract(uT)*61.)*.02,m=0.;vec2 q;vec3 gl=vec3(0);
+  float t=depart()+h2(gl_FragCoord.xy+fract(uT)*61.+GRAINE)*.02,m=0.;vec2 q;vec3 gl=vec3(0);
   for(int i=Z;i<PAS;i++){q=map(uRo+rd*t);if(q.x<.0007*t){m=q.y;break;}t+=q.x*FAC;if(t>LOIN)break;if(i==PAS-1&&q.x<.012*t)m=q.y;}
   vec3 bg=ciel(rd),c=bg;
   if(m>0.){vec3 p=uRo+rd*t;c=eclaire(p,rd,t,m);float g=1.-exp(-pow(t*uFog,1.4));vec3 fc=ciel(normalize(vec3(rd.x,max(rd.y,0.)*.3+.01,rd.z)));fc=min(fc,vec3(1.1));c=mix(c,fc,g);}
@@ -164,6 +180,9 @@ void main(){
 /** La passe rapide : un rayon épais pour chaque bloc de pixels, arrêté dès qu'il frôle quelque chose. */
 export const PASSE = /* glsl */ `
 void main(){
+  #ifdef AVANT
+  AVANT
+  #endif
   vec2 uv=(gl_FragCoord.xy*float(BLOC)-.5*uR)/uR.y;uv=R(uRoll)*uv;
   vec3 f=normalize(uTa-uRo),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);vec3 rd=normalize(uv.x*r+uv.y*u+uFoc*f);
   float t=DEB,e=float(BLOC)*.75/uR.y/uFoc;
