@@ -26,7 +26,7 @@ scene ouverture "Ouverture" 4s {
 }
 ```
 
-Eight rules avoid nearly every error:
+Ten rules avoid nearly every error:
 
 1. **A text with spaces goes in quotes**: `texte "Bonjour à tous"`. Without quotes, `texte Bonjour à tous` is a list of three words, and a warning says so.
 2. **The words of the language are English**: `layer`, `object`, `keyframe`, `light`, `swarm`, `waypoint`. Never `calque`, `objet` or `cle`: a warning says so. The settings stay as in film.json: `sol`, `matiere`, `couleur`.
@@ -36,8 +36,10 @@ Eight rules avoid nearly every error:
 6. **A name is read with `$`**: `let accent = #ff4d12`, then `couleur $accent`. Inside a `for i in 0..3`, write `$i`.
 7. **Parentheses are computed before the render**: `($i * 0.5s)`. A formula with `t` that changes at each picture stays a text: `"sin(t * 3.) * 40."`.
 8. **Every `{` closes with `}`**, and a key appears once per block.
+9. **Describe a component file before using it**: `extern ./titre.tsx { texte: text, couleur: color = #ffffff }`. Then a misspelt or missing prop stops at its line.
+10. **Never write `film.promises.mdsl`**: it holds the promises of the person. If one is not kept, change the film.
 
-When `project_write` answers with errors, each one gives the line, the column and the fix after `aide :`. Correct these lines only, then write again.
+When `project_write` answers with errors, each one gives the line, the column and the fix after `aide :`, and `rules` gives the rule of each kind of error. Correct these lines only, then write again.
 
 ## Lines, not braces
 
@@ -107,10 +109,41 @@ layer scene-3d {
 
 - `let accent = #ff4d12`, then `$accent`. A name holds any value, a block too; `$nom.champ` reads inside it.
 - `default scene { narrationMode silent }`: what every scene does not say. Its `layer`s are added after those of each scene: a title present in the whole film is written once. `default layer ./titre.tsx { couleur blanc }` does the same for the props of a layer.
-- `template titre(texte, couleur = "#ffffff") { layer ./titre.tsx { texte $texte, couleur $couleur } }`, then `include titre { texte Bonjour }` wherever a `layer` could be written. A model can hold scenes, layers, objects or keys.
+- `template titre(texte: text, couleur: color = #ffffff) { layer ./titre.tsx { texte $texte, couleur $couleur } }`, then `include titre { texte Bonjour }` wherever a `layer` could be written. A model can hold scenes, layers, objects or keys. Types are optional; see "Say what is accepted".
 - `for i in 0..12 { … }` (0 to 11), `for angle in [45, 135] { … }`.
 - `if $eclate { … } else { … }`.
-- `import ./commun.mdsl`: the `let` and `template` of another file of the project.
+- `match $style { neon { … } papier|carton { … } _ { … } }`: one case is read. In a value: `couleur match $style { neon #19c8ee, _ #ffffff }`. `_` takes every other value; without it, a value with no case is an error that lists the cases.
+- `vue { ..$camera, position 0 2 8 }`: the settings of the block `$camera`, and the keys written in the block win, wherever `..$camera` stands.
+- `import ./commun.mdsl`: the `let`, `template` and `extern` of another file of the project.
+
+## Say what is accepted
+
+Write these first: then a mistake stops at the line that makes it, before the render.
+
+```mde
+extern ./titre.tsx { texte: text, couleur: color = #ffffff, taille: number 40..200 = 120 }
+
+template carte(titre: text, duree: time 1s..8s = 3s, ton: neon|papier = neon) {
+  layer ./titre.tsx { texte $titre, couleur match $ton { neon #19c8ee, papier #333333 } }
+}
+```
+
+- **`extern`** describes a component file: every `layer ./titre.tsx` of the film then gets only these props, of these types, and each prop without `=` is required. A new prop is added to the `extern` first. Only props are checked: `place`, `marge`, `style`, `de`, `a` belong to the layer.
+- **Types**: `text`, `number`, `time`, `length`, `angle` (each can take a range, `number 40..200`, `time 0.5s..8s`), `color`, `bool`, `list`, `block`, `path`, `any`, or a choice `neon|papier|nuit`.
+- After `=` comes the default, written as any value: `#ffffff`, `neon`, `"Bonjour à tous"`, `3s`.
+- A name never read (`let`, `template`, `extern`, `asset`, `data`) gives a warning: often a typo. A name that starts with `_` is not reported.
+
+## Promises of the person
+
+`film.promises.mdsl`, next to `film.mdsl`, holds what the person asked for and must stay true. **It is theirs: never write it.** `project_write` refuses it. When a promise should change, say which and why in your answer; the person writes it.
+
+```mde
+promise "Moins d'une minute" { max-duration 60s }
+promise "Format vertical" { format 9:16 }
+promise "Le logo à la fin" { in-scene last, uses ./logo.tsx }
+```
+
+A promise says `format`, `fps`, `captions`, `max-duration`, `min-duration`, `min-scenes`, `max-scenes`, `uses`, `never-uses`, for the whole film or `in-scene <id|first|last>`. Each film compiles against them: a promise not kept is an error (`promesse-non-tenue`). **Change the film, never the promise.**
 
 ## Calculations
 
@@ -125,7 +158,7 @@ film.mdsl:3:30: erreur [nom-inconnu] $titre n'est pas défini
  aide : vouliez-vous dire « $titres »
 ```
 
-A key given twice in the same block is an error, not a silent replacement.
+A key given twice in the same block is an error, not a silent replacement. With `project_write`, each kind of error also comes with its rule and a correct example, under `rules`. From the repository, `mde-lang explain <code>` gives the same: `mde-lang explain type`, `mde-lang explain prop-inconnue`.
 
 ## Commands
 

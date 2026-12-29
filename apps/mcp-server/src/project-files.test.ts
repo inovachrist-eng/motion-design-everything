@@ -42,6 +42,8 @@ it('keeps film.mdsl as the source of film.json', async () => {
   expect(writeFiles(root, [{ path: 'film.mdsl', content: 'mde 5\nscene a 3s' }])).toEqual(['film.mdsl']);
   expect(() => refuseHandEditOfMadeFilm(root, ['film.json'])).toThrow(/change film\.mdsl/);
   expect(() => refuseHandEditOfMadeFilm(root, ['film.mdsl', 'titre.tsx'])).not.toThrow();
+  expect(() => refuseHandEditOfMadeFilm(root, ['film.promises.mdsl'])).toThrow(/promises of the person/);
+  expect(() => refuseHandEditOfMadeFilm(root, ['scenes/../FILM.PROMISES.MDSL'])).toThrow(/promises of the person/);
 });
 
 it('finds the twelve pictures around a second, at the pace of the film', () => {

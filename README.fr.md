@@ -97,12 +97,15 @@ Ces 23 lignes donnent 92 lignes de `film.json`. Ce que le langage apporte :
 | **Unités et calculs** | `600ms`, `2min`, `20cm`, `90deg`, et `($i * 0.5s)` calculé avant le rendu. Une unité qui ne va pas avec le réglage est signalée |
 | **Des erreurs claires** | La ligne, la colonne, ce qui ne va pas et comment le corriger, en français. Une clé écrite deux fois est une erreur |
 | **Du code dedans** | Composants (`./titre.tsx`), HTML, CSS et shaders WGSL, par leur chemin ou entre accents graves, gardés à l'identique |
+| **Sûr pour les IA** | Paramètres typés (`taille: number 40..200`), composants décrits avec `extern`, un avertissement pour chaque nom jamais lu, `match`, `..$base`, et `mde-lang explain` pour chaque erreur |
+| **Tes promesses** | `film.promises.mdsl` garde ce que tu as demandé (`max-duration 60s`, `format 9:16`). Chaque film est vérifié dessus, et l'IA ne peut pas le changer |
 | **Rien ne casse** | Tout `film.json` est déjà un `film.mdsl` valide. `mde-lang decompile` réécrit un ancien film en texte et vérifie qu'il redonne exactement le même film |
 
 ```powershell
 cargo run -p ms-mde-lang --bin mde-lang -- check film.mdsl
 cargo run -p ms-mde-lang --bin mde-lang -- compile film.mdsl -o film.json
 cargo run -p ms-mde-lang --bin mde-lang -- decompile film.json -o film.mdsl
+cargo run -p ms-mde-lang --bin mde-lang -- explain prop-inconnue
 ```
 
 Tu les lances rarement toi-même : quand un projet a un `film.mdsl`, l'IA écrit ce fichier, et MDE le compile à chaque fois que le film est enregistré ou prévisualisé. Pour aller plus loin : [le langage, tel que l'IA l'apprend](.agents/skills/mde/references/film-mdsl.md) (en anglais), et [pourquoi et comment il a été fait](docs/architecture/mde-dsl.md). Pour l'écrire à la main, [l'extension VS Code](editors/vscode-mdsl) le colore et le complète.

@@ -5,12 +5,14 @@
 //! (`template` / `include`), des boucles (`for`), des unités (`4s`, `20cm`, `90deg`)
 //! et des calculs (`($i * 0.5s)`). Le résultat est toujours le film.json que les moteurs lisent.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::diag::{suggest, Diag, Severity};
 use crate::expr::{self, ExprError};
 use crate::lexer::{lex, Dim, Tok, Token, Unit};
+use crate::types::{self, Ty};
 use crate::value::{join_key, Value};
 
 pub struct Output {
@@ -48,8 +50,10 @@ impl Output {
 }
 
 /// Mots qui commencent une instruction partout.
-pub const UNIVERSAL: [&str; 6] = ["let", "template", "include", "for", "if", "else"];
-pub const ROOT_WORDS: [&str; 6] = ["mde", "scene", "asset", "data", "default", "import"];
+pub const UNIVERSAL: [&str; 7] = ["let", "template", "include", "for", "if", "else", "match"];
+pub const ROOT_WORDS: [&str; 8] = [
+    "mde", "scene", "asset", "data", "default", "import", "extern", "promise",
+];
 pub const SCENE_WORDS: [&str; 2] = ["layer", "cue"];
 pub const PROPS3D_WORDS: [&str; 4] = ["object", "swarm", "light", "waypoint"];
 pub const KEYED_WORDS: [&str; 1] = ["keyframe"];
@@ -115,11 +119,47 @@ struct File {
     toks: Vec<Token>,
 }
 
+/// Un paramètre de `template` ou une prop d'`extern` : son nom, sa valeur par défaut, son type.
+#[derive(Clone)]
+struct Param {
+    name: String,
+    default: Option<Value>,
+    ty: Option<Ty>,
+    /// Tel qu'écrit, pour l'aide : `taille: number 40..200 = 120`.
+    spec: String,
+}
+
+/// Les paramètres, comme on les écrit : `texte: text, taille: number 40..200 = 120`.
+fn signature(params: &[Param]) -> String {
+    if params.is_empty() {
+        return "aucun".into();
+    }
+    params
+        .iter()
+        .map(|p| p.spec.clone())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 struct Macro {
-    params: Vec<(String, Option<Value>)>,
+    params: Vec<Param>,
     file: usize,
     start: usize,
     end: usize,
+}
+
+/// Ce qu'un composant accepte : `extern ./titre.tsx { texte: text, couleur: color = #fff }`.
+struct Extern {
+    params: Vec<Param>,
+}
+
+/// Un nom déclaré dans le film, pour signaler ceux qu'on ne lit jamais.
+struct Declared {
+    what: &'static str,
+    name: String,
+    file: usize,
+    line: u32,
+    col: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -174,6 +214,14 @@ pub struct Compiler {
     default_scene: Option<(Obj, Cur)>,
     default_layers: Vec<(String, Obj)>,
     depth: usize,
+    externs: HashMap<String, Extern>,
+    /// Les noms lus avec `$`, les modèles inclus, les composants utilisés.
+    used: RefCell<HashSet<String>>,
+    declared: Vec<Declared>,
+    /// Les clés venues d'un `..$base` : une clé écrite ensuite les remplace sans doublon.
+    soft: HashSet<(usize, String)>,
+    /// `film.promises.mdsl` : seul fichier où `promise` s'écrit.
+    promises_mode: bool,
 }
 
 pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output {
@@ -187,6 +235,11 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
         default_scene: None,
         default_layers: vec![],
         depth: 0,
+        externs: HashMap::new(),
+        used: RefCell::new(HashSet::new()),
+        declared: vec![],
+        soft: HashSet::new(),
+        promises_mode: file_name.ends_with(".promises.mdsl"),
     };
     let f = c.add_file(text, file_name, dir);
     let end = c.files[f].toks.len() - 1;
@@ -210,6 +263,8 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
         c.block(&mut cur, &mut Sink::Obj(&mut root), Kind::Root, "", false);
     }
     c.apply_defaults(&mut root);
+    c.check_externs(&root);
+    c.report_unused(&root);
     let mut seen = HashSet::new();
     c.diags
         .retain(|d| seen.insert((d.file.clone(), d.line, d.col, d.code, d.message.clone())));
@@ -220,14 +275,29 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
     }
 }
 
-/// Compile un fichier `.mdsl` : ses `importe` sont lus à partir de son dossier.
+/// Compile un fichier `.mdsl` : ses `import` sont lus à partir de son dossier, et les promesses
+/// de `<nom>.promises.mdsl`, à côté, sont vérifiées sur le film.
 pub fn compile_file(path: &Path) -> std::io::Result<Output> {
     let text = std::fs::read_to_string(path)?;
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    Ok(compile_source(&text, &name, path.parent()))
+    let mut out = compile_source(&text, &name, path.parent());
+    if let Some(stem) = name
+        .strip_suffix(".mdsl")
+        .filter(|s| !s.ends_with(".promises"))
+    {
+        let promised = path.with_file_name(format!("{stem}.promises.mdsl"));
+        if let Ok(ptext) = std::fs::read_to_string(&promised) {
+            let pname = format!("{stem}.promises.mdsl");
+            let p = compile_source(&ptext, &pname, path.parent());
+            let broken = crate::promises::check(&out.value, &p);
+            out.diags.extend(p.diags);
+            out.diags.extend(broken);
+        }
+    }
+    Ok(out)
 }
 
 impl Compiler {
@@ -441,6 +511,10 @@ impl Compiler {
             (t.line, t.col)
         };
         let key = match self.tok(c).clone() {
+            Tok::Word(w) if w.starts_with("..") && w.len() > 2 => {
+                self.spread(c, sink, path, &w);
+                return;
+            }
             Tok::Word(w) => {
                 // `scene: …` reste une clé ordinaire : les raccourcis s'écrivent sans deux-points.
                 if self.peek(c, 1) != &Tok::Colon && self.keyword(c, sink, kind, path, &w) {
@@ -512,7 +586,8 @@ impl Compiler {
         for p in &values {
             self.check_dim(&key, p, start.f);
         }
-        if values.len() >= 2 && values.iter().all(|p| p.bare) {
+        let list_of_uses = self.promises_mode && (key == "uses" || key == "never-uses");
+        if values.len() >= 2 && values.iter().all(|p| p.bare) && !list_of_uses {
             let words: Vec<String> = values
                 .iter()
                 .filter_map(|p| match &p.v {
@@ -573,6 +648,14 @@ impl Compiler {
     }
 
     fn insert(&mut self, obj: &mut Obj, key: String, value: Value, c: &Cur, line: u32, col: u32) {
+        let addr = obj as *const Obj as usize;
+        if self.soft.remove(&(addr, key.clone())) {
+            // Venue d'un `..$base` : la clé écrite l'emporte.
+            if let Some(slot) = obj.iter_mut().find(|(k, _)| *k == key) {
+                slot.1 = value;
+            }
+            return;
+        }
         if obj.iter().any(|(k, _)| *k == key) {
             self.diag(
                 Severity::Error,
@@ -634,6 +717,14 @@ impl Compiler {
     // --------------------------------------------------------------- valeurs
 
     fn value(&mut self, c: &mut Cur, path: &str) -> Option<Parsed> {
+        if self.tok(c) == &Tok::Word("match".into())
+            && !matches!(
+                self.peek(c, 1),
+                Tok::LBrace | Tok::Newline | Tok::Eof | Tok::Comma | Tok::Semi | Tok::RBrace
+            )
+        {
+            return self.match_value(c, path);
+        }
         let t = self.token(c).clone();
         let (line, col) = (t.line, t.col);
         let mk = |v, unit| {
@@ -757,9 +848,9 @@ impl Compiler {
                     }] => *u,
                     _ => None,
                 };
-                let scopes = &self.scopes;
+                let (scopes, used) = (&self.scopes, &self.used);
                 let mut lookup = |name: &str, at: usize| -> Result<Value, ExprError> {
-                    lookup_var(scopes, name).map_err(|(m, a)| ExprError {
+                    lookup_var(scopes, used, name).map_err(|(m, a)| ExprError {
                         at,
                         message: m,
                         aide: a,
@@ -797,7 +888,7 @@ impl Compiler {
     }
 
     fn variable(&self, name: &str) -> Result<Value, (String, Option<String>)> {
-        lookup_var(&self.scopes, name)
+        lookup_var(&self.scopes, &self.used, name)
     }
 
     fn header(&mut self, c: &mut Cur, path: &str) -> Vec<Parsed> {
@@ -822,6 +913,40 @@ impl Compiler {
         match (w, kind) {
             ("let", _) => self.kw_let(c),
             ("template", _) => self.kw_macro(c),
+            ("extern", Kind::Root) => self.kw_extern(c),
+            ("match", _)
+                if !matches!(
+                    self.peek(c, 1),
+                    Tok::LBrace | Tok::Newline | Tok::Eof | Tok::Comma | Tok::Semi
+                ) =>
+            {
+                self.kw_match(c, sink, kind, path)
+            }
+            ("promise", Kind::Root) => {
+                if self.promises_mode {
+                    self.kw_item(
+                        c,
+                        sink,
+                        path,
+                        "promises",
+                        "title",
+                        None,
+                        Kind::Generic,
+                        false,
+                    );
+                } else {
+                    self.error_at(
+                        c,
+                        "promesse-ici",
+                        "les promesses s'écrivent dans film.promises.mdsl, pas dans le film".into(),
+                        Some(
+                            "elles appartiennent à la personne : proposez-lui la promesse en mots"
+                                .into(),
+                        ),
+                    );
+                    self.skip_statement(c);
+                }
+            }
             ("include", _) => self.kw_include(c, sink, kind, path),
             ("for", _) => self.kw_for(c, sink, kind, path),
             ("if", _) => self.kw_if(c, sink, kind, path),
@@ -1020,7 +1145,116 @@ impl Compiler {
             );
             return;
         }
-        scope.insert(name, v);
+        scope.insert(name.clone(), v);
+        let t = self.token(&at).clone();
+        if self.depth == 0 {
+            self.declare("let", &name, at.f, t.line, t.col);
+        }
+    }
+
+    /// Lit `nom: type = défaut` jusqu'à `,` ou `stop` : un paramètre de template ou une prop d'extern.
+    fn param(&mut self, c: &mut Cur, stop: &Tok) -> Option<Param> {
+        let Tok::Word(p) = self.tok(c).clone() else {
+            return None;
+        };
+        let at = *c;
+        c.pos += 1;
+        let name = p.trim_start_matches('$').to_string();
+        let mut ty = None;
+        let mut spec = name.clone();
+        if self.tok(c) == &Tok::Colon {
+            c.pos += 1;
+            let mut words = vec![];
+            while let Tok::Word(w) = self.tok(c).clone() {
+                words.push(w);
+                c.pos += 1;
+            }
+            spec = format!("{name}: {}", words.join(" "));
+            match types::parse(&words) {
+                Ok(t) => ty = Some(t),
+                Err(m) => self.error_at(
+                    &at,
+                    "type",
+                    format!("« {name} » : {m}"),
+                    Some(format!(
+                        "par exemple : {name}: text, ou {name}: number 0..10"
+                    )),
+                ),
+            }
+        }
+        let mut default = None;
+        if self.tok(c) == &Tok::Eq {
+            c.pos += 1;
+            let s = c.pos;
+            let mut depth = 0i32;
+            loop {
+                let t = self.tok(c);
+                if depth == 0 && (t == &Tok::Comma || t == stop || t == &Tok::Newline) {
+                    break;
+                }
+                match t {
+                    Tok::Eof => break,
+                    Tok::LParen | Tok::LBrack | Tok::LBrace => depth += 1,
+                    Tok::RParen | Tok::RBrack | Tok::RBrace => depth -= 1,
+                    _ => {}
+                }
+                c.pos += 1;
+            }
+            let simple = c.pos == s + 1
+                || matches!(
+                    self.files[c.f].toks[s].tok,
+                    Tok::LBrack | Tok::LBrace | Tok::LParen
+                );
+            if simple {
+                let mut inner = Cur {
+                    f: c.f,
+                    pos: s,
+                    end: c.pos,
+                };
+                if let Some(v) = self.value(&mut inner, "") {
+                    default = Some(v.v);
+                }
+            } else {
+                // Plusieurs mots sans parenthèses : un calcul, comme avant les types.
+                let inner: Vec<Token> = self.files[c.f].toks[s..c.pos].to_vec();
+                let (scopes, used) = (&self.scopes, &self.used);
+                let mut lookup = |n: &str, a: usize| {
+                    lookup_var(scopes, used, n).map_err(|(m, x)| ExprError {
+                        at: a,
+                        message: m,
+                        aide: x,
+                    })
+                };
+                match expr::eval(&inner, &mut lookup) {
+                    Ok(v) => default = Some(v),
+                    Err(e) => {
+                        self.error_at(
+                            &Cur {
+                                pos: s + e.at,
+                                ..*c
+                            },
+                            "calcul",
+                            e.message,
+                            e.aide,
+                        );
+                    }
+                }
+            }
+            if let Some(d) = &default {
+                spec = format!("{spec} = {}", crate::decompile::scalar_text_of(d));
+            }
+        }
+        if let (Some(t), Some(d)) = (&ty, &default) {
+            if let Err(m) = t.check(d) {
+                self.error_at(&at, "type", format!("défaut de « {name} » : {m}"), None);
+            }
+        }
+        Some(Param {
+            name,
+            default,
+            ty,
+            spec,
+        })
     }
 
     fn kw_macro(&mut self, c: &mut Cur) {
@@ -1030,65 +1264,33 @@ impl Compiler {
             self.error_at(
                 c,
                 "template",
-                "« template » attend un nom : template titre(texte) { … }".into(),
+                "« template » attend un nom : template titre(texte: text) { … }".into(),
                 None,
             );
             self.skip_statement(c);
             return;
         };
         c.pos += 1;
-        let mut params = vec![];
+        let mut params: Vec<Param> = vec![];
         if self.tok(c) == &Tok::LParen {
             c.pos += 1;
             loop {
-                match self.tok(c).clone() {
-                    Tok::RParen => {
-                        c.pos += 1;
-                        break;
-                    }
-                    Tok::Comma => c.pos += 1,
-                    Tok::Word(p) => {
-                        c.pos += 1;
-                        let mut default = None;
-                        if self.tok(c) == &Tok::Eq {
-                            c.pos += 1;
-                            let s = c.pos;
-                            while !matches!(self.tok(c), Tok::Comma | Tok::RParen | Tok::Eof) {
-                                c.pos += 1;
-                            }
-                            let inner: Vec<Token> = self.files[c.f].toks[s..c.pos].to_vec();
-                            let scopes = &self.scopes;
-                            let mut lookup = |n: &str, a: usize| {
-                                lookup_var(scopes, n).map_err(|(m, x)| ExprError {
-                                    at: a,
-                                    message: m,
-                                    aide: x,
-                                })
-                            };
-                            match expr::eval(&inner, &mut lookup) {
-                                Ok(v) => default = Some(v),
-                                Err(e) => {
-                                    self.error_at(
-                                        &Cur {
-                                            pos: s + e.at,
-                                            ..*c
-                                        },
-                                        "calcul",
-                                        e.message,
-                                        e.aide,
-                                    );
-                                }
-                            }
-                        }
-                        params.push((p.trim_start_matches('$').to_string(), default));
-                    }
-                    _ => {
+                while matches!(self.tok(c), Tok::Comma | Tok::Newline) {
+                    c.pos += 1;
+                }
+                if self.tok(c) == &Tok::RParen {
+                    c.pos += 1;
+                    break;
+                }
+                match self.param(c, &Tok::RParen) {
+                    Some(p) => params.push(p),
+                    None => {
                         self.error_at(
                             c,
                             "template",
-                            "paramètres attendus : template titre(texte, couleur = \"#fff\")"
+                            "paramètres attendus : template titre(texte: text, couleur: color = #fff)"
                                 .into(),
-                            Some("une valeur par défaut texte s'écrit entre guillemets".into()),
+                            Some("un nom, puis « : type », puis « = défaut » s'il est facultatif".into()),
                         );
                         self.skip_statement(c);
                         return;
@@ -1123,6 +1325,8 @@ impl Compiler {
                 start: c.pos + 1,
                 end: close,
             });
+            let t = self.token(&at).clone();
+            self.declare("template", &name, at.f, t.line, t.col);
         } else {
             self.error_at(
                 &at,
@@ -1132,6 +1336,128 @@ impl Compiler {
             );
         }
         c.pos = close + 1;
+    }
+
+    /// `extern ./titre.tsx { texte: text, couleur: color = #ffffff }` : ce qu'un composant accepte.
+    fn kw_extern(&mut self, c: &mut Cur) {
+        let at = *c;
+        let (line, col) = {
+            let t = self.token(c);
+            (t.line, t.col)
+        };
+        c.pos += 1;
+        let use_ = match self.tok(c).clone() {
+            Tok::Word(w) | Tok::Str(w) => w,
+            _ => {
+                self.error_at(
+                    &at,
+                    "extern",
+                    "« extern » attend un composant : extern ./titre.tsx { texte: text }".into(),
+                    None,
+                );
+                self.skip_statement(c);
+                return;
+            }
+        };
+        c.pos += 1;
+        if self.tok(c) != &Tok::LBrace {
+            self.error_at(
+                c,
+                "extern",
+                format!("les props de « {use_} » s'écrivent entre {{ }}"),
+                None,
+            );
+            self.skip_statement(c);
+            return;
+        }
+        c.pos += 1;
+        let mut params: Vec<Param> = vec![];
+        loop {
+            while matches!(self.tok(c), Tok::Comma | Tok::Newline | Tok::Semi) {
+                c.pos += 1;
+            }
+            match self.tok(c) {
+                Tok::RBrace => {
+                    c.pos += 1;
+                    break;
+                }
+                Tok::Eof => {
+                    self.error_at(
+                        &at,
+                        "accolade",
+                        "ce bloc n'est jamais fermé".into(),
+                        Some("ajoutez « } »".into()),
+                    );
+                    break;
+                }
+                _ => {}
+            }
+            let here = *c;
+            match self.param(c, &Tok::RBrace) {
+                Some(p) if p.ty.is_none() => {
+                    self.error_at(
+                        &here,
+                        "extern",
+                        format!("« {} » n'a pas de type", p.name),
+                        Some(format!(
+                            "{}: text, {}: number, {}: color…",
+                            p.name, p.name, p.name
+                        )),
+                    );
+                }
+                Some(p) => {
+                    if params.iter().any(|q| q.name == p.name) {
+                        self.error_at(
+                            &here,
+                            "doublon",
+                            format!("« {} » est déjà décrite", p.name),
+                            None,
+                        );
+                    } else {
+                        params.push(p);
+                    }
+                }
+                None => {
+                    self.error_at(
+                        c,
+                        "extern",
+                        "une prop s'écrit : nom: type, ou nom: type = défaut".into(),
+                        None,
+                    );
+                    self.skip_statement(c);
+                }
+            }
+        }
+        if self.externs.contains_key(&use_) {
+            self.error_at(
+                &at,
+                "doublon",
+                format!("« {use_} » est déjà décrit par un extern"),
+                None,
+            );
+            return;
+        }
+        self.declare("extern", &use_, at.f, line, col);
+        self.externs.insert(use_, Extern { params });
+    }
+
+    fn declare(&mut self, what: &'static str, name: &str, file: usize, line: u32, col: u32) {
+        if file == 0
+            && self.depth == 0
+            && !name.starts_with('_')
+            && !self
+                .declared
+                .iter()
+                .any(|d| d.what == what && d.name == name && d.line == line && d.col == col)
+        {
+            self.declared.push(Declared {
+                what,
+                name: name.to_string(),
+                file,
+                line,
+                col,
+            });
+        }
     }
 
     fn kw_include(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str) {
@@ -1153,6 +1479,7 @@ impl Compiler {
             c.pos += 1;
             self.block(c, &mut Sink::Obj(&mut args), Kind::Generic, "", true);
         }
+        self.used.borrow_mut().insert(format!("template:{name}"));
         let Some(m) = self.macros.get(&name) else {
             let known: Vec<&str> = self.macros.keys().map(String::as_str).collect();
             let aide = suggest(&name, known.iter().copied())
@@ -1168,31 +1495,51 @@ impl Compiler {
         let (mf, ms, me) = (m.file, m.start, m.end);
         let params = m.params.clone();
         let mut scope = HashMap::new();
+        // Après une faute dans les arguments, le corps n'est pas lu : une seule erreur, à l'include.
+        let errors_before = self.diags.iter().filter(|d| d.is_error()).count();
         for (k, v) in &args {
-            if !params.iter().any(|(p, _)| p == k) {
-                let names: Vec<&str> = params.iter().map(|(p, _)| p.as_str()).collect();
-                let aide = suggest(k, names.iter().copied())
-                    .or_else(|| Some(format!("paramètres de « {name} » : {}", names.join(", "))));
-                self.error_at(
-                    &at,
-                    "parametre-inconnu",
-                    format!("« {name} » n'a pas de paramètre « {k} »"),
-                    aide,
-                );
+            match params.iter().find(|p| p.name == *k) {
+                None => {
+                    let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
+                    let aide = suggest(k, names.iter().copied()).or_else(|| {
+                        Some(format!("paramètres de « {name} » : {}", signature(&params)))
+                    });
+                    self.error_at(
+                        &at,
+                        "parametre-inconnu",
+                        format!("« {name} » n'a pas de paramètre « {k} »"),
+                        aide,
+                    );
+                }
+                Some(Param { ty: Some(t), .. }) => {
+                    if let Err(m) = t.check(v) {
+                        self.error_at(
+                            &at,
+                            "type",
+                            format!("include {name} : « {k} » : {m}"),
+                            Some(format!("paramètres de « {name} » : {}", signature(&params))),
+                        );
+                    }
+                }
+                Some(_) => {}
             }
             scope.insert(k.clone(), v.clone());
         }
-        for (p, d) in &params {
-            if !scope.contains_key(p) {
-                match d {
+        for p in &params {
+            if !scope.contains_key(&p.name) {
+                match &p.default {
                     Some(v) => {
-                        scope.insert(p.clone(), v.clone());
+                        scope.insert(p.name.clone(), v.clone());
                     }
                     None => self.error_at(
                         &at,
                         "parametre-manquant",
-                        format!("« {name} » attend « {p} »"),
-                        Some(format!("include {name} {{ {p} … }}")),
+                        format!("« {name} » attend « {} »", p.name),
+                        Some(format!(
+                            "include {name} {{ {} … }} ; paramètres : {}",
+                            p.name,
+                            signature(&params)
+                        )),
                     ),
                 }
             }
@@ -1205,6 +1552,13 @@ impl Compiler {
                 None,
             );
             return;
+        }
+        if self.diags.iter().filter(|d| d.is_error()).count() > errors_before {
+            return;
+        }
+        // Les paramètres d'un modèle sont lus par son corps : ils ne comptent pas comme inutilisés.
+        for p in &params {
+            self.used.borrow_mut().insert(format!("let:{}", p.name));
         }
         self.depth += 1;
         self.scopes.push(scope);
@@ -1692,6 +2046,7 @@ impl Compiler {
         };
         let p = format!("imports.assets.{name}");
         self.record(&p, line, col, c.f);
+        self.declare("asset", &name, at.f, line, col);
         if self.tok(c) == &Tok::LBrace {
             c.pos += 1;
             self.block(c, &mut Sink::Obj(&mut asset), Kind::Generic, &p, true);
@@ -1751,6 +2106,7 @@ impl Compiler {
             }
         };
         self.record(&p, line, col, c.f);
+        self.declare("data", &name, at.f, line, col);
         let Sink::Obj(root) = sink else { return };
         if let Some(data) = self.imports(root, "data", &at) {
             if data.iter().any(|(k, _)| *k == name) {
@@ -1916,8 +2272,412 @@ impl Compiler {
             self.error_at(
                 &at,
                 "import",
-                format!("{rel} ne doit contenir que des « let », « template » et « import »"),
+                format!(
+                    "{rel} ne doit contenir que des « let », « template », « extern » et « import »"
+                ),
                 Some("mettez les scènes dans le film lui-même".into()),
+            );
+        }
+    }
+
+    /// `..$camera` : les réglages d'un bloc nommé, que les clés écrites dans le bloc remplacent.
+    fn spread(&mut self, c: &mut Cur, sink: &mut Sink, path: &str, w: &str) {
+        let at = *c;
+        c.pos += 1;
+        let name = &w[2..];
+        if !name.starts_with('$') {
+            self.error_at(
+                &at,
+                "spread",
+                format!("« {w} » : après « .. » vient un $nom"),
+                Some(format!("..${}", name.trim_start_matches('.'))),
+            );
+            return;
+        }
+        let v = match self.variable(name) {
+            Ok(v) => v,
+            Err((m, a)) => {
+                self.error_at(&at, "nom-inconnu", m, a);
+                return;
+            }
+        };
+        let Value::Obj(o) = v else {
+            self.error_at(
+                &at,
+                "spread",
+                format!("{name} n'est pas un bloc {{ … }} : il ne se reprend pas avec « .. »"),
+                None,
+            );
+            return;
+        };
+        let t = self.token(&at).clone();
+        for (k, v) in o {
+            let (obj, base) = sink.route(&k, path);
+            if obj.iter().any(|(k2, _)| *k2 == k) {
+                continue;
+            }
+            let addr = &*obj as *const Obj as usize;
+            obj.push((k.clone(), v));
+            self.soft.insert((addr, k.clone()));
+            let child = join_key(&base, &k);
+            self.record(&child, t.line, t.col, at.f);
+        }
+    }
+
+    /// Lit un motif de `match` : `neon`, `neon|papier`, `3`, `true`, ou `_` (tous les autres).
+    fn pattern(&mut self, c: &mut Cur) -> Option<Vec<Value>> {
+        let p = match self.tok(c).clone() {
+            Tok::Word(w) if w == "_" => vec![],
+            Tok::Word(w) => w
+                .split('|')
+                .map(|x| match x {
+                    "true" => Value::Bool(true),
+                    "false" => Value::Bool(false),
+                    _ => x
+                        .parse::<f64>()
+                        .map_or_else(|_| Value::Str(x.to_string()), Value::Num),
+                })
+                .collect(),
+            Tok::Str(s) => vec![Value::Str(s)],
+            Tok::Num(n, _) => vec![Value::Num(n)],
+            _ => {
+                self.error_at(
+                    c,
+                    "match",
+                    "un cas commence par une valeur, ou _ pour tous les autres".into(),
+                    Some("match $style { neon { … } _ { … } }".into()),
+                );
+                return None;
+            }
+        };
+        c.pos += 1;
+        Some(p)
+    }
+
+    /// Le cas choisi parmi `arms`, ou l'erreur qui liste les cas.
+    fn choose(
+        &mut self,
+        at: &Cur,
+        subject: &Value,
+        arms: &[(Vec<Value>, usize, usize)],
+    ) -> Option<(usize, usize)> {
+        if let Some((_, s, e)) = arms
+            .iter()
+            .find(|(p, _, _)| p.is_empty() || p.iter().any(|x| x.same(subject)))
+        {
+            return Some((*s, *e));
+        }
+        let cases: Vec<String> = arms
+            .iter()
+            .flat_map(|(p, _, _)| p.iter().map(types::show))
+            .collect();
+        self.error_at(
+            at,
+            "match-sans-cas",
+            format!(
+                "aucun cas pour {} ; les cas : {}",
+                types::show(subject),
+                cases.join(", ")
+            ),
+            Some("ajoutez son cas, ou « _ { … } » pour tous les autres".into()),
+        );
+        None
+    }
+
+    /// `match $style { neon { … } papier { … } _ { … } }` : un seul cas est lu, comme un `if`.
+    fn kw_match(&mut self, c: &mut Cur, sink: &mut Sink, kind: Kind, path: &str) {
+        let at = *c;
+        c.pos += 1;
+        let Some(subject) = self.value(c, "") else {
+            self.skip_statement(c);
+            return;
+        };
+        if self.tok(c) != &Tok::LBrace {
+            self.error_at(
+                c,
+                "match",
+                "les cas s'écrivent entre { } : match $style { neon { … } _ { … } }".into(),
+                Some("pour une clé nommée match, écrivez \"match\" entre guillemets".into()),
+            );
+            self.skip_statement(c);
+            return;
+        }
+        let Some(close) = self.matching(c, c.pos) else {
+            self.error_at(
+                &at,
+                "accolade",
+                "ce bloc n'est jamais fermé".into(),
+                Some("ajoutez « } »".into()),
+            );
+            c.pos = c.end;
+            return;
+        };
+        c.pos += 1;
+        let mut arms = vec![];
+        loop {
+            while matches!(self.tok(c), Tok::Newline | Tok::Comma | Tok::Semi) {
+                c.pos += 1;
+            }
+            if c.pos >= close {
+                break;
+            }
+            let Some(p) = self.pattern(c) else {
+                c.pos = close;
+                break;
+            };
+            if self.tok(c) != &Tok::LBrace {
+                self.error_at(
+                    c,
+                    "match",
+                    "chaque cas a son bloc : neon { … }".into(),
+                    None,
+                );
+                c.pos = close;
+                break;
+            }
+            let Some(end) = self.matching(c, c.pos) else {
+                c.pos = close;
+                break;
+            };
+            arms.push((p, c.pos + 1, end));
+            c.pos = end + 1;
+        }
+        c.pos = close + 1;
+        if let Some((start, end)) = self.choose(&at, &subject.v, &arms) {
+            let mut inner = Cur {
+                f: c.f,
+                pos: start,
+                end,
+            };
+            self.block_in_place(&mut inner, sink, kind, path);
+        }
+    }
+
+    /// `couleur match $style { neon #0ff, papier #333, _ #fff }` : la valeur du cas choisi.
+    fn match_value(&mut self, c: &mut Cur, path: &str) -> Option<Parsed> {
+        let at = *c;
+        c.pos += 1;
+        let subject = self.value(c, "")?;
+        if self.tok(c) != &Tok::LBrace {
+            self.error_at(
+                c,
+                "match",
+                "les cas s'écrivent entre { } : couleur match $style { neon #0ff, _ #fff }".into(),
+                None,
+            );
+            return None;
+        }
+        let close = self.matching(c, c.pos)?;
+        c.pos += 1;
+        let mut arms = vec![];
+        loop {
+            while matches!(self.tok(c), Tok::Newline | Tok::Comma | Tok::Semi) {
+                c.pos += 1;
+            }
+            if c.pos >= close {
+                break;
+            }
+            let p = self.pattern(c)?;
+            let start = c.pos;
+            let mut depth = 0i32;
+            while c.pos < close {
+                match self.tok(c) {
+                    Tok::LBrace | Tok::LBrack | Tok::LParen => depth += 1,
+                    Tok::RBrace | Tok::RBrack | Tok::RParen => depth -= 1,
+                    Tok::Comma | Tok::Newline | Tok::Semi if depth == 0 => break,
+                    _ => {}
+                }
+                c.pos += 1;
+            }
+            if c.pos == start {
+                self.error_at(
+                    c,
+                    "match",
+                    "ce cas n'a pas de valeur".into(),
+                    Some("neon #0ff".into()),
+                );
+            }
+            arms.push((p, start, c.pos));
+        }
+        c.pos = close + 1;
+        let (start, end) = self.choose(&at, &subject.v, &arms)?;
+        let mut inner = Cur {
+            f: c.f,
+            pos: start,
+            end,
+        };
+        let mut vals = self.values(&mut inner, path);
+        let t = self.token(&at).clone();
+        match vals.len() {
+            0 => None,
+            1 => vals.pop(),
+            _ => Some(Parsed {
+                v: Value::Arr(vals.into_iter().map(|p| p.v).collect()),
+                unit: None,
+                line: t.line,
+                col: t.col,
+                bare: false,
+            }),
+        }
+    }
+
+    /// La ligne qui a écrit ce chemin de film.json, ou celle de son parent le plus proche.
+    fn locate(&self, path: &str) -> (String, u32, u32) {
+        let mut p = path.to_string();
+        loop {
+            if let Some((_, l)) = self.map.iter().find(|(k, _)| *k == p) {
+                let mut parts = l.rsplitn(3, ':');
+                let col = parts.next().and_then(|s| s.parse().ok()).unwrap_or(1);
+                let line = parts.next().and_then(|s| s.parse().ok()).unwrap_or(1);
+                let file = parts.next().unwrap_or_default().to_string();
+                return (file, line, col);
+            }
+            match p.rfind(['.', '[']) {
+                Some(cut) => p.truncate(cut),
+                None => return (self.files[0].name.clone(), 1, 1),
+            }
+        }
+    }
+
+    fn diag_at(
+        &mut self,
+        path: &str,
+        sev: Severity,
+        code: &'static str,
+        message: String,
+        aide: Option<String>,
+    ) {
+        let (file, line, col) = self.locate(path);
+        self.diags.push(Diag {
+            severity: sev,
+            code,
+            message,
+            aide,
+            file,
+            line,
+            col,
+        });
+    }
+
+    /// Chaque layer d'un composant décrit par `extern` reçoit les props déclarées, du bon type.
+    fn check_externs(&mut self, root: &Obj) {
+        if self.externs.is_empty() {
+            return;
+        }
+        let Some((_, Value::Arr(scenes))) = root.iter().find(|(k, _)| k == "scenes") else {
+            return;
+        };
+        for (i, scene) in scenes.iter().enumerate() {
+            let Some(Value::Arr(layers)) = scene.get("layers") else {
+                continue;
+            };
+            for (j, layer) in layers.iter().enumerate() {
+                let Some(use_) = layer.get("use").and_then(Value::as_str) else {
+                    continue;
+                };
+                let Some(ext) = self.externs.get(use_) else {
+                    continue;
+                };
+                let params = ext.params.clone();
+                self.used.borrow_mut().insert(format!("extern:{use_}"));
+                let here = format!("scenes[{i}].layers[{j}]");
+                let empty = vec![];
+                let props = match layer.get("props") {
+                    Some(Value::Obj(p)) => p,
+                    _ => &empty,
+                };
+                for (k, v) in props {
+                    let at = format!("{here}.props.{k}");
+                    match params.iter().find(|p| p.name == *k) {
+                        None => {
+                            let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
+                            let aide = suggest(k, names.iter().copied()).or_else(|| {
+                                Some(format!(
+                                    "props de {use_} : {} ; une prop nouvelle s'ajoute d'abord à son extern",
+                                    signature(&params)
+                                ))
+                            });
+                            self.diag_at(
+                                &at,
+                                Severity::Error,
+                                "prop-inconnue",
+                                format!("{use_} n'a pas de prop « {k} »"),
+                                aide,
+                            );
+                        }
+                        Some(Param { ty: Some(t), .. }) => {
+                            if let Err(m) = t.check(v) {
+                                self.diag_at(
+                                    &at,
+                                    Severity::Error,
+                                    "type",
+                                    format!("{use_} : « {k} » : {m}"),
+                                    None,
+                                );
+                            }
+                        }
+                        Some(_) => {}
+                    }
+                }
+                for p in &params {
+                    if p.default.is_none() && !props.iter().any(|(k, _)| *k == p.name) {
+                        self.diag_at(
+                            &here,
+                            Severity::Error,
+                            "prop-manquante",
+                            format!("{use_} attend « {} »", p.spec),
+                            Some(format!("layer {use_} {{ {} … }}", p.name)),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Un `let`, un `template`, un `extern`, un `asset` ou une `data` du film jamais lu : souvent une faute de nom.
+    fn report_unused(&mut self, root: &Obj) {
+        let mut texts = vec![];
+        collect_texts(&Value::Obj(root.clone()), &mut texts);
+        let reads = |prefix: &str, name: &str| {
+            let needle = format!("${prefix}.{name}");
+            texts.iter().any(|t| {
+                t.match_indices(&needle).any(|(i, _)| {
+                    t[i + needle.len()..]
+                        .chars()
+                        .next()
+                        .is_none_or(|ch| !(ch.is_alphanumeric() || ch == '_' || ch == '-'))
+                })
+            })
+        };
+        let declared = std::mem::take(&mut self.declared);
+        for d in &declared {
+            let used = match d.what {
+                "asset" => reads("assets", &d.name),
+                "data" => reads("data", &d.name),
+                w => self.used.borrow().contains(&format!("{w}:{}", d.name)),
+            };
+            if used {
+                continue;
+            }
+            let shown = match d.what {
+                "let" => format!("${}", d.name),
+                _ => d.name.clone(),
+            };
+            let hidden = match d.what {
+                "extern" => "supprimez-le s'il ne sert plus".to_string(),
+                _ => format!(
+                    "supprimez-le, ou nommez-le _{} pour le garder sans avertissement",
+                    d.name
+                ),
+            };
+            self.diag(
+                Severity::Warning,
+                d.file,
+                d.line,
+                d.col,
+                "inutilise",
+                format!("{} « {shown} » n'est jamais lu", d.what),
+                Some(hidden),
             );
         }
     }
@@ -1977,8 +2737,18 @@ impl Compiler {
     }
 }
 
+fn collect_texts(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Str(s) => out.push(s.clone()),
+        Value::Arr(a) => a.iter().for_each(|x| collect_texts(x, out)),
+        Value::Obj(o) => o.iter().for_each(|(_, x)| collect_texts(x, out)),
+        _ => {}
+    }
+}
+
 fn lookup_var(
     scopes: &[HashMap<String, Value>],
+    used: &RefCell<HashSet<String>>,
     name: &str,
 ) -> Result<Value, (String, Option<String>)> {
     let bare = name.trim_start_matches('$');
@@ -1986,6 +2756,7 @@ fn lookup_var(
         Some((h, r)) => (h, Some(r)),
         None => (bare, None),
     };
+    used.borrow_mut().insert(format!("let:{head}"));
     if ["assets", "data", "voice"].contains(&head) {
         return Ok(Value::Str(format!("${bare}")));
     }

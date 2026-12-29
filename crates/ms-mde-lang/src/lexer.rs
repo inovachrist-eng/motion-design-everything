@@ -93,6 +93,8 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
     let mut out: Vec<Token> = Vec::new();
     let (mut i, mut line, mut col) = (0usize, 1u32, 1u32);
     let mut paren = 0usize;
+    // Les parenthèses de `template nom( … )` : des paramètres, lus comme des valeurs, pas un calcul.
+    let mut signature = 0usize;
     let err = |diags: &mut Vec<Diag>, line, col, code, message: String, aide: Option<&str>| {
         diags.push(Diag {
             severity: Severity::Error,
@@ -179,8 +181,16 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
             _ => None,
         };
         if let Some(t) = single {
+            let after_template = paren == 0
+                && signature == 0
+                && matches!(
+                    out.iter().rev().take(2).collect::<Vec<_>>().as_slice(),
+                    [Token { tok: Tok::Word(_), .. }, Token { tok: Tok::Word(k), .. }] if k == "template"
+                );
             match t {
+                Tok::LParen if after_template => signature += 1,
                 Tok::LParen => paren += 1,
+                Tok::RParen if paren == 0 && signature > 0 => signature -= 1,
                 Tok::RParen => paren = paren.saturating_sub(1),
                 _ => {}
             }

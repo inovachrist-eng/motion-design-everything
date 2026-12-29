@@ -97,12 +97,15 @@ These 23 lines give 92 lines of `film.json`. What the language adds:
 | **Units and calculations** | `600ms`, `2min`, `20cm`, `90deg`, and `($i * 0.5s)` computed before the render. A unit that does not fit the setting is reported |
 | **Clear errors** | The line, the column, what is wrong and how to fix it, in French. A key written twice is an error |
 | **Code inside** | Components (`./titre.tsx`), HTML, CSS and WGSL shaders, by path or between backquotes, kept exactly |
+| **Safe for AIs** | Typed parameters (`taille: number 40..200`), components described with `extern`, a warning for every name never read, `match`, `..$base`, and `mde-lang explain` for every error |
+| **Your promises** | `film.promises.mdsl` holds what you asked for (`max-duration 60s`, `format 9:16`). Every film is checked against it, and the AI cannot change it |
 | **Nothing breaks** | Any `film.json` is already a valid `film.mdsl`. `mde-lang decompile` turns an old film into text and checks that it gives back exactly the same film |
 
 ```powershell
 cargo run -p ms-mde-lang --bin mde-lang -- check film.mdsl
 cargo run -p ms-mde-lang --bin mde-lang -- compile film.mdsl -o film.json
 cargo run -p ms-mde-lang --bin mde-lang -- decompile film.json -o film.mdsl
+cargo run -p ms-mde-lang --bin mde-lang -- explain prop-inconnue
 ```
 
 You rarely run these yourself: when a project has a `film.mdsl`, the AI writes that file, and MDE compiles it each time the film is saved or previewed. Learn more: [the language, as the AI learns it](.agents/skills/mde/references/film-mdsl.md), and [why and how it was made](docs/architecture/mde-dsl.md) (in French). To write it by hand, [the VS Code extension](editors/vscode-mdsl) colours it and completes it.

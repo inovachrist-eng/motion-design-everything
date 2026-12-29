@@ -1,6 +1,6 @@
 # Le langage MDE : la suite
 
-Écrit le 29 décembre 2026, à la demande de la personne. Trois parties : le plan pour fusionner `dsl-mde` avec la branche de travail, ce que Rattle et Rust peuvent encore apporter au langage, et une étude sur un rendu en Rust. **Les parties 2 et 3 sont des propositions : rien n'y est codé.** Le langage lui-même est décrit dans [mde-dsl.md](mde-dsl.md).
+Écrit le 29 décembre 2026, à la demande de la personne. Trois parties : le plan pour fusionner `dsl-mde` avec la branche de travail, ce que Rattle et Rust peuvent encore apporter au langage, et une étude sur un rendu en Rust. **La partie 3 est une proposition : rien n'y est codé.** De la partie 2, l'ordre proposé a été codé le jour même, à la demande de la personne (voir « Fait le 29 décembre »). Le langage lui-même est décrit dans [mde-dsl.md](mde-dsl.md).
 
 ## 1. Fusionner `dsl-mde` et `fix/v0.5.1-overhaul`
 
@@ -63,6 +63,22 @@ Deux avertissements, pensés pour les petites IA, et testés :
 
 - `mots-sans-guillemets` : `texte Bonjour le monde` donne une liste de trois mots. L'avertissement propose `texte "Bonjour le monde"` ou, pour une vraie liste, `texte [Bonjour, le, monde]`. Le décompilateur écrit désormais une liste de mots entre crochets.
 - `mot-du-langage` : `objet sphere { … }` au lieu de `object` devient une simple clé. L'avertissement donne le mot anglais.
+
+### Fait le 29 décembre, pensé pour les IA
+
+Les quatre points de l'ordre ci-dessous, à la demande de la personne :
+
+| Point | Comment l'écrire | Ce que voit l'IA |
+| --- | --- | --- |
+| Paramètres typés | `template carte(titre: text, duree: time 1s..8s = 3s, ton: neon\|papier = neon)` | `type` : « un nombre entre 40 et 200 attendu, reçu 900 », et la signature du modèle |
+| Composants décrits | `extern ./titre.tsx { texte: text, couleur: color = #ffffff }` | `prop-inconnue` avec le nom proche, `prop-manquante`, `type`, à la ligne du `layer` |
+| Noms inutilisés | rien à écrire ; `_nom` pour en garder un | `inutilise`, un avertissement |
+| Explications | `mde-lang explain type` | la règle et un exemple juste, envoyés aussi par `project_write` sous `rules` |
+| Réglages repris | `vue { ..$camera, position 0 2 8 }` | les clés écrites l'emportent, sans `doublon` |
+| `match` | `match $style { neon { … } _ { … } }`, ou `couleur match $style { neon #0ff, _ #fff }` | `match-sans-cas` liste les cas |
+| Promesses à part | `film.promises.mdsl` : `promise "Moins d'une minute" { max-duration 60s }` | `promesse-non-tenue` à la ligne de la promesse ; `project_write` refuse le fichier |
+
+Restent des idées : `fn` calculées, `mde-lang fmt`, `///` servi comme fiche, `test` relié à `garantit`, `import { noms }`, `enumerate`.
 
 ### L'ordre proposé
 

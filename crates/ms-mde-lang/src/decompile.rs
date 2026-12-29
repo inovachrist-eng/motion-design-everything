@@ -77,6 +77,15 @@ fn safe_key_dollar(k: &str) -> bool {
     k.len() > 1 && k.chars().skip(1).all(|c| c.is_alphanumeric() || c == '_')
 }
 
+/// Une valeur comme on l'écrit dans le texte : `#fff`, `"Bonjour à tous"`, `[a, b]`, `{ … }`.
+pub fn scalar_text_of(v: &Value) -> String {
+    match v {
+        Value::Arr(a) => inline_arr(a).unwrap_or_else(|| "[…]".into()),
+        Value::Obj(o) => inline_obj(o).unwrap_or_else(|| "{ … }".into()),
+        other => scalar_text(other),
+    }
+}
+
 fn scalar_text(v: &Value) -> String {
     match v {
         Value::Null => "null".into(),

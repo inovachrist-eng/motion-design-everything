@@ -99,16 +99,22 @@ export function writeFiles(root: string, changes: Change[]): string[] {
 export async function compileFilm(root: string): Promise<Record<string, unknown> | null> {
   const source = path.join(root, 'film.mdsl');
   if (!fs.existsSync(source)) return null;
-  const made = await apiRequest<{ ok: boolean; film: unknown; diagnostics: { severity: string; message: string; suggestion?: string; file: string; line: number; col: number }[] }>(
+  const made = await apiRequest<{ ok: boolean; film: unknown; diagnostics: { severity: string; code: string; message: string; suggestion?: string; explain?: string; file: string; line: number; col: number }[] }>(
     '/api/langage/compile', { method: 'POST', body: JSON.stringify({ path: source }) });
   const say = (level: string) => made.diagnostics.filter((d) => d.severity === level).map((d) => `${d.file}:${d.line}:${d.col} ${d.message}${d.suggestion ? ` → ${d.suggestion}` : ''}`);
-  if (!made.ok) return { ok: false, errors: say('error').slice(0, 12), ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}), next: 'Correct film.mdsl at these lines. If an error is unclear: get_skill "mde/film-mdsl", the section "Start here".' };
+  // The rule behind each kind of error, once: a small model corrects without reading the whole guide.
+  const rules = [...new Map(made.diagnostics.filter((d) => d.severity === 'error' && d.explain).map((d) => [d.code, `${d.code}: ${d.explain}`])).values()].slice(0, 4);
+  if (!made.ok) return { ok: false, errors: say('error').slice(0, 12), ...(say('warning').length ? { warnings: say('warning').slice(0, 6) } : {}), ...(rules.length ? { rules } : {}), next: made.diagnostics.some((d) => d.code === 'promesse-non-tenue') ? 'A promise of the person is not kept: change the film, never film.promises.mdsl.' : 'Correct film.mdsl at these lines. If an error is unclear: get_skill "mde/film-mdsl", the section "Start here".' };
   fs.writeFileSync(path.join(root, 'film.json'), `${JSON.stringify(made.film, null, 1)}\n`);
   return say('warning').length ? { warnings: say('warning').slice(0, 6) } : null;
 }
 
-/** film.json is made from film.mdsl when there is one: a change goes to film.mdsl, or it would be lost. */
+/** film.json is made from film.mdsl when there is one: a change goes to film.mdsl, or it would be lost.
+ * film.promises.mdsl holds the promises of the person: the AI never writes it. */
 export function refuseHandEditOfMadeFilm(root: string, names: string[]): void {
+  if (names.some((n) => /\.promises\.mdsl$/i.test(path.normalize(n).trim()))) {
+    throw new Error('film.promises.mdsl holds the promises of the person: never write it. Say in your answer which promise you would add or change, and why; the person writes it.');
+  }
   if (fs.existsSync(path.join(root, 'film.mdsl')) && names.some((n) => path.normalize(n) === 'film.json')) {
     throw new Error('film.json is made from film.mdsl in this project: change film.mdsl instead, film.json follows.');
   }

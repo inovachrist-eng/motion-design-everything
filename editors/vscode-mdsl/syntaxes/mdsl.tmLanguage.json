@@ -77,6 +77,37 @@
     "keywords": {
       "patterns": [
         {
+          "match": "^\\s*(extern)\\s+(\\S+)",
+          "captures": {
+            "1": {
+              "name": "storage.type.extern.mdsl"
+            },
+            "2": {
+              "name": "entity.name.type.component.mdsl"
+            }
+          }
+        },
+        {
+          "name": "storage.type.promise.mdsl",
+          "match": "^\\s*(promise)\\b"
+        },
+        {
+          "name": "keyword.control.conditional.mdsl",
+          "match": "\\bmatch\\b(?=\\s+[^\\s{])"
+        },
+        {
+          "name": "keyword.operator.spread.mdsl",
+          "match": "\\.\\.\\$[A-Za-z_][\\w-]*(?:\\.[\\w-]+)*"
+        },
+        {
+          "match": ":\\s*(text|number|time|length|angle|color|bool|list|block|path|any)\\b",
+          "captures": {
+            "1": {
+              "name": "support.type.mdsl"
+            }
+          }
+        },
+        {
           "match": "\\b(let)\\s+([A-Za-z_][\\w-]*)",
           "captures": {
             "1": {
@@ -160,7 +191,7 @@
       ]
     },
     "key": {
-      "match": "(?:^|(?<=[{,]))\\s*(?!(?:let|template|include|for|if|else|import|scene|default|mde|asset|data|layer|cue|object|swarm|light|waypoint|keyframe|props)\\b)([A-Za-z_][\\w-]*)(?=\\s)",
+      "match": "(?:^|(?<=[{,]))\\s*(?!(?:let|template|include|for|if|else|match|extern|promise|import|scene|default|mde|asset|data|layer|cue|object|swarm|light|waypoint|keyframe|props)\\b)([A-Za-z_][\\w-]*)(?=\\s|:)",
       "captures": {
         "1": {
           "name": "variable.other.property.mdsl"

@@ -9,8 +9,11 @@
 pub mod compile;
 pub mod decompile;
 pub mod diag;
+pub mod explain;
 mod expr;
 pub mod lexer;
+pub mod promises;
+pub mod types;
 pub mod value;
 
 pub use compile::{compile_file, compile_source, Output};

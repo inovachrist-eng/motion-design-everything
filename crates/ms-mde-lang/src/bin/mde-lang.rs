@@ -13,7 +13,10 @@ const USAGE: &str = "Utilisation :
   mde-lang decompile <film.json> [-o film.mdsl]
       Écrit le même film en texte MDE, et vérifie qu'il redonne exactement film.json.
   mde-lang mesure <film.json>...
-      Compare la taille du JSON et du texte MDE, film par film.";
+      Compare la taille du JSON et du texte MDE, film par film.
+  mde-lang explain <code>
+      La règle derrière une erreur (doublon, type, prop-inconnue…), avec un exemple faux et un juste.
+      Sans code : la liste des codes.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -54,6 +57,7 @@ fn main() -> ExitCode {
         }
         (Some("decompile"), Some(file)) => run_decompile(Path::new(file), opt("-o")),
         (Some("mesure"), Some(_)) => run_measure(&files),
+        (Some("explain"), code) => run_explain(code.map(|s| s.as_str())),
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
@@ -236,4 +240,36 @@ fn run_measure(files: &[&String]) -> ExitCode {
     println!("En caractères. json : le fichier tel qu'il est écrit ; compact : sans aucun espace ; mde-plat : le texte MDE sans l'indentation.");
     println!("gain : mde-plat contre le JSON compact. En jetons, c'est une estimation : à mesurer avec chaque modèle visé.");
     ExitCode::SUCCESS
+}
+
+fn run_explain(code: Option<&str>) -> ExitCode {
+    let Some(code) = code else {
+        for x in ms_mde_lang::explain::ALL {
+            println!("{:<20} {}", x.code, x.rule);
+        }
+        return ExitCode::SUCCESS;
+    };
+    match ms_mde_lang::explain::explain(code) {
+        Some(x) => {
+            println!(
+                "[{}] {}\n\nFaux :\n{}\n\nJuste :\n{}",
+                x.code,
+                x.rule,
+                indent(x.wrong),
+                indent(x.right)
+            );
+            ExitCode::SUCCESS
+        }
+        None => {
+            eprintln!("aucun code « {code} » ; « mde-lang explain » donne la liste");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn indent(s: &str) -> String {
+    s.lines()
+        .map(|l| format!("  {l}"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }

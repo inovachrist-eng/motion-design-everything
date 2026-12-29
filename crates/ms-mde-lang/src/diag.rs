@@ -80,6 +80,9 @@ impl Diag {
         if let Some(a) = &self.aide {
             o.push(("suggestion".into(), Value::Str(a.clone())));
         }
+        if let Some(rule) = crate::explain::one_line(self.code) {
+            o.push(("explain".into(), Value::Str(rule)));
+        }
         Value::Obj(o)
     }
 }
