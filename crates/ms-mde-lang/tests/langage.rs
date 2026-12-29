@@ -362,3 +362,22 @@ fn injected_code_is_kept_exactly() {
         film.first_difference(&back, "").unwrap_or_default()
     );
 }
+
+/// Les exemples `mdsl` des README se compilent : la vitrine dit vrai.
+#[test]
+fn the_examples_of_the_readme_compile() {
+    for readme in ["../../README.md", "../../README.fr.md"] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(readme);
+        let text = std::fs::read_to_string(&path).expect("README");
+        let blocks: Vec<&str> = text
+            .split("```mdsl\n")
+            .skip(1)
+            .map(|b| b.split("\n```").next().unwrap_or(""))
+            .collect();
+        assert!(!blocks.is_empty(), "{readme} n'a pas d'exemple mdsl");
+        for block in blocks {
+            let film = json(block);
+            assert!(film.contains("\"scenes\""), "{readme} : {film}");
+        }
+    }
+}

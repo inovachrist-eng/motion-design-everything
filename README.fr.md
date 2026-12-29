@@ -2,11 +2,36 @@
 
 # Motion Design Everything (MDE)
 
+**Tu décris une vidéo. Ton IA l'écrit. MDE la dessine, l'anime et te donne le MP4.**
+
+Libre et gratuit, pour Windows et Linux. Tout tourne sur ton ordinateur, sur `127.0.0.1`.
+
 <p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i : une boule orange sert de point au i de chaque mot et traverse des lettres en 3D, dix lieux, de vraies vidéos et un zoom sans fin"></a></p>
 
 <p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
 
-**« Le point sur les i »** a été faite par une IA avec MDE. Une boule orange est le point du i de chaque mot, et chaque mot montre une chose que MDE sait faire :
+<p align="center">
+  <a href="#démarrer-en-quatre-étapes">Démarrer</a> ·
+  <a href="#le-langage-mde--filmmdsl">Le langage MDE</a> ·
+  <a href="#un-atelier-pour-lia-de-ton-choix">Ton IA</a> ·
+  <a href="#mde-est-aussi-un-serveur-mcp">MCP</a> ·
+  <a href="#travailler-sur-mde">Contribuer</a> ·
+  <a href="#documentation">Docs</a>
+</p>
+
+## Ce que fait MDE
+
+```text
+Ton idée ──► ton IA écrit film.mdsl ──► MDE le contrôle et lui en montre des images ──► l'IA corrige ──► MP4
+```
+
+- **Un vrai studio, pas un modèle à remplir.** Typographie, dessin, scènes 3D avec matières et lumières, vraies vidéos, musique, voix et sous-titres, dans un seul film.
+- **Ton IA, ton choix.** Claude Code, Cursor, un modèle sur ton PC avec Ollama ou LM Studio, une clé ou un compte que tu as déjà.
+- **L'IA voit son travail.** Après chaque changement, MDE contrôle le film et en envoie des images à l'IA. Elle corrige ce qui ne va pas avant que tu le voies.
+- **Sa propre fenêtre.** Écrite en Rust et dessinée par ta carte graphique, elle montre tes films, les lit, les monte et parle avec ton IA. Aucun navigateur n'est nécessaire.
+- **Fait pour les petits PC.** Un rendu à la fois, et une liste d'outils courte pour l'IA : de 51 747 à 18 665 signes (mesuré).
+
+**« Le point sur les i »**, la vidéo ci-dessus, a été faite par une IA avec MDE. Chaque mot montre une chose que MDE sait faire :
 
 | Mot | Ce qu'on y voit |
 | --- | --- |
@@ -17,13 +42,70 @@
 | vie | De vraies vidéos, puis une méduse en 150 000 points de lumière |
 | infini, imagine | Un zoom sans fin, et le flou de mouvement |
 
-MDE fabrique des vidéos de motion design. Tu décris ta vidéo à une IA comme Claude Code, elle écrit le film, et MDE le dessine, l'anime et en fait un MP4. Sa propre fenêtre, écrite en Rust et dessinée par ta carte graphique, montre tes films, les lit, les monte et parle avec ton IA. Aucun navigateur n'est nécessaire pour s'en servir.
-
-Tout tourne sur ton ordinateur, sur `127.0.0.1`.
-
 <p align="center"><img src="docs/guide-visuel/lieux-3d.webp" width="100%" alt="Dix lieux dessinés par le moteur 3D de MDE : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village et forêt"></p>
 
-**Tu découvres MDE ?** Lis [Comment ça marche, en images](docs/COMMENT_CA_MARCHE.md), sans code. **Tu veux l'essayer ?** Prends le zip dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest).
+## Démarrer en quatre étapes
+
+| Étape | Ce que tu fais |
+| --- | --- |
+| **1. Télécharger** | Le zip de ton système dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest) : environ 170 Mo pour Windows, 210 Mo pour Linux |
+| **2. Installer** | Windows : lance `MotionStudio-Installer.exe`. Linux : `./MotionStudio`. La fenêtre s'ouvre |
+| **3. Brancher ton IA** | Page **Modèles** : un compte, une clé ou un modèle de ton PC. Pour Claude Code, Cursor, Gemini ou Windsurf : **Réglages**, « Copier pour Claude Code » ou « Copier pour une autre IA » |
+| **4. Demander** | Écris ton idée dans la barre du bas, avec le sujet, la durée et les faits. Ou appuie sur **Monter une vidéo de moi** |
+
+> [!NOTE]
+> Windows peut afficher « Windows a protégé votre ordinateur » : le programme n'est pas encore signé. Au premier lancement, MDE télécharge le navigateur qui dessine les films (130 Mo, une seule fois).
+
+Toute la visite, en images et sans code : [Comment ça marche](docs/COMMENT_CA_MARCHE.md).
+
+## Le langage MDE : `film.mdsl`
+
+Un film est un texte court. MDE le compile en `film.json`, le format que lisent tous les moteurs. Celui-ci fait tomber trois boules orange l'une après l'autre, sous un titre :
+
+```mdsl
+mde 5
+title "Ma première vidéo"
+direction { format 16:9, theme dark-luxe, fps 30, syncMode fixed, voiceSource silent, captions false, sfx false }
+
+let orange = #ff4d12
+
+scene boules "Trois boules tombent" 4s {
+  narrationMode silent
+  layer scene-3d {
+    sol studio
+    couleur #2b46f0
+    vue { position 0 1.6 7, regard 0 1.3 0 }
+    for i in 0..3 {
+      object sphere {
+        matiere laque
+        couleur $orange
+        keyframe ($i * 0.5s) { position (($i - 1) * 1.5m) 5m 0 }
+        keyframe ($i * 0.5s + 0.5s) { position (($i - 1) * 1.5m) 0 0, elan lance }
+      }
+    }
+  }
+  layer ./titre.tsx { de 0.8s, texte Bonjour }
+}
+```
+
+Ces 23 lignes donnent 92 lignes de `film.json`. Ce que le langage apporte :
+
+| | |
+| --- | --- |
+| **Court à écrire** | Pas de guillemets autour des mots, pas de virgules entre les lignes. Les mots du langage sont en anglais (`scene`, `layer`, `object`, `for`) ; les réglages gardent leur nom |
+| **Le dire une fois** | `let`, `template` et `include`, les boucles `for`, `if`, `default scene`, `import ./commun.mdsl` |
+| **Unités et calculs** | `600ms`, `2min`, `20cm`, `90deg`, et `($i * 0.5s)` calculé avant le rendu. Une unité qui ne va pas avec le réglage est signalée |
+| **Des erreurs claires** | La ligne, la colonne, ce qui ne va pas et comment le corriger, en français. Une clé écrite deux fois est une erreur |
+| **Du code dedans** | Composants (`./titre.tsx`), HTML, CSS et shaders WGSL, par leur chemin ou entre accents graves, gardés à l'identique |
+| **Rien ne casse** | Tout `film.json` est déjà un `film.mdsl` valide. `mde-lang decompile` réécrit un ancien film en texte et vérifie qu'il redonne exactement le même film |
+
+```powershell
+cargo run -p ms-mde-lang --bin mde-lang -- check film.mdsl
+cargo run -p ms-mde-lang --bin mde-lang -- compile film.mdsl -o film.json
+cargo run -p ms-mde-lang --bin mde-lang -- decompile film.json -o film.mdsl
+```
+
+Tu les lances rarement toi-même : quand un projet a un `film.mdsl`, l'IA écrit ce fichier, et MDE le compile à chaque fois que le film est enregistré ou prévisualisé. Pour aller plus loin : [le langage, tel que l'IA l'apprend](.agents/skills/mde/references/film-mdsl.md) (en anglais), et [pourquoi et comment il a été fait](docs/architecture/mde-dsl.md).
 
 ## Un atelier pour l'IA de ton choix
 
@@ -32,14 +114,40 @@ MDE travaille pour la vidéo comme un agent travaille pour le code : l'IA lit to
 | Tu choisis | Ce que ça fait |
 | --- | --- |
 | **L'IA, et son modèle précis** | Sur ton PC avec Ollama ou LM Studio, avec une clé, ou avec un compte que tu as déjà, comme Antigravity. Le modèle choisi est celui qui répond |
-| **Les skills** | Des méthodes, dans un dossier avec un `SKILL.md`. L'IA en lit une seulement quand ta demande en a besoin |
+| **Les skills** | Des méthodes, dans un dossier avec un `SKILL.md`. L'IA en lit une seulement quand ta demande en a besoin. Celle des films est [`mde`](.agents/skills/mde/SKILL.md) |
 | **Les serveurs MCP** | Des programmes qui lui donnent d'autres outils. Colle leur texte `mcp.json` ou leur commande |
 | **Les plugins** | Un dossier qui apporte ensemble des skills et des serveurs. Ses serveurs restent éteints jusqu'à ce que tu les allumes |
 | **Les automatismes** | Le moteur contrôle le film après chaque changement, et l'IA corrige ce qu'il refuse. Si tu le veux, elle répare aussi une vidéo ratée et relit son travail |
 
-Il est fait pour les petits PC et les petits budgets. Ce que l'atelier contient déjà est proposé avant d'écrire du neuf, un outil n'est décrit que quand il sert, et ce qui a été lu il y a longtemps quitte la discussion. La liste des outils envoyée à l'IA est passée de 51 747 à 18 665 signes (mesuré).
+L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché. Une fiche n'est dite validée que si quelque chose le prouve. Le rangement du savoir : [skills.md](docs/architecture/skills.md).
 
-MDE est aussi lui-même un serveur MCP : Claude Code et d'autres peuvent le piloter de l'extérieur.
+## MDE est aussi un serveur MCP
+
+Claude Code, Cursor et d'autres IA peuvent piloter MDE de l'extérieur, avec le serveur MCP de [`apps/mcp-server`](apps/mcp-server). Il parle avec le programme sur `127.0.0.1:4789` : ce que fait l'IA se voit dans la fenêtre au même moment.
+
+Le programme écrit le branchement pour toi, dans les **Réglages** : « Copier pour Claude Code » donne une commande à coller dans un terminal, et « Copier pour une autre IA » le texte de son fichier `mcp.json`.
+
+| L'IA peut | Avec les outils |
+| --- | --- |
+| Créer un projet et écrire le film | `project_create`, `project_write` (un `film.mdsl` est compilé, ses erreurs données avec leur ligne) |
+| Voir le film avant le rendu | `project_preview` : une image avec les moments demandés, ou douze images à la suite |
+| Lancer et suivre le rendu | `project_render`, `project_render_status` |
+| Réutiliser ce qui a marché | `atelier_search`, `atelier_use`, `atelier_save` |
+| Travailler le son et les vraies vidéos | `check_sound`, `analyze_rhythm`, `project_prepare_video`, `study_video` |
+
+La liste complète : [les outils MCP](docs/MCP_SPECIFICATION.md).
+
+## Comment les morceaux se parlent
+
+```text
+Toi ──► fenêtre (Rust) ───┐
+                          ├──► programme Rust, 127.0.0.1:4789 ──► file des rendus ──► moteurs ──► MP4
+Ton IA ──► outils MCP ────┘         (API et direct)
+              │
+              └── film.mdsl ──► ms-mde-lang ──► film.json
+```
+
+La fenêtre appelle le programme directement, sans passer par le réseau. L'ancien portail passe par l'API : ses types sont générés depuis Rust (`portail/src/services/api/types/`), donc les deux ne peuvent pas se contredire.
 
 ## Où est quoi
 
@@ -47,7 +155,7 @@ MDE est aussi lui-même un serveur MCP : Claude Code et d'autres peuvent le pilo
 | --- | --- | --- |
 | [`crates/ms-app`](crates/ms-app) | **La fenêtre** : films, montage, discussion avec l'IA, ses outils et ses modèles, atelier, réglages | Rust (egui) |
 | [`crates/`](crates) | **Le programme** : ouvre la fenêtre, sert l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
-| [`crates/ms-mde-lang`](crates/ms-mde-lang) | **Le langage MDE** : `film.mdsl`, un texte court compilé en `film.json`. [Pourquoi et comment](docs/architecture/mde-dsl.md) | Rust |
+| [`crates/ms-mde-lang`](crates/ms-mde-lang) | **Le langage MDE** : `film.mdsl`, un texte court compilé en `film.json`, et la commande `mde-lang` | Rust, sans dépendance |
 | [`portail/`](portail) | **L'ancien portail**, dans le navigateur : les voix et les mises en page y sont encore | React |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
@@ -59,18 +167,6 @@ MDE est aussi lui-même un serveur MCP : Claude Code et d'autres peuvent le pilo
 
 Tes projets et tes films d'essai (`films/`, `entrainement/`) restent sur ton ordinateur et ne vont jamais sur GitHub. La base et les fichiers temporaires vont dans le dossier de données du système (`%LOCALAPPDATA%\MotionStudio` ou `~/.local/share/MotionStudio`).
 
-## Comment les morceaux se parlent
-
-```text
-Toi ──► fenêtre (Rust) ───┐
-                          ├──► programme Rust, 127.0.0.1:4789 ──► file des rendus ──► moteurs ──► MP4
-Claude Code ──► outils ───┘         (API et direct)
-```
-
-L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché ; la page Atelier montre chaque chose pour ce qu'elle est : une image, un son à écouter, des couleurs, du code. Une fiche n'est dite validée que si quelque chose le prouve. Le rangement du savoir est décrit dans [skills.md](docs/architecture/skills.md).
-
-La fenêtre appelle le programme directement, sans passer par le réseau. Ce qu'une IA fait de l'extérieur s'y voit au même moment. L'ancien portail passe par l'API : ses types sont générés depuis Rust (`portail/src/services/api/types/`), donc les deux ne peuvent pas se contredire.
-
 ## Travailler sur MDE
 
 Il faut Rust, Node 24, FFmpeg et Chrome.
@@ -80,9 +176,20 @@ npm ci
 .\scripts\start-dev.ps1
 ```
 
-L'ancien portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Pour essayer la fenêtre avec ses données à part : `cargo run -p ms-app --example ouvre -- --donnees tmp/essai`. Les règles et les contrôles sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
+L'ancien portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Pour essayer la fenêtre avec ses données à part : `cargo run -p ms-app --example ouvre -- --donnees tmp/essai`.
 
-## Fabriquer le programme à télécharger
+Avant une pull request, les mêmes contrôles que le pipeline :
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+npm run docs:check
+```
+
+Les règles sont dans [CONTRIBUTING.md](CONTRIBUTING.md). Quand une API, un outil MCP ou une skill change, [`docs/doc-map.json`](docs/doc-map.json) dit quelle page doit suivre.
+
+### Fabriquer le programme à télécharger
 
 ```powershell
 npm run build:portail
@@ -91,11 +198,9 @@ node scripts/make-package.mjs --program target/release/MotionStudio.exe --out pa
 node scripts/check-package.mjs paquet/MotionStudio
 ```
 
-`make-package` pose à côté `paquet/MotionStudio-Installer.exe`, le seul fichier que la personne lance sous Windows : il installe, met à jour et désinstalle.
+`make-package` pose à côté `paquet/MotionStudio-Installer.exe`, le seul fichier que la personne lance sous Windows : il installe, met à jour et désinstalle. La dernière commande se sert du paquet comme une personne neuve : lancer, créer un projet, le rendre avec une voix, contrôler la vidéo.
 
-La dernière commande se sert du paquet comme une personne neuve : lancer, créer un projet, le rendre avec une voix, contrôler la vidéo.
-
-## Du code au téléchargement
+### Du code au téléchargement
 
 ```mermaid
 flowchart LR
@@ -108,12 +213,16 @@ flowchart LR
 - **Release** (`.github/workflows/release.yml`) publie, sans les refabriquer, les zips du dernier pipeline réussi sur `main`. Elle part toute seule, ou à la main : Actions, Release, « Run workflow ».
 - **La version** vient des messages de commit : `fix:` donne 0.1.1, `feat:` donne 0.2.0. `docs:`, `ci:` ou `refactor:` seuls ne publient rien. À la main, on peut choisir le niveau.
 
-## Pour aller plus loin
+## Documentation
 
-- [Le plan du logiciel](docs/PLAN_LOGICIEL.md) : ce qui est fait, ce qui vient
-- [L'architecture](docs/ARCHITECTURE.md), [le moteur 3D](docs/architecture/moteur-3d.md), [les données](docs/DATA_MODEL.md), [les outils MCP](docs/MCP_SPECIFICATION.md), [la synthèse des critiques et de l'audit](docs/architecture/synthese-comportements.md)
-- [Le moteur des films longs](docs/architecture-v8/ARCHITECTURE_V8.md) et [sa mise en scène](docs/architecture-v8/V9_STAGING.md)
-- [L'historique](CHANGELOG.md)
+| Pour | Lis |
+| --- | --- |
+| Se servir de MDE, sans code | [Comment ça marche, en images](docs/COMMENT_CA_MARCHE.md) |
+| Écrire un film | [Le langage `film.mdsl`](.agents/skills/mde/references/film-mdsl.md), [la skill `mde`](.agents/skills/mde/SKILL.md) |
+| Comprendre le programme | [L'architecture](docs/ARCHITECTURE.md), [le moteur 3D](docs/architecture/moteur-3d.md), [les données](docs/DATA_MODEL.md) |
+| Brancher une IA | [Les outils MCP](docs/MCP_SPECIFICATION.md), [les skills](docs/SKILLS_SPECIFICATION.md) |
+| Suivre le projet | [Le plan du logiciel](docs/PLAN_LOGICIEL.md), [l'historique](CHANGELOG.md), [la synthèse des critiques et de l'audit](docs/architecture/synthese-comportements.md) |
+| Les films longs | [Le moteur des films longs](docs/architecture-v8/ARCHITECTURE_V8.md) et [sa mise en scène](docs/architecture-v8/V9_STAGING.md) |
 
 ## Licence
 
