@@ -312,3 +312,53 @@ fn a_film_imports_only_from_its_own_folder() {
         .any(|d| d.code == "importe" && d.message.contains("hors du dossier")));
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn injected_code_is_kept_exactly() {
+    // Un bloc : le retrait de la fermeture est ôté, le reste est gardé tel quel.
+    let text = "scene a {\n  calque scene-hdr {\n    nuee traits {\n      code ```\n        fn forme(k: f32, s: f32, t: f32) -> vec3f {\n          return vec3f(k, s, t);\n        }\n        ```\n    }\n  }\n}";
+    let out = compile_source(text, "film.mde", None);
+    assert!(
+        out.ok(),
+        "{:?}",
+        out.diags
+            .iter()
+            .map(|d| d.render(Some(text)))
+            .collect::<Vec<_>>()
+    );
+    let nuee = &out
+        .value
+        .get("scenes")
+        .and_then(|s| match s {
+            Value::Arr(a) => a.first(),
+            _ => None,
+        })
+        .unwrap();
+    let json = to_json(nuee, false);
+    assert!(
+        json.contains(
+            r#""code":"fn forme(k: f32, s: f32, t: f32) -> vec3f {\n  return vec3f(k, s, t);\n}""#
+        ),
+        "{json}"
+    );
+    // Du JavaScript qui contient lui-même des accents graves.
+    same(
+        "customHtml ````\n  <script>const s = `a ${b}`; // ```</script>\n  ````",
+        r#"{ "customHtml": "<script>const s = `a ${b}`; // ```</script>" }"#,
+    );
+    same("code ``let s = `a`;``", r#"{ "code": "let s = `a`;" }"#);
+    // Une ligne moins en retrait que la fermeture est une erreur, pas un texte tronqué.
+    assert_eq!(
+        errors("code ```\nx\n  ```").first().map(|e| e.0.as_str()),
+        Some("texte-ouvert")
+    );
+    // Le texte relu redonne le même code, accents graves et retours à la ligne compris.
+    let film =
+        parse_json(r#"{ "a": "x\n  `y`\n```z\n", "b": ["l1\nl2", 1], "c": "\n\nfin" }"#).unwrap();
+    let back = parse_json(&ms_mde_lang::decompile(&film)).unwrap();
+    assert!(
+        back.same(&film),
+        "{}",
+        film.first_difference(&back, "").unwrap_or_default()
+    );
+}

@@ -87,14 +87,31 @@ fn scalar_text(v: &Value) -> String {
         Value::Str(s) => {
             if safe_word(s) {
                 s.clone()
-            } else if s.contains('\n') && !s.contains('`') {
-                format!("`{s}`")
             } else {
                 quote(s)
             }
         }
         _ => unreachable!("une valeur simple"),
     }
+}
+
+/// Un texte de plusieurs lignes (du code, le plus souvent) en bloc : tel qu'il est, indenté avec le film.
+/// La fermeture compte un accent grave de plus que la plus longue suite du texte : rien ne la ferme trop tôt.
+fn text_block(s: &str, depth: usize) -> String {
+    let longest = s.split(|c| c != '`').map(str::len).max().unwrap_or(0);
+    let fence = "`".repeat((longest + 1).max(3));
+    let inner = pad(depth + 1);
+    let mut out = format!("{fence}\n");
+    for line in s.split('\n') {
+        if !line.is_empty() {
+            out.push_str(&inner);
+            out.push_str(line);
+        }
+        out.push('\n');
+    }
+    out.push_str(&inner);
+    out.push_str(&fence);
+    out
 }
 
 fn time_text(v: &Value) -> String {
@@ -415,6 +432,7 @@ impl W {
                 s.push(']');
                 s
             }
+            Value::Str(t) if t.contains('\n') => text_block(t, depth),
             other => scalar_text(other),
         }
     }

@@ -110,8 +110,34 @@ scene boule "La boule tombe" 4s {
 | W5 | Commentaires | `// …` et `/* … */` |
 | W6 | Erreurs situées, et une carte de chaque valeur vers sa ligne | `film.mde:3:30: erreur [nom-inconnu] $titre n'est pas défini` + `aide : vouliez-vous dire « $titres »` |
 | W7 | Toutes les erreurs d'un coup, et un doublon est une erreur | `fps 30` puis `fps 24` : « « fps » est déjà donné dans ce bloc » |
-| W8 | Texte brut entre accents graves, sur plusieurs lignes | ``code `fn forme(…) { … }` `` |
+| W8 | Le code s'écrit tel quel entre accents graves, sur une ligne ou en bloc indenté avec le film | voir « Le code dans le film » |
 | W10 | `defaut scene { … }` et `defaut calque <use> { … }` | une ligne remplace la même clé répétée dans chaque scène |
+
+### Le code dans le film
+
+`mde.json` accepte du code de plusieurs façons. Toutes passent dans le langage, sans changement pour les moteurs :
+
+| Dans `film.json` | Dans `film.mde` |
+| --- | --- |
+| Un composant à soi : `"use": "./enseigne.tsx"` | `calque ./enseigne.tsx { … }` |
+| Une page entière : `"customHtmlRef": "./scene.html"`, ou `"customHtml"` | `customHtmlRef ./scene.html`, ou le HTML en bloc |
+| Une forme ou une lumière en WGSL : `"code": "./creature.wgsl"`, ou le code sur une ligne avec des `\n` | `code ./creature.wgsl`, ou le code en bloc |
+| Du CSS : `"style"` | `style "…"` |
+| Le code qu'un composant montre à l'écran (`code-qui-s-ecrit`) | le code en bloc |
+
+Un bloc s'ouvre par des accents graves en fin de ligne et se ferme par les mêmes, seuls sur leur ligne. Le retrait de la ligne de fermeture est ôté de chaque ligne : le code garde sa propre indentation, au caractère près.
+
+````mde
+nuee traits {
+  code ```
+    fn forme(k: f32, s: f32, t: f32) -> vec3f {
+      return vec3f(cos(s * TOUR), (k - .5) * .4, sin(s * TOUR));
+    }
+    ```
+}
+````
+
+Un code qui contient lui-même des accents graves, comme le JavaScript, s'ouvre et se ferme avec un accent grave de plus que sa plus longue suite ; la migration choisit ce nombre seule. Le langage n'exécute jamais ce code : il le passe tel quel à `film.json`, et le moteur vérifie le WGSL avant le rendu. `importe` ne lit que des fichiers du dossier du film.
 
 **Une limite voulue.** Un calcul entre parenthèses est fait à la compilation. Une formule que le moteur calcule à chaque image (`sin(t * 3.)`) reste un texte entre guillemets, comme aujourd'hui ; écrite entre parenthèses, l'erreur le dit. Le moteur saura les lire à l'étape 2 de [mde-langage.md](mde-langage.md).
 

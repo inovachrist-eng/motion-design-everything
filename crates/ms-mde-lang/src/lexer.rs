@@ -263,25 +263,22 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
             continue;
         }
         if c == '`' {
-            bump!();
-            let mut s = String::new();
-            while i < chars.len() && chars[i] != '`' {
-                s.push(chars[i]);
-                bump!();
+            // Du code ou un long texte, gardé tel quel : `…`, ou un bloc ``` … ``` sur plusieurs lignes.
+            match raw_text(&chars, i) {
+                Ok((text, end)) => {
+                    while i < end {
+                        bump!();
+                    }
+                    push(&mut out, Tok::Str(text));
+                }
+                Err((end, message, aide)) => {
+                    err(diags, l0, c0, "texte-ouvert", message, Some(aide));
+                    while i < end {
+                        bump!();
+                    }
+                    push(&mut out, Tok::Str(String::new()));
+                }
             }
-            if i >= chars.len() {
-                err(
-                    diags,
-                    l0,
-                    c0,
-                    "texte-ouvert",
-                    "texte entre accents graves jamais fermé".into(),
-                    Some("ajoutez ` à la fin du texte"),
-                );
-            } else {
-                bump!();
-            }
-            push(&mut out, Tok::Str(s));
             continue;
         }
         if paren > 0 {
@@ -420,6 +417,92 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
         col,
     });
     out
+}
+
+/// Un texte brut qui commence en `start` par N accents graves et finit par N accents graves.
+///
+/// - Sur une ligne : `` `fn f() {}` ``, ou ``` ``let s = `a`;`` ``` pour un texte qui contient des accents graves.
+/// - En bloc : les accents graves d'ouverture terminent la ligne, ceux de fermeture sont seuls sur la leur.
+///   Le retrait de la ligne de fermeture est ôté de chaque ligne : le code s'indente avec le film.
+///
+/// Renvoie le texte et l'indice qui suit la fermeture.
+pub fn raw_text(
+    chars: &[char],
+    start: usize,
+) -> Result<(String, usize), (usize, String, &'static str)> {
+    let fence = chars[start..].iter().take_while(|c| **c == '`').count();
+    let mut i = start + fence;
+    // Un bloc : rien d'autre que des espaces jusqu'à la fin de la ligne d'ouverture.
+    let mut j = i;
+    while j < chars.len() && (chars[j] == ' ' || chars[j] == '\t' || chars[j] == '\r') {
+        j += 1;
+    }
+    let block = j < chars.len() && chars[j] == '\n';
+    let closes_at = |k: usize| {
+        chars[k..].iter().take_while(|c| **c == '`').count() == fence
+            && (k == 0 || chars[k - 1] != '`')
+    };
+    if !block {
+        while i < chars.len() {
+            if chars[i] == '`' && closes_at(i) {
+                return Ok((chars[start + fence..i].iter().collect(), i + fence));
+            }
+            i += chars[i..].iter().take_while(|c| **c == '`').count().max(1);
+        }
+        let ticks = "`".repeat(fence);
+        return Err((
+            chars.len(),
+            format!("texte entre {ticks} jamais fermé"),
+            "fermez-le avec le même nombre d'accents graves",
+        ));
+    }
+    // Les lignes du bloc, jusqu'à une ligne faite seulement d'un retrait et de la fermeture.
+    let mut lines: Vec<String> = vec![];
+    let mut k = j + 1;
+    loop {
+        if k > chars.len() {
+            let ticks = "`".repeat(fence);
+            return Err((
+                chars.len(),
+                format!("bloc {ticks} jamais fermé"),
+                "fermez-le par une ligne qui ne contient que les accents graves",
+            ));
+        }
+        let end = chars[k..]
+            .iter()
+            .position(|c| *c == '\n')
+            .map_or(chars.len(), |p| k + p);
+        let line: String = chars[k..end].iter().collect();
+        let body = line.trim_start_matches([' ', '\t']);
+        let indent = &line[..line.len() - body.len()];
+        let ticks = body.chars().take_while(|c| *c == '`').count();
+        if ticks == fence
+            && body[ticks..].trim_end_matches(['\r', ' ', '\t']).is_empty()
+            && !body.is_empty()
+        {
+            let mut text = Vec::with_capacity(lines.len());
+            for l in &lines {
+                if let Some(rest) = l.strip_prefix(indent) {
+                    text.push(rest.to_string());
+                } else if l
+                    .trim_end_matches('\r')
+                    .trim_start_matches([' ', '\t'])
+                    .is_empty()
+                {
+                    text.push(String::new());
+                } else {
+                    return Err((
+                        k + indent.chars().count() + fence,
+                        "une ligne du bloc est moins en retrait que sa fermeture".into(),
+                        "alignez les accents graves de fermeture sur le début du code",
+                    ));
+                }
+            }
+            return Ok((text.join("\n"), k + indent.chars().count() + fence));
+        }
+        lines.push(line);
+        k = end + 1;
+    }
 }
 
 /// `4`, `-0.36`, `1.2e3`, `4s`, `500ms`, `90deg` ; tout le reste est un mot.

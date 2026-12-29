@@ -23,10 +23,28 @@ scene rue "La rue" 5s {                 // id, title, durationSec
 }
 ```
 
-- A word needs no quotes: `studio`, `#ff4d12`, `./titre.tsx`, `16:9`. Quotes for a text with spaces: `"La rue"`. A text over several lines, such as WGSL, goes between backquotes: `` code `fn forme(…) { … }` ``.
+- A word needs no quotes: `studio`, `#ff4d12`, `./titre.tsx`, `16:9`. Quotes for a text with spaces: `"La rue"`.
 - `true`, `false`, `null` (or `oui`, `non`, `nul`). A word that must stay text although it looks like a number goes in quotes: `"12"`.
 - `{ a 1, b 2 }` on one line, or one setting per line. `[a, b]` for a list of one element or a list of lists.
 - In a `calque`, `place`, `marge`, `style`, `de`, `a` belong to the layer; everything else goes to its `props`. A prop with one of these names goes in `props { … }`.
+
+## Code inside the film
+
+Everything film.json accepts stays: a component file (`calque ./enseigne.tsx { … }`), a full page (`customHtmlRef ./scene.html`, or `customHtml`), a shape or a light in WGSL (`code ./creature.wgsl`, or the code itself), CSS (`style`), the code a component shows on screen. A file is named by its path; code written in the film goes between backquotes and is kept exactly:
+
+````mde
+nuee traits {
+  code ```
+    fn forme(k: f32, s: f32, t: f32) -> vec3f {
+      return vec3f(cos(s * TOUR), (k - .5) * .4, sin(s * TOUR));
+    }
+    ```
+}
+````
+
+- The opening backquotes end their line, the closing ones stand alone on theirs. The indentation of the closing line is removed from every line, so the code follows the indentation of the film.
+- On one line: `` code `fn forme(…) { … }` ``. A text that holds backquotes, such as JavaScript, opens and closes with more of them than it holds: ```` ``let s = `a`;`` ````.
+- The language never runs this code: it passes it to film.json as text. The engine checks WGSL before the render and gives the faulty line.
 
 ## 3D scenes
 
