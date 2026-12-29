@@ -52,7 +52,7 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, 'scripts');
 
 /** Said once at the connection: the short way, for an AI that knows nothing of this program. */
-const START = `Motion Studio makes videos of every kind (story, advert, explanation, social clip, title, loop, data, music), seen live by the person in its portal. You need no terminal and no source code.
+const START = `Motion Studio makes videos of every kind (story, advert, explanation, social clip, title, loop, data, music), seen live by the person in its window. You need no terminal and no source code.
 Short way for a video:
 1. project_create: makes the folder, and returns the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode", once: how to write the film. Read it before writing.
 2. atelier_use with every item you want, in one call: ready scenes, settings and how to use each. Light, particles, lines or 3D: scene-hdr and scene-3d in film.json (get_skill "mde/scene-hdr"), never a WebGL engine of your own.

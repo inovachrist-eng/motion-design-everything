@@ -47,7 +47,6 @@ MDE est aussi lui-même un serveur MCP : Claude Code et d'autres peuvent le pilo
 | --- | --- | --- |
 | [`crates/ms-app`](crates/ms-app) | **La fenêtre** : films, montage, discussion avec l'IA, ses outils et ses modèles, atelier, réglages | Rust (egui) |
 | [`crates/`](crates) | **Le programme** : ouvre la fenêtre, sert l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
-| [`portail/`](portail) | **L'ancien portail**, dans le navigateur : les voix et les mises en page y sont encore | React |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
 | [`.agents/skills/`](.agents/skills) | **Le savoir-faire** : comment faire un bon film. Le principal est [`mde`](.agents/skills/mde/SKILL.md) | Texte |
@@ -68,7 +67,7 @@ Claude Code ──► outils ───┘         (API et direct)
 
 L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché ; la page Atelier montre chaque chose pour ce qu'elle est : une image, un son à écouter, des couleurs, du code. Une fiche n'est dite validée que si quelque chose le prouve. Le rangement du savoir est décrit dans [skills.md](docs/architecture/skills.md).
 
-La fenêtre appelle le programme directement, sans passer par le réseau. Ce qu'une IA fait de l'extérieur s'y voit au même moment. L'ancien portail passe par l'API : ses types sont générés depuis Rust (`portail/src/services/api/types/`), donc les deux ne peuvent pas se contredire.
+La fenêtre appelle le programme directement, sans passer par le réseau. Ce qu'une IA fait de l'extérieur s'y voit au même moment.
 
 ## Travailler sur MDE
 
@@ -76,15 +75,14 @@ Il faut Rust, Node 24, FFmpeg et Chrome.
 
 ```powershell
 npm ci
-.\scripts\start-dev.ps1
+cargo run -p ms-app --example ouvre -- --donnees tmp/essai
 ```
 
-L'ancien portail s'ouvre sur `http://127.0.0.1:4790`, avec rechargement immédiat. Pour essayer la fenêtre avec ses données à part : `cargo run -p ms-app --example ouvre -- --donnees tmp/essai`. Les règles et les contrôles sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
+La fenêtre s'ouvre avec ses données à part. Les règles et les contrôles sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Fabriquer le programme à télécharger
 
 ```powershell
-npm run build:portail
 cargo build --release -p ms-runtime -p ms-scene -p ms-colis
 node scripts/make-package.mjs --program target/release/MotionStudio.exe --out paquet/MotionStudio
 node scripts/check-package.mjs paquet/MotionStudio
@@ -98,8 +96,8 @@ La dernière commande se sert du paquet comme une personne neuve : lancer, crée
 
 ```mermaid
 flowchart LR
-  D[Départ] --> R[Programme Rust] & P[Portail] & M[Outils de l'IA] & V[Moteurs vidéo] & D3[Moteur 3D] & T[Documentation]
-  R & P & M & V & D3 & T --> F[Fabriquer<br/>Windows, Linux] --> E[Essayer<br/>Windows, Linux] --> A[Répéter la release] --> B[Bilan]
+  D[Départ] --> R[Programme Rust] & M[Outils de l'IA] & V[Moteurs vidéo] & D3[Moteur 3D] & T[Documentation]
+  R & M & V & D3 & T --> F[Fabriquer<br/>Windows, Linux] --> E[Essayer<br/>Windows, Linux] --> A[Répéter la release] --> B[Bilan]
   B -. sur main .-> L[Release]
 ```
 

@@ -1,21 +1,18 @@
-//! What the portal receives. The TypeScript twins are written by `cargo test` (ts-rs):
-//! the portal cannot drift from this file.
+//! What the window, the local API and the AIs receive.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use ts_rs::TS;
 
-macro_rules! portal_types {
+macro_rules! formes {
     ($($item:item)*) => {
         $(
-            #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-            #[ts(export, export_to = "../../../portail/src/services/api/types/")]
+            #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
             $item
         )*
     };
 }
 
-portal_types! {
+formes! {
     /// The engine that draws a film.
     #[serde(rename_all = "lowercase")]
     pub enum FilmEngine { Page, Voix }
@@ -23,9 +20,7 @@ portal_types! {
     pub struct FilmVideo {
         pub index: usize,
         pub name: String,
-        #[ts(type = "number")]
         pub size_bytes: u64,
-        #[ts(type = "number")]
         pub updated_ms: u64,
     }
 
@@ -40,7 +35,6 @@ portal_types! {
         pub scene_count: usize,
         /// Known once the pictures of the film have been drawn.
         pub duration_sec: Option<f64>,
-        #[ts(type = "number")]
         pub updated_ms: u64,
         /// Newest first.
         pub videos: Vec<FilmVideo>,
@@ -56,7 +50,6 @@ portal_types! {
     pub struct FilmFile {
         pub path: String,
         pub is_dir: bool,
-        #[ts(type = "number")]
         pub size_bytes: u64,
     }
 
@@ -108,9 +101,7 @@ portal_types! {
 
     /// One step of the AI: the tool it used, on what, and what it found.
     pub struct Activity {
-        #[ts(type = "number")]
         pub id: i64,
-        #[ts(type = "number")]
         pub ms: u64,
         /// Program the AI works from, as it names itself.
         pub client: String,
@@ -145,7 +136,7 @@ portal_types! {
         pub profile: String,
         /// Room left to the scenes already drawn.
         pub cache_gb: u32,
-        /// Opens the portal when the program starts.
+        /// Opens the window when the program starts. The name is older than the window.
         pub open_portal: bool,
         /// The AI looks at smaller pictures and groups its corrections.
         pub ai_saving: bool,
@@ -162,7 +153,6 @@ portal_types! {
     }
 
     pub struct CacheState {
-        #[ts(type = "number")]
         pub bytes: u64,
     }
 
@@ -230,9 +220,7 @@ portal_types! {
 
     pub struct Load {
         pub cpu_pct: f32,
-        #[ts(type = "number")]
         pub ram_used_mb: u64,
-        #[ts(type = "number")]
         pub ram_total_mb: u64,
     }
 
@@ -318,7 +306,6 @@ portal_types! {
         pub uses: u32,
         pub good: u32,
         pub bad: u32,
-        #[ts(type = "number")]
         pub last_ms: u64,
         /// 1 serves now, 0 is forgotten.
         pub life: f64,
@@ -345,7 +332,6 @@ portal_types! {
     pub struct AtelierFilm {
         pub id: String,
         pub title: String,
-        #[ts(type = "number")]
         pub updated_ms: u64,
         pub has_video: bool,
         /// Written by hand for it.
@@ -364,7 +350,6 @@ portal_types! {
     /// Looked for, and still not found.
     pub struct AtelierGap {
         pub words: String,
-        #[ts(type = "number")]
         pub ms: u64,
         pub times: u32,
     }
@@ -384,7 +369,6 @@ portal_types! {
     }
 
     pub struct AtelierEvent {
-        #[ts(type = "number")]
         pub ms: u64,
         pub act: String,
         pub project: Option<String>,
@@ -396,7 +380,6 @@ portal_types! {
         pub path: String,
         pub body: String,
         /// What a component accepts, from its `reglages.json`.
-        #[ts(type = "unknown")]
         pub settings: Option<serde_json::Value>,
         pub files: Vec<String>,
         pub history: Vec<AtelierEvent>,
@@ -453,7 +436,6 @@ portal_types! {
         /// From the project folder.
         pub files: Vec<String>,
         /// What a component accepts in `props`.
-        #[ts(type = "unknown")]
         pub settings: Option<serde_json::Value>,
         /// The project had its own copy: it was left as it is.
         pub already_there: bool,

@@ -59,12 +59,12 @@ fn ecran() -> bool {
             .any(|v| std::env::var_os(v).is_some_and(|v| !v.is_empty()))
 }
 
-/// Shows the window until it is closed. On a computer that cannot draw it, the former portal takes its place.
+/// Shows the window until it is closed. On a computer that cannot draw it, says why, and keeps serving the AIs.
 pub fn montre(b: &Bureau, moteur: &Moteur, url: &str) {
     let o = ms_app::Ouverture {
         moteur: moteur.clone(),
         poignee: b.poignee.clone(),
-        portail: Some(url.to_owned()),
+        adresse: Some(url.to_owned()),
         film: None,
         images: vec![],
         essai: None,
@@ -81,8 +81,8 @@ pub fn montre(b: &Bureau, moteur: &Moteur, url: &str) {
     };
     if let Err(e) = fin {
         b.poignee.oublie();
-        tracing::warn!("The window could not be shown ({e}): the former portal opens");
-        crate::open_browser(url);
+        tracing::error!("The window could not be shown: {e}");
+        crate::dis_sans_fenetre(&e);
     }
 }
 

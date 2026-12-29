@@ -52,7 +52,7 @@ The whole picture is computed from `t`, the second of the scene: no timer, no ra
 
 ## 5. Write, look, render
 
-Everything goes through the MCP: the person follows the work in the portal.
+Everything goes through the MCP: the person follows the work in the window.
 
 **Aim for ten turns.** Each turn reads the whole conversation again: that is what costs the most. Put in one send everything that does not depend on the previous answer.
 

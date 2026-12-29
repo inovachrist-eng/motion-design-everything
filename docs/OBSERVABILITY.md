@@ -21,7 +21,7 @@ The Rust collector (`crates/ms-metrics`) must use **< 1.5% CPU** and **< 25 MB R
 - Generation of structured recommendations: **problem**, **supporting measurements**, **severity**, **probable cause**, **proposed solution**, **estimated gain**, **risk of regression**, **result after applying it**.
 
 ## 5. Live activity
-Each tool call by the AI becomes a row of `ai_activity`, sent to the portal with the current scene. Nothing leaves the computer.
+Each tool call by the AI becomes a row of `ai_activity`, sent to the window with the current scene. Nothing leaves the computer.
 
 ## 6. Atelier
 Each item keeps its `journal.jsonl`: creation, versions, uses per project, good and bad results, archiving. At startup, one `start:` line per step (folders, database, films, atelier) gives the milliseconds elapsed: a slow start says by itself where it waited. An unreadable starter atelier is reported in the program's journal, without preventing it from starting.

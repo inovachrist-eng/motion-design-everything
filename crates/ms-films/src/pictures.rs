@@ -5,7 +5,7 @@ use ms_core::CoreError;
 use std::path::{Path, PathBuf};
 use tokio::sync::Semaphore;
 
-/// Pictures in the strip. The portal reads this number from the shape of the picture.
+/// Pictures in the strip. The window reads this number from the shape of the picture.
 pub const STRIP: usize = 12;
 /// One at a time: a slow computer must stay usable while the page fills.
 static ONE: Semaphore = Semaphore::const_new(1);

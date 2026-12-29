@@ -60,8 +60,8 @@ impl Poignee {
 pub struct Ouverture {
     pub moteur: Moteur,
     pub poignee: Poignee,
-    /// The address of the former portal, when it is served.
-    pub portail: Option<String>,
+    /// Where the program listens for the AIs, when it does.
+    pub adresse: Option<String>,
     /// A film to open at once, and one picture for each of its scenes.
     pub film: Option<PathBuf>,
     pub images: Vec<PathBuf>,
@@ -108,7 +108,7 @@ struct Fenetre {
     voix: PageVoix,
     suivi: Suivi,
     ffmpeg: PathBuf,
-    portail: Option<String>,
+    adresse: Option<String>,
     mcp: Option<(String, Vec<String>)>,
     donnees: PathBuf,
     pilote: Option<Pilote>,
@@ -154,7 +154,7 @@ impl Fenetre {
     fn maison(&self) -> Option<Greffe> {
         let (commande, args) = self.mcp.clone()?;
         let url = self
-            .portail
+            .adresse
             .clone()
             .map(|u| ("MOTION_STUDIO_API_URL".into(), u));
         // Its light mode: the tools of a film first, the others one call away. Every tool shown is paid at each question.
@@ -889,7 +889,7 @@ impl eframe::App for Fenetre {
                             ui,
                             &self.suivi,
                             &mut vue,
-                            self.portail.as_deref(),
+                            self.adresse.as_deref(),
                             self.mcp.as_ref(),
                             &t,
                         )
@@ -1029,7 +1029,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 programme: o.moteur.clone(),
                 suivi: Suivi::new(o.moteur, ctx),
                 ffmpeg: places.tool("ffmpeg"),
-                portail: o.portail,
+                adresse: o.adresse,
                 vue,
                 espaces: Vec::new(),
                 ici: 0,

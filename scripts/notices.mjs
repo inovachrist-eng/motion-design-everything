@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Gathers the licence of every library inside the program: Rust crates, portal libraries and fonts.
+ * Gathers the licence of every library inside the program: Rust crates, libraries of the engine and fonts.
  * The engine's libraries keep their own files in moteur/node_modules.
  *   node scripts/notices.mjs --out <file>
  * Fails when a library gives neither a text nor a licence we know: nothing goes out unnamed.
@@ -50,7 +50,7 @@ function crates() {
   return [...seen].map((id) => packages.get(id)).filter((p) => p.source).map((p) => ({ name: p.name, version: p.version, license: p.license, authors: p.authors.join(', '), url: p.repository, dir: path.dirname(p.manifest_path) }));
 }
 
-function portal() {
+function engine() {
   const lock = JSON.parse(fs.readFileSync(path.join(repo, 'package-lock.json'), 'utf8')).packages;
   const found = new Map();
   const visit = (name, from) => {
@@ -69,7 +69,7 @@ function portal() {
       if (!at) return;
     }
   };
-  for (const name of Object.keys(lock.portail.dependencies)) visit(name, 'portail');
+  for (const own of ['', 'packages/artistique', 'apps/mcp-server']) for (const name of Object.keys(lock[own].dependencies ?? {})) visit(name, own);
   return [...found.values()];
 }
 
@@ -87,7 +87,7 @@ function fonts() {
 
 export function notices() {
   const groups = new Map();
-  const libs = [...crates(), ...portal()].sort((a, b) => a.name.localeCompare(b.name));
+  const libs = [...crates(), ...engine()].sort((a, b) => a.name.localeCompare(b.name));
   for (const lib of libs) for (const text of textsOf(lib)) groups.set(text, [...(groups.get(text) ?? []), lib]);
   for (const f of fonts()) groups.set(f.text, [...(groups.get(f.text) ?? []), { ...f, version: '(police)' }]);
   const line = '='.repeat(78);

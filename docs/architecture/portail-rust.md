@@ -3,6 +3,8 @@
 Decided by the person on 29 December 2026: the interface moves entirely to Rust. It must first equal the portal, then go beyond it.
 This file holds the state. Since 0.5.0, the window is the interface of the installed program. The example `ouvre` of `crates/ms-app` opens it alone, with its data apart.
 
+**Since 0.5.1 the web portal is gone.** Voices, layouts and the network of the atelier are pages of the window.
+
 ## Why
 
 Before 0.5.0, the program (`crates/ms-runtime`) was already in Rust, with its icon in the hidden icons area. It weighs 12 MB (measured on 29 December, without the window). But it showed its interface in the person's browser.

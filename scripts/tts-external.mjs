@@ -22,7 +22,7 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 if (provider === 'openai') {
   const key = process.env.MOTION_STUDIO_TTS_API_KEY || process.env.OPENAI_API_KEY;
   if (!key) {
-    console.error('Clé API OpenAI manquante (renseignez-la dans le Portail ou via OPENAI_API_KEY).');
+    console.error('Clé API OpenAI manquante (renseignez-la via OPENAI_API_KEY).');
     process.exit(1);
   }
   const res = await fetch('https://api.openai.com/v1/audio/speech', {
@@ -43,7 +43,7 @@ if (provider === 'openai') {
 } else if (provider === 'elevenlabs') {
   const key = process.env.MOTION_STUDIO_TTS_API_KEY || process.env.ELEVENLABS_API_KEY;
   if (!key) {
-    console.error('Clé API ElevenLabs manquante (renseignez-la dans le Portail ou via ELEVENLABS_API_KEY).');
+    console.error('Clé API ElevenLabs manquante (renseignez-la via ELEVENLABS_API_KEY).');
     process.exit(1);
   }
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {

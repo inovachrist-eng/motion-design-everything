@@ -63,7 +63,7 @@
 
 ## Projects and workspace
 
-A project is a folder. These tools go through the local API: the portal and the AI see the same projects and the same queue.
+A project is a folder. These tools go through the local API: the window and the AI see the same projects and the same queue.
 
 **An AI that has neither the code nor a terminal must be able to make a whole film with these tools alone.** This is the rule by which a tool is judged. The server gives the short path at connection (`instructions`): `project_create` → `atelier_use` → `project_write` → `project_preview` → `project_render` → `project_render_status` → `atelier_save`. `agent-bench.mjs prepare … --mcp-only` checks it with an AI deprived of the repository. With `--package`, its folder is outside the repository. On GitHub, `check-package.mjs` refuses a built program whose MCP does not give the skill's method, one of its pages, or the critique questions.
 

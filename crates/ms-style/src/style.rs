@@ -1,4 +1,4 @@
-//! The look of Motion Studio: the same colours, letters and icons as its portal.
+//! The look of Motion Studio: its colours, letters and icons.
 
 use crate::mouvement::eveil;
 use eframe::egui::{

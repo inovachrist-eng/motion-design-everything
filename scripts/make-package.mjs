@@ -4,7 +4,7 @@
  *   node scripts/make-package.mjs --program <MotionStudio[.exe]> --out <new folder> [--version <text>] [--tools-here]
  *   Windows also gets <out>-Installer.exe, the one file a person downloads: the folder, packed in the installer built beside the program.
  *   --tools-here: copies Node and FFmpeg of this computer instead of fetching them. To try a package, never to publish it.
- * Before: npm run build:portail, then cargo build --release -p ms-runtime -p ms-scene (the first carries the portal, the second draws in 3D), and -p ms-colis on Windows (the installer).
+ * Before: cargo build --release -p ms-runtime -p ms-scene (the second draws in 3D), and -p ms-colis on Windows (the installer).
  */
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -54,15 +54,14 @@ const put = (name, bytes, mode = 0o644) => {
 // 1. The engine: what Git follows, without the tests, what only serves development, and the recorded sounds:
 // their licence (Pixabay) forbids handing them out as files. The engine computes its own, see soundFile().
 const engine = path.join(out, 'moteur');
-const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json', 'portail/package.json'];
+const kept = ['packages', 'scripts', 'apps/mcp-server', '.agents/skills', 'schemas', 'examples', 'licenses', 'CREDITS.md', 'LICENSE', 'package.json', 'package-lock.json'];
 const files = execFileSync('git', ['ls-files', '-z', ...kept], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => f && !/\/sfx\//.test(f) && !/\.test\.\w+$|__pycache__|start-dev|make-package|check-package|next-version|notices|icones|agent-bench|marque-version/.test(f));
 for (const f of files) {
   fs.mkdirSync(path.dirname(path.join(engine, f)), { recursive: true });
   fs.copyFileSync(path.join(repo, f), path.join(engine, f));
 }
-// 2. Its libraries, those of the lock file, without the portal's.
+// 2. Its libraries, those of the lock file.
 execFileSync(win ? 'npm.cmd' : 'npm', ['ci', '--omit=dev', '--ignore-scripts=false', '--no-audit', '--no-fund', '--install-links=false', '--workspace', '@motion-studio/mcp-server', '--workspace', '@motion-studio/artistique', '--include-workspace-root'], { cwd: engine, stdio: 'inherit', shell: win });
-fs.rmSync(path.join(engine, 'portail'), { recursive: true, force: true });
 // Links to our own folders: nothing reads them, and a zip cannot hold them on Windows.
 fs.rmSync(path.join(engine, 'node_modules', '@motion-studio'), { recursive: true, force: true });
 

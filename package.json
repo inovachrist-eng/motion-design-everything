@@ -3,13 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "workspaces": [
-    "portail",
     "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "dev:portail": "npm --workspace=@motion-studio/portail run dev",
-    "build:portail": "npm --workspace=@motion-studio/portail run build",
     "docs:sync": "node --experimental-strip-types scripts/build-motion-docs.mjs",
     "docs:check": "node --experimental-strip-types scripts/build-motion-docs.mjs --check"
   },

@@ -1,4 +1,4 @@
-/** The workspace: one project is one folder. The program keeps it, so the portal and the AI always see the same films. */
+/** The workspace: one project is one folder. The program keeps it, so the window and the AI always see the same films. */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -21,7 +21,7 @@ export const ask = async (path: string, method = 'GET', body?: unknown) => {
   }
 };
 
-/** What the person chose in the portal, as an AI can follow it. */
+/** What the person chose in the window, as an AI can follow it. */
 export async function wishesOf(): Promise<{ answer_in?: string; quality?: string; save_tokens?: string }> {
   const p = await apiRequest<{ language: string; profile: string; ai_saving: boolean }>('/api/preferences');
   return {

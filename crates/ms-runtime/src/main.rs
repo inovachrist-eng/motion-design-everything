@@ -83,11 +83,31 @@ fn parse_args() -> CliArgs {
     }
 }
 
-fn open_browser(url: &str) {
-    #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("explorer").arg(url).spawn();
-    #[cfg(not(target_os = "windows"))]
-    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+/// The window cannot be drawn: it is said on screen, with what can be done. The program goes on serving the AIs.
+fn dis_sans_fenetre(cause: &str) {
+    let dit = ms_core::dis!(
+        "La fenêtre de Motion Studio n’a pas pu s’ouvrir ({cause}).\n\nMets à jour le pilote de ta carte graphique, puis relance. En attendant, tes vidéos en cours continuent, et une IA reliée peut encore travailler.",
+        "The window of Motion Studio could not open ({cause}).\n\nUpdate the driver of your graphics card, then start again. Meanwhile your videos go on, and a linked AI can still work."
+    );
+    dis_a_lecran(&dit);
+}
+fn dis_a_lecran(mots: &str) {
+    eprintln!("{mots}");
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING};
+        let large = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (mots, titre) = (large(mots), large("Motion Studio"));
+        // SAFETY: both texts end with a zero and live until the call comes back.
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                mots.as_ptr(),
+                titre.as_ptr(),
+                MB_ICONWARNING,
+            );
+        }
+    }
 }
 
 /// Says one thing to the program that holds the port. What it answers, when it answers.
@@ -151,10 +171,12 @@ async fn serve(
             if !cli.headless {
                 #[cfg(windows)]
                 tray::laisse_passer();
-                // An older version has no window: its portal answers instead.
                 let shown = say(&bind_addr, "POST /api/window").await;
                 if !shown.is_some_and(|t| t.contains("\"shown\":true")) {
-                    open_browser(&url);
+                    dis_a_lecran(ms_core::langue::l(
+                        "Motion Studio tourne déjà, sans sa fenêtre. Quitte-le depuis son icône près de l’horloge, puis relance-le.",
+                        "Motion Studio is already running, without its window. Quit it from its icon near the clock, then start it again.",
+                    ));
                 }
             }
             return Ok(());

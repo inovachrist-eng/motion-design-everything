@@ -1,11 +1,10 @@
 ---
 paths:
-  - "portail/**"
   - "crates/ms-app/**"
 ---
 # Interface
 
-Plan and state of the move to Rust: `docs/architecture/portail-rust.md`.
+State of the window: `docs/architecture/portail-rust.md`.
 
 Each screen follows this cycle, in this order:
 

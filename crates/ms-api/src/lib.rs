@@ -2,7 +2,6 @@
 
 mod atelier;
 mod films;
-mod portal;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{MatchedPath, Path, Query, Request, State};
@@ -98,7 +97,7 @@ pub fn build_router(state: AppState) -> Router {
 
     Router::new()
         .nest("/api", api_routes)
-        .fallback(portal::serve)
+        .fallback(elsewhere)
         .layer(middleware::from_fn(local_origin_guard))
         .layer(middleware::from_fn(request_id_middleware))
         .with_state(state)
@@ -111,6 +110,19 @@ fn is_local_origin(origin: &str) -> bool {
         .strip_prefix("http://")
         .and_then(|authority| authority.parse::<axum::http::uri::Authority>().ok())
         .is_some_and(|a| !a.as_str().contains('@') && matches!(a.host(), "127.0.0.1" | "localhost"))
+}
+
+/// An address nobody answers. A person who types the root is told where the program really is.
+async fn elsewhere(uri: axum::http::Uri) -> Response {
+    if uri.path() == "/" {
+        return ms_core::langue::l(
+            "Motion Studio est ouvert dans sa fenêtre. Cette adresse sert aux outils de l'IA.",
+            "Motion Studio is open in its window. This address serves the tools of the AI.",
+        )
+        .into_response();
+    }
+    let body = serde_json::json!({ "code": "NOT_FOUND", "message": "unknown API route" });
+    (StatusCode::NOT_FOUND, Json(body)).into_response()
 }
 
 async fn request_id_middleware(req: Request, next: Next) -> Response {

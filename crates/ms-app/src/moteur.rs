@@ -130,7 +130,7 @@ fn lis_image(p: &Path) -> Option<ColorImage> {
     ))
 }
 
-/// Follows all that happens, whoever asked for it: this window, the old portal, or an AI from outside.
+/// Follows all that happens, whoever asked for it: this window or an AI from outside.
 async fn veille(m: Moteur, etat: Arc<Mutex<Etat>>, ctx: Context) {
     let mut nouvelles = m.queue.watch();
     let mut horloge = tokio::time::interval(Duration::from_millis(1200));

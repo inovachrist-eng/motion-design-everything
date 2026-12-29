@@ -280,8 +280,8 @@ impl Reseau {
         }
         let mut pris = None;
         let mut noms = Vec::new();
-        for i in 0..self.points.len() {
-            let (pt, c) = (&self.points[i], la(self.points[i].ou));
+        for (i, pt) in self.points.iter().enumerate() {
+            let c = la(pt.ou);
             let ray = pt.rayon * pres;
             if !r.expand(ray).contains(c) {
                 continue;

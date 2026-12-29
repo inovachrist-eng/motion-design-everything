@@ -45,9 +45,8 @@ MDE is also an MCP server itself: Claude Code and others can drive it from outsi
 
 | Folder | What you find there | Language |
 | --- | --- | --- |
-| [`crates/ms-app`](crates/ms-app) | **The window**: films, editing, conversation with the AI, its tools and models, atelier, settings | Rust (egui) |
+| [`crates/ms-app`](crates/ms-app) | **The window**: films, editing, conversation with the AI, its tools and models, atelier, voices, settings | Rust (egui) |
 | [`crates/`](crates) | **The program**: opens the window, serves the API and the icon, keeps the render queue. **The 3D engine** ([`ms-scene`](crates/ms-scene)) draws the scenes that have volume | Rust |
-| [`portail/`](portail) | **The former portal**, in the browser: voices and layouts are still there | React |
 | [`packages/`](packages) | **The video engines**: drawing, animation, checks, sound | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **The socket for AIs**: the tools Claude Code uses | TypeScript |
 | [`.agents/skills/`](.agents/skills) | **The know-how**: how to make a good film. The main one is [`mde`](.agents/skills/mde/SKILL.md) | Text |
@@ -68,7 +67,7 @@ Claude Code ──► tools ────┘         (API and live updates)
 
 The **atelier** (workshop) connects all the films: components, sounds, styles and lessons are kept in `Documents/Motion Studio/Atelier`, as simple files linked together like notes. Your AI searches it before creating and keeps there what worked; the Atelier page shows each thing as what it is: a picture, a sound to play, colours, code. An entry is only called validated if something proves it. How the knowledge is organised is described in [skills.md](docs/architecture/skills.md).
 
-The window calls the program directly, without going through the network. What an AI does from outside appears there at the same moment. The former portal goes through the API: its types are generated from Rust (`portail/src/services/api/types/`), so the two cannot contradict each other.
+The window calls the program directly, without going through the network. What an AI does from outside appears there at the same moment.
 
 ## Working on MDE
 
@@ -76,15 +75,14 @@ You need Rust, Node 24, FFmpeg and Chrome.
 
 ```powershell
 npm ci
-.\scripts\start-dev.ps1
+cargo run -p ms-app --example ouvre -- --donnees tmp/essai
 ```
 
-The former portal opens on `http://127.0.0.1:4790`, with instant reload. To try the window with its data apart: `cargo run -p ms-app --example ouvre -- --donnees tmp/essai`. The rules and the checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
+This opens the window with its data apart. The rules and the checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Building the program to download
 
 ```powershell
-npm run build:portail
 cargo build --release -p ms-runtime -p ms-scene -p ms-colis
 node scripts/make-package.mjs --program target/release/MotionStudio.exe --out paquet/MotionStudio
 node scripts/check-package.mjs paquet/MotionStudio
@@ -98,8 +96,8 @@ The last command uses the package the way a new person would: launch it, create 
 
 ```mermaid
 flowchart LR
-  D[Start] --> R[Rust program] & P[Portal] & M[AI tools] & V[Video engines] & D3[3D engine] & T[Documentation]
-  R & P & M & V & D3 & T --> F[Build<br/>Windows, Linux] --> E[Try<br/>Windows, Linux] --> A[Rehearse the release] --> B[Summary]
+  D[Start] --> R[Rust program] & M[AI tools] & V[Video engines] & D3[3D engine] & T[Documentation]
+  R & M & V & D3 & T --> F[Build<br/>Windows, Linux] --> E[Try<br/>Windows, Linux] --> A[Rehearse the release] --> B[Summary]
   B -. on main .-> L[Release]
 ```
 

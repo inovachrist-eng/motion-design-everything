@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Uses an unpacked package like a new person would, on a computer without the repository:
- * start, read the portal, create a project through the AI server, render it with a voice, check the video.
+ * start, create a project through the AI server, render it with a voice, check the video.
  *   node scripts/check-package.mjs <package folder> [--port 4801] [--keep <folder for the video and the picture>]
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -35,8 +35,6 @@ try {
   need(health?.db_ok, 'le programme répond');
   need(health.version === fs.readFileSync(path.join(home, 'version.txt'), 'utf8').trim(), `version ${health.version}`);
   need((await (await fetch(`${site}/api/metrics/live`)).json()).ram_total_mb > 0, 'le PC est mesuré');
-  const page = await fetch(`${site}/films/adresse-directe`);
-  need(page.ok && (await page.text()).includes('<div id="root">'), 'le portail est dans le programme');
   const system = await (await fetch(`${site}/api/system`)).json();
   need(system.portable && system.tools.every((t) => t.name === 'navigateur' || (t.version && t.path.startsWith(home))), `outils du paquet : ${system.tools.map((t) => `${t.name} ${t.version ?? ''}`).join(', ')}`);
 
@@ -44,7 +42,7 @@ try {
   // « essai » alone: made with --tools-here, whose FFmpeg is the one of this computer. Never published.
   if (health.version !== 'essai') need(fs.readFileSync(path.join(home, 'licences', 'LISEZMOI.txt'), 'utf8').includes(`FFmpeg ${ffmpeg} `), `la licence nomme FFmpeg ${ffmpeg}`);
   const named = fs.readFileSync(path.join(home, 'licences', 'Bibliotheques.txt'), 'utf8');
-  need(['axum', 'wgpu', 'react', '@fontsource-variable/plus-jakarta-sans'].every((n) => named.includes(`\n${n} `)), 'les bibliothèques et les polices sont nommées');
+  need(['axum', 'wgpu', 'react', 'gsap'].every((n) => named.includes(`\n${n} `)), 'les bibliothèques et les polices sont nommées');
   const sounds = fs.readdirSync(engine, { recursive: true }).map(String).filter((f) => !f.includes('node_modules') && /\.(mp3|ogg|m4a)$/i.test(f) && /[\\/]sfx[\\/]/.test(f));
   need(!sounds.length, `aucun son Pixabay dans le paquet${sounds.length ? ` : ${sounds[0]}` : ''}`);
   const sdk = createRequire(path.join(engine, 'apps', 'mcp-server', 'package.json'));
@@ -107,7 +105,7 @@ try {
   const lieu = path.join(work, 'lieu.png');
   execFileSync(exe('outils/ffmpeg/bin', 'ffmpeg'), ['-v', 'error', '-y', '-sseof', '-3', '-i', video, '-frames:v', '1', lieu]);
   need(fs.statSync(lieu).size > 150_000, `la scène 3D est dessinée par le moteur du paquet (${fs.statSync(lieu).size} octets)`);
-  need((await fetch(`${site}/api/films/${film.id}/picture?strip=true`)).ok, 'le portail montre le film');
+  need((await fetch(`${site}/api/films/${film.id}/picture?strip=true`)).ok, 'le programme montre le film');
   console.log('Le paquet fonctionne.');
 } catch (e) {
   console.error(`ÉCHEC  ${e.message}\n--- journal du programme\n${log.join('').slice(-4000)}`);

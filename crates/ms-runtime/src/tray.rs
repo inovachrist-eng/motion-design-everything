@@ -14,7 +14,6 @@ pub fn mene(b: &Bureau, recu: &std::sync::mpsc::Receiver<Ordre>, url: &str) {
     let noms = || {
         [
             l("Ouvrir Motion Studio", "Open Motion Studio"),
-            l("Ouvrir l’ancien portail", "Open the former portal"),
             l("Quitter", "Quit"),
         ]
     };
@@ -25,12 +24,11 @@ pub fn mene(b: &Bureau, recu: &std::sync::mpsc::Receiver<Ordre>, url: &str) {
         let _ = menu.append(i);
     }
     // The window pumps the messages of this thread while it is open, so the menu answers then too.
-    let (bureau, adresse) = (b.clone(), url.to_owned());
+    let bureau = b.clone();
     MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
         match ids.iter().position(|i| *i == e.id) {
             Some(0) => bureau.donne(Ordre::Ouvre),
-            Some(1) => crate::open_browser(&adresse),
-            Some(2) => bureau.donne(Ordre::Quitte),
+            Some(1) => bureau.donne(Ordre::Quitte),
             _ => {}
         }
     }));
@@ -46,7 +44,7 @@ pub fn mene(b: &Bureau, recu: &std::sync::mpsc::Receiver<Ordre>, url: &str) {
         }
     }));
 
-    // The mark of the portal (portail/public/favicon.svg), drawn once in 32 × 32 points.
+    // The mark of the program, drawn once in 32 × 32 points.
     let rgba = include_bytes!("icone-32.rgba").to_vec();
     let icon = Icon::from_rgba(rgba, 32, 32).expect("valid tray icon");
     let _tray = TrayIconBuilder::new()

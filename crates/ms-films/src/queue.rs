@@ -111,7 +111,7 @@ fn read_scene(line: &str) -> Option<(&'static str, &str)> {
     (!key.is_empty()).then_some((step, key))
 }
 
-/// The picture being drawn, shown by the portal while the render goes on.
+/// The picture being drawn, shown while the render goes on.
 const LIVE_PICTURE: &str = "direct.jpg";
 
 /// The narration a voice-led film needs: the only sound of the folder, or the one named for it.

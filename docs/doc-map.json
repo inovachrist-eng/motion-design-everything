@@ -40,12 +40,6 @@
       "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/COMMENT_CA_MARCHE.md"]
     },
     {
-      "name": "Portail Frontend",
-      "codePrefixes": ["portail/src/"],
-      "severity": "recommended",
-      "docs": ["README.md", "docs/ARCHITECTURE.md"]
-    },
-    {
       "name": "MCP Server & Shared Schemas",
       "codePrefixes": ["apps/mcp-server/", "packages/shared-schemas/"],
       "severity": "mandatory",

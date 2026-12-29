@@ -1,6 +1,6 @@
 # Motion Studio (MDE)
 
-Free software that makes videos with an AI: a Rust program, a portal, an MCP server, a render engine and a 3D engine.
+Free software that makes videos with an AI: a Rust program with its window, an MCP server, a render engine and a 3D engine.
 This file gives the starting context. The rules per folder are in `.claude/rules/` and load when those files are touched.
 
 ## Where to look
@@ -11,7 +11,7 @@ This file gives the starting context. The rules per folder are in `.claude/rules
 | Films, render queue, atelier | `crates/ms-films` | `docs/architecture/vision.md` |
 | 3D engine | `crates/ms-scene` | `docs/architecture/moteur-3d.md` |
 | Rendering a film | `scripts/render-artistique.mjs`, `packages/artistique` | `docs/architecture/moteur-3d.md`, last part |
-| Current portal | `portail/` | `docs/architecture/portail-rust.md` for its move to Rust |
+| Window | `crates/ms-app`, `crates/ms-style`, `crates/ms-agents` | `docs/architecture/portail-rust.md` |
 | MCP server | `apps/mcp-server` | `docs/MCP_SPECIFICATION.md` |
 | The person's requests, done or not | | `docs/architecture/plan-et-verite.md` |
 

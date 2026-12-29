@@ -1,5 +1,5 @@
 /**
- * Every step of the AI is told to the program, so that the person sees it think in the portal.
+ * Every step of the AI is told to the program, so that the person sees it think in the window.
  * It is never waited for, and never fails a tool: with the program closed, nothing happens.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';

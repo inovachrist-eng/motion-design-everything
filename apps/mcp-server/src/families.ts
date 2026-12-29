@@ -11,7 +11,7 @@ const FAMILIES: [string, RegExp][] = [
   ['Media', /^(web_search|read_webpage|capture_webpage|search_stock_media|download_media|search_icons|extract_video_audio|study_video)$/],
   ['Sound', /^(list_voices|generate_voiceover|analyze_rhythm|check_sound)$/],
   ['Check', /^(audit_mp4_output|get_system_metrics|compare_performance|generate_optimization_report)$/],
-  ['Portal database, not needed for a film', /^(list_workspaces|create_workspace|list_projects|create_project|scan_external_project|create_video|create_scene|render_video|get_render_status|cancel_render|list_renders|search_components)$/],
+  ['Old database, not needed for a film', /^(list_workspaces|create_workspace|list_projects|create_project|scan_external_project|create_video|create_scene|render_video|get_render_status|cancel_render|list_renders|search_components)$/],
 ];
 const OLDER = 'Direct work on a .mde.json file, from the source code';
 

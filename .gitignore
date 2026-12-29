@@ -75,10 +75,6 @@ entrainement/*
 # Projects made with this copy: private to the person
 /films/
 
-# Code of the portal, whatever its folder is called
-!portail/src/**/data/
-!portail/src/**/renders/
-
 /paquet/
 /MotionStudio-*.zip
 

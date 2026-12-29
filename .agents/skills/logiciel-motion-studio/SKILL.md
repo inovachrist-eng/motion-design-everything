@@ -1,6 +1,6 @@
 ---
 name: logiciel-motion-studio
-description: Work on the code of the Motion Studio software (portal, MCP, Rust crates, packages). Analyse an external project, reuse a component, measure an optimisation, keep the documentation right, read less. Also when asked in French to « travailler sur le code du logiciel », « analyser un projet externe » or « mesurer une optimisation ». Never to make a film (skill `mde`).
+description: Work on the code of the Motion Studio software (window, MCP, Rust crates, packages). Analyse an external project, reuse a component, measure an optimisation, keep the documentation right, read less. Also when asked in French to « travailler sur le code du logiciel », « analyser un projet externe » or « mesurer une optimisation ». Never to make a film (skill `mde`).
 version: 1.0.0
 ---
 # Working on Motion Studio

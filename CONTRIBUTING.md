@@ -3,10 +3,10 @@
 ## Local start (Windows)
 
 ```powershell
-.\scripts\start-dev.ps1
+cargo run -p ms-app --example ouvre -- --donnees tmp/essai
 ```
 
-Useful options: `-Only runtime`, `-Only portail`, `-DryRun`, `-Detach`.
+This opens the window with its data apart. The whole program, with its local server: `cargo run -p ms-runtime -- --data-dir tmp/essai`.
 
 ## Checks required before every PR / commit
 
@@ -15,14 +15,6 @@ Useful options: `-Only runtime`, `-Only portail`, `-DryRun`, `-Detach`.
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-```
-
-### Portal (`portail`)
-```powershell
-npm run lint
-npm run typecheck
-npm test
-npm run build
 ```
 
 ### MCP server (`apps/mcp-server`)

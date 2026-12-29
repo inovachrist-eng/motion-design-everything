@@ -627,10 +627,10 @@ impl PageAtelier {
         }
         for f in self.films.keys() {
             let id = format!("film:{f}");
-            if !self.contenus.contains_key(&id) {
-                self.contenus.insert(id, None);
+            self.contenus.entry(id).or_insert_with(|| {
                 let _ = self.demande.send(Demande::Affiche(f.clone()));
-            }
+                None
+            });
         }
         let garde = self
             .trouves

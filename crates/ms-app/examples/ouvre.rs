@@ -61,7 +61,7 @@ fn main() {
     let o = ms_app::Ouverture {
         moteur,
         poignee: ms_app::Poignee::default(),
-        portail: None,
+        adresse: None,
         film,
         images,
         essai: apres("--essai").map(|d| ms_app::Essai {

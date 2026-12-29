@@ -5,7 +5,7 @@ use crate::moteur::{qualite, Suivi, QUALITES};
 use crate::style::{
     self, bouton, bouton_icone, ecris, icone, l, phrase, puce, texte, titre, Teintes,
 };
-use eframe::egui::{self, pos2, vec2, ScrollArea, Sense, Ui};
+use eframe::egui::{pos2, vec2, ScrollArea, Sense, Ui};
 use ms_films::{ChangePreferences, Power, QueueSettings};
 
 /// What belongs to the window, not to the program.
@@ -162,11 +162,10 @@ pub fn page(
     ui: &mut Ui,
     s: &Suivi,
     vue: &mut Vue,
-    portail: Option<&str>,
+    adresse: Option<&str>,
     mcp: Option<&(String, Vec<String>)>,
     t: &Teintes,
 ) {
-    let ctx = ui.ctx().clone();
     let (prefs, file, systeme, reserve, espace, charge, faute) = {
         let e = s.etat();
         (
@@ -285,7 +284,7 @@ pub fn page(
                 l("Tes IA d’ailleurs", "Your AIs elsewhere"),
                 l("Claude Code, Cursor et les autres peuvent faire des films ici. Tu les vois travailler dans la fenêtre.", "Claude Code, Cursor and the others can make films here. You watch them work in the window."),
                 t,
-                |ui| ailleurs(ui, m, portail, t),
+                |ui| ailleurs(ui, m, adresse, t),
             );
         }
         let occupe = reserve.map_or_else(String::new, |r| {
@@ -329,19 +328,6 @@ pub fn page(
                 }
             },
         );
-        if let Some(url) = portail {
-            ligne(
-                ui,
-                l("Voix et mises en page", "Voices and layouts"),
-                l("Ces deux pages sont encore dans l’ancien portail, qui s’ouvre dans ton navigateur.", "These two pages are still in the former portal, which opens in your browser."),
-                t,
-                |ui| {
-                    if bouton(ui, l("Ouvrir l’ancien portail", "Open the former portal"), false, t).clicked() {
-                        ctx.open_url(egui::OpenUrl::new_tab(url));
-                    }
-                },
-            );
-        }
         if let Some(x) = systeme {
             let outils: Vec<String> = x
                 .tools

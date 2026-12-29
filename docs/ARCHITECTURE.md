@@ -2,7 +2,7 @@
 
 ## 1. Founding Decision: Option A (Rust + Node.js Hybrid)
 
-> Since 0.5.0 the interface is the native window. The React dashboard described below is the former portal: it stays served for the voices and the layouts.
+> Since 0.5.1 the native window is the only interface. The former portal, in the browser, is gone: its voices, its layouts and the network of the atelier are pages of the window.
 
 Motion Studio adopts an architecture with **two complementary planes**:
 
@@ -18,7 +18,6 @@ Motion Studio adopts an architecture with **two complementary planes**:
    - `scripts/render-artistique.mjs` and `packages/artistique` draw a film; `packages/mde-*` hold the long-film engine, the browser it draws in and the check of a film.
    - The 3D engine is ours, in Rust (`crates/ms-scene`), kept open for a whole film. FFmpeg encodes and assembles.
    - `apps/mcp-server`: the tools an AI uses, over the API of the program.
-   - `portail/`: the former portal, in the browser. It goes once the voices, the layouts and the network of the atelier are in the window.
 
 ## 2. Local Security
 
@@ -42,10 +41,10 @@ Motion Studio adopts an architecture with **two complementary planes**:
 - `crates/ms-api/src/lib.rs` validates the `Host` header (anti-DNS rebinding) and `X-Motion-Studio-Token` when `MOTION_STUDIO_SESSION_TOKEN` is set.
 - Detailed documentation: `docs/architecture/mde-engine.md`, `docs/architecture/master-step-plan.md`, `docs/architecture/transitions-plan.md`.
 
-## Films, render queue and portal
+## Films, render queue and window
 
 - `crates/ms-films`: finds the projects of the workspace, draws their pictures, keeps the render queue and knows where the engine and its tools are (`places.rs`), in the repository as well as in the downloaded package.
-- `crates/ms-api/src/films.rs`: `/api/films`, `/api/queue`, `/api/renders`, `/api/film-workspace`, `/api/system` (tools, folders, and `moved_from` when the program has changed folder: the portal then offers to redo the connection). `/api/ws` sends the load of the PC and every change in the queue.
+- `crates/ms-api/src/films.rs`: `/api/films`, `/api/queue`, `/api/renders`, `/api/film-workspace`, `/api/system` (tools, folders, and `moved_from` when the program has changed folder: the window then offers to redo the connection). `/api/ws` sends the load of the PC and every change in the queue.
 - `crates/ms-films/src/atelier.rs`: the atelier, a memory shared by the films. Empty at installation. The files are the reference (`<type>s/<id>/<id>.md`, `journal.jsonl`, `versions/`, `usages/`, `manques.jsonl`); the life of an item is computed from its uses, its results and its neighbours. `memory.rs` rereads the projects: what is written there by hand, and what was used together. `packages/atelier-depart` is the software's library: searched along with the memory, never copied into it.
 - `crates/ms-films/src/journal.rs` and `remarks.rs`: what the AI does, shown live, and what the person points at on the picture.
 - `crates/ms-colis`: the Windows installer. The compressed package is placed at the end of the program (`colis.rs`), with its version and its checksum. `place.rs` prepares the new folder next to the old one, then swaps the two: an interruption leaves the old version. `systeme.rs` handles the registration in Windows, the shortcuts and the clean closing of the program. Without a package, the same program is `Desinstaller.exe`. Silent mode: `--silencieux --dossier X [--bureau] [--desinstaller]`.
@@ -55,11 +54,10 @@ Motion Studio adopts an architecture with **two complementary planes**:
 - `packages/artistique/src/scene-react.ts`: a `.tsx` scene becomes a page, drawn from `t`.
 - `packages/artistique/src/scene-use.ts`: a scene made of components set in the JSON (`use`, `props`, `layers`). Each component describes its settings in `reglages.json`; they are checked before any frame.
 - `crates/ms-scene`: the `moteur-3d` program, which draws the `scene-3d` scenes and hands them to FFmpeg. See [moteur-3d.md](architecture/moteur-3d.md).
-- `crates/ms-app`: the window. `fenetre.rs` holds the pages, `moteur.rs` follows the queue and the open film, `rendu.rs` asks for a video and shows it, `lecteur.rs` and `son.rs` play it (FFmpeg reads, the sound leads), `atelier.rs` and `reglages.rs` are pages. Every text is written in French and in English at the same place (`l`, `dis!` in `ms-core/src/langue.rs`).
-- `crates/ms-agents`: the AIs, without a window. `acp.rs` for the programs with an account, `service.rs` for a key or an AI on the PC, `mcp.rs` to use servers of tools, `capacites.rs` for what the person added. The reading tools of Motion Studio pass without a question; a tool that changes something is asked, once or for the whole conversation. `harnais.rs` in `ms-app` holds the automatic steps. See [portail-rust.md](architecture/portail-rust.md).
-- `crates/ms-runtime/src/bureau.rs` and `tray.rs`: the server lives on its own thread; the main thread is the window, or the icon near the clock while none is open. Closing the window frees its memory and stops nothing on Windows. The installer asks the program to leave through a named event, `Local\MotionStudio.Quitte.<pid>`, heard whether a window is open or not. On Linux, which has no icon, the program ends once the videos under way are done. If the window cannot be drawn, the former portal opens instead.
+- `crates/ms-app`: the window. `fenetre.rs` holds the pages, `moteur.rs` follows the queue and the open film, `rendu.rs` asks for a video and shows it, `lecteur.rs` and `son.rs` play it (FFmpeg reads, the sound leads), `atelier.rs` (with `reseau.rs`, the network, and `mises.rs`, the layouts), `voix.rs` and `reglages.rs` are pages. `onglets.rs` holds one space per open film, `archives.rs` keeps the conversations in `discussions/<film>/` of the data folder. Every text is written in French and in English at the same place (`l`, `dis!` in `ms-core/src/langue.rs`).
+- `crates/ms-agents`: the AIs, without a window. `acp.rs` for the programs with an account, `service.rs` for a key or an AI on the PC, `mcp.rs` to use servers of tools, `capacites.rs` for what the person added. `permis.rs` sorts what an AI wants to do: free (reading, the tools of Motion Studio, the project), noted in the conversation (installing, writing outside the project), or asked (deleting for good, dangerous commands, secrets, high costs). `harnais.rs` in `ms-app` holds the automatic steps. See [portail-rust.md](architecture/portail-rust.md).
+- `crates/ms-runtime/src/bureau.rs` and `tray.rs`: the server lives on its own thread; the main thread is the window, or the icon near the clock while none is open. Closing the window frees its memory and stops nothing on Windows. The installer asks the program to leave through a named event, `Local\MotionStudio.Quitte.<pid>`, heard whether a window is open or not. On Linux, which has no icon, the program ends once the videos under way are done. If the window cannot be drawn, a message says why and the server goes on for the AIs.
 - `POST /api/window`: a second copy of the program asks the first to come forward, answers `{"shown": true}`. False without a screen.
-- `crates/ms-api/src/portal.rs`: the former portal, compiled and included in the executable.
-- The TypeScript types of `portail/src/services/api/types/` are written by `cargo test -p ms-films`; CI fails if they differ.
+- `packages/artistique/exemples`: one real scene for each layout, and its picture. The catalogue gives these scenes to the AI, and the page Atelier shows the pictures.
 
 At startup, an interrupted render takes back its place in the queue. The number of simultaneous renders follows the processor and the memory, or the person's setting. A render that fails gives the engine's own words, never a replacement video.

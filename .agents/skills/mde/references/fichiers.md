@@ -33,6 +33,6 @@ Say in a few lines: where the film is, its duration, what was checked, what rema
 
 ## When Motion Studio is open
 
-A project is a folder, and the portal shows it at once. Create it with the MCP tool `project_create`: it gives the path, with `medias/`, `voix/` and `sorties/` already made. `workspace` reads or changes the folder where projects are born, only if the person asks.
+A project is a folder, and the window shows it at once. Create it with the MCP tool `project_create`: it gives the path, with `medias/`, `voix/` and `sorties/` already made. `workspace` reads or changes the folder where projects are born, only if the person asks.
 
 Start the render with `project_render`, then follow it with `project_render_status`: it is the queue the person sees. A film led by the voice needs `voix/voix.wav`. Drafts and caches go in the data folder of the program, not in the project.
