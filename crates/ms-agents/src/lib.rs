@@ -5,7 +5,6 @@
 //! receives those of the caller (`Outils`), and can hand a task to a sub-agent.
 
 mod acp;
-mod claude;
 pub mod cles;
 pub mod conso;
 pub mod ias;
@@ -15,7 +14,6 @@ mod pose;
 mod programme;
 mod service;
 pub use acp::par_navigateur;
-pub use claude::{connecte as claude_connecte, ouvre_sa_porte as connecte_claude};
 pub use jauge::Memoire;
 pub use porte::{entre, Avance};
 pub use pose::range_dans;
@@ -144,7 +142,6 @@ impl Lien {
         std::thread::spawn(move || {
             let fin = match d.ia.parle {
                 ias::Parle::Acp(args) => acp::mene(&d, args, a_faire, &dit),
-                ias::Parle::Claude => claude::mene(&d, a_faire, &dit),
                 ias::Parle::Service { .. } => service::mene(&d, a_faire, &dit, &arret),
             };
             if let Err(e) = fin {

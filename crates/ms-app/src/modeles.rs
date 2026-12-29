@@ -9,7 +9,7 @@ use crate::trace::nombre;
 use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, Frame, Margin, Rect, ScrollArea, Sense, TextEdit, Ui,
 };
-use ms_agents::ias::{Ia, Parle, Porte, TOUTES};
+use ms_agents::ias::{Ia, Porte, TOUTES};
 use ms_agents::{cles, conso, Avance};
 use ms_core::dis;
 use std::path::Path;
@@ -184,7 +184,7 @@ impl PageModeles {
     ) {
         ui.set_width(large);
         for (porte, nom, aide) in [
-            (Porte::Compte, l("Avec ton compte", "With your account"), l("« Se connecter » ouvre ton navigateur. Ton mot de passe reste chez la marque, jamais ici.", "“Sign in” opens your browser. Your password stays with the brand, never here.")),
+            (Porte::Compte, l("Avec ton compte", "With your account"), l("« Se connecter » ouvre ton navigateur. Ton mot de passe reste chez la marque, jamais ici. Ton abonnement Claude passe par Claude Code, à relier dans les Réglages.", "“Sign in” opens your browser. Your password stays with the brand, never here. Your Claude subscription goes through Claude Code, connected from the Settings.")),
             (Porte::Ici, l("Sur ce PC", "On this PC"), l("Gratuit, et rien ne sort de ton ordinateur.", "Free, and nothing leaves your computer.")),
             (Porte::Cle, l("Avec une clé", "With a key"), l("Tu paies la marque selon ce que tu utilises. Windows garde ta clé, chiffrée.", "You pay the brand for what you use. Windows keeps your key, encrypted.")),
         ] {
@@ -274,23 +274,9 @@ impl PageModeles {
                     ui.add_space(26.0);
                     ui.label(texte(l("Choisie", "Chosen"), 13.0, 560.0, t.encre));
                 }
-                if let Some(a) = avance {
+                if avance.is_some() {
                     if puce(ui, "", l("Annuler", "Cancel"), false, t).clicked() {
                         r.annule(ia.nom);
-                    }
-                    if let (Avance::Navigateur, Parle::Claude, Some(p)) =
-                        (a, ia.parle, &e.programme)
-                    {
-                        if puce(ui, "", l("Rien ne s’ouvre ?", "Nothing opens?"), false, t)
-                            .on_hover_text(l(
-                                "Refait la connexion dans la fenêtre de Claude",
-                                "Signs in again in Claude’s own window",
-                            ))
-                            .clicked()
-                        {
-                            r.annule(ia.nom);
-                            self.faute = ms_agents::connecte_claude(p).err().map(|e| (ia.nom, e));
-                        }
                     }
                     return;
                 }
@@ -447,10 +433,8 @@ impl PageModeles {
         t: &Teintes,
         choix: &mut Option<Choix>,
     ) {
-        let claude = ["opus", "sonnet", "haiku", "fable"].map(str::to_owned);
         let liste: Vec<String> = match ia.porte() {
-            Porte::Compte if ia.nom == "Claude" => claude.to_vec(),
-            // The others say their models only once a conversation is open.
+            // They say their models only once a conversation is open.
             Porte::Compte => return,
             _ => match r.modeles_de(ia.nom) {
                 None => {

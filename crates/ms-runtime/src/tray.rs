@@ -98,6 +98,23 @@ pub fn reveille(fil: u32) {
     // SAFETY: an empty message, that nobody has to answer.
     unsafe { PostThreadMessageW(fil, WM_NULL, 0, 0) };
 }
+/// The installer asks the program to leave through this name, whether a window is open or not: see `ferme` in `ms-colis`.
+pub fn ecoute_la_fin(b: Bureau) {
+    use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
+    let nom: Vec<u16> = format!("Local\\MotionStudio.Quitte.{}\0", std::process::id())
+        .encode_utf16()
+        .collect();
+    std::thread::spawn(move || {
+        // SAFETY: the name ends with zero and lives during the call; the handle is kept as long as the program.
+        let fin = unsafe {
+            let e = CreateEventW(std::ptr::null(), 1, 0, nom.as_ptr());
+            !e.is_null() && WaitForSingleObject(e, INFINITE) == 0
+        };
+        if fin {
+            b.donne(Ordre::Quitte);
+        }
+    });
+}
 /// The window of the first program may come forward: Windows allows it only to whom the person has just called.
 pub fn laisse_passer() {
     use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};

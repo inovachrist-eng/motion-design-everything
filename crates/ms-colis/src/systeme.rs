@@ -25,8 +25,8 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     PROCESSENTRY32W, TH32CS_SNAPPROCESS, TH32CS_SNAPTHREAD, THREADENTRY32,
 };
 use windows::Win32::System::Threading::{
-    OpenProcess, QueryFullProcessImageNameW, TerminateProcess, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+    OpenEventW, OpenProcess, QueryFullProcessImageNameW, SetEvent, TerminateProcess,
+    EVENT_MODIFY_STATE, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
 };
 use windows::Win32::UI::Shell::{
     FileOpenDialog, IFileOpenDialog, IShellItem, IShellLinkW, SHCreateItemFromParsingName,
@@ -321,6 +321,17 @@ pub fn ferme(d: &Path) -> io::Result<()> {
     Ok(())
 }
 fn demande_de_partir(pids: &[u32]) {
+    for pid in pids {
+        let nom = large(format!("Local\\MotionStudio.Quitte.{pid}"));
+        // SAFETY: the name ends with zero and lives during the call; the handle is closed.
+        unsafe {
+            if let Ok(e) = OpenEventW(EVENT_MODIFY_STATE, false, *mot(&nom)) {
+                let _ = SetEvent(e);
+                let _ = CloseHandle(e);
+            }
+        }
+    }
+    // Versions before 0.5.0 only know this one.
     // SAFETY: as in `en_marche`. A thread without a queue of messages refuses, and nothing happens.
     unsafe {
         let Ok(photo) = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) else {

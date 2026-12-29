@@ -2,7 +2,7 @@
 
 use eframe::egui::Context;
 use ms_agents::ias::{Ia, Parle, Porte, TOUTES};
-use ms_agents::{claude_connecte, cles, modeles, Avance};
+use ms_agents::{cles, modeles, Avance};
 use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +16,7 @@ pub struct Etat {
     pub cle: bool,
     /// Its local service answers.
     pub ouvert: bool,
-    /// Claude says whether the person is signed in; the others only say it once they are opened.
+    /// Known once the person signed in from here: a program says it only when it is opened.
     pub connectee: Option<bool>,
 }
 impl Etat {
@@ -97,16 +97,7 @@ impl Reliees {
                 ouvert: ouvert(i),
                 connectee: None,
             };
-            let mut etats: Vec<Etat> = TOUTES.iter().map(un).collect();
-            let _ = envoi.send(Recu::Etats(etats.clone()));
-            ctx.request_repaint();
-            // Slower to answer: its program has to start.
-            for (i, e) in TOUTES.iter().zip(&mut etats) {
-                if let (Parle::Claude, Some(p)) = (i.parle, &e.programme) {
-                    e.connectee = claude_connecte(p);
-                }
-            }
-            let _ = envoi.send(Recu::Etats(etats));
+            let _ = envoi.send(Recu::Etats(TOUTES.iter().map(un).collect()));
             let _ = envoi.send(Recu::Vu);
             ctx.request_repaint();
         });

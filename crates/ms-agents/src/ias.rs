@@ -16,11 +16,8 @@ pub enum Porte {
 pub enum Parle {
     /// The words that make its program speak ACP.
     Acp(&'static [&'static str]),
-    Claude,
     /// The address of a service that speaks as OpenAI does.
-    Service {
-        base: &'static str,
-    },
+    Service { base: &'static str },
 }
 #[derive(Debug)]
 pub struct Ia {
@@ -67,19 +64,9 @@ const fn cle(
     }
 }
 
-pub static TOUTES: [Ia; 30] = [
-    Ia {
-        nom: "Claude",
-        maison: "Anthropic",
-        parle: Parle::Claude,
-        programmes: &["claude"],
-        paquet: None,
-        page: "https://claude.com/claude-code",
-    }
-    .publie(
-        "@anthropic-ai/claude-code",
-        "@anthropic-ai/claude-code-win32-x64",
-    ),
+/// Claude is here by its key only: Anthropic does not let other programs offer the sign-in of claude.ai. With a
+/// subscription, the person keeps their own Claude Code, which reaches Motion Studio by its MCP server.
+pub static TOUTES: [Ia; 29] = [
     acp(
         "Antigravity",
         "Google",
@@ -303,25 +290,6 @@ fn dossiers() -> Vec<PathBuf> {
     }
     d
 }
-/// Claude Code as the Claude application of the person keeps it, the newest first.
-fn claude_du_bureau() -> Option<PathBuf> {
-    let sous = |d: PathBuf| {
-        std::fs::read_dir(d)
-            .into_iter()
-            .flatten()
-            .filter_map(|e| Some(e.ok()?.path()))
-    };
-    let mut vus: Vec<PathBuf> =
-        sous(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Claude-Data"))
-            .flat_map(|c| sous(c.join("claude-code")))
-            .flat_map(sous)
-            .map(|d| d.join("claude.exe"))
-            .filter(|p| p.is_file())
-            .collect();
-    vus.sort_by_key(|p| p.metadata().and_then(|m| m.modified()).ok());
-    vus.pop()
-}
-
 impl Ia {
     /// Who makes it, for a person.
     pub fn chez(&self) -> &'static str {
@@ -360,16 +328,10 @@ impl Ia {
     /// Its program, when it is here. Nothing is started to know it.
     pub fn trouve(&self) -> Option<PathBuf> {
         let d = dossiers();
-        let vu = self
-            .programmes
+        self.programmes
             .iter()
             .find_map(|p| dans(&d, p))
-            .or_else(|| pose::deja(self.programme()));
-        if matches!(self.parle, Parle::Claude) {
-            vu.or_else(claude_du_bureau)
-        } else {
-            vu
-        }
+            .or_else(|| pose::deja(self.programme()))
     }
 }
 pub fn nommee(nom: &str) -> Option<&'static Ia> {

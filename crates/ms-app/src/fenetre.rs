@@ -313,13 +313,7 @@ impl Fenetre {
             Some(Voulu::Ordre(o)) => self.discussion.ordonne(o),
             Some(Voulu::SeConnecte(m)) => {
                 self.discussion.reprend();
-                match self.ia {
-                    // Claude signs in apart, then the question is asked again; the others do it in the conversation.
-                    Some(i) if matches!(i.parle, ms_agents::ias::Parle::Claude) => {
-                        self.reliees.entre(&ctx, i)
-                    }
-                    _ => self.discussion.ordonne(Ordre::SeConnecte(m)),
-                }
+                self.discussion.ordonne(Ordre::SeConnecte(m));
             }
             Some(Voulu::Recommence) => {
                 if let Some(p) = self.poste() {

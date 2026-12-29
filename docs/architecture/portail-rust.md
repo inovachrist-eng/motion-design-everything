@@ -7,7 +7,7 @@ This file holds the state. Since 0.5.0, the window is the interface of the insta
 
 Before 0.5.0, the program (`crates/ms-runtime`) was already in Rust, with its icon in the hidden icons area. It weighs 12 MB (measured on 29 December, without the window). But it showed its interface in the person's browser.
 
-| Open at the same time | Today | With the Rust application | And with Claude started from the application |
+| Open at the same time | Today | With the Rust application | And with an AI started from the application |
 | --- | ---: | ---: | ---: |
 | Brave | 720 MB | 0 | 0 |
 | Motion Studio | 250 MB | 50 to 150 MB | 50 to 150 MB |
@@ -27,8 +27,8 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Workspace: the film takes the space, the chat bar is at the bottom | Written |
 | Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end | Written. The recorded voice does not follow the shots |
 | Chat: thinking, steps, sub-agents, permission, connection | Written |
-| Models page: 30 AIs, keys, models, usage | Written |
-| One-click connection: the browser opens, the missing program is installed | Written for Claude, ChatGPT, Copilot, Grok and OpenCode; Antigravity, already installed, connects the same way. Gemini, Cursor, Kimi, Vibe and Qwen send to their own page |
+| Models page: 29 AIs, keys, models, usage | Written |
+| One-click connection: the browser opens, the missing program is installed | Written for ChatGPT, Copilot, Grok and OpenCode; Antigravity, already installed, connects the same way. Gemini, Cursor, Kimi, Vibe and Qwen send to their own page |
 | Gauge of the AI's memory, in the conversation | Written |
 | Making the video: quality, progress, stop, the picture being drawn | Written (`rendu.rs`) |
 | Playing the real video with sound | Written (`lecteur.rs`, `son.rs`): FFmpeg reads, the sound leads |
@@ -40,11 +40,11 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Window in `ms-runtime`, closing to the hidden icon | Written (`bureau.rs`, `tray.rs`) |
 | Linux | Built and tested on GitHub's machines. The window was not seen on a real Linux desktop |
 
-The AIs are in `crates/ms-agents`, without a window: three doors (`acp.rs`, `claude.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
+The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
 
 **"Se connecter"** (Connect) (`porte.rs`, `pose.rs`). If the brand's program is missing, the application takes the official package on npm, at the version named by the main package, checks its SHA-512 fingerprint, then stores it in `ia/` in the data folder. Without a correct fingerprint, nothing is kept. The program then opens the browser; only "connected" comes back to the application. It stops with the window. There is no update of these programs yet.
 
-**The gauge** (`jauge.rs`, `memoire.rs`). The total and the size come from the AI: `modelUsage` for Claude, `usage_update` for ACP, the list of models for the services. The breakdown is estimated from the words that went through the application, and the screen says so. From 80%, it offers to start afresh. A price is shown only if the AI announces it.
+**The gauge** (`jauge.rs`, `memoire.rs`). The total and the size come from the AI: `usage_update` for ACP, the list of models for the services. The breakdown is estimated from the words that went through the application, and the screen says so. From 80%, it offers to start afresh. A price is shown only if the AI announces it.
 
 ## Rules
 
@@ -84,13 +84,13 @@ Three doors, a single chat:
 
 | Door | Who pays | For whom | How |
 | --- | --- | --- | --- |
-| **Direct** | The person's subscription | Claude, Codex (ChatGPT), Gemini, Copilot, Cursor, Grok, Kimi, Mistral Vibe, OpenCode, Junie, Kiro, Cline | Each brand's program, already installed and connected by the person, started through the open protocol ACP |
+| **Direct** | The person's subscription | Codex (ChatGPT), Gemini, Copilot, Cursor, Grok, Kimi, Mistral Vibe, OpenCode, Junie, Kiro, Cline | Each brand's program, already installed and connected by the person, started through the open protocol ACP |
 | **By API key** | Per use | OpenAI, Anthropic, Google, DeepSeek, Qwen, Kimi, Z.ai (GLM), MiniMax, Mistral, xAI, Meta, Groq, OpenRouter | Two message shapes are enough: OpenAI's and Anthropic's |
 | **On this PC** | Nothing | LM Studio, Ollama | Same shape as OpenAI, local address |
 
 - A model that cannot call tools cannot make a film: it is shown as such, not hidden.
 - A key is typed in the application and goes into the Windows vault. Never in a file, a journal or a film.
-- The application never asks for, reads or keeps a password or a subscription token. Anthropic forbids third-party software from offering the claude.ai connection without an agreement: reread its rules before distributing the direct door for Claude.
+- The application never asks for, reads or keeps a password or a subscription token. Anthropic [forbids](https://code.claude.com/docs/en/legal-and-compliance) third-party software from offering the claude.ai connection, or from sending requests through a subscription, without an agreement. Reread on 29 December 2026: the direct door for Claude, written and working up to the sign-in, was therefore removed before 0.5.0. Claude works here with a key. With a subscription, the person keeps their own Claude Code, connected from the Settings through the MCP server. If Anthropic agrees one day, the code is in the history: `git show caa662e:crates/ms-agents/src/claude.rs`.
 - Antigravity: `agy acp` starts it in the application, and `agy mcp add` gives it Motion Studio's tools from outside.
 
 **The conductor.** For the "key" and "on this PC" doors, the application runs the loop itself: method of the `mde` skill, tools of the MCP server, token budget, stop at any moment.

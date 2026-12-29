@@ -227,6 +227,26 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers
       - name: S'en servir, de l'installation à la vidéo avec voix
         run: node essai/scripts/check-package.mjs "Mon été/MotionStudio" --keep preuve
+      - name: Ouvrir la fenêtre, comme une personne
+        run: |
+          mkdir -p preuve vide
+          prog=("Mon été/MotionStudio/MotionStudio" --port 4801 --data-dir vide/données --workspace vide/films --open)
+          if [ "$RUNNER_OS" = Linux ]; then
+            Xvfb :7 -screen 0 1400x900x24 & export DISPLAY=:7; sleep 2
+          fi
+          "${prog[@]}" > preuve/fenetre.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4801/api/health >/dev/null && break; sleep 1; done
+          sleep 12
+          if [ "$RUNNER_OS" = Linux ]; then import -window root preuve/fenetre.png
+          else powershell -NoProfile -Command 'Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$b.Size); $i.Save("$PWD\preuve\fenetre.png")'; fi
+          cat preuve/fenetre.log
+          curl -sf -X POST http://127.0.0.1:4801/api/window | grep '"shown":true'
+          ! grep -E "could not be shown|panic" preuve/fenetre.log
+      - name: Mettre à jour pendant que la fenêtre est ouverte
+        if: runner.os == 'Windows'
+        run: |
+          ./MotionStudio-Installer.exe --silencieux
+          ! curl -sf -m 3 http://127.0.0.1:4801/api/health
       - name: Désinstaller, et ne rien laisser
         if: runner.os == 'Windows'
         run: |

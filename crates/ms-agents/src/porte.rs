@@ -2,7 +2,7 @@
 //! the person by itself. What is typed there goes to the brand; only « signed in » comes back here.
 
 use crate::ias::{Ia, Parle};
-use crate::{acp, claude, pose};
+use crate::{acp, pose};
 use ms_core::langue::l;
 use std::sync::atomic::AtomicBool;
 
@@ -34,7 +34,6 @@ pub fn entre(ia: &Ia, stop: &AtomicBool, dit: &dyn Fn(Avance)) -> Result<(), Str
     };
     dit(Avance::Demarre);
     match ia.parle {
-        Parle::Claude => claude::entre(&programme, stop, dit),
         Parle::Acp(args) => acp::entre(&programme, args, stop, dit),
         Parle::Service { .. } => Ok(()),
     }

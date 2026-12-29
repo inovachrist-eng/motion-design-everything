@@ -291,6 +291,8 @@ fn main() {
     let url = format!("http://{DEFAULT_BIND_HOST}:{}", cli.port);
     let (desk, orders) = Bureau::new();
     let to_desk = desk.clone();
+    #[cfg(windows)]
+    tray::ecoute_la_fin(desk.clone());
     let stop = shutdown_tx.clone();
     let server = std::thread::spawn(move || {
         let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
