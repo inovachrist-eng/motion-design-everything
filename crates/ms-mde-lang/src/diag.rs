@@ -1,5 +1,6 @@
 //! Ce qui ne va pas : où, pourquoi, et comment le corriger.
 
+use crate::anglais::Lang;
 use crate::value::{quote, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,13 +29,23 @@ impl Diag {
 
     /// `film.mdsl:12:5: erreur [doublon] …`, puis la ligne du texte et un repère sous la faute.
     pub fn render(&self, source: Option<&str>) -> String {
-        let level = match self.severity {
-            Severity::Error => "erreur",
-            Severity::Warning => "attention",
+        self.render_in(source, Lang::Fr)
+    }
+
+    pub fn render_in(&self, source: Option<&str>, lang: Lang) -> String {
+        let (level, help) = match (self.severity, lang) {
+            (Severity::Error, Lang::Fr) => ("erreur", "aide :"),
+            (Severity::Warning, Lang::Fr) => ("attention", "aide :"),
+            (Severity::Error, Lang::En) => ("error", "help:"),
+            (Severity::Warning, Lang::En) => ("warning", "help:"),
         };
         let mut out = format!(
             "{}:{}:{}: {level} [{}] {}",
-            self.file, self.line, self.col, self.code, self.message
+            self.file,
+            self.line,
+            self.col,
+            self.code,
+            lang.say(&self.message)
         );
         if let Some(text) = source.and_then(|s| s.lines().nth(self.line.saturating_sub(1) as usize))
         {
@@ -54,12 +65,12 @@ impl Diag {
             ));
         }
         if let Some(a) = &self.aide {
-            out.push_str(&format!("\n aide : {a}"));
+            out.push_str(&format!("\n {help} {}", lang.say(a)));
         }
         out
     }
 
-    pub fn to_value(&self) -> Value {
+    pub fn to_value(&self, lang: Lang) -> Value {
         let mut o = vec![
             (
                 "severity".to_string(),
@@ -72,15 +83,15 @@ impl Diag {
                 ),
             ),
             ("code".into(), Value::Str(self.code.into())),
-            ("message".into(), Value::Str(self.message.clone())),
+            ("message".into(), Value::Str(lang.say(&self.message))),
             ("file".into(), Value::Str(self.file.clone())),
             ("line".into(), Value::Num(self.line as f64)),
             ("col".into(), Value::Num(self.col as f64)),
         ];
         if let Some(a) = &self.aide {
-            o.push(("suggestion".into(), Value::Str(a.clone())));
+            o.push(("suggestion".into(), Value::Str(lang.say(a))));
         }
-        if let Some(rule) = crate::explain::one_line(self.code) {
+        if let Some(rule) = crate::explain::one_line(self.code, lang) {
             o.push(("explain".into(), Value::Str(rule)));
         }
         Value::Obj(o)

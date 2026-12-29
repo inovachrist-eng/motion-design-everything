@@ -95,7 +95,7 @@ These 23 lines give 92 lines of `film.json`. What the language adds:
 | **Short to write** | No quotes around words, no commas between lines. The words of the language are English (`scene`, `layer`, `object`, `for`); the settings keep their name |
 | **Say it once** | `let`, `template` and `include`, `for` loops, `if`, `default scene`, `import ./common.mdsl` |
 | **Units and calculations** | `600ms`, `2min`, `20cm`, `90deg`, and `($i * 0.5s)` computed before the render. A unit that does not fit the setting is reported |
-| **Clear errors** | The line, the column, what is wrong and how to fix it, in French. A key written twice is an error |
+| **Clear errors** | The line, the column, what is wrong and how to fix it, in French or in English (`--lang en`). A key written twice is an error |
 | **Code inside** | Components (`./titre.tsx`), HTML, CSS and WGSL shaders, by path or between backquotes, kept exactly |
 | **Safe for AIs** | Typed parameters (`taille: number 40..200`), components described with `extern`, a warning for every name never read, `match`, `..$base`, and `mde-lang explain` for every error |
 | **Your promises** | `film.promises.mdsl` holds what you asked for (`max-duration 60s`, `format 9:16`). Every film is checked against it, and the AI cannot change it |

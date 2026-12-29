@@ -95,7 +95,7 @@ Ces 23 lignes donnent 92 lignes de `film.json`. Ce que le langage apporte :
 | **Court à écrire** | Pas de guillemets autour des mots, pas de virgules entre les lignes. Les mots du langage sont en anglais (`scene`, `layer`, `object`, `for`) ; les réglages gardent leur nom |
 | **Le dire une fois** | `let`, `template` et `include`, les boucles `for`, `if`, `default scene`, `import ./commun.mdsl` |
 | **Unités et calculs** | `600ms`, `2min`, `20cm`, `90deg`, et `($i * 0.5s)` calculé avant le rendu. Une unité qui ne va pas avec le réglage est signalée |
-| **Des erreurs claires** | La ligne, la colonne, ce qui ne va pas et comment le corriger, en français. Une clé écrite deux fois est une erreur |
+| **Des erreurs claires** | La ligne, la colonne, ce qui ne va pas et comment le corriger, en français ou en anglais (`--lang en`). Une clé écrite deux fois est une erreur |
 | **Du code dedans** | Composants (`./titre.tsx`), HTML, CSS et shaders WGSL, par leur chemin ou entre accents graves, gardés à l'identique |
 | **Sûr pour les IA** | Paramètres typés (`taille: number 40..200`), composants décrits avec `extern`, un avertissement pour chaque nom jamais lu, `match`, `..$base`, et `mde-lang explain` pour chaque erreur |
 | **Tes promesses** | `film.promises.mdsl` garde ce que tu as demandé (`max-duration 60s`, `format 9:16`). Chaque film est vérifié dessus, et l'IA ne peut pas le changer |

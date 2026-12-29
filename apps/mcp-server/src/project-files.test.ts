@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiRequest } from './client.ts';
-import { atelierItemsOf, checkFilm, compileFilm, fileIn, refuseHandEditOfMadeFilm, shareCopy, strip, writeFiles } from './project-files.ts';
+import { atelierItemsOf, changesOf, checkFilm, compileFilm, fileIn, refuseHandEditOfMadeFilm, shareCopy, strip, writeFiles } from './project-files.ts';
 
 vi.mock('./client.ts', async (real) => ({ ...(await real<typeof import('./client.ts')>()), apiRequest: vi.fn() }));
 
@@ -62,6 +62,30 @@ it('gives the lines of film.mdsl where the render will refuse the film', async (
   });
   expect(await compileFilm(root)).toEqual({ at: ['film.mdsl:3 DUPLICATE_SCENE_ID'], rules: ['DUPLICATE_SCENE_ID: Chaque scène a un id à elle.'] });
   expect(JSON.parse(fs.readFileSync(path.join(root, 'film.json'), 'utf8')).scenes).toHaveLength(2);
+});
+
+it('never writes over what the person changed in the window', async () => {
+  const film = (...scenes: object[]) => ({ $schema: 'mde/v5', scenes });
+  const compile = (made: object) => { vi.mocked(apiRequest).mockResolvedValueOnce({ ok: true, film: made, diagnostics: [] }); return compileFilm(root); };
+  const now = () => JSON.parse(fs.readFileSync(path.join(root, 'film.json'), 'utf8')) as object;
+  const source = (content: string) => writeFiles(root, [{ path: 'film.mdsl', content }]);
+  const [first, byHand] = [film({ id: 'a', durationSec: 3 }), film({ id: 'a', durationSec: 5 })];
+  source('mde 5\nscene a 3s');
+  expect(await compile(first)).toBeNull();
+  expect(await compile(first)).toBeNull();
+  fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify(byHand));
+  // Asked twice without a change in film.mdsl, it is refused twice.
+  for (let i = 0; i < 2; i++) expect(await compile(first)).toMatchObject({ ok: false, changed: ['scenes[0].durationSec: 3 → 5'] });
+  expect(now()).toEqual(byHand);
+  source('mde 5\nscene a 5s\nscene b 2s');
+  const next = film({ id: 'a', durationSec: 5 }, { id: 'b', durationSec: 2 });
+  expect(await compile(next)).toBeNull();
+  expect(now()).toEqual(next);
+  // The same change written on both sides stops nobody.
+  fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify(byHand));
+  source('mde 5\nscene a 5s');
+  expect(await compile(byHand)).toBeNull();
+  expect(changesOf(next, film({ id: 'b', durationSec: 4 }, { id: 'a', durationSec: 5 }))).toEqual(['the scenes are now, in this order: b, a', 'scenes["b"].durationSec: 2 → 4']);
 });
 
 it('finds the twelve pictures around a second, at the pace of the film', () => {

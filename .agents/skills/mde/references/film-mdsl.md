@@ -125,11 +125,11 @@ Between parentheses, done before the render: `($i * 0.5s)`, `("plan-" + $i)`, `(
 Every error comes at once, with its line and what to write instead:
 
 ```text
-film.mdsl:3:30: erreur [nom-inconnu] $titre n'est pas défini
- aide : vouliez-vous dire « $titres »
+film.mdsl:3:30: error [nom-inconnu] $titre is not defined
+ help: did you mean "$titres"
 ```
 
-A key given twice in the same block is an error, not a silent replacement. With `project_write`, each kind of error also comes with its rule and a correct example, under `rules`. From the repository, `mde-lang explain <code>` gives the same: `mde-lang explain type`, `mde-lang explain prop-inconnue`.
+A key given twice in the same block is an error, not a silent replacement. With `project_write`, each kind of error also comes with its rule and a correct example, under `rules`. From the repository, `mde-lang explain <code> --lang en` gives the same: `mde-lang explain type`, `mde-lang explain prop-inconnue`.
 
 ## Commands
 

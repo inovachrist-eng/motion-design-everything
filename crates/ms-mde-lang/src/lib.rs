@@ -6,6 +6,7 @@
 //!
 //! La description complète est dans `docs/architecture/mde-dsl.md`.
 
+pub mod anglais;
 pub mod artistique;
 pub mod compile;
 pub mod decompile;
@@ -17,6 +18,7 @@ pub mod promises;
 pub mod types;
 pub mod value;
 
+pub use anglais::Lang;
 pub use compile::{compile_file, compile_source, Output};
 pub use decompile::decompile;
 pub use diag::{Diag, Severity};

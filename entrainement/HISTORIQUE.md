@@ -88,7 +88,9 @@ The reference shows a new diagram every three to four seconds, on a paper backgr
 
 **What the trial fixed in MDE:** a value written after `=` in an `extern` now reaches the component. Before, it was checked, then lost.
 
-**What is still missing:** error messages in the language of the person, a camera that turns around a point and leaves room for the words.
+Error messages now exist in French and in English.
+
+**What is still missing:** a camera that turns around a point and leaves room for the words.
 
 ## Common lessons
 

@@ -3,12 +3,23 @@
 //! Comme `rustc --explain`. Servi aussi par Motion Studio avec chaque erreur, pour qu'une petite
 //! IA corrige sans lire tout le guide.
 
+use crate::anglais::Lang;
+
 /// La règle, puis ce qu'il ne faut pas écrire, puis ce qu'il faut écrire.
 pub struct Explanation {
     pub code: &'static str,
     pub rule: &'static str,
     pub wrong: &'static str,
     pub right: &'static str,
+}
+
+impl Explanation {
+    pub fn rule_in(&self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::Fr => self.rule,
+            Lang::En => crate::anglais::rule(self.code).unwrap_or(self.rule),
+        }
+    }
 }
 
 const fn e(
@@ -111,8 +122,11 @@ pub fn explain(code: &str) -> Option<&'static Explanation> {
 }
 
 /// En une ligne, pour une réponse courte : « règle Juste : … ».
-pub fn one_line(code: &str) -> Option<String> {
-    explain(code).map(|x| format!("{} Juste : {}", x.rule, x.right.replace('\n', " ; ")))
+pub fn one_line(code: &str, lang: Lang) -> Option<String> {
+    explain(code).map(|x| {
+        let right = x.right.replace('\n', " ; ");
+        format!("{} {} {right}", x.rule_in(lang), lang.say("Juste :"))
+    })
 }
 
 #[cfg(test)]

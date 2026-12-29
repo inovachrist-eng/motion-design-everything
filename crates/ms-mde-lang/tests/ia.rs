@@ -192,7 +192,7 @@ fn every_error_has_its_explanation() {
 #[test]
 fn a_diagnostic_carries_its_explanation() {
     let o = out("fps 30\nfps 24");
-    let v = o.diags[0].to_value();
+    let v = o.diags[0].to_value(ms_mde_lang::Lang::Fr);
     assert!(v
         .get("explain")
         .and_then(Value::as_str)

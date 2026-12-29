@@ -28,11 +28,11 @@ pub struct Output {
 impl Output {
     /// La vérification d'Artistique en JSON : chaque problème porte `"stage": "render"`,
     /// pour qu'on ne le prenne pas pour une erreur du langage.
-    pub fn checks_value(&self) -> Value {
+    pub fn checks_value(&self, lang: crate::Lang) -> Value {
         Value::Arr(
             self.checks
                 .iter()
-                .map(|d| match d.to_value() {
+                .map(|d| match d.to_value(lang) {
                     Value::Obj(mut o) => {
                         o.push(("stage".into(), Value::Str("render".into())));
                         Value::Obj(o)
@@ -1199,7 +1199,7 @@ impl Compiler {
             );
             return;
         }
-        let scope = self.scopes.last_mut().expect("une portée");
+        let scope = self.scopes.last_mut().expect("a scope");
         if scope.contains_key(&name) {
             self.error_at(
                 &at,
