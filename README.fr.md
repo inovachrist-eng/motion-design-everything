@@ -6,9 +6,9 @@
 
 Libre et gratuit, pour Windows et Linux. Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 
-<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i : une boule orange sert de point au i de chaque mot et traverse des lettres en 3D, dix lieux, de vraies vidéos et un zoom sans fin"></a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4"><img src="docs/guide-visuel/caret.webp" width="100%" alt="Caret : un curseur de texte bleu tape une ligne, devient un objet en 3D, tombe avec quatre-vingts dominos, se change en 200 000 points de lumière et traverse huit lieux"></a></p>
 
-<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
+<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
 
 <p align="center">
   <a href="#démarrer-en-quatre-étapes">Démarrer</a> ·
@@ -31,16 +31,19 @@ Ton idée ──► ton IA écrit film.mdsl ──► MDE le contrôle et lui en
 - **Sa propre fenêtre.** Écrite en Rust et dessinée par ta carte graphique, elle montre tes films, les lit, les monte et parle avec ton IA. Aucun navigateur n'est nécessaire.
 - **Fait pour les petits PC.** Un rendu à la fois, et une liste d'outils courte pour l'IA : de 51 747 à 18 665 signes (mesuré).
 
-**« Le point sur les i »**, la vidéo ci-dessus, a été faite par une IA avec MDE. Chaque mot montre une chose que MDE sait faire :
+**« Caret »**, la vidéo ci-dessus, a été faite par une IA avec MDE, en anglais, avec le langage `film.mdsl`. Un même curseur de texte la traverse, et chaque phrase montre une chose que MDE sait faire :
 
-| Mot | Ce qu'on y voit |
+| Phrase de la vidéo | Ce que tu vois |
 | --- | --- |
-| point, vite | Dessin et typographie animés, calés sur la musique |
-| ligne, matière | Le moteur 3D : métal, marbre, bois, reflets, ombres |
-| brille | Un mot plat qui devient un volume, brille et se déforme (WebGL) |
-| ici | Le même mot dans dix lieux en 3D |
-| vie | De vraies vidéos, puis une méduse en 150 000 points de lumière |
-| infini, imagine | Un zoom sans fin, et le flou de mouvement |
+| Write one line. It becomes a thing. (Écris une ligne, elle devient une chose) | Une ligne de texte, puis l'objet 3D qu'elle décrit |
+| Say it once. Get eighty. (Dis-le une fois, il y en a quatre-vingts) | Une boucle du langage : quatre-vingts dominos à partir d'un seul |
+| Or two hundred thousand. (Ou deux cent mille) | Des points de lumière, déplacés par quelques lignes de code |
+| Wake a still picture. (Réveille une image fixe) | Un tableau découpé par `study_picture`, puis mis en mouvement |
+| Miss a letter? It says where. (Une lettre oubliée ? Il dit où) | L'erreur, sa ligne et sa correction |
+| 85% less to write. (85 % de moins à écrire) | Le même film : 7 137 caractères au lieu de 46 174 (mesuré) |
+| Take it anywhere. (Emmène-le partout) | Le même objet dans huit lieux en 3D |
+
+Une autre, en français : [Le point sur les i](https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4) (1 minute).
 
 <p align="center"><img src="docs/guide-visuel/lieux-3d.webp" width="100%" alt="Dix lieux dessinés par le moteur 3D de MDE : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village et forêt"></p>
 

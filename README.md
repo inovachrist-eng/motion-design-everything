@@ -6,9 +6,9 @@
 
 Free and open source, for Windows and Linux. Everything runs on your computer, on `127.0.0.1`.
 
-<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i (Dotting the i's): an orange ball is the dot on the i of each word and travels through 3D letters, ten places, real videos and an endless zoom"></a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4"><img src="docs/guide-visuel/caret.webp" width="100%" alt="Caret: a blue text cursor types a line, becomes a 3D object, falls with eighty dominoes, turns into 200,000 points of light and travels through eight places"></a></p>
 
-<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4">▶ Watch the whole video, with sound</a></b> (1 minute)</p>
+<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4">▶ Watch the whole video, with sound</a></b> (1 minute)</p>
 
 <p align="center">
   <a href="#get-started-in-four-steps">Get started</a> ·
@@ -31,16 +31,19 @@ Your idea ──► your AI writes film.mdsl ──► MDE checks it and shows i
 - **Its own window.** Written in Rust and drawn by your graphics card, it shows your films, plays them, edits them and talks with your AI. No browser is needed.
 - **Made for small computers.** One render at a time, and a short list of tools for the AI: from 51,747 to 18,665 characters (measured).
 
-**"Le point sur les i"** ("Dotting the i's"), the video above, was made by an AI with MDE. Each word shows one thing MDE can do:
+**"Caret"**, the video above, was made by an AI with MDE, in English, with the [MDE language](#the-mde-language-filmmdsl). A single text cursor crosses it, and each sentence shows one thing MDE can do:
 
-| Word in the video | What you see |
+| Sentence in the video | What you see |
 | --- | --- |
-| point (dot), vite (fast) | Animated drawing and typography, timed to the music |
-| ligne (line), matière (material) | The 3D engine: metal, marble, wood, reflections, shadows |
-| brille (shines) | A flat word that becomes a volume, shines and bends (WebGL) |
-| ici (here) | The same word in ten 3D places |
-| vie (life) | Real videos, then a jellyfish made of 150,000 points of light |
-| infini (infinite), imagine | An endless zoom, and motion blur |
+| Write one line. It becomes a thing. | One line of text, then the 3D object it describes |
+| Say it once. Get eighty. | A loop of the language: eighty dominoes from one |
+| Or two hundred thousand. | Points of light, moved by a few lines of code |
+| Wake a still picture. | A painting cut out by `study_picture`, then set in motion |
+| Miss a letter? It says where. | The error, its line and its correction |
+| 85% less to write. | The same film: 7,137 characters instead of 46,174 (measured) |
+| Take it anywhere. | The same object in eight 3D places |
+
+Another one, in French: [Le point sur les i](https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4) ("Dotting the i's", 1 minute).
 
 <p align="center"><img src="docs/guide-visuel/lieux-3d.webp" width="100%" alt="Ten places drawn by MDE's 3D engine: desert, temple, pyramids, statue, city, mountains, sea, studio, village and forest"></p>
 

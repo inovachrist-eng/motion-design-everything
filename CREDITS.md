@@ -25,6 +25,7 @@ These files were written by others. They keep their original licence.
 | [Impeccable](https://github.com/pbakaus/impeccable) (pbakaus): design skill | `.agents/skills/impeccable` | [Apache-2.0](licenses/impeccable-LICENSE.txt), [notice](licenses/impeccable-NOTICE.md) |
 | Pixabay sound effects, taken from the skill above. Not in the software to download, which computes its own | `packages/mde-render/sfx` | [Pixabay](packages/mde-render/sfx/CREDITS.md) |
 | Two shots of the video "Le point sur les i": a kite (Rajeev) and a party (Mikhail), from Pexels | `docs/guide-visuel/le-point-sur-les-i.mp4` | [Pexels](https://www.pexels.com/license/) |
+| The painting of the video "Caret": Édouard Manet, *The Fifer*, 1866 | `docs/guide-visuel/caret.mp4` | Public domain |
 | EB Garamond font | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-eb-garamond.txt) |
 | Inter font | `packages/mde-stage/fonts` | [OFL](packages/mde-stage/fonts/OFL-inter.txt) |
 | Bricolage Grotesque font (`affiche.woff2`) | `packages/atelier-depart/scripts/polices` | [OFL](packages/atelier-depart/scripts/polices/OFL-affiche.txt) |
