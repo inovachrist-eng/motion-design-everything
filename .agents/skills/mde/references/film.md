@@ -58,7 +58,7 @@ Everything goes through the MCP: the person follows the work in the window.
 
 1. `project_write`: film.json, components, data, in a single call; it answers what is wrong. **First a simple version of all the scenes**, to see a picture after a few minutes; the detail comes after having seen it. Then `edits`: only the words that change, all the corrections at once, never a script for that.
 2. `project_preview` with `at` (`[0.4, 1.5, 3]`): all the moments in **a single light picture**. Each picture carries its scene and its second. Fix everything at once, look again. To judge a gesture, `around: { scene, sec }`: twelve pictures in a row. `project_read` opens one moment alone, only for a doubt. The music is checked with `check_sound`.
-3. `project_render` in `production` when the picture is good, then `project_render_status` with `wait_sec: 50`: it returns the finished film in twelve pictures. `check_sound` on the video for the sound, `audit_mp4_output` with `deep` for frozen pictures. `project_share` makes a 10 MB copy to send.
+3. `project_render` in `production` when the picture is good, then `project_render_status` with `wait_sec: 50`: it returns the finished film in twelve pictures. `check_sound` on the video for the sound, `audit_mp4_output` with `deep` for frozen pictures. `project_share` makes a 10 MB copy to send; `project_export` makes a GIF, an MP4 under a size or a zip of the project. For a loop, the last picture leads to the first: check both side by side.
 4. `atelier_save` for what will serve again, `atelier_feedback` on what you took.
 
 Store: `donnees/`, `medias/` with their cards, `voix/`, and `VISION.md` in ten lines.

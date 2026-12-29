@@ -45,6 +45,7 @@ Pictures, sound, cutting out, measuring, rendering and exporting are done with i
 | --- | --- |
 | Look at the film | `project_preview`, `project_read` |
 | Make the video | `project_render`, then `project_render_status` |
+| Take it out as a GIF, a light MP4 or a zip | `project_export` |
 | Listen, check a video | `check_sound`, `audit_mp4_output` |
 | Learn from a video the person likes | `study_video`, then `atelier_save` (kind `skill`) |
 | A filmed video | `project_prepare_video` |

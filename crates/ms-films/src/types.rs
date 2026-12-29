@@ -179,6 +179,36 @@ formes! {
         pub finished_at: Option<String>,
     }
 
+    #[derive(Copy, Eq)]
+    #[serde(rename_all = "lowercase")]
+    pub enum ExportKind { Gif, Mp4, Projet }
+
+    pub struct StartExport {
+        /// `gif`, `mp4`, or `projet`: the whole project in one file.
+        pub kind: ExportKind,
+        /// Name in `sorties/`. The newest by default.
+        pub video: Option<String>,
+        /// Of a GIF: 800 by default, never wider than the video.
+        pub width: Option<u32>,
+        /// Of a GIF: 15 by default.
+        pub fps: Option<u32>,
+        /// Of an MP4: the size it must fit in. Without it, the video is copied as it is.
+        pub megabytes: Option<f64>,
+    }
+
+    pub struct Export {
+        pub id: String,
+        pub film_id: String,
+        pub kind: ExportKind,
+        pub status: RenderStatus,
+        pub progress: u8,
+        /// Full path of the file, once it is made. In `partage/` of the project.
+        pub output: String,
+        pub size_bytes: u64,
+        pub error: Option<String>,
+        pub created_at: String,
+    }
+
     pub struct RenderEvent {
         pub at: String,
         pub step: String,
@@ -238,6 +268,7 @@ formes! {
         /// Id of the project an AI wants on screen.
         Open(String),
         Preferences(Preferences),
+        Export(Export),
     }
 
     /// The folder that holds the projects: one project is one folder.
@@ -507,5 +538,11 @@ impl AtelierState {
             Some("archive") => Self::Archive,
             _ => Self::Essai,
         }
+    }
+}
+
+impl Export {
+    pub fn finished(&self) -> bool {
+        !matches!(self.status, RenderStatus::Queued | RenderStatus::Running)
     }
 }

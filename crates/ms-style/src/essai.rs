@@ -11,7 +11,9 @@ use std::time::Instant;
 pub struct Etape {
     pub a: [f32; 2],
     pub clic: bool,
-    /// Words written once there.
+    /// The press is made with the right button.
+    pub droit: bool,
+    /// Words written once there. Between brackets, a key: `[F1]`, `[ctrl+K]`.
     pub ecrit: String,
 }
 
@@ -84,13 +86,39 @@ impl Pilote {
         if let Some((p, reste, etape)) = self.image.checked_sub(DEBUT).and_then(|n| self.souris(n))
         {
             brut.events.push(Event::PointerMoved(p));
-            if !etape.ecrit.is_empty() && reste == TRAJET + 14 {
+            let nom = etape
+                .ecrit
+                .strip_prefix('[')
+                .and_then(|e| e.strip_suffix(']'));
+            if let Some(nom) = nom.filter(|_| reste == TRAJET + 14) {
+                let (avec, k) = nom.rsplit_once('+').unwrap_or(("", nom));
+                if let Some(key) = egui::Key::from_name(k) {
+                    let modifiers = Modifiers {
+                        ctrl: avec.contains("ctrl"),
+                        command: avec.contains("ctrl"),
+                        shift: avec.contains("shift"),
+                        alt: avec.contains("alt"),
+                        ..Modifiers::NONE
+                    };
+                    brut.events.push(Event::Key {
+                        key,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers,
+                    });
+                }
+            } else if !etape.ecrit.is_empty() && nom.is_none() && reste == TRAJET + 14 {
                 brut.events.push(Event::Text(etape.ecrit));
             }
             if etape.clic && (reste == TRAJET + 8 || reste == TRAJET + 11) {
                 brut.events.push(Event::PointerButton {
                     pos: p,
-                    button: PointerButton::Primary,
+                    button: if etape.droit {
+                        PointerButton::Secondary
+                    } else {
+                        PointerButton::Primary
+                    },
                     pressed: reste == TRAJET + 8,
                     modifiers: Modifiers::NONE,
                 });
@@ -147,6 +175,7 @@ mod tests {
         let e = |x, clic| Etape {
             a: [x, 5.0],
             clic,
+            droit: false,
             ecrit: String::new(),
         };
         let p = Pilote::new(Essai {

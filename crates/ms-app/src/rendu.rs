@@ -12,7 +12,8 @@ use eframe::egui::{
     self, pos2, vec2, Area, Color32, Frame, Id, Key, Margin, Popup, PopupCloseBehavior, Pos2, Rect,
     Sense, TextEdit, TextureOptions, Ui,
 };
-use ms_films::{AddRemark, Remark, Render, RenderStatus};
+use ms_core::dis;
+use ms_films::{AddRemark, Export, ExportKind, Remark, Render, RenderStatus, StartExport};
 
 /// What the rest of the program says of this film, for one picture of the window.
 #[derive(Default)]
@@ -25,6 +26,104 @@ pub(crate) struct Faits {
     pub rate: Option<Render>,
     pub retours: Vec<Remark>,
     pub qualite: String,
+    pub export: Option<Export>,
+}
+
+/// What can come out of a film, and what it is for.
+fn sorties() -> [(&'static str, &'static str, StartExport); 5] {
+    let vide = StartExport {
+        kind: ExportKind::Gif,
+        video: None,
+        width: None,
+        fps: None,
+        megabytes: None,
+    };
+    [
+        (
+            l("Vidéo MP4", "MP4 video"),
+            l(
+                "La dernière vidéo, telle quelle",
+                "The last video, as it is",
+            ),
+            StartExport {
+                kind: ExportKind::Mp4,
+                ..vide.clone()
+            },
+        ),
+        (
+            l("MP4 léger", "Light MP4"),
+            l(
+                "10 Mo au plus, pour un message",
+                "10 MB at most, for a message",
+            ),
+            StartExport {
+                kind: ExportKind::Mp4,
+                megabytes: Some(10.0),
+                ..vide.clone()
+            },
+        ),
+        (
+            "GIF",
+            l(
+                "En boucle, 800 points, 15 images/s",
+                "Loops, 800 points, 15 images/s",
+            ),
+            StartExport {
+                width: Some(800),
+                fps: Some(15),
+                ..vide.clone()
+            },
+        ),
+        (
+            l("GIF léger", "Light GIF"),
+            l(
+                "En boucle, 480 points, 12 images/s",
+                "Loops, 480 points, 12 images/s",
+            ),
+            StartExport {
+                width: Some(480),
+                fps: Some(12),
+                ..vide.clone()
+            },
+        ),
+        (
+            l("Tout le projet", "The whole project"),
+            l(
+                "Un fichier zip, avec ses images et ses sons",
+                "One zip file, with its pictures and sounds",
+            ),
+            StartExport {
+                kind: ExportKind::Projet,
+                ..vide
+            },
+        ),
+    ]
+}
+fn nom_export(x: &Export) -> &'static str {
+    match x.kind {
+        ExportKind::Gif => "GIF",
+        ExportKind::Mp4 => "MP4",
+        ExportKind::Projet => l("Projet", "Project"),
+    }
+}
+
+/// How far something is: its words, and a ring that fills.
+fn anneau(ui: &mut Ui, mots: &str, part: f32, t: &Teintes) {
+    let g = style::etiquette(ui.painter(), mots, 13.5, 560.0, t.encre, 320.0);
+    let (b, rep) = ui.allocate_exact_size(vec2(g.size().x + 34.0, 36.0), Sense::hover());
+    rep.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ProgressIndicator, true, mots));
+    let c = pos2(b.left() + 14.0, b.center().y);
+    ui.painter().circle_stroke(c, 8.0, (2.5, t.filet));
+    let arc: Vec<Pos2> = (0..=40)
+        .map(|i| (i as f32 / 40.0 * part) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2)
+        .map(|a| c + vec2(a.cos(), a.sin()) * 8.0)
+        .collect();
+    ui.painter().add(egui::Shape::line(arc, (2.5, t.vif)));
+    ui.painter().galley(
+        pos2(b.left() + 32.0, b.center().y - g.size().y / 2.0),
+        g,
+        t.encre,
+    );
 }
 
 /// The words of the engine that name the fault, out of a report written for programs.
@@ -43,7 +142,7 @@ pub(crate) fn pourquoi(rapport: &str) -> String {
 }
 
 /// A line of a menu: what is chosen, and what it is for.
-fn ligne(ui: &mut Ui, nom: &str, dit: &str, ici: bool, t: &Teintes) -> bool {
+fn ligne(ui: &mut Ui, quoi: &str, nom: &str, dit: &str, ici: bool, t: &Teintes) -> bool {
     let (b, rep) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::click());
     let vu = eveil(
         ui.ctx(),
@@ -51,11 +150,11 @@ fn ligne(ui: &mut Ui, nom: &str, dit: &str, ici: bool, t: &Teintes) -> bool {
         rep.hovered() || rep.has_focus(),
     );
     ui.painter().rect_filled(b, 9.0, t.creux.gamma_multiply(vu));
-    if ici {
+    if !quoi.is_empty() {
         dessin(
             ui.painter(),
             pos2(b.left() + 17.0, b.center().y),
-            icone::FAIT,
+            quoi,
             15.0,
             t.encre,
         );
@@ -91,6 +190,7 @@ impl Ecran {
             rate: e.rate(&o.id).filter(|r| r.id != self.echec_vu).cloned(),
             peut: o.peut,
             video: o.video.is_some(),
+            export: e.export(&o.id).cloned(),
             retours: o.retours.into_iter().filter(|r| !r.done).collect(),
             qualite: self
                 .qualite
@@ -114,23 +214,33 @@ impl Ecran {
                 .as_ref()
                 .is_some_and(|v| self.video.is_some() || ecrit.is_none_or(|e| v.1 >= e));
             (self.video, self.lecteur, self.dernier) = (o.video, None, -1.0);
+            self.bobine = None;
         }
         f
     }
 
-    pub(crate) fn joue_video(&mut self, ctx: &egui::Context) {
+    pub(crate) fn joue_video(&mut self, ctx: &egui::Context, s: &Suivi) {
         let Some((fichier, _)) = self.video.clone().filter(|_| self.voit_video) else {
             return;
         };
         let (format, ffmpeg) = (self.format(), self.ffmpeg.clone());
+        if self.lecteur.is_none() {
+            self.bobine = Some(s.bobine(&fichier));
+        }
         let v = self
             .lecteur
             .get_or_insert_with(|| Lecteur::new(ffmpeg, fichier, format));
+        if let Some(b) = self.bobine.as_ref().and_then(|b| b.try_recv().ok()) {
+            v.apprend(b);
+            self.bobine = None;
+        }
         let ailleurs = (self.temps - self.dernier).abs() > 0.001;
-        // While the hand moves on the film, one picture at a time is enough.
-        if self.lecture != self.lisait || (ailleurs && (self.lecture || !v.occupe())) {
+        if self.lecture != self.lisait || (ailleurs && self.lecture) {
             v.va(ctx, self.temps, self.lecture);
             (self.lisait, self.dernier) = (self.lecture, self.temps);
+        } else if ailleurs {
+            v.glisse(ctx, self.temps);
+            self.dernier = self.temps;
         }
         match v.avance(ctx) {
             Tour::A(t) if self.lecture => {
@@ -162,25 +272,7 @@ impl Ecran {
             } else {
                 etape(r)
             };
-            let g = style::etiquette(ui.painter(), &mots, 13.5, 560.0, t.encre, 320.0);
-            let (b, rep) = ui.allocate_exact_size(vec2(g.size().x + 34.0, 36.0), Sense::hover());
-            rep.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::Role::ProgressIndicator, true, &mots)
-            });
-            let c = pos2(b.left() + 14.0, b.center().y);
-            ui.painter().circle_stroke(c, 8.0, (2.5, t.filet));
-            let arc: Vec<Pos2> = (0..=40)
-                .map(|i| {
-                    (i as f32 / 40.0 * part) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2
-                })
-                .map(|a| c + vec2(a.cos(), a.sin()) * 8.0)
-                .collect();
-            ui.painter().add(egui::Shape::line(arc, (2.5, t.vif)));
-            ui.painter().galley(
-                pos2(b.left() + 32.0, b.center().y - g.size().y / 2.0),
-                g,
-                t.encre,
-            );
+            anneau(ui, &mots, part, t);
             return;
         }
         if f.peut && !self.film.plans.is_empty() {
@@ -207,7 +299,8 @@ impl Ecran {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     for q in QUALITES {
                         let (nom, dit) = qualite(q);
-                        if ligne(ui, nom, dit, q == f.qualite, t) {
+                        let ici = q == f.qualite;
+                        if ligne(ui, if ici { icone::FAIT } else { "" }, nom, dit, ici, t) {
                             self.qualite = Some(q.into());
                         }
                     }
@@ -226,45 +319,93 @@ impl Ecran {
                 self.echec(ui, r, t);
             }
         }
-        if f.video {
-            ui.add_space(6.0);
-            if puce(
-                ui,
-                icone::COMMENTER,
-                l("Commenter", "Comment"),
-                self.commente,
-                t,
-            )
-            .on_hover_text(l(
-                "Montre sur l’image ce qui ne va pas",
-                "Show on the picture what is wrong",
-            ))
-            .clicked()
-            {
-                (self.commente, self.lecture, self.note) = (!self.commente, false, None);
-                self.voit_video = true;
-            }
-            let (d, nom, dit) = if self.voit_video {
-                (
-                    icone::CREATION,
-                    l("Voir les plans", "See the scenes"),
-                    l(
-                        "Une image par plan, telle qu’écrite maintenant",
-                        "One picture for each scene, as written now",
-                    ),
-                )
-            } else {
-                (
-                    icone::VIDEO,
-                    l("Voir la vidéo", "Watch the video"),
-                    l("La dernière vidéo faite", "The last video made"),
-                )
-            };
-            if puce(ui, d, nom, false, t).on_hover_text(dit).clicked() {
-                self.voit_video = !self.voit_video;
-                (self.lecture, self.commente, self.dernier) = (false, false, -1.0);
-            }
+        if !self.film.plans.is_empty() {
+            self.sortie(ui, s, f, t);
         }
+    }
+
+    /// Out of the program: a GIF, an MP4 or the project, how far it is, and where it was put.
+    fn sortie(&mut self, ui: &mut Ui, s: &Suivi, f: &Faits, t: &Teintes) {
+        ui.add_space(2.0);
+        let mots = l("Exporter (Ctrl E)", "Export (Ctrl E)");
+        match f.export.as_ref().filter(|x| x.id != self.export_vu) {
+            Some(x) if !x.finished() => {
+                let nom = l("Arrêter l’export", "Stop the export");
+                if bouton_icone(ui, icone::FERMER, nom, false, t).clicked() {
+                    s.arrete_export(&x.id);
+                }
+                let mots = if x.status == RenderStatus::Queued {
+                    dis!("{} attend son tour", "{} waits for its turn", nom_export(x))
+                } else {
+                    format!("{}   {} %", nom_export(x), x.progress)
+                };
+                anneau(ui, &mots, f32::from(x.progress) / 100.0, t);
+                self.montre_export = false;
+                return;
+            }
+            Some(x) if x.status == RenderStatus::Done => {
+                let mo = x.size_bytes as f64 / 1e6;
+                let mo = if style::anglais() {
+                    format!("{mo:.1} MB")
+                } else {
+                    format!("{mo:.1} Mo").replace('.', ",")
+                };
+                let nom = dis!("{} prêt, {mo}", "{} ready, {mo}", nom_export(x));
+                let dit = l("Ouvrir son dossier", "Open its folder");
+                if puce(ui, icone::FAIT, &nom, true, t)
+                    .on_hover_text(dit)
+                    .clicked()
+                {
+                    let d = std::path::Path::new(&x.output).parent();
+                    crate::atelier::ouvre_dossier(
+                        &d.unwrap_or(self.film.fichier.as_path()).to_string_lossy(),
+                    );
+                    self.export_vu.clone_from(&x.id);
+                }
+            }
+            Some(x) if x.status == RenderStatus::Failed => {
+                let nom = l("L’export a échoué", "The export failed");
+                let quoi = x.error.clone().unwrap_or_default();
+                if puce(ui, icone::ALERTE, nom, true, t)
+                    .on_hover_text(&quoi)
+                    .clicked()
+                {
+                    self.faute = Some(quoi);
+                    self.export_vu.clone_from(&x.id);
+                }
+            }
+            _ => {}
+        }
+        let menu = bouton_icone(ui, icone::EXPORTER, mots, false, t);
+        if std::mem::take(&mut self.montre_export) {
+            Popup::open_id(ui.ctx(), Popup::default_response_id(&menu));
+        }
+        Popup::menu(&menu)
+            .gap(6.0)
+            .frame(crate::menus::cadre(t))
+            .close_behavior(PopupCloseBehavior::CloseOnClick)
+            .show(|ui| {
+                ui.set_width(300.0);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                for (nom, dit, quoi) in sorties() {
+                    let va = f.video || quoi.kind == ExportKind::Projet;
+                    let dit = if va {
+                        dit
+                    } else {
+                        l("Fais d’abord la vidéo", "Make the video first")
+                    };
+                    ui.add_enabled_ui(va, |ui| {
+                        let d = match quoi.kind {
+                            ExportKind::Gif => icone::IMAGE,
+                            ExportKind::Mp4 => icone::VIDEO,
+                            ExportKind::Projet => icone::DOSSIER,
+                        };
+                        if ligne(ui, d, nom, dit, false, t) {
+                            s.exporte(&f.id, quoi);
+                        }
+                    });
+                }
+            });
     }
 
     /// A video that could not be made says why, and offers to hand it to the AI.

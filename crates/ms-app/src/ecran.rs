@@ -3,6 +3,7 @@
 use crate::film::{Film, Geste};
 use crate::images::Images;
 use crate::lecteur::Lecteur;
+use crate::menus::{self, choix, Voeu};
 use crate::moteur::Suivi;
 use crate::mouvement::{eveil, glisse, TRAJET};
 use crate::rendu::Faits;
@@ -11,7 +12,11 @@ use crate::volets::Volet;
 use eframe::egui::{
     self, epaint::RectShape, pos2, vec2, Color32, Frame, Margin, Mesh, Panel, Rect, Sense, Ui,
 };
+use ms_core::dis;
+use ms_films::pictures::Reel;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
+use std::time::SystemTime;
 
 pub(crate) struct Ecran {
     pub film: Film,
@@ -55,7 +60,26 @@ pub(crate) struct Ecran {
     pub a_dire: Option<String>,
     /// The failed video the person already knows about.
     pub echec_vu: String,
+    /// The export the person already knows about.
+    pub export_vu: String,
+    pub montre_export: bool,
+    pub bobine: Option<Receiver<Reel>>,
+    /// The film alone, on the whole screen.
+    pub plein: bool,
+    /// How close the picture is seen, and how far from its middle, in points.
+    loupe: f32,
+    decale: egui::Vec2,
+    zones: bool,
+    /// A scene carried by the hand along the timeline.
+    pub porte: Option<usize>,
+    /// When an AI last wrote in the scenes marked by the film.
+    pub touche: f64,
+    /// The drawn picture of each scene, and when it was made.
+    dessins: Vec<(PathBuf, Option<SystemTime>)>,
+    regarde_dessins: f64,
 }
+/// Seconds a scene stays marked once an AI has written it.
+pub(crate) const MARQUE: f64 = 3.0;
 
 pub(crate) fn heure(t: f32) -> String {
     let s = t.max(0.0);
@@ -77,6 +101,15 @@ fn milieu(dossier: &Path, plans: usize) -> Vec<PathBuf> {
     (0..plans).map(de).collect()
 }
 
+fn dates(images: Vec<PathBuf>) -> Vec<(PathBuf, Option<SystemTime>)> {
+    let quand = |p: &PathBuf| p.metadata().ok()?.modified().ok();
+    images
+        .into_iter()
+        .map(|p| (quand(&p), p))
+        .map(|(d, p)| (p, d))
+        .collect()
+}
+
 impl Ecran {
     pub fn new(
         ctx: &egui::Context,
@@ -90,8 +123,9 @@ impl Ecran {
         } else {
             Film::neuf(fichier, titre)
         };
+        let dessinees = milieu(fichier.parent().unwrap_or(Path::new(".")), film.plans.len());
         let images = if images.is_empty() {
-            milieu(fichier.parent().unwrap_or(Path::new(".")), film.plans.len())
+            dessinees.clone()
         } else {
             images
         };
@@ -126,7 +160,21 @@ impl Ecran {
             note: None,
             a_dire: None,
             echec_vu: String::new(),
+            export_vu: String::new(),
+            montre_export: false,
+            bobine: None,
+            plein: false,
+            loupe: 1.0,
+            decale: egui::Vec2::ZERO,
+            zones: false,
+            porte: None,
+            touche: f64::MIN,
+            dessins: dates(dessinees),
+            regarde_dessins: 0.0,
         })
+    }
+    fn dossier(&self) -> &Path {
+        self.film.fichier.parent().unwrap_or(Path::new("."))
     }
     /// Width over height.
     pub fn format(&self) -> f32 {
@@ -151,14 +199,10 @@ impl Ecran {
     fn change(&mut self, ctx: &egui::Context, plan: usize) {
         self.brouillon.0 = usize::MAX;
         self.choisi = plan.min(self.film.plans.len().saturating_sub(1));
-        let dossier = self
-            .film
-            .fichier
-            .parent()
-            .unwrap_or(Path::new("."))
-            .to_owned();
         if self.film.plans.len() != self.vues.nombre() {
-            self.vues = Images::new(ctx, milieu(&dossier, self.film.plans.len()));
+            let images = milieu(self.dossier(), self.film.plans.len());
+            self.vues = Images::new(ctx, images.clone());
+            self.dessins = dates(images);
         }
         self.va_au_plan(self.choisi);
     }
@@ -166,6 +210,47 @@ impl Ecran {
         self.faute = self.film.annule().err();
         self.voix_a_cote &= self.film.peut_annuler();
         self.change(ctx, self.choisi);
+    }
+    pub fn refais(&mut self, ctx: &egui::Context) {
+        self.faute = self.film.refais().err();
+        self.change(ctx, self.choisi);
+    }
+    /// Carries a scene to another place of the film.
+    pub fn deplace(&mut self, ctx: &egui::Context, de: usize, vers: usize) {
+        if de == vers {
+            return;
+        }
+        match self.film.deplace(de, vers) {
+            Ok(()) => {
+                for k in 0..de.abs_diff(vers) {
+                    if vers > de {
+                        self.vues.suit(de + k, Geste::Apres);
+                    } else {
+                        self.vues.suit(de - k, Geste::Avant);
+                    }
+                }
+                self.faute = None;
+                self.voix_a_cote = !self.film.onde.is_empty();
+                self.change(ctx, vers);
+            }
+            Err(e) => self.faute = Some(e),
+        }
+    }
+    /// Does what a menu asked of a scene.
+    pub fn exauce(&mut self, ctx: &egui::Context, i: usize, v: Voeu) {
+        self.va_au_plan(i);
+        match v {
+            Voeu::Lire => self.lecture = true,
+            Voeu::Demander => {
+                let nom = &self.film.plans[i].cle;
+                self.a_dire = Some(dis!("Dans le plan « {nom} », ", "In the scene “{nom}”, "));
+            }
+            Voeu::Doubler => self.monte(ctx, Geste::Double),
+            Voeu::Avant => self.monte(ctx, Geste::Avant),
+            Voeu::Apres => self.monte(ctx, Geste::Apres),
+            Voeu::Retirer => self.monte(ctx, Geste::Retire),
+            Voeu::Copier => ctx.copy_text(self.film.code(i)),
+        }
     }
     pub fn monte(&mut self, ctx: &egui::Context, g: Geste) {
         match self.film.monte(self.choisi, g) {
@@ -226,37 +311,225 @@ impl Ecran {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.commandes(ui, s, f, t);
-                if self.film.peut_annuler()
-                    && puce(
-                        ui,
-                        icone::ANNULER,
-                        l("Annuler le changement", "Undo the change"),
-                        false,
-                        t,
-                    )
-                    .clicked()
-                {
-                    self.annule(&ctx);
+                let (avant, apres) = (self.film.peut_annuler(), self.film.peut_refaire());
+                if avant || apres {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    let mots = [
+                        l("Refaire (Ctrl Maj Z)", "Redo (Ctrl Shift Z)"),
+                        l("Annuler le changement (Ctrl Z)", "Undo the change (Ctrl Z)"),
+                    ];
+                    let fait = |ui: &mut Ui, va: bool, quoi: &str, nom: &str| {
+                        ui.add_enabled_ui(va, |ui| bouton_icone(ui, quoi, nom, false, t).clicked())
+                            .inner
+                    };
+                    if fait(ui, apres, icone::REFAIRE, mots[0]) {
+                        self.refais(&ctx);
+                    }
+                    if fait(ui, avant, icone::ANNULER, mots[1]) {
+                        self.annule(&ctx);
+                    }
                 }
             });
         });
     }
 
-    fn apercu(&mut self, ui: &mut Ui, place: Rect) -> Rect {
+    /// Wheel with Ctrl or two fingers: closer, around the pointer. The hand then moves the picture.
+    fn approche(&mut self, ui: &Ui, cadre: Rect, rep: &egui::Response) -> Rect {
+        let pres = ui.input(|i| i.zoom_delta());
+        if let Some(p) = rep.hover_pos().filter(|_| pres != 1.0) {
+            self.zoome(pres, p - cadre.center());
+        }
+        if rep.dragged() && self.loupe > 1.0 {
+            self.decale += rep.drag_delta();
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        }
+        let jeu = cadre.size() * (self.loupe - 1.0) / 2.0;
+        self.decale = self.decale.clamp(-jeu, jeu);
+        Rect::from_center_size(cadre.center() + self.decale, cadre.size() * self.loupe)
+    }
+    /// `autour`: the point that stays in its place, from the middle of the frame.
+    fn zoome(&mut self, fois: f32, autour: egui::Vec2) {
+        let neuf = (self.loupe * fois).clamp(1.0, 6.0);
+        self.decale = autour - (autour - self.decale) * (neuf / self.loupe);
+        self.loupe = neuf;
+    }
+    /// Where a picture stays readable once it is published: apps write over the edges of a vertical video.
+    fn marges(&self, p: &egui::Painter, image: Rect) {
+        let s = image.size();
+        let (haut, droite, bas, gauche) = if self.format() < 0.7 {
+            (0.10, 0.15, 0.20, 0.05)
+        } else {
+            (0.05, 0.05, 0.05, 0.05)
+        };
+        let sur = Rect::from_min_max(
+            image.min + vec2(gauche * s.x, haut * s.y),
+            image.max - vec2(droite * s.x, bas * s.y),
+        );
+        let voile = Color32::from_black_alpha(110);
+        for r in [
+            Rect::from_min_max(image.min, pos2(image.right(), sur.top())),
+            Rect::from_min_max(pos2(image.left(), sur.bottom()), image.max),
+            Rect::from_min_max(pos2(image.left(), sur.top()), sur.left_bottom()),
+            Rect::from_min_max(sur.right_top(), pos2(image.right(), sur.bottom())),
+        ] {
+            p.rect_filled(r, 0.0, voile);
+        }
+        p.rect_stroke(
+            sur,
+            2.0,
+            (1.0, Color32::from_white_alpha(150)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    /// The commands that belong to the picture, in its corner. They go away while the film plays.
+    fn coin(&mut self, ui: &mut Ui, cadre: Rect, f: &Faits) {
+        let dessus = ui.rect_contains_pointer(cadre);
+        let bouge = ui.input(|i| i.pointer.time_since_last_movement()) < 1.6;
+        let la = eveil(
+            ui.ctx(),
+            ui.scope_id().with("coin"),
+            (!self.lecture && !self.plein) || (dessus && bouge),
+        );
+        if la < 0.02 {
+            return;
+        }
+        // Any picture can be behind: its inks are lighter than elsewhere.
+        let t = Teintes {
+            doux: Color32::from_gray(214),
+            ..style::SOMBRE
+        };
+        let mut large = 80.0;
+        if self.loupe > 1.0 {
+            large += 62.0;
+        }
+        let nomme = cadre.width() > 520.0;
+        if f.video {
+            large += if nomme { 236.0 } else { 76.0 };
+        }
+        let fond = Rect::from_min_size(
+            pos2(cadre.right() - large - 10.0, cadre.top() + 10.0),
+            vec2(large, 40.0),
+        );
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(fond.shrink2(vec2(3.0, 2.0)))
+                .layout(egui::Layout::right_to_left(egui::Align::Center)),
+            |ui| {
+                ui.multiply_opacity(la);
+                ui.painter()
+                    .rect_filled(fond, 12.0, Color32::from_black_alpha(215));
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let (d, nom) = if self.plein {
+                    (
+                        icone::PETIT,
+                        l("Quitter le plein écran (F)", "Leave full screen (F)"),
+                    )
+                } else {
+                    (icone::GRAND, l("Plein écran (F)", "Full screen (F)"))
+                };
+                if bouton_icone(ui, d, nom, false, &t).clicked() {
+                    self.plein = !self.plein;
+                }
+                if bouton_icone(
+                    ui,
+                    icone::MISE,
+                    l(
+                        "Zones sûres : ce qui reste lisible une fois publié (G)",
+                        "Safe areas: what stays readable once published (G)",
+                    ),
+                    self.zones,
+                    &t,
+                )
+                .clicked()
+                {
+                    self.zones = !self.zones;
+                }
+                if self.loupe > 1.0
+                    && puce(ui, "", &format!("{:.0} %", self.loupe * 100.0), false, &t)
+                        .on_hover_text(l("Remettre l’image entière (0)", "Fit the picture (0)"))
+                        .clicked()
+                {
+                    self.loupe = 1.0;
+                }
+                if !f.video {
+                    return;
+                }
+                let mots = [
+                    l("Commenter", "Comment"),
+                    l(
+                        "Montre sur l’image ce qui ne va pas (C)",
+                        "Show on the picture what is wrong (C)",
+                    ),
+                ];
+                let (v, nom, dit) = if self.voit_video {
+                    (
+                        icone::CREATION,
+                        l("Voir les plans", "See the scenes"),
+                        l(
+                            "Une image par plan, telle qu’écrite maintenant (V)",
+                            "One picture for each scene, as written now (V)",
+                        ),
+                    )
+                } else {
+                    (
+                        icone::VIDEO,
+                        l("Voir la vidéo", "Watch the video"),
+                        l("La dernière vidéo faite (V)", "The last video made (V)"),
+                    )
+                };
+                let presse = |ui: &mut Ui, quoi, nom: &str, dit: &str, la| {
+                    if nomme {
+                        puce(ui, quoi, nom, la, &t).on_hover_text(dit).clicked()
+                    } else {
+                        bouton_icone(ui, quoi, nom, la, &t).clicked()
+                    }
+                };
+                if presse(ui, icone::COMMENTER, mots[0], mots[1], self.commente) {
+                    self.commence_note();
+                }
+                if presse(ui, v, nom, dit, false) {
+                    self.change_vue();
+                }
+            },
+        );
+    }
+    fn commence_note(&mut self) {
+        (self.commente, self.lecture, self.note) = (!self.commente, false, None);
+        self.voit_video = true;
+    }
+    fn change_vue(&mut self) {
+        self.voit_video = !self.voit_video;
+        (self.lecture, self.commente, self.dernier) = (false, false, -1.0);
+    }
+
+    fn apercu(&mut self, ui: &mut Ui, place: Rect, faits: &Faits, t: &Teintes) -> Rect {
         let format = self.format();
         let large = place.width().min(place.height() * format).max(40.0);
-        let image = Rect::from_center_size(place.center(), vec2(large, large / format));
-        let p = ui.painter();
-        p.add(
+        let cadre = Rect::from_center_size(place.center(), vec2(large, large / format));
+        // A press on the film plays it.
+        let rep = ui.interact(cadre, ui.scope_id().with("image"), Sense::click_and_drag());
+        let image = self.approche(ui, cadre, &rep);
+        let coins = if self.plein || self.loupe > 1.0 {
+            0.0
+        } else {
+            12.0
+        };
+        let fond = ui.painter().clone();
+        let p = &if self.loupe > 1.0 {
+            fond.with_clip_rect(cadre.intersect(ui.clip_rect()))
+        } else {
+            fond.clone()
+        };
+        fond.add(
             egui::Shadow {
                 offset: [0, 16],
                 blur: 48,
                 spread: 0,
                 color: Color32::from_black_alpha(if self.sombre { 130 } else { 60 }),
             }
-            .as_shape(image, 12.0),
+            .as_shape(cadre, 12.0),
         );
-        p.rect_filled(image, 12.0, Color32::from_rgb(7, 8, 15));
+        p.rect_filled(image, coins, Color32::from_rgb(7, 8, 15));
         if self.avant.1 != self.choisi {
             self.avant = (self.avant.1, self.choisi);
         }
@@ -276,7 +549,7 @@ impl Ecran {
         let montre = |i: usize, voile: f32| {
             let v = self.vues.grande(i)?;
             p.add(
-                RectShape::filled(image, 12.0, Color32::WHITE.gamma_multiply(voile))
+                RectShape::filled(image, coins, Color32::WHITE.gamma_multiply(voile))
                     .with_texture(v.id(), entier()),
             );
             Some(())
@@ -287,7 +560,7 @@ impl Ecran {
         let film = self.lecteur.as_ref().filter(|_| self.voit_video);
         let vue = self.direct.as_ref().or(film.and_then(Lecteur::image));
         if let Some(v) = vue {
-            p.add(RectShape::filled(image, 12.0, Color32::WHITE).with_texture(v.id(), entier()));
+            p.add(RectShape::filled(image, coins, Color32::WHITE).with_texture(v.id(), entier()));
         } else if montre(self.choisi, if self.lecture { 1.0 } else { part }).is_none() {
             let (haut, bas) = if self.film.plans.is_empty() {
                 (
@@ -317,14 +590,18 @@ impl Ecran {
                 style::texte(bas, 13.5, 450.0, style::SOMBRE.doux),
             );
         }
-        p.rect_stroke(
-            image,
-            12.0,
-            (1.0, Color32::from_white_alpha(22)),
-            egui::StrokeKind::Inside,
-        );
-        // A press on the film plays it.
-        let rep = ui.interact(image, ui.scope_id().with("image"), Sense::click());
+        if self.zones {
+            self.marges(p, image);
+        }
+        if !self.plein {
+            p.rect_stroke(
+                cadre,
+                coins,
+                (1.0, Color32::from_white_alpha(22)),
+                egui::StrokeKind::Inside,
+            );
+        }
+        self.menu(ui.ctx(), &rep, faits, t);
         rep.widget_info(|| {
             egui::WidgetInfo::labeled(
                 egui::Role::Button,
@@ -344,6 +621,10 @@ impl Ecran {
                 let part = (a - image.min) / image.size();
                 self.note = Some(([part.x, part.y], String::new()));
             }
+        } else if rep.double_clicked() {
+            // Its two presses have played, then stopped: only the size changes.
+            self.plein = !self.plein;
+            self.lecture = !self.lecture;
         } else if rep.clicked() && !self.film.plans.is_empty() {
             self.lecture = !self.lecture;
         }
@@ -351,6 +632,7 @@ impl Ecran {
             ui.ctx(),
             rep.id.with("dit"),
             (rep.hovered() || rep.has_focus())
+                && !rep.dragged()
                 && !self.lecture
                 && !self.commente
                 && !self.film.plans.is_empty(),
@@ -358,20 +640,134 @@ impl Ecran {
         if dit > 0.01 {
             let p = ui.painter();
             p.circle_filled(
-                image.center(),
+                cadre.center(),
                 26.0 + 6.0 * dit,
                 Color32::from_black_alpha((150.0 * dit) as u8),
             );
             style::dessin_a(
                 p,
-                image.center() + vec2(1.5, 0.0),
+                cadre.center() + vec2(1.5, 0.0),
                 icone::LIRE,
                 22.0,
                 0.8 + 0.2 * dit,
                 Color32::WHITE.gamma_multiply(dit),
             );
         }
+        self.coin(ui, cadre, faits);
         image
+    }
+
+    fn menu(&mut self, ctx: &egui::Context, rep: &egui::Response, f: &Faits, t: &Teintes) {
+        let plans = !self.film.plans.is_empty();
+        menus::droit(rep, t, |ui| {
+            let (d, nom) = if self.lecture {
+                (icone::PAUSE, "Pause")
+            } else {
+                (icone::LIRE, l("Lire", "Play"))
+            };
+            if choix(ui, d, nom, l("Espace", "Space"), plans, t) {
+                self.lecture = !self.lecture;
+            }
+            if choix(
+                ui,
+                icone::GRAND,
+                l("Plein écran", "Full screen"),
+                "F",
+                true,
+                t,
+            ) {
+                self.plein = !self.plein;
+            }
+            if self.loupe > 1.0
+                && choix(
+                    ui,
+                    icone::PETIT,
+                    l("Image entière", "Fit the picture"),
+                    "0",
+                    true,
+                    t,
+                )
+            {
+                self.loupe = 1.0;
+            }
+            if choix(
+                ui,
+                icone::MISE,
+                l("Zones sûres", "Safe areas"),
+                "G",
+                true,
+                t,
+            ) {
+                self.zones = !self.zones;
+            }
+            if f.video {
+                if choix(
+                    ui,
+                    icone::COMMENTER,
+                    l("Commenter ici", "Comment here"),
+                    "C",
+                    true,
+                    t,
+                ) {
+                    self.commence_note();
+                }
+                let nom = if self.voit_video {
+                    l("Voir les plans", "See the scenes")
+                } else {
+                    l("Voir la vidéo", "Watch the video")
+                };
+                if choix(ui, icone::VIDEO, nom, "V", true, t) {
+                    self.change_vue();
+                }
+            }
+            if choix(
+                ui,
+                icone::IA,
+                l("Demander un changement à l’IA", "Ask the AI for a change"),
+                "",
+                plans,
+                t,
+            ) {
+                self.exauce(ctx, self.choisi, Voeu::Demander);
+            }
+            let ici = l("Montrer dans le dossier", "Show in its folder");
+            if choix(ui, icone::DOSSIER, ici, "", true, t) {
+                crate::atelier::ouvre_dossier(&self.dossier().to_string_lossy());
+            }
+        });
+    }
+
+    /// The film alone. The commands come back when the pointer moves.
+    fn grand(&mut self, ui: &mut Ui, s: &Suivi, f: &Faits, t: &Teintes) -> Rect {
+        let mut tout = Rect::NOTHING;
+        egui::CentralPanel::default()
+            .frame(Frame::new().fill(Color32::BLACK))
+            .show(ui, |ui| {
+                tout = ui.max_rect();
+                let image = self.apercu(ui, tout, f, t);
+                self.retours(ui, image, s, f, t);
+                let bouge = ui.input(|i| i.pointer.time_since_last_movement()) < 2.0;
+                let la = eveil(ui.ctx(), ui.scope_id().with("bas"), bouge || !self.lecture);
+                if !bouge && self.lecture {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::None);
+                }
+                if la < 0.02 || self.film.plans.is_empty() {
+                    return;
+                }
+                let bas = Rect::from_center_size(
+                    pos2(tout.center().x, tout.bottom() - 46.0),
+                    vec2((tout.width() - 80.0).min(860.0), 52.0),
+                );
+                ui.scope(|ui| {
+                    ui.multiply_opacity(la);
+                    ui.painter()
+                        .rect_filled(bas, 18.0, Color32::from_black_alpha(215));
+                    let montage = std::mem::replace(&mut self.montage, false);
+                    self.transport(ui, bas.shrink2(vec2(14.0, 5.0)), &style::SOMBRE);
+                    self.montage = montage;
+                });
+            });
+        tout
     }
 
     /// Under the film: play, the time, and the whole film as its voice. What has played is in ink.
@@ -627,12 +1023,80 @@ impl Ecran {
         if touche(egui::Key::M) {
             self.montage = !self.montage;
         }
-        if self.montage && touche(egui::Key::Delete) && self.film.plans.len() > 1 {
-            self.monte(ctx, Geste::Retire);
+        if touche(egui::Key::F) {
+            self.plein = !self.plein;
         }
-        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::Z))
-            && self.film.peut_annuler()
-        {
+        if touche(egui::Key::Escape) {
+            (self.plein, self.commente, self.note) = (false, false, None);
+        }
+        if touche(egui::Key::G) {
+            self.zones = !self.zones;
+        }
+        if self.video.is_some() {
+            if touche(egui::Key::V) {
+                self.change_vue();
+            }
+            if touche(egui::Key::C) {
+                self.commence_note();
+            }
+        }
+        if touche(egui::Key::Home) {
+            self.va(0.0);
+        }
+        if touche(egui::Key::End) {
+            self.va(self.film.duree());
+        }
+        // Signs are not on the same keys everywhere: what is written counts, not the key.
+        let signe = |s: &str| {
+            let ecrit = |e: &egui::Event| matches!(e, egui::Event::Text(t) if t == s);
+            ctx.input(|i| i.events.iter().any(ecrit))
+        };
+        let avec = |m: egui::Modifiers, k| ctx.input_mut(|i| i.consume_key(m, k));
+        use egui::{Key, Modifiers as M};
+        for (pas, oui) in [
+            (-1.0, avec(M::SHIFT, Key::ArrowLeft)),
+            (1.0, avec(M::SHIFT, Key::ArrowRight)),
+            (-1.0 / 30.0, signe(",")),
+            (1.0 / 30.0, signe(".")),
+        ] {
+            if oui {
+                self.lecture = false;
+                self.va(self.temps + pas);
+            }
+        }
+        if signe("+") {
+            self.zoome(1.25, egui::Vec2::ZERO);
+        }
+        if signe("-") {
+            self.zoome(0.8, egui::Vec2::ZERO);
+        }
+        if signe("0") {
+            self.loupe = 1.0;
+        }
+        if self.montage && !self.film.plans.is_empty() {
+            let (i, n) = (self.choisi, self.film.plans.len());
+            if touche(Key::Delete) && n > 1 {
+                self.monte(ctx, Geste::Retire);
+            }
+            if avec(M::COMMAND, Key::D) {
+                self.monte(ctx, Geste::Double);
+            }
+            if avec(M::ALT, Key::ArrowLeft) && i > 0 {
+                self.monte(ctx, Geste::Avant);
+            }
+            if avec(M::ALT, Key::ArrowRight) && i + 1 < n {
+                self.monte(ctx, Geste::Apres);
+            }
+        }
+        if avec(M::COMMAND, Key::E) {
+            self.montre_export = true;
+        }
+        // The longer one first: Ctrl Z is inside it.
+        if avec(M::COMMAND | M::SHIFT, Key::Z) || avec(M::COMMAND, Key::Y) {
+            if self.film.peut_refaire() {
+                self.refais(ctx);
+            }
+        } else if avec(M::COMMAND, Key::Z) && self.film.peut_annuler() {
             self.annule(ctx);
         }
     }
@@ -640,11 +1104,33 @@ impl Ecran {
     /// Follows what others write in the film.
     pub fn suit(&mut self, ctx: &egui::Context, actif: bool) {
         let maintenant = ctx.input(|i| i.time);
-        if maintenant - self.regarde > 0.5 {
+        if maintenant - self.regarde > 0.1 {
             self.regarde = maintenant;
             if self.film.relis() {
-                self.change(ctx, self.choisi);
+                let mut plan = self.choisi;
+                if let Some(i) = self.film.touches.first() {
+                    self.touche = maintenant;
+                    // The person watches the AI work: the scene it writes comes on screen.
+                    if actif && !self.lecture && !self.montage {
+                        plan = *i;
+                        self.voit_video = false;
+                    }
+                }
+                self.change(ctx, plan);
             }
+        }
+        // The pictures an AI asks for are those the person sees.
+        if actif && maintenant - self.regarde_dessins > 1.0 {
+            self.regarde_dessins = maintenant;
+            let neuves = dates(milieu(self.dossier(), self.film.plans.len()));
+            if neuves.len() == self.dessins.len() {
+                for (i, (n, d)) in neuves.iter().zip(&self.dessins).enumerate() {
+                    if n != d && n.1.is_some() {
+                        self.vues.redessine(i, n.0.clone());
+                    }
+                }
+            }
+            self.dessins = neuves;
         }
         if actif {
             ctx.request_repaint_after(std::time::Duration::from_millis(600));
@@ -690,7 +1176,7 @@ impl Ecran {
         if faute.is_some() {
             self.faute = faute;
         }
-        self.joue_video(&ctx);
+        self.joue_video(&ctx, s);
         self.vues.recois(&ctx);
         if !self.film.plans.is_empty() {
             self.vues.regarde(self.choisi);
@@ -704,6 +1190,9 @@ impl Ecran {
         }
         if !std::mem::take(&mut self.vise_ici) {
             self.vise = None;
+        }
+        if self.plein {
+            return self.grand(ui, s, &faits, t);
         }
         let plat = |fond, marge| Frame::new().fill(fond).inner_margin(marge);
         // The tools of montage slide in from their side; the film makes room for them.
@@ -764,7 +1253,7 @@ impl Ecran {
                     pos2(centre.left() + 24.0, tete.bottom() + 4.0),
                     pos2(centre.right() - 24.0, barre.top() - 10.0),
                 );
-                let image = self.apercu(ui, place);
+                let image = self.apercu(ui, place, &faits, t);
                 self.retours(ui, image, s, &faits, t);
                 if !self.film.plans.is_empty() {
                     let l = image.width().max(560.0).min(barre.width());

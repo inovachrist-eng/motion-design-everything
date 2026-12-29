@@ -1,6 +1,6 @@
 //! The timeline: the scenes with their picture, the layers of each, the voice, and the moments it calls.
 
-use crate::ecran::{heure, Ecran};
+use crate::ecran::{heure, Ecran, MARQUE};
 use crate::film::{COURT, ONDE};
 use crate::mouvement::{est_calme, eveil, glisse, insiste, TRAJET, VITE};
 use crate::style::{chiffres, ecris, etiquette, l, texte, titre, touche, Teintes};
@@ -164,6 +164,13 @@ impl Ecran {
         let mut montre = None;
         let mut vise = None;
         let (mut lache, mut poignee) = (None, None);
+        let (mut voeu, mut pose) = (None, None);
+        let n = self.film.plans.len();
+        let maintenant = ctx.input(|i| i.time);
+        let marque = (1.0 - (maintenant - self.touche) / MARQUE).clamp(0.0, 1.0) as f32;
+        if marque > 0.0 {
+            ctx.request_repaint();
+        }
         for (i, p) in self.film.plans.iter().enumerate() {
             let boite = Rect::from_min_max(
                 pos2(x(p.debut), r.top() + haut[0]),
@@ -173,7 +180,11 @@ impl Ecran {
                 continue;
             }
             let ici = i == self.choisi;
-            let rep = ui.interact(boite, ui.scope_id().with(("plan", i)), Sense::click());
+            let rep = ui.interact(
+                boite,
+                ui.scope_id().with(("plan", i)),
+                Sense::click_and_drag(),
+            );
             touche(
                 ui,
                 &rep,
@@ -183,6 +194,17 @@ impl Ecran {
             );
             if rep.clicked() {
                 va = Some(i);
+            }
+            if let Some(v) = crate::menus::plan(&rep, i, n, t) {
+                voeu = Some((i, v));
+            }
+            // Carried along the film, it goes between two others.
+            if let Some(q) = rep.interact_pointer_pos().filter(|_| rep.dragged()) {
+                self.porte = Some(i);
+                pose = Some((q.x - r.left()) / zoom);
+            }
+            if rep.drag_stopped() {
+                pose = rep.interact_pointer_pos().map(|q| (q.x - r.left()) / zoom);
             }
             let eveille = eveil(&ctx, rep.id.with("vu"), rep.hovered() || rep.has_focus());
             let la = eveil(&ctx, rep.id.with("la"), ici);
@@ -320,6 +342,63 @@ impl Ecran {
                 }
             }
         }
+        // What an AI has just written stands out for a moment.
+        for i in self.film.touches.iter().filter(|_| marque > 0.0) {
+            let Some(p) = self.film.plans.get(*i) else {
+                continue;
+            };
+            let b = Rect::from_min_max(
+                pos2(x(p.debut), r.top() + haut[0]),
+                pos2(x(p.debut + p.duree) - 2.0, r.top() + haut[0] + PLANS),
+            );
+            ui.painter()
+                .rect_filled(b, 5.0, t.vif.gamma_multiply(0.4 * marque));
+        }
+        let mut depose = None;
+        if let (Some(i), Some(s)) = (self.porte, pose) {
+            let rang = self
+                .film
+                .plans
+                .partition_point(|p| p.debut + p.duree / 2.0 <= s);
+            let vers = if rang > i { rang - 1 } else { rang };
+            if ctx.input(|i| i.pointer.any_down()) {
+                ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
+                let la = self
+                    .film
+                    .plans
+                    .get(rang)
+                    .map_or(self.film.duree(), |p| p.debut);
+                let haut_ = r.top() + haut[0];
+                ui.painter().rect_filled(
+                    Rect::from_min_max(
+                        pos2(x(la) - 2.5, haut_ - 4.0),
+                        pos2(x(la) + 1.5, haut_ + PLANS + 4.0),
+                    ),
+                    2.0,
+                    t.encre,
+                );
+                let g = etiquette(
+                    ui.painter(),
+                    &self.film.plans[i].cle,
+                    12.5,
+                    600.0,
+                    t.page,
+                    160.0,
+                );
+                let fond = Rect::from_center_size(
+                    pos2(x(s), haut_ + PLANS / 2.0),
+                    g.size() + vec2(18.0, 10.0),
+                );
+                ui.painter().rect_filled(fond, 7.0, t.encre);
+                ui.painter()
+                    .galley(fond.center() - g.size() / 2.0, g, t.page);
+            } else {
+                self.porte = None;
+                depose = Some((i, vers));
+            }
+        } else {
+            self.porte = None;
+        }
         // One frame for the chosen scene, that travels from one to the next.
         if let Some(p) = self.film.plans.get(self.choisi) {
             let dure = if self.lecture { 0.0001 } else { TRAJET };
@@ -364,6 +443,14 @@ impl Ecran {
         }
         if let Some((i, s)) = lache {
             self.dure(&ctx, i, s);
+            return;
+        }
+        if let Some((de, vers)) = depose {
+            self.deplace(&ctx, de, vers);
+            return;
+        }
+        if let Some((i, v)) = voeu {
+            self.exauce(&ctx, i, v);
             return;
         }
         if vise.is_some() {

@@ -111,6 +111,33 @@ export function registerWorkspaceTools(server: McpServer): void {
     try { return reply(await shareCopy(await folderOf(id), video, megabytes ?? 10)); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
+  server.tool('project_export', 'Take a finished film out of Motion Studio, into partage/ of the project: gif (loops, colours chosen from the whole film), mp4 (as it is, or under a size), projet (a zip of the whole project). Waits up to wait_sec and tells how far it is; call it again with export_id to go on waiting, or with cancel to stop. Never convert with a command of your own: this one is followed by the window, and stops cleanly.', {
+    id: ID, kind: z.enum(['gif', 'mp4', 'projet']).optional().describe('gif by default'),
+    video: z.string().optional().describe('Name in sorties/, for instance v02.mp4. The latest by default'),
+    width: z.number().int().min(120).max(3840).optional().describe('Of a GIF, in points: 800 by default, never wider than the video'),
+    fps: z.number().int().min(1).max(60).optional().describe('Of a GIF: 15 by default'),
+    megabytes: z.number().min(1).max(2000).optional().describe('Of an MP4: the size it must fit in'),
+    export_id: z.string().min(1).optional(), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(50).optional().describe('40 by default'),
+  }, async ({ id, kind, video, width, fps, megabytes, export_id, cancel, wait_sec }) => {
+    if (cancel && export_id) return ask(`/api/exports/${encodeURIComponent(export_id)}/cancel`, 'POST');
+    let now = export_id;
+    if (!now) {
+      const made = await ask(`/api/films/${encodeURIComponent(id)}/exports`, 'POST', { kind: kind ?? 'gif', video: video ?? null, width: width ?? null, fps: fps ?? null, megabytes: megabytes ?? null });
+      if (made.isError) return made;
+      now = (JSON.parse(made.content[0]!.text) as { id: string }).id;
+    }
+    const until = Date.now() + (wait_sec ?? 40) * 1000;
+    for (;;) {
+      const got = await ask(`/api/exports/${encodeURIComponent(now)}`);
+      if (got.isError) return got;
+      const x = JSON.parse(got.content[0]!.text) as { status: string; progress: number; output: string; size_bytes: number; error: string | null };
+      if (x.status === 'done') return reply({ status: 'done', file: x.output, megabytes: Math.round(x.size_bytes / 1e5) / 10 });
+      if (['failed', 'cancelled'].includes(x.status)) return reply({ status: x.status, error: x.error }, x.status === 'failed');
+      if (Date.now() >= until) return reply({ status: x.status, progress: x.progress, export_id: now });
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  });
+
   server.tool('check_sound', 'Check a sound without hearing it: loudness, peak, silences, an end cut short, and its shape as a row of digits (0 silent, 9 full), with what to correct. For the music before the render, or for the finished video. Do not write a script for that.', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav or sorties/v01.mp4'),
   }, async ({ project, path: name }) => {

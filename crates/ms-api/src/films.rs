@@ -9,8 +9,8 @@ use axum::{Json, Router};
 use ms_core::CoreError;
 use ms_films::{
     Activity, AddActivity, AddRemark, CacheState, ChangePreferences, ChangeRemark, ChangeWorkspace,
-    CreateFilm, CreatedFilm, Film, FilmDetail, FilmWorkspace, Preferences, QueueSettings,
-    QueueState, Remark, Render, RenderDetail, StartFilmRender, SystemState,
+    CreateFilm, CreatedFilm, Export, Film, FilmDetail, FilmWorkspace, Preferences, QueueSettings,
+    QueueState, Remark, Render, RenderDetail, StartExport, StartFilmRender, SystemState,
 };
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -41,6 +41,10 @@ pub fn routes() -> Router<AppState> {
         .route("/queue", get(queue).patch(change_queue))
         .route("/renders/{id}", get(render))
         .route("/renders/{id}/cancel", post(cancel))
+        .route("/films/{id}/exports", post(start_export))
+        .route("/exports", get(exports))
+        .route("/exports/{id}", get(export))
+        .route("/exports/{id}/cancel", post(stop_export))
         .route("/renders/{id}/picture", get(live_picture))
 }
 
@@ -182,6 +186,23 @@ async fn render(State(s): State<AppState>, Path(id): Path<String>) -> Answer<Ren
 
 async fn cancel(State(s): State<AppState>, Path(id): Path<String>) -> Answer<Render> {
     Ok(Json(s.queue.cancel(&id).await?))
+}
+
+async fn start_export(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(ask): Json<StartExport>,
+) -> Answer<Export> {
+    Ok(Json(s.queue.export(&id, ask).await?))
+}
+async fn exports(State(s): State<AppState>) -> Json<Vec<Export>> {
+    Json(s.queue.exports())
+}
+async fn export(State(s): State<AppState>, Path(id): Path<String>) -> Answer<Export> {
+    Ok(Json(s.queue.export_state(&id)?))
+}
+async fn stop_export(State(s): State<AppState>, Path(id): Path<String>) -> Answer<Export> {
+    Ok(Json(s.queue.stop_export(&id)?))
 }
 
 /// The picture being drawn. Asked again and again: never kept by the browser.

@@ -3,6 +3,7 @@
 
 use crate::son::{outil, Son};
 use eframe::egui::{ColorImage, Context, TextureHandle, TextureOptions};
+use ms_films::pictures::Reel;
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -21,13 +22,20 @@ struct Flux {
     suivante: Option<ColorImage>,
     rang: u64,
     joue: bool,
+    /// When it was asked for, until its first picture is there.
+    demande: Option<std::time::Instant>,
 }
+/// The hand has stopped on a moment: seconds without a move.
+const REPOS: f64 = 0.12;
 pub struct Lecteur {
     ffmpeg: PathBuf,
     pub fichier: PathBuf,
     taille: [usize; 2],
     flux: Option<Flux>,
     image: Option<TextureHandle>,
+    bobine: Option<Reel>,
+    /// The moment to draw exactly, and when the hand last moved.
+    vise: Option<(f32, f64)>,
 }
 pub enum Tour {
     /// Second of the video that is on screen.
@@ -52,6 +60,42 @@ impl Lecteur {
             taille,
             flux: None,
             image: None,
+            bobine: None,
+            vise: None,
+        }
+    }
+    pub fn apprend(&mut self, b: Reel) {
+        self.bobine = Some(b);
+    }
+    fn pose(&mut self, ctx: &Context, i: ColorImage) {
+        match &mut self.image {
+            Some(t) => t.set(i, TextureOptions::LINEAR),
+            None => self.image = Some(ctx.load_texture("video", i, TextureOptions::LINEAR)),
+        }
+    }
+    /// The hand moves on the film: the nearest small picture now, the exact one when it rests.
+    pub fn glisse(&mut self, ctx: &Context, t: f32) {
+        let depart = std::time::Instant::now();
+        let petite = self.bobine.as_ref().and_then(|b| {
+            let rang = (f64::from(t) / b.step) as usize;
+            let f = b.pictures.get(rang.min(b.pictures.len().checked_sub(1)?))?;
+            let i = image::load_from_memory_with_format(f, image::ImageFormat::Jpeg).ok()?;
+            let i = i.to_rgba8();
+            let taille = [i.width() as usize, i.height() as usize];
+            Some(ColorImage::from_rgba_unmultiplied(taille, &i))
+        });
+        if let Some(i) = petite {
+            // An older picture on its way would take the hand back.
+            self.flux = None;
+            self.pose(ctx, i);
+            let ms = depart.elapsed().as_secs_f32() * 1000.0;
+            tracing::debug!(target: "glisse", ms, "petite image");
+            self.vise = Some((t, ctx.input(|i| i.time)));
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(REPOS));
+        } else if !self.occupe() {
+            self.va(ctx, t, false);
+        } else {
+            self.vise = Some((t, ctx.input(|i| i.time)));
         }
     }
     pub fn image(&self) -> Option<&TextureHandle> {
@@ -59,6 +103,7 @@ impl Lecteur {
     }
     /// Reads from a moment. Without `joue`: one picture, no sound.
     pub fn va(&mut self, ctx: &Context, t: f32, joue: bool) {
+        self.vise = None;
         let [l, h] = self.taille;
         let mut c = outil(&self.ffmpeg);
         c.args(["-v", "quiet", "-ss", &format!("{t:.3}"), "-i"])
@@ -99,6 +144,7 @@ impl Lecteur {
             suivante: None,
             rang: 0,
             joue,
+            demande: Some(std::time::Instant::now()),
         });
     }
     /// A picture is on its way.
@@ -108,6 +154,13 @@ impl Lecteur {
     /// Shows the picture of this moment.
     pub fn avance(&mut self, ctx: &Context) -> Tour {
         let maintenant = ctx.input(|i| i.time);
+        if let Some((t, quand)) = self.vise {
+            if maintenant - quand >= REPOS && self.flux.is_none() {
+                self.va(ctx, t, false);
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(REPOS));
+            }
+        }
         let Some(f) = &mut self.flux else {
             return Tour::Pose;
         };
@@ -123,6 +176,11 @@ impl Lecteur {
             }
             if f.suivante.is_some() && f.depart.is_none() {
                 f.depart = Some(maintenant);
+                if let Some(d) = f.demande.take() {
+                    let first_ms = d.elapsed().as_millis() as u64;
+                    let playing = u64::from(f.joue);
+                    tracing::info!(target: "mesure", first_ms, playing, "première image");
+                }
                 f.son = f
                     .joue
                     .then(|| Son::joue(self.ffmpeg.clone(), self.fichier.clone(), f.debut, ctx));
@@ -142,19 +200,17 @@ impl Lecteur {
             montre = f.suivante.take();
             f.rang += 1;
         };
+        let (joue, debut, vide) = (f.joue, f.debut, f.suivante.is_none());
         if let Some(i) = montre {
-            match &mut self.image {
-                Some(t) => t.set(i, TextureOptions::LINEAR),
-                None => self.image = Some(ctx.load_texture("video", i, TextureOptions::LINEAR)),
-            }
+            self.pose(ctx, i);
         }
-        let t = f.debut + ecoule as f32;
-        if fini && f.suivante.is_none() {
-            let vu = f.joue;
+        let t = debut + ecoule as f32;
+        if fini && vide {
+            let vu = joue;
             self.flux = None;
             return if vu { Tour::Fini } else { Tour::Pose };
         }
         ctx.request_repaint();
-        Tour::A(if f.joue { t } else { f.debut })
+        Tour::A(if joue { t } else { debut })
     }
 }

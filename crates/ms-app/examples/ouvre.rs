@@ -4,10 +4,11 @@ use std::path::PathBuf;
 
 fn etape(mot: &str) -> Option<ms_app::Etape> {
     let (mot, ecrit) = mot.split_once('~').unwrap_or((mot, ""));
-    let (x, y) = mot.trim_end_matches('!').split_once(',')?;
+    let (x, y) = mot.trim_end_matches(['!', '?']).split_once(',')?;
     Some(ms_app::Etape {
         a: [x.parse().ok()?, y.parse().ok()?],
-        clic: mot.ends_with('!'),
+        clic: mot.ends_with(['!', '?']),
+        droit: mot.ends_with('?'),
         ecrit: ecrit.replace('_', " "),
     })
 }
@@ -69,7 +70,7 @@ fn main() {
             attend: apres("--attend")
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(0.0),
-            // A place ends with « ! » when the pointer presses there, then « ~word » to write.
+            // A place ends with « ! » when the pointer presses there (« ? » with the right button), then « ~word » or « ~[key] ».
             etapes: apres("--pas")
                 .unwrap_or_default()
                 .split_whitespace()

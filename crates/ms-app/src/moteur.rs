@@ -65,8 +65,19 @@ pub struct Etat {
     /// A project an AI wants on screen: its file and its title.
     pub a_ouvrir: Option<(PathBuf, String)>,
     pub faute: Option<String>,
+    /// The last files made out of the films, newest first.
+    pub exports: Vec<Export>,
 }
 impl Etat {
+    pub fn export(&self, film: &str) -> Option<&Export> {
+        self.exports.iter().find(|e| e.film_id == film)
+    }
+    fn sort(&mut self, x: Export) {
+        match self.exports.iter_mut().find(|e| e.id == x.id) {
+            Some(e) => *e = x,
+            None => self.exports.insert(0, x),
+        }
+    }
     /// The video of a film being made, or waiting for its turn.
     pub fn rendu(&self, film: &str) -> Option<&Render> {
         self.file.as_ref()?.renders.iter().find(|r| {
@@ -144,11 +155,16 @@ async fn veille(m: Moteur, etat: Arc<Mutex<Etat>>, ctx: Context) {
     let mut horloge = tokio::time::interval(Duration::from_millis(1200));
     let mut vue: Option<SystemTime> = None;
     let mut entier = true;
+    // What an AI writes is seen as soon as it is written.
+    let mut ecrit = tokio::time::interval(Duration::from_millis(120));
+    ecrit.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut lu: Option<(PathBuf, SystemTime)> = None;
     loop {
         if std::mem::take(&mut entier) {
             let (f, r) = (m.queue.state().await.ok(), m.queue.preferences().await.ok());
             let mut e = etat.lock().unwrap();
             (e.file, e.reglages) = (f, r);
+            e.exports = m.queue.exports();
             ctx.request_repaint();
         }
         let refait = tokio::select! {
@@ -176,10 +192,20 @@ async fn veille(m: Moteur, etat: Arc<Mutex<Etat>>, ctx: Context) {
                     }
                     None
                 }
+                Ok(LiveMessage::Export(x)) => { etat.lock().unwrap().sort(x); None }
                 Ok(LiveMessage::Activity(_)) => None,
                 Err(RecvError::Lagged(_)) => { entier = true; None }
                 Err(RecvError::Closed) => return,
             },
+            _ = ecrit.tick() => {
+                let f = etat.lock().unwrap().ouvert.as_ref().map(|o| o.dossier.join("film.json"));
+                let vu = f.and_then(|f| { let d = f.metadata().ok()?.modified().ok()?; Some((f, d)) });
+                if vu.is_some() && vu != lu {
+                    lu = vu;
+                    ctx.request_repaint();
+                }
+                continue;
+            }
             _ = horloge.tick() => {
                 let id = {
                     let e = etat.lock().unwrap();
@@ -279,6 +305,33 @@ impl Suivi {
             priority: None,
         };
         self.fais(async move { q.add(&film, ask).await }, Etat::change);
+    }
+    pub fn exporte(&self, film: &str, quoi: StartExport) {
+        let (q, film) = (self.moteur.queue.clone(), film.to_owned());
+        self.fais(async move { q.export(&film, quoi).await }, Etat::sort);
+    }
+    pub fn arrete_export(&self, id: &str) {
+        let _ = self.moteur.queue.stop_export(id);
+    }
+    /// The small pictures of a video, once no render needs the computer.
+    pub fn bobine(&self, video: &Path) -> Receiver<pictures::Reel> {
+        let (envoi, recu) = channel();
+        let (q, v, ctx) = (
+            self.moteur.queue.clone(),
+            video.to_owned(),
+            self.ctx.clone(),
+        );
+        self.moteur.rt.spawn(async move {
+            while q.is_drawing() {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+            match q.library().reel(&v).await {
+                Ok(b) => drop(envoi.send(b)),
+                Err(e) => tracing::warn!(error = %e, "petites images de la vidéo"),
+            }
+            ctx.request_repaint();
+        });
+        recu
     }
     pub fn arrete(&self, rendu: &str) {
         let (q, id) = (self.moteur.queue.clone(), rendu.to_owned());

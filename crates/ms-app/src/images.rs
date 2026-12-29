@@ -14,6 +14,8 @@ enum Demande {
     Grande(usize),
     /// The scenes were moved: the files follow.
     Ordre(usize, crate::film::Geste),
+    /// A scene has been drawn again.
+    Neuve(usize, PathBuf),
 }
 
 pub struct Images {
@@ -59,15 +61,20 @@ impl Images {
                 suit
             };
             // What the person looks at goes before the small ones that remain.
+            let mut gardees = Vec::new();
             for i in 0..fichiers.len() {
-                while let Ok(Demande::Grande(g)) = demandes.try_recv() {
-                    rend(&fichiers, g, true);
+                while let Ok(d) = demandes.try_recv() {
+                    match d {
+                        Demande::Grande(g) => drop(rend(&fichiers, g, true)),
+                        autre => gardees.push(autre),
+                    }
                 }
                 if !rend(&fichiers, i, false) {
                     return;
                 }
             }
-            while let Ok(d) = demandes.recv() {
+            let mut gardees = gardees.into_iter();
+            while let Some(d) = gardees.next().or_else(|| demandes.recv().ok()) {
                 match d {
                     Demande::Grande(g) => {
                         if !rend(&fichiers, g, true) {
@@ -75,6 +82,14 @@ impl Images {
                         }
                     }
                     Demande::Ordre(i, g) => g.range(&mut fichiers, i),
+                    Demande::Neuve(i, p) => {
+                        if let Some(f) = fichiers.get_mut(i) {
+                            *f = p;
+                        }
+                        if !rend(&fichiers, i, false) || !rend(&fichiers, i, true) {
+                            return;
+                        }
+                    }
                 }
             }
         });
@@ -141,6 +156,13 @@ impl Images {
         }
         while self.grandes.len() > GARDEES {
             self.grandes.remove(0);
+        }
+    }
+    /// Read again without leaving the old picture before the new one is there.
+    pub fn redessine(&mut self, i: usize, fichier: PathBuf) {
+        if i < self.petites.len() {
+            self.reste += 1;
+            let _ = self.demande.send(Demande::Neuve(i, fichier));
         }
     }
     pub fn nombre(&self) -> usize {

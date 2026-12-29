@@ -13,6 +13,8 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 
 /// The ground of the folder, and what stands in it.
 const VUES: usize = 4;
+/// The field Ctrl F goes to.
+pub const CHERCHE: &str = "films-cherche";
 pub const VIDEOS: [&str; 6] = ["mp4", "mov", "mkv", "webm", "m4v", "avi"];
 
 #[derive(Clone)]
@@ -53,6 +55,7 @@ pub struct Accueil {
     moteur: Moteur,
     envoi: Sender<Recu>,
     pub faute: Option<String>,
+    cherche: String,
 }
 
 /// Some of them, far apart: the start of a film alone does not tell it.
@@ -246,6 +249,7 @@ impl Accueil {
             moteur,
             envoi,
             faute: None,
+            cherche: String::new(),
         };
         a.relis();
         a
@@ -350,6 +354,16 @@ impl Accueil {
                 {
                     voulue = rfd::FileDialog::new().add_filter(l("Vidéos", "Videos"), &VIDEOS).pick_file();
                 }
+                if matches!(&self.fiches, Some(Ok(f)) if f.len() > 3) {
+                    ui.add_space(12.0);
+                    ui.scope(|ui| {
+                        ui.set_max_width(210.0);
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            let aide = l("Chercher un film", "Search a film");
+                            crate::atelier::chercher(ui, &mut self.cherche, CHERCHE, aide, t);
+                        });
+                    });
+                }
             });
             let fiches = match &self.fiches {
                 None => return,
@@ -368,14 +382,25 @@ impl Accueil {
                 }
                 Some(Ok(f)) => f,
             };
+            let mots = self.cherche.trim().to_lowercase();
+            let montres: Vec<(usize, &Fiche)> = fiches
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| f.titre.to_lowercase().contains(&mots))
+                .collect();
+            if montres.is_empty() {
+                ui.add_space(20.0);
+                ui.label(phrase(dis!("Aucun film ne s’appelle « {mots} ».", "No film is called “{mots}”."), 14.5, t.doux));
+                return;
+            }
             let large = ui.available_width();
             let (vide, voulu) = (34.0, 318.0);
             let colonnes = ((large + vide) / (voulu + vide)).floor().max(1.0);
             let un = ((large - vide * (colonnes - 1.0)) / colonnes).min(372.0);
-            for (n, rang) in fiches.chunks(colonnes as usize).enumerate() {
+            for rang in montres.chunks(colonnes as usize) {
                 ui.horizontal(|ui| {
-                    for (k, f) in rang.iter().enumerate() {
-                        let i = n * colonnes as usize + k;
+                    for (k, (i, f)) in rang.iter().enumerate() {
+                        let i = *i;
                         if k > 0 {
                             ui.add_space(vide);
                         }
@@ -389,7 +414,16 @@ impl Accueil {
                             self.vues.insert(f.id.clone(), None);
                             let _ = self.demande.send(Demande::Vues(f.id.clone()));
                         }
-                        if rep.clicked() && self.ouvre.is_none() {
+                        let mut ouvrir = rep.clicked();
+                        crate::menus::droit(&rep, t, |ui| {
+                            ouvrir |= crate::menus::choix(ui, style::icone::CREATION, l("Ouvrir", "Open"), "", true, t);
+                            let ici = l("Montrer dans le dossier", "Show in its folder");
+                            if crate::menus::choix(ui, style::icone::DOSSIER, ici, "", true, t) {
+                                let d = f.fichier.parent().unwrap_or(&f.fichier);
+                                crate::atelier::ouvre_dossier(&d.to_string_lossy());
+                            }
+                        });
+                        if ouvrir && self.ouvre.is_none() {
                             self.ouvre = Some((i, ctx.input(|i| i.time)));
                         }
                     }

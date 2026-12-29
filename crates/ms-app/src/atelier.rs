@@ -608,7 +608,8 @@ impl PageAtelier {
         });
         // Beside the title: it takes no room of its own under it.
         let mut coin = ui.new_child(egui::UiBuilder::new().max_rect(champ));
-        if chercher(&mut coin, &mut self.cherche, t) {
+        let aide = l("Chercher dans l’atelier", "Search the atelier");
+        if chercher(&mut coin, &mut self.cherche, "atelier-cherche", aide, t) {
             self.page_du_haut = true;
             self.entre();
         }
@@ -917,7 +918,7 @@ pub fn ouvre_dossier(d: &str) {
 }
 
 /// True when the words have changed.
-fn chercher(ui: &mut Ui, mots: &mut String, t: &Teintes) -> bool {
+pub fn chercher(ui: &mut Ui, mots: &mut String, id: &str, aide: &str, t: &Teintes) -> bool {
     let mut change = false;
     Frame::new()
         .fill(t.surface)
@@ -929,16 +930,11 @@ fn chercher(ui: &mut Ui, mots: &mut String, t: &Teintes) -> bool {
                 dessin(ui.painter(), r.center(), icone::CHERCHER, 15.0, t.doux);
                 ui.add_space(6.0);
                 let champ = TextEdit::singleline(mots)
-                    .id(egui::Id::unique("atelier-cherche"))
+                    .id(egui::Id::unique(id))
                     .frame(Frame::new())
                     .background_color(Color32::TRANSPARENT)
                     .margin(Margin::symmetric(6, 1))
-                    .hint_text(texte(
-                        l("Chercher dans l’atelier", "Search the atelier"),
-                        13.5,
-                        430.0,
-                        t.doux,
-                    ))
+                    .hint_text(texte(aide, 13.5, 430.0, t.doux))
                     .desired_width(ui.available_width());
                 change = ui.add(champ).changed();
             });

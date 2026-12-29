@@ -50,4 +50,4 @@ Each component receives, besides its `props`:
 
 ## Render
 
-`project_render`: `draft` (small, fast), `preview` (medium), `production` (the real one). `project_share` then makes a light copy to send, 10 MB if you say nothing.
+`project_render`: `draft` (small, fast), `preview` (medium), `production` (the real one). `project_share` then makes a light copy to send, 10 MB if you say nothing. `project_export` makes a looping GIF, an MP4 under a size, or a zip of the whole project.

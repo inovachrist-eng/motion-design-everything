@@ -31,6 +31,9 @@ pub struct Film {
     /// The words of a recorded voice, and the second of the film where each begins.
     mots: Vec<(f32, String)>,
     avant: Vec<String>,
+    apres: Vec<String>,
+    /// The scenes another program has just written.
+    pub touches: Vec<usize>,
     vu: Option<SystemTime>,
 }
 pub const ONDE: usize = 25;
@@ -180,6 +183,8 @@ impl Film {
             onde: Vec::new(),
             mots: Vec::new(),
             avant: Vec::new(),
+            apres: Vec::new(),
+            touches: Vec::new(),
             vu: None,
         }
     }
@@ -234,8 +239,20 @@ impl Film {
             return false;
         }
         self.vu = d;
+        let morceaux = |t: &str| -> Vec<String> {
+            let s = texte::scenes(t).unwrap_or_default();
+            s.into_iter().map(|r| t[r].to_owned()).collect()
+        };
+        let vieux = morceaux(&avant);
+        self.touches = morceaux(&self.texte)
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| !vieux.contains(s))
+            .map(|(i, _)| i)
+            .collect();
         if !avant.is_empty() {
             self.avant.push(avant);
+            self.apres.clear();
         }
         true
     }
@@ -244,6 +261,7 @@ impl Film {
         std::fs::write(&self.fichier, &neuf).map_err(|e| e.to_string())?;
         self.vu = date(&self.fichier);
         self.avant.push(std::mem::replace(&mut self.texte, neuf));
+        self.apres.clear();
         self.plans = plans(&v);
         Ok(())
     }
@@ -276,6 +294,21 @@ impl Film {
         self.garde(neuf.ok_or_else(perdu)?)?;
         Ok(ici)
     }
+    /// Takes a scene to another place, in one change.
+    pub fn deplace(&mut self, de: usize, vers: usize) -> Result<(), String> {
+        let perdu = || l("Ce plan n’existe plus.", "This scene no longer exists.").to_owned();
+        let mut t = self.texte.clone();
+        let mut i = de;
+        while i != vers {
+            let gauche = if vers > i { i } else { i - 1 };
+            t = texte::swapped(&t, gauche).ok_or_else(perdu)?;
+            i = if vers > i { i + 1 } else { i - 1 };
+        }
+        if de == vers {
+            return Ok(());
+        }
+        self.garde(t)
+    }
     /// Gives a scene another length, in seconds.
     pub fn dure(&mut self, i: usize, s: f32) -> Result<(), String> {
         let s = (s.max(COURT) * 100.0).round() / 100.0;
@@ -306,14 +339,33 @@ impl Film {
     pub fn peut_annuler(&self) -> bool {
         !self.avant.is_empty()
     }
+    pub fn peut_refaire(&self) -> bool {
+        !self.apres.is_empty()
+    }
+    fn remet(&mut self, t: String) -> Result<(), String> {
+        std::fs::write(&self.fichier, &t).map_err(|e| e.to_string())?;
+        self.vu = date(&self.fichier);
+        self.lis(t)
+    }
     pub fn annule(&mut self) -> Result<(), String> {
-        let Some(avant) = self.avant.last() else {
+        let Some(avant) = self.avant.last().cloned() else {
             return Ok(());
         };
-        std::fs::write(&self.fichier, avant).map_err(|e| e.to_string())?;
-        self.vu = date(&self.fichier);
-        let avant = self.avant.pop().unwrap_or_default();
-        self.lis(avant)
+        let ici = self.texte.clone();
+        self.remet(avant)?;
+        self.avant.pop();
+        self.apres.push(ici);
+        Ok(())
+    }
+    pub fn refais(&mut self) -> Result<(), String> {
+        let Some(apres) = self.apres.last().cloned() else {
+            return Ok(());
+        };
+        let ici = self.texte.clone();
+        self.remet(apres)?;
+        self.apres.pop();
+        self.avant.push(ici);
+        Ok(())
     }
 }
 
@@ -367,6 +419,11 @@ mod tests {
         assert_eq!(f.duree(), 7.0);
         f.annule().unwrap();
         assert_eq!(std::fs::read_to_string(&p).unwrap(), avant);
+        f.refais().unwrap();
+        assert!(f.duree() == 7.0 && !f.peut_refaire());
+        f.annule().unwrap();
+        f.dure(1, 1.0).unwrap();
+        assert!(!f.peut_refaire());
         std::fs::remove_file(p).unwrap();
     }
 
@@ -388,9 +445,20 @@ mod tests {
         assert_eq!(f.monte(0, Geste::Retire), Ok(0));
         assert_eq!(noms(&f), "a a-2");
         assert!(f.monte(0, Geste::Avant).is_err() && f.monte(1, Geste::Apres).is_err());
+        f.deplace(0, 1).unwrap();
+        assert_eq!(noms(&f), "a-2 a");
+        f.annule().unwrap();
+        assert_eq!(noms(&f), "a a-2");
         f.dure(0, 0.0).unwrap();
         assert_eq!(f.plans[0].duree, COURT);
         assert!(!f.relis());
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let ecrit = f
+            .texte
+            .replace("\"id\":\"a-2\",", "\"id\":\"a-2\",\"note\":1,");
+        std::fs::write(&p, ecrit).unwrap();
+        assert!(f.relis() && f.touches == [1]);
+        f.annule().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(30));
         std::fs::write(&p, r#"{"title":"N","scenes":[]}"#).unwrap();
         assert!(f.relis() && f.titre == "N" && f.plans.is_empty());

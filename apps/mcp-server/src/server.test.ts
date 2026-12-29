@@ -70,7 +70,7 @@ describe('Motion Studio MCP Server helpers', () => {
     const { tools } = await client.listTools();
     expect(tools.length).toBeGreaterThanOrEqual(81);
     for (const t of tools) expect(t.description, t.name).toMatch(/^\[[A-Z][^\]]+\] /);
-    expect(tools.filter((t) => t.description!.startsWith('[Film] ')).map((t) => t.name)).toEqual(expect.arrayContaining(['project_create', 'project_preview', 'project_share']));
+    expect(tools.filter((t) => t.description!.startsWith('[Film] ')).map((t) => t.name)).toEqual(expect.arrayContaining(['project_create', 'project_preview', 'project_share', 'project_export']));
     const list = await call('film_elements', {});
     expect(list.kinds).toContain('donut');
     expect(list.transitions).toHaveLength(8);

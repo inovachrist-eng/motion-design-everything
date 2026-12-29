@@ -10,6 +10,17 @@ pub const STRIP: usize = 12;
 /// One at a time: a slow computer must stay usable while the page fills.
 static ONE: Semaphore = Semaphore::const_new(1);
 
+/// Small pictures of a whole video, kept in memory as light files: the hand moves on the film and each one shows at once.
+#[derive(Clone)]
+pub struct Reel {
+    /// Seconds between two pictures.
+    pub step: f64,
+    pub pictures: std::sync::Arc<Vec<Vec<u8>>>,
+}
+const REEL: f64 = 240.0;
+/// Videos whose small pictures stay on the disk.
+const REELS: usize = 12;
+
 fn fail(what: &str, e: impl std::fmt::Display) -> CoreError {
     CoreError::Internal(format!("{what}: {e}"))
 }
@@ -122,6 +133,68 @@ impl Library {
         };
         self.draw(video, &moments, size, &end, &out).await?;
         Ok(out)
+    }
+
+    /// Made once for each video, with one thread: the window and a render keep the rest of the computer.
+    pub async fn reel(&self, video: &Path) -> Result<Reel, CoreError> {
+        let key = picture_key(video);
+        let dir = self.pictures_dir().join(format!("{key}-bobine"));
+        let _turn = ONE.acquire().await.map_err(|e| fail("pictures", e))?;
+        let sec = self.measure(video, &key).await?;
+        let step = (sec / REEL).max(0.25);
+        if !dir.is_dir() {
+            let start = std::time::Instant::now();
+            let part = self.pictures_dir().join(format!("{key}-bobine.part"));
+            let _ = std::fs::remove_dir_all(&part);
+            std::fs::create_dir_all(&part).map_err(|e| fail("create picture folder", e))?;
+            let mut cmd = self.places().command("ffmpeg");
+            cmd.args(["-v", "error", "-y", "-threads", "1"]);
+            if sec > 600.0 {
+                // Long: only the pictures that read by themselves, or it would take minutes.
+                cmd.args(["-skip_frame", "nokey"]);
+            }
+            let done = cmd
+                .arg("-i")
+                .arg(video)
+                .args(["-an", "-vf"])
+                .arg(format!("fps=1/{step}:round=up,scale=480:480:force_original_aspect_ratio=decrease:force_divisible_by=2"))
+                .args(["-q:v", "5"])
+                .arg(part.join("%04d.jpg"))
+                .kill_on_drop(true)
+                .output()
+                .await
+                .map_err(|e| fail("ffmpeg", e))?;
+            if !done.status.success() {
+                let _ = std::fs::remove_dir_all(&part);
+                return Err(fail("draw reel", String::from_utf8_lossy(&done.stderr)));
+            }
+            std::fs::rename(&part, &dir).map_err(|e| fail("keep reel", e))?;
+            let made_ms = start.elapsed().as_millis() as u64;
+            tracing::info!(target: "mesure", made_ms, seconds = sec as u64, "petites images");
+            self.leave_old_reels();
+        }
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map_err(|e| fail("read reel", e))?
+            .filter_map(|e| Some(e.ok()?.path()))
+            .collect();
+        files.sort();
+        let pictures = files.iter().filter_map(|f| std::fs::read(f).ok()).collect();
+        Ok(Reel {
+            step,
+            pictures: std::sync::Arc::new(pictures),
+        })
+    }
+    fn leave_old_reels(&self) {
+        let all = std::fs::read_dir(self.pictures_dir()).into_iter().flatten();
+        let mut reels: Vec<_> = all
+            .filter_map(|e| Some(e.ok()?.path()))
+            .filter(|p| p.to_string_lossy().ends_with("-bobine"))
+            .filter_map(|p| Some((p.metadata().ok()?.modified().ok()?, p)))
+            .collect();
+        reels.sort();
+        for (_, old) in reels.iter().rev().skip(REELS) {
+            let _ = std::fs::remove_dir_all(old);
+        }
     }
 
     /// Twelve moments of a finished video on one sheet, its first and its last picture included: what an AI looks at.

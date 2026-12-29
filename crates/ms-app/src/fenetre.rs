@@ -1,6 +1,6 @@
 //! The window: its rail, its pages, the bar at the bottom, and the AI that answers.
 
-use crate::accueil::{Accueil, Suite, VIDEOS};
+use crate::accueil::{self, Accueil, Suite, VIDEOS};
 use crate::archives::Archive;
 use crate::atelier::{self, PageAtelier};
 use crate::barre::{self, Barre, Geste, Ou};
@@ -15,6 +15,7 @@ use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
 use crate::onglets::{self, Espace, Montage, Qui};
 use crate::outils::PageOutils;
+use crate::raccourcis;
 use crate::reglages::{self, Vue};
 use crate::reliees::Reliees;
 use crate::rendu::pourquoi;
@@ -116,6 +117,9 @@ struct Fenetre {
     mcp: Option<(String, Vec<String>)>,
     donnees: PathBuf,
     pilote: Option<Pilote>,
+    aide: bool,
+    /// The film takes the whole screen.
+    plein: bool,
 }
 
 impl Fenetre {
@@ -403,6 +407,51 @@ impl Fenetre {
         self.page = p;
     }
 
+    /// The keys that work on every page. Those of the film are in its screen.
+    fn clavier(&mut self, ctx: &egui::Context) {
+        use egui::{Key, Modifiers as M};
+        let appuie = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
+        let ecrit = ctx.egui_wants_keyboard_input();
+        let demande = |e: &egui::Event| matches!(e, egui::Event::Text(t) if t == "?");
+        if appuie(M::NONE, Key::F1) || (!ecrit && ctx.input(|i| i.events.iter().any(demande))) {
+            self.aide = !self.aide;
+        }
+        let pages = [
+            (Key::Num1, Page::Accueil),
+            (Key::Num2, Page::Creation),
+            (Key::Num3, Page::Atelier),
+            (Key::Num4, Page::Inspiration),
+            (Key::Num5, Page::Voix),
+            (Key::Num6, Page::Modeles),
+            (Key::Num7, Page::Outils),
+            (Key::Num8, Page::Reglages),
+        ];
+        for (k, p) in pages {
+            if appuie(M::COMMAND, k) && (p != Page::Creation || !self.espaces.is_empty()) {
+                self.va(p);
+            }
+        }
+        if appuie(M::COMMAND, Key::K) {
+            if !matches!(self.page, Page::Accueil | Page::Creation) {
+                self.va(if self.espaces.is_empty() {
+                    Page::Accueil
+                } else {
+                    Page::Creation
+                });
+            }
+            barre::vise(ctx);
+        }
+        if appuie(M::COMMAND, Key::F) {
+            let champ = if self.page == Page::Atelier {
+                "atelier-cherche"
+            } else {
+                self.va(Page::Accueil);
+                accueil::CHERCHE
+            };
+            ctx.memory_mut(|m| m.request_focus(egui::Id::unique(champ)));
+        }
+    }
+
     fn rail(&mut self, ui: &mut Ui, t: &Teintes) {
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
@@ -522,6 +571,10 @@ impl Fenetre {
                 .clicked()
                 {
                     self.va(Page::Reglages);
+                }
+                let nom = l("Raccourcis du clavier (F1)", "Keyboard shortcuts (F1)");
+                if bouton_icone(ui, icone::CLAVIER, nom, self.aide, t).clicked() {
+                    self.aide = true;
                 }
                 let (d, nom) = if self.vue.sombre {
                     (
@@ -768,6 +821,9 @@ impl eframe::App for Fenetre {
         };
         style::habille(&ctx, &t, self.vue.sombre);
         self.nouvelles(&ctx);
+        if !self.aide {
+            self.clavier(&ctx);
+        }
         self.inspiration.suit(&self.qui, &ctx);
         if let Some((fichier, titre)) = a_ouvrir {
             self.ouvre(&ctx, &fichier, &titre, vec![]);
@@ -802,14 +858,21 @@ impl eframe::App for Fenetre {
                 self.accueil.monte(v, &ctx);
             }
         }
+        let plein = self.page == Page::Creation && self.espace().is_some_and(|e| e.ecran.plein);
+        if plein != self.plein {
+            self.plein = plein;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(plein));
+        }
         let plat = |fond, marge| Frame::new().fill(fond).inner_margin(marge);
-        Panel::left("menu")
-            .exact_size(56.0)
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(plat(t.surface, Margin::symmetric(8, 12)))
-            .show(ui, |ui| self.rail(ui, &t));
-        if self.page == Page::Creation && self.espaces.len() > 1 {
+        if !plein {
+            Panel::left("menu")
+                .exact_size(56.0)
+                .resizable(false)
+                .show_separator_line(false)
+                .frame(plat(t.surface, Margin::symmetric(8, 12)))
+                .show(ui, |ui| self.rail(ui, &t));
+        }
+        if self.page == Page::Creation && self.espaces.len() > 1 && !plein {
             let geste = Panel::top("onglets")
                 .exact_size(onglets::HAUT)
                 .resizable(false)
@@ -832,7 +895,7 @@ impl eframe::App for Fenetre {
             )),
             0.36,
         );
-        if la > 0.005 && self.page == Page::Creation {
+        if la > 0.005 && self.page == Page::Creation && !plein {
             Panel::left("conversation")
                 .exact_size(large * la)
                 .resizable(false)
@@ -858,7 +921,9 @@ impl eframe::App for Fenetre {
                     let e = &mut x.ecran;
                     e.sombre = self.vue.sombre;
                     let montait = e.montage;
-                    e.clavier(&ctx);
+                    if !self.aide {
+                        e.clavier(&ctx);
+                    }
                     if e.montage != montait {
                         x.demande = Montage::Repondu;
                     }
@@ -866,9 +931,13 @@ impl eframe::App for Fenetre {
                     place = e.montre(ui, x.barre.hauteur, &self.suivi, &t);
                     if let Some(mots) = e.a_dire.take() {
                         x.barre.saisie = mots;
+                        e.plein = false;
+                        barre::vise(&ctx);
                     }
                 }
-                self.bas(&ctx, place, &t);
+                if !plein {
+                    self.bas(&ctx, place, &t);
+                }
             }
             Page::Accueil => {
                 let pied = self.barre.hauteur + 60.0;
@@ -1028,6 +1097,7 @@ impl eframe::App for Fenetre {
                 }
             }
         }
+        raccourcis::aide(&ctx, &mut self.aide, &t);
         let vues = self.espace().is_none_or(|e| e.ecran.vues.pretes());
         if let Some(p) = &mut self.pilote {
             let pret = !self.reliees.regarde
@@ -1129,6 +1199,8 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 },
                 donnees,
                 pilote: o.essai.map(Pilote::new),
+                aide: false,
+                plein: false,
             };
             // The films that were open come back, with their conversations. The first page stays in front.
             let films = garde["films"].as_array().into_iter().flatten();

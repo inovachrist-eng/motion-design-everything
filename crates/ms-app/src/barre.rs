@@ -225,6 +225,12 @@ pub fn ombre(force: u8) -> egui::Shadow {
     }
 }
 
+/// Puts the cursor where the person writes to the AI.
+pub fn vise(ctx: &Context) {
+    let champ = Id::unique("barre").with("champ");
+    ctx.memory_mut(|m| m.request_focus(champ));
+}
+
 impl Barre {
     pub fn montre(
         &mut self,

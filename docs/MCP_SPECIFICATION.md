@@ -79,6 +79,7 @@ A project is a folder. These tools go through the local API: the window and the 
 | `project_render` | Put a project in the queue |
 | `project_render_status` | Follow or stop a render; `wait_sec` avoids repeated calls, and a finished render arrives with twelve frames of the video and the list of atelier items to rate |
 | `project_share` | Light copy of a finished video, in `partage/`: 10 MB by default, the original stays whole |
+| `project_export` | GIF, MP4 (as it is or under a size) or the whole project as a zip, in `partage/`: tells how far it is, stops on demand, says what went wrong |
 | `check_sound` | Check a sound without hearing it: volume, peak, silences, cut-off ending, and its shape in digits from 0 to 9 |
 | `project_prepare_video` | Prepare a video where the person films themselves: silences removed, real voice kept, passages of one scene, words placed, gridded sheet to locate the face, and a first film.json. `install_hearing` adds the listening program (199 MB), only after the person's yes |
 | `study_video` | Measure a video the person likes: rhythm of the shots, colours, place of the text. Writes `donnees/style.json`. The look, never the content. What it teaches is kept with `atelier_save`, kind `skill` |

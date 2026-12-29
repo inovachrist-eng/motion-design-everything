@@ -37,6 +37,7 @@ pub struct RenderQueue {
     live: broadcast::Sender<LiveMessage>,
     journal: Journal,
     advised: u8,
+    pub(crate) exports: crate::export::Exports,
 }
 
 fn sql(e: sqlx::Error) -> CoreError {
@@ -229,6 +230,7 @@ impl RenderQueue {
             turn: Arc::default(),
             live,
             advised: advised_renders(threads, ram_gb),
+            exports: Default::default(),
         };
         if let Some(dir) = queue.setting(WORKSPACE).await? {
             // A drive that is not plugged in must not stop the program.
@@ -252,7 +254,7 @@ impl RenderQueue {
         let _ = self.live.send(message);
     }
 
-    pub(crate) fn is_drawing(&self) -> bool {
+    pub fn is_drawing(&self) -> bool {
         !self.running.lock().unwrap().is_empty()
     }
 
@@ -473,6 +475,9 @@ impl RenderQueue {
         let _turn = self.turn.lock().await;
         for r in self.running.lock().unwrap().values() {
             let _ = r.stop.send(true);
+        }
+        for e in self.exports().iter().filter(|e| !e.finished()) {
+            let _ = self.stop_export(&e.id);
         }
         let _ = sqlx::query("UPDATE film_renders SET status='queued', progress=0, step='attente', scene='' WHERE status='running'")
             .execute(self.db.pool())
