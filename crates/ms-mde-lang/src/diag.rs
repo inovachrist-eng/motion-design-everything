@@ -12,7 +12,7 @@ pub enum Severity {
 #[derive(Clone, Debug)]
 pub struct Diag {
     pub severity: Severity,
-    /// Un code stable, pour les IA et les tests : `cle-inconnue`, `doublon`…
+    /// Un code stable, pour les IA et les tests : `unknown-setting`, `duplicate`…
     pub code: &'static str,
     pub message: String,
     /// La correction proposée, quand il y en a une.
@@ -27,7 +27,7 @@ impl Diag {
         self.severity == Severity::Error
     }
 
-    /// `film.mdsl:12:5: erreur [doublon] …`, puis la ligne du texte et un repère sous la faute.
+    /// `film.mdsl:12:5: erreur [duplicate] …`, puis la ligne du texte et un repère sous la faute.
     pub fn render(&self, source: Option<&str>) -> String {
         self.render_in(source, Lang::Fr)
     }

@@ -5,6 +5,7 @@ use ms_core::{dis, langue, CoreError};
 use ms_mde_lang::scenes::{places, Place};
 use ms_mde_lang::{compile_text, to_json, Lang, Output};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 pub use ms_mde_lang::scenes;
@@ -12,8 +13,56 @@ pub use ms_mde_lang::scenes;
 pub const FILM: &str = "film.mdsl";
 /// What the program makes from it.
 pub const MADE: &str = "film.json";
-/// Where a film written in JSON before this rule is kept: nothing reads it, and it is never lost.
-const OLD: &str = "film.ancien.json";
+/// Beside the file it made, the program notes its sha256: a `film.json` that is not that one was written by someone else.
+fn mark_of(made: &Path) -> PathBuf {
+    let name = made.file_name().unwrap_or_default().to_string_lossy();
+    made.with_file_name(format!(".{name}.sha256"))
+}
+fn sha(text: &str) -> String {
+    hex::encode(Sha256::digest(text.as_bytes()))
+}
+/// Whether this `film.json` is one the program made. Without a note, it is the one-line file 0.7.0 wrote.
+fn made_by_us(made: &Path, now: &str) -> bool {
+    let now = now.trim_end();
+    match std::fs::read_to_string(mark_of(made)) {
+        Ok(mark) => mark.trim() == sha(now),
+        Err(_) => now.is_empty() || (!now.contains('\n') && now.starts_with("{\"$schema\":\"mde/")),
+    }
+}
+/// A new name for a film.json written by someone else: `film.old-20261230-111900.json`, `-2`, `-3`… if it is taken.
+/// Nothing reads it, and it is never lost nor written over.
+fn keep_aside(made: &Path) -> std::io::Result<PathBuf> {
+    let stem = made.file_name().unwrap_or_default().to_string_lossy();
+    let stem = stem.strip_suffix(".json").unwrap_or(&stem).to_string();
+    let when: String = ms_core::now_utc_iso()
+        .chars()
+        .take(19)
+        .filter(|c| c.is_ascii_digit() || *c == 'T')
+        .map(|c| if c == 'T' { '-' } else { c })
+        .collect();
+    for n in 1..1000 {
+        let more = if n == 1 {
+            String::new()
+        } else {
+            format!("-{n}")
+        };
+        let to = made.with_file_name(format!("{stem}.old-{when}{more}.json"));
+        // Created only if it is not there: two copies kept the same second never meet.
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&to)
+        {
+            Ok(_) => {
+                std::fs::copy(made, &to)?;
+                return Ok(to);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("no free name"))
+}
 
 /// What stops a film from being read, at its place in the text.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +115,7 @@ pub fn is_made(name: &str) -> bool {
 pub fn first(title: &str) -> String {
     let title = title.replace('\\', "\\\\").replace('"', "\\\"");
     dis!(
-        "mde 5\ntitle \"{title}\"\n\n// Les plans s'écrivent ici, l'un après l'autre : scene rue \"La rue\" 4s {{ … }}\n",
+        "mde 5\ntitle \"{title}\"\n\n// Les plans s'écrivent ici, l'un après l'autre : scene street \"La rue\" 4s {{ … }}\n",
         "mde 5\ntitle \"{title}\"\n\n// The scenes are written here, one after the other: scene street \"The street\" 4s {{ … }}\n"
     )
 }
@@ -157,17 +206,21 @@ impl Script {
             return Err(said);
         }
         let to = made_file(file);
+        let mark = mark_of(&to);
+        let io = |e: std::io::Error| format!("{} : {e}", to.display());
         let now = std::fs::read_to_string(&to).unwrap_or_default();
         if now.trim_end() == self.made {
+            if !mark.exists() {
+                std::fs::write(&mark, sha(&self.made)).map_err(io)?;
+            }
             return Ok(to);
         }
-        let io = |e: std::io::Error| format!("{} : {e}", to.display());
-        // The program writes it on one line. Written otherwise, it is a film of the person from before: kept aside.
-        let old = to.with_file_name(OLD);
-        if now.trim_end().contains('\n') && !old.exists() {
-            std::fs::rename(&to, &old).map_err(io)?;
+        // Not the one the program made last: a film of someone, kept aside before anything is written.
+        if to.exists() && !made_by_us(&to, &now) {
+            keep_aside(&to).map_err(io)?;
         }
         std::fs::write(&to, format!("{}\n", self.made)).map_err(io)?;
+        std::fs::write(&mark, sha(&self.made)).map_err(io)?;
         Ok(to)
     }
 }
@@ -233,7 +286,7 @@ mod tests {
         assert!(said.starts_with("- film.mdsl:3:"), "{said}");
         assert!(std::fs::read_to_string(&film).unwrap().contains("Un"));
         assert_eq!(made_file(&d.join("essai.mdsl")), d.join("essai.film.json"));
-        assert!(is_made("essai.film.json") && !is_made("film.ancien.json"));
+        assert!(is_made("essai.film.json") && !is_made("film.old-20261230-111900.json"));
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -252,9 +305,70 @@ mod tests {
             .contains("JSON"));
         std::fs::write(d.join(FILM), first("Le \"neuf\"")).unwrap();
         make(&d.join(FILM)).unwrap();
-        assert_eq!(std::fs::read_to_string(d.join(OLD)).unwrap(), old);
+        assert_eq!(kept(&d), vec![old.to_string()]);
         let s = Script::open(&d.join(FILM)).unwrap();
         assert_eq!(s.film["title"], "Le \"neuf\"");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// The film.json kept aside, oldest first.
+    fn kept(d: &Path) -> Vec<String> {
+        let mut names: Vec<PathBuf> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("film.old-")
+            })
+            .collect();
+        names.sort_by_key(|p| (p.to_string_lossy().len(), p.clone()));
+        names
+            .iter()
+            .map(|p| std::fs::read_to_string(p).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_film_json_of_someone_is_never_written_over() {
+        let d = folder();
+        let film = d.join(FILM);
+        std::fs::write(&film, first("Un")).unwrap();
+        make(&film).unwrap();
+        assert!(
+            kept(&d).is_empty(),
+            "the program's own file is not kept aside"
+        );
+        // Someone writes a film.json on one line, then on several, then again: each one is kept, none is lost.
+        let one = "{\"title\":\"À la main\",\"scenes\":[]}";
+        let two = "{\n  \"title\": \"Encore\"\n}\n";
+        for (i, by_hand) in [one, two, one].iter().enumerate() {
+            std::fs::write(d.join(MADE), by_hand).unwrap();
+            std::fs::write(&film, first(&format!("Version {i}"))).unwrap();
+            make(&film).unwrap();
+        }
+        assert_eq!(
+            kept(&d),
+            vec![one.to_string(), two.to_string(), one.to_string()]
+        );
+        // What the program made after them is its own again: changing the film keeps nothing more.
+        std::fs::write(&film, first("Fin")).unwrap();
+        make(&film).unwrap();
+        assert_eq!(kept(&d).len(), 3);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn the_file_of_0_7_0_is_known_without_its_note() {
+        let d = folder();
+        let film = d.join(FILM);
+        std::fs::write(&film, first("Un")).unwrap();
+        make(&film).unwrap();
+        std::fs::remove_file(mark_of(&d.join(MADE))).unwrap();
+        std::fs::write(&film, first("Deux")).unwrap();
+        make(&film).unwrap();
+        assert!(kept(&d).is_empty());
         std::fs::remove_dir_all(d).unwrap();
     }
 }

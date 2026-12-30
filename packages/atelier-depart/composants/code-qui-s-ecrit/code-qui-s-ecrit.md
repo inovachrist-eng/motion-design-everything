@@ -16,9 +16,9 @@ origine: Motion Studio
 ---
 
 ```mdsl
-layer fond {
-  couleur #141a22
-  vers #07090d
+layer background {
+  color #141a22
+  toColor #07090d
   angle 160
 }
 layer code-qui-s-ecrit {

@@ -99,15 +99,15 @@ export function registerVideoTools(server: McpServer): void {
     const s = await apiRequest<{ folder: string; outlines: number[][][]; mesh: { points: number[][]; triangles: number[][] } }>(`/api/films/${encodeURIComponent(id)}/study`, { method: 'POST', body: JSON.stringify(asked) }, 60_000);
     const { outlines, mesh, ...rest } = s;
     return [picture(fileIn(root, `${s.folder}/reperes.jpg`)), say({ ...rest, outline_points: outlines.map((o) => o.length), mesh: { points: mesh.points.length, triangles: mesh.triangles.length },
-      next: `Left: the picture, a line every tenth. Middle: the subject alone; a part missing or too much is corrected with keep and leave. Right: mesh, bones, details. In film.mdsl: data etude ./${s.folder}/etude.json, then a component receives $data.etude (outlines, mesh, skeleton, palette, features, quiet) and draws over ${s.folder}/sujet.png. The method: get_skill mde/image-etudiee.` })];
+      next: `Left: the picture, a line every tenth. Middle: the subject alone; a part missing or too much is corrected with keep and leave. Right: mesh, bones, details. In film.mdsl: data study ./${s.folder}/etude.json, then a component receives $data.study (outlines, mesh, skeleton, palette, features, quiet) and draws over ${s.folder}/sujet.png. The method: get_skill mde/image-etudiee.` })];
   }));
 
-  server.tool('study_video', 'Read how a video is made, to work in the same spirit: its cuts, its pace, its colours, its movement, and one picture of its shots. Nothing is copied from it. Writes donnees/style.json in the project (couleurs, rythme, textes): write $data.style.couleurs.accent and the like in film.json, and the whole look changes in one file. To keep what it teaches for other films: atelier_save, kind skill, one method for each idea. A local file only: the person downloads or records it themselves.', {
+  server.tool('study_video', 'Read how a video is made, to work in the same spirit: its cuts, its pace, its colours, its movement, and one picture of its shots. Nothing is copied from it. Writes donnees/style.json in the project (colors, rhythm, texts). In film.mdsl, declare it once with data style ./donnees/style.json, then read $data.style.colors.accent and the like: the whole look changes in one file. To keep what it teaches for other films: atelier_save, kind skill, one method for each idea. A local file only: the person downloads or records it themselves.', {
     project, video: z.string().min(1).describe('Full path of the video on this computer, or its path in the project'),
     from: z.number().min(0).optional(), to: z.number().positive().optional(),
   }, (a) => answer(async () => {
     const root = await folderOf(a.project);
     const { planche, ...rest } = JSON.parse(await script('study-video.mjs', argsOf({ video: videoOf(root, a.video), project: root, de: a.from, a: a.to }))) as { planche: string };
-    return [picture(planche), say({ ...rest, next: 'Add "style": "./donnees/style.json" to imports.data. The letters are read by eye on the picture: their size, their place, their weight go in textes. Take the pace and the colours; the ideas, the pictures and the words are those of the person. For the beat of its music, analyze_rhythm.' })];
+    return [picture(planche), say({ ...rest, next: 'In film.mdsl, write data style ./donnees/style.json once, then $data.style.colors.accent, $data.style.texts.size and the like. The letters are read by eye on the picture: their size, their place, their weight go in texts. Take the pace and the colours; the ideas, the pictures and the words are those of the person. For the beat of its music, analyze_rhythm.' })];
   }));
 }

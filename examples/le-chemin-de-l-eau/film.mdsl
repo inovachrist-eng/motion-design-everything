@@ -15,11 +15,11 @@ scene neige "neige" 4.2s {
   narrationMode silent
   transition { type cut, duration 0 }
   layer scene-3d {
-    lieu montagnes
-    moment aube
-    camera monte
-    atmosphere neige
-    brume 1.3
+    location mountains
+    time dawn
+    camera rise
+    atmosphere snow
+    haze 1.3
   }
   layer ./mots.tsx {
     texte "Tout commence là-haut"
@@ -31,10 +31,10 @@ scene bateau "bateau" 4.2s {
   narrationMode silent
   transition { type crossfade, duration 0.6 }
   layer scene-3d {
-    lieu mer
-    moment soir
-    camera longe
-    force 1.2
+    location sea
+    time evening
+    camera track
+    strength 1.2
   }
   layer ./mots.tsx {
     texte "Elle porte ceux qui partent"
@@ -47,51 +47,51 @@ scene jarre "jarre" 4.4s {
   narrationMode silent
   transition { type crossfade, duration 0.6 }
   layer scene-3d {
-    sol terre
-    moment soir
-    soleil { cote -62, hauteur 12 }
-    brume 1.6
-    atmosphere poussiere
-    nettete { sur 0 0.6 0, flou 0.7 }
-    trajet [
-      { position -1.5 0.75 3.4, regard 0.35 0.62 0, focale 1.7 }
-      { position 1.1 0.95 2.9, regard 0.35 0.62 0, focale 1.9 }
+    ground earth
+    time evening
+    sun { side -62, height 12 }
+    haze 1.6
+    atmosphere dust
+    focus { point 0 0.6 0, blur 0.7 }
+    route [
+      { position -1.5 0.75 3.4, lookAt 0.35 0.62 0, focal 1.7 }
+      { position 1.1 0.95 2.9, lookAt 0.35 0.62 0, focal 1.9 }
     ]
     object vase {
-      taille 0.8
+      size 0.8
       position 0 0 0
     }
     object vase {
-      taille 0.55
+      size 0.55
       position 0.85 0 -0.5
     }
     object vase {
-      taille 0.95
+      size 0.95
       position -1.1 0 -1.2
     }
-    object maison-terre {
-      taille 3.4
+    object mud-house {
+      size 3.4
       position -5.5 0 -9
-      tourne 18
+      rotate 18
     }
-    object maison-terre {
-      taille 3.1
+    object mud-house {
+      size 3.1
       position 4.6 0 -11
-      tourne -24
+      rotate -24
     }
-    object palmier {
-      taille 7
+    object palm {
+      size 7
       position 1.2 0 -13
     }
-    object femme {
-      taille 1.7
+    object woman {
+      size 1.7
       position 3.9 0 -4.2
-      marche -0.35 0.05
+      walk -0.35 0.05
     }
-    object personne {
-      taille 1.75
+    object person {
+      size 1.75
       position -3.4 0 -6.5
-      marche 0.5 0
+      walk 0.5 0
     }
   }
   layer ./mots.tsx {
@@ -107,26 +107,26 @@ scene champ "champ" 4.2s {
   narrationMode silent
   transition { type crossfade, duration 0.6 }
   layer scene-3d {
-    sol herbe
-    moment jour
-    soleil { cote 50, hauteur 24 }
-    camera avance
-    vue { position 0 1.3 11, regard 0 1.5 -6, focale 1.35 }
-    eau -0.4
-    object palmier {
-      taille 7.5
+    ground grass
+    time day
+    sun { side 50, height 24 }
+    camera forward
+    view { position 0 1.3 11, lookAt 0 1.5 -6, focal 1.35 }
+    water -0.4
+    object palm {
+      size 7.5
       position 0 0 -14
-      repete { nombre 22, zone 26 10, couloir 3, graine 7, taille 0.7 1.15 }
+      repeat { count 22, area 26 10, corridor 3, seed 7, size 0.7 1.15 }
     }
-    object herbe {
-      taille 0.7
+    object grass {
+      size 0.7
       position 0 0 2
-      repete { nombre 260, zone 12 9, couloir 1.1, graine 3, taille 0.6 1.4 }
+      repeat { count 260, area 12 9, corridor 1.1, seed 3, size 0.6 1.4 }
     }
-    object femme {
-      taille 1.7
+    object woman {
+      size 1.7
       position 0.3 0 -2
-      marche 0 -0.9
+      walk 0 -0.9
     }
   }
   layer ./mots.tsx {
@@ -141,10 +141,10 @@ scene ville "ville" 4.2s {
   narrationMode silent
   transition { type crossfade, duration 0.6 }
   layer scene-3d {
-    lieu ville
-    moment nuit
-    camera avance
-    atmosphere pluie
+    location city
+    time night
+    camera forward
+    atmosphere rain
   }
   layer ./mots.tsx {
     texte "Elle rentre en ville la nuit"
@@ -156,11 +156,11 @@ scene fin "fin" 4.8s {
   narrationMode silent
   transition { type crossfade, duration 0.6 }
   layer scene-3d {
-    lieu montagnes
-    moment nuit
-    camera recule
-    atmosphere neige
-    nuages 0.5
+    location mountains
+    time night
+    camera back
+    atmosphere snow
+    clouds 0.5
   }
   layer ./mots.tsx {
     props { texte "Et puis elle recommence", y 150, de 0.9 }

@@ -2,6 +2,23 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.7.2]
+
+### Changed
+- **`film.mdsl` is written in English only.** The words of the language were already English; now the settings and their values are too: `ground studio`, `material lacquer`, `ease launch`, `place bottom-left`, `from 1s`, `layer background { color #000 }`, `asset vase model ./vase.glb`. A French name (`matiere`, `fond`, `bas-gauche`, `de`…) is an error that gives the English word to write. `film.json` keeps the names of the engines: it is internal. The words are listed once, in `schemas/mdsl-words.txt`, read by the compiler and by what writes `film.mdsl` for you (`atelier_use`, a new film around a video).
+- **The settings are checked before the render.** In `scene-3d`, `scene-hdr`, `background`, `image` and `video`, an unknown setting or value is refused at its line, with the list of the right ones.
+- **The error codes are English**: `duplicate`, `unknown-name`, `unknown-prop`, `promise-broken`… (`mde-lang explain <code>`). The messages still follow `--lang`.
+- The checks of the render (Artistique) speak French by default and English with `--lang en`, like the rest of the language. Their advice is written in `film.mdsl`, not in JSON.
+- The page of the settings is `mde/settings` (it was `mde/film-json`), in English, with the settings of a layer and of the built-in layers.
+- `study_video` says how to read its `style.json` in `film.mdsl` (`data style ./donnees/style.json`, then `$data.style.colors.accent`). Its names are English: `colors`, `rhythm`, `texts`.
+
+### Fixed
+- A `film.json` written by someone is never written over: each one is kept beside the film under its own name, `film.old-<date>.json`. The program knows its own file by its content.
+- Two examples of the method were refused by the compiler (`framing`, `place`). Every `mdsl` block of the skills is now compiled by a test.
+
+### Removed
+- The resource `motion://schema/v6`, which served a JSON schema to AIs. The schema stays with the engine.
+
 ## [0.7.0]
 
 ### Changed

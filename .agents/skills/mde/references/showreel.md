@@ -38,4 +38,4 @@ An empty frame between two scenes, counters and codes too small to be read, numb
 
 `mot-qui-agit`, `trame-vivante` (accepts a photo), `nuee-en-mot`, `ruban-tisse`, `tunnel-de-formes`, `finition`, with the tools `gestes`, `polices`, `relief`, `balle`. Take two or three, set them for this subject, and draw the opening gesture and the ending yourself: that is where you are recognised.
 
-The soundtrack: `soundtrack ./voix/musique.wav` and `bpm 128`. All the settings: [film-json.md](film-json.md).
+The soundtrack: `soundtrack ./voix/musique.wav` and `bpm 128`. All the settings: [settings.md](settings.md).

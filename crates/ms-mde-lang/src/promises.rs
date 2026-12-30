@@ -53,7 +53,7 @@ pub fn check(film: &Value, promises: &Output) -> Vec<Diag> {
                     &mut out,
                     at,
                     Severity::Error,
-                    "promesse",
+                    "promise",
                     format!("« {title} » : « {k} » n'est pas une promesse connue"),
                     aide,
                 );
@@ -82,7 +82,7 @@ pub fn check(film: &Value, promises: &Output) -> Vec<Diag> {
                             &mut out,
                             at,
                             Severity::Error,
-                            "promesse-non-tenue",
+                            "promise-broken",
                             format!("« {title} » : le film n'a pas de scène « {id} »"),
                             Some(KEEP.into()),
                         );
@@ -95,7 +95,7 @@ pub fn check(film: &Value, promises: &Output) -> Vec<Diag> {
                     &mut out,
                     at,
                     Severity::Error,
-                    "promesse",
+                    "promise",
                     format!("« {title} » : in-scene attend l'id d'une scène, first ou last"),
                     None,
                 );
@@ -168,7 +168,7 @@ pub fn check(film: &Value, promises: &Output) -> Vec<Diag> {
                     &mut out,
                     at,
                     Severity::Warning,
-                    "promesse",
+                    "promise",
                     format!(
                         "« {title} » : la durée de {who} n'est pas connue avant le rendu (scène sans durationSec)"
                     ),
@@ -250,7 +250,7 @@ fn broken(out: &mut Vec<Diag>, at: (&str, u32, u32), title: &str, message: Strin
         out,
         at,
         Severity::Error,
-        "promesse-non-tenue",
+        "promise-broken",
         format!("« {title} » : {message}"),
         Some(KEEP.into()),
     );

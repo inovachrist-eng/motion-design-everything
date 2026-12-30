@@ -100,7 +100,7 @@ mod tests {
         let b = answer(&bad, Lang::Fr);
         assert_eq!(b["ok"], false);
         assert_eq!(b["diagnostics"][0]["line"], 2.0);
-        assert_eq!(b["diagnostics"][0]["code"], "doublon");
+        assert_eq!(b["diagnostics"][0]["code"], "duplicate");
         assert_eq!(
             answer(&bad, Lang::En)["diagnostics"][0]["message"],
             "\"fps\" is already given in this block"

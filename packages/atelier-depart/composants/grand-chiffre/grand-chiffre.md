@@ -13,7 +13,7 @@ origine: Motion Studio
 
 ```mdsl
 layer grand-chiffre {
-  place droite
+  place right
   valeur 92
   signe "%"
   unite "de clients\nsatisfaits"

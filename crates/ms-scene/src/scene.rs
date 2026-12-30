@@ -889,9 +889,17 @@ mod tests {
             ]
             .concat(),
         ) {
+            // film.mdsl is written in English: the page names the English word of each name of the engine.
+            let english = ms_mde_lang::words::words()
+                .values
+                .values()
+                .flatten()
+                .find(|(_, engine)| engine == nom)
+                .map(|(en, _)| en.clone())
+                .unwrap_or_else(|| panic!("{nom} has no English word in schemas/mdsl-words.txt"));
             assert!(
-                page.contains(&format!("`{nom}`")),
-                "scene-3d.md et scene-hdr.md oublient {nom}"
+                page.contains(&format!("`{english}`")),
+                "scene-3d.md et scene-hdr.md oublient {english} ({nom})"
             );
         }
         // Les exemples des deux pages passent par le langage, puis par le moteur.

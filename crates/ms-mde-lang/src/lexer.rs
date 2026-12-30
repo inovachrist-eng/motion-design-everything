@@ -158,7 +158,7 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                     diags,
                     l0,
                     c0,
-                    "commentaire-ouvert",
+                    "open-comment",
                     "commentaire /* jamais fermé".into(),
                     Some("ajoutez */ à la fin du commentaire"),
                 );
@@ -253,7 +253,7 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                                     diags,
                                     line,
                                     col,
-                                    "echappement",
+                                    "escape",
                                     "\\u attend quatre chiffres hexadécimaux".into(),
                                     None,
                                 ),
@@ -267,7 +267,7 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                 bump!();
             }
             if !closed {
-                err(diags, l0, c0, "texte-ouvert", "texte entre guillemets jamais fermé sur cette ligne".into(), Some("fermez le guillemet, ou écrivez un texte de plusieurs lignes entre accents graves `…`"));
+                err(diags, l0, c0, "open-text", "texte entre guillemets jamais fermé sur cette ligne".into(), Some("fermez le guillemet, ou écrivez un texte de plusieurs lignes entre accents graves `…`"));
             }
             push(&mut out, Tok::Str(s));
             continue;
@@ -282,7 +282,7 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                     push(&mut out, Tok::Str(text));
                 }
                 Err((end, message, aide)) => {
-                    err(diags, l0, c0, "texte-ouvert", message, Some(aide));
+                    err(diags, l0, c0, "open-text", message, Some(aide));
                     while i < end {
                         bump!();
                     }
@@ -352,7 +352,7 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                             diags,
                             l0,
                             c0,
-                            "nombre",
+                            "number",
                             format!("« {s} » n'est pas un nombre"),
                             Some("unités possibles : s, ms, min, m, cm, mm, deg, rad"),
                         );
@@ -377,7 +377,7 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                 push(&mut out, Tok::Word(s));
                 continue;
             }
-            err(diags, l0, c0, "caractere", format!("« {c} » ne peut pas figurer dans un calcul"), Some("un calcul utilise des nombres, des $noms, + - * / % et des fonctions comme min(a, b)"));
+            err(diags, l0, c0, "character", format!("« {c} » ne peut pas figurer dans un calcul"), Some("un calcul utilise des nombres, des $noms, + - * / % et des fonctions comme min(a, b)"));
             bump!();
             continue;
         }

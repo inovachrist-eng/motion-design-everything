@@ -16,9 +16,9 @@ origine: Motion Studio
 ---
 
 ```mdsl
-layer fond {
-  couleur #e9e4da
-  vers #c9c0b0
+layer background {
+  color #e9e4da
+  toColor #c9c0b0
 }
 layer ecran-montre {
   image $assets.rue

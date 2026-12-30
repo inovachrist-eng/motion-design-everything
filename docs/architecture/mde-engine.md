@@ -12,9 +12,10 @@ MDE v5 unifies declarative creation through **High-Level templates** (historical
 AI Agent (MCP Gateway)
   ├── discover_components / get_component_spec  → @motion-studio/component-registry
   ├── validate_mde (Zod + QA levels A/B/C)      → @motion-studio/shared-schemas + qa.ts
-  ├── patch_mde_scene / patch_mde_element       → patch.ts / scene-graph.ts
-  ├── update_mde_timeline                       → timeline.ts
+  ├── project_write (film.mdsl, edits in text)  → crates/ms-mde-lang (compiles film.mdsl into film.json)
   └── preview_mde_scenes / render_mde_project   → scripts/render-artistique.mjs (Chrome CDP + FFmpeg)
+
+Since 0.7.0, the tools that edited film.json (`patch_mde_scene`, `patch_mde_element`, `update_mde_timeline`, `apply_patch`, `rollback_mde_revision`, `refine_mde_scene`, `autofix_mde`, `upsert_chapter`, `migrate_mde_v5_to_v6`) are removed: an AI writes film.mdsl with `project_write`, in English only since 0.7.2.
 ```
 
 ---
@@ -83,7 +84,7 @@ AI Agent (MCP Gateway)
 ## 8. SDK Interfaces & MCP Tools
 
 - **SDK (`@motion-studio/artistique`)**: `compileSceneHtml`, `compileCompositionHtml`, `layoutToSceneGraph`, `evaluateTimelineAt`, `moveTrack`, `upsertKeyframe`, `compileAudioEventsToTracks`, `patchMdeScene`, `patchSceneElement`, `runStaticQa`, `resolveMdeProject`.
-- **MCP (`apps/mcp-server`)**: `discover_components`, `get_component_spec`, `validate_mde`, `patch_mde_scene`, `patch_mde_element`, `update_mde_timeline`, `preview_mde_scenes`, `render_mde_project` (async), `get_mde_render_status`, `cancel_mde_render`, plus Resources `motion://registry/components` and `motion://capabilities/artistique`.
+- **MCP (`apps/mcp-server`)**: `discover_components`, `get_component_spec`, `validate_mde`, `project_write` (film.mdsl), `preview_mde_scenes`, `render_mde_project` (async), `get_mde_render_status`, `cancel_mde_render`, plus Resources `motion://registry/components` and `motion://capabilities/artistique`.
 
 ---
 

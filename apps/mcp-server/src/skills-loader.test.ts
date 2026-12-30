@@ -30,5 +30,5 @@ it('says the essential first, in little room, and leaves out what needs the repo
   for (const [, page] of said.matchAll(/get_skill `(mde\/[a-z-]+)`/g)) if (page !== 'mde/methode') expect(loadSkillContent(page!).content.length).toBeGreaterThan(500);
   const film = forMcp(loadSkillContent('mde/film').content);
   expect(film).not.toContain('Without MCP');
-  expect(film).toContain('get_skill `mde/film-json`');
+  expect(film).toContain('get_skill `mde/settings`');
 });
