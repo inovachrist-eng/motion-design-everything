@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "version": "0.8.0",
+  "plateforme": "linux-x64",
+  "paquet": "MotionStudio-linux-x64.pack",
+  "taille_paquet": 61,
+  "fichiers": [
+    {
+      "chemin": "MotionStudio",
+      "taille": 15,
+      "sha256": "197eef33102fb834dfdc9a498ec679ca44a31c7050a4c704925ac0d3c3d91123",
+      "lance": true,
+      "debut": 0,
+      "serre": 24
+    },
+    {
+      "chemin": "moteur/a.js",
+      "taille": 15,
+      "sha256": "3879a5d930ae1999b278a3a498f7de3fd83ba8dae59330fcfa2db31c103ac21d",
+      "debut": 24,
+      "serre": 24
+    },
+    {
+      "chemin": "outils/node/bin/node",
+      "taille": 4,
+      "sha256": "545ea538461003efdc8c81c244531b003f6f26cfccf6c0073b3239fdedf49446",
+      "lance": true,
+      "debut": 48,
+      "serre": 13
+    }
+  ]
+}

@@ -133,11 +133,27 @@ Redone on 29 December at the person's request: they did not like the first attem
 | Centre | The film, in the whole space, with the light of the shot behind it |
 | Bottom | The chat bar, the same as on the home page |
 | Left | The AI's icon opens the conversation |
-| When editing | The timeline comes from below, the shot and its code come from the right. The application offers this mode when a film is opened and after a change by the AI |
+| When editing | The timeline comes from below, the shot and its code come from the right. **Watch** and **Editing** are two modes in the header of the film (key M), always in view: the window no longer asks |
 
 - The code follows the chosen shot: clicking a shot shows its lines. A mistake is stated under its line, and the film keeps its last correct version.
 - Each action of the AI is a short line that unfolds. A change shows before and after, and can be undone.
 - A change made by hand and a change by the AI go through the same path: same checks, same way back.
+
+## A window people already know how to read
+
+Requested on 30 December 2026: people found the window confusing. Seen on its pictures before the change: ten drawings without words on the left, two of them grey with no reason given; the AI to choose hidden in a small button of the bar; editing offered in three places (a question over the film, a button of the bar, the key M); no name of the program anywhere on screen.
+
+Each answer is taken from a tool people already use, so it reads at a glance:
+
+| Taken from | Here | Code |
+| --- | --- | --- |
+| VS Code, DaVinci Resolve, Claude: a side bar with words | Name of the program, then **Create** (your films, the open film by its title, the chat), **Library** (atelier, inspiration, voices), **Artificial intelligence** (models, tools), and Settings at the bottom. Ctrl B folds it to its drawings, kept in `fenetre.json` | `fenetre.rs` (`rail`), `ms-style` `rangee`, `section` |
+| VS Code, After Effects: a status bar | The AI that answers, green, or red with "click to choose one"; the video being made, which opens its film; Ctrl P; the version | `pied.rs` |
+| VS Code, Claude Code: a command palette | Ctrl P: pages, open films, actions (new film, edit a video of me, editing, theme, language, menu, shortcuts). Accents and word order do not matter | `palette.rs` |
+| Premiere, After Effects: the home screen | An empty home page says how it works in three steps, with their buttons, and offers three ways in. With films but no AI, step 1 stays at the top | `accueil.rs` (`etape`, `depart`) |
+| Premiere workspaces, Resolve pages | **Watch / Editing** in the header of a film. The question that came over the film and the "Editing" button of the bar are gone | `ecran.rs` (`tete`), `ms-style` `segment` |
+
+Not done yet: one name for the program on screen and in the README ("Motion Studio" in the window, "Motion Design Everything (MDE)" in the README) waits for the owner's choice.
 
 ## Ideas taken from "Aqui Studio"
 
@@ -158,3 +174,7 @@ Video shown by the person: an editing application made by a creator, connected t
 - Drag a picture, a sound or a 3D model into the window to add it to the film.
 - The 3D engine in the interface itself, not only in the films.
 - Opening in less than a second: to be measured.
+
+## Updates
+
+From the next release on: `nouvelle.rs` shows a band at the top of the first page when GitHub has a newer version, downloads only the changed files, and restarts into it. The settings have a row "Mises à jour". The work is in `crates/ms-maj`; see [mise-a-jour.md](mise-a-jour.md).

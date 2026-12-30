@@ -1,0 +1,4 @@
+# Public key of the Motion Studio updates: one line of base64 (32 bytes, Ed25519).
+# While no key is written here, the program installs nothing by itself: it shows the page of the release.
+# To make the key: node scripts/cle-mise-a-jour.mjs (see docs/architecture/mise-a-jour.md).
+znvyzS6sTTytSWkomnMavpP2rxUe2weF3wos8q87XIU=

@@ -85,8 +85,6 @@ pub struct Discussion {
     pub connectee: Option<bool>,
     /// How full its memory is, as it last said.
     pub memoire: Option<Memoire>,
-    /// The film has changed since the person last looked at the montage.
-    pub a_ecrit: bool,
     /// What was asked, with what the AI is told around it: kept to ask again.
     derniere: Demande,
     /// It asked to sign in before any question.
@@ -604,10 +602,6 @@ impl Discussion {
                         self.a_garder = true;
                     }
                 }
-                Evenement::Pas {
-                    genre: Some(Genre::Ecrire),
-                    ..
-                } => self.a_ecrit = true,
                 Evenement::Conso(c) => {
                     if let Some(p) = p {
                         let u = conso::Usage {

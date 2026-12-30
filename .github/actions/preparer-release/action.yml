@@ -4,10 +4,16 @@ inputs:
   niveau:
     description: auto, patch, minor ou major
     default: auto
+  cle:
+    description: La clé privée des mises à jour (secret MDE_CLE_MISE_A_JOUR). Sans elle, les listes ne sont pas signées.
+    default: ''
 outputs:
   version:
     description: La version, vide s'il n'y a rien à publier
     value: ${{ steps.version.outputs.version }}
+  mises-a-jour:
+    description: signe, sans-signature ou sans-liste
+    value: ${{ steps.signe.outputs.etat }}
 runs:
   using: composite
   steps:
@@ -35,3 +41,20 @@ runs:
         # The program must stay a program after the change.
         unzip -Z MotionStudio-linux-x64.zip MotionStudio/MotionStudio | grep -q '^-rwx'
         sha256sum MotionStudio-windows-x64.zip MotionStudio-linux-x64.zip | tee SHA256SUMS
+    # The lists of files get their version, then the owner's signature: the program installs only what it signed.
+    - if: steps.version.outputs.version != ''
+      id: signe
+      shell: bash
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+        MDE_CLE_MISE_A_JOUR: ${{ inputs.cle }}
+      run: |
+        if ls MotionStudio-*.json >/dev/null 2>&1; then
+          etat=$(node scripts/signe-manifeste.mjs --version "$VERSION" MotionStudio-*.json)
+        else
+          etat=sans-liste
+        fi
+        echo "etat=$etat" >> "$GITHUB_OUTPUT"
+        if [ "$etat" != signe ]; then
+          echo "::warning::Listes des mises à jour non signées ($etat) : la fenêtre proposera seulement la page de la release. Voir docs/architecture/mise-a-jour.md."
+        fi

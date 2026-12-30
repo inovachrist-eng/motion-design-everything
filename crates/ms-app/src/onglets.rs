@@ -12,12 +12,6 @@ use ms_agents::Modele;
 use ms_core::dis;
 use std::path::{Path, PathBuf};
 
-/// The question « montage? » is asked once a film, and again when an AI has changed it.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Montage {
-    Demande,
-    Repondu,
-}
 /// Who answers, with which model, and how hard it thinks.
 #[derive(Clone, Default)]
 pub struct Qui {
@@ -33,7 +27,6 @@ pub struct Espace {
     pub harnais: Harnais,
     pub discute: bool,
     pub barre: Barre,
-    pub demande: Montage,
     pub qui: Qui,
 }
 impl Espace {

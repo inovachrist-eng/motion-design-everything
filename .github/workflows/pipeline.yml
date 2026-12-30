@@ -30,7 +30,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: '${{ env.NODE }}' }
-      - run: node --test scripts/next-version.test.mjs
+      - run: node --test scripts/next-version.test.mjs scripts/signe-manifeste.test.mjs
       - id: v
         run: echo "version=$(node scripts/next-version.mjs)" >> "$GITHUB_OUTPUT"
 
@@ -158,9 +158,16 @@ jobs:
       - name: Programme
         run: |
           if [ "$RUNNER_OS" = Windows ]; then installeur="-p ms-colis"; fi
-          cargo build --release --locked -p ms-runtime -p ms-scene -p ms-mde-lang $installeur
+          cargo build --release --locked -p ms-runtime -p ms-scene -p ms-mde-lang -p ms-maj $installeur
       - name: Paquet
         run: node scripts/make-package.mjs --program target/release/${{ matrix.programme }} --out paquet/MotionStudio --version "essai-${{ github.run_number }}"
+      # The update from the window: the list of the files of the package, and each one compressed apart (crates/ms-maj).
+      - name: Liste et paquet des mises à jour
+        run: |
+          aide=()
+          # The removal tool is the installer without its parcel: an update brings it too, it exchanges the folders.
+          if [ "$RUNNER_OS" = Windows ]; then aide=(--en-plus "Desinstaller.exe=target/release/MotionStudio-Installer.exe"); fi
+          target/release/manifeste paquet/MotionStudio ${{ matrix.nom }} MotionStudio-${{ matrix.nom }} "${aide[@]}"
       - name: Zip (un seul fichier à lancer sous Windows, droits d'exécution gardés sous Linux)
         run: |
           cd paquet
@@ -169,7 +176,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: MotionStudio-${{ matrix.nom }}
-          path: MotionStudio-${{ matrix.nom }}.zip
+          path: |
+            MotionStudio-${{ matrix.nom }}.zip
+            MotionStudio-${{ matrix.nom }}.json
+            MotionStudio-${{ matrix.nom }}.pack
           compression-level: 0
           retention-days: 30
 

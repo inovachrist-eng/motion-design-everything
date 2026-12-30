@@ -517,6 +517,166 @@ pub fn puce(ui: &mut Ui, quoi: &str, nom: &str, choisi: bool, t: &Teintes) -> Re
     rep
 }
 
+/// A key or a chord, drawn as a small cap: `Ctrl K`. Gives back the place it took.
+pub fn raccourci(p: &Painter, droite: Pos2, mots: &str, t: &Teintes) -> Rect {
+    let g = p.layout_job(texte(mots, 11.0, 520.0, t.doux));
+    let r = Rect::from_min_size(
+        egui::pos2(droite.x - g.size().x - 12.0, droite.y - 10.0),
+        vec2(g.size().x + 12.0, 20.0),
+    );
+    p.rect_filled(r, 5.0, t.creux);
+    p.rect_stroke(r, 5.0, (1.0, t.filet), egui::StrokeKind::Inside);
+    p.galley(r.center() - g.size() / 2.0, g, t.doux);
+    r
+}
+
+/// The name of a group of rows, small and quiet, as in the side bar of an editor.
+pub fn section(ui: &mut Ui, nom: &str, t: &Teintes) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
+    ecris(
+        ui.painter(),
+        egui::pos2(r.left() + 10.0, r.bottom() - 9.0),
+        texte(nom, 11.5, 620.0, t.doux),
+    );
+}
+
+/// One line of a side bar: a drawing, a word, and on the right a key when the pointer is on it.
+/// Narrow (`large` under 60), only the drawing stays and the word shows on hover.
+pub fn rangee(
+    ui: &mut Ui,
+    quoi: &str,
+    nom: &str,
+    raccourci_mots: &str,
+    choisi: bool,
+    t: &Teintes,
+) -> Response {
+    let large = ui.available_width();
+    let (r, rep) = ui.allocate_exact_size(vec2(large, 34.0), Sense::click());
+    let actif = ui.is_enabled();
+    let ctx = ui.ctx().clone();
+    let vu = eveil(
+        &ctx,
+        rep.id.with("vu"),
+        actif && (rep.hovered() || rep.has_focus()),
+    );
+    let la = eveil(&ctx, rep.id.with("la"), choisi);
+    ui.painter()
+        .rect_filled(r, 8.0, t.creux.gamma_multiply(la.max(vu * 0.7)));
+    if la > 0.01 {
+        // A short mark on the left says where you are, as in every editor.
+        let trait_ = Rect::from_min_size(
+            egui::pos2(r.left(), r.center().y - 8.0 * la),
+            vec2(3.0, 16.0 * la),
+        );
+        ui.painter().rect_filled(trait_, 2.0, t.encre);
+    }
+    let teinte = if actif {
+        t.doux.lerp_to_gamma(t.encre, la.max(vu))
+    } else {
+        t.doux.gamma_multiply(0.45)
+    };
+    let etroit = large < 60.0;
+    let x = if etroit {
+        r.center().x
+    } else {
+        r.left() + 22.0
+    };
+    dessin(
+        ui.painter(),
+        egui::pos2(x, r.center().y),
+        quoi,
+        17.0,
+        teinte,
+    );
+    if !etroit {
+        let place = large - 54.0 - if vu > 0.5 { 52.0 } else { 0.0 };
+        let g = etiquette(
+            ui.painter(),
+            nom,
+            13.5,
+            if choisi { 600.0 } else { 520.0 },
+            teinte,
+            place,
+        );
+        ui.painter().galley(
+            egui::pos2(r.left() + 42.0, r.center().y - g.size().y / 2.0),
+            g,
+            teinte,
+        );
+        if vu > 0.5 && !raccourci_mots.is_empty() {
+            raccourci(
+                ui.painter(),
+                egui::pos2(r.right() - 8.0, r.center().y),
+                raccourci_mots,
+                t,
+            );
+        }
+    }
+    touche(ui, &rep, nom, choisi, t);
+    if etroit {
+        let dit = if raccourci_mots.is_empty() {
+            nom.to_owned()
+        } else {
+            format!("{nom}   {raccourci_mots}")
+        };
+        rep.on_hover_text(dit)
+    } else {
+        rep
+    }
+}
+
+/// Two to four choices side by side, one of them always taken: the modes of a screen.
+/// Gives back the one pressed, if it is not the one already taken.
+pub fn segment(
+    ui: &mut Ui,
+    choix: &[(&str, &str, &str)],
+    ici: usize,
+    t: &Teintes,
+) -> Option<usize> {
+    let mut pris = None;
+    let gs: Vec<_> = choix
+        .iter()
+        .map(|(_, nom, _)| ui.painter().layout_job(texte(*nom, 13.0, 580.0, t.encre)))
+        .collect();
+    let larges: Vec<f32> = gs.iter().map(|g| g.size().x + 44.0).collect();
+    let total: f32 = larges.iter().sum::<f32>() + 6.0;
+    let (fond, _) = ui.allocate_exact_size(vec2(total, 36.0), Sense::hover());
+    ui.painter().rect_filled(fond, 10.0, t.creux);
+    let mut x = fond.left() + 3.0;
+    for (i, ((quoi, nom, cle), g)) in choix.iter().zip(gs).enumerate() {
+        let r = Rect::from_min_size(egui::pos2(x, fond.top() + 3.0), vec2(larges[i], 30.0));
+        x += larges[i];
+        let rep = ui.interact(r, ui.scope_id().with(("segment", i)), Sense::click());
+        let la = eveil(ui.ctx(), rep.id.with("la"), i == ici);
+        let vu = eveil(ui.ctx(), rep.id.with("vu"), rep.hovered());
+        ui.painter()
+            .rect_filled(r, 8.0, t.surface.gamma_multiply(la));
+        let encre = t.doux.lerp_to_gamma(t.encre, la.max(vu * 0.7));
+        dessin(
+            ui.painter(),
+            egui::pos2(r.left() + 17.0, r.center().y),
+            quoi,
+            14.0,
+            encre,
+        );
+        ui.painter().galley_with_override_text_color(
+            egui::pos2(r.left() + 30.0, r.center().y - g.size().y / 2.0),
+            g,
+            encre,
+        );
+        touche(ui, &rep, nom, i == ici, t);
+        let rep = if cle.is_empty() {
+            rep
+        } else {
+            rep.on_hover_text(format!("{nom}   {cle}"))
+        };
+        if rep.clicked() && i != ici {
+            pris = Some(i);
+        }
+    }
+    pris
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

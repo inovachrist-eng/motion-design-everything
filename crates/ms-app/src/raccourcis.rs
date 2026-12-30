@@ -62,7 +62,7 @@ const FILM: [Ligne; 11] = [
     ),
     ("Ctrl E", "Ctrl E", "Exporter", "Export"),
 ];
-const RESTE: [Ligne; 12] = [
+const RESTE: [Ligne; 14] = [
     (
         "M",
         "M",
@@ -103,6 +103,18 @@ const RESTE: [Ligne; 12] = [
         "Ctrl Tab",
         "Film ouvert suivant",
         "Next open film",
+    ),
+    (
+        "Ctrl P",
+        "Ctrl P",
+        "Tout trouver : pages, films, actions",
+        "Find anything: pages, films, actions",
+    ),
+    (
+        "Ctrl B",
+        "Ctrl B",
+        "Replier ou déplier le menu",
+        "Fold or unfold the menu",
     ),
     ("F1", "F1", "Cette liste", "This list"),
 ];
@@ -153,10 +165,15 @@ pub fn aide(ctx: &Context, ouvert: &mut bool, t: &Teintes) {
                             .clicked();
                     });
                     let moitie = (large - 52.0) / 2.0;
-                    for (a, b) in FILM.iter().zip(&RESTE) {
+                    // Two columns that need not be as long as each other.
+                    for i in 0..FILM.len().max(RESTE.len()) {
                         let (r, _) =
                             ui.allocate_exact_size(vec2(large - 52.0, 31.0), Sense::hover());
-                        for (k, x) in [(a, r.left()), (b, r.left() + moitie + 14.0)] {
+                        let cotes = [
+                            (FILM.get(i), r.left()),
+                            (RESTE.get(i), r.left() + moitie + 14.0),
+                        ];
+                        for (k, x) in cotes.into_iter().filter_map(|(k, x)| Some((k?, x))) {
                             let (cle, dit) = (l(k.0, k.1), l(k.2, k.3));
                             let g = ui.painter().layout_job(chiffres(cle, 12.5, t.encre));
                             let fond = Rect::from_min_size(

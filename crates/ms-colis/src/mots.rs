@@ -91,6 +91,7 @@ mots! {
     SANS_COLIS: "Ce fichier ne contient pas Motion Studio : télécharge-le de nouveau.", "This file does not contain Motion Studio: download it again.";
     SANS_FENETRE: "La page d'installation ne s'ouvre pas sur cet ordinateur. Lance ce fichier avec --silencieux pour installer sans elle.", "The setup page does not open on this computer. Run this file with --silencieux to install without it.";
     ABIME: "Le fichier d'installation est abîmé : télécharge-le de nouveau.", "The setup file is damaged: download it again.";
+    RIEN_A_APPLIQUER: "Aucune mise à jour n'est prête dans ce dossier : Motion Studio reste comme il était.", "No update is ready in this folder: Motion Studio stays as it was.";
 }
 
 /// « 512 Mo », « 1,4 Go ».

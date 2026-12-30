@@ -52,7 +52,7 @@ Une autre, en français : [Le point sur les i](https://cdn.jsdelivr.net/gh/inova
 | Étape | Ce que tu fais |
 | --- | --- |
 | **1. Télécharger** | Le zip de ton système dans la [dernière version](https://github.com/inovachrist-eng/motion-design-everything/releases/latest) : environ 170 Mo pour Windows, 210 Mo pour Linux |
-| **2. Installer** | Windows : lance `MotionStudio-Installer.exe`. Linux : `./MotionStudio`. La fenêtre s'ouvre |
+| **2. Installer** | Windows : lance `MotionStudio-Installer.exe`. Linux : `./MotionStudio`. La fenêtre s'ouvre. Ensuite, elle propose seule les nouvelles versions et ne télécharge que les fichiers changés |
 | **3. Brancher ton IA** | Page **Modèles** : un compte, une clé ou un modèle de ton PC. Pour Claude Code, Cursor, Gemini ou Windsurf : **Réglages**, « Copier pour Claude Code » ou « Copier pour une autre IA » |
 | **4. Demander** | Écris ton idée dans la barre du bas, avec le sujet, la durée et les faits. Ou appuie sur **Monter une vidéo de moi** |
 

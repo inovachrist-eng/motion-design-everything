@@ -160,29 +160,7 @@ impl Colis {
     }
 }
 
-/// Every file under `d`, by its path from it, with `/`.
-pub fn fichiers_de(d: &Path) -> io::Result<Vec<String>> {
-    fn va(d: &Path, avant: &str, tous: &mut Vec<String>) -> io::Result<()> {
-        for e in std::fs::read_dir(d)? {
-            let e = e?;
-            let nom = e
-                .file_name()
-                .into_string()
-                .map_err(|_| faute("nom de fichier illisible"))?;
-            let nom = format!("{avant}{nom}");
-            if e.file_type()?.is_dir() {
-                va(&e.path(), &format!("{nom}/"), tous)?;
-            } else {
-                tous.push(nom);
-            }
-        }
-        Ok(())
-    }
-    let mut tous = Vec::new();
-    va(d, "", &mut tous)?;
-    tous.sort();
-    Ok(tous)
-}
+pub use ms_maj::place::fichiers_de;
 
 /// Packs `dossier` behind `outil`, in `vers`.
 pub fn emballe(

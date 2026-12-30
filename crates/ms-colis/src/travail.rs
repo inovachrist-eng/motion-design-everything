@@ -92,6 +92,35 @@ pub fn pose(d: &Demande, stop: &AtomicBool, dit: &dyn Fn(Etape, f32)) -> io::Res
     Ok(gardes)
 }
 
+/// Puts in place the version that Motion Studio made ready in `.nouveau` (`ms_maj`), once it has left.
+/// Run by the `Desinstaller.exe` of that new version, copied out of the folder, with `--appliquer`.
+pub fn applique(d: &Path, traces: &Traces) -> io::Result<usize> {
+    if ms_maj::offre::prete(d).is_none() {
+        return Err(faute(mots::RIEN_A_APPLIQUER.dit()));
+    }
+    if !systeme::en_marche(d).is_empty() {
+        systeme::ferme(d)?;
+    }
+    let gardes = place::echange(d).inspect_err(|_| place::abandonne(d))?;
+    let version = place::version_de(d).unwrap_or_default();
+    let poids = colis::fichiers_de(d)?
+        .iter()
+        .filter_map(|f| std::fs::metadata(d.join(f)).ok())
+        .map(|m| m.len())
+        .sum();
+    traces.inscris(d, &version, poids)?;
+    Ok(gardes)
+}
+
+/// Starts the program of `d` again, for the person: after an update they asked for.
+pub fn relance(d: &Path) {
+    // With its window: the person clicked in it a moment ago.
+    let _ = std::process::Command::new(d.join(place::PROGRAMME))
+        .arg("--open")
+        .current_dir(d)
+        .spawn();
+}
+
 /// Takes the program away. `tout`: the folder of its settings, when the person wants them gone too.
 pub fn retire(
     dossier: &Path,

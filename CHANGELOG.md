@@ -2,6 +2,24 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.7.5]
+
+### Added
+- **Updates from the window (`crates/ms-maj`).** The program checks GitHub for the latest release automatically every 10 minutes while open (off in Réglages > Mises à jour or with `MDE_SANS_MISE_A_JOUR=1`), shows a banner with the notes and size to download, fetches only changed files from a per-file compressed pack (HTTP Range), verifies each file against a list signed with the owner's Ed25519 key, prepares the new version in `.nouveau`, displays a dedicated waiting screen during download and restart (with background option), and exchanges the folders at restart. Windows: the new `Desinstaller.exe --appliquer --dossier X --relancer` does the exchange once Motion Studio closes. Linux: the window exchanges, a shell restarts it. Unsigned, foreign-signed, older or other-system lists are never installed. See `docs/architecture/mise-a-jour.md`.
+- **Release lists and packs.** `pipeline.yml` makes `MotionStudio-<os>.json` and `.pack` with the new `manifeste` program; `preparer-release` writes the version and signs them (`scripts/signe-manifeste.mjs`, secret `MDE_CLE_MISE_A_JOUR`); `release.yml` publishes them when signed. `scripts/cle-mise-a-jour.mjs` makes the key, once, on the owner's computer.
+
+### Changed
+- **`place.rs` moved from `ms-colis` to `ms-maj`.** The installer and the update share the same exchange of folders; its tests with real parcels stay in `crates/ms-colis/src/place_tests.rs`.
+- **A window that explains itself (`feat/interface-claire`).** People found the window confusing; it now borrows the layout of the tools they already know.
+  - **A named side bar**, as in VS Code or DaVinci Resolve: the name of the program, then three groups (Create, Library, Artificial intelligence), each place with its word and its shortcut. Ctrl B folds it to its drawings, and the choice is kept.
+  - **A status bar** at the very bottom, as in a code editor: the AI that answers (or a click to choose one), the video being made, update status, and the version.
+  - **Ctrl P finds anything**: pages, open films and actions, typed without accents and in any order.
+  - **"Getting started" on an empty home page**, as on the first screen of a video editor: choose your AI, describe your film, watch then make the video, and three ways in (an idea, a video of me, a video I like). With films but no AI, the first step stays at the top.
+  - **Watch and Editing are two modes in the header of a film**, as the workspaces of a video editor, always in view.
+
+### Removed
+- The question "Switch to editing?" that came up over the film, and the "Editing" button of the request bar: the mode switch in the header replaces both.
+
 ## [0.7.4]
 
 ### Changed

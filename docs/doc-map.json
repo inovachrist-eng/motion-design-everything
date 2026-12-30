@@ -40,6 +40,12 @@
       "docs": ["README.md", "docs/ARCHITECTURE.md", "docs/COMMENT_CA_MARCHE.md"]
     },
     {
+      "name": "Updates from the window",
+      "codePrefixes": ["crates/ms-maj/", "scripts/signe-manifeste.mjs", "scripts/cle-mise-a-jour.mjs"],
+      "severity": "mandatory",
+      "docs": ["docs/architecture/mise-a-jour.md"]
+    },
+    {
       "name": "MCP Server & Shared Schemas",
       "codePrefixes": ["apps/mcp-server/", "packages/shared-schemas/"],
       "severity": "mandatory",
