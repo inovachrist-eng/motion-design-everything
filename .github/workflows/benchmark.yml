@@ -19,7 +19,7 @@ on:
         options: [sans-ia, essai]
       version:
         description: Version publiée de Motion Studio (étiquette de release)
-        default: v0.7.4
+        default: v0.7.3
       sujet:
         description: Sujet du benchmark (B02 = NEXORA, le seul déjà mesuré)
         type: choice
@@ -49,13 +49,13 @@ permissions:
 
 jobs:
   essai:
-    name: Benchmark · ${{ inputs.mode || 'sans-ia' }} · ${{ inputs.sujet || 'B02' }} · ${{ inputs.version || 'v0.7.4' }}
+    name: Benchmark · ${{ inputs.mode || 'sans-ia' }} · ${{ inputs.sujet || 'B02' }} · ${{ inputs.version || 'v0.7.3' }}
     # The Linux package is made and tried on 22.04 (pipeline.yml): the same system here.
     runs-on: ubuntu-22.04
     timeout-minutes: 130
     env:
       MODE: ${{ inputs.mode || 'sans-ia' }}
-      VERSION: ${{ inputs.version || 'v0.7.4' }}
+      VERSION: ${{ inputs.version || 'v0.7.3' }}
       SUJET: ${{ inputs.sujet || 'B02' }}
       MODELE: ${{ inputs.modele || 'claude-opus-5-6' }}
       EFFORT: ${{ inputs.effort || 'defaut' }}
@@ -108,7 +108,7 @@ jobs:
           node benchmark/verifier-machine.mjs "$TRAVAIL"
 
       - name: Les mesures, rejouées sur des données d'essai
-        run: node --test benchmark/mesure.test.mjs benchmark/comparer.test.mjs benchmark/json-vs-mdsl.test.mjs
+        run: MDE_LANG_BIN="$HOMEESSAIS/programme/outils/langage/mde-lang" node --test benchmark/mesure.test.mjs benchmark/comparer.test.mjs benchmark/json-vs-mdsl.test.mjs
 
       - name: Claude Code
         run: |

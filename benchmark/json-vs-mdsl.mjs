@@ -83,6 +83,10 @@ function findMdeLangBinary() {
     const custom = path.resolve(ROOT, process.argv[idx + 1]);
     if (fs.existsSync(custom)) return { path: custom, profile: custom.includes('release') ? 'release' : 'debug' };
   }
+  if (process.env.MDE_LANG_BIN) {
+    const envPath = path.resolve(ROOT, process.env.MDE_LANG_BIN);
+    if (fs.existsSync(envPath)) return { path: envPath, profile: envPath.includes('debug') ? 'debug' : 'release' };
+  }
   const exe = process.platform === 'win32' ? 'mde-lang.exe' : 'mde-lang';
   const release = path.join(ROOT, 'target', 'release', exe);
   const debug = path.join(ROOT, 'target', 'debug', exe);
