@@ -77,7 +77,16 @@ export async function keepSound(root: string, got: { file: string; card: string;
   };
 }
 
-export function registerSoundTools(server: McpServer): void {
+export interface SoundToolDeps {
+  downloadMedia?: typeof downloadMedia;
+  fetch?: typeof fetch;
+  folderOf?: typeof folderOf;
+}
+
+export function registerSoundTools(server: McpServer, deps: SoundToolDeps = {}): void {
+  const dl = deps.downloadMedia ?? downloadMedia;
+  const httpFetch = deps.fetch ?? globalThis.fetch;
+  const resolveFolder = deps.folderOf ?? folderOf;
   const atelierSounds = async (q: string) => (await known(q, 8, 'son')).map((c) => ({ id: c.id, name: c.name }));
 
   server.tool('sound_find', 'Find real sounds for one moment. The atelier is a memory, never a limit: it answers first with what the person already has, and the free catalogues are searched every time beside it: Openverse (most of Freesound) and Wikimedia Commons, CC0, public domain or CC BY only. Name it concretely ("glass shatter", "keyboard typing", "soft whoosh"), never "dramatic sound". A sound of the atelier: atelier_use, then `cue <second> <id>`. A sound of a catalogue: sound_keep. Nothing fits: sound_make.', {
@@ -104,8 +113,8 @@ export function registerSoundTools(server: McpServer): void {
     try {
       if (!/^(openverse:audio:|commons:File:)/.test(id)) throw new Error('Give an id found by sound_find');
       if (id.startsWith('openverse:')) { const may = mayAskOpenverse(); if (!may.ok) throw new Error(may.wait); }
-      const root = await folderOf(project);
-      const got = await downloadMedia(id, { outDir: path.join(root, 'sons'), name: slug(name), maxMB: 20 });
+      const root = await resolveFolder(project);
+      const got = await dl(id, { outDir: path.join(root, 'sons'), name: slug(name), maxMB: 20 });
       if (!fitsAFilm(got.license)) { fs.rmSync(got.file, { force: true }); fs.rmSync(got.card, { force: true }); throw new Error(`Refused: ${got.license} is not CC0 nor CC BY`); }
       return reply(await keepSound(root, { file: got.file, card: got.card, licence: got.license, name, words, when }));
     } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
@@ -119,8 +128,8 @@ export function registerSoundTools(server: McpServer): void {
     try {
       const key = process.env.ELEVENLABS_API_KEY;
       if (!key) throw new Error('ELEVENLABS_API_KEY is not set: the person sets it to make sounds with their ElevenLabs account. Until then: sound_find, or compute the sound (get_skill mde/son)');
-      const root = await folderOf(project);
-      const res = await fetch('https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128', {
+      const root = await resolveFolder(project);
+      const res = await httpFetch('https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128', {
         method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(120_000),
         body: JSON.stringify({ text: prompt, ...(seconds ? { duration_seconds: seconds } : {}), ...(loop ? { loop: true } : {}) }),
       });
@@ -137,9 +146,12 @@ export function registerSoundTools(server: McpServer): void {
     } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
-  server.tool('check_film_sound', 'Before the render, what a sound director would say of the film: each sound with its second and where it comes from, the cuts, sounds that do not exist, sounds a few frames off a cut, too many sounds or none, a music that will cover the voice, and the sounds of the atelier the film leaves aside. Reads film.json as project_write left it; changes nothing.', {
+  server.tool('check_film_sound', 'Before the render, what a sound director would say of the film: each sound with its second and where it comes from, the cuts, sounds that do not exist, sounds a few frames off a cut, too many sounds or none, a music that will cover the voice, and the sounds of the atelier the film leaves aside. Compiles and reads film.mdsl; changes nothing.', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'),
   }, async ({ project }) => {
-    try { return reply(await filmSound(await folderOf(project), atelierSounds)); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
+    try {
+      const res = await filmSound(await resolveFolder(project), atelierSounds);
+      return reply(res, 'ok' in res && res.ok === false);
+    } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 }

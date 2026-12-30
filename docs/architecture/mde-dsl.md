@@ -223,3 +223,8 @@ Depuis la 0.7.2, `film.mdsl` s'écrit entièrement en anglais : les mots du lang
 - Les codes d'erreur sont anglais (`duplicate`, `unknown-name`, `promise-broken`…). Les messages suivent toujours `--lang`.
 - Vérifié : chaque film du dépôt réécrit en anglais donne exactement le même `film.json` qu'avant ; un test compile chaque bloc `mdsl` des skills ; un test TypeScript écrit un film en anglais et le recompile à l'identique.
 - Reste en français, hors du langage : les noms et réglages des composants de l'atelier (`grand-chiffre`, `presentateur`, `couleur`…), les fonctions WGSL du moteur 3D (`fn forme`, `TOUR`), les dossiers d'un projet (`medias/`, `donnees/`, `voix/`) et les props reçues par un composant (`duree`, `temps`). Les changer touche le code des composants et le rendu : c'est une étape à part.
+
+## 12. Genres sonores en anglais (0.7.4)
+
+- `direction { genre … }` est déclaré dans `schemas/mdsl-words.txt` (`[direction]` / `[values genre]`) et vérifié par `crates/ms-mde-lang/src/words.rs` : `tutorial`, `product`, `ad`, `social`, `documentary`, `story`, `music-video`, `data`, `lesson`, `trailer`, `event`, `ambient`.
+- Aucun alias français (`tuto`, `pub`, `cours`…) n'est accepté : une valeur inconnue produit une erreur `unknown-value` à sa ligne, avec la liste des genres valides en suggestion.

@@ -53,7 +53,7 @@ Measure it on the MP4, do not assume it. Louder than −13 is turned down by the
 
 ## In film.mdsl (0.7.3)
 
-- `direction { genre tuto }`: the kind of film sets the loudness, how many strong sounds and how far the music stays under the voice ([son-genres.md](son-genres.md)).
+- `direction { genre tutorial }`: the kind of film sets the loudness, how many strong sounds and how far the music stays under the voice ([son-genres.md](son-genres.md)).
 - `direction { … }`: `loudness` (−14 social, −16 default, wins over the genre; mastered whole-film at −1 dBTP without per-scene jumps), `audioTrack`, `soundtrack`, `music`, `soundbeds` (may now coexist cleanly), `bpm`. Details: [settings.md](settings.md).
 - `cue 2.4s impact-sub-sismique { volume -6dB, pitch 0.9 }` in a scene: accepts a project file (`./sons/hit.wav`), an atelier sound id, or built-in names (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`, `tick-packet`, `strike-red`, `impact-sub`, `metal-thud`, `servo-lock`).
 - `cue $voice.budget impact-sub-sismique` on a word (`#2` the second time), `cue $beat.9 …` on the 9th beat (needs `bpm`).

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectSceneSfxEvents, resolveCueSound } from '../sfx.ts';
-import { attackOf, creditFor, cueSecond, GENRES, needsCredit, soundCredits, soundNotes, transcriptWords, writeCredits, xfadeStarts } from '../son.ts';
+import { attackOf, creditFor, cueSecond, genreOf, GENRES, needsCredit, soundCredits, soundNotes, transcriptWords, writeCredits, xfadeStarts } from '../son.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-son-'));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -90,10 +90,11 @@ describe('the notes before the render', () => {
   });
   it('follows the kind of film', () => {
     const seven = [1, 2, 3, 5, 6, 7, 9].map((t) => at(t));
-    expect(soundNotes({ ...base, events: seven, genre: 'pub' })).toEqual([]);
-    expect(soundNotes({ ...base, events: [at(1), at(2), at(3)], voiceMusicGapDb: 24, genre: 'cours' }).map((n) => n.code)).toEqual(['trop-de-sons']);
-    expect(soundNotes({ ...base, events: [at(1)], voiceMusicGapDb: 16, genre: 'tuto' }).map((n) => n.code)).toEqual(['musique-sur-voix']);
-    expect(soundNotes({ ...base, events: [], hasVoice: false, genre: 'ambiance' })).toEqual([]);
+    expect(soundNotes({ ...base, events: seven, genre: 'ad' })).toEqual([]);
+    expect(soundNotes({ ...base, events: [at(1), at(2), at(3)], voiceMusicGapDb: 24, genre: 'lesson' }).map((n) => n.code)).toEqual(['trop-de-sons']);
+    expect(soundNotes({ ...base, events: [at(1)], voiceMusicGapDb: 16, genre: 'tutorial' }).map((n) => n.code)).toEqual(['musique-sur-voix']);
+    expect(soundNotes({ ...base, events: [], hasVoice: false, genre: 'ambient' })).toEqual([]);
+    expect(genreOf('tuto')).toBeUndefined();
     expect(Object.keys(GENRES).length).toBeGreaterThanOrEqual(10);
     // The page of the guide says the same numbers as the check.
     const page = fs.readFileSync(path.resolve(import.meta.dirname, '../../../../.agents/skills/mde/references/son-genres.md'), 'utf8');

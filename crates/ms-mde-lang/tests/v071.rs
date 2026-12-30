@@ -209,3 +209,31 @@ scene s1 "Intro" 5s {
         "unexpected audio errors: {audio_errors:?}"
     );
 }
+
+#[test]
+fn direction_genre_english_only_validated() {
+    let valid = "mde 5\ntitle \"Genre OK\"\ndirection {\n    genre tutorial\n}\nscene s1 \"Intro\" 3s {\n    narrationMode silent\n}\n";
+    let val = compile_ok(valid);
+    assert_eq!(
+        val.get("direction")
+            .and_then(|d| d.get("genre"))
+            .and_then(|g| g.as_str()),
+        Some("tutorial")
+    );
+
+    for bad in ["banana", "tuto"] {
+        let src = format!(
+            "mde 5\ntitle \"Genre Bad\"\ndirection {{\n    genre {bad}\n}}\nscene s1 \"Intro\" 3s {{\n    narrationMode silent\n}}\n"
+        );
+        let out = ms_mde_lang::compile_source(&src, "film.mdsl", None);
+        let errs: Vec<_> = out.diags.iter().filter(|d| d.is_error()).collect();
+        assert_eq!(errs.len(), 1, "expected 1 error for {bad}: {errs:?}");
+        let err = errs[0];
+        assert_eq!(err.line, 4, "expected line 4 for {bad}: {err:?}");
+        let sug = err.aide.as_deref().unwrap_or("");
+        assert!(
+            sug.contains("tutorial") && sug.contains("product") && sug.contains("ambient"),
+            "suggestion for {bad} should list valid genres: {sug:?}"
+        );
+    }
+}

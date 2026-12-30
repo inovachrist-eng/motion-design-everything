@@ -2,6 +2,18 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.7.4]
+
+### Changed
+- **Sound tool permissions (`crates/ms-agents/src/permis.rs`).** `sound_make` now asks for confirmation (`Demande`) because it spends the user's ElevenLabs credits; `sound_keep` and `sound_find` are noted (`Note`) like `download_media`.
+- **English-only sound genres (no French aliases).** `GENRES` in `packages/artistique/src/son.ts`, `schemas/mdsl-words.txt` (`[direction]` / `[values genre]`), and the skill references (`son-genres.md`, `son-design.md`, `son.md`) now use: `tutorial`, `product`, `ad`, `social`, `documentary`, `story`, `music-video`, `data`, `lesson`, `trailer`, `event`, `ambient`.
+- **Compiler validation for `direction.genre`.** `ms-mde-lang` rejects unknown or French genre names at their source line and lists the valid English genres in its suggestion.
+
+### Fixed
+- **`filmSound` compiles `film.mdsl` first.** `apps/mcp-server/src/film-sound.ts` calls `compileFilm(root)` before reading the compiled file, returns its errors verbatim, and returns `missing(root)` instead of throwing `ENOENT` when `film.mdsl` is absent. `check_film_sound` now documents `film.mdsl`.
+- **Program-generated file guards (`crates/ms-films/src/source.rs`).** `is_made` now also matches `film.old-*.json`, `*.film.old-*.json`, `.film.json.sha256`, and `.*.film.json.sha256`.
+- **`artistique-sdk` skill.** Removed the obsolete JSON `ArtistiqueVideoSpec` contract and directed film authoring to `film.mdsl` via the `mde` skill.
+
 ## [0.7.3]
 
 ### Added

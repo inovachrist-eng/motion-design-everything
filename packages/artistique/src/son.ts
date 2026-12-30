@@ -12,22 +12,22 @@ export const AUDIO_FILE = /\.(wav|mp3|ogg|oga|flac|m4a|aac|opus)$/i;
 export const COMPUTED_SOUNDS: readonly SfxKind[] = ['whoosh-pan', 'pop-card', 'tick-packet', 'strike-red', 'stamp-thud', 'chime-ok', 'type-key'];
 /**
  * How the sound behaves in each kind of film: the loudness of the whole, how many strong sounds in 30 s, how far the
- * music stays under the voice. Written `direction { genre tuto }`; `loudness` still wins when the film gives it.
+ * music stays under the voice. Written `direction { genre tutorial }`; `loudness` still wins when the film gives it.
  */
 export interface SoundGenre { loudness: number; strongPer30s: number; musicUnderVoiceDb: number; say: string }
 export const GENRES: Record<string, SoundGenre> = {
-  tuto: { loudness: -16, strongPer30s: 4, musicUnderVoiceDb: 20, say: 'A tutorial: the voice first, music far under it, a click on each action shown, one sound per step' },
-  produit: { loudness: -14, strongPer30s: 6, musicUnderVoiceDb: 14, say: 'A product launch: music that rises to the reveal, a hit on the name, light interface sounds' },
-  pub: { loudness: -14, strongPer30s: 8, musicUnderVoiceDb: 12, say: 'An advert of 15 to 30 s: dense, a sound on each cut that matters, a silence before the brand' },
-  reseau: { loudness: -14, strongPer30s: 6, musicUnderVoiceDb: 14, say: 'A social clip: sound from the first picture, the words stressed, a clean end without a last boom' },
-  documentaire: { loudness: -16, strongPer30s: 3, musicUnderVoiceDb: 18, say: 'A documentary: places heard (street, wind, room), few effects, music that waits for the voice' },
-  histoire: { loudness: -16, strongPer30s: 4, musicUnderVoiceDb: 16, say: 'A story: the music follows the emotion, one silence at the turn, a sound for each event of the plot' },
-  clip: { loudness: -14, strongPer30s: 3, musicUnderVoiceDb: 10, say: 'A music film or showreel: the music leads, the cuts fall on its beats, very few added sounds' },
-  donnees: { loudness: -16, strongPer30s: 5, musicUnderVoiceDb: 18, say: 'Figures explained: a soft tick when a figure lands, never on each digit, calm music' },
-  cours: { loudness: -16, strongPer30s: 2, musicUnderVoiceDb: 22, say: 'A long lesson: the voice alone or nearly, music only between parts, almost no effects' },
+  tutorial: { loudness: -16, strongPer30s: 4, musicUnderVoiceDb: 20, say: 'A tutorial: the voice first, music far under it, a click on each action shown, one sound per step' },
+  product: { loudness: -14, strongPer30s: 6, musicUnderVoiceDb: 14, say: 'A product launch: music that rises to the reveal, a hit on the name, light interface sounds' },
+  ad: { loudness: -14, strongPer30s: 8, musicUnderVoiceDb: 12, say: 'An advert of 15 to 30 s: dense, a sound on each cut that matters, a silence before the brand' },
+  social: { loudness: -14, strongPer30s: 6, musicUnderVoiceDb: 14, say: 'A social clip: sound from the first picture, the words stressed, a clean end without a last boom' },
+  documentary: { loudness: -16, strongPer30s: 3, musicUnderVoiceDb: 18, say: 'A documentary: places heard (street, wind, room), few effects, music that waits for the voice' },
+  story: { loudness: -16, strongPer30s: 4, musicUnderVoiceDb: 16, say: 'A story: the music follows the emotion, one silence at the turn, a sound for each event of the plot' },
+  'music-video': { loudness: -14, strongPer30s: 3, musicUnderVoiceDb: 10, say: 'A music film or showreel: the music leads, the cuts fall on its beats, very few added sounds' },
+  data: { loudness: -16, strongPer30s: 5, musicUnderVoiceDb: 18, say: 'Figures explained: a soft tick when a figure lands, never on each digit, calm music' },
+  lesson: { loudness: -16, strongPer30s: 2, musicUnderVoiceDb: 22, say: 'A long lesson: the voice alone or nearly, music only between parts, almost no effects' },
   trailer: { loudness: -14, strongPer30s: 8, musicUnderVoiceDb: 10, say: 'A trailer: rises, silences, low hits on the titles, the loudest moment kept for the end' },
-  evenement: { loudness: -16, strongPer30s: 3, musicUnderVoiceDb: 16, say: 'An invitation or an event: warm music, a chime on the date and the place, nothing that rushes' },
-  ambiance: { loudness: -18, strongPer30s: 1, musicUnderVoiceDb: 20, say: 'A calm loop or a meditation: one ambience that breathes, no hit, a long fade' },
+  event: { loudness: -16, strongPer30s: 3, musicUnderVoiceDb: 16, say: 'An invitation or an event: warm music, a chime on the date and the place, nothing that rushes' },
+  ambient: { loudness: -18, strongPer30s: 1, musicUnderVoiceDb: 20, say: 'A calm loop or a meditation: one ambience that breathes, no hit, a long fade' },
 };
 export const genreOf = (name: unknown): SoundGenre | undefined => (typeof name === 'string' ? GENRES[name] : undefined);
 
@@ -181,7 +181,7 @@ export function soundNotes(input: { events: SoundEvent[]; problems: string[]; cu
   const most = Math.max(per30, Math.round((input.durationSec / 30) * per30));
   const strong = input.events.filter((e) => !/click|key|tick|typing|type-key/.test(e.name)).length;
   if (strong > most) notes.push({ code: 'trop-de-sons', say: `${strong} sounds for ${r2(input.durationSec)} s: keep the ${most} strongest moments${genre ? ` (${input.genre})` : ''}, a sound on everything is a sound on nothing` });
-  if (!input.events.length && (input.hasVoice || input.hasMusic) && input.durationSec >= 6 && input.genre !== 'ambiance') notes.push({ code: 'aucun-son', say: 'No sound moment: list the 3 to 6 moments that deserve one (get_skill mde/son-design), then sound_find' });
+  if (!input.events.length && (input.hasVoice || input.hasMusic) && input.durationSec >= 6 && input.genre !== 'ambient') notes.push({ code: 'aucun-son', say: 'No sound moment: list the 3 to 6 moments that deserve one (get_skill mde/son-design), then sound_find' });
   const under = genre?.musicUnderVoiceDb ?? 14;
   if (input.hasVoice && input.hasMusic && typeof input.voiceMusicGapDb === 'number' && input.voiceMusicGapDb < under) {
     notes.push({ code: 'musique-sur-voix', say: `The music is only ${r2(input.voiceMusicGapDb)} dB under the voice: it may cover the words (measured on the files; the lowering under the voice takes little off). Lower music.volume to be at least ${under} dB under the voice${genre ? ` for this kind of film` : ''}` });

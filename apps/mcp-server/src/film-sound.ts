@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { collectSceneSfxEvents, resolveCueSound } from '../../../packages/artistique/src/sfx.ts';
 import { attackOf, genreOf, GENRES, loudnessOf, soundNotes, transcriptWords, xfadeStarts, type SoundEvent, type SoundNote } from '../../../packages/artistique/src/son.ts';
+import { compileFilm, missing } from './project-files.ts';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -11,11 +12,20 @@ interface Scene { id?: string; key?: string; durationSec?: number; minDuration?:
 interface Film { fps?: number; direction?: { genre?: string; audioTrack?: string; soundtrack?: string; sfx?: boolean; bpm?: number; music?: { path?: string; volume?: number }; defaultTransition?: { type?: string; duration?: number } }; music?: { path?: string; volume?: number }; imports?: { data?: Record<string, unknown> }; scenes?: Scene[] }
 
 /**
- * What a sound director would say of film.json before the render: sounds that do not exist, sounds off a cut, too
- * many or none, a music over the voice, and the sounds of the atelier the film does not use. Never changes the film.
+ * What a sound director would say of film.mdsl before the render: compiles film.mdsl first, then checks for sounds
+ * that do not exist, sounds off a cut, too many or none, a music over the voice, and the sounds of the atelier the
+ * film does not use. Never changes the film.
  */
-export async function filmSound(root: string, atelier: (q: string) => Promise<{ id: string; name: string }[]> = async () => []): Promise<{ sounds: { at: number; hits: number; name: string; from: string }[]; cuts: number[]; notes: SoundNote[]; genre?: string; atelier?: { id: string; name: string }[] }> {
-  const film = JSON.parse(fs.readFileSync(path.join(root, 'film.json'), 'utf8')) as Film;
+export async function filmSound(
+  root: string,
+  atelier: (q: string) => Promise<{ id: string; name: string }[]> = async () => [],
+  compile: (root: string) => Promise<Record<string, unknown> | null> = compileFilm,
+): Promise<Record<string, unknown> | { sounds: { at: number; hits: number; name: string; from: string }[]; cuts: number[]; notes: SoundNote[]; genre?: string; atelier?: { id: string; name: string }[] }> {
+  const compiled = await compile(root);
+  if (compiled && compiled.ok === false) return compiled;
+  const madePath = path.join(root, 'film.json');
+  if (!fs.existsSync(madePath)) return { ok: false, errors: [missing(root)] };
+  const film = JSON.parse(fs.readFileSync(madePath, 'utf8')) as Film;
   const scenes = film.scenes ?? [];
   const durations = scenes.map((s) => Number(s.durationSec ?? s.minDuration ?? 5));
   const master = Boolean(film.direction?.audioTrack || film.direction?.soundtrack);

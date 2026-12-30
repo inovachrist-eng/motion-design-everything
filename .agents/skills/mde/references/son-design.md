@@ -41,7 +41,7 @@ Before the render, `check_film_sound`: fix what it says. After the render, `chec
 
 | Check | Aim | Seen |
 | --- | --- | --- |
-| Whole film | −14 LUFS (social) or −16, set by `direction.genre` or `loudness` | … |
+| Whole film | −14 LUFS (`social`, `product`, `ad`, `music-video`, `trailer`) or −16 (`tutorial`, default), set by `direction { genre … }` ([son-genres.md](son-genres.md)) or `loudness` | … |
 | Peak | under −1 dB | … |
 | Sync | each strong moment within 2 frames of its picture | … |
 | Balance | music 14 to 20 dB under the voice, measured in the pauses | … |

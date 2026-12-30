@@ -421,15 +421,17 @@ mod tests {
     #[test]
     fn its_own_tools_are_free_and_those_of_others_are_asked() {
         let m = Mains::new(".".into(), vec![], vec![]);
-        let a = |s: &str| {
-            m.avis(
-                "appeler_outil",
-                &json!({"serveur": s, "outil": "project_render"}),
-            )
-        };
+        let a = |s: &str, o: &str| m.avis("appeler_outil", &json!({"serveur": s, "outil": o}));
         assert_eq!(m.avis("ecrire_plan", &json!({})), Avis::Oui);
-        assert_eq!(a("motion-studio"), Avis::Oui);
-        assert!(matches!(a("autre"), Avis::Demande(_)));
+        assert_eq!(a("motion-studio", "project_render"), Avis::Oui);
+        assert!(matches!(a("motion-studio", "sound_make"), Avis::Demande(_)));
+        assert!(matches!(a("motion-studio", "sound_keep"), Avis::Note(_)));
+        assert!(matches!(a("motion-studio", "sound_find"), Avis::Note(_)));
+        assert!(matches!(
+            a("motion-studio", "download_media"),
+            Avis::Note(_)
+        ));
+        assert!(matches!(a("autre", "project_render"), Avis::Demande(_)));
     }
 
     #[test]
@@ -481,7 +483,14 @@ mod tests {
         fais("ecrire_film", json!({"code": autre, "remplace": true})).unwrap();
         assert_eq!(lu("film.mdsl"), format!("{autre}\n"));
 
-        for f in ["../x", "C:/Windows/win.ini", "/etc/passwd", "film.json"] {
+        for f in [
+            "../x",
+            "C:/Windows/win.ini",
+            "/etc/passwd",
+            "film.json",
+            "film.old-20261230-111900.json",
+            ".film.json.sha256",
+        ] {
             assert!(fais("lire_fichier", json!({"fichier": f})).is_err(), "{f}");
         }
         assert!(fais("lire_fichier", json!({"fichier": "film.mdsl"})).is_ok());
