@@ -81,3 +81,6 @@ entrainement/*
 
 # Python caches
 __pycache__/
+
+# Personal local docs and secrets (never committed)
+perso/
