@@ -13,6 +13,7 @@ dirs = "6"
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "accesskit", "clipboard"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 ms-core = { path = "../ms-core" }
+ms-maj = { path = "../ms-maj" }
 ms-style = { path = "../ms-style" }
 raw-window-handle = "0.6"
 sha2.workspace = true

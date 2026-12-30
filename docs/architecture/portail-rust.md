@@ -158,3 +158,7 @@ Video shown by the person: an editing application made by a creator, connected t
 - Drag a picture, a sound or a 3D model into the window to add it to the film.
 - The 3D engine in the interface itself, not only in the films.
 - Opening in less than a second: to be measured.
+
+## Updates
+
+From the next release on: `nouvelle.rs` shows a band at the top of the first page when GitHub has a newer version, downloads only the changed files, and restarts into it. The settings have a row "Mises à jour". The work is in `crates/ms-maj`; see [mise-a-jour.md](mise-a-jour.md).

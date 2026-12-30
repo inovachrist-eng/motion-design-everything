@@ -15,6 +15,7 @@ members = [
     "crates/ms-agents",
     "crates/ms-app",
     "crates/ms-colis",
+    "crates/ms-maj",
     "crates/ms-style",
 ]
 

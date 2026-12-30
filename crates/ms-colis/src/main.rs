@@ -33,6 +33,26 @@ fn main() {
     let dossier = apres("--dossier").or_else(chez_moi);
     let retirer = dit("--desinstaller");
 
+    // The program made the new version ready and asked for the exchange: it is closed, exchanged, started again.
+    if dit("--appliquer") {
+        let Some(d) = dossier else {
+            std::process::exit(2);
+        };
+        let fait = travail::applique(&d, &traces);
+        if dit("--relancer") {
+            travail::relance(&d);
+        }
+        if let Err(e) = fait {
+            systeme::previens(&travail::en_clair(&e));
+            std::process::exit(1);
+        }
+        // This copy was made in the temporary folder for this one exchange.
+        if colis.is_none() && !installeur.starts_with(&d) {
+            let _ = self_replace::self_delete();
+        }
+        return;
+    }
+
     if !dit("--silencieux") {
         let o = page::Ouverture {
             installeur,

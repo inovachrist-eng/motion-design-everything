@@ -14,6 +14,7 @@ use crate::jointes;
 use crate::modeles::{Choix, PageModeles};
 use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
+use crate::nouvelle::Nouveautes;
 use crate::onglets::{self, Espace, Montage, Qui};
 use crate::outils::PageOutils;
 use crate::raccourcis;
@@ -123,6 +124,8 @@ struct Fenetre {
     plein: bool,
     /// Files on their way to a project: its folder, and what will be asked once they are there.
     copies: Vec<Copie>,
+    /// A newer Motion Studio, from its download to the restart.
+    nouveautes: Nouveautes,
 }
 struct Copie {
     fichier: PathBuf,
@@ -931,6 +934,7 @@ impl eframe::App for Fenetre {
         style::habille(&ctx, &t, self.vue.sombre);
         self.nouvelles(&ctx);
         self.copies(&ctx);
+        self.nouveautes.recois();
         if !self.aide {
             self.clavier(&ctx);
         }
@@ -1074,6 +1078,7 @@ impl eframe::App for Fenetre {
                     .file
                     .as_ref()
                     .map_or(vec![], |f| f.renders.clone());
+                let occupe = rendus.iter().any(en_cours);
                 let suite = egui::CentralPanel::default()
                     .frame(plat(
                         t.page,
@@ -1084,7 +1089,10 @@ impl eframe::App for Fenetre {
                             bottom: 0,
                         },
                     ))
-                    .show(ui, |ui| self.accueil.page(ui, pied, &rendus, &t))
+                    .show(ui, |ui| {
+                        self.nouveautes.bandeau(ui, occupe, &t);
+                        self.accueil.page(ui, pied, &rendus, &t)
+                    })
                     .inner;
                 if let Some(Suite::Ouvre(f)) = suite {
                     self.ouvre(&ctx, &f.fichier, &f.titre, vec![]);
@@ -1144,6 +1152,12 @@ impl eframe::App for Fenetre {
             }
             Page::Reglages => {
                 let mut vue = self.vue;
+                let occupe = {
+                    let e = self.suivi.etat();
+                    e.file
+                        .as_ref()
+                        .is_some_and(|f| f.renders.iter().any(en_cours))
+                };
                 egui::CentralPanel::default()
                     .frame(plat(
                         t.page,
@@ -1161,6 +1175,7 @@ impl eframe::App for Fenetre {
                             &mut vue,
                             self.adresse.as_deref(),
                             self.mcp.as_ref(),
+                            (&mut self.nouveautes, occupe),
                             &t,
                         )
                     });
@@ -1251,6 +1266,14 @@ impl eframe::App for Fenetre {
     }
 }
 
+/// A video being made, or waiting for its turn: a restart now would stop it.
+fn en_cours(r: &ms_films::Render) -> bool {
+    matches!(
+        r.status,
+        ms_films::RenderStatus::Queued | ms_films::RenderStatus::Running
+    )
+}
+
 fn est_video(f: &Path) -> bool {
     let ext = f.extension().unwrap_or_default().to_string_lossy();
     VIDEOS.contains(&ext.to_lowercase().as_str())
@@ -1301,7 +1324,9 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 calme: garde["calme"].as_bool(),
             };
             mouvement::calme(ctx, vue.calme.unwrap_or_else(mouvement::moins_de_mouvement));
+            let nouveautes = Nouveautes::new(&places, &donnees);
             let mut f = Fenetre {
+                nouveautes,
                 page: Page::Accueil,
                 mcp: mcp(&places),
                 accueil: Accueil::new(ctx, o.moteur.clone()),
@@ -1336,6 +1361,10 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 plein: false,
                 copies: Vec::new(),
             };
+            // A trial driven by a test never asks GitHub.
+            if f.pilote.is_none() {
+                f.nouveautes.demarre(ctx);
+            }
             // The films that were open come back, with their conversations. The first page stays in front.
             let films = garde["films"].as_array().into_iter().flatten();
             for film in films.filter_map(|f| f.as_str()).take(REPRIS) {

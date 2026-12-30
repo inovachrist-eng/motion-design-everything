@@ -2,6 +2,15 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Updates from the window (`crates/ms-maj`).** The program asks GitHub for the last release when the window opens (at most every 6 hours, off in Réglages > Mises à jour or with `MDE_SANS_MISE_A_JOUR=1`), shows a band with the notes and the size to download, fetches only the files that changed from a per-file compressed pack (HTTP Range), checks each one against a list signed with the owner's Ed25519 key, prepares the new version in `.nouveau`, and exchanges the folders at the restart. Windows: the new `Desinstaller.exe --appliquer --dossier X --relancer` does the exchange once Motion Studio has closed. Linux: the window exchanges, a shell restarts it. Unsigned, foreign-signed, older or other-system lists are never installed. See `docs/architecture/mise-a-jour.md`.
+- **Release lists and packs.** `pipeline.yml` makes `MotionStudio-<os>.json` and `.pack` with the new `manifeste` program; `preparer-release` writes the version and signs them (`scripts/signe-manifeste.mjs`, secret `MDE_CLE_MISE_A_JOUR`); `release.yml` publishes them when signed. `scripts/cle-mise-a-jour.mjs` makes the key, once, on the owner's computer.
+
+### Changed
+- **`place.rs` moved from `ms-colis` to `ms-maj`.** The installer and the update share the same exchange of folders; its tests with real parcels stay in `crates/ms-colis/src/place_tests.rs`.
+
 ## [0.7.4]
 
 ### Changed

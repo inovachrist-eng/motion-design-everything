@@ -50,7 +50,7 @@
 > [!NOTE]
 > Windows may show "Windows protected your PC": the program is not signed yet. At the first launch, it also downloads the browser that draws the films (130 MB, only once).
 
-**Updating**: launch the new installer. It recognises the version in place and keeps your films, your memory and your settings. **Uninstalling**: Windows Settings, Apps. Your films stay.
+**Updating**: when a new version is out, a band on the first page offers it. "Mettre à jour" downloads only the files that changed, then "Redémarrer maintenant" puts it in place. Réglages > Mises à jour turns this off or looks now. The new installer still works too: it recognises the version in place and keeps your films, your memory and your settings. **Uninstalling**: Windows Settings, Apps. Your films stay.
 
 A request that works well gives **the subject, the length and the facts**:
 

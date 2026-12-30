@@ -23,6 +23,7 @@ mod micro;
 mod mises;
 mod modeles;
 mod moteur;
+mod nouvelle;
 mod onglets;
 mod outils;
 mod raccourcis;

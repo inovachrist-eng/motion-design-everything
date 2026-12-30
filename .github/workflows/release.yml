@@ -65,13 +65,19 @@ jobs:
         uses: ./.github/actions/preparer-release
         with:
           niveau: ${{ inputs.niveau || 'auto' }}
+          cle: ${{ secrets.MDE_CLE_MISE_A_JOUR }}
       - name: Publier la version
         if: steps.prepare.outputs.version != ''
         env:
           VERSION: ${{ steps.prepare.outputs.version }}
           SHA: ${{ steps.paquet.outputs.sha }}
+          MAJ: ${{ steps.prepare.outputs.mises-a-jour }}
         run: |
-          gh release create "v$VERSION" MotionStudio-*.zip SHA256SUMS --target "$SHA" --title "Motion Studio $VERSION" --notes-file NOTES.md
+          fichiers=(MotionStudio-*.zip SHA256SUMS)
+          # The update from the window: only signed lists are worth publishing, the program refuses the others.
+          if [ "$MAJ" = signe ]; then fichiers+=(MotionStudio-*.json MotionStudio-*.json.sig MotionStudio-*.pack); fi
+          gh release create "v$VERSION" "${fichiers[@]}" --target "$SHA" --title "Motion Studio $VERSION" --notes-file NOTES.md
+          if [ "$MAJ" != signe ]; then echo "Mises à jour depuis la fenêtre : listes non signées ($MAJ), seule la page de la release sera proposée." >> "$GITHUB_STEP_SUMMARY"; fi
           echo "[Motion Studio $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION) est publiée." >> "$GITHUB_STEP_SUMMARY"
       - name: Rien à publier
         if: steps.prepare.outputs.version == ''

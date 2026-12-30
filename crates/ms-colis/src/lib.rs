@@ -4,7 +4,9 @@
 pub mod colis;
 pub mod mots;
 pub mod page;
-pub mod place;
+pub use ms_maj::place;
+#[cfg(test)]
+mod place_tests;
 pub mod scene;
 pub mod systeme;
 pub mod travail;

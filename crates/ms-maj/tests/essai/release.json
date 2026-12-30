@@ -1,0 +1,31 @@
+{
+  "url": "https://api.github.com/repos/inovachrist-eng/motion-design-everything/releases/1",
+  "html_url": "https://github.com/inovachrist-eng/motion-design-everything/releases/tag/v0.8.0",
+  "tag_name": "v0.8.0",
+  "name": "Motion Studio 0.8.0",
+  "draft": false,
+  "prerelease": false,
+  "body": "## Motion Studio 0.8.0\r\n\r\n- Les mises à jour se font depuis l'app.\r\n",
+  "assets": [
+    {
+      "name": "MotionStudio-linux-x64.zip",
+      "size": 150000000,
+      "browser_download_url": "https://github.com/inovachrist-eng/motion-design-everything/releases/download/v0.8.0/MotionStudio-linux-x64.zip"
+    },
+    {
+      "name": "MotionStudio-linux-x64.json",
+      "size": 760,
+      "browser_download_url": "https://github.com/inovachrist-eng/motion-design-everything/releases/download/v0.8.0/MotionStudio-linux-x64.json"
+    },
+    {
+      "name": "MotionStudio-linux-x64.json.sig",
+      "size": 89,
+      "browser_download_url": "https://github.com/inovachrist-eng/motion-design-everything/releases/download/v0.8.0/MotionStudio-linux-x64.json.sig"
+    },
+    {
+      "name": "MotionStudio-linux-x64.pack",
+      "size": 61,
+      "browser_download_url": "https://github.com/inovachrist-eng/motion-design-everything/releases/download/v0.8.0/MotionStudio-linux-x64.pack"
+    }
+  ]
+}

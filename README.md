@@ -52,7 +52,7 @@ Another one, in French: [Le point sur les i](https://cdn.jsdelivr.net/gh/inovach
 | Step | What you do |
 | --- | --- |
 | **1. Download** | The zip for your system from the [latest release](https://github.com/inovachrist-eng/motion-design-everything/releases/latest): about 170 MB for Windows, 210 MB for Linux |
-| **2. Install** | Windows: launch `MotionStudio-Installer.exe`. Linux: `./MotionStudio`. The window opens |
+| **2. Install** | Windows: launch `MotionStudio-Installer.exe`. Linux: `./MotionStudio`. The window opens. From then on it offers new versions by itself and downloads only the files that changed |
 | **3. Connect your AI** | On the **Modèles** (Models) page: an account, a key or a model of your PC. For Claude Code, Cursor, Gemini or Windsurf: **Réglages** (Settings), "Copy for Claude Code" or "Copy for another AI" |
 | **4. Ask** | Write your idea in the bar at the bottom, with the subject, the length and the facts. Or press **Monter une vidéo de moi** (Edit a video of me) |
 

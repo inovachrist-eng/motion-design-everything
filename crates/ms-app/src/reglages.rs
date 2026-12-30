@@ -164,6 +164,7 @@ pub fn page(
     vue: &mut Vue,
     adresse: Option<&str>,
     mcp: Option<&(String, Vec<String>)>,
+    (maj, occupe): (&mut crate::nouvelle::Nouveautes, bool),
     t: &Teintes,
 ) {
     let (prefs, file, systeme, reserve, espace, charge, faute) = {
@@ -199,6 +200,12 @@ pub fn page(
                 s.change(ChangePreferences { language: Some(n.into()), ..change() });
             }
         });
+        let version = ms_core::dis!(
+            "Motion Studio {} sur cet ordinateur. Seuls les fichiers qui changent sont téléchargés, signés par la clé du projet.",
+            "Motion Studio {} on this computer. Only the files that change are downloaded, signed by the key of the project.",
+            maj.version()
+        );
+        ligne(ui, l("Mises à jour", "Updates"), &version, t, |ui| maj.reglage(ui, occupe, t));
         ligne(ui, l("Apparence", "Appearance"), "", t, |ui| {
             let choix = [(false, l("Clair", "Light")), (true, l("Sombre", "Dark"))];
             if let Some(n) = choisis(ui, vue.sombre, &choix, t) {
