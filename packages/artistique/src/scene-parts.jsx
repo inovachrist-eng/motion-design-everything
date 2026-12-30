@@ -2,6 +2,7 @@
 import { createContext, createElement, useContext, useLayoutEffect, useRef } from 'react';
 
 const Time = createContext(0);
+const Scene3dRef = createContext(null);
 const fill = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
 const side = { gauche: 'flex-start', droite: 'flex-end', haut: 'flex-start', bas: 'flex-end' };
 
@@ -282,13 +283,16 @@ export function create3dBridge(scene, t, duree, stageW, stageH) {
 /** One component with its settings. It always receives `t`, the second of the scene, `duree`, `film`, the second of the whole film, and `temps`, its beat when `direction.bpm` is given. */
 export function Part({ of, props, place, marge = 110, style, de = 0, a = Infinity }) {
   const t = useContext(Time);
+  const scene3dRef = useContext(Scene3dRef);
   if (t < de || t >= a) return null;
   const film = (window.MDE.startSec ?? 0) + t;
   const baseProps = { duree: window.MDE.durationSec, film, temps: window.MDE.bpm ? (film * window.MDE.bpm) / 60 : undefined, ...props, t };
   const is3dLayer = of === Scene3d || of === SceneHdr;
-  const finalProps = !is3dLayer && window.__scene3d
+  if (is3dLayer && scene3dRef) scene3dRef.current = of === SceneHdr ? { lieu: 'vide', ...props } : props;
+  const active3d = scene3dRef ? scene3dRef.current : window.__scene3d;
+  const finalProps = !is3dLayer && active3d
     ? (() => {
-        const { project, anchors } = create3dBridge(window.__scene3d, t, window.MDE.durationSec);
+        const { project, anchors } = create3dBridge(active3d, t, window.MDE.durationSec);
         return { ...baseProps, project, anchors };
       })()
     : baseProps;
@@ -303,7 +307,16 @@ export function Part({ of, props, place, marge = 110, style, de = 0, a = Infinit
   );
 }
 
-export const Scene = ({ t, children }) => <Time.Provider value={t}><div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>{children}</div></Time.Provider>;
+export const Scene = ({ t, children }) => {
+  const ref = { current: null };
+  return (
+    <Scene3dRef.Provider value={ref}>
+      <Time.Provider value={t}>
+        <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>{children}</div>
+      </Time.Provider>
+    </Scene3dRef.Provider>
+  );
+};
 
 const closer = (t, duree, zoom) => `scale(${1 + zoom * (duree ? t / duree : 0)})`;
 
