@@ -1,6 +1,6 @@
 # Du JSON au langage MDE
 
-> **Mis à jour le 29 décembre 2026 : `film.mdsl` est le seul format de film.** Le JSON est refusé, `film.json` est un fichier interne que le programme fabrique, et `mde-lang decompile` est retiré : tous les films du dépôt ont été convertis une dernière fois, et vérifiés identiques. Ce qui suit raconte comment le langage est né ; les passages qui disent « le JSON reste accepté » ne sont plus vrais.
+> **Mis à jour le 29 décembre 2026 : `film.mdsl` est le seul format de film.** Le JSON est refusé, `film.json` est un fichier interne que le programme fabrique, et `mde-lang decompile` est retiré : tous les films du dépôt ont été convertis une dernière fois, et vérifiés identiques. En `0.7.1`, les calques 3D (`scene-3d` / `scene-hdr`) acceptent aussi des alias anglais (`ground`, `material`, `rotate`, `follow`, `profile`, `shape`, `size`, `color`, `count`, `ease`, `polygon`, `speed`, `data`, `lookAt`, `fov`, `strength`), le bloc `shake`, l'unité `dB`, `direction.loudness`, et `cue` accepte un son d'atelier ou un chemin `./...` avec `volume` et `pitch`. Ce qui suit raconte comment le langage est né ; les passages qui disent « le JSON reste accepté » ne sont plus vrais.
 
 Écrit le 29 décembre 2026, sur la branche `dsl-mde`. Analyse de `mde.json`, puis le langage qui le remplace à l'écriture sans rien changer pour les moteurs. Tout ce qui est marqué **fait** est codé et testé ; le reste est proposé.
 

@@ -68,7 +68,7 @@ The question names the file and the reason. `..`, capitals, links and shell comm
 - One result never takes more than half of the room left.
 - `voir_outils` gives names and one sentence, and the shape of a tool only when asked: 2,140 characters instead of 44,421 for the tools of Motion Studio (measured).
 - Its own server starts in its light mode, `MDE_OUTILS=film`: 20 tools shown, the others one call away.
-- The atelier is searched with the words of each request. What fits well is named, three things at most, and `prendre_atelier` copies it into the film.
+- The atelier is searched with the words of each request. What fits well is named, three things at most, and `prendre_atelier` copies it into the film. In `0.7.1`, `finition` is excluded automatically on films using `scene-3d` / `scene-hdr`, ungeneralized single-project `candidat` items are down-ranked, and the assistant prompt explicitly allows `.tsx`, `.wgsl`, and `donnees/*.json` alongside `film.mdsl`.
 - Under 12,000 tokens of memory, the gauge says how to enlarge it.
 
 **"Se connecter"** (Connect) (`porte.rs`, `pose.rs`). If the brand's program is missing, the application takes the official package on npm, at the version named by the main package, checks its SHA-512 fingerprint, then stores it in `ia/` in the data folder. Without a correct fingerprint, nothing is kept. The program then opens the browser; only "connected" comes back to the application. It stops with the window. There is no update of these programs yet.

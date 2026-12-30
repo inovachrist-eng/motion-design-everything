@@ -59,7 +59,7 @@ object { fichier $assets.vase, taille 0.6, position [2, 0, 1] }
 object photo { image $assets.rue, taille [3, 2, 0.05], position [-3, 1.5, 0], tourne 20 }
 ```
 
-- **Shapes**: `boite`, `sphere`, `cylindre`, `cone`, `tore`, `socle`, `photo`, `ecran`, `pyramide`, `pyramide-lisse`, `obelisque`, `colonne`, `portique`, `mur`, `escalier`, `statue`, `personne`, `femme`, `palmier`, `arbre`, `sapin`, `herbe`, `rocher`, `falaise`, `bateau`, `maison`, `maison-terre`, `batiment`, `tour`, `lampadaire`, `vase`, `feu`.
+- **Shapes**: `boite`, `sphere`, `cylindre`, `cone`, `tore`, `socle`, `photo`, `ecran`, `pyramide`, `pyramide-lisse`, `obelisque`, `colonne`, `portique`, `mur`, `escalier`, `statue`, `personne`, `femme`, `palmier`, `arbre`, `sapin`, `herbe`, `rocher`, `falaise`, `bateau`, `maison`, `maison-terre`, `batiment`, `tour`, `lampadaire`, `vase`, `feu`, `polygone` (extruded 2D concave `contour [[x, z], …]`).
 - **An object up close**, in metal or glass: `profil`, `nom` and `suit`, in [scene-hdr.md](scene-hdr.md).
 - **A model made elsewhere**: `fichier`, a `.glb` declared in `imports.assets` with the type `modele`. Check its licence.
 - **`taille`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height.

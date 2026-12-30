@@ -71,14 +71,15 @@ A project is a folder. These tools go through the local API: the window and the 
 | `project_create` | Create the folder of a project, with a `film.mdsl` still without a scene; also returns the essentials in ten lines, the person's tastes and the closest entries of the atelier, or "nothing close" |
 | `project_write` | Write or correct several files in one call, all or nothing. `film.mdsl` is the only source of a film: it is compiled at once, and its errors come with their line, the rule of each kind of error under `rules`, and a `next` that points to the "Start here" section of `get_skill "mde/film-mdsl"`; when the render would refuse the film, `at` gives the lines to correct (found by the Rust checker; `validate.ts` still decides). **Writing `film.json` is refused**: the program makes it. The promises of the person in `film.promises.mdsl` are checked too, and writing that file is refused. Text, code and shaders (`.wgsl`, `.glsl`) are accepted. The previous state stays in `tmp/avant/`. `sorties/` and any path outside the project are refused |
 | `project_read` | Read a text or see a picture of the project |
-| `project_preview` | Check then **see** the film: a single picture with all the requested moments, each with its scene and its second. `around` returns twelve consecutive frames, to judge a gesture |
-| `project_list`, `project_get` | List the projects, read a project |
+| `project_preview` | Check then **see** the film: defaults to `quality: "fast"` (`draft` profile), samples `--preview-multi` merged with scene `cue` times (or `at_pct`), cleans stale PNGs in `tmp/apercu/`, and returns 3D frustum, blown-out white, and DOM text-collision `warnings`. `around` returns twelve consecutive frames, to judge a gesture |
+| `project_geo` | Offline GeoJSON / Overpass projection to local metric coordinates `[x, z]` (`cos(lat0)`), scaled to `size_m`, Ramer-Douglas-Peucker simplification (`tolerance_m`), written as JSON and/or WGSL |
+| `project_list`, `project_get` | List the projects, read a project (`tmp/` and `partage/` are excluded from `files`) |
 | `project_open` | Put a project on the screen of the person, in its own tab |
 | `project_render` | Put a project in the queue. Here as everywhere, the project is understood as `id`, `project` or `project_id` |
-| `project_render_status` | Follow or stop a render; `wait_sec` avoids repeated calls, and a finished render arrives with twelve frames of the video and the list of atelier items to rate |
+| `project_render_status` | Follow or stop a render; `wait_sec` (up to `300`, `240` recommended for 3D production) avoids repeated calls, and a finished render arrives with twelve frames of the video and the list of unrated atelier items to rate |
 | `project_share` | Light copy of a finished video, in `partage/`: 10 MB by default, the original stays whole |
-| `project_export` | GIF, MP4 (as it is or under a size) or the whole project as a zip, in `partage/`: tells how far it is, stops on demand, says what went wrong |
-| `check_sound` | Check a sound without hearing it: volume, peak, silences, cut-off ending, and its shape in digits from 0 to 9 |
+| `project_export` | GIF, MP4 (as it is or under a size) or the whole project as a zip, in `partage/`: `wait_sec` up to `300`, tells how far it is, stops on demand, says what went wrong |
+| `check_sound` | Check a sound without hearing it: volume, peak, silences, cut-off ending, shape digits, `sub_bass_db`, `low_hits`, `high_hits`, `sync_warnings` vs `film.json` cues/cuts, and `five_moments` to listen to |
 | `project_prepare_video` | Prepare a video where the person films themselves: silences removed, real voice kept, passages of one scene, words placed, gridded sheet to locate the face, and a first `film.mdsl`. `install_hearing` adds the listening program (199 MB), only after the person's yes |
 | `study_picture` | Take a still picture apart without drawing it again: subject cut out, silhouette, outline, inner lines, mesh, skeleton with angles, dominant colours with their share and place, enlarged details, empty places for a panel. Writes `medias/<name>/` with `etude.json`, and returns a ruled sheet to correct the cut |
 | `study_video` | Measure a video the person likes: rhythm of the shots, colours, place of the text. Writes `donnees/style.json`. The look, never the content. What it teaches is kept with `atelier_save`, kind `skill` |
@@ -99,7 +100,7 @@ In the downloaded software, the server takes the program's FFmpeg, Node and brow
 
 The tastes come from the `VISION.md` at the root of the workspace, otherwise from the repository's. The rest is asked for with `get_skill` (`mde/recit`, `mde/camera`…).
 
-Each tool first says its family, in brackets (`[Film]`, `[Atelier]`, `[Method]`, `[Sound]`…): an AI knows which ones to look at (`families.ts`). A page requested through the MCP loses its file links and what is only useful with the repository.
+Each tool first says its family, in brackets (`[Film]`, `[Atelier]`, `[Method]`, `[Sound]`…): an AI knows which ones to look at (`families.ts`). In light mode (`MDE_OUTILS=film`), `more_tools({ family })` unlocks additional tools and returns their parameter schemas (`schemas`) alongside `added`. A page requested through the MCP loses its file links and what is only useful with the repository.
 
 An overloaded computer is not an error of the film: `project_preview` waits for the page, then says so clearly and advises fewer scenes.
 

@@ -2,10 +2,22 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
-## [0.7.1] - in progress
+## [0.7.1]
 
-### Changed
-- **The sound of a film, written down.** The guide of the AI says where a sound comes from (the atelier first, then the program, then free sounds CC0 or CC BY, then computed), the level to aim at for each destination (−14 LUFS for social networks), and a sound design pass: list the moments, one sound per moment on its picture, a score before anyone listens, five moments to listen to. The plan of the version is in `docs/son-0.7.1/PLAN.md`.
+### Added
+- **Fast, cue-aware preview & 3D telemetry.** `project_preview` defaults to `quality: "fast"` (`draft` profile), samples `--preview-multi` merged with scene `cue` times (or `at_pct`), cleans stale PNGs in `tmp/apercu/`, and returns 3D frustum-clipping, blown-out white, and DOM text-collision `warnings`.
+- **Longer waits, self-documenting tools & offline GeoJSON.** `wait_sec` max raised from 50 s to 300 s on `project_render_status` and `project_export`. `more_tools` returns parameter schemas for unlocked tools. New `project_geo` tool projects GeoJSON / Overpass coordinates to local metres with simplification and WGSL output.
+- **3D `scene-hdr` & WGSL upgrades.** Non-uniform keyframe scale (`taille: [x, y, z]`), `polygone` concave 2D extrusion (ear clipping), `params` (16 floats) and `donnees` storage buffer for WGSL `swarm` shaders, `// @include "./file.wgsl"` support, damped camera `shake` (`secousses`), `vitesse` / `temps` time-remapping, `ressort` and `bezier(...)` easing, parentable `light` (`suit`), and bilingual EN/FR 3D property aliases in `film.mdsl`.
+- **3D-to-2D bridge.** Sibling `.tsx` layers inside a `scene-3d` / `scene-hdr` scene receive `project([x, y, z])` and `anchors`.
+- **Sound 0.7.1.** Whole-film loudness mastering (`direction.loudness`, default −16 LUFS, peak −1 dBTP), simultaneous `audioTrack`/`soundtrack` + `music` + `soundbeds` + `cue`, per-cue `volume` (`dB` or linear) and `pitch`, atelier/file resolution on `cue`, removal of automatic transition whooshes, spectral sub-bass/transient/sync analysis in `check_sound`, and 7 new CC0 sounds in the starting atelier (`impact-sub-sismique`, `choc-metal-lourd`, `verin-hydraulique`, `whoosh-cinematique`, `montee-tension`, `ambiance-ville-vent`, `pulsation-100`).
+
+### Fixed
+- `project_get` excludes `tmp` and `partage` from the file listing.
+- `atelier_feedback` tracks copied sounds (`impulsion-128`) and skips items already rated for the same project.
+- Automatic atelier suggestions exclude `finition` on `scene-3d` / `scene-hdr` films and down-rank ungeneralized single-project `candidat` items.
+- The desktop assistant prompt clarifies that `.tsx`, `.wgsl`, and `donnees/*.json` are allowed alongside `film.mdsl`.
+- Per-scene Tailwind CSS compilation keeps unchanged scenes cached when a sibling scene changes.
+- Atelier accepts `.mdsl` and `.wgsl` files for reusable 3D bricks.
 
 ## [0.7.0]
 
