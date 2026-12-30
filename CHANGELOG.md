@@ -2,6 +2,20 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.7.4]
+
+### Fixed
+- **Audit 0.7.2 — program file protection (`is_program_file`).** `film.json`, `film.old-*.json`, `.film.json.sha256`, and `<name>.` variants (case-insensitive, stripping Windows trailing spaces/dots and `:stream`) are now refused for **both reading and writing** across `ms-films`, `ms-app` (`lire_fichier`), `ms-agents` (`permis.rs`, including read tools and shell read commands `cat`/`type`/`Get-Content`/`gc`/`head`/`tail`), and the MCP server (`project_read` and `project_write`).
+- **Audit 0.7.2 — strict `made_by_us`.** A `film.json` without its `.film.json.sha256` sidecar is no longer trusted by its JSON prefix and is always preserved as `film.old-<date>.json` before rewriting.
+- **Audit 0.7.2 — color validation (`invalid-color`).** `color` and `toColor` in `film.mdsl` now validate `#hex` (3/4/6/8), `rgb`/`rgba`/`hsl`/`hsla`/`var(...)`, standard CSS named colors, and `$value` references; single-color settings reject lists and invalid words at their exact line.
+- **Audit 0.7.2 — skills cleanup.** Removed the JSON `ArtistiqueVideoSpec` block from `artistique-sdk/SKILL.md` (pointing to `film.mdsl` and the `mde` skill), added `no_json_film_blocks_in_skills` test in `crates/ms-mde-lang/tests/skills.rs`, and updated `.agents/skills/mde/references/page.md` to reference `data nom ./fichier.json`.
+- **Version alignment.** Aligned workspace and package versions to `0.7.4` (`Cargo.toml`, `Cargo.lock`, `package.json`, `package-lock.json`, `apps/mcp-server/package.json`, `editors/vscode-mdsl/package.json`).
+
+### Changed
+- **Repository inventory & reorganization.** Cleaned and reorganized repository folders to clarify ownership and remove ambiguity.
+- **Governance & CI hygiene.** Added PR template and title/governance checks.
+- **Reproducible JSON vs `.mdsl` benchmark.** Documented reproducible comparison benchmark between JSON and `.mdsl`.
+
 ## [0.7.3]
 
 ### Added

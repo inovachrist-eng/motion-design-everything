@@ -455,3 +455,68 @@ fn a_french_word_of_the_language_is_reported() {
         .collect();
     assert!(said.iter().any(|a| a.contains("« material »")), "{said:?}");
 }
+
+#[test]
+fn invalid_colors_and_word_lists_fail_at_their_line() {
+    let ok = compile_source(
+        r##"mde 5
+let accent = #ff4d12
+scene s "S" 4s {
+  layer background {
+    color #0f172a
+    toColor "rgb(10, 20, 30)"
+  }
+  layer scene-3d {
+    light { color $accent, position 0 2 2 }
+    sun { color gold }
+    object sphere { color [#7fe9e0, #2fa6c8] }
+    swarm { color [rebeccapurple, #fff] }
+  }
+}
+"##,
+        "film.mdsl",
+        None,
+    );
+    let errs: Vec<_> = ok.diags.iter().filter(|d| d.is_error()).collect();
+    assert!(errs.is_empty(), "{errs:#?}");
+
+    // Single-color setting rejects a list of words at its exact line.
+    let bad_list = compile_source(
+        "mde 5\nscene s \"S\" 4s {\n  layer background {\n    color dark blue\n  }\n}\n",
+        "film.mdsl",
+        None,
+    );
+    let err = bad_list
+        .diags
+        .iter()
+        .find(|d| d.code == "invalid-color")
+        .expect("expected invalid-color for background color dark blue");
+    assert_eq!(err.line, 4, "{err:#?}");
+
+    // Single-color setting rejects an arbitrary word.
+    let bad_word = compile_source(
+        "mde 5\nscene s \"S\" 4s {\n  layer background {\n    toColor dark\n  }\n}\n",
+        "film.mdsl",
+        None,
+    );
+    let err = bad_word
+        .diags
+        .iter()
+        .find(|d| d.code == "invalid-color")
+        .expect("expected invalid-color for toColor dark");
+    assert_eq!(err.line, 4, "{err:#?}");
+
+    // Multi-color setting rejects invalid words in a list at its line.
+    let bad_swarm = compile_source(
+        "mde 5\nscene s \"S\" 4s {\n  layer scene-3d {\n    swarm {\n      color dark blue\n    }\n  }\n}\n",
+        "film.mdsl",
+        None,
+    );
+    let errs: Vec<_> = bad_swarm
+        .diags
+        .iter()
+        .filter(|d| d.code == "invalid-color")
+        .collect();
+    assert!(!errs.is_empty(), "{:#?}", bad_swarm.diags);
+    assert_eq!(errs[0].line, 5, "{errs:#?}");
+}

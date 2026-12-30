@@ -21,12 +21,12 @@ fn mark_of(made: &Path) -> PathBuf {
 fn sha(text: &str) -> String {
     hex::encode(Sha256::digest(text.as_bytes()))
 }
-/// Whether this `film.json` is one the program made. Without a note, it is the one-line file 0.7.0 wrote.
+/// Whether this `film.json` is one the program made: only its `.sha256` note proves it.
 fn made_by_us(made: &Path, now: &str) -> bool {
     let now = now.trim_end();
     match std::fs::read_to_string(mark_of(made)) {
         Ok(mark) => mark.trim() == sha(now),
-        Err(_) => now.is_empty() || (!now.contains('\n') && now.starts_with("{\"$schema\":\"mde/")),
+        Err(_) => now.is_empty(),
     }
 }
 /// A new name for a film.json written by someone else: `film.old-20261230-111900.json`, `-2`, `-3`… if it is taken.
@@ -109,6 +109,33 @@ pub fn made_file(film: &Path) -> PathBuf {
 /// Whether this name is one of those files.
 pub fn is_made(name: &str) -> bool {
     name == MADE || name.ends_with(&format!(".{MADE}"))
+}
+
+/// Whether this name is a file written by Motion Studio (`film.json`, `film.old-*.json`, `.film.json.sha256`,
+/// and `<name>.` variants), case-insensitively and ignoring Windows trailing spaces/dots and `:stream`.
+pub fn is_program_file(name: &str) -> bool {
+    let n = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(name)
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches([' ', '.'])
+        .to_lowercase();
+    if n == MADE || n.ends_with(&format!(".{MADE}")) {
+        return true;
+    }
+    if n == ".film.json.sha256" || (n.starts_with('.') && n.ends_with(".film.json.sha256")) {
+        return true;
+    }
+    if let Some(rest) = n.strip_prefix("film.old-") {
+        return rest.ends_with(".json");
+    }
+    if let Some(idx) = n.find(".film.old-") {
+        return idx > 0 && n[idx + ".film.old-".len()..].ends_with(".json");
+    }
+    false
 }
 
 /// The first text of a project.
@@ -360,15 +387,46 @@ mod tests {
     }
 
     #[test]
-    fn the_file_of_0_7_0_is_known_without_its_note() {
+    fn a_one_line_film_json_without_its_note_is_kept_aside() {
         let d = folder();
         let film = d.join(FILM);
-        std::fs::write(&film, first("Un")).unwrap();
-        make(&film).unwrap();
-        std::fs::remove_file(mark_of(&d.join(MADE))).unwrap();
+        let by_hand = "{\"$schema\":\"mde/v5\",\"title\":\"Hand\",\"scenes\":[]}";
+        std::fs::write(d.join(MADE), by_hand).unwrap();
         std::fs::write(&film, first("Deux")).unwrap();
         make(&film).unwrap();
-        assert!(kept(&d).is_empty());
+        assert_eq!(kept(&d), vec![by_hand.to_string()]);
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn program_files_are_recognized_case_insensitively_with_windows_suffixes() {
+        for yes in [
+            "film.json",
+            "FILM.JSON",
+            "film.json.",
+            "film.json ",
+            "film.json:stream",
+            "essai.film.json",
+            "ESSAI.FILM.JSON.",
+            "film.old-20261230-111900.json",
+            "film.old-20261230-111900-2.json",
+            "essai.film.old-1.json",
+            ".film.json.sha256",
+            ".essai.film.json.sha256",
+            ".FILM.JSON.SHA256.",
+            "scenes/../film.json",
+        ] {
+            assert!(is_program_file(yes), "expected program file: {yes}");
+        }
+        for no in [
+            "donnees/ventes.json",
+            "film.mdsl",
+            "reglages.json",
+            "other.json",
+            "film.promises.mdsl",
+            "notes.txt",
+        ] {
+            assert!(!is_program_file(no), "expected non-program file: {no}");
+        }
     }
 }

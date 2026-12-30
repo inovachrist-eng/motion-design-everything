@@ -4,7 +4,7 @@ use crate::moteur::Moteur;
 use ms_agents::capacites::Skill;
 use ms_agents::{avis_d_ecriture, avis_d_outil, Avis, Genre, Greffe, Outils, Rendu, Serveur};
 use ms_core::dis;
-use ms_films::source::{is_made, scenes, Script, FILM};
+use ms_films::source::{is_program_file, scenes, Script, FILM};
 use ms_films::AtelierFound;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -331,8 +331,16 @@ impl Mains {
             }
             "lire_fichier" => {
                 let nom = avec["fichier"].as_str().unwrap_or_default();
+                if is_program_file(nom) {
+                    return Err(
+                        "Ce fichier est fabriqué par Motion Studio. Le film se lit dans film.mdsl."
+                            .into(),
+                    );
+                }
                 let p = Self::dedans(&self.dossier, nom)?;
-                if p.file_name().is_some_and(|n| is_made(&n.to_string_lossy())) {
+                if p.file_name()
+                    .is_some_and(|n| is_program_file(&n.to_string_lossy()))
+                {
                     return Err(
                         "Ce fichier est fabriqué par Motion Studio. Le film se lit dans film.mdsl."
                             .into(),
@@ -481,8 +489,24 @@ mod tests {
         fais("ecrire_film", json!({"code": autre, "remplace": true})).unwrap();
         assert_eq!(lu("film.mdsl"), format!("{autre}\n"));
 
-        for f in ["../x", "C:/Windows/win.ini", "/etc/passwd", "film.json"] {
-            assert!(fais("lire_fichier", json!({"fichier": f})).is_err(), "{f}");
+        for f in [
+            "../x",
+            "C:/Windows/win.ini",
+            "/etc/passwd",
+            "film.json",
+            "film.old-20261230-111900.json",
+            ".film.json.sha256",
+            "essai.film.json",
+            "essai.film.old-1.json",
+            ".essai.film.json.sha256",
+        ] {
+            if !f.contains("..") && !f.contains(':') && !f.starts_with('/') {
+                std::fs::write(d.join(f), "{}").unwrap();
+            }
+            let e = fais("lire_fichier", json!({"fichier": f})).unwrap_err();
+            if f.contains("film") {
+                assert!(e.contains("fabriqué"), "{f}: {e}");
+            }
         }
         assert!(fais("lire_fichier", json!({"fichier": "film.mdsl"})).is_ok());
         std::fs::remove_dir_all(d).unwrap();
