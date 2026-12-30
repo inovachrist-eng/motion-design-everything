@@ -4,7 +4,7 @@ use super::*;
 impl Atelier {
     pub fn ouvre(
         c: &mut Carte,
-        p: Prete,
+        mut p: Prete,
         dossier: &Path,
         l: u32,
         h: u32,
@@ -129,6 +129,18 @@ impl Atelier {
                 .iter()
                 .flatten()
                 .any(|n| n.genre() != "points");
+        if let Some(liste) = p.scene.nuees.as_mut() {
+            for (k, n) in liste.iter_mut().enumerate() {
+                if let Some(code) = &n.code {
+                    if code.contains("@include") {
+                        n.code = Some(
+                            nuee::resoudre_includes(code, dossier)
+                                .map_err(|e| format!("nuees[{k}] : {e}"))?,
+                        );
+                    }
+                }
+            }
+        }
         let mut nuees = vec![];
         for (k, n) in p.scene.nuees.iter().flatten().enumerate() {
             let dit = |e: String| format!("nuees[{k}] : {e}");
@@ -137,7 +149,19 @@ impl Atelier {
                     let i = modele::image(&dossier.join(f), niveau.image).map_err(dit)?;
                     nuee::points_d_image(&i, n.nombre()).map_err(dit)?
                 }
-                None => vec![[0.; 4]],
+                None => match n.donnees.as_deref() {
+                    Some(data) if !data.is_empty() => data
+                        .chunks(4)
+                        .map(|chunk| {
+                            let mut v = [0f32; 4];
+                            for (dst, src) in v.iter_mut().zip(chunk) {
+                                *dst = *src;
+                            }
+                            v
+                        })
+                        .collect(),
+                    _ => vec![[0.; 4]],
+                },
             };
             let en_points = n.genre() == "points";
             let prog = c.programme_nuee(
@@ -275,6 +299,7 @@ impl Atelier {
                 Vec3::from(l.position.unwrap_or([0., 3., 2.])),
                 couleur(l.couleur.as_deref().unwrap_or("#ffd9a8"))? * 6. * f,
                 l.vacille.unwrap_or(0.),
+                l.suit.clone(),
             ));
         }
         let cube = (!lampes_dites.is_empty()).then(|| tableau(niveau.ombre / 2, 6));

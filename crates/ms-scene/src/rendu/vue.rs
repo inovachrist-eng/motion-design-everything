@@ -24,6 +24,77 @@ impl Atelier {
         )
     }
 
+    /// Returns concise frustum-clipping warnings for active named objects at time `t`.
+    pub fn warnings(&self, t: f32) -> Vec<String> {
+        let (_, _, vp) = self.camera(t);
+        let mut out = vec![];
+        for (no, o) in self.p.objets.iter().enumerate() {
+            let Some(nom) = o.nom.as_deref() else {
+                continue;
+            };
+            let places = self.p.places(o, t);
+            if places.is_empty() {
+                continue;
+            }
+            let lot = self
+                .lots
+                .iter()
+                .find(|l| l.objet.is_some_and(|(idx, _, _)| idx == no));
+            let (bmin, bmax, scale) = match lot {
+                Some(l) => {
+                    let half = l.maille.haut * 0.5;
+                    (l.maille.centre - half, l.maille.centre + half, l.grosseur)
+                }
+                None => (vec3(-0.5, 0., -0.5), vec3(0.5, 1., 0.5), Vec3::ONE),
+            };
+            let mut found: Option<String> = None;
+            'places: for place in &places {
+                let m = Mat4::from(place.m) * Mat4::from_scale(scale);
+                for x in [bmin.x, bmax.x] {
+                    for y in [bmin.y, bmax.y] {
+                        for z in [bmin.z, bmax.z] {
+                            let c = vp * m.transform_point3(vec3(x, y, z)).extend(1.);
+                            if c.w <= 0. {
+                                found = Some(format!("object \"{nom}\" behind camera at {t:.2}s"));
+                                break 'places;
+                            }
+                            let ndc = c.truncate() / c.w;
+                            if ndc.x < -1.02 {
+                                found = Some(format!(
+                                    "object \"{nom}\" clips left frame (ndc_x={:.2}) at {t:.2}s",
+                                    ndc.x
+                                ));
+                                break 'places;
+                            } else if ndc.x > 1.02 {
+                                found = Some(format!(
+                                    "object \"{nom}\" clips right frame (ndc_x={:.2}) at {t:.2}s",
+                                    ndc.x
+                                ));
+                                break 'places;
+                            } else if ndc.y < -1.02 {
+                                found = Some(format!(
+                                    "object \"{nom}\" clips bottom frame (ndc_y={:.2}) at {t:.2}s",
+                                    ndc.y
+                                ));
+                                break 'places;
+                            } else if ndc.y > 1.02 {
+                                found = Some(format!(
+                                    "object \"{nom}\" clips top frame (ndc_y={:.2}) at {t:.2}s",
+                                    ndc.y
+                                ));
+                                break 'places;
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(w) = found {
+                out.push(w);
+            }
+        }
+        out
+    }
+
     /// Dessine l'instant `t`. L'image est lue plus tard, pendant que la suivante se dessine.
     /// Avec `flou_mouvement`, ce qui bouge est la moyenne de plusieurs instants ; ce qui ne bouge pas n'en coûte qu'un.
     pub fn dessine(&mut self, c: &Carte, t: f32) {

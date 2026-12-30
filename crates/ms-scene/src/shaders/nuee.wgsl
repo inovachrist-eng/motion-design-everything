@@ -10,10 +10,13 @@ struct Nuee {
   f: vec4f,          // flou de l'objectif, plus près que ça rien, brillance, traits tous pareils
   motifs: vec4f, trous: vec4f,
   p: vec4f,          // des plaques : coins, écart, balai, verre
+  params: array<vec4f, 4>,
 };
 @group(1) @binding(0) var<uniform> U: Nuee;
 @group(1) @binding(1) var<storage, read> lus: array<vec4f>;
 const TOUR: f32 = 6.2831853;
+
+fn param(i: u32) -> f32 { return U.params[(i >> 2u) & 3u][i & 3u]; }
 
 fn hasard3(a: u32, b: u32) -> vec3f {
   var v = vec3u(a, b, a ^ 0x9e3779b9u) * 1664525u + 1013904223u;

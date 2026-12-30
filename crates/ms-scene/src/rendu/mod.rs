@@ -234,6 +234,7 @@ struct RegleNuee {
     motifs: Vec4,
     trous: Vec4,
     p: Vec4,
+    params: [[f32; 4]; 4],
 }
 
 /// Des exemplaires d'une même maille, dessinés en une fois.
@@ -282,7 +283,7 @@ pub struct Atelier {
     ombres: Vec<wgpu::TextureView>,
     lampes: Vec<wgpu::TextureView>,
     lampe_faite: bool,
-    lampes_dites: Vec<(Vec3, Vec3, f32)>,
+    lampes_dites: Vec<(Vec3, Vec3, f32, Option<String>)>,
     prof_msaa: wgpu::TextureView,
     couleur_msaa: Option<wgpu::TextureView>,
     couleur: wgpu::TextureView,

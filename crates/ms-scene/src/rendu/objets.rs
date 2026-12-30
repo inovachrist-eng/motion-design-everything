@@ -70,8 +70,11 @@ impl Atelier {
             // Une boîte garde des arêtes fines à toute taille : elle est faite à ses vraies mesures.
             let mesure = matches!(nom.as_str(), "boite" | "mur" | "ecran") && cotes.is_some();
             let propre = o.profil.as_deref().filter(|_| nom == "profil");
+            let poly = o.contour.as_deref().filter(|_| nom == "polygone");
             let cle = if let Some(p) = propre {
                 format!("profil {p:?} {:?} {:?}", o.carre, o.arrondi)
+            } else if let Some(c) = poly {
+                format!("polygone {c:?}")
             } else if mesure {
                 format!("{nom} {:?}", cotes.unwrap())
             } else {
@@ -84,6 +87,9 @@ impl Atelier {
                         o.carre.unwrap_or(0.).clamp(0., 1.),
                         o.arrondi.unwrap_or(0.01).max(0.),
                     );
+                }
+                if let Some(c) = poly {
+                    return formes::polygone(c);
                 }
                 formes::forme(nom, cotes.filter(|_| mesure)).expect("forme vérifiée")
             });
