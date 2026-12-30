@@ -18,17 +18,51 @@ const OLDER = 'Direct work on a .mdsl file, from the source code';
 export const familyOf = (tool: string): string => FAMILIES.find(([, is]) => is.test(tool))?.[0] ?? OLDER;
 
 /** What a film needs. The rest waits behind `more_tools` when the person chose the light mode. */
-const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|export|prepare_video)|atelier_(search|use|save|feedback)|get_skill|check_sound|analyze_rhythm|study_video|study_picture|search_stock_media|download_media|more_tools)$/;
+const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|export|prepare_video|geo)|atelier_(search|use|save|feedback)|get_skill|check_sound|analyze_rhythm|study_video|study_picture|search_stock_media|download_media|more_tools)$/;
 export const isLight = (): boolean => process.env.MDE_OUTILS === 'film';
 
 type Kept = { enable(): void; disable(): void };
+type ToolSchemaInfo = { description: string; params: Record<string, string> };
+
+function describeZod(schema: unknown): string {
+  if (!schema || typeof schema !== 'object') return 'unknown';
+  const def = (schema as { _def?: { typeName?: string; innerType?: unknown; values?: unknown[]; type?: unknown; options?: unknown[] } })._def;
+  const typeName = def?.typeName;
+  if (typeName === 'ZodOptional') return `${describeZod(def?.innerType)}?`;
+  if (typeName === 'ZodDefault') return `${describeZod(def?.innerType)}?`;
+  if (typeName === 'ZodNullable') return `${describeZod(def?.innerType)}|null`;
+  if (typeName === 'ZodString') return 'string';
+  if (typeName === 'ZodNumber') return 'number';
+  if (typeName === 'ZodBoolean') return 'boolean';
+  if (typeName === 'ZodEnum' && Array.isArray(def?.values)) return `enum(${def.values.join('|')})`;
+  if (typeName === 'ZodArray') return `array<${describeZod(def?.type)}>`;
+  if (typeName === 'ZodObject') return 'object';
+  if (typeName === 'ZodTuple') return 'tuple';
+  if (typeName === 'ZodRecord') return 'record';
+  if (typeName === 'ZodUnion' && Array.isArray(def?.options)) return def.options.map(describeZod).join('|');
+  return typeName ? typeName.replace(/^Zod/, '').toLowerCase() : 'any';
+}
+
+export function summarizeParams(rawShape: unknown): Record<string, string> {
+  if (!rawShape || typeof rawShape !== 'object' || Array.isArray(rawShape)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rawShape as Record<string, unknown>)) {
+    out[k] = describeZod(v);
+  }
+  return out;
+}
+
 /** To call before the tools are registered. Returns what to call after: in light mode it puts the others aside, one call away. */
 export function nameFamilies(server: McpServer): () => void {
   const register = server.tool.bind(server) as (...all: unknown[]) => Kept;
   const made = new Map<string, Kept>();
+  const info = new Map<string, ToolSchemaInfo>();
   (server as { tool: unknown }).tool = (name: string, description: string, ...rest: unknown[]) => {
-    const tool = register(name, `[${familyOf(name)}] ${description}`, ...rest);
+    const labeled = `[${familyOf(name)}] ${description}`;
+    const tool = register(name, labeled, ...rest);
     made.set(name, tool);
+    const paramShape = rest.length >= 2 && typeof rest[0] === 'object' ? rest[0] : undefined;
+    info.set(name, { description: labeled.slice(0, 200), params: summarizeParams(paramShape) });
     return tool;
   };
   return () => {
@@ -39,7 +73,12 @@ export function nameFamilies(server: McpServer): () => void {
     server.tool('more_tools', `Only the tools of a film are shown; all the others are one call away. Without family: their names. With family (${[...waiting.keys()].join(' | ')}): they are added to your tools.`, { family: z.string().optional() }, ({ family }) => {
       const names = family === undefined ? undefined : waiting.get(family);
       names?.forEach((n) => made.get(n)!.enable());
-      return { content: [{ type: 'text' as const, text: JSON.stringify(names ? { added: names } : list()) }] };
+      if (names?.length) {
+        (server as { server?: { sendToolListChanged?: () => void } }).server?.sendToolListChanged?.();
+        const schemas = Object.fromEntries(names.map((n) => [n, info.get(n) ?? { description: '', params: {} }]));
+        return { content: [{ type: 'text' as const, text: JSON.stringify({ added: names, schemas }) }] };
+      }
+      return { content: [{ type: 'text' as const, text: JSON.stringify(list()) }] };
     });
   };
 }

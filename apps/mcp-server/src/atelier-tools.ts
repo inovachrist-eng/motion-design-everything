@@ -8,6 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { sceneToMdsl } from '../../../packages/artistique/src/index.ts';
 import { apiRequest } from './client.ts';
+import { folderOf } from './project-files.ts';
 import { ask, reply } from './workspace-tools.ts';
 
 const kind = z.enum(['composant', 'script', 'skill', 'son', 'image', 'style', 'lecon', 'modele']);
@@ -72,12 +73,22 @@ export function offered(code: string): string[] {
   }
   return out;
 }
-/** How to use what was copied, when no setting says it: its note, then what its code offers. */
-export function howTo(root: string, id: string, files: string[]): { note?: string; import?: string; offers?: string[] } {
+/** How to use what was copied, when no setting says it: its note, then what its code offers, or ready-to-paste snippets. */
+export function howTo(root: string, id: string, files: string[]): { note?: string; import?: string; offers?: string[]; cue?: string; soundtrack?: string; include?: string; code?: string } {
   const read = (rel: string) => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch { return ''; } };
   const note = read(`atelier/${id}/${id}.md`).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim().slice(0, 1200);
   const code = files.filter((f) => /\.tsx?$/.test(f)).slice(0, 4).map((f) => ({ f, offers: offered(read(f)) })).filter((c) => c.offers.length);
-  return { ...(note ? { note } : {}), ...(code.length ? { import: `./${code[0]!.f}`, offers: code.flatMap((c) => (code.length > 1 ? [`— ${c.f}`, ...c.offers] : c.offers)).slice(0, 40) } : {}) };
+  const audio = files.find((f) => /\.(mp3|wav|ogg)$/i.test(f));
+  const mdsl = files.find((f) => /\.mdsl$/i.test(f));
+  const wgsl = files.find((f) => /\.wgsl$/i.test(f));
+  const rel = (f: string) => `./${f.replaceAll('\\', '/').replace(/^\.\//, '')}`;
+  return {
+    ...(note ? { note } : {}),
+    ...(code.length ? { import: rel(code[0]!.f), offers: code.flatMap((c) => (code.length > 1 ? [`— ${c.f}`, ...c.offers] : c.offers)).slice(0, 40) } : {}),
+    ...(audio ? { cue: `cue 1.0s ${rel(audio)} { volume -6dB }`, soundtrack: `soundtrack ${rel(audio)}` } : {}),
+    ...(mdsl ? { include: `include "${rel(mdsl)}"` } : {}),
+    ...(wgsl ? { code: `code "${rel(wgsl)}"` } : {}),
+  };
 }
 
 export async function take(id: string, project: string) {
@@ -129,7 +140,21 @@ export function registerAtelierTools(server: McpServer): void {
 
   server.tool('atelier_feedback', 'After watching the render: did this item serve the film well? A good result makes it trusted; a bad one needs a note saying why.', {
     id, good: z.boolean(), note: z.string().max(1000).optional(), project: z.string().optional(),
-  }, ({ id, ...body }) => ask(`${at(id)}/feedback`, 'POST', body));
+  }, async ({ id, ...body }) => {
+    const res = await ask(`${at(id)}/feedback`, 'POST', body);
+    if (!res.isError && body.project) {
+      try {
+        const root = await folderOf(body.project);
+        const file = path.join(root, 'tmp', 'atelier-feedback.json');
+        const rated = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) as string[] : [];
+        if (!rated.includes(id)) {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, JSON.stringify([...rated, id]));
+        }
+      } catch { /* Recording deduplication is best-effort. */ }
+    }
+    return res;
+  });
 
   server.tool('atelier_tidy', 'Without id: what deserves a decision (duplicates, near items, disappointing, never used, broken links). Changes nothing. With id: put an item in the archive, or bring it back with archive false. Nothing is ever deleted.', {
     id: id.optional(), archive: z.boolean().optional(), note: z.string().max(1000).optional(),

@@ -1,4 +1,5 @@
 /** The workspace: one project is one folder. The program keeps it, so the window and the AI always see the same films. */
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -82,8 +83,8 @@ export function registerWorkspaceTools(server: McpServer): void {
     id: ID, profile: z.enum(['draft', 'preview', 'production']).optional(),
   }, ({ id, profile }) => ask(`/api/films/${encodeURIComponent(id)}/renders`, 'POST', { profile: profile ?? null, priority: null }));
 
-  server.tool('project_render_status', 'Follow a queued render, or cancel it. With wait_sec, answers only when it ends or when that time is over. A finished one comes with twelve moments of the video in one picture.', {
-    render_id: z.string().min(1), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(50).optional(),
+  server.tool('project_render_status', 'Follow a queued render, or cancel it. With wait_sec, answers only when it ends or when that time is over (wait_sec: 240 is recommended for 3D production renders). A finished one comes with twelve moments of the video in one picture.', {
+    render_id: z.string().min(1), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(300).optional().describe('Up to 300s; wait_sec: 240 is recommended for 3D production renders'),
   }, async ({ render_id, cancel, wait_sec }) => {
     const at = `/api/renders/${encodeURIComponent(render_id)}`;
     if (cancel) return ask(`${at}/cancel`, 'POST');
@@ -93,9 +94,12 @@ export function registerWorkspaceTools(server: McpServer): void {
       if (got.isError) return got;
       const { render, events } = JSON.parse(got.content[0]!.text) as { render: { status: string; film_id: string; output_name: string; progress: number; step: string; error: string | null }; events: unknown[] };
       if (render.status === 'done') {
-        const video = path.join(await folderOf(render.film_id), 'sorties', render.output_name);
+        const root = await folderOf(render.film_id);
+        const video = path.join(root, 'sorties', render.output_name);
         const seen = await sheetOf(video).catch(() => undefined);
-        const used = await folderOf(render.film_id).then(atelierItemsOf).catch(() => []);
+        const ratedFile = path.join(root, 'tmp', 'atelier-feedback.json');
+        const rated = new Set<string>(fs.existsSync(ratedFile) ? (() => { try { return JSON.parse(fs.readFileSync(ratedFile, 'utf8')) as string[]; } catch { return []; } })() : []);
+        const used = atelierItemsOf(root).filter((id) => !rated.has(id));
         return { content: [...reply({ status: 'done', video, ...(used.length ? { to_do: `Say now with atelier_feedback, one call each, whether these served the film well: ${used.join(', ')}` } : {}) }).content, ...(seen ? [seen] : []), { type: 'text' as const, text: skillChapter('Deliver') }] };
       }
       if (['failed', 'cancelled'].includes(render.status)) return reply({ render, events }, render.status === 'failed');
@@ -117,7 +121,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     width: z.number().int().min(120).max(3840).optional().describe('Of a GIF, in points: 800 by default, never wider than the video'),
     fps: z.number().int().min(1).max(60).optional().describe('Of a GIF: 15 by default'),
     megabytes: z.number().min(1).max(2000).optional().describe('Of an MP4: the size it must fit in'),
-    export_id: z.string().min(1).optional(), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(50).optional().describe('40 by default'),
+    export_id: z.string().min(1).optional(), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(300).optional().describe('40 by default; up to 300s (wait_sec: 240 recommended for 3D production renders)'),
   }, async ({ id, kind, video, width, fps, megabytes, export_id, cancel, wait_sec }) => {
     if (cancel && export_id) return ask(`/api/exports/${encodeURIComponent(export_id)}/cancel`, 'POST');
     let now = export_id;
@@ -138,10 +142,37 @@ export function registerWorkspaceTools(server: McpServer): void {
     }
   });
 
-  server.tool('check_sound', 'Check a sound without hearing it: loudness, peak, silences, an end cut short, and its shape as a row of digits (0 silent, 9 full), with what to correct. For the music before the render, or for the finished video. Do not write a script for that.', {
+  server.tool('check_sound', 'Check a sound without hearing it: loudness, peak, sub-bass level, low/high impact hits, silences, sync against film.json cues/cuts, an end cut short, and its shape as a row of digits (0 silent, 9 full), with what to correct and 5 key timestamps. For the music before the render, or for the finished video. Do not write a script for that.', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav or sorties/v01.mp4'),
   }, async ({ project, path: name }) => {
-    try { return reply(await soundOf(fileIn(await folderOf(project), name))); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
+    try {
+      const root = await folderOf(project);
+      const target = fileIn(root, name);
+      const cues: number[] = [];
+      const filmFile = path.join(root, 'film.json');
+      if (fs.existsSync(filmFile)) {
+        try {
+          const spec = JSON.parse(fs.readFileSync(filmFile, 'utf8')) as {
+            audio?: { cues?: { atSec?: number; at?: number }[] };
+            cues?: { atSec?: number; at?: number }[];
+            scenes?: { durationSec?: number }[];
+          };
+          for (const c of [...(spec.cues ?? []), ...(spec.audio?.cues ?? [])]) {
+            const t = typeof c.atSec === 'number' ? c.atSec : typeof c.at === 'number' ? c.at : null;
+            if (t !== null && Number.isFinite(t)) cues.push(t);
+          }
+          let cursor = 0;
+          for (const s of spec.scenes ?? []) {
+            if (typeof s.durationSec === 'number' && s.durationSec > 0) {
+              cursor += s.durationSec;
+              if (cursor > 0) cues.push(Math.round(cursor * 100) / 100);
+            }
+          }
+          if (cues.length > 1) cues.pop(); // exclude very end of film
+        } catch { /* ignore unreadable film.json */ }
+      }
+      return reply(await soundOf(target, cues.length ? { cues: [...new Set(cues)].sort((a, b) => a - b) } : undefined));
+    } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
   server.tool('analyze_rhythm', 'Hear the tempo of a piece of music: beats per minute, the second of each beat, and the strongest hits. Put bpm in direction.bpm of film.mdsl: every component then receives temps, the beat of the film. bpm is null when no steady beat is heard.', {

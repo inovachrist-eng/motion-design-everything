@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiRequest } from './client.ts';
 import { readyScene } from './atelier-tools.ts';
-import { atelierItemsOf, checkSource, fileIn, refuseWhatIsNotWritten, registerProjectFiles, shareCopy, strip, writeFiles } from './project-files.ts';
+import { atelierItemsOf, checkSource, fileIn, projectGeoData, refuseWhatIsNotWritten, registerProjectFiles, shareCopy, strip, writeFiles } from './project-files.ts';
 
 vi.mock('./client.ts', async (real) => ({ ...(await real<typeof import('./client.ts')>()), apiRequest: vi.fn(), useProgramTools: vi.fn() }));
 
@@ -98,4 +98,40 @@ it('asks an opinion only on the items the film shows', () => {
 
 it('shares only a finished video of the project', async () => {
   await expect(shareCopy(root, '../v01.mp4', 10)).rejects.toThrow();
+});
+
+it('detects copied sounds and wgsl bricks via bare word or path', () => {
+  for (const id of ['impulsion-128', 'shader-eau', 'unused-brick']) fs.mkdirSync(path.join(root, 'atelier', id), { recursive: true });
+  fs.writeFileSync(path.join(root, 'film.mdsl'), 'soundtrack ./atelier/impulsion-128/impulsion-128.mp3');
+  fs.writeFileSync(path.join(root, 'scene.wgsl'), '// uses shader-eau helper');
+  expect(atelierItemsOf(root)).toEqual(['impulsion-128', 'shader-eau'].sort());
+});
+
+it('projects GeoJSON and Overpass JSON into scaled metric polylines and WGSL', () => {
+  const geo = projectGeoData({
+    type: 'FeatureCollection',
+    features: [{
+      type: 'Feature',
+      id: 'road-1',
+      properties: { name: 'Main' },
+      geometry: { type: 'LineString', coordinates: [[2.35, 48.85], [2.351, 48.85], [2.352, 48.85]] },
+    }],
+  }, { size_m: 20, tolerance_m: 0.1 });
+  expect(geo.count).toBe(1);
+  expect(geo.polylines[0]!.points.length).toBe(2); // collinear midpoint simplified by RDP
+  expect(geo.wgsl).toContain('const GEO_POLY_COUNT: u32 = 1u;');
+  expect(geo.wgsl).toContain('const GEO_POINTS:');
+
+  const ovp = projectGeoData({
+    elements: [{
+      id: 42,
+      tags: { building: 'yes' },
+      geometry: [
+        { lon: 2.35, lat: 48.85 }, { lon: 2.351, lat: 48.85 },
+        { lon: 2.351, lat: 48.851 }, { lon: 2.35, lat: 48.85 },
+      ],
+    }],
+  }, { size_m: 10 });
+  expect(ovp.count).toBe(1);
+  expect(ovp.polylines[0]!.kind).toBe('polygon');
 });
