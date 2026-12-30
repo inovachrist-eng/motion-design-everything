@@ -94,3 +94,22 @@ Le pilote seul donnera le vrai chiffre. On décide de la suite après lui.
 - `agent_sessions`, prévue pour les tokens de chaque session, n'est écrite par aucun code. `metric_samples` non plus : le code sait seulement la nettoyer.
 - L'atelier vit dans des fichiers, pas dans SQLite. Un index SQLite est une amélioration à essayer, avec mesure avant et après.
 - La sonde est relevée toutes les 10 s parce que la lecture complète de la carte graphique prenait 9 s ; la version légère en prend 1 à 3.
+
+## 9. Refaire un essai dans GitHub Actions
+
+Ajouté le 30 décembre 2026, pour mesurer la 0.7.0 (`.mdsl` seul) contre [la mesure du 28 décembre](baseline/B02/mesures.json).
+Le workflow [benchmark.yml](../.github/workflows/benchmark.yml) prend une version **publiée** (le zip Linux d'une release, vérifié par son empreinte), prépare l'essai hors du dépôt avec `preparer.mjs`, puis :
+
+| Mode | Quand | Ce qu'il fait | Coût |
+| --- | --- | --- | --- |
+| `sans-ia` | Chaque pull request qui touche `benchmark/`, ou à la main | Lance le programme, vérifie les outils de l'IA (`verifier-machine.mjs`), rejoue les mesures sur des données d'essai, fait un rendu complet sans IA | Gratuit : dépôt public |
+| `essai` | À la main seulement : Actions > Benchmark > Run workflow | Une session Claude Code neuve reçoit le sujet mot pour mot puis `regles.txt`, et travaille seule. Journal importé par `mesure.mjs`, vidéo lue par `ffprobe`, tableau par `comparer.mjs` | Ton abonnement, ou la clé d'API au token |
+
+Le mode `essai` demande un secret du dépôt (Settings > Secrets and variables > Actions) :
+
+- `CLAUDE_CODE_OAUTH_TOKEN` : créé sur ton PC par `claude setup-token`. Payé par l'abonnement, comme le 28 décembre. Il passe en premier s'il existe.
+- ou `ANTHROPIC_API_KEY` : facturé au token. Le champ `plafond` arrête la session au-delà de ce montant.
+
+Ce qui reste comparable au 28 décembre : le sujet, les règles, le modèle, les quatre compteurs de tokens, les outils, les aperçus et les écritures du film.
+Ce qui ne l'est pas : la machine (4 fils, 16 Go, **aucune carte graphique** contre l'i5 et sa HD 620), donc le rendu, la mémoire et une partie de la durée ; la version de Claude Code ; les autorisations (aucune attente ici, des clics sur le PC) ; et le 28 décembre, deux questions de la personne pendant l'essai.
+Le dépôt est public : les journaux et les artefacts de l'essai se lisent par tous. Rien de secret n'y est écrit, la clé reste dans les secrets.
