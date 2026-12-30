@@ -65,7 +65,7 @@ object photo { image $assets.rue, taille [3, 2, 0.05], position [-3, 1.5, 0], to
 - **`taille`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height.
 - **`matiere`**: `platre`, `mat`, `plastique`, `noir`, `sable`, `neige`, `gres`, `calcaire`, `granit`, `marbre`, `or`, `cuivre`, `metal`, `roche`, `pierre-grise`, `terre`, `eau`, `facade`, `montagne`, `image`, `ecran`, `lin`, `nuit`, `turquoise`, `rouge`, `bois`, `ecorce`, `feuille`, `herbe`, `prairie`, `rue`, `poli`, `flamme`, `lampe`, `tuile`, `dalles`, `peau`. Your own: `{ nom mat, couleur #c33, brillance 0.4, reflet 0.2, relief 0.1, lueur 0 }`. `couleur` alone tints the object.
 - **Several**: `repete` with `nombre` (or `[x, y, z]`), `pas` in rows, `zone` at random, `rond` in a circle, `couloir` to keep a passage, `graine` for another randomness.
-- **Move**: `cles` (`[{ a 1, position […], tourne 90, taille 1.2 }, …]`), `toupie`, `flotte`, `marche` (metres per second), `apparait`, and `de`, `a` to show only for a while. `"$voice.mot"` aligns a moment on the voice.
+- **Move**: `cles` (`[{ a 1, position […], tourne 90, taille 1.2 }, …]`), `toupie`, `flotte`, `marche` (metres per second), `apparait`, and `de`, `a` to show only for a while. `"$voice.mot"` aligns a moment on the voice. In a key, `taille` is a number, or `[x, y, z]` to squash or stretch on one axis: a landing, a blink, a mouth, a flat drawing that takes on volume.
 
 ## Making it beautiful
 

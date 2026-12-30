@@ -81,7 +81,7 @@ dite!(Cle {
     a: f32,
     position: Trois,
     tourne: Nombre,
-    taille: f32,
+    taille: Nombre,
     elan: String
 });
 dite!(Objet {
@@ -517,7 +517,7 @@ impl Prete {
         };
         let base = Vec3::from(o.position.unwrap_or_default());
         let pose = o.pose.unwrap_or(true) && o.suit.is_none();
-        let (mut dep, mut tour, mut gros) = (Vec3::ZERO, trois(&o.tourne), 1.0f32);
+        let (mut dep, mut tour, mut gros) = (Vec3::ZERO, trois(&o.tourne), Vec3::ONE);
         if let Some(cles) = o.cles.as_ref().filter(|c| !c.is_empty()) {
             let temps: Vec<f32> = cles.iter().map(|k| k.a.unwrap_or(0.)).collect();
             let (i, k) = entre(&temps, t);
@@ -533,8 +533,13 @@ impl Prete {
             };
             dep = p(&cles[i]).lerp(p(&cles[j]), k);
             tour = r(&cles[i]).lerp(r(&cles[j]), k);
-            let g = |c: &Cle| c.taille.unwrap_or(1.);
-            gros = g(&cles[i]) + (g(&cles[j]) - g(&cles[i])) * k;
+            // Un nombre grossit tout ; trois écrasent ou étirent, chacun sur son axe.
+            let g = |c: &Cle| match &c.taille {
+                Some(UnOu::Un(x)) => Vec3::splat(*x),
+                Some(UnOu::Plusieurs(v)) => (*v).into(),
+                None => Vec3::ONE,
+            };
+            gros = g(&cles[i]).lerp(g(&cles[j]), k);
         }
         tour.y += o.toupie.unwrap_or(0.) * t;
         let mut out = vec![];
@@ -556,7 +561,7 @@ impl Prete {
                 // L'un après l'autre quand il y en a plusieurs.
                 e *= ressort(((t - debut - g * 0.06) / 0.8).clamp(0., 1.));
             }
-            if e > 1e-4 {
+            if e.min_element() > 1e-4 {
                 let q = Quat::from_euler(
                     EulerRot::YXZ,
                     (tour.y + r).to_radians(),
@@ -564,7 +569,7 @@ impl Prete {
                     tour.z.to_radians(),
                 );
                 out.push(Place {
-                    m: repere * Affine3A::from_scale_rotation_translation(Vec3::splat(e), q, p),
+                    m: repere * Affine3A::from_scale_rotation_translation(e, q, p),
                     hasard: hasard(g + 1.7),
                     no: n,
                 });
@@ -970,6 +975,15 @@ mod tests {
         let p = Prete::lire(r#"{"trajet":[{"position":[0,2,10],"regard":[0,1,0]},{"position":[5,3,5]},{"position":[9,2,0]}]}"#, 6.).unwrap();
         assert!((p.oeil(3.).ro - vec3(5., 3., 5.)).length() < 1e-3);
         assert!((p.oeil(6.).ro - vec3(9., 2., 0.)).length() < 1e-3);
+    }
+
+    #[test]
+    fn une_cle_ecrase_ou_etire_sur_un_seul_axe() {
+        let p = Prete::lire(r#"{"sol":"aucun","objets":[{"forme":"sphere","cles":[{"a":0,"taille":1},{"a":2,"taille":[1.4,0.5,1.4],"elan":"droit"}]}]}"#, 4.).unwrap();
+        let e = |t: f32| p.places(&p.objets[0], t)[0].m.to_scale_rotation_translation().0;
+        assert!((e(0.) - Vec3::ONE).length() < 1e-4);
+        assert!((e(1.) - vec3(1.2, 0.75, 1.2)).length() < 1e-4);
+        assert!((e(3.) - vec3(1.4, 0.5, 1.4)).length() < 1e-4);
     }
 
     #[test]
