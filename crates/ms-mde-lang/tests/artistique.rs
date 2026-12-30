@@ -141,3 +141,27 @@ scene b \"Deux\" 4s {
     // Le film s'écrit quand même : la vérification n'est pas une erreur du langage.
     assert!(out.diags.iter().all(|d| d.code != "DUPLICATE_VOICEOVER"));
 }
+
+#[test]
+fn a_check_of_artistique_is_said_in_the_language_asked() {
+    let src = "mde 5\ntitle T\n\nscene a \"A\" 4s {\n  layout hero-stat\n  voiceover \"\"\n}\n";
+    let dir = std::env::temp_dir().join("ms-mde-lang-artistique-lang");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("film.mdsl");
+    std::fs::write(&path, src).unwrap();
+    let out = compile_file(&path).unwrap();
+    let empty = out
+        .checks
+        .iter()
+        .find(|d| d.code == "EMPTY_VOICEOVER")
+        .expect("the empty voice is found");
+    assert_eq!(empty.line, 4);
+    let fr = empty.render_in(Some(src), ms_mde_lang::Lang::Fr);
+    let en = empty.render_in(Some(src), ms_mde_lang::Lang::En);
+    assert!(fr.contains("la scène « a » a une voix vide"), "{fr}");
+    assert!(
+        en.contains("the scene \"a\" has an empty voiceover"),
+        "{en}"
+    );
+    assert!(!en.contains('«'), "{en}");
+}

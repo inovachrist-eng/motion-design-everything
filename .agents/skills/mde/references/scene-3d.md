@@ -6,9 +6,9 @@
 scene salle 6s {
   narrationMode silent
   layer scene-3d {
-    lieu temple
-    moment soir
-    camera avance
+    location temple
+    time evening
+    camera forward
   }
   layer ./titre.tsx {
     texte "The hall of a hundred columns"
@@ -16,61 +16,61 @@ scene salle 6s {
 }
 ```
 
-It works in a film made of layers (`mde/v5`, the one of [film.md](film.md)), not in the voiced film `mde/v9`. It goes alone in the first layer, without `place`, `de` or `a`. An error is refused before the render, with the possible names.
+It works in a film made of layers (`mde/v5`, the one of [film.md](film.md)), not in the voiced film `mde/v9`. It goes alone in the first layer, without `place`, `from` or `to`. An error is refused before the render, with the possible names.
 
 ## Start from a place, then make it yours
 
-`lieu`: `desert`, `temple`, `pyramides`, `statue`, `ville`, `montagnes`, `mer`, `studio`, `village`, `foret`.
+`location`: `desert`, `temple`, `pyramids`, `statue`, `city`, `mountains`, `sea`, `studio`, `village`, `forest`.
 
-A place as it comes is everyone's setting. Change at least the time of day, the camera and one thing placed in it, the one the sentence talks about. Without `lieu`, the scene starts empty: `sol` and `objets` fill it, and the camera places itself to see everything.
+A place as it comes is everyone's setting. Change at least the time of day, the camera and one thing placed in it, the one the sentence talks about. Without `location`, the scene starts empty: `ground` and `objects` fill it, and the camera places itself to see everything.
 
 | Setting | Values |
 | --- | --- |
-| `moment` | `aube` (dawn), `jour` (day), `soir` (evening), `nuit` (night) |
-| `sol` | `studio`, `poli`, `sable`, `dunes`, `collines`, `montagnes`, `herbe`, `neige`, `dalles`, `rue`, `terre`, `aucun` |
-| `eau` | height of the water in metres |
-| `camera` | `avance`, `recule`, `tourne`, `monte`, `longe`, `orbite`, `fixe`; `force` from 0 to 3 |
-| `cadre` | `large`, `moyen`, `proche` |
-| `vue` | `{ position [x, y, z], regard [x, y, z], focale 1.6 }` |
-| `trajet` | waypoints: `[{ a 0, position […], regard […] }, { a 4, … }]` |
-| `soleil` | `{ cote -40, hauteur 15, couleur #ffb070, force 1 }` |
-| `ciel` | `{ haut #…, horizon #…, ambiance 0.6 }` |
-| `lumieres` | up to 4 lamps: `{ "position", "couleur", "force", "vacille" }`; the first one casts shadows |
-| `brume`, `nuages`, `eclat` | haze, 1 is that of the place; clouds from 0 to 1; halo of the lights |
+| `time` | `dawn` (dawn), `day` (day), `evening` (evening), `night` (night) |
+| `ground` | `studio`, `polished`, `sand`, `dunes`, `hills`, `mountains`, `grass`, `snow`, `paving`, `street`, `earth`, `none` |
+| `water` | height of the water in metres |
+| `camera` | `forward`, `back`, `turn`, `rise`, `track`, `orbit`, `still`; `strength` from 0 to 3 |
+| `framing` | `wide`, `medium`, `close` |
+| `view` | `{ position [x, y, z], lookAt [x, y, z], focal 1.6 }` |
+| `route` | waypoints: `[{ at 0, position […], lookAt […] }, { at 4, … }]`, or one `waypoint 0s { … }` per point |
+| `sun` | `{ side -40, height 15, color #ffb070, strength 1 }` |
+| `sky` | `{ top #…, horizon #…, ambient 0.6 }` |
+| `lights` | up to 4 lamps: `{ "position", "color", "strength", "flicker" }`; the first one casts shadows |
+| `haze`, `clouds`, `shine` | haze, 1 is that of the place; clouds from 0 to 1; halo of the lights |
 | `grain`, `vignette` | the grain and the shadow of the edges, already there: 1 by default, 0 removes them. No `finition` layer on top: it would have the page photographed at every picture |
-| `atmosphere` | `neige`, `poussiere`, `braises`, `pluie` |
-| `nettete` | `{ sur [x, y, z], flou 1 }`: blurred in front and behind |
-| `personnes` | how many people, in a place that has some |
-| `couleur`, `image` | for the `studio` |
-| `fond`, `nuees`, `flou_mouvement`, `reflets` | a plain background, points and lines of light, the blur of what moves, studio lighting: [scene-hdr.md](scene-hdr.md) |
+| `atmosphere` | `snow`, `dust`, `embers`, `rain` |
+| `focus` | `{ point [x, y, z], blur 1 }`: blurred in front and behind |
+| `people` | how many people, in a place that has some |
+| `color`, `image` | for the `studio` |
+| `background`, `swarms`, `motionBlur`, `reflections` | a plain background, points and lines of light, the blur of what moves, studio lighting: [scene-hdr.md](scene-hdr.md) |
 
 Metres: x to the right, y up, z towards the person watching. A person is 1.75 tall.
 
 ## The objects
 
 ```mdsl
-object statue { taille 6, position [0, 0, -4], matiere granit }
-object [personne, femme] {
-  taille 1.75
-  marche [0.8, 0]
-  repete { nombre 12, zone [9, 5], taille [0.92, 1.08] }
+object statue { size 6, position [0, 0, -4], material granite }
+object [person, woman] {
+  size 1.75
+  walk [0.8, 0]
+  repeat { count 12, area [9, 5], size [0.92, 1.08] }
 }
-object { fichier $assets.vase, taille 0.6, position [2, 0, 1] }
-object photo { image $assets.rue, taille [3, 2, 0.05], position [-3, 1.5, 0], tourne 20 }
+object { file $assets.vase, size 0.6, position [2, 0, 1] }
+object photo { image $assets.rue, size [3, 2, 0.05], position [-3, 1.5, 0], rotate 20 }
 ```
 
-- **Shapes**: `boite`, `sphere`, `cylindre`, `cone`, `tore`, `socle`, `photo`, `ecran`, `pyramide`, `pyramide-lisse`, `obelisque`, `colonne`, `portique`, `mur`, `escalier`, `statue`, `personne`, `femme`, `palmier`, `arbre`, `sapin`, `herbe`, `rocher`, `falaise`, `bateau`, `maison`, `maison-terre`, `batiment`, `tour`, `lampadaire`, `vase`, `feu`.
-- **An object up close**, in metal or glass: `profil`, `nom` and `suit`, in [scene-hdr.md](scene-hdr.md).
-- **A model made elsewhere**: `fichier`, a `.glb` declared in `imports.assets` with the type `modele`. Check its licence.
-- **`taille`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height.
-- **`matiere`**: `platre`, `mat`, `plastique`, `noir`, `sable`, `neige`, `gres`, `calcaire`, `granit`, `marbre`, `or`, `cuivre`, `metal`, `roche`, `pierre-grise`, `terre`, `eau`, `facade`, `montagne`, `image`, `ecran`, `lin`, `nuit`, `turquoise`, `rouge`, `bois`, `ecorce`, `feuille`, `herbe`, `prairie`, `rue`, `poli`, `flamme`, `lampe`, `tuile`, `dalles`, `peau`. Your own: `{ nom mat, couleur #c33, brillance 0.4, reflet 0.2, relief 0.1, lueur 0 }`. `couleur` alone tints the object.
-- **Several**: `repete` with `nombre` (or `[x, y, z]`), `pas` in rows, `zone` at random, `rond` in a circle, `couloir` to keep a passage, `graine` for another randomness.
-- **Move**: `cles` (`[{ a 1, position […], tourne 90, taille 1.2 }, …]`), `toupie`, `flotte`, `marche` (metres per second), `apparait`, and `de`, `a` to show only for a while. `"$voice.mot"` aligns a moment on the voice.
+- **Shapes**: `box`, `sphere`, `cylinder`, `cone`, `torus`, `plinth`, `photo`, `screen`, `pyramid`, `smooth-pyramid`, `obelisk`, `column`, `portico`, `wall`, `stairs`, `statue`, `person`, `woman`, `palm`, `tree`, `fir`, `grass`, `rock`, `cliff`, `boat`, `house`, `mud-house`, `building`, `tower`, `streetlight`, `vase`, `fire`.
+- **An object up close**, in metal or glass: `profile`, `name` and `follow`, in [scene-hdr.md](scene-hdr.md).
+- **A model made elsewhere**: `file`, a `.glb` declared in `imports.assets` with the type `model`. Check its licence.
+- **`size`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height.
+- **`material`**: `plaster`, `matte`, `plastic`, `black`, `sand`, `snow`, `sandstone`, `limestone`, `granite`, `marble`, `gold`, `copper`, `metal`, `rock`, `grey-stone`, `earth`, `water`, `facade`, `mountain`, `image`, `screen`, `linen`, `night`, `turquoise`, `red`, `wood`, `bark`, `leaf`, `grass`, `meadow`, `street`, `polished`, `flame`, `lamp`, `tile`, `paving`, `skin`. Your own: `{ name matte, color #c33, gloss 0.4, reflection 0.2, relief 0.1, glow 0 }`. `color` alone tints the object.
+- **Several**: `repeat` with `count` (or `[x, y, z]`), `step` in rows, `area` at random, `circle` in a circle, `corridor` to keep a passage, `seed` for another randomness.
+- **Move**: `keyframes` (`[{ at 1, position […], rotate 90, size 1.2 }, …]`, or one `keyframe 1s { … }` each), `spin`, `float`, `walk` (metres per second), `appear`, and `from`, `to` to show only for a while. `"$voice.mot"` aligns a moment on the voice.
 
 ## Making it beautiful
 
 - **A subject, a foreground, a background.** An object close to the camera, cut by the edge, gives depth more surely than ten objects far away.
-- **The sun low** (`hauteur` from 8 to 25) and from the side. It draws the shapes; from above, it flattens them.
+- **The sun low** (`height` from 8 to 25) and from the side. It draws the shapes; from above, it flattens them.
 - **A human silhouette** gives the scale. Without it, a pyramid is any size you like.
 - **A single movement per shot**, slow enough to read. The next shot changes scale or direction.
 - Faces are simple: people from afar, from behind, or backlit. Up close, a real photo or a real video.

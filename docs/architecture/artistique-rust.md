@@ -93,6 +93,8 @@ Pour voir les problèmes d'un film à sa ligne : `cargo run -p ms-mde-lang --bin
 - **Le PC de travail est petit** (2 cœurs, 8 Go) : une seule tâche lourde à la fois, pas de compilation pendant un rendu.
 - **`crates/ms-agents/src/permis.rs`** demande l'accord de la personne avant que l'IA de la fenêtre écrive, crée, renomme ou efface un `*.promises.mdsl`. Écrire un `film.json` est refusé, partout : le programme le fabrique. Le MCP refuse les deux. Couverts : `..`, majuscules, liens, commandes. Limite : une IA qui n'annonce pas ses écritures à la fenêtre n'est pas arrêtée (voir [portail-rust.md](portail-rust.md)).
 
+- **Langue des messages (0.7.2)** : les messages de `validate.rs` sont écrits en français, comme le reste du langage, et traduits par `anglais.rs` avec `--lang en`. Le TypeScript garde ses messages anglais : le test compare les codes, pas les phrases. Un test vérifie qu'un film sans voix donne « la scène « a » a une voix vide » en français et « the scene "a" has an empty voiceover » en anglais.
+
 ## Version
 
 Le numéro vient des messages de commit : `feat:` donne une version mineure, `fix:` un correctif ; `release.yml` publie après un pipeline vert sur `main`, et le niveau peut aussi être choisi à la main.

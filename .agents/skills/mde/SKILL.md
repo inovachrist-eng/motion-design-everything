@@ -85,7 +85,7 @@ Because trust is lost only once:
 | The person gives a video of themselves: editing and drawing around it | [video-filmee.md](references/video-filmee.md) |
 | A still picture to analyse, scan or bring to life without drawing it again | [image-etudiee.md](references/image-etudiee.md) |
 | Showreel, demo reel, film led by the music | [showreel.md](references/showreel.md) |
-| Every setting of a film | [film-json.md](references/film-json.md) |
+| Every setting of a film | [settings.md](references/settings.md) |
 | How to write `film.mdsl`, the only source of a film | [film-mdsl.md](references/film-mdsl.md) |
 | Types, `extern` for components, and the promises of the person in `film.promises.mdsl` | [film-mdsl-safety.md](references/film-mdsl-safety.md) |
 | Reuse what worked, store for later | [atelier](references/atelier.md) |

@@ -28,7 +28,7 @@ Dans l'autre ordre, les trois mêmes conflits se résolvent de la même façon.
 
 ### Ce qui est déjà pris
 
-De Rattle ([mde-langage.md](mde-langage.md)) : une scène promet ce qui doit se voir (`garantit`, étape 7, pas encore codé), une erreur donne la cause et une correction, on ne vérifie que ce qui a changé, et l'IA corrige l'image, jamais la règle. De Rust : des erreurs avec la ligne, la colonne, un repère sous la faute et une aide ; des codes stables (`doublon`, `nom-inconnu`) ; une version en tête de fichier (`mde 5`) ; les unités vérifiées.
+De Rattle ([mde-langage.md](mde-langage.md)) : une scène promet ce qui doit se voir (`garantit`, étape 7, pas encore codé), une erreur donne la cause et une correction, on ne vérifie que ce qui a changé, et l'IA corrige l'image, jamais la règle. De Rust : des erreurs avec la ligne, la colonne, un repère sous la faute et une aide ; des codes stables (`duplicate`, `unknown-name`) ; une version en tête de fichier (`mde 5`) ; les unités vérifiées.
 
 ### Ce que Rattle apporte d'autre
 
@@ -61,8 +61,8 @@ Rattle est un langage proche de Rust où une fonction déclare ce qu'elle exige 
 
 Deux avertissements, pensés pour les petites IA, et testés :
 
-- `mots-sans-guillemets` : `texte Bonjour le monde` donne une liste de trois mots. L'avertissement propose `texte "Bonjour le monde"` ou, pour une vraie liste, `texte [Bonjour, le, monde]`. Le décompilateur écrit désormais une liste de mots entre crochets.
-- `mot-du-langage` : `objet sphere { … }` au lieu de `object` devient une simple clé. L'avertissement donne le mot anglais.
+- `unquoted-words` : `texte Bonjour le monde` donne une liste de trois mots. L'avertissement propose `texte "Bonjour le monde"` ou, pour une vraie liste, `texte [Bonjour, le, monde]`. Le décompilateur écrit désormais une liste de mots entre crochets.
+- `english-only` : `objet sphere { … }` au lieu de `object` devient une simple clé. L'avertissement donne le mot anglais.
 
 ### Fait le 29 décembre, pensé pour les IA
 
@@ -71,12 +71,12 @@ Les quatre points de l'ordre ci-dessous, à la demande de la personne :
 | Point | Comment l'écrire | Ce que voit l'IA |
 | --- | --- | --- |
 | Paramètres typés | `template carte(titre: text, duree: time 1s..8s = 3s, ton: neon\|papier = neon)` | `type` : « un nombre entre 40 et 200 attendu, reçu 900 », et la signature du modèle |
-| Composants décrits | `extern ./titre.tsx { texte: text, couleur: color = #ffffff }` | `prop-inconnue` avec le nom proche, `prop-manquante`, `type`, à la ligne du `layer` |
-| Noms inutilisés | rien à écrire ; `_nom` pour en garder un | `inutilise`, un avertissement |
+| Composants décrits | `extern ./titre.tsx { texte: text, couleur: color = #ffffff }` | `unknown-prop` avec le nom proche, `missing-prop`, `type`, à la ligne du `layer` |
+| Noms inutilisés | rien à écrire ; `_nom` pour en garder un | `unused`, un avertissement |
 | Explications | `mde-lang explain type` | la règle et un exemple juste, envoyés aussi par `project_write` sous `rules` |
-| Réglages repris | `vue { ..$camera, position 0 2 8 }` | les clés écrites l'emportent, sans `doublon` |
-| `match` | `match $style { neon { … } _ { … } }`, ou `couleur match $style { neon #0ff, _ #fff }` | `match-sans-cas` liste les cas |
-| Promesses à part | `film.promises.mdsl` : `promise "Moins d'une minute" { max-duration 60s }` | `promesse-non-tenue` à la ligne de la promesse ; `project_write` refuse le fichier |
+| Réglages repris | `vue { ..$camera, position 0 2 8 }` | les clés écrites l'emportent, sans `duplicate` |
+| `match` | `match $style { neon { … } _ { … } }`, ou `couleur match $style { neon #0ff, _ #fff }` | `match-without-case` liste les cas |
+| Promesses à part | `film.promises.mdsl` : `promise "Moins d'une minute" { max-duration 60s }` | `promise-broken` à la ligne de la promesse ; `project_write` refuse le fichier |
 
 Restent des idées : `fn` calculées, `mde-lang fmt`, `///` servi comme fiche, `test` relié à `garantit`, `import { noms }`, `enumerate`.
 

@@ -17,7 +17,7 @@ A real image is better than a shape that replaces it: it is what makes a film al
 - Generated or simulated image: `generated: true`, and say so on screen. Never presented as an archive.
 - A card provided is not changed to alter the display. If the credit is in the way, move the text, not the credit.
 - `logo` and `burnedInText` are stated frankly. The check refuses these images: crop to take the sign out, then redo the card (new `sha256`, "cropped" in the attribution).
-- `decor` asks for an image **cut out**: a `plans` folder with `plans.json`, that is `{ "sourceSha256": "…", "plans": [{ "file": "loin.jpg", "depth": 0 }, { "file": "pres.png", "depth": 0.45 }], "decor": { "night": "decor-nuit.jpg" } }`. Without a cut-out, show the photo in `place: "full"`: it is often stronger.
+- `decor` asks for an image **cut out**: a `plans` folder with `plans.json`, that is `{ "sourceSha256": "…", "plans": [{ "file": "loin.jpg", "depth": 0 }, { "file": "pres.png", "depth": 0.45 }], "decor": { "night": "decor-nuit.jpg" } }`. Without a cut-out, show the photo full frame, `layer image { src $assets.photo }` without `place`: it is often stronger.
 - In a custom page, write the attribution on screen yourself, 30 px at least.
 - Do not change the appearance of a real person nor attribute words to them.
 - A photo held for more than 4 s needs a slow movement, a cut-out in layers or a second framing.

@@ -37,7 +37,7 @@ layer monde-3d {
   camera monte
 }
 layer mots-portes-par-la-voix {
-  place bas
+  place bottom
   phrase "Tout commence ici"
 }
 ```

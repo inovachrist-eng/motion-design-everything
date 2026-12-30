@@ -149,8 +149,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             say(
                 Severity::Error,
                 "DUPLICATE_SCENE_ID",
-                format!("Duplicate scene id \"{sid}\"."),
-                "Assign a unique id to every scene.",
+                format!("l\'id de scène « {sid} » est déjà pris"),
+                "donnez à chaque scène son propre id",
             );
         }
         seen_ids.push(id.clone());
@@ -163,11 +163,11 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                     Severity::Error,
                     "DUPLICATE_SCENE_TITLE",
                     format!(
-                        "Scene \"{sid}\" duplicates title \"{}\" already used by \"{}\".",
+                        "la scène « {sid} » reprend le titre « {} », déjà pris par « {} »",
                         scene.get("title").map(js_string).unwrap_or_default(),
                         prev.clone().unwrap_or_default()
                     ),
-                    "Write a unique narrative title per scene — never recycle template slides.",
+                    "écrivez un titre propre à chaque scène, jamais celui d\'un modèle",
                 );
             } else {
                 seen_titles.push((title, id.clone()));
@@ -200,8 +200,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             say(
                 Severity::Error,
                 "EMPTY_VOICEOVER",
-                format!("Scene \"{sid}\" has an empty voiceover."),
-                "Provide the real spoken line for this scene or set narrationMode to \"silent\" or \"clip-audio\".",
+                format!("la scène « {sid} » a une voix vide"),
+                "écrivez ce qui est dit dans cette scène, ou narrationMode silent, ou narrationMode clip-audio",
             );
         } else if !norm_vo.is_empty() && !master_audio {
             if let Some((_, prev)) = seen_vo.iter().find(|(t, _)| *t == norm_vo) {
@@ -209,10 +209,10 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                     Severity::Error,
                     "DUPLICATE_VOICEOVER",
                     format!(
-                        "Scene \"{sid}\" duplicates voiceover already used by \"{}\".",
+                        "la scène « {sid} » reprend la voix de « {} »",
                         prev.clone().unwrap_or_default()
                     ),
-                    "Use distinct narration matching the actual script timeline.",
+                    "chaque scène dit sa propre phrase, dans l\'ordre du texte",
                 );
             } else {
                 seen_vo.push((norm_vo.clone(), id.clone()));
@@ -225,10 +225,10 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                 Severity::Error,
                 "NARRATION_STAGE_DIRECTION",
                 format!(
-                    "Scene \"{sid}\" voiceover reads like a stage direction: \"{}\".",
+                    "la voix de la scène « {sid} » se lit comme une indication de mise en scène : « {} »",
                     spoken.chars().take(72).collect::<String>()
                 ),
-                "Move visual staging notes to scene.visualDirection and keep voiceover/narration strictly spoken prose.",
+                "mettez la mise en scène dans visualDirection : voiceover ne garde que ce qui est dit",
             );
         }
 
@@ -252,8 +252,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                     say(
                         Severity::Error,
                         "SIGN_CONTRADICTION",
-                        format!("A chart point has positive value ({val}) contradicting negative note \"{note}\"."),
-                        "Set the value negative so the diverging bar chart renders the true sign.",
+                        format!("un point du graphique a une valeur positive ({val}) contre la note négative « {note} »"),
+                        "donnez une valeur négative, pour que le graphique montre le vrai signe",
                     );
                 }
             }
@@ -275,8 +275,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                 say(
                     Severity::Error,
                     "CUES_WITHOUT_TARGET",
-                    format!("A cue in scene \"{sid}\" has no target/targetKey/trigger/attitude."),
-                    "Bind every cue to a real element (e.g. target: \"bars[0]\", or trigger: \"point\").",
+                    format!("un cue de la scène « {sid} » n\'a ni target, ni targetKey, ni trigger, ni attitude"),
+                    "liez chaque cue à un vrai élément : target \"bars[0]\", ou trigger point",
                 );
             }
             if dur > 9.5 {
@@ -302,8 +302,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                     say(
                         Severity::Error,
                         "DEAD_RHYTHM_GAP",
-                        format!("Scene \"{sid}\" ({dur}s) has a dead visual gap of {gap:.1}s (> 7.5s) between cues."),
-                        "Split scenes >18s or add targeted cues spaced <= 6.5s apart.",
+                        format!("la scène « {sid} » ({dur}s) reste immobile {gap:.1}s entre deux cues (plus de 7,5 s)"),
+                        "coupez les scènes de plus de 18 s, ou ajoutez des cues à moins de 6,5 s l\'un de l\'autre",
                     );
                 }
             }
@@ -321,9 +321,9 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                         Severity::Error,
                         "STATIC_CHARACTER_POSE",
                         format!(
-                            "Character scene \"{sid}\" lasts {dur}s with a single static pose."
+                            "la scène de personnage « {sid} » dure {dur}s avec une seule pose"
                         ),
-                        "Split dialogue[] into 3–6s segments or add attitude/trigger cues.",
+                        "coupez dialogue en morceaux de 3 à 6 s, ou ajoutez des cues attitude ou trigger",
                     );
                 }
             }
@@ -334,8 +334,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             say(
                 Severity::Error,
                 "SCENE_WITHOUT_DURATION",
-                format!("Scene \"{sid}\" lasts {dur}s: it would never be seen."),
-                "Set durationSec above 0.",
+                format!("la scène « {sid} » dure {dur}s : elle ne serait jamais vue"),
+                "donnez-lui une durée au-dessus de 0, comme scene id \"Titre\" 4s",
             );
         } else if !spoken_mode && dur < 1.5 {
             short.push(format!("\"{sid}\" {dur}s"));
@@ -356,8 +356,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                 say(
                     Severity::Warning,
                     "CLIP_AUDIO_SOURCE_MISSING",
-                    format!("Scene \"{sid}\" uses narrationMode=\"clip-audio\" without clipAudio.src/mediaRef or video background."),
-                    "Attach clipAudio.src/mediaRef or a background of type \"video\".",
+                    format!("la scène « {sid} » a narrationMode clip-audio sans clipAudio.src, sans mediaRef et sans fond vidéo"),
+                    "donnez clipAudio.src ou mediaRef, ou un fond de type video",
                 );
             }
         }
@@ -383,10 +383,10 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                 Severity::Error,
                 "META_PROMPT_LEAK",
                 format!(
-                    "Meta-prompt leak \"{found}\" found in scene \"{sid}\": \"{}\"",
+                    "consigne d\'IA « {found} » laissée dans la scène « {sid} » : « {} »",
                     text.chars().take(80).collect::<String>()
                 ),
-                "Remove skill/prompt instructions from on-screen text and voiceover.",
+                "retirez les consignes de skill ou de prompt du texte à l\'écran et de la voix",
             );
         }
 
@@ -414,10 +414,10 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                     Severity::Error,
                     "OFF_TOKEN_COLOR",
                     format!(
-                        "Forbidden off-token electric blue \"{}\" in editorial scene \"{sid}\".",
+                        "bleu électrique « {} » hors des jetons dans la scène éditoriale « {sid} »",
                         h.to_uppercase()
                     ),
-                    "Use TOKENS.accent (#E85D22), TOKENS.amber (#D99B26), TOKENS.success (#229A52), or TOKENS.danger (#DC2626).",
+                    "utilisez TOKENS.accent (#E85D22), TOKENS.amber (#D99B26), TOKENS.success (#229A52) ou TOKENS.danger (#DC2626)",
                 );
             }
         }
@@ -433,8 +433,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             say(
                 Severity::Error,
                 "LONG_SCENE_MISSING_CUES",
-                format!("Scene \"{sid}\" lasts {dur}s (>6s) with only {beats} progressive cue(s)."),
-                "Add at least 2 timed cues[] so the canvas evolves with the narration.",
+                format!("la scène « {sid} » dure {dur}s (plus de 6 s) avec seulement {beats} cue(s) qui la font avancer"),
+                "ajoutez au moins 2 cues datés, pour que l\'image suive la voix",
             );
         }
 
@@ -446,8 +446,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                 say(
                     Severity::Warning,
                     "TEXT_DENSITY_HIGH",
-                    format!("Scene \"{sid}\" narration density is {wps:.1} words/s ({words} words in {dur}s, > 4.5)."),
-                    "Tighten the spoken line or extend durationSec.",
+                    format!("la voix de la scène « {sid} » dit {wps:.1} mots/s ({words} mots en {dur}s, plus de 4,5)"),
+                    "raccourcissez la phrase, ou allongez la scène",
                 );
             }
         }
@@ -463,8 +463,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             say(
                 Severity::Error,
                 "HALLUCINATED_FIELD",
-                format!("Scene \"{sid}\" uses hallucinated field \"flowDiagram.target.subtitle\"."),
-                "Replace \"subtitle\" with \"sublabel\" or \"codeLines\".",
+                format!("la scène « {sid} » utilise un champ qui n\'existe pas : flowDiagram.target.subtitle"),
+                "remplacez subtitle par sublabel ou codeLines",
             );
         }
         let content_or_arch = first_truthy(&[scene.get("content"), scene.get("archetypeData")]);
@@ -478,8 +478,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                 say(
                     Severity::Error,
                     "UNKNOWN_METAPHOR_KIND",
-                    format!("Scene \"{sid}\" uses unknown metaphor-diagram kind \"{kind}\"."),
-                    "Use one of: closed-circuit, balance-scale, age-pyramid, pressure-gauge, horizon-timeline.",
+                    format!("la scène « {sid} » utilise un genre de metaphor-diagram inconnu : « {kind} »"),
+                    "l\'un de : closed-circuit, balance-scale, age-pyramid, pressure-gauge, horizon-timeline",
                 );
             }
         }
@@ -487,8 +487,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             say(
                 Severity::Error,
                 "MISSING_LAYOUT_PAYLOAD",
-                format!("Layout \"{layout}\" in scene \"{sid}\" is missing required field \"{missing}\"."),
-                "Populate the missing field or pick a matching layout.",
+                format!("le layout « {layout} » de la scène « {sid} » n\'a pas son champ obligatoire « {missing} »"),
+                "donnez ce champ, ou prenez un layout qui convient",
             );
         }
     }
@@ -509,8 +509,10 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                             code: "ORPHAN_IMPORT",
                             scene: None,
                             path: format!("imports.{grp}.{key}"),
-                            message: format!("Declared import \"{r}\" is never used in any scene."),
-                            aide: format!("Consume \"{r}\" in a relevant scene or remove it from imports.{grp}."),
+                            message: format!("l\'import « {r} » n\'est utilisé dans aucune scène"),
+                            aide: format!(
+                                "utilisez « {r} » dans une scène, ou retirez sa déclaration"
+                            ),
                         });
                     }
                 }
@@ -532,10 +534,10 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                 Severity::Warning,
                 "HARDCODED_HEX_IN_STORYBOARD",
                 format!(
-                    "Found {} hardcoded hex color(s) while tokensRef is set (e.g. \"{h}\").",
+                    "{} couleur(s) écrite(s) en hexadécimal alors que tokensRef est donné, comme « {h} »",
                     found.len()
                 ),
-                "Replace hex strings with semantic token roles (\"accent\", \"ink\"…).",
+                "nommez la couleur par son rôle de jeton : accent, ink…",
             ));
         }
     }
@@ -555,8 +557,8 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             out.push(film_check(
                 Severity::Error,
                 "VOICE_SOURCE_CONFLICT",
-                "direction.audioTrack and characters are both declared without explicit direction.voiceSource.".into(),
-                "Set direction.voiceSource: \"audioTrack\".",
+                "direction donne audioTrack et le film a des characters, sans voiceSource".into(),
+                "écrivez voiceSource audioTrack dans direction",
             ));
         }
         if scenes.len() >= 10 {
@@ -566,11 +568,11 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                     Severity::Error,
                     "MOOD_MONOTONY",
                     format!(
-                        "All {} scenes share a single mood (\"{}\").",
+                        "les {} scènes ont toutes le même mood (« {} »)",
                         scenes.len(),
                         moods.first().cloned().unwrap_or_default()
                     ),
-                    "Alternate light-editorial, dark-editorial and warm-editorial.",
+                    "alternez light-editorial, dark-editorial et warm-editorial",
                 ));
             }
             let kinds: Vec<String> = scenes
@@ -597,10 +599,10 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                         Severity::Error,
                         "TRANSITION_MONOTONY",
                         format!(
-                            "{}% of scenes use the same transition (\"{k}\").",
+                            "{}% des scènes ont la même transition (« {k} »)",
                             (n as f64 * 100.0 / scenes.len() as f64).round()
                         ),
-                        "Use cut, fadeblack and smoothleft where they mean something.",
+                        "utilisez cut, fadeblack et smoothleft là où ils ont un sens",
                     ));
                 }
             }
@@ -624,18 +626,18 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                 Severity::Warning,
                 "VISUAL_MONOTONY",
                 format!(
-                    "All {} scenes share the same mood (\"{}\") and background (\"{}\").",
+                    "les {} scènes ont le même mood (« {} ») et le même fond (« {} »)",
                     scenes.len(),
                     moods[0],
                     bgs[0]
                 ),
-                "Vary visual worlds across acts.",
+                "changez d\'univers visuel d\'un acte à l\'autre",
             ));
         }
     }
     if !short.is_empty() {
         let more = if short.len() > 8 {
-            format!(" and {} more", short.len() - 8)
+            format!(" et {} de plus", short.len() - 8)
         } else {
             String::new()
         };
@@ -643,10 +645,10 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             Severity::Warning,
             "NON_SPOKEN_SHORT",
             format!(
-                "Scenes without voice under 1.5s: {}{more}.",
+                "scènes sans voix de moins de 1,5 s : {}{more}",
                 short.iter().take(8).cloned().collect::<Vec<_>>().join(", ")
             ),
-            "Right for a fast montage. Otherwise give them 1.5s or more, so the picture can be read.",
+            "bien pour un montage rapide ; sinon, donnez-leur 1,5 s ou plus, pour que l\'image se lise",
         ));
     }
     Some(out)

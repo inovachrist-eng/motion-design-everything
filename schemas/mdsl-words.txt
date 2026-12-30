@@ -1,0 +1,391 @@
+# The words of film.mdsl, and the names the engines read in film.json.
+#
+# film.mdsl is written in English only. film.json is internal: the engines keep their own names, and the
+# compiler (crates/ms-mde-lang/src/words.rs) turns each English word into the name of the engine. The
+# printer (packages/artistique/src/mdsl.ts) does the reverse. A name of the engine written in film.mdsl is
+# refused, with the English word to write.
+#
+# [name]            a block of settings: "english engine", then what the value holds:
+#                   {block} a block of that name, [block] a list of them (or one), =values a word of that list,
+#                   {block}=values either one.
+# [values name]     the words a setting accepts: "english engine".
+
+# A layer, in any scene.
+[layer]
+place place =place
+margin marge
+style style
+from de
+to a
+
+[values place]
+center centre
+top haut
+bottom bas
+left gauche
+right droite
+top-left haut-gauche
+top-right haut-droite
+bottom-left bas-gauche
+bottom-right bas-droite
+
+# What a layer uses, when it is not an item of the atelier or a file.
+[values use]
+image image
+video video
+background fond
+scene-3d scene-3d
+scene-hdr scene-hdr
+
+[background]
+color couleur
+toColor vers
+angle angle
+
+[image]
+src src
+focus centre
+zoom zoom
+
+[video]
+src src
+start debut
+focus centre
+zoom zoom
+
+[values asset]
+image image
+video video
+audio audio
+model modele
+
+# A layer scene-3d or scene-hdr: drawn by the 3D engine (crates/ms-scene).
+[scene3d]
+location lieu =location
+time moment =time
+view vue {view}
+camera camera =camera
+framing cadre =framing
+strength force
+route trajet [waypoint]
+ground sol =ground
+water eau
+objects objets [object]
+lights lumieres [light]
+sun soleil {sun}
+sky ciel {sky}
+haze brume
+clouds nuages
+atmosphere atmosphere =atmosphere
+shine eclat
+focus nettete {focus}
+people personnes
+color couleur
+image image
+background fond
+swarms nuees [swarm]
+motionBlur flou_mouvement
+reflections reflets
+grain grain
+vignette vignette
+
+[view]
+position position
+lookAt regard
+focal focale
+
+[waypoint]
+at a
+position position
+lookAt regard
+focal focale
+
+[light]
+position position
+color couleur
+strength force
+flicker vacille
+
+[sun]
+side cote
+height hauteur
+color couleur
+strength force
+
+[sky]
+top haut
+horizon horizon
+ambient ambiance
+
+[focus]
+point sur
+blur flou
+
+[object]
+name nom
+shape forme =shape
+file fichier
+position position
+size taille
+rotate tourne
+material matiere {material}=material
+color couleur
+glow lueur
+image image
+repeat repete {repeat}
+keyframes cles [keyframe]
+spin toupie
+float flotte
+walk marche
+appear apparait
+from de
+to a
+grounded pose
+follow suit
+profile profil
+squareness carre
+rounding arrondi
+
+[repeat]
+count nombre
+step pas
+area zone
+circle rond
+position position
+size taille
+rotate tourne
+gap vide
+corridor couloir
+seed graine
+
+[keyframe]
+at a
+position position
+rotate tourne
+size taille
+ease elan =ease
+
+[material]
+name nom =material
+color couleur
+gloss brillance
+reflection reflet
+relief relief
+glow lueur
+fineness finesse
+roughness rugosite
+
+[swarm]
+kind genre =kind
+shape forme =swarmShape
+code code
+image image
+count nombre
+segments fil
+size taille
+color couleur
+shine eclat
+opacity opaque
+gloss brillance
+position position
+rotate tourne
+spin toupie
+scale grandeur
+disorder desordre
+drift souffle
+pulse coule
+trail trace
+seed graine
+from de
+to a
+keyframes cles [swarmKeyframe]
+follow suit
+even egal
+pattern motif =pattern
+hole trou
+corner coin
+spread ecart
+sweep balai
+
+[swarmKeyframe]
+at a
+spread ecart
+sweep balai
+shape forme =swarmShape
+shine eclat
+size taille
+disorder desordre
+drift souffle
+trail trace
+scale grandeur
+position position
+rotate tourne
+ease elan =ease
+
+[values location]
+desert desert
+temple temple
+pyramids pyramides
+statue statue
+city ville
+mountains montagnes
+sea mer
+studio studio
+village village
+forest foret
+empty vide
+
+[values time]
+dawn aube
+day jour
+evening soir
+night nuit
+
+[values ground]
+studio studio
+polished poli
+sand sable
+dunes dunes
+hills collines
+mountains montagnes
+grass herbe
+snow neige
+paving dalles
+street rue
+earth terre
+none aucun
+
+[values camera]
+forward avance
+back recule
+turn tourne
+rise monte
+track longe
+orbit orbite
+still fixe
+
+[values framing]
+wide large
+medium moyen
+close proche
+
+[values atmosphere]
+snow neige
+dust poussiere
+embers braises
+rain pluie
+
+[values shape]
+box boite
+sphere sphere
+cylinder cylindre
+cone cone
+torus tore
+plinth socle
+photo photo
+screen ecran
+pyramid pyramide
+smooth-pyramid pyramide-lisse
+obelisk obelisque
+column colonne
+portico portique
+wall mur
+stairs escalier
+statue statue
+person personne
+woman femme
+palm palmier
+tree arbre
+fir sapin
+grass herbe
+rock rocher
+cliff falaise
+boat bateau
+house maison
+mud-house maison-terre
+building batiment
+tower tour
+streetlight lampadaire
+vase vase
+fire feu
+profile profil
+
+[values material]
+plaster platre
+matte mat
+plastic plastique
+black noir
+sand sable
+snow neige
+sandstone gres
+limestone calcaire
+granite granit
+marble marbre
+gold or
+copper cuivre
+metal metal
+rock roche
+grey-stone pierre-grise
+earth terre
+water eau
+facade facade
+mountain montagne
+image image
+screen ecran
+linen lin
+night nuit
+turquoise turquoise
+red rouge
+wood bois
+bark ecorce
+leaf feuille
+grass herbe
+meadow prairie
+street rue
+polished poli
+flame flamme
+lamp lampe
+tile tuile
+paving dalles
+skin peau
+graphite graphite
+chrome chrome
+brushed brosse
+lacquer laque
+glass verre
+
+[values kind]
+points points
+lines traits
+veil voile
+plate plaque
+
+[values swarmShape]
+sphere sphere
+ring anneau
+helix helice
+plane plan
+wave vague
+galaxy galaxie
+tunnel tunnel
+cloud nuage
+cube cube
+jellyfish meduse
+flow flux
+circuit circuit
+ribbon ruban
+image image
+code code
+
+[values pattern]
+grid grille
+circles cercles
+rays rayons
+points points
+plain uni
+
+[values ease]
+smooth doux
+linear droit
+bounce rebond
+launch lance

@@ -14,8 +14,8 @@ origine: Motion Studio
 ---
 
 ```mdsl
-layer fond {
-  couleur #17120f
+layer background {
+  color #17120f
 }
 layer onde-sonore {
   onde {

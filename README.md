@@ -75,19 +75,19 @@ let orange = #ff4d12
 scene balls "Three balls fall" 4s {
   narrationMode silent
   layer scene-3d {
-    sol studio
-    couleur #2b46f0
-    vue { position 0 1.6 7, regard 0 1.3 0 }
+    ground studio
+    color #2b46f0
+    view { position 0 1.6 7, lookAt 0 1.3 0 }
     for i in 0..3 {
       object sphere {
-        matiere laque
-        couleur $orange
+        material lacquer
+        color $orange
         keyframe ($i * 0.5s) { position (($i - 1) * 1.5m) 5m 0 }
-        keyframe ($i * 0.5s + 0.5s) { position (($i - 1) * 1.5m) 0 0, elan lance }
+        keyframe ($i * 0.5s + 0.5s) { position (($i - 1) * 1.5m) 0 0, ease launch }
       }
     }
   }
-  layer ./titre.tsx { de 0.8s, texte Hello }
+  layer ./titre.tsx { from 0.8s, texte Hello }
 }
 ```
 
@@ -102,7 +102,7 @@ What the language brings:
 | **Units and calculations** | `600ms`, `2min`, `20cm`, `90deg`, and `($i * 0.5s)` computed before the render. A unit that does not fit the setting is reported |
 | **Clear errors** | The line, the column, what is wrong and how to fix it, in French or in English (`--lang en`). A key written twice is an error |
 | **Code inside** | Components (`./titre.tsx`), HTML, CSS and WGSL shaders, by path or between backquotes, kept exactly |
-| **Safe for AIs** | Typed parameters (`taille: number 40..200`), components described with `extern`, a warning for every name never read, `match`, `..$base`, and `mde-lang explain` for every error |
+| **Safe for AIs** | Typed parameters (`size: number 40..200`), components described with `extern`, a warning for every name never read, `match`, `..$base`, and `mde-lang explain` for every error |
 | **Your promises** | `film.promises.mdsl` holds what you asked for (`max-duration 60s`, `format 9:16`). Every film is checked against it, and the AI cannot change it |
 | **One source** | `film.mdsl` is what you, the AI and the window all write. `film.json` is an internal file the program makes from it: nobody writes it, and a film left in JSON is refused with a clear message |
 
