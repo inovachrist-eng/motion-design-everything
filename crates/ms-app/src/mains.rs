@@ -248,7 +248,12 @@ impl Outils for Mains {
             Some((_, mots)) => mots,
             None => question,
         };
-        let l = m.atelier.suited(mots, 3);
+        let mut l = m.atelier.suited(mots, 3);
+        let is_3d = std::fs::read_to_string(self.film())
+            .is_ok_and(|t| t.contains("scene-hdr") || t.contains("scene-3d"));
+        if is_3d {
+            l.retain(|f| f.card.id != "finition");
+        }
         (!l.is_empty()).then(|| {
             format!(
                 "Déjà dans l'atelier, à reprendre si cela convient plutôt que d'écrire du neuf :\n{}",
