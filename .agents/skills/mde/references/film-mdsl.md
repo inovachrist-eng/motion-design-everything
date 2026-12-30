@@ -1,12 +1,12 @@
-# film.mdsl: the same film, in fewer words
+# film.mdsl: how a film is written
 
-`film.mdsl` is a short text that Motion Studio compiles into `film.json`. The words of the language are English (`scene`, `layer`, `object`, `let`, `for`…); every setting keeps its name from [film-json.md](film-json.md) (`sol`, `objets`, `matiere`…): only the way of writing changes. Any `film.json` is already a valid `film.mdsl`. When a project has `film.mdsl`, write that one: `film.json` is made from it, and a hand edit of `film.json` is refused.
+`film.mdsl` is the film, and its only source: a short text that Motion Studio compiles for its engines. The words of the language are English (`scene`, `layer`, `object`, `let`, `for`…); the settings have their own names, listed in [film-json.md](film-json.md) (`sol`, `objets`, `matiere`…). **JSON is refused**: keys in quotes or colons are an error, with the line to correct. `film.json` is an internal file the program makes: never write it, never read it.
 
 ## Start here
 
 Copy this film, then change it. It compiles as it is.
 
-```mde
+```mdsl
 mde 5
 title "Mon film"
 direction { format 16:9, fps 30, syncMode fixed, voiceSource silent, captions false, sfx false }
@@ -29,7 +29,7 @@ scene ouverture "Ouverture" 4s {
 Ten rules avoid nearly every error:
 
 1. **A text with spaces goes in quotes**: `texte "Bonjour à tous"`. Without quotes, `texte Bonjour à tous` is a list of three words, and a warning says so.
-2. **The words of the language are English**: `layer`, `object`, `keyframe`, `light`, `swarm`, `waypoint`. Never `calque`, `objet` or `cle`: a warning says so. The settings stay as in film.json: `sol`, `matiere`, `couleur`.
+2. **The words of the language are English**: `layer`, `object`, `keyframe`, `light`, `swarm`, `waypoint`. Never `calque`, `objet` or `cle`: a warning says so. The settings keep their names: `sol`, `matiere`, `couleur`.
 3. **A scene is `scene <id> "<title>" <duration>`**: `scene ouverture "Ouverture" 4s {`.
 4. **One setting per line, or separated by commas**: `{ position 0 5 0, elan lance }`.
 5. **Several numbers make a list**: `position 0 1.6 7` is `[0, 1.6, 7]`.
@@ -39,22 +39,22 @@ Ten rules avoid nearly every error:
 9. **Describe a component file before using it**: `extern ./titre.tsx { texte: text, couleur: color = #ffffff }` ([film-mdsl-safety.md](film-mdsl-safety.md)). Then a misspelt or missing prop stops at its line.
 10. **Never write `film.promises.mdsl`**: it holds the promises of the person. If one is not kept, change the film.
 
-When `project_write` answers with errors, each one gives the line, the column and the fix after `aide :`, and `rules` gives the rule of each kind of error. Correct these lines only, then write again. When film.json is written but the render would refuse it, `at` gives the lines of `film.mdsl` to correct (`film.mdsl:9 DUPLICATE_VOICEOVER`).
+When `project_write` answers with errors, each one gives the line, the column and the fix after `aide :`, and `rules` gives the rule of each kind of error. Correct these lines only, then write again. When the film compiles but the render would refuse it, `at` gives the lines of `film.mdsl` to correct (`film.mdsl:9 DUPLICATE_VOICEOVER`).
 
 ## Lines, not braces
 
 One setting per line: the key, then its value. Several values make a list. `//` starts a comment.
 
-```mde
-mde 5                                   // "$schema": "mde/v5", "schemaVersion": "5.0.0"
+```mdsl
+mde 5                                   // the version of the format
 title "Les ventes 2026"
 direction { format 16:9, fps 30, syncMode fixed, voiceSource silent, captions false, sfx false }
-asset rue image ./medias/rue.jpg        // imports.assets.rue
-data ventes ./donnees/ventes.json       // imports.data.ventes
+asset rue image ./medias/rue.jpg        // read as $assets.rue
+data ventes ./donnees/ventes.json       // read as $data.ventes
 
 scene rue "La rue" 5s {                 // id, title, durationSec
   narrationMode silent
-  cue 1.2s pop-card                     // cues: { atSec, sfx }
+  cue 1.2s pop-card                     // a strong moment, its sound
   transition { type cut, duration 0 }
   layer image { src $assets.rue, zoom 0.08 }
   layer grand-chiffre { place bas-gauche, valeur $data.ventes.total, unite ventes }
@@ -69,9 +69,9 @@ scene rue "La rue" 5s {                 // id, title, durationSec
 
 ## Code inside the film
 
-Everything film.json accepts stays: a component file (`layer ./enseigne.tsx { … }`), a full page (`customHtmlRef ./scene.html`, or `customHtml`), a shape or a light in WGSL (`code ./creature.wgsl`, or the code itself), CSS (`style`), the code a component shows on screen. A file is named by its path; code written in the film goes between backquotes and is kept exactly:
+A film can hold a component file (`layer ./enseigne.tsx { … }`), a full page (`customHtmlRef ./scene.html`, or `customHtml`), a shape or a light in WGSL (`code ./creature.wgsl`, or the code itself), CSS (`style`), the code a component shows on screen. A file is named by its path; code written in the film goes between backquotes and is kept exactly:
 
-````mde
+````mdsl
 swarm traits {
   code ```
     fn forme(k: f32, s: f32, t: f32) -> vec3f {
@@ -83,13 +83,13 @@ swarm traits {
 
 - The opening backquotes end their line, the closing ones stand alone on theirs. The indentation of the closing line is removed from every line, so the code follows the indentation of the film.
 - On one line: `` code `fn forme(…) { … }` ``. A text that holds backquotes, such as JavaScript, opens and closes with more of them than it holds: ```` ``let s = `a`;`` ````.
-- The language never runs this code: it passes it to film.json as text. The engine checks WGSL before the render and gives the faulty line.
+- The language never runs this code: it passes it to the engine as text. The engine checks WGSL before the render and gives the faulty line.
 
 ## 3D scenes
 
 Inside `layer scene-3d` or `layer scene-hdr`: `object <forme> { … }`, `swarm <genre> { … }`, `light { … }`, `waypoint <second> { … }` (one point of `trajet`). Inside an `object` or a `swarm`: `keyframe <second> { … }`.
 
-```mde
+```mdsl
 layer scene-3d {
   sol studio
   vue { position 0 1.6 7, regard 0 1.3 0 }
@@ -103,7 +103,7 @@ layer scene-3d {
 
 ## Units
 
-`s`, `ms`, `min` become seconds; `m`, `cm`, `mm` metres; `deg`, `rad` degrees. `20cm` is written `0.2` in film.json. A unit that does not fit the setting (`durationSec 4m`) is reported.
+`s`, `ms`, `min` become seconds; `m`, `cm`, `mm` metres; `deg`, `rad` degrees. `20cm` is `0.2`. A unit that does not fit the setting (`durationSec 4m`) is reported.
 
 ## Say it once
 
@@ -118,7 +118,7 @@ layer scene-3d {
 
 ## Calculations
 
-Between parentheses, done before the render: `($i * 0.5s)`, `("plan-" + $i)`, `(0.93 * sin($angle))`, `min`, `max`, `abs`, `sqrt`, `round`, `floor`, `ceil`, `pow`, `clamp`, `pi`, `== != < >`. Angles are in degrees, as in film.json. A formula the engine computes at each picture, with `t` or `i`, stays a text in quotes, as in film.json: `"sin(t * 3.) * 40."`.
+Between parentheses, done before the render: `($i * 0.5s)`, `("plan-" + $i)`, `(0.93 * sin($angle))`, `min`, `max`, `abs`, `sqrt`, `round`, `floor`, `ceil`, `pow`, `clamp`, `pi`, `== != < >`. Angles are in degrees. A formula the engine computes at each picture, with `t` or `i`, stays a text in quotes: `"sin(t * 3.) * 40."`.
 
 ## Errors
 
@@ -133,4 +133,4 @@ A key given twice in the same block is an error, not a silent replacement. With 
 
 ## Commands
 
-Through the MCP, `project_write` with `film.mdsl` compiles it and answers with the errors. From the repository: `cargo build --release -p ms-mde-lang`, then `target/release/mde-lang compile film.mdsl -o film.json`, `mde-lang check film.mdsl`, and `mde-lang decompile film.json -o film.mdsl` to turn an existing film into text: it checks that the text gives back exactly the same film.
+Through the MCP, `project_write` with `film.mdsl` compiles it and answers with the errors. From the repository: `cargo build --release -p ms-mde-lang`, then `target/release/mde-lang check film.mdsl` gives the errors.

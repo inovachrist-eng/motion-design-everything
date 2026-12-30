@@ -48,15 +48,7 @@
       ],
       "whenToUse": "Full-bleed cinematic opening with Ken Burns image scrim and hero typography.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "cinema-title",
-        "layout": "cinema-title",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Là où la route s’arrête",
-        "subtitle": "Trois jours dans le désert",
-        "mediaRef": "assets.desert"
-      }
+      "sampleScene": "scene cinema-title \"Là où la route s’arrête\" 6s {\n  layout cinema-title\n  narrationMode silent\n  subtitle \"Trois jours dans le désert\"\n  mediaRef assets.desert\n}"
     },
     {
       "id": "collage-nostalgia",
@@ -95,41 +87,7 @@
       ],
       "whenToUse": "Layered angled photo collage cards with subtle depth drift.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "collage-nostalgia",
-        "layout": "collage-nostalgia",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Quatre paysages, un seul été",
-        "content": {
-          "items": [
-            {
-              "title": "La mer",
-              "year": "Juin",
-              "mediaRef": "assets.mer",
-              "accent": "blue"
-            },
-            {
-              "title": "La forêt",
-              "year": "Juillet",
-              "mediaRef": "assets.foret",
-              "accent": "emerald"
-            },
-            {
-              "title": "Le désert",
-              "year": "Août",
-              "mediaRef": "assets.desert",
-              "accent": "amber"
-            },
-            {
-              "title": "La ville",
-              "year": "Septembre",
-              "mediaRef": "assets.ville",
-              "accent": "rose"
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene collage-nostalgia \"Quatre paysages, un seul été\" 6s {\n  layout collage-nostalgia\n  narrationMode silent\n  content {\n    items [\n      { title \"La mer\", year Juin, mediaRef assets.mer, accent blue }\n      { title \"La forêt\", year Juillet, mediaRef assets.foret, accent emerald }\n      { title \"Le désert\", year Août, mediaRef assets.desert, accent amber }\n      { title \"La ville\", year Septembre, mediaRef assets.ville, accent rose }\n    ]\n  }\n}"
     },
     {
       "id": "split-story",
@@ -166,15 +124,7 @@
       ],
       "whenToUse": "Split layout pairing high-res photo/media with structured narrative cards.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "split-story",
-        "layout": "split-story",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "La forêt garde l’eau",
-        "subtitle": "Ses racines la retiennent, puis la rendent goutte à goutte.",
-        "mediaRef": "assets.foret"
-      }
+      "sampleScene": "scene split-story \"La forêt garde l’eau\" 6s {\n  layout split-story\n  narrationMode silent\n  subtitle \"Ses racines la retiennent, puis la rendent goutte à goutte.\"\n  mediaRef assets.foret\n}"
     },
     {
       "id": "video-overlay-card",
@@ -217,25 +167,7 @@
       ],
       "whenToUse": "Real B-roll or framed archive video coexisting with editorial vector callouts and trend lines.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "video-overlay-card",
-        "layout": "video-overlay-card",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "La côte, vue d’en haut",
-        "content": {
-          "mediaRef": "assets.cote",
-          "frameMode": "archive-frame",
-          "yearBadge": "1990",
-          "callouts": [
-            {
-              "text": "Le trait de côte recule",
-              "tone": "accent"
-            }
-          ],
-          "trendLine": "down"
-        }
-      }
+      "sampleScene": "scene video-overlay-card \"La côte, vue d’en haut\" 6s {\n  layout video-overlay-card\n  narrationMode silent\n  content {\n    mediaRef assets.cote\n    frameMode archive-frame\n    yearBadge \"1990\"\n    callouts [{ text \"Le trait de côte recule\", tone accent }]\n    trendLine down\n  }\n}"
     },
     {
       "id": "code",
@@ -274,28 +206,7 @@
       ],
       "whenToUse": "VS Code-grade Shiki syntax-highlighted CodeSurface with auto-wrap and line focus.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "code",
-        "layout": "code",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Lire un fichier, ligne par ligne",
-        "content": {
-          "filename": "lire.rs",
-          "lines": [
-            "use std::fs::File;",
-            "use std::io::{BufRead, BufReader};",
-            "",
-            "fn main() -> std::io::Result<()> {",
-            "    let fichier = File::open(\"notes.txt\")?;",
-            "    for ligne in BufReader::new(fichier).lines() {",
-            "        println!(\"{}\", ligne?);",
-            "    }",
-            "    Ok(())",
-            "}"
-          ]
-        }
-      }
+      "sampleScene": "scene code \"Lire un fichier, ligne par ligne\" 6s {\n  layout code\n  narrationMode silent\n  content {\n    filename lire.rs\n    lines [\n      \"use std::fs::File;\"\n      \"use std::io::{BufRead, BufReader};\"\n      \"\"\n      \"fn main() -> std::io::Result<()> {\"\n      \"    let fichier = File::open(\\\"notes.txt\\\")?;\"\n      \"    for ligne in BufReader::new(fichier).lines() {\"\n      \"        println!(\\\"{}\\\", ligne?);\"\n      \"    }\"\n      \"    Ok(())\"\n      \"}\"\n    ]\n  }\n}"
     },
     {
       "id": "code-evolution",
@@ -335,30 +246,7 @@
       ],
       "whenToUse": "Semantic Light (legacy) vs Dark (target) side-by-side Shiki code diff.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "code-evolution",
-        "layout": "code-evolution",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "La même boucle, sans le bruit",
-        "content": {
-          "beforeLabel": "avant.ts",
-          "beforeLines": [
-            "const noms = [];",
-            "for (let i = 0; i < gens.length; i++) {",
-            "  if (gens[i].actif) {",
-            "    noms.push(gens[i].nom);",
-            "  }",
-            "}"
-          ],
-          "afterLabel": "apres.ts",
-          "afterLines": [
-            "const noms = gens",
-            "  .filter((g) => g.actif)",
-            "  .map((g) => g.nom);"
-          ]
-        }
-      }
+      "sampleScene": "scene code-evolution \"La même boucle, sans le bruit\" 6s {\n  layout code-evolution\n  narrationMode silent\n  content {\n    beforeLabel avant.ts\n    beforeLines [\n      \"const noms = [];\"\n      \"for (let i = 0; i < gens.length; i++) {\"\n      \"  if (gens[i].actif) {\"\n      \"    noms.push(gens[i].nom);\"\n      \"  }\"\n      \"}\"\n    ]\n    afterLabel apres.ts\n    afterLines \"const noms = gens\" \"  .filter((g) => g.actif)\" \"  .map((g) => g.nom);\"\n  }\n}"
     },
     {
       "id": "hybrid-tool-cards",
@@ -396,38 +284,7 @@
       ],
       "whenToUse": "White cards embedding dark monospace CLI command bars and status pills.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "hybrid-tool-cards",
-        "layout": "hybrid-tool-cards",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Trois commandes suffisent",
-        "content": {
-          "tools": [
-            {
-              "name": "Installer",
-              "command": "npm install",
-              "desc": "Prend les paquets du projet.",
-              "status": "ok",
-              "statusText": "une fois"
-            },
-            {
-              "name": "Vérifier",
-              "command": "npm test",
-              "desc": "Lance tous les essais.",
-              "status": "ok",
-              "statusText": "souvent"
-            },
-            {
-              "name": "Publier",
-              "command": "git push",
-              "desc": "Envoie le travail aux autres.",
-              "status": "warning",
-              "statusText": "à relire"
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene hybrid-tool-cards \"Trois commandes suffisent\" 6s {\n  layout hybrid-tool-cards\n  narrationMode silent\n  content {\n    tools [\n      {\n        name Installer\n        command \"npm install\"\n        desc \"Prend les paquets du projet.\"\n        status ok\n        statusText \"une fois\"\n      }\n      { name Vérifier, command \"npm test\", desc \"Lance tous les essais.\", status ok, statusText souvent }\n      {\n        name Publier\n        command \"git push\"\n        desc \"Envoie le travail aux autres.\"\n        status warning\n        statusText \"à relire\"\n      }\n    ]\n  }\n}"
     },
     {
       "id": "data-chart",
@@ -472,44 +329,7 @@
       ],
       "whenToUse": "Animated SVG line/bar chart bound directly to imports.data JSON datasets.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "data-chart",
-        "layout": "data-chart",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Le lac se remplit au printemps",
-        "content": {
-          "type": "line",
-          "title": "Niveau de l’eau",
-          "unit": " m",
-          "points": [
-            {
-              "label": "Jan",
-              "value": 12
-            },
-            {
-              "label": "Fév",
-              "value": 14
-            },
-            {
-              "label": "Mar",
-              "value": 19
-            },
-            {
-              "label": "Avr",
-              "value": 27
-            },
-            {
-              "label": "Mai",
-              "value": 31
-            },
-            {
-              "label": "Juin",
-              "value": 29
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene data-chart \"Le lac se remplit au printemps\" 6s {\n  layout data-chart\n  narrationMode silent\n  content {\n    type line\n    title \"Niveau de l’eau\"\n    unit \" m\"\n    points [\n      { label Jan, value 12 }\n      { label Fév, value 14 }\n      { label Mar, value 19 }\n      { label Avr, value 27 }\n      { label Mai, value 31 }\n      { label Juin, value 29 }\n    ]\n  }\n}"
     },
     {
       "id": "donut-breakdown",
@@ -553,39 +373,7 @@
       ],
       "whenToUse": "Animated SVG donut ring chart with semantic token roles and IBM Plex Mono legend cards.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "donut-breakdown",
-        "layout": "donut-breakdown",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Où va l’eau d’une maison",
-        "content": {
-          "centerValue": "39 %",
-          "centerLabel": "Bains et douches",
-          "segments": [
-            {
-              "label": "Bains et douches",
-              "value": 39,
-              "color": "#181A20"
-            },
-            {
-              "label": "Toilettes",
-              "value": 20,
-              "color": "#C83E2B"
-            },
-            {
-              "label": "Linge",
-              "value": 12,
-              "color": "#D99B26"
-            },
-            {
-              "label": "Reste",
-              "value": 29,
-              "color": "#8A8F98"
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene donut-breakdown \"Où va l’eau d’une maison\" 6s {\n  layout donut-breakdown\n  narrationMode silent\n  content {\n    centerValue \"39 %\"\n    centerLabel \"Bains et douches\"\n    segments [\n      { label \"Bains et douches\", value 39, color #181A20 }\n      { label Toilettes, value 20, color #C83E2B }\n      { label Linge, value 12, color #D99B26 }\n      { label Reste, value 29, color #8A8F98 }\n    ]\n  }\n}"
     },
     {
       "id": "editorial-data",
@@ -621,20 +409,7 @@
       ],
       "whenToUse": "Editorial dot-matrix or segmented bar visualization with hatched remaining zones.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "editorial-data",
-        "layout": "editorial-data",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "L’eau couvre presque tout",
-        "subtitle": "de la surface de la Terre",
-        "content": {
-          "mode": "segmented-bar",
-          "percent": 71,
-          "activeLabel": "Océans",
-          "remainingLabel": "Terres"
-        }
-      }
+      "sampleScene": "scene editorial-data \"L’eau couvre presque tout\" 6s {\n  layout editorial-data\n  narrationMode silent\n  subtitle \"de la surface de la Terre\"\n  content { mode segmented-bar, percent 71, activeLabel Océans, remainingLabel Terres }\n}"
     },
     {
       "id": "latency-brace",
@@ -669,18 +444,7 @@
       ],
       "whenToUse": "Dual stacked horizontal timelines highlighting shared I/O wait time.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "latency-brace",
-        "layout": "latency-brace",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Le programme attend plus qu’il ne calcule",
-        "content": {
-          "aLabel": "Un par un",
-          "bLabel": "Ensemble",
-          "note": "Même attente du disque"
-        }
-      }
+      "sampleScene": "scene latency-brace \"Le programme attend plus qu’il ne calcule\" 6s {\n  layout latency-brace\n  narrationMode silent\n  content { aLabel \"Un par un\", bLabel Ensemble, note \"Même attente du disque\" }\n}"
     },
     {
       "id": "before-after",
@@ -721,32 +485,7 @@
       ],
       "whenToUse": "Light legacy card vs dark target card with optional scanner wipe beam.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "before-after",
-        "layout": "before-after",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Le bureau, puis le studio",
-        "content": {
-          "before": {
-            "label": "Avant",
-            "items": [
-              "Trois logiciels ouverts",
-              "Des exports à la main",
-              "Un fichier perdu par semaine"
-            ]
-          },
-          "after": {
-            "label": "Après",
-            "items": [
-              "Un seul fichier",
-              "Le rendu part tout seul",
-              "Chaque version est gardée"
-            ]
-          },
-          "scannerWipe": true
-        }
-      }
+      "sampleScene": "scene before-after \"Le bureau, puis le studio\" 6s {\n  layout before-after\n  narrationMode silent\n  content {\n    before {\n      label Avant\n      items \"Trois logiciels ouverts\" \"Des exports à la main\" \"Un fichier perdu par semaine\"\n    }\n    after { label Après, items \"Un seul fichier\" \"Le rendu part tout seul\" \"Chaque version est gardée\" }\n    scannerWipe true\n  }\n}"
     },
     {
       "id": "chapter-card",
@@ -783,17 +522,7 @@
       ],
       "whenToUse": "High-impact chapter divider with animated accent bar and display title pill.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "chapter-card",
-        "layout": "chapter-card",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "La source",
-        "subtitle": "Tout commence sous la roche",
-        "content": {
-          "chapter": "CHAPITRE 02"
-        }
-      }
+      "sampleScene": "scene chapter-card \"La source\" 6s {\n  layout chapter-card\n  narrationMode silent\n  subtitle \"Tout commence sous la roche\"\n  content { chapter \"CHAPITRE 02\" }\n}"
     },
     {
       "id": "character-stage",
@@ -838,26 +567,7 @@
       ],
       "whenToUse": "Hybrid Editorial Flat Vector v3 + deterministic Rive WASM actor on 3-layer parallax stage.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "character-stage",
-        "layout": "character-stage",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Pourquoi la mer est salée ?",
-        "characterRef": "lea",
-        "secondaryCharacterRef": "noe",
-        "pose": "wave",
-        "dialogue": [
-          {
-            "speaker": "lea",
-            "text": "Pourquoi la mer est salée ?"
-          },
-          {
-            "speaker": "noe",
-            "text": "La pluie arrache du sel aux roches, et les rivières l’emportent."
-          }
-        ]
-      }
+      "sampleScene": "scene character-stage \"Pourquoi la mer est salée ?\" 6s {\n  layout character-stage\n  narrationMode silent\n  characterRef lea\n  secondaryCharacterRef noe\n  pose wave\n  dialogue [\n    { speaker lea, text \"Pourquoi la mer est salée ?\" }\n    { speaker noe, text \"La pluie arrache du sel aux roches, et les rivières l’emportent.\" }\n  ]\n}"
     },
     {
       "id": "comparison-arena",
@@ -895,34 +605,7 @@
       ],
       "whenToUse": "Side-by-side showcase cards with unboxed official brand logos.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "comparison-arena",
-        "layout": "comparison-arena",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Trois langages, trois métiers",
-        "content": {
-          "mode": "languages",
-          "items": [
-            {
-              "label": "Python",
-              "icon": "python",
-              "detail": "Essayer vite"
-            },
-            {
-              "label": "Rust",
-              "icon": "rust",
-              "detail": "Tenir longtemps",
-              "highlight": true
-            },
-            {
-              "label": "TypeScript",
-              "icon": "typescript",
-              "detail": "Vivre dans la page"
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene comparison-arena \"Trois langages, trois métiers\" 6s {\n  layout comparison-arena\n  narrationMode silent\n  content {\n    mode languages\n    items [\n      { label Python, icon python, detail \"Essayer vite\" }\n      { label Rust, icon rust, detail \"Tenir longtemps\", highlight true }\n      { label TypeScript, icon typescript, detail \"Vivre dans la page\" }\n    ]\n  }\n}"
     },
     {
       "id": "comparison-matrix",
@@ -960,48 +643,7 @@
       ],
       "whenToUse": "Structured comparison table with high-contrast checks, error pills, and hatched cells.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "comparison-matrix",
-        "layout": "comparison-matrix",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Quel vélo pour la ville ?",
-        "content": {
-          "firstColumnLabel": "Vélo",
-          "columns": [
-            "Léger",
-            "Pliable",
-            "Porte tout"
-          ],
-          "rows": [
-            {
-              "name": "De route",
-              "cells": [
-                "ok",
-                "err",
-                "err"
-              ]
-            },
-            {
-              "name": "Pliant",
-              "cells": [
-                "na",
-                "ok",
-                "err"
-              ]
-            },
-            {
-              "name": "Cargo",
-              "dark": true,
-              "cells": [
-                "err",
-                "err",
-                "ok"
-              ]
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene comparison-matrix \"Quel vélo pour la ville ?\" 6s {\n  layout comparison-matrix\n  narrationMode silent\n  content {\n    firstColumnLabel Vélo\n    columns Léger Pliable \"Porte tout\"\n    rows [\n      { name \"De route\", cells [ok, err, err] }\n      { name Pliant, cells [na, ok, err] }\n      { name Cargo, dark true, cells [err, err, ok] }\n    ]\n  }\n}"
     },
     {
       "id": "cycle-loop",
@@ -1041,32 +683,7 @@
       ],
       "whenToUse": "Orbital feedback loop with sweeping progress arc and live iteration counter.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "cycle-loop",
-        "layout": "cycle-loop",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Le voyage de l’eau",
-        "content": {
-          "centerLabel": "L’eau",
-          "centerSublabel": "ne se perd pas",
-          "steps": [
-            {
-              "label": "Elle s’évapore"
-            },
-            {
-              "label": "Elle devient nuage"
-            },
-            {
-              "label": "Elle tombe",
-              "highlight": true
-            },
-            {
-              "label": "Elle retourne à la mer"
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene cycle-loop \"Le voyage de l’eau\" 6s {\n  layout cycle-loop\n  narrationMode silent\n  content {\n    centerLabel L’eau\n    centerSublabel \"ne se perd pas\"\n    steps [\n      { label \"Elle s’évapore\" }\n      { label \"Elle devient nuage\" }\n      { label \"Elle tombe\", highlight true }\n      { label \"Elle retourne à la mer\" }\n    ]\n  }\n}"
     },
     {
       "id": "decomposition-tree",
@@ -1106,34 +723,7 @@
       ],
       "whenToUse": "Anchor node connected via orthogonal SVG paths to stacked branch cards.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "decomposition-tree",
-        "layout": "decomposition-tree",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Ce qu’il y a dans un film",
-        "content": {
-          "root": {
-            "label": "Un film",
-            "sublabel": "film.json"
-          },
-          "branches": [
-            {
-              "label": "Les scènes",
-              "detail": "ce qu’on voit"
-            },
-            {
-              "label": "La voix",
-              "detail": "ce qu’on entend",
-              "accent": true
-            },
-            {
-              "label": "Le style",
-              "detail": "ce qui relie tout"
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene decomposition-tree \"Ce qu’il y a dans un film\" 6s {\n  layout decomposition-tree\n  narrationMode silent\n  content {\n    root { label \"Un film\", sublabel film.json }\n    branches [\n      { label \"Les scènes\", detail \"ce qu’on voit\" }\n      { label \"La voix\", detail \"ce qu’on entend\", accent true }\n      { label \"Le style\", detail \"ce qui relie tout\" }\n    ]\n  }\n}"
     },
     {
       "id": "flow-diagram",
@@ -1177,38 +767,7 @@
       ],
       "whenToUse": "Multi-source Bézier pipeline with traveling data packets converging on target card.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "flow-diagram",
-        "layout": "flow-diagram",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Trois rivières, un fleuve",
-        "content": {
-          "sources": [
-            {
-              "id": "a",
-              "label": "La Marne",
-              "sublabel": "514 km"
-            },
-            {
-              "id": "b",
-              "label": "L’Oise",
-              "sublabel": "341 km"
-            },
-            {
-              "id": "c",
-              "label": "L’Yonne",
-              "sublabel": "292 km"
-            }
-          ],
-          "edgeLabel": "se jettent dans",
-          "target": {
-            "id": "s",
-            "label": "La Seine",
-            "sublabel": "vers la mer"
-          }
-        }
-      }
+      "sampleScene": "scene flow-diagram \"Trois rivières, un fleuve\" 6s {\n  layout flow-diagram\n  narrationMode silent\n  content {\n    sources [\n      { id a, label \"La Marne\", sublabel \"514 km\" }\n      { id b, label L’Oise, sublabel \"341 km\" }\n      { id c, label L’Yonne, sublabel \"292 km\" }\n    ]\n    edgeLabel \"se jettent dans\"\n    target { id s, label \"La Seine\", sublabel \"vers la mer\" }\n  }\n}"
     },
     {
       "id": "inline-char-diff",
@@ -1245,18 +804,7 @@
       ],
       "whenToUse": "Side-by-side strings highlighting subtle critical logic bugs.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "inline-char-diff",
-        "layout": "inline-char-diff",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Un seul signe change tout",
-        "content": {
-          "left": "prix: \"42\"",
-          "right": "prix: 42",
-          "flag": "Un texte n’est pas un nombre"
-        }
-      }
+      "sampleScene": "scene inline-char-diff \"Un seul signe change tout\" 6s {\n  layout inline-char-diff\n  narrationMode silent\n  content { left \"prix: \\\"42\\\"\", right \"prix: 42\", flag \"Un texte n’est pas un nombre\" }\n}"
     },
     {
       "id": "kinetic-text",
@@ -1297,13 +845,7 @@
       ],
       "whenToUse": "Vector kinetic typography (word-pop, char-spring, mask-rise, outline-draw).",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "kinetic-text",
-        "layout": "kinetic-text",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Chaque mot arrive quand on le dit"
-      }
+      "sampleScene": "scene kinetic-text \"Chaque mot arrive quand on le dit\" 6s {\n  layout kinetic-text\n  narrationMode silent\n}"
     },
     {
       "id": "metaphor-diagram",
@@ -1358,18 +900,7 @@
       ],
       "whenToUse": "Use whenever narration explains an economic, systemic, demographic, or causal mechanism instead of falling back to KPI cards.",
       "avoidWhen": "Avoid for single-word punchlines or verbatim code listings.",
-      "sampleScene": {
-        "id": "metaphor-diagram",
-        "layout": "metaphor-diagram",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "La boucle fermée de la dette",
-        "content": {
-          "kind": "closed-circuit",
-          "centerMetric": "90 %",
-          "centerLabel": "DOMESTIQUE"
-        }
-      }
+      "sampleScene": "scene metaphor-diagram \"La boucle fermée de la dette\" 6s {\n  layout metaphor-diagram\n  narrationMode silent\n  content { kind closed-circuit, centerMetric \"90 %\", centerLabel DOMESTIQUE }\n}"
     },
     {
       "id": "migration-grid",
@@ -1407,42 +938,7 @@
       ],
       "whenToUse": "Directory perimeter tracking progressive module migration with live counter.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "migration-grid",
-        "layout": "migration-grid",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "On change une pièce à la fois",
-        "content": {
-          "folder": "maison/",
-          "items": [
-            {
-              "name": "cuisine",
-              "migrated": true
-            },
-            {
-              "name": "salon",
-              "migrated": true
-            },
-            {
-              "name": "entrée",
-              "migrated": true
-            },
-            {
-              "name": "chambre",
-              "migrated": false
-            },
-            {
-              "name": "bureau",
-              "migrated": false
-            },
-            {
-              "name": "cave",
-              "migrated": false
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene migration-grid \"On change une pièce à la fois\" 6s {\n  layout migration-grid\n  narrationMode silent\n  content {\n    folder maison/\n    items [\n      { name cuisine, migrated true }\n      { name salon, migrated true }\n      { name entrée, migrated true }\n      { name chambre, migrated false }\n      { name bureau, migrated false }\n      { name cave, migrated false }\n    ]\n  }\n}"
     },
     {
       "id": "punchline",
@@ -1479,19 +975,7 @@
       ],
       "whenToUse": "Minimalist statement frame surrounded by generous breathing space.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "punchline",
-        "layout": "punchline",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Couper",
-        "content": {
-          "left": "Couper",
-          "operator": "≠",
-          "right": "Raccourcir",
-          "kicker": "À retenir"
-        }
-      }
+      "sampleScene": "scene punchline \"Couper\" 6s {\n  layout punchline\n  narrationMode silent\n  content { left Couper, operator ≠, right Raccourcir, kicker \"À retenir\" }\n}"
     },
     {
       "id": "strikethrough-stamp",
@@ -1531,18 +1015,7 @@
       ],
       "whenToUse": "Animated red strikethrough, ghosting opacity, and spring-loaded tilted stamp.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "strikethrough-stamp",
-        "layout": "strikethrough-stamp",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "On n’utilise que 10 % de son cerveau",
-        "content": {
-          "claim": "On n’utilise que 10 % de son cerveau",
-          "stamp": "FAUX",
-          "reality": "Tout le cerveau travaille, même la nuit."
-        }
-      }
+      "sampleScene": "scene strikethrough-stamp \"On n’utilise que 10 % de son cerveau\" 6s {\n  layout strikethrough-stamp\n  narrationMode silent\n  content {\n    claim \"On n’utilise que 10 % de son cerveau\"\n    stamp FAUX\n    reality \"Tout le cerveau travaille, même la nuit.\"\n  }\n}"
     },
     {
       "id": "timeline-rail",
@@ -1582,33 +1055,7 @@
       ],
       "whenToUse": "Horizontal animated progress rail with playhead and milestone cards.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "timeline-rail",
-        "layout": "timeline-rail",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "De la première photo au film parlant",
-        "content": {
-          "milestones": [
-            {
-              "year": "1826",
-              "label": "La photo",
-              "detail": "Niépce"
-            },
-            {
-              "year": "1895",
-              "label": "Le cinéma",
-              "detail": "Les frères Lumière",
-              "highlight": true
-            },
-            {
-              "year": "1927",
-              "label": "Le parlant",
-              "detail": "The Jazz Singer"
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene timeline-rail \"De la première photo au film parlant\" 6s {\n  layout timeline-rail\n  narrationMode silent\n  content {\n    milestones [\n      { year \"1826\", label \"La photo\", detail Niépce }\n      { year \"1895\", label \"Le cinéma\", detail \"Les frères Lumière\", highlight true }\n      { year \"1927\", label \"Le parlant\", detail \"The Jazz Singer\" }\n    ]\n  }\n}"
     },
     {
       "id": "isometric-voxel",
@@ -1649,33 +1096,7 @@
       ],
       "whenToUse": "Multi-face isometric 3D SVG layer stack over a dashed wireframe grid.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "isometric-voxel",
-        "layout": "isometric-voxel",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Le sol, couche par couche",
-        "content": {
-          "layers": [
-            {
-              "label": "Herbe",
-              "color": "#5B8C3E"
-            },
-            {
-              "label": "Terre",
-              "color": "#8A5A33"
-            },
-            {
-              "label": "Argile",
-              "color": "#C27B48"
-            },
-            {
-              "label": "Roche",
-              "color": "#6D7480"
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene isometric-voxel \"Le sol, couche par couche\" 6s {\n  layout isometric-voxel\n  narrationMode silent\n  content {\n    layers [\n      { label Herbe, color #5B8C3E }\n      { label Terre, color #8A5A33 }\n      { label Argile, color #C27B48 }\n      { label Roche, color #6D7480 }\n    ]\n  }\n}"
     },
     {
       "id": "spatial-3d",
@@ -1717,48 +1138,7 @@
       ],
       "whenToUse": "Deterministic 3D orbital stage (Canvas 3D projection driven by seekTo(t)) with depth-sorted nodes, glowing edges, and floating labels.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "spatial-3d",
-        "layout": "spatial-3d",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "Une ville reliée",
-        "subtitle": "Chaque point est une gare",
-        "content": {
-          "nodes": [
-            {
-              "label": "Centre",
-              "x": 0,
-              "y": 0,
-              "z": 0
-            },
-            {
-              "label": "Port",
-              "x": -200,
-              "y": -70,
-              "z": 110
-            },
-            {
-              "label": "Marché",
-              "x": 210,
-              "y": -50,
-              "z": -90
-            },
-            {
-              "label": "Colline",
-              "x": -120,
-              "y": 110,
-              "z": -120
-            },
-            {
-              "label": "Lac",
-              "x": 150,
-              "y": 100,
-              "z": 130
-            }
-          ]
-        }
-      }
+      "sampleScene": "scene spatial-3d \"Une ville reliée\" 6s {\n  layout spatial-3d\n  narrationMode silent\n  subtitle \"Chaque point est une gare\"\n  content {\n    nodes [\n      { label Centre, x 0, y 0, z 0 }\n      { label Port, x -200, y -70, z 110 }\n      { label Marché, x 210, y -50, z -90 }\n      { label Colline, x -120, y 110, z -120 }\n      { label Lac, x 150, y 100, z 130 }\n    ]\n  }\n}"
     },
     {
       "id": "browser-tour",
@@ -1796,16 +1176,7 @@
       ],
       "whenToUse": "Crisp 2D browser window displaying a live Playwright capture with smooth scroll waypoints.",
       "avoidWhen": "Avoid repeating the same layout more than twice consecutively.",
-      "sampleScene": {
-        "id": "browser-tour",
-        "layout": "browser-tour",
-        "durationSec": 6,
-        "narrationMode": "silent",
-        "title": "La page, comme on la visite",
-        "subtitle": "Le film défile dans le vrai site.",
-        "mediaRef": "assets.ville",
-        "browserUrl": "https://exemple.org/ville"
-      }
+      "sampleScene": "scene browser-tour \"La page, comme on la visite\" 6s {\n  layout browser-tour\n  narrationMode silent\n  subtitle \"Le film défile dans le vrai site.\"\n  mediaRef assets.ville\n  browserUrl https://exemple.org/ville\n}"
     }
   ]
 }

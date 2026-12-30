@@ -1,5 +1,4 @@
 import { buildBudgetedDefaultCues } from './time-budget.ts';
-import { FORBIDDEN_ELECTRIC_BLUES } from './tokens.ts';
 import type {
   ArtistiqueLayout,
   ArtistiqueSceneSpec,
@@ -9,7 +8,6 @@ import type {
   SceneCueEvent,
   TransitionType,
 } from './types.ts';
-import { validateMdeStrict, type StrictValidationReport } from './validate.ts';
 
 const CAMERA_CYCLE: CameraMoveDirection[] = [
   'pan-left',
@@ -35,8 +33,6 @@ const EXEMPT_LONG_LAYOUTS = new Set([
   'punchline',
 ]);
 
-const META_PROMPT_STRIP_RE =
-  /rythme\s+éditorial|3[–-]6s\s+par\s+beat|placeholder|\bTODO\b|MDE\s*v5|Living\s+Cinema|Editorial\s+Tech/gi;
 
 function defaultVerbForLayout(layout?: ArtistiqueLayout): MotionVerb {
   switch (layout) {
@@ -163,173 +159,6 @@ export function autoDirectMdeSpec(raw: MdeProjectSpec): {
   }
 
   return { spec, applied };
-}
-
-function stripMetaPrompt(text: string): string {
-  return text.replace(META_PROMPT_STRIP_RE, '').replace(/\s+/g, ' ').trim();
-}
-
-function replaceForbiddenBlues(val: unknown, fallbackHex: string): { value: unknown; changed: boolean } {
-  let changed = false;
-  if (typeof val === 'string') {
-    const out = val.replace(/#[0-9a-fA-F]{6}\b/g, (m) => {
-      if (FORBIDDEN_ELECTRIC_BLUES.has(m.toUpperCase())) {
-        changed = true;
-        return fallbackHex;
-      }
-      return m;
-    });
-    return { value: out, changed };
-  }
-  if (Array.isArray(val)) {
-    const mapped = val.map((item) => {
-      const r = replaceForbiddenBlues(item, fallbackHex);
-      if (r.changed) changed = true;
-      return r.value;
-    });
-    return { value: mapped, changed };
-  }
-  if (val && typeof val === 'object') {
-    const next: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
-      const r = replaceForbiddenBlues(v, fallbackHex);
-      if (r.changed) changed = true;
-      next[k] = r.value;
-    }
-    return { value: next, changed };
-  }
-  return { value: val, changed: false };
-}
-
-/**
- * Deterministically repairs common mistakes made by lightweight LLMs before validation/rendering.
- */
-export function autofixMdeSpec(raw: MdeProjectSpec): {
-  spec: MdeProjectSpec;
-  fixed: string[];
-  report: StrictValidationReport;
-} {
-  let spec = structuredClone(raw);
-  const fixed: string[] = [];
-  const theme = spec.direction?.theme || spec.theme || 'light-editorial';
-  const isEditorial = theme === 'light-editorial';
-  const safeAccent = spec.direction?.palette?.accent || '#E85D22';
-
-  const seenIds = new Set<string>();
-  const seenTitles = new Set<string>();
-  const seenVos = new Set<string>();
-
-  spec.scenes = (spec.scenes || []).map((scene, idx) => {
-    // 1. Unique ID
-    let id = (scene.id || `scene-${idx + 1}`).trim();
-    if (seenIds.has(id)) {
-      id = `${id}-${idx + 1}`;
-      fixed.push(`id-dedup:${id}`);
-    }
-    seenIds.add(id);
-    scene.id = id;
-
-    // 2. Strip meta-prompt leaks
-    for (const field of ['title', 'subtitle', 'voiceover', 'sourceTag'] as const) {
-      const cur = scene[field];
-      if (typeof cur === 'string' && META_PROMPT_STRIP_RE.test(cur)) {
-        META_PROMPT_STRIP_RE.lastIndex = 0;
-        const cleaned = stripMetaPrompt(cur);
-        scene[field] = cleaned || (field === 'title' ? `Point ${idx + 1}` : 'Suite de la présentation.');
-        fixed.push(`${id}:strip-meta:${field}`);
-      }
-      META_PROMPT_STRIP_RE.lastIndex = 0;
-    }
-
-    // 3. Unique non-empty title
-    const rawTitle = (scene.title || `Point ${idx + 1}`).trim();
-    const normTitle = rawTitle.toLowerCase().replace(/\s+/g, ' ');
-    if (seenTitles.has(normTitle)) {
-      scene.title = `${rawTitle} (${idx + 1})`;
-      fixed.push(`${id}:title-dedup`);
-    } else {
-      scene.title = rawTitle;
-    }
-    seenTitles.add(scene.title.toLowerCase().replace(/\s+/g, ' '));
-
-    // 4. Unique non-empty voiceover
-    const rawVo = (scene.voiceover || '').trim() || scene.title || `Point clé numéro ${idx + 1}.`;
-    const normVo = rawVo.toLowerCase().replace(/\s+/g, ' ');
-    if (!scene.voiceover?.trim()) {
-      scene.voiceover = rawVo;
-      fixed.push(`${id}:voiceover-filled`);
-    } else if (seenVos.has(normVo)) {
-      scene.voiceover = `${rawVo} — Étape ${idx + 1}.`;
-      fixed.push(`${id}:voiceover-dedup`);
-    }
-    seenVos.add(scene.voiceover.toLowerCase().replace(/\s+/g, ' '));
-
-    // 5. Extend durationSec if narration exceeds 4.5 words/sec
-    const words = scene.voiceover.trim().split(/\s+/).filter(Boolean).length;
-    const dur = Number(scene.durationSec ?? scene.minDuration ?? 4);
-    if (words > 0 && words / dur > 4.5) {
-      scene.durationSec = Math.ceil((words / 3.2) * 10) / 10;
-      fixed.push(`${id}:durationSec-extended=${scene.durationSec}`);
-    }
-
-    // 6. Replace forbidden electric blues in editorial mode
-    if (isEditorial) {
-      for (const k of ['background', 'archetypeData', 'flowDiagram', 'cycleLoop', 'timelineRail', 'comparisonArena'] as const) {
-        if (scene[k] !== undefined) {
-          const r = replaceForbiddenBlues(scene[k], safeAccent);
-          if (r.changed) {
-            (scene as unknown as Record<string, unknown>)[k] = r.value;
-            fixed.push(`${id}:off-token-blue-fixed:${k}`);
-          }
-        }
-      }
-    }
-
-    // 7. Fill minimal missing layout payloads
-    if (scene.layout === 'code' && !scene.code?.lines?.length) {
-      scene.code = { filename: 'example.ts', lines: ['export const ready = true;'] };
-      fixed.push(`${id}:code-payload-filled`);
-    }
-    if (scene.layout === 'flow-diagram' && !scene.flowDiagram?.sources?.length) {
-      scene.flowDiagram = {
-        sources: [{ id: 'src-1', label: 'Entrée' }],
-        target: { id: 'tgt-1', label: 'Résultat' },
-      };
-      fixed.push(`${id}:flow-payload-filled`);
-    }
-    if (scene.layout === 'comparison-matrix' && !(scene.archetypeData as any)?.rows?.length) {
-      scene.archetypeData = {
-        columns: ['Avant', 'Après'],
-        rows: [{ name: scene.title, cells: ['na', 'ok'] }],
-      };
-      fixed.push(`${id}:matrix-payload-filled`);
-    }
-
-    return scene;
-  });
-
-  // 8. Prune orphan imports
-  if (spec.imports) {
-    const scenesBlob = JSON.stringify(spec.scenes || []);
-    for (const grp of ['assets', 'web', 'data'] as const) {
-      const obj = spec.imports[grp];
-      if (!obj) continue;
-      for (const key of Object.keys(obj)) {
-        const ref = `${grp}.${key}`;
-        if (!scenesBlob.includes(ref)) {
-          delete obj[key];
-          fixed.push(`orphan-import-removed:${ref}`);
-        }
-      }
-    }
-  }
-
-  // 9. Apply autoDirector defaults (durationSec, cameraMove, motionVerb, motionBlur, cues[], anti-monotony)
-  const directed = autoDirectMdeSpec(spec);
-  spec = directed.spec;
-  fixed.push(...directed.applied);
-
-  return { spec, fixed, report: validateMdeStrict(spec) };
 }
 
 export type SceneIntent =

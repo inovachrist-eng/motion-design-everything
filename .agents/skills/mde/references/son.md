@@ -32,7 +32,7 @@ The music goes down 0.2 s before the voice and comes back up in 0.6 to 1 s. The 
 
 ## Make or find
 
-`atelier_search` with `kind: "son"` shows what already exists, with its tempo. Where to plug each sound in film.json (`soundtrack`, `audioTrack`, `music`, `soundbeds`): [film-json.md](film-json.md).
+`atelier_search` with `kind: "son"` shows what already exists, with its tempo. Where to plug each sound in film.mdsl (`soundtrack`, `audioTrack`, `music`, `soundbeds`): [film-json.md](film-json.md).
 
 A sound found keeps its licence and its address ([medias.md](medias.md)). Without a free source, compute it: wind = filtered noise that breathes, water = higher noise, drum = low note that drops in 35 ms, string = softened noise loop. The same seed always gives the same sound.
 

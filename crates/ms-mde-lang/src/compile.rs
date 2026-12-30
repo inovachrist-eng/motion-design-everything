@@ -1,6 +1,6 @@
 //! Du texte MDE à film.json.
 //!
-//! Tout film.json est déjà un texte MDE valide : le langage ajoute des raccourcis
+//! Un film s'écrit en `.mdsl`, jamais en JSON : film.json est la forme interne que ce fichier fabrique. Les raccourcis
 //! (`scene`, `layer`, `object`, `keyframe`…), des valeurs nommées (`let`), des modèles réutilisables
 //! (`template` / `include`), des boucles (`for`), des unités (`4s`, `20cm`, `90deg`)
 //! et des calculs (`($i * 0.5s)`). Le résultat est toujours le film.json que les moteurs lisent.
@@ -242,6 +242,10 @@ pub struct Compiler {
     soft: HashSet<(usize, String)>,
     /// `film.promises.mdsl` : seul fichier où `promise` s'écrit.
     promises_mode: bool,
+    /// Un `.mdsl` ne s'écrit pas en JSON. Faux seulement pour relire un film.json fabriqué.
+    no_json: bool,
+    /// Les fichiers dont on a déjà dit qu'ils sont en JSON : une fois suffit.
+    json_said: HashSet<usize>,
 }
 
 pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output {
@@ -260,6 +264,8 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
         declared: vec![],
         soft: HashSet::new(),
         promises_mode: file_name.ends_with(".promises.mdsl"),
+        no_json: file_name.ends_with(".mdsl"),
+        json_said: HashSet::new(),
     };
     let f = c.add_file(text, file_name, dir);
     let end = c.files[f].toks.len() - 1;
@@ -267,16 +273,17 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
     let mut root: Obj = vec![];
     c.skip_newlines(&mut cur);
     if c.tok(&cur) == &Tok::LBrace {
-        // Un film.json tel quel.
+        // Un film.json fabriqué, relu tel quel. Dans un .mdsl, c'est une erreur.
+        c.refuse_json(&cur, None);
         cur.pos += 1;
         c.block(&mut cur, &mut Sink::Obj(&mut root), Kind::Root, "", true);
         c.skip_separators(&mut cur);
         if c.tok(&cur) != &Tok::Eof {
             c.error_at(
                 &cur,
-                "texte-en-trop",
+                "fin-attendue",
                 "du texte suit l'accolade qui ferme le film".into(),
-                Some("un film tient dans un seul objet { … }".into()),
+                None,
             );
         }
     } else {
@@ -339,12 +346,16 @@ fn artistique_checks(out: &Output, file_name: &str) -> Vec<Diag> {
 /// Compile un fichier `.mdsl` : ses `import` sont lus à partir de son dossier, et les promesses
 /// de `<nom>.promises.mdsl`, à côté, sont vérifiées sur le film.
 pub fn compile_file(path: &Path) -> std::io::Result<Output> {
-    let text = std::fs::read_to_string(path)?;
+    Ok(compile_text(&std::fs::read_to_string(path)?, path))
+}
+
+/// La même chose pour un texte qui n'est pas encore écrit dans ce fichier.
+pub fn compile_text(text: &str, path: &Path) -> Output {
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let mut out = compile_source(&text, &name, path.parent());
+    let mut out = compile_source(text, &name, path.parent());
     if let Some(stem) = name
         .strip_suffix(".mdsl")
         .filter(|s| !s.ends_with(".promises"))
@@ -361,7 +372,7 @@ pub fn compile_file(path: &Path) -> std::io::Result<Output> {
     if out.ok() && !name.ends_with(".promises.mdsl") {
         out.checks = artistique_checks(&out, &name);
     }
-    Ok(out)
+    out
 }
 
 impl Compiler {
@@ -506,6 +517,23 @@ impl Compiler {
         }
     }
 
+    /// Un film écrit en JSON est refusé, une fois par fichier : la suite se lit quand même, pour dire les autres erreurs.
+    fn refuse_json(&mut self, at: &Cur, key: Option<&str>) {
+        if !self.no_json || !self.json_said.insert(at.f) {
+            return;
+        }
+        let aide = match key {
+            Some(k) => format!("écrivez « {k} valeur », sans deux-points ni guillemets autour de la clé"),
+            None => "enlevez cette accolade et celle de la fin, puis écrivez un réglage par ligne : fps 30".into(),
+        };
+        self.error_at(
+            at,
+            "json",
+            "un film .mdsl ne s'écrit pas en JSON".into(),
+            Some(aide),
+        );
+    }
+
     // ---------------------------------------------------------------- blocs
 
     /// Lit des instructions jusqu'à `}` (si `closing`) ou jusqu'à la fin de `c`.
@@ -580,7 +608,7 @@ impl Compiler {
                 return;
             }
             Tok::Word(w) => {
-                // `scene: …` reste une clé ordinaire : les raccourcis s'écrivent sans deux-points.
+                // Une clé nommée comme un mot du langage s'écrit entre guillemets.
                 if self.peek(c, 1) != &Tok::Colon && self.keyword(c, sink, kind, path, &w) {
                     return;
                 }
@@ -606,6 +634,7 @@ impl Compiler {
         };
         c.pos += 1;
         if self.tok(c) == &Tok::Colon {
+            self.refuse_json(&start, Some(&key));
             c.pos += 1;
             self.skip_newlines(c);
         }
@@ -1305,7 +1334,7 @@ impl Compiler {
                 }
             }
             if let Some(d) = &default {
-                spec = format!("{spec} = {}", crate::decompile::scalar_text_of(d));
+                spec = format!("{spec} = {}", crate::value::short_text(d));
             }
         }
         if let (Some(t), Some(d)) = (&ty, &default) {

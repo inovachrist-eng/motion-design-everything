@@ -1,4 +1,4 @@
-/** Eighty tools are easier to choose from when each one says first what it is for. None is removed: old films still open. */
+/** Eighty tools are easier to choose from when each one says first what it is for. */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
@@ -13,7 +13,7 @@ const FAMILIES: [string, RegExp][] = [
   ['Check', /^(audit_mp4_output|get_system_metrics|compare_performance|generate_optimization_report)$/],
   ['Old database, not needed for a film', /^(list_workspaces|create_workspace|list_projects|create_project|scan_external_project|create_video|create_scene|render_video|get_render_status|cancel_render|list_renders|search_components)$/],
 ];
-const OLDER = 'Direct work on a .mde.json file, from the source code';
+const OLDER = 'Direct work on a .mdsl file, from the source code';
 
 export const familyOf = (tool: string): string => FAMILIES.find(([, is]) => is.test(tool))?.[0] ?? OLDER;
 

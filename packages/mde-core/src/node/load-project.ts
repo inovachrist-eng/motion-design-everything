@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadFilmSpec } from '../../../mde-native/src/index.ts';
 import type { AssetFacts, CompileInput } from '../structure.ts';
 
 const readJson = (file: string): any => {
@@ -37,9 +38,9 @@ export function readPlans(dir: string): Plans | null {
   return [...p.plans.map((x) => x.file), ...Object.values(p.decor)].every((f) => fs.existsSync(path.join(dir, f))) ? p : null;
 }
 
-/** Reads the project and the facts the pure compiler needs. Nothing is written. */
+/** Reads the film (film.mdsl, or what the program made from it) and the facts the pure compiler needs. Nothing is written. */
 export function loadProject(file: string): CompileInput {
-  const project = readJson(file);
+  const project: any = loadFilmSpec(file);
   const dir = path.dirname(path.resolve(file));
   if (typeof project?.transcriptRef !== 'string') return { project, transcript: null };
   const assets: Record<string, AssetFacts> = {};

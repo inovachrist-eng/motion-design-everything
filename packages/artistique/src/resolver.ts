@@ -4,7 +4,7 @@ import path from 'node:path';
 import { autoDirectMdeSpec } from './autopilot.ts';
 import { resolveExternalTokensAndVision } from './contracts.ts';
 import { hydrateV6ToRuntime } from './mde-v6.ts';
-import { flattenProjectScenes } from './migrator.ts';
+import { flattenProjectScenes } from './flatten.ts';
 import { loadScenePage } from './scene-page.ts';
 import { pageOfUses, placeUses, usesOf } from './scene-use.ts';
 import type { ArtistiqueChartSpec, ArtistiqueVideoSpec, MdeProjectSpec } from './types.ts';
@@ -34,7 +34,7 @@ function safeResolveLocal(baseDir: string, relOrAbs: string, repoRoot?: string):
 }
 
 /**
- * Static, sandboxed Dependency Injection resolver for `.mde.json` (zero eval()).
+ * Static, sandboxed Dependency Injection resolver for film (zero eval()).
  * Resolves `imports.assets`, `imports.web` (via Playwright capture-web.mjs), `imports.data`, and `imports.audio`,
  * then binds `$ref` / `mediaRef` / `chartRef` into each scene.
  */
@@ -252,7 +252,7 @@ export function resolveMdeProject(
         : spec.direction.music.path;
       spec.music = { path: musicPath, volume: spec.direction.music.volume };
     }
-    // Written next to film.json, like every other file of the film.
+    // Written next to film.mdsl, like every other file of the film.
     if (spec.music?.path && !path.isAbsolute(spec.music.path)) spec.music.path = safeResolveLocal(opts.baseDir, spec.music.path, opts.repoRoot);
   }
 

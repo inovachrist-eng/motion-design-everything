@@ -138,6 +138,12 @@ The same evening, before version 0.6.0, the person asked for the listed defects 
 - **Found while trying the window, and corrected:** it writes `film.json`, which the next compilation of `film.mdsl` would have replaced. The MCP now keeps the change made by hand and asks the AI to carry it over.
 - **Not done:** the window does not show nor edit `film.mdsl`; its Code tab shows `film.json`.
 
+Then, the same day, the person asked for one format only: « `.mdsl` devient le seul format de film ».
+
+- **Done:** JSON is refused by the language, the MCP, the window and the permissions. Every film of the repository was converted once, checked identical, then its JSON was removed. The window edits `film.mdsl` itself, which closes the two points above.
+- **Said to the person:** their own films left in `film.json` no longer open with 0.7.0. They are not touched without their agreement; the 0.6.0 language converts them.
+- **Not touched, as asked:** `benchmark/`, which still holds compiled films in JSON.
+
 Before step 3, the benchmark requested on 28 December goes first: [benchmark/README.md](../../benchmark/README.md). It also brings the proof of step 5. The software does not change while it is being measured.
 
 ### What step 1 cannot do yet

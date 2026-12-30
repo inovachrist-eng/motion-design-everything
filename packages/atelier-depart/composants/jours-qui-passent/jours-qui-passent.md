@@ -11,8 +11,10 @@ besoin: [dessin]
 origine: Motion Studio
 ---
 
-```json
-{"use": "jours-qui-passent", "props": {"nombre": 3}}
+```mdsl
+layer jours-qui-passent {
+  nombre 3
+}
 ```
 
 It is a setting: the object that waits is placed in front, on the horizon, and changes on the last morning. It is the one that tells the story, and it is drawn for this film.

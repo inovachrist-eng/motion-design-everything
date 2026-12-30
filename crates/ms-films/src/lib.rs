@@ -12,6 +12,7 @@ pub mod places;
 pub mod preferences;
 pub mod queue;
 pub mod remarks;
+pub mod source;
 pub mod study;
 pub mod types;
 

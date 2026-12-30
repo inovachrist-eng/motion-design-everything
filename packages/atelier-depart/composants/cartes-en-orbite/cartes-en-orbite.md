@@ -13,10 +13,15 @@ origine: Motion Studio
 
 The card `devant` comes to face the camera at the given moment; the others stay visible around it.
 
-```json
-{ "use": "cartes-en-orbite", "props": {
-  "cartes": [{ "use": "image", "props": { "src": "$assets.a" } }, { "use": "image", "props": { "src": "$assets.b" } }, { "use": "image", "props": { "src": "$assets.c" } }],
-  "etapes": [{ "a": 0, "devant": 0 }, { "a": 3.2, "devant": 2 }] } }
+```mdsl
+layer cartes-en-orbite {
+  cartes [
+    { use image, props { src $assets.a } }
+    { use image, props { src $assets.b } }
+    { use image, props { src $assets.c } }
+  ]
+  etapes [{ a 0, devant 0 }, { a 3.2, devant 2 }]
+}
 ```
 
 From three to seven cards. Goes well with [[plans-en-profondeur]] placed behind, blurred.

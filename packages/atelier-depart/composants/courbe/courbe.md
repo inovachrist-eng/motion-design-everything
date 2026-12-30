@@ -15,11 +15,20 @@ limites-en: a single line; use [[part-allumee]] for a share, and [[grand-chiffre
 origine: Motion Studio
 ---
 
-```json
-{ "layers": [
-  { "use": "fond", "props": { "couleur": "#17120f" } },
-  { "use": "courbe", "props": { "points": [{ "nom": "lundi", "valeur": 12 }, { "nom": "mardi", "valeur": 18 }, { "nom": "mercredi", "valeur": 15 }, { "nom": "jeudi", "valeur": 41 }], "unite": "%", "repere": { "nom": "mardi", "texte": "premier essai" } } }
-] }
+```mdsl
+layer fond {
+  couleur #17120f
+}
+layer courbe {
+  points [
+    { nom lundi, valeur 12 }
+    { nom mardi, valeur 18 }
+    { nom mercredi, valeur 15 }
+    { nom jeudi, valeur 41 }
+  ]
+  unite "%"
+  repere { nom mardi, texte "premier essai" }
+}
 ```
 
 - The line starts from zero. A cut axis enlarges a small gap: say so if you do it.

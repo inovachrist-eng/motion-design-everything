@@ -11,8 +11,15 @@ besoin: [rythme]
 origine: Motion Studio
 ---
 
-```json
-{"use": "grand-chiffre", "place": "droite", "props": {"valeur": 92, "signe": "%", "unite": "de clients\nsatisfaits", "taille": 340, "couleur": "#f4400f"}}
+```mdsl
+layer grand-chiffre {
+  place droite
+  valeur 92
+  signe "%"
+  unite "de clients\nsatisfaits"
+  taille 340
+  couleur #f4400f
+}
 ```
 
 A single bright colour, reserved for the number. With a busy picture behind, give `ombre`. Leave air between the number and the words: do not put two objects in front.

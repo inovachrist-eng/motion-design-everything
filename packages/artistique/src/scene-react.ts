@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const ENGINE = fileURLToPath(new URL('../../../', import.meta.url));
 const MODULES = path.join(ENGINE, 'node_modules');
-/** What the engine itself brings to a scene written in JSON. */
+/** What the engine itself brings to a scene. */
 export const PARTS = fileURLToPath(new URL('./scene-parts.jsx', import.meta.url));
 
 const REACT = /\.(tsx|jsx)$/i;
@@ -61,10 +61,12 @@ window.MDE.onTime((t) => { flushSync(() => root.render(createElement(Scene, { t,
     const errors = (e as { errors?: { text: string; location?: { file: string; line: number } | null }[] }).errors ?? [];
     throw new Error(`${name}: ${errors.map((x) => `${x.text}${x.location ? ` (${x.location.file}:${x.location.line})` : ''}`).join(' ; ') || String(e)}`);
   }
+  // A copy of the repository may share the node_modules of another one, through a link.
+  const modules = fs.existsSync(MODULES) ? real(MODULES) : MODULES;
   for (const input of Object.keys(built.metafile.inputs)) {
     if (input === '<stdin>') continue;
     const full = path.resolve(home, input);
-    if (!within(home, full) && !within(MODULES, full) && path.relative(real(PARTS), full) !== '') throw new Error(`${name}: "${input}" is outside the project`);
+    if (!within(home, full) && !within(MODULES, full) && !within(modules, full) && path.relative(real(PARTS), full) !== '') throw new Error(`${name}: "${input}" is outside the project`);
   }
   // A closing tag inside a text of the code would end the script there.
   const script = built.outputFiles[0]!.text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');

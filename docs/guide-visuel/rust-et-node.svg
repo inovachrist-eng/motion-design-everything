@@ -20,7 +20,7 @@
 <text x="916" y="96" font-size="40" fill="#17181c" font-weight="700" text-anchor="start">Node.js</text>
 <text x="916" y="130" font-size="22" fill="#5f636c" font-weight="400" text-anchor="start">l'équipe de tournage, à la demande</text>
 <text x="916" y="190" font-size="22" fill="#e8501f" font-weight="600" text-anchor="start" class="m">le SDK Artistique</text>
-<text x="916" y="216" font-size="20" fill="#5f636c" font-weight="400" text-anchor="start">transforme film.json en pages</text>
+<text x="916" y="216" font-size="20" fill="#5f636c" font-weight="400" text-anchor="start">transforme le film en pages</text>
 <text x="916" y="246" font-size="22" fill="#e8501f" font-weight="600" text-anchor="start" class="m">react, tailwindcss, gsap</text>
 <text x="916" y="272" font-size="20" fill="#5f636c" font-weight="400" text-anchor="start">dessinent et animent</text>
 <text x="916" y="302" font-size="22" fill="#e8501f" font-weight="600" text-anchor="start" class="m">msedge-tts</text>

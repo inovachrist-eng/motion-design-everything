@@ -1,6 +1,6 @@
 /**
  * Documentary linter. It reads what is on screen (registers, areas, durations, changes),
- * never a name chosen by the author. Both the v8 IR and legacy films feed the same input.
+ * never a name chosen by the author.
  */
 import type { Diagnostics } from './diagnostics.ts';
 import { profileOf, RULES, type ProfileName } from './rules.ts';

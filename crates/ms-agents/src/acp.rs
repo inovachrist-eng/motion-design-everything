@@ -419,6 +419,14 @@ fn choix(o: &Value) -> Option<Choix> {
     })
 }
 
+/// « Always », for the program, may cover every file: not offered for the ones the person keeps.
+fn offerts(options: &Value, garde: bool) -> Vec<Choix> {
+    let l = options.as_array().into_iter().flatten();
+    l.filter(|o| !garde || o["kind"] != "allow_always")
+        .filter_map(choix)
+        .collect()
+}
+
 fn permet(id: &Value, choix: Option<String>) -> Value {
     let r = choix.map_or(
         json!({"outcome": "cancelled"}),
@@ -667,15 +675,18 @@ pub fn mene(
                             }
                             m
                         }
+                        // Not a question: the person sees it was refused, the program goes on without it.
+                        (Avis::Refus(m), _) => {
+                            let non = reponse(options, "reject_once")
+                                .or_else(|| reponse(options, "reject_always"));
+                            dit.dis(Evenement::Note(dis!("Refusé. {}", "Refused. {}", m)));
+                            s.p.envoie(&permet(&v["id"], non))?;
+                            continue;
+                        }
                         (Avis::Oui, None) => outil.clone().unwrap_or_default(),
                         (Avis::Note(m) | Avis::Ecarte(m) | Avis::Demande(m), _) => m,
                     };
-                    let mut offerts: Vec<Choix> = options
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(choix)
-                        .collect();
+                    let mut offerts = offerts(options, permis::est_garde(appel, &d.dossier));
                     if let (Some(o), Some(oui)) = (outil, oui) {
                         poses.push((v["id"].clone(), Some((o, oui))));
                         let nom = l(
@@ -823,6 +834,22 @@ mod tests {
         let o = json!([{"optionId": "a", "kind": "allow_always"}, {"optionId": "b", "kind": "allow_once"}]);
         assert_eq!(reponse(&o, "allow_once"), Some("b".into()));
         assert_eq!(reponse(&o, "reject_once"), None);
+    }
+
+    #[test]
+    fn always_is_not_offered_for_a_file_the_person_keeps() {
+        let o = json!([
+            {"optionId": "a", "name": "Allow", "kind": "allow_once"},
+            {"optionId": "b", "name": "Always", "kind": "allow_always"},
+            {"optionId": "c", "name": "Deny", "kind": "reject_once"}]);
+        let ids = |garde| {
+            offerts(&o, garde)
+                .into_iter()
+                .map(|c| c.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(false), ["a", "b", "c"]);
+        assert_eq!(ids(true), ["a", "c"]);
     }
 
     #[test]

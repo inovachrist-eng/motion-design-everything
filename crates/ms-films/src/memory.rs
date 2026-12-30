@@ -2,6 +2,7 @@
 //! was made by hand there, what it took from elsewhere and what was looked for in vain are kept.
 
 use crate::library::{list_dir, name_of, scenes_of, Entry};
+use crate::source::Script;
 use crate::types::AtelierKind;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -159,15 +160,13 @@ fn modified(p: &Path) -> u64 {
 /// What one project lived. A folder with videos alone taught nothing.
 /// `twin`: another project has the same title, so the folder tells them apart.
 pub(crate) fn lived(e: &Entry, twin: bool) -> Option<Lived> {
-    let film = e
-        .project
-        .as_ref()
-        .and_then(|p| std::fs::read_to_string(p).ok());
+    let film = e.project.as_ref().and_then(|p| Script::open(p).ok());
     let vision = std::fs::read_to_string(e.dir.join("VISION.md")).ok();
     if film.is_none() && vision.is_none() {
         return None;
     }
-    let film = film.unwrap_or_default();
+    let film = film.map(|s| s.film).unwrap_or_default();
+    let uses = film.to_string();
     let slug = if twin {
         ms_core::slugify(&format!("{} {}", e.film.title, e.film.folder))
     } else {
@@ -185,7 +184,7 @@ pub(crate) fn lived(e: &Entry, twin: bool) -> Option<Lived> {
         .filter(|p| p.is_dir())
         .map(|p| name_of(p))
         .filter(|id| {
-            film.contains(&format!("\"{id}\""))
+            uses.contains(&format!("\"{id}\""))
                 || texts
                     .iter()
                     .any(|(_, t)| t.contains(&format!("atelier/{id}/")))
@@ -193,9 +192,7 @@ pub(crate) fn lived(e: &Entry, twin: bool) -> Option<Lived> {
         .collect();
 
     // What the film is about helps to find what was made for it.
-    let scenes: Vec<String> = serde_json::from_str(film.trim_start_matches('\u{feff}'))
-        .map(|v| scenes_of(&v).into_iter().map(|s| s.title).collect())
-        .unwrap_or_default();
+    let scenes: Vec<String> = scenes_of(&film).into_iter().map(|s| s.title).collect();
     let about = cut(
         &format!("{} {}", vision.unwrap_or_default(), scenes.join(". ")),
         2400,

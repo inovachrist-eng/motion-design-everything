@@ -246,7 +246,7 @@ fn lis(catalogue: &Path) -> Option<Vec<Mise>> {
                 .to_lowercase(),
             champs: mots(&m["requiredContentFields"]),
             dure: [d("min"), d("ideal"), d("max")],
-            scene: serde_json::to_string_pretty(&m["sampleScene"]).unwrap_or_default(),
+            scene: m["sampleScene"].as_str()?.to_owned(),
         })
     });
     Some(tous.collect())
@@ -492,7 +492,7 @@ impl Mises {
                 }
             }
             ui.label(texte(
-                l("Cette scène, dans film.json", "This scene, in film.json"),
+                l("Cette scène, dans film.mdsl", "This scene, in film.mdsl"),
                 13.0,
                 640.0,
                 t.encre,
@@ -524,7 +524,10 @@ mod tests {
                 "{}",
                 m.id
             );
-            assert!(m.scene.contains(&m.id), "{}", m.id);
+            let film = format!("mde 5\n{}", m.scene);
+            let film = ms_films::source::Script::of(film, "film.mdsl".as_ref());
+            assert_eq!(film.said(), None, "{}", m.id);
+            assert_eq!(film.film["scenes"][0]["layout"], m.id.as_str());
         }
     }
 }

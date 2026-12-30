@@ -11,8 +11,18 @@ besoin: [rythme, dessin]
 origine: Motion Studio
 ---
 
-```json
-{"use": "rue-qui-s-ouvre", "props": {"nombre": 7, "vitrine": [{"d": "M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z", "couleur": "#c9803a"}, {"d": "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", "trait": "#f6dcae", "epaisseur": 5}], "depart": 0.7}}
+```mdsl
+layer rue-qui-s-ouvre {
+  nombre 7
+  vitrine [
+    {
+      d "M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z"
+      couleur #c9803a
+    }
+    { d "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", trait #f6dcae, epaisseur 5 }
+  ]
+  depart 0.7
+}
 ```
 
 The left third stays free: lay [[grand-chiffre]] there in `haut-gauche`. A passer-by or a bicycle drawn for this film gives life.

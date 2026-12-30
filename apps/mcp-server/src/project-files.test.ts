@@ -3,12 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiRequest } from './client.ts';
-import { atelierItemsOf, changesOf, checkFilm, compileFilm, fileIn, refuseHandEditOfMadeFilm, shareCopy, strip, writeFiles } from './project-files.ts';
+import { readyScene } from './atelier-tools.ts';
+import { atelierItemsOf, checkSource, fileIn, refuseWhatIsNotWritten, registerProjectFiles, shareCopy, strip, writeFiles } from './project-files.ts';
 
-vi.mock('./client.ts', async (real) => ({ ...(await real<typeof import('./client.ts')>()), apiRequest: vi.fn() }));
+vi.mock('./client.ts', async (real) => ({ ...(await real<typeof import('./client.ts')>()), apiRequest: vi.fn(), useProgramTools: vi.fn() }));
 
 let root: string;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-projet-')); });
+beforeEach(() => { vi.mocked(apiRequest).mockReset(); root = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-projet-')); });
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
 it('keeps every file inside the project', () => {
@@ -29,63 +30,54 @@ it('writes all or nothing, changes only the given words, and keeps what it repla
   expect(fs.readFileSync(path.join(root, 'tmp/avant/donnees/a.json'), 'utf8')).toContain('"prix":10');
 });
 
-it('says at once what is wrong in film.json', () => {
-  expect(checkFilm(root)).toMatchObject({ ok: false });
-  writeFiles(root, [{ path: 'film.json', content: '{ "scenes": [' }]);
-  expect(String((checkFilm(root).errors as string[])[0])).toMatch(/^film\.json: /);
-  const film = (props: object) => JSON.stringify({ $schema: 'mde/v5', schemaVersion: '5.0.0', title: 'T', direction: { format: '16:9', theme: 'light-editorial', fps: 30, syncMode: 'fixed', voiceSource: 'silent' }, scenes: [{ id: 'a', title: 'A', narrationMode: 'silent', durationSec: 3, layers: [{ use: 'fond', props }] }] });
-  writeFiles(root, [{ path: 'film.json', content: film({ couleur: 12 }) }]);
-  expect(checkFilm(root)).toMatchObject({ ok: false });
-  writeFiles(root, [{ path: 'film.json', content: film({ couleur: '#102030' }) }]);
-  expect(checkFilm(root)).toMatchObject({ ok: true, seconds: 3 });
+it('reads film.mdsl, and says clearly when it is missing', async () => {
+  expect(await checkSource(root)).toMatchObject({ ok: false, errors: [expect.stringMatching(/no film\.mdsl yet/)] });
+  // A film left in JSON is named, never read.
+  fs.writeFileSync(path.join(root, 'film.json'), '{}');
+  expect(await checkSource(root)).toMatchObject({ ok: false, errors: [expect.stringMatching(/Its film\.json is not read/)] });
+  expect(apiRequest).not.toHaveBeenCalled();
 });
 
-it('keeps film.mdsl as the source of film.json', async () => {
-  expect(await compileFilm(root)).toBeNull();
-  expect(writeFiles(root, [{ path: 'film.mdsl', content: 'mde 5\nscene a 3s' }])).toEqual(['film.mdsl']);
-  expect(() => refuseHandEditOfMadeFilm(root, ['film.json'])).toThrow(/change film\.mdsl/);
-  expect(() => refuseHandEditOfMadeFilm(root, ['film.mdsl', 'titre.tsx'])).not.toThrow();
-  expect(() => refuseHandEditOfMadeFilm(root, ['film.promises.mdsl'])).toThrow(/promises of the person/);
-  expect(() => refuseHandEditOfMadeFilm(root, ['scenes/../FILM.PROMISES.MDSL'])).toThrow(/promises of the person/);
+it('refuses to write film.json and the promises of the person', async () => {
+  const tools: Record<string, (args: object) => Promise<{ isError?: boolean; content: { text: string }[] }>> = {};
+  registerProjectFiles({ tool: (name: string, _d: string, _s: object, run: never) => { tools[name] = run; } } as never, root);
+  vi.mocked(apiRequest).mockImplementation(async (asked: string) => (asked === '/api/film-workspace' ? { path: path.dirname(root) } : {}) as never);
+  const write = (name: string) => tools.project_write!({ project: root, files: [{ path: name, content: 'x' }] });
+  for (const bad of ['film.json', 'FILM.JSON', 'scenes/../film.json', 'film.json.', 'essai.film.json', 'ancien.mde.json']) {
+    const said = await write(bad);
+    expect(said.isError, bad).toBe(true);
+    expect(said.content[0]!.text, bad).toMatch(/written in film\.mdsl/);
+  }
+  for (const bad of ['film.promises.mdsl', 'scenes/../FILM.PROMISES.MDSL']) expect((await write(bad)).content[0]!.text, bad).toMatch(/promises of the person/);
+  expect(fs.readdirSync(root)).toEqual([]);
+  expect(() => refuseWhatIsNotWritten(['film.mdsl', 'titre.tsx', 'donnees/ventes.json'])).not.toThrow();
 });
 
-it('gives the lines of film.mdsl where the render will refuse the film', async () => {
-  writeFiles(root, [{ path: 'film.mdsl', content: 'mde 5\nscene a "Un" 4s\nscene a "Deux" 4s' }]);
-  vi.mocked(apiRequest).mockResolvedValueOnce({
-    ok: true,
-    film: { $schema: 'mde/v5', scenes: [{ id: 'a' }, { id: 'a' }] },
-    diagnostics: [],
-    checks: [
-      { severity: 'error', code: 'DUPLICATE_SCENE_ID', message: 'Duplicate scene id "a".', explain: 'Chaque scène a un id à elle.', file: 'film.mdsl', line: 3, col: 1 },
-      { severity: 'warning', code: 'NON_SPOKEN_SHORT', message: 'court', file: 'film.mdsl', line: 1, col: 1 },
-    ],
-  });
-  expect(await compileFilm(root)).toEqual({ at: ['film.mdsl:3 DUPLICATE_SCENE_ID'], rules: ['DUPLICATE_SCENE_ID: Chaque scène a un id à elle.'] });
-  expect(JSON.parse(fs.readFileSync(path.join(root, 'film.json'), 'utf8')).scenes).toHaveLength(2);
+it('checks the film the program compiled, and gives the lines to correct', async () => {
+  const film = (...scenes: object[]) => ({ $schema: 'mde/v5', schemaVersion: '5.0.0', title: 'T', direction: { format: '16:9', theme: 'light-editorial', fps: 30, syncMode: 'fixed', voiceSource: 'silent' }, scenes: scenes.map((x) => ({ narrationMode: 'silent', durationSec: 3, layers: [{ use: 'fond', props: { couleur: '#102030' } }], ...x })) });
+  // The program writes the internal file, then says where it is.
+  const compiled = (made: object, checks: object[] = []) => {
+    fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify(made));
+    vi.mocked(apiRequest).mockResolvedValueOnce({ ok: true, made: path.join(root, 'film.json'), diagnostics: [], checks });
+    return checkSource(root);
+  };
+  writeFiles(root, [{ path: 'film.mdsl', content: 'mde 5\nscene a "Un" 3s\nscene a "Deux" 3s' }]);
+  expect(await compiled(film({ id: 'a', title: 'Un' }))).toMatchObject({ ok: true, seconds: 3 });
+  expect(await compiled(film({ id: 'a', title: 'Un' }, { id: 'a', title: 'Deux' }), [
+    { severity: 'error', code: 'DUPLICATE_SCENE_ID', message: 'Duplicate scene id "a".', explain: 'Chaque scène a un id à elle.', file: 'film.mdsl', line: 3, col: 1 },
+    { severity: 'warning', code: 'NON_SPOKEN_SHORT', message: 'court', file: 'film.mdsl', line: 1, col: 1 },
+  ])).toMatchObject({ ok: false, at: ['film.mdsl:3 DUPLICATE_SCENE_ID'], rules: ['DUPLICATE_SCENE_ID: Chaque scène a un id à elle.'] });
 });
 
-it('never writes over what the person changed in the window', async () => {
-  const film = (...scenes: object[]) => ({ $schema: 'mde/v5', scenes });
-  const compile = (made: object) => { vi.mocked(apiRequest).mockResolvedValueOnce({ ok: true, film: made, diagnostics: [] }); return compileFilm(root); };
-  const now = () => JSON.parse(fs.readFileSync(path.join(root, 'film.json'), 'utf8')) as object;
-  const source = (content: string) => writeFiles(root, [{ path: 'film.mdsl', content }]);
-  const [first, byHand] = [film({ id: 'a', durationSec: 3 }), film({ id: 'a', durationSec: 5 })];
-  source('mde 5\nscene a 3s');
-  expect(await compile(first)).toBeNull();
-  expect(await compile(first)).toBeNull();
-  fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify(byHand));
-  // Asked twice without a change in film.mdsl, it is refused twice.
-  for (let i = 0; i < 2; i++) expect(await compile(first)).toMatchObject({ ok: false, changed: ['scenes[0].durationSec: 3 → 5'] });
-  expect(now()).toEqual(byHand);
-  source('mde 5\nscene a 5s\nscene b 2s');
-  const next = film({ id: 'a', durationSec: 5 }, { id: 'b', durationSec: 2 });
-  expect(await compile(next)).toBeNull();
-  expect(now()).toEqual(next);
-  // The same change written on both sides stops nobody.
-  fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify(byHand));
-  source('mde 5\nscene a 5s');
-  expect(await compile(byHand)).toBeNull();
-  expect(changesOf(next, film({ id: 'b', durationSec: 4 }, { id: 'a', durationSec: 5 }))).toEqual(['the scenes are now, in this order: b, a', 'scenes["b"].durationSec: 2 → 4']);
+it('gives the errors of the language with their line', async () => {
+  writeFiles(root, [{ path: 'film.mdsl', content: '{ "scenes": [] }' }]);
+  vi.mocked(apiRequest).mockResolvedValueOnce({ ok: false, made: null, diagnostics: [{ severity: 'error', code: 'json', message: 'a film is not written in JSON', file: 'film.mdsl', line: 1, col: 3, suggestion: 'scenes', explain: 'The rule.' }] });
+  expect(await checkSource(root)).toMatchObject({ ok: false, errors: ['film.mdsl:1:3 a film is not written in JSON → scenes'], rules: ['json: The rule.'] });
+});
+
+it('hands the scene of the atelier in the MDE language', () => {
+  const scene = readyScene('grand-chiffre', { valeur: { type: 'nombre', role: 'The number', requis: true, exemple: 92 }, taille: { type: 'nombre', role: 'Size' } } as never);
+  expect(scene).toBe('scene grand-chiffre "grand chiffre" 4s {\n  narrationMode silent\n  layer grand-chiffre {\n    valeur 92\n  }\n}');
 });
 
 it('finds the twelve pictures around a second, at the pace of the film', () => {

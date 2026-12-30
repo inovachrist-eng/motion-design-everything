@@ -9,7 +9,7 @@
   <img src="guide-visuel/film-eau.webp" width="100%" alt="A short film: mountains under snow, a sailing boat in the evening, a jar in front of a house, a palm grove, a city at night, then the mountains again">
 </p>
 
-<p align="center"><sub>"Le chemin de l'eau" (The path of water), a real MDE film. Nothing was filmed: every frame is computed. Its files are in <a href="../examples/le-chemin-de-l-eau/film.json">examples/le-chemin-de-l-eau</a>.</sub></p>
+<p align="center"><sub>"Le chemin de l'eau" (The path of water), a real MDE film. Nothing was filmed: every frame is computed. Its files are in <a href="../examples/le-chemin-de-l-eau/film.mdsl">examples/le-chemin-de-l-eau</a>.</sub></p>
 
 | You want to | Go to |
 | --- | --- |
@@ -77,7 +77,7 @@ Imagine a film studio:
 
 ### The film: a stack of layers
 
-A film is a file, `film.json`, that lists **scenes**. A scene stacks **layers**, like transparent sheets.
+A film is a file, `film.mdsl`, that lists **scenes**. A scene stacks **layers**, like transparent sheets.
 
 <p align="center"><img src="guide-visuel/calques.svg" width="100%" alt="A background, an object and a text are stacked to give the final picture"></p>
 
@@ -349,7 +349,7 @@ Let us follow a single number, **1,240 loaves a day**. The orange ball follows i
 ```text
 mon-film/
 ├── VISION.md      the idea, in a few lines
-├── film.json      the scenes
+├── film.mdsl      the scenes
 ├── donnees/       the figures
 ├── medias/        the photos and the videos
 ├── voix/          the recorded voice
@@ -451,7 +451,7 @@ A scene is drawn, stored on disk, then forgotten. On four test films, without 3D
 
 To launch MDE from its code, instead of the zip: `.\scripts\start-dev.ps1`, explained in the [README](../README.md#working-on-mde).
 
-Three films to open and copy: [the path of water](../examples/le-chemin-de-l-eau/film.json) (3D), [the tour of the effects](../examples/visite-des-effets/film.json) (the bakery of this guide), [the stylised world](../examples/visite-3d/film.json).
+Three films to open and copy: [the path of water](../examples/le-chemin-de-l-eau/film.mdsl) (3D), [the tour of the effects](../examples/visite-des-effets/film.mdsl) (the bakery of this guide), [the stylised world](../examples/visite-3d/film.mdsl).
 
 ## The small dictionary
 
@@ -463,7 +463,7 @@ Three films to open and copy: [the path of water](../examples/le-chemin-de-l-eau
 | **Component** | A ready-made effect, with settings |
 | **Skill** | A guide the AI reads before working |
 | **MCP** | The list of tools an AI can use |
-| **JSON** | A tidy text file, readable by the computer and by you |
+| **`.mdsl`** | The text of a film, readable by the computer and by you |
 | **3D engine** | The program that draws a place with volume, with its light |
 | **ms** | A millisecond: there are 1,000 in a second |
 | **Perspective** | What is far away looks smaller |

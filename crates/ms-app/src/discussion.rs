@@ -113,9 +113,10 @@ pub struct Discussion {
 pub fn consigne(p: &Poste) -> String {
     let mut c = format!(
         "Tu travailles dans Motion Studio, un logiciel qui fait des vidéos. Le film ouvert est dans {} ; son id, pour les outils project_*, est {}. \
-Son fichier film.json décrit tout : le titre, la direction, et les plans (« scenes »), chacun avec son nom (id), sa durée en secondes (durationSec), \
-sa voix (voiceover), ses calques (layers) et ses repères (cues). L'idée de la personne est dans VISION.md. \
-Regarde le film avant de le changer. Change seulement ce qui est demandé, et garde un JSON qui se lit. \
+Son fichier film.mdsl décrit tout, dans le langage de Motion Studio : le titre (title), la direction, et les plans, écrits « scene nom \"Titre\" 4s {{ … }} », \
+avec leur voix (voiceover), leurs calques (layer) et leurs repères (cue). C'est le seul fichier du film à écrire : film.json, à côté, est fabriqué par le programme, \
+et l'écrire est refusé. L'idée de la personne est dans VISION.md. \
+Regarde le film avant de le changer. Change seulement ce qui est demandé, et garde un film.mdsl qui se compile. \
 Si tu as les outils de Motion Studio, commence par lire son guide avec get_skill. \
 Ils passent avant tout : images, sons, rendu, mesure, découpe et export se font avec eux, jamais avec un script ou un programme lancé à côté. \
 Si l'un d'eux échoue, lis son message et corrige l'appel. Si aucun ne sait faire ce qu'il faut, dis lequel manque et demande avant de faire autrement. \

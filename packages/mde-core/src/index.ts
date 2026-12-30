@@ -2,7 +2,6 @@ export { compileProject, assertIr, canMorph, type CompileResult } from './compil
 export { CODES, type Diagnostic, type DiagnosticCode } from './diagnostics.ts';
 export * from './ir.ts';
 export { estimateProbe, framePose, LINE_HEIGHT, placeObject, STAGE, type Face, type MeasureProbe, type Shape, type TextItem } from './layout.ts';
-export { flattenLegacy, migrateLegacy, readLegacy, type LegacyReading, type MigrationResult } from './legacy.ts';
 export { lint, registerShares, type LintInput, type Shares } from './lint.ts';
 export { lintInputOf } from './lint-ir.ts';
 export { profileOf, RULES, type ProfileName } from './rules.ts';

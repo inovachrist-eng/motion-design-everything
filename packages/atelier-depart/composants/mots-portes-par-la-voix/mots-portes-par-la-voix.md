@@ -13,8 +13,13 @@ origine: Motion Studio
 
 `moments` gives the second of each word. With a voice: `"$voice.pain"`, one per word. Without a voice, they follow each other every 0.09 s.
 
-```json
-{ "use": "mots-portes-par-la-voix", "place": "centre", "props": { "phrase": "Le pain respire", "fort": "respire", "taille": 150 } }
+```mdsl
+layer mots-portes-par-la-voix {
+  place centre
+  phrase "Le pain respire"
+  fort respire
+  taille 150
+}
 ```
 
 A short sentence: seven words at most. See [[la-voix-commande]].

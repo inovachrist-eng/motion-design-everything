@@ -11,10 +11,15 @@ besoin: [rythme, polices]
 origine: Motion Studio
 ---
 
-```json
-{ "use": "carton", "props": { "mots": "Deux heures\ngagnées", "debut": 0.6, "fin": 2.8, "depart": { "x": 0.5, "y": 0.55 } } }
+```mdsl
+layer carton {
+  mots "Deux heures\ngagnées"
+  debut 0.6
+  fin 2.8
+  depart { x 0.5, y 0.55 }
+}
 ```
 
 - Two or three per minute at most. Between two shots of [[presentateur]], it also hides a cut.
-- It starts when the voice says the first word: `"debut": "$voice.deux"`.
+- It starts when the voice says the first word: `debut $voice.deux`.
 - Meanwhile, [[sous-titres]] keeps quiet: `cacher`.

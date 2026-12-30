@@ -18,21 +18,61 @@ Light, matter, characters: [volume.md](volume.md).
 
 ## The 3D world
 
-A scene with `"layout": "spatial-world"` and `content`, in place of `layers`:
+A scene with `layout spatial-world` and `content`, in place of `layers`:
 
-```json
-{ "id": "monde", "layout": "spatial-world", "title": "The city", "narrationMode": "silent", "durationSec": 8,
-  "transition": { "type": "cut", "duration": 0 }, "cues": [{ "atSec": 1.5 }, { "atSec": 3.5 }, { "atSec": 5.5 }],
-  "content": {
-    "zones": [{ "key": "z1", "kind": "tower-duel", "startSec": 0, "endSec": 8, "fogHex": "#14252f", "zenithHex": "#0b1620", "horizonHex": "#2b4a5a", "accentHex": "#e8501f" }],
-    "cameraWaypoints": [
-      { "atSec": 0, "eye": [0, 300, 1500], "target": [0, 240, -300], "fovDeg": 50 },
-      { "atSec": 4, "eye": [-520, 340, 560], "target": [0, 230, -300], "fovDeg": 48, "rollDeg": -2 },
-      { "atSec": 8, "eye": [620, 420, 260], "target": [260, 420, -900], "fovDeg": 50 }],
-    "meshes": [
-      { "key": "arche", "type": "portal-arch", "position": [0, 0, 0], "enterSec": 0, "colorHex": "#e8904a" },
-      { "key": "tour", "type": "monolith-tower", "position": [260, 0, -520], "enterSec": 0.9, "width": 150, "depth": 150, "height": 460, "dropFromY": 700 }],
-    "callouts": [{ "key": "n", "position": [260, 660, -520], "enterSec": 6.4, "exitSec": 8, "headline": "460", "subline": "sales", "size": "hero", "surface": "bare-dark" }] } }
+```mdsl
+scene monde "The city" 8s {
+  layout spatial-world
+  narrationMode silent
+  transition { type cut, duration 0 }
+  content {
+    zones [
+      {
+        key z1
+        kind tower-duel
+        startSec 0
+        endSec 8
+        fogHex #14252f
+        zenithHex #0b1620
+        horizonHex #2b4a5a
+        accentHex #e8501f
+      }
+    ]
+    cameraWaypoints [
+      { atSec 0, eye [0, 300, 1500], target [0, 240, -300], fovDeg 50 }
+      { atSec 4, eye [-520, 340, 560], target [0, 230, -300], fovDeg 48, rollDeg -2 }
+      { atSec 8, eye [620, 420, 260], target [260, 420, -900], fovDeg 50 }
+    ]
+    meshes [
+      { key arche, type portal-arch, position [0, 0, 0], enterSec 0, colorHex #e8904a }
+      {
+        key tour
+        type monolith-tower
+        position [260, 0, -520]
+        enterSec 0.9
+        width 150
+        depth 150
+        height 460
+        dropFromY 700
+      }
+    ]
+    callouts [
+      {
+        key n
+        position [260, 660, -520]
+        enterSec 6.4
+        exitSec 8
+        headline "460"
+        subline sales
+        size hero
+        surface bare-dark
+      }
+    ]
+  }
+  cue 1.5s
+  cue 3.5s
+  cue 5.5s
+}
 ```
 
 - **Axes:** `[x, y, z]`, x to the right, y up, the ground at 0; the camera starts from positive z and moves towards negative z.

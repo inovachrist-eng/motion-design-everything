@@ -13,11 +13,21 @@ conditions-en: the -onde.json file returned by project_prepare_video, placed in 
 origine: Motion Studio
 ---
 
-```json
-{ "layers": [
-  { "use": "fond", "props": { "couleur": "#17120f" } },
-  { "use": "onde-sonore", "props": { "onde": { "parSeconde": 10, "hauteurs": [0.1, 0.5, 0.9, 0.4, 0.7, 1, 0.3, 0.6, 0.8, 0.2, 0.5, 0.9, 0.3, 0.7, 0.4, 0.9, 0.6, 0.2, 0.8, 0.5, 0.3, 0.8, 0.6, 1, 0.4, 0.2, 0.7, 0.9, 0.5, 0.1] }, "forme": "ligne" } }
-] }
+```mdsl
+layer fond {
+  couleur #17120f
+}
+layer onde-sonore {
+  onde {
+    parSeconde 10
+    hauteurs [
+      0.1, 0.5, 0.9, 0.4, 0.7, 1, 0.3, 0.6, 0.8, 0.2, 0.5, 0.9
+      0.3, 0.7, 0.4, 0.9, 0.6, 0.2, 0.8, 0.5, 0.3, 0.8, 0.6, 1
+      0.4, 0.2, 0.7, 0.9, 0.5, 0.1
+    ]
+  }
+  forme ligne
+}
 ```
 
 - When the subject is the sound, or when the person is not in the picture. Not as decoration.

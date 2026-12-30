@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { compileProject, evalTrack, fpsOf, frameToTick, lint, lintInputOf, migrateLegacy, readLegacy, registerShares, RULES, SUPPORTED_FPS, TICKS_PER_SEC, ticksPerFrame, ticksPerSample, tokenize } from '../index.ts';
+import { compileProject, evalTrack, fpsOf, frameToTick, lint, lintInputOf, registerShares, RULES, SUPPORTED_FPS, TICKS_PER_SEC, ticksPerFrame, ticksPerSample, tokenize } from '../index.ts';
 import { Diagnostics } from '../diagnostics.ts';
 import { PLACE_RECT, SAFE, SIZE_PX, contains, overlapArea } from '../layout.ts';
 import { saysOf, sequence, transcriptOf, validInput, type Json } from './fixtures.ts';
@@ -159,53 +159,6 @@ describe('60 minutes', () => {
     console.info(`[mde-core] ${(res.ir!.totalTicks / TICKS_PER_SEC / 60).toFixed(1)} min compiled in ${ms.toFixed(0)} ms`);
     expect(ms).toBeLessThan(2000);
   }, 20_000);
-});
-
-describe('legacy films', () => {
-  const v6Scene = (key: string, kinds: string[]): Json => ({
-    key, layout: 'spatial-world', durationSec: 30, title: key,
-    content: {
-      zones: kinds.map((kind, i) => ({ key: `${key}-z${i}`, kind, startSec: i * 10, endSec: (i + 1) * 10 })),
-      cameraWaypoints: Array.from({ length: 13 }, (_, i) => ({ atSec: i * 2.4, eye: [i % 2 ? 40 : -40, 260, 900 - i * 10], target: [0, 260, 0], rollDeg: i % 2 ? 1.6 : -1.6 })),
-      meshes: [{ key: `${key}-m`, type: 'monolith-tower', position: [0, 0, 0], enterSec: 0 }],
-      callouts: [{ key: `${key}-c`, position: [0, 0, 0], enterSec: 0, exitSec: 6, headline: '207 %' }],
-    },
-  });
-  const v6: Json = { $schema: 'mde/v7', title: 'Tout 3D', scenes: [v6Scene('a', ['portal', 'duel', 'tilt']), v6Scene('b', ['summit', 'echo', 'bridge'])] };
-
-  it('an all-3D film is refused by at least 4 distinct rules', () => {
-    const r = readLegacy(v6);
-    expect(r.ok).toBe(false);
-    expect(r.shares.spatial3d).toBe(1);
-    expect(codes(r, 'error').length).toBeGreaterThanOrEqual(4);
-    expect(codes(r, 'error')).toEqual(expect.arrayContaining(['MDE8_LINT_3D_SHARE', 'MDE8_LINT_MEDIA_TOO_LOW', 'MDE8_LINT_UNMOTIVATED_CAMERA', 'MDE8_LINT_CAMERA_OSCILLATION']));
-  });
-  it('renaming zones changes nothing', () => {
-    const renamed = structuredClone(v6);
-    for (const s of renamed.scenes) for (const z of s.content.zones) z.kind = 'same';
-    expect(readLegacy(renamed).diagnostics).toEqual(readLegacy(v6).diagnostics);
-  });
-  it('a 2D-heavy film gets a warning on its proportions, never an error', () => {
-    const layouts = ['data-chart', 'video-overlay-card', 'stats', 'timeline-rail', 'character-stage', 'quote-cinema', 'video-overlay-card', 'flow-diagram', 'comparison-matrix', 'stats'];
-    const r = readLegacy({ scenes: layouts.map((layout, i) => ({ key: `s${i}`, layout, durationSec: 10 })) });
-    expect(r.shares).toMatchObject({ editorial: 0.7, media: 0.2, actor: 0.1 });
-    expect(codes(r, 'warn')).toContain('MDE8_LINT_EDITORIAL_SHARE');
-    expect(codes(r, 'error').filter((c) => /SHARE|TOO_LOW/.test(c))).toEqual([]);
-  });
-  it('migration keeps data, never invents narration, and leaves the source untouched', () => {
-    const doc: Json = { title: 'Ancien', scenes: [{ key: 'scene.balance', layout: 'metaphor-diagram', durationSec: 8, title: 'Deux fois', sourceTag: 'FMI 2025', content: { kind: 'balance-scale', left: { label: 'Japon', value: '207 % PIB' }, right: { label: 'France', value: '112 % PIB' } } }, ...v6.scenes] };
-    const copy = structuredClone(doc);
-    const m = migrateLegacy(doc);
-    expect(doc).toEqual(copy);
-    const scene = m.project.acts[0].sequences[0].scenes[0];
-    expect(scene.beats[0].show[0]).toMatchObject({ kind: 'balance', unit: '% PIB', source: 'FMI 2025', data: [{ value: 207 }, { value: 112 }] });
-    expect(JSON.stringify(m.project)).not.toMatch(/eye|rollDeg|monolith/);
-    expect(m.notes.filter((n) => n.what === 'Texte prononcé')).toHaveLength(3);
-    expect(codes(compileProject({ project: m.project, transcript: transcriptOf(['un deux']) }), 'error')).toContain('MDE8_PLACEHOLDER');
-  });
-  it('rejects a file that is not a storyboard', () => {
-    expect(() => readLegacy({ title: 'x' })).toThrow(/Aucune scène/);
-  });
 });
 
 it('register shares follow the largest visible object', () => {

@@ -7,6 +7,9 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 export interface NativeValidationResult {
   engine: 'rust-ms-mde-core' | 'ts-fallback';
@@ -73,15 +76,21 @@ export function validateWithRustCore(
   }
 }
 
+/** The compiler of the MDE language: in the downloaded package, or built in the repository; `MDE_LANG` wins. */
+export function findLanguage(repoRoot = process.cwd()): string | undefined {
+  if (process.env.MDE_LANG) return fs.existsSync(process.env.MDE_LANG) ? process.env.MDE_LANG : undefined;
+  const exe = process.platform === 'win32' ? 'mde-lang.exe' : 'mde-lang';
+  return [repoRoot, HERE].flatMap((r) => ['../outils/langage', 'target/release', 'target/debug'].map((d) => path.join(r, d, exe))).find((p) => fs.existsSync(p));
+}
+
 /**
- * Reads a film: film.json as is, or film.mdsl (the MDE language) compiled by `mde-lang`
- * (`cargo build --release -p ms-mde-lang`). The errors come with their line, and stop the reading.
+ * Reads a film: film.mdsl, compiled by the MDE language, or the internal file the program made from it.
+ * The errors come with their line, and stop the reading.
  */
 export function loadFilmSpec(specPath: string, repoRoot = process.cwd()): Record<string, unknown> {
   if (!specPath.endsWith('.mdsl')) return JSON.parse(fs.readFileSync(specPath, 'utf8'));
-  const exe = process.platform === 'win32' ? 'mde-lang.exe' : 'mde-lang';
-  const bin = [path.join(repoRoot, 'target', 'release', exe), path.join(repoRoot, 'target', 'debug', exe)].find((p) => fs.existsSync(p));
-  if (!bin) throw new Error(`${specPath}: to read a .mdsl film, build the language first: cargo build --release -p ms-mde-lang`);
+  const bin = findLanguage(repoRoot);
+  if (!bin) throw new Error(`${specPath}: the MDE language is missing. In the repository: cargo build --release -p ms-mde-lang`);
   const res = spawnSync(bin, ['compile', specPath], { encoding: 'utf8', timeout: 30_000, maxBuffer: 200e6 });
   if (res.status !== 0) throw new Error(`${specPath}:\n${(res.stderr || res.error?.message || '').trim()}`);
   if (res.stderr?.trim()) console.error(res.stderr.trim());

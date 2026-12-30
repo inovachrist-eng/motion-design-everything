@@ -19,8 +19,11 @@ origine: Motion Studio
 
 No counter and no technical code on screen as decoration: a marker serves only if it helps to follow.
 
-```json
-{"use": "finition", "props": {"vignette": 0.13, "grain": 0.05}}
+```mdsl
+layer finition {
+  vignette 0.13
+  grain 0.05
+}
 ```
 
 See [[le-mot-est-l-acteur]].

@@ -1,7 +1,7 @@
 {
  "films": [
   {
-   "file": "crates/ms-mde-lang/tests/artistique/films/contenu.mde.json",
+   "file": "crates/ms-mde-lang/tests/artistique/films/contenu.mdsl",
    "pages": false,
    "issues": [
     [
@@ -62,7 +62,7 @@
    ]
   },
   {
-   "file": "crates/ms-mde-lang/tests/artistique/films/doublons.mde.json",
+   "file": "crates/ms-mde-lang/tests/artistique/films/doublons.mdsl",
    "pages": false,
    "issues": [
     [
@@ -128,7 +128,7 @@
    ]
   },
   {
-   "file": "crates/ms-mde-lang/tests/artistique/films/monotone.mde.json",
+   "file": "crates/ms-mde-lang/tests/artistique/films/monotone.mdsl",
    "pages": false,
    "issues": [
     [
@@ -149,7 +149,7 @@
    ]
   },
   {
-   "file": "crates/ms-mde-lang/tests/artistique/films/rythme.mde.json",
+   "file": "crates/ms-mde-lang/tests/artistique/films/rythme.mdsl",
    "pages": false,
    "issues": [
     [
@@ -200,7 +200,23 @@
    ]
   },
   {
-   "file": "examples/le-chemin-de-l-eau/film.json",
+   "file": "examples/caret/mdsl/film.mdsl",
+   "pages": true,
+   "issues": [
+    [
+     "VISUAL_MONOTONY",
+     "",
+     "warning"
+    ],
+    [
+     "NON_SPOKEN_SHORT",
+     "",
+     "warning"
+    ]
+   ]
+  },
+  {
+   "file": "examples/le-chemin-de-l-eau/film.mdsl",
    "pages": true,
    "issues": [
     [
@@ -211,17 +227,17 @@
    ]
   },
   {
-   "file": "examples/losange-cube/losange-cube.mde.json",
+   "file": "examples/losange-cube/losange-cube.mdsl",
    "pages": true,
    "issues": []
   },
   {
-   "file": "examples/premiere-video/ma-video.mde.json",
+   "file": "examples/premiere-video/ma-video.mdsl",
    "pages": true,
    "issues": []
   },
   {
-   "file": "examples/visite-des-effets/film.json",
+   "file": "examples/visite-des-effets/film.mdsl",
    "pages": true,
    "issues": [
     [
@@ -232,7 +248,7 @@
    ]
   },
   {
-   "file": ".agents/skills/mde/exemples/page/film.json",
+   "file": ".agents/skills/mde/exemples/page/film.mdsl",
    "pages": true,
    "issues": []
   },

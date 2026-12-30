@@ -4,22 +4,35 @@ A `custom-tailwind` scene whose picture is an HTML page, drawn to the exact seco
 
 ## The project
 
-```json
-{
-  "$schema": "mde/v5", "schemaVersion": "5.0.0", "title": "Sales 2026",
-  "direction": { "format": "16:9", "theme": "light-editorial", "fps": 30, "syncMode": "fixed", "voiceSource": "silent", "captions": false, "hideFooter": true, "sfx": false },
-  "imports": {
-    "data": { "ventes": "./ventes.json" },
-    "assets": { "boutique": { "type": "image", "src": "./medias/boutique.jpg" } }
-  },
-  "scenes": [{ "id": "ventes", "layout": "custom-tailwind", "title": "Sales 2026", "narrationMode": "silent",
-    "durationSec": 12, "cues": [{ "atSec": 1 }, { "atSec": 4.5 }, { "atSec": 8 }], "customHtmlRef": "./scene.html" }]
+```mdsl
+mde 5
+title "Sales 2026"
+direction {
+  format 16:9
+  theme light-editorial
+  fps 30
+  syncMode fixed
+  voiceSource silent
+  captions false
+  hideFooter true
+  sfx false
+}
+asset boutique image ./medias/boutique.jpg
+data ventes ./ventes.json
+
+scene ventes "Sales 2026" 12s {
+  layout custom-tailwind
+  narrationMode silent
+  customHtmlRef ./scene.html
+  cue 1s
+  cue 4.5s
+  cue 8s
 }
 ```
 
-- **With a voice:** `"syncMode": "audioTrack", "voiceSource": "audioTrack", "audioTrack": "./voix.wav"`, the duration of the scene equal to that of the voice, the spoken text in `voiceover`, and the transcription in `imports.data`.
+- **With a voice:** `syncMode audioTrack, voiceSource audioTrack, audioTrack ./voix.wav`, the duration of the scene equal to that of the voice, the spoken text in `voiceover`, and the transcription in `imports.data`.
 - `cues`: the seconds when something changes. The validator uses them to spot a frozen film.
-- 20 s per scene at most. Beyond that, cut into two scenes with `"transition": { "type": "cut", "duration": 0 }`.
+- 20 s per scene at most. Beyond that, cut into two scenes with `transition { type cut, duration 0 }`.
 - Two scenes can use the same page: `MDE.startSec` says where the scene starts in the film. Drawing with `t + MDE.startSec` makes the cut invisible.
 
 ## What the page receives: `window.MDE`
@@ -28,7 +41,7 @@ A `custom-tailwind` scene whose picture is an HTML page, drawn to the exact seco
 | --- | --- |
 | `MDE.data.ventes` | The imported JSON. **Never copy a number by hand.** |
 | `MDE.media.boutique` | The imported image, to put in `src` or `background` |
-| `MDE.play(canvas, MDE.media.atelier, s)` | Draws second `s` of an imported video (`"type": "video"`, 20 s at most) in a `<canvas>`. The engine waits for the picture. Asking for a second outside the video stops the render |
+| `MDE.play(canvas, MDE.media.atelier, s)` | Draws second `s` of an imported video (`type video`, 20 s at most) in a `<canvas>`. The engine waits for the picture. Asking for a second outside the video stops the render |
 | `MDE.words`, `MDE.at('budget', 1)` | The words of the voice; the second of the scene when a word is said, first time |
 | `MDE.startSec`, `MDE.durationSec` | Start of the scene in the film, and its duration |
 | `MDE.onTime((t) => …)` | Draws the picture of second `t` |

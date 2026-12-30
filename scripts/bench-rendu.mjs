@@ -2,7 +2,7 @@
 /**
  * One way of rendering a film against another: how long, how much memory, and whether the pictures are the same.
  *
- *   node --experimental-strip-types scripts/bench-rendu.mjs --film <film.json> --cas <cas.json> [--scenes a,b] [--images 45] [--passes 3] [--out tmp/banc-rendu]
+ *   node --experimental-strip-types scripts/bench-rendu.mjs --film <film.mdsl> --cas <cas.json> [--scenes a,b] [--images 45] [--passes 3] [--out tmp/banc-rendu]
  *
  * `cas.json`: [{ "nom": "avant", "args": ["--concurrency", "1"] }, { "nom": "grain", "args": [], "sans": { "calque": "finition", "moteur": true } }]
  * The first case is the reference. `sans` takes a layer away, only from the scenes of the 3D engine when `moteur` is true.
@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadFilmSpec } from '../packages/mde-native/src/index.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
@@ -64,7 +65,7 @@ async function main() {
   const films = cases.map((c, i) => {
     if (!c.sans) return film;
     const own = path.join(path.dirname(film), `banc-${i}.json`);
-    fs.writeFileSync(own, JSON.stringify(without(JSON.parse(fs.readFileSync(film, 'utf8')), c.sans)));
+    fs.writeFileSync(own, JSON.stringify(without(loadFilmSpec(film, ROOT), c.sans)));
     return own;
   });
   const runs = cases.map(() => []);

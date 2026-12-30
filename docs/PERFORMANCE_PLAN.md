@@ -19,7 +19,7 @@ Every optimisation follows the cycle: **Measured baseline → Change → New mea
 - **Resume & Cancel**: split into `frameRange` segments for long videos + immediate stop through Windows Job Objects.
 
 ### Measuring memory
-`node --experimental-strip-types scripts/bench-mde.mjs --films sdk,<film.json>` gives, for real films, the memory peak, who holds it (browser, FFmpeg, engine) and the time per second of film. `--chrome <path>` compares two browsers.
+`node --experimental-strip-types scripts/bench-mde.mjs --films sdk,<film.mdsl>` gives, for real films, the memory peak, who holds it (browser, FFmpeg, engine) and the time per second of film. `--chrome <path>` compares two browsers.
 
 ## 4. AI Token Optimisation
 - Compact pre-computed summaries (< 300 tokens per project/video).

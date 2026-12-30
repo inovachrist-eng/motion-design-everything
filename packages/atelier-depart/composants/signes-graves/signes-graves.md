@@ -17,8 +17,12 @@ preuve-en: technique drawn from "Dark in Nubia", rendered and looked at on 27 De
 origine: Motion Studio
 ---
 
-```json
-{ "use": "signes-graves", "props": { "texte": "MÉMOIRE", "pierre": "granit", "or": 2.5 } }
+```mdsl
+layer signes-graves {
+  texte MÉMOIRE
+  pierre granit
+  or 2.5
+}
 ```
 
 - `or` celebrates, `efface` condemns. The two in a row tell of an oblivion.

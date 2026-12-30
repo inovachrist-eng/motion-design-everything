@@ -37,7 +37,7 @@ request ──► common scene (camera, lights, objects, photo planes)
 
 The person and the AI describe what they want to see, never the technique: a photo in planes, a place with `scene-3d`, or a point-by-point computation in a component of their own.
 
-The common scene is a readable JSON file. A model made elsewhere comes in as glTF, whether it comes from Blender, from Sketchfab or from a disk.
+The common scene is written in `film.mdsl`; the engine receives it compiled. A model made elsewhere comes in as glTF, whether it comes from Blender, from Sketchfab or from a disk.
 
 ## The lots
 
@@ -204,7 +204,7 @@ Preparing a shot takes longer: the program first compares three frames with a re
 - **Cones without neighbouring blocks** (`voisins: 0, pas: 300`, off by default): even faster, and more accurate on the crests. But if the distances of a place are overestimated, the defect becomes squares (monument of the "kandake" shot). To switch on only after looking at the shot.
 - **Removed**: over-relaxation (from −11 to +10% depending on the scene), noise read from a texture (1 to 3 s more at opening, stays on trial under `table`).
 
-Redo the measurement: `node scripts/bench-rendu.mjs --film <film.json> --cas <cas.json> --scenes a,b --images 45 --passes 3`.
+Redo the measurement: `node scripts/bench-rendu.mjs --film <film.mdsl> --cas <cas.json> --scenes a,b --images 45 --passes 3`.
 
 ## Using the bench
 

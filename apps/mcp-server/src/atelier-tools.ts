@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { sceneToMdsl } from '../../../packages/artistique/src/index.ts';
 import { apiRequest } from './client.ts';
 import { ask, reply } from './workspace-tools.ts';
 
@@ -29,9 +30,10 @@ export const short = (c: Card, why?: string) => ({
 });
 
 type Rules = Record<string, { requis?: boolean; exemple?: unknown }>;
-/** The lines to put in film.json: what is required, filled with the examples of the component. */
-export const readyScene = (id: string, rules: Rules) => ({
-  use: id, props: Object.fromEntries(Object.entries(rules).filter(([, r]) => r.requis).map(([k, r]) => [k, r.exemple ?? null])),
+/** The scene to put in film.mdsl: what is required, filled with the examples of the component. Silent, or every film would refuse it. */
+export const readyScene = (id: string, rules: Rules) => sceneToMdsl({
+  id, title: id.replaceAll('-', ' '), durationSec: 4, narrationMode: 'silent',
+  layers: [{ use: id, props: Object.fromEntries(Object.entries(rules).filter(([, r]) => r.requis).map(([k, r]) => [k, r.exemple ?? null])) }],
 });
 
 /** Under this, only a common word brought it: showing it would send the film the wrong way. */
@@ -86,7 +88,7 @@ export async function take(id: string, project: string) {
 }
 
 export function registerAtelierTools(server: McpServer): void {
-  server.tool('atelier_search', 'Search the long memory of the person, which fills by itself from their projects, and the library of the program, in French or in English: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.json: no code to read or write. State candidat: written by hand for the project in made_for, never made general; take it to start from its code, then atelier_save with the same id once it serves any subject. Returns the closest items and those linked to them; without words, the liveliest ones.', {
+  server.tool('atelier_search', 'Search the long memory of the person, which fills by itself from their projects, and the library of the program, in French or in English: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.mdsl: no code to read or write. State candidat: written by hand for the project in made_for, never made general; take it to start from its code, then atelier_save with the same id once it serves any subject. Returns the closest items and those linked to them; without words, the liveliest ones.', {
     query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
   }, async ({ query, kind, limit }) => {
     try {
@@ -110,7 +112,7 @@ export function registerAtelierTools(server: McpServer): void {
     licence: z.string().optional(), origin: z.string().optional().describe('Page it comes from'), project: z.string().optional(),
   }, ({ note, ...rest }) => ask('/api/atelier', 'POST', { ...rest, body: note ?? '' }));
 
-  server.tool('atelier_use', 'Copy items and all they need into a project, under atelier/<id>/. Returns all it takes to use them: `scene`, ready to put in film.json, and `settings` for a component; `note`, `import` and `offers` (each function with what it takes) for a script. Never open the code to use it. The copy belongs to the project: change it freely.', {
+  server.tool('atelier_use', 'Copy items and all they need into a project, under atelier/<id>/. Returns all it takes to use them: `scene`, written in the MDE language and ready to put in film.mdsl (silent: to make it speak, write `voiceover "…"` in place of `narrationMode silent`), and `settings` for a component; `note`, `import` and `offers` (each function with what it takes) for a script. Never open the code to use it. The copy belongs to the project: change it freely.', {
     id: id.optional(), ids: z.array(id).max(12).optional().describe('Several items at once'),
     project_id: z.string().min(1).describe('Id of the project, or full path of its folder'),
   }, async ({ id: one, ids, project_id }) => {

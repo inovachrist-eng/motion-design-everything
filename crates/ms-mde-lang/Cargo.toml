@@ -2,7 +2,7 @@
 name = "ms-mde-lang"
 version.workspace = true
 edition.workspace = true
-description = "Le langage MDE : un texte court qui se compile en film.json, et film.json qui se relit en texte."
+description = "Le langage MDE, dans lequel les films sont écrits : un texte court, compilé pour le moteur."
 
 # Aucune dépendance : le langage se compile en quelques secondes, même sur un petit PC.
 [dependencies]

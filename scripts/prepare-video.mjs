@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { filmToMdsl } from '../packages/artistique/src/mdsl.ts';
 
 const run = promisify(execFile);
 export const FPS = 30;
@@ -390,12 +391,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     if (!given.video || !given.project) throw new Error('Usage: prepare-video.mjs --video <file> --project <folder>');
     const read = (f) => fs.readFileSync(f, 'utf8');
     const done = await prepareVideo({ ...given, texte: given.texte && read(given.texte), mots: given.mots && (/\.(srt|vtt)$/i.test(given.mots) ? readSubtitles(read(given.mots)) : JSON.parse(read(given.mots))), garder: ranges(given.garder), enlever: ranges(given.enlever) });
-    const film = path.join(path.resolve(given.project), 'film.json');
+    const film = path.join(path.resolve(given.project), 'film.mdsl');
     const visage = given.visage?.split(',').map(Number);
     const draft = filmOf(done, { titre: given.titre, visage: visage && { x: visage[0], y: visage[1] } });
-    const now = fs.existsSync(film) ? JSON.parse(read(film)) : undefined;
+    const now = fs.existsSync(film) ? read(film) : '';
+    const named = /^title\s+("(?:[^"\\]|\\.)*")/m.exec(now)?.[1];
     // A film that has scenes belongs to its author.
-    if (!now?.scenes?.length) { fs.writeFileSync(film, `${JSON.stringify({ ...draft, title: given.titre ?? now?.title ?? draft.title }, null, 2)}\n`); done.film = 'written'; } else done.film = 'kept as it is: take the passages from this answer';
+    if (!/^\s*(?:scene|for|if|match|include|template|let)\b/m.test(now)) { fs.writeFileSync(film, filmToMdsl({ ...draft, title: given.titre ?? (named ? JSON.parse(named) : draft.title) })); done.film = 'written'; } else done.film = 'kept as it is: take the passages from this answer';
     console.log(JSON.stringify(done));
   } catch (e) { console.error(e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); }
 }

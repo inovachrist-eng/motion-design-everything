@@ -15,8 +15,11 @@ limites-en: without a transcription, nothing is displayed; words spread without 
 origine: Motion Studio
 ---
 
-```json
-{ "use": "sous-titres", "props": { "forts": ["temps", "voix"], "accent": "#ffd23f" } }
+```mdsl
+layer sous-titres {
+  forts [temps, voix]
+  accent #ffd23f
+}
 ```
 
 - The last layer of the scene, in front of everything.

@@ -23,8 +23,14 @@ Choose the gesture from the word, never the reverse: WEIGHT slams, STRETCH stret
 - Two words in a row: two different gestures, two different backgrounds.
 - In a component of yours: `import { dessinerMot } from './atelier/mot-qui-agit/mot-qui-agit.tsx'`.
 
-```json
-{"use": "mot-qui-agit", "props": {"mot": "SLICE", "geste": "coupe", "debut": 0.47, "fond": "#17130f", "couleur": "#f6eddc"}}
+```mdsl
+layer mot-qui-agit {
+  mot SLICE
+  geste coupe
+  debut 0.47
+  fond #17130f
+  couleur #f6eddc
+}
 ```
 
 See [[le-mot-est-l-acteur]].

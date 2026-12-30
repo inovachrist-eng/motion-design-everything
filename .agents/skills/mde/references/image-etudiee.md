@@ -26,8 +26,10 @@ Everything goes from 0 to 1 from the top left of the picture.
 
 ## 3. Draw
 
-```json
-"imports": { "data": { "etude": "./medias/affiche/etude.json" }, "assets": { "photo": { "type": "image", "src": "./medias/affiche.jpg" }, "sujet": { "type": "image", "src": "./medias/affiche/sujet.png" } } }
+```mdsl
+asset photo image ./medias/affiche.jpg
+asset sujet image ./medias/affiche/sujet.png
+data etude ./medias/affiche/etude.json
 ```
 
 - **One measure for all.** Write one function that turns a place of the picture into a place of the screen, and use it for the picture, the masks, the mesh and the labels. A picture wider than the frame needs `maxWidth: "none"`, otherwise it is squeezed and nothing falls into place.

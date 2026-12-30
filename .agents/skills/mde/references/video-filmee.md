@@ -6,16 +6,16 @@ They are the subject. The drawing serves their sentence; it does not cover it.
 
 ## 1. Prepare
 
-`project_prepare_video` with the path of their video. It removes the silences, keeps their voice, cuts into passages of one scene each, writes a film.json that already plays, and returns a ruled contact sheet.
+`project_prepare_video` with the path of their video. It removes the silences, keeps their voice, cuts into passages of one scene each, writes a film.mdsl that already plays, and returns a ruled contact sheet.
 
-- **Read the sheet:** each square is a tenth. The middle of the face gives `visage: { "x": 0.5, "y": 0.4 }`, to put in each `presentateur`.
+- **Read the sheet:** each square is a tenth. The middle of the face gives `visage { x 0.5, y 0.4 }`, to put in each `presentateur`.
 - **Read again what is said** (`passages[].dit`). A sentence that failed or is repeated: run again with `remove`. A useful breath cut off: `keep`. The original video is never touched.
 - **The words.** `mots.par` says where they come from. `entendus` (heard) or `donnes` (given): `$voice.mot` is exact. `repartis` (spread): within a tenth of a second, sometimes half a second; look before aligning a hit. `aucun` (none): ask the person for their text, or whether the listening program may be installed (`install_hearing`, 199 MB, once, the voice stays on the computer). Never without their yes.
 - `pause: 0.45` gives a lively rhythm. For a calm story, 0.8.
 
 ## 2. Write the score
 
-One line per sentence, before touching film.json:
+One line per sentence, before touching film.mdsl:
 
 `what they say · what we show · where they stand · the word that triggers`
 
@@ -35,14 +35,29 @@ One line per sentence, before touching film.json:
 
 ## 3. Edit
 
-```json
-"layers": [
-  { "use": "fond", "props": { "couleur": "$data.style.couleurs.plan", "vers": "$data.style.couleurs.fond" } },
-  { "use": "presentateur", "props": { "video": "$assets.moi-2", "visage": { "x": 0.5, "y": 0.42 }, "coupes": [3.23, 5.57],
-      "cadres": [{ "a": 0, "cadre": "plein" }, { "a": 3.1, "cadre": "gauche" }, { "a": 7.9, "cadre": "serre" }] } },
-  { "use": "code-qui-s-ecrit", "de": 3.3, "a": 7.8, "props": { "code": "…", "x": 0.45, "largeur": 0.52, "regards": [{ "a": "$voice.blancs", "lignes": [2] }] } },
-  { "use": "sous-titres", "props": { "forts": ["blancs"], "x": 0.5 } }
-]
+```mdsl
+layer fond {
+  couleur $data.style.couleurs.plan
+  vers $data.style.couleurs.fond
+}
+layer presentateur {
+  video $assets.moi-2
+  visage { x 0.5, y 0.42 }
+  coupes [3.23, 5.57]
+  cadres [{ a 0, cadre plein }, { a 3.1, cadre gauche }, { a 7.9, cadre serre }]
+}
+layer code-qui-s-ecrit {
+  de 3.3
+  a 7.8
+  code "…"
+  x 0.45
+  largeur 0.52
+  regards [{ a $voice.blancs, lignes [2] }]
+}
+layer sous-titres {
+  forts [blancs]
+  x 0.5
+}
 ```
 
 - **Keep `coupes`.** At each silence removed, the frame tightens or widens a little: the jump becomes a choice.

@@ -13,8 +13,12 @@ origine: Motion Studio
 
 Each dot is worth something. `parts` sorts them into groups: the eye compares masses, not bars.
 
-```json
-{ "use": "matiere-de-points", "props": { "total": 400, "regroupe": 1.6, "parts": [{ "part": 0.7, "couleur": "#ff6a3d" }, { "part": 0.3, "couleur": "#4b5563" }] } }
+```mdsl
+layer matiere-de-points {
+  total 400
+  regroupe 1.6
+  parts [{ part 0.7, couleur #ff6a3d }, { part 0.3, couleur #4b5563 }]
+}
 ```
 
 Say on screen what a dot is worth. Replaces a histogram when the number counts more than the gap: [[montrer-plutot-que-lister]].

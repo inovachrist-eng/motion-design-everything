@@ -118,8 +118,12 @@ impl Ecran {
         images: Vec<PathBuf>,
         ffmpeg: PathBuf,
     ) -> Result<Self, String> {
+        let dossier = fichier.parent().unwrap_or(Path::new("."));
         let film = if fichier.is_file() {
             Film::ouvre(fichier)?
+        } else if dossier.join(ms_films::source::MADE).is_file() {
+            // A film written in JSON before film.mdsl: it is said, and it stays as it is.
+            return Err(ms_films::source::missing(dossier));
         } else {
             Film::neuf(fichier, titre)
         };
@@ -131,6 +135,7 @@ impl Ecran {
         };
         Ok(Self {
             vues: Images::new(ctx, images),
+            faute: film.faute.clone(),
             film,
             temps: 0.0,
             lecture: false,
@@ -139,7 +144,6 @@ impl Ecran {
             zoom: 0.0,
             volet: Volet::Plan,
             brouillon: (usize::MAX, String::new()),
-            faute: None,
             sombre: true,
             vise: None,
             vise_ici: false,
@@ -249,7 +253,10 @@ impl Ecran {
             Voeu::Avant => self.monte(ctx, Geste::Avant),
             Voeu::Apres => self.monte(ctx, Geste::Apres),
             Voeu::Retirer => self.monte(ctx, Geste::Retire),
-            Voeu::Copier => ctx.copy_text(self.film.code(i)),
+            Voeu::Copier => match self.film.sans_code(i) {
+                None => ctx.copy_text(self.film.code(i)),
+                dit => self.faute = dit,
+            },
         }
     }
     pub fn monte(&mut self, ctx: &egui::Context, g: Geste) {

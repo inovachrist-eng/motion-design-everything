@@ -19,8 +19,10 @@ origine: Motion Studio
 
 To go from one scene to the next: last layer of the first one with `ouvre`, then the same tunnel in the next with a negative `debut` equal to the time already spent.
 
-```json
-{"use": "tunnel-de-formes", "props": {"mots": [{"mot": "DESIGN", "a": 0.2}, {"mot": "CODE", "a": 1.1}]}}
+```mdsl
+layer tunnel-de-formes {
+  mots [{ mot DESIGN, a 0.2 }, { mot CODE, a 1.1 }]
+}
 ```
 
 See [[le-mot-est-l-acteur]].

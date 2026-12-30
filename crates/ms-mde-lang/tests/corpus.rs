@@ -1,97 +1,74 @@
-//! Les films du dépôt : chacun se relit en texte MDE et redonne exactement le même film.json.
+//! Les films du dépôt sont tous en .mdsl, et chacun se compile.
 
 use std::path::{Path, PathBuf};
 
-use ms_mde_lang::{compile_file, decompile, parse_json};
+use ms_mde_lang::compile_file;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn films(dir: &Path, out: &mut Vec<PathBuf>) {
+fn files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for e in entries.flatten() {
         let p = e.path();
-        let name = p
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        if p.is_dir() {
-            if name != "node_modules" && name != "target" {
-                films(&p, out);
-            }
-        } else if name == "film.json" || name == "projet.json" || name.ends_with(".mde.json") {
+        if !p.is_dir() {
             out.push(p);
+        } else if p
+            .file_name()
+            .is_some_and(|n| n != "node_modules" && n != "target")
+        {
+            files(&p, out);
         }
     }
 }
 
 #[test]
-fn every_film_of_the_repository_comes_back_identical() {
+fn every_film_of_the_repository_is_written_in_mdsl_and_compiles() {
     let root = repo();
     let mut all = vec![];
     for d in [
         "examples",
         ".agents/skills/mde/exemples",
-        "benchmarks/inputs",
-        "benchmark/analysis",
+        "packages/artistique/exemples",
     ] {
-        films(&root.join(d), &mut all);
+        files(&root.join(d), &mut all);
     }
-    assert!(
-        all.len() >= 10,
-        "les films du dépôt n'ont pas été trouvés : {}",
-        all.len()
-    );
-    for f in &all {
-        let text = std::fs::read_to_string(f).unwrap();
-        let film = parse_json(&text).unwrap_or_else(|d| {
-            panic!("{} : {:?}", f.display(), d.first().map(|d| d.render(None)))
-        });
-        let mde = decompile(&film);
-        let back = parse_json(&mde).unwrap_or_else(|d| {
-            panic!(
-                "{} : le texte produit ne se relit pas : {}\n{mde}",
-                f.display(),
-                d.first().map(|d| d.render(Some(&mde))).unwrap_or_default()
-            )
-        });
+    let name = |p: &Path| p.file_name().unwrap().to_string_lossy().into_owned();
+    // film.json est fabriqué ici par le programme quand un exemple est ouvert : git ne le garde pas.
+    let old: Vec<_> = all
+        .iter()
+        .filter(|p| name(p).ends_with(".mde.json"))
+        .collect();
+    assert!(old.is_empty(), "des films en JSON : {old:?}");
+    let films: Vec<_> = all
+        .iter()
+        .filter(|p| name(p).ends_with(".mdsl") && !name(p).ends_with(".promises.mdsl"))
+        .collect();
+    assert!(films.len() >= 14, "{} films trouvés", films.len());
+    for f in films {
+        let out = compile_file(f).unwrap();
+        let said = |d: &[ms_mde_lang::Diag]| -> Vec<String> {
+            d.iter()
+                .filter(|d| d.is_error())
+                .map(|d| d.render(None))
+                .collect()
+        };
+        assert!(out.ok(), "{} : {:?}", f.display(), said(&out.diags));
         assert!(
-            back.same(&film),
-            "{} : {}",
+            out.checks.iter().all(|d| !d.is_error()),
+            "{} ne se rendrait pas : {:?}",
             f.display(),
-            film.first_difference(&back, "").unwrap_or_default()
+            said(&out.checks)
         );
-        // Relire le texte produit doit redonner le même texte : la forme est stable.
-        assert_eq!(decompile(&back), mde, "{}", f.display());
     }
 }
 
 #[test]
-fn nexora_rewritten_gives_the_same_film() {
-    let root = repo();
-    let reference =
-        std::fs::read_to_string(root.join("benchmark/analysis/nexora-scene-hdr/film.json"))
-            .unwrap();
-    let reference = parse_json(&reference).unwrap();
-    let out = compile_file(&root.join("crates/ms-mde-lang/tests/films/nexora.mdsl")).unwrap();
-    assert!(
-        out.ok(),
-        "{:?}",
-        out.diags.iter().map(|d| d.render(None)).collect::<Vec<_>>()
-    );
-    assert!(
-        out.diags.is_empty(),
-        "{:?}",
-        out.diags.iter().map(|d| d.render(None)).collect::<Vec<_>>()
-    );
-    assert!(
-        out.value.same(&reference),
-        "{}",
-        reference
-            .first_difference(&out.value, "")
-            .unwrap_or_default()
-    );
+fn nexora_still_compiles_without_a_word() {
+    let out = compile_file(&repo().join("crates/ms-mde-lang/tests/films/nexora.mdsl")).unwrap();
+    let said: Vec<_> = out.diags.iter().map(|d| d.render(None)).collect();
+    assert!(out.ok() && said.is_empty(), "{said:?}");
 }

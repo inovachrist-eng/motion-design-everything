@@ -1,9 +1,10 @@
 //! What an AI that only has words can do to the open film: read it, write its scenes, read its folder.
 
-use crate::{moteur::Moteur, texte};
+use crate::moteur::Moteur;
 use ms_agents::capacites::Skill;
-use ms_agents::{avis_d_outil, Avis, Genre, Greffe, Outils, Rendu, Serveur};
+use ms_agents::{avis_d_ecriture, avis_d_outil, Avis, Genre, Greffe, Outils, Rendu, Serveur};
 use ms_core::dis;
+use ms_films::source::{is_made, scenes, Script, FILM};
 use ms_films::AtelierFound;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -85,36 +86,93 @@ impl Mains {
         r
     }
     fn film(&self) -> PathBuf {
-        self.dossier.join("film.json")
+        self.dossier.join(FILM)
     }
-    fn lis(&self) -> Result<String, String> {
-        std::fs::read_to_string(self.film()).map_err(|_| {
-            "Ce film n'a pas encore de film.json. Écris-le en entier avec ecrire_film.".into()
-        })
-    }
-    fn garde(&self, neuf: &str) -> Result<(), String> {
-        let v: Value = serde_json::from_str(neuf)
-            .map_err(|e| format!("Ce JSON ne se lit pas, rien n'est écrit : {e}"))?;
-        if !v["scenes"].is_array() {
-            return Err("Il manque « scenes », rien n'est écrit.".into());
+    fn lis(&self) -> Result<Script, String> {
+        let f = self.film();
+        if f.is_file() {
+            Script::open(&f)
+        } else {
+            Err("Ce film n'a pas encore de film.mdsl. Écris-le en entier avec ecrire_film.".into())
         }
-        std::fs::write(self.film(), neuf).map_err(|e| e.to_string())
+    }
+    /// Writes the film, and what the engine reads. With a fault, nothing is written and each one is said at its line.
+    fn garde(&self, neuf: String) -> Result<(), String> {
+        let f = self.film();
+        let s = Script::of(neuf, &f);
+        if let Some(dit) = s.said() {
+            return Err(format!("Rien n'est écrit, à corriger d'abord :\n{dit}"));
+        }
+        s.write(&f).map(drop)
     }
     /// A number from 1, or the name of the scene.
-    fn plan(&self, film: &str, avec: &Value) -> Result<usize, String> {
-        let v: Value = serde_json::from_str(film).map_err(|e| e.to_string())?;
-        let plans = v["scenes"].as_array().ok_or("Ce film n'a pas de plan.")?;
+    fn plan(film: &Script, avec: &Value) -> Result<usize, String> {
+        let plans = film.film["scenes"]
+            .as_array()
+            .ok_or("Ce film n'a pas de plan.")?;
         let q = &avec["plan"];
-        let nomme = |s: &Value| q.is_string() && (s["id"] == *q || s["key"] == *q);
         let numero = q
             .as_u64()
             .or_else(|| q.as_str()?.parse().ok())
             .and_then(|n| (n as usize).checked_sub(1));
         plans
             .iter()
-            .position(nomme)
+            .position(|s| q.is_string() && s["id"] == *q)
             .or(numero.filter(|n| *n < plans.len()))
             .ok_or_else(|| format!("Il n'y a pas de plan {q}. Le film en a {}.", plans.len()))
+    }
+    /// Where the scene is written. A loop or a template writes several at once: they are changed there.
+    fn place(film: &Script, i: usize) -> Result<std::ops::Range<usize>, String> {
+        let p = film.places.get(i).ok_or("Ce plan ne se lit pas.")?;
+        p.text.clone().ok_or_else(|| {
+            format!("Ce plan est écrit par une boucle, un modèle ou un autre fichier, à {}. Lis film.mdsl avec lire_fichier et rends-le entier avec ecrire_film et « remplace ».", p.at)
+        })
+    }
+    /// The film without the detail of its scenes: what is written around them, then one line for each.
+    fn vu(film: &Script) -> String {
+        let mut autour = String::new();
+        let mut ici = 0;
+        let mut textes: Vec<_> = film.places.iter().filter_map(|p| p.text.clone()).collect();
+        textes.sort_by_key(|r| r.start);
+        for r in textes {
+            autour += &film.text[ici..r.start.max(ici)];
+            ici = r.end.max(ici);
+        }
+        autour += &film.text[ici..];
+        let autour: Vec<&str> = autour.lines().filter(|l| !l.trim().is_empty()).collect();
+        let une = |(i, s): (usize, &Value)| {
+            let mot = |c: &str| s[c].as_str().unwrap_or_default();
+            let calques: Vec<&str> = s["layers"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|l| l["use"].as_str())
+                .collect();
+            let mut dit = format!(
+                "{}. {} \"{}\" {}s",
+                i + 1,
+                mot("id"),
+                mot("title"),
+                s["durationSec"]
+            );
+            if !mot("voiceover").is_empty() {
+                dit += &format!(" // voix : {}", mot("voiceover"));
+            }
+            if !calques.is_empty() {
+                dit += &format!(" // calques : {}", calques.join(", "));
+            }
+            if let Some(p) = film.places.get(i).filter(|p| p.text.is_none()) {
+                dit += &format!(" // écrit à {}", p.at);
+            }
+            dit
+        };
+        let plans = film.film["scenes"].as_array().cloned().unwrap_or_default();
+        let plans: Vec<String> = plans.iter().enumerate().map(une).collect();
+        let mut dit = format!("{}\n\nPlans :\n{}", autour.join("\n"), plans.join("\n"));
+        if let Some(f) = film.said() {
+            dit += &format!("\n\nÀ corriger :\n{f}");
+        }
+        dit
     }
     /// A file of the folder, and never one beside it.
     fn dedans(dossier: &Path, nom: &str) -> Result<PathBuf, String> {
@@ -141,10 +199,10 @@ impl Outils for Mains {
     fn liste(&self) -> Vec<(&'static str, String, Value)> {
         let plan = json!({"description": "Numéro à partir de 1, ou nom du plan", "type": ["integer", "string"]});
         let mut l: Vec<(&'static str, String, Value)> = [
-            ("voir_film", "Donne le film en entier, sans le détail des plans : titre, direction, et pour chaque plan son nom, sa durée, sa voix et ses calques.", json!({"type": "object", "properties": {}})),
-            ("lire_plan", "Donne le code JSON complet d'un plan.", json!({"type": "object", "properties": {"plan": plan}, "required": ["plan"]})),
-            ("ecrire_plan", "Remplace un plan par son nouveau code JSON complet. Lis-le d'abord.", json!({"type": "object", "properties": {"plan": plan, "code": {"type": "string"}}, "required": ["plan", "code"]})),
-            ("ecrire_film", "Écrit film.json en entier. Seulement pour un film qui n'existe pas encore.", json!({"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]})),
+            ("voir_film", "Donne film.mdsl sans le détail des plans : ce qui est écrit autour d'eux, puis, pour chaque plan, son nom, sa durée, sa voix et ses calques.", json!({"type": "object", "properties": {}})),
+            ("lire_plan", "Donne le texte d'un plan, comme il est écrit dans film.mdsl.", json!({"type": "object", "properties": {"plan": plan}, "required": ["plan"]})),
+            ("ecrire_plan", "Remplace un plan par son nouveau texte, en entier : scene nom \"Titre\" 4s { … }. Lis-le d'abord.", json!({"type": "object", "properties": {"plan": plan, "code": {"type": "string"}}, "required": ["plan", "code"]})),
+            ("ecrire_film", "Écrit film.mdsl en entier : pour un film qui n'a pas encore de plan. Pour changer ce qui n'est pas dans un plan (titre, direction, boucle, modèle), lis film.mdsl avec lire_fichier et rends-le entier avec « remplace ».", json!({"type": "object", "properties": {"code": {"type": "string"}, "remplace": {"type": "boolean"}}, "required": ["code"]})),
             ("lire_fichier", "Lit un fichier texte du dossier du film, comme VISION.md ou un calque.", json!({"type": "object", "properties": {"fichier": {"type": "string"}}, "required": ["fichier"]})),
         ]
         .map(|(n, u, f)| (n, u.to_owned(), f))
@@ -199,6 +257,9 @@ impl Outils for Mains {
         })
     }
     fn avis(&self, nom: &str, avec: &Value) -> Avis {
+        if matches!(nom, "ecrire_plan" | "ecrire_film") {
+            return avis_d_ecriture(FILM, &self.dossier);
+        }
         if nom != "appeler_outil" {
             return Avis::Oui;
         }
@@ -232,47 +293,46 @@ impl Mains {
     fn fais(&self, nom: &str, avec: &Value) -> Result<String, String> {
         let _un = self.tour.lock();
         let code = || avec["code"].as_str().ok_or("Il manque le code.".to_owned());
-        let morceau = |film: &str, i: usize| {
-            texte::scenes(film)
-                .and_then(|s| Some(film[s.get(i)?.clone()].to_owned()))
-                .ok_or("Ce plan ne se lit pas.".to_owned())
-        };
         match nom {
-            "voir_film" => {
-                let mut v: Value = serde_json::from_str(&self.lis()?).map_err(|e| e.to_string())?;
-                for s in v["scenes"].as_array_mut().into_iter().flatten() {
-                    let calques: Vec<Value> = s["layers"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .map(|l| l["use"].clone())
-                        .collect();
-                    *s = json!({"id": s["id"], "durationSec": s["durationSec"], "voiceover": s["voiceover"], "layers": calques});
-                }
-                Ok(v.to_string())
-            }
+            "voir_film" => Ok(Self::vu(&self.lis()?).chars().take(LONG).collect()),
             "lire_plan" => {
                 let film = self.lis()?;
-                morceau(&film, self.plan(&film, avec)?)
+                let ici = Self::place(&film, Self::plan(&film, avec)?)?;
+                Ok(film.text[ici].to_owned())
             }
             "ecrire_plan" => {
                 let film = self.lis()?;
-                let i = self.plan(&film, avec)?;
-                let (avant, apres) = (morceau(&film, i)?, code()?);
-                self.garde(&texte::with_scene(&film, i, apres).ok_or("Ce plan ne se lit pas.")?)?;
-                Ok(ecart(&avant, apres))
+                let ici = Self::place(&film, Self::plan(&film, avec)?)?;
+                let (avant, apres) = (&film.text[ici.clone()], code()?.trim());
+                self.garde(scenes::with(&film.text, &ici, apres))?;
+                Ok(ecart(avant, apres))
             }
             "ecrire_film" => {
-                if self.film().exists() {
-                    return Err(
-                        "Ce film existe déjà. Change ses plans un par un avec ecrire_plan.".into(),
-                    );
+                let film = self.lis().ok();
+                let avant = film.as_ref().map_or("", |f| f.text.as_str());
+                if film.as_ref().is_some_and(|f| !f.places.is_empty()) {
+                    if avec["remplace"] != true {
+                        return Err("Ce film a déjà des plans. Change-les un par un avec ecrire_plan ; pour le reste, rends film.mdsl entier avec « remplace ».".into());
+                    }
+                    // What was cut when it was read would be lost when it is written.
+                    if avant.chars().count() > LONG {
+                        return Err("film.mdsl est trop long pour être rendu en une fois. Change ses plans un par un avec ecrire_plan.".into());
+                    }
                 }
-                self.garde(code()?)?;
-                Ok("film.json est écrit.".into())
+                let apres = format!("{}\n", code()?.trim_end());
+                let dit = ecart(avant, &apres);
+                self.garde(apres)?;
+                Ok(format!("film.mdsl est écrit.\n{dit}").trim_end().to_owned())
             }
             "lire_fichier" => {
-                let p = Self::dedans(&self.dossier, avec["fichier"].as_str().unwrap_or_default())?;
+                let nom = avec["fichier"].as_str().unwrap_or_default();
+                let p = Self::dedans(&self.dossier, nom)?;
+                if p.file_name().is_some_and(|n| is_made(&n.to_string_lossy())) {
+                    return Err(
+                        "Ce fichier est fabriqué par Motion Studio. Le film se lit dans film.mdsl."
+                            .into(),
+                    );
+                }
                 let s = std::fs::read_to_string(p).map_err(|_| "Ce fichier n'est pas du texte.")?;
                 Ok(s.chars().take(LONG).collect())
             }
@@ -368,45 +428,58 @@ mod tests {
     }
 
     #[test]
-    fn writes_a_scene_and_never_leaves_the_film() {
+    fn it_reads_and_writes_the_scenes_of_film_mdsl() {
         let d = std::env::temp_dir().join(format!("ms-app-mains-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let m = Mains::new(d.clone(), vec![], vec![]);
-        assert!(m.appelle("voir_film", &json!({})).is_err());
-        m.appelle(
-            "ecrire_film",
-            &json!({"code": "{\"scenes\": [{\"id\": \"a\"}, {\"id\": \"b\"}]}"}),
-        )
-        .unwrap();
-        assert!(m
-            .appelle("ecrire_film", &json!({"code": "{\"scenes\": []}"}))
-            .is_err());
+        let fais = |nom: &str, avec: Value| m.appelle(nom, &avec).map(|r| r.mots);
+        let lu = |f: &str| std::fs::read_to_string(d.join(f)).unwrap();
+        assert!(fais("voir_film", json!({}))
+            .unwrap_err()
+            .contains("film.mdsl"));
+        // JSON is no longer a way to write a film.
+        let json = r#"{"title": "T", "scenes": [{"id": "a"}]}"#;
+        assert!(fais("ecrire_film", json!({"code": json})).is_err());
+        assert!(!d.join("film.mdsl").exists() && !d.join("film.json").exists());
+
+        let film = "mde 5\ntitle T\n\nscene a 1s\n\nscene b \"B\" 2s {\n  voiceover \"Bonjour.\"\n}\n\nfor i in 0..2 {\n  scene (\"c\" + $i) 1s\n}";
+        fais("ecrire_film", json!({"code": film})).unwrap();
+        let vu = fais("voir_film", json!({})).unwrap();
+        assert!(vu.starts_with("mde 5\ntitle T\nfor i in 0..2 {"), "{vu}");
+        assert!(vu.contains("2. b \"B\" 2s // voix : Bonjour."), "{vu}");
+        assert!(vu.contains("4. c1 \"\" 1s // écrit à film.mdsl:11"), "{vu}");
+
+        let neuf = "scene b \"B\" 3s {\n  voiceover \"Salut.\"\n}";
+        let dit = fais("ecrire_plan", json!({"plan": "b", "code": neuf})).unwrap();
+        assert!(dit.contains("- scene b \"B\" 2s {") && dit.contains("+ scene b \"B\" 3s {"));
+        assert_eq!(fais("lire_plan", json!({"plan": 2})).unwrap(), neuf);
+        // The engine follows, and what is around the scene has not moved.
         assert_eq!(
-            m.appelle(
-                "ecrire_plan",
-                &json!({"plan": "b", "code": "{\"id\": \"c\"}"})
-            )
-            .unwrap()
-            .mots,
-            "- {\"id\": \"b\"}\n+ {\"id\": \"c\"}"
+            lu("film.mdsl"),
+            film.replace("2s {\n  voiceover \"Bonjour.", "3s {\n  voiceover \"Salut.") + "\n"
         );
-        assert_eq!(
-            m.appelle("lire_plan", &json!({"plan": 2})).unwrap().mots,
-            "{\"id\": \"c\"}"
-        );
-        assert!(m
-            .appelle("ecrire_plan", &json!({"plan": 1, "code": "{\"id\": "}))
-            .is_err());
-        assert_eq!(
-            std::fs::read_to_string(d.join("film.json")).unwrap(),
-            "{\"scenes\": [{\"id\": \"a\"}, {\"id\": \"c\"}]}"
-        );
-        for f in ["../x", "C:/Windows/win.ini", "/etc/passwd"] {
-            assert!(m.appelle("lire_fichier", &json!({"fichier": f})).is_err());
+        let fait: Value = serde_json::from_str(&lu("film.json")).unwrap();
+        assert_eq!(fait["scenes"][1]["durationSec"], 3);
+
+        let avant = lu("film.mdsl");
+        for code in ["{\"id\": \"b\"}", "scene b 3s {\n  duree: 4\n}"] {
+            let e = fais("ecrire_plan", json!({"plan": 2, "code": code})).unwrap_err();
+            assert!(e.contains("film.mdsl:"), "{e}");
         }
-        assert!(m
-            .appelle("lire_fichier", &json!({"fichier": "film.json"}))
-            .is_ok());
+        // Two scenes of one loop have no text of their own.
+        assert!(fais("lire_plan", json!({"plan": "c0"}))
+            .unwrap_err()
+            .contains("film.mdsl:11"));
+        assert!(fais("ecrire_film", json!({"code": "mde 5"})).is_err());
+        assert_eq!(lu("film.mdsl"), avant);
+        let autre = "mde 5\nscene z 1s";
+        fais("ecrire_film", json!({"code": autre, "remplace": true})).unwrap();
+        assert_eq!(lu("film.mdsl"), format!("{autre}\n"));
+
+        for f in ["../x", "C:/Windows/win.ini", "/etc/passwd", "film.json"] {
+            assert!(fais("lire_fichier", json!({"fichier": f})).is_err(), "{f}");
+        }
+        assert!(fais("lire_fichier", json!({"fichier": "film.mdsl"})).is_ok());
         std::fs::remove_dir_all(d).unwrap();
     }
 

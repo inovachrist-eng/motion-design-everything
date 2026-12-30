@@ -49,7 +49,7 @@ pub const ALL: &[Explanation] = &[
     e("valeur-manquante", "Une clé a sa valeur sur la même ligne.", "fps\n30", "fps 30"),
     e("valeur-attendue", "Une valeur est attendue ici : un mot, un nombre, un texte, [ … ] ou { … }.", "position ,", "position 0 1 2"),
     e("fin-attendue", "Une instruction par ligne, ou plusieurs séparées par des virgules dans un bloc.", "layer ./t.tsx { de 1s texte Bonjour }", "layer ./t.tsx { de 1s, texte Bonjour }"),
-    e("texte-en-trop", "Un film écrit en JSON tient dans un seul objet { … }.", "{ \"title\": \"A\" } fps 30", "{ \"title\": \"A\", \"fps\": 30 }"),
+    e("json", "Un film s'écrit en .mdsl, jamais en JSON : la clé, un espace, sa valeur. Pas d'accolades autour du film, pas de guillemets autour des clés, pas de deux-points.", "{ \"title\": \"Mon film\", \"direction\": { \"fps\": 30 } }", "title \"Mon film\"\ndirection { fps 30 }"),
     e("mal-place", "Chaque mot du langage a sa place : scene au premier niveau, layer et cue dans une scene, object, swarm, light, waypoint dans un layer scene-3d ou scene-hdr, keyframe dans un object ou un swarm.", "scene a \"A\" 2s { object sphere { } }", "scene a \"A\" 2s { layer scene-3d { object sphere { } } }"),
     e("mot-du-langage", "Les mots du langage sont anglais ; les réglages restent ceux de film.json.", "objet sphere { matiere laque }", "object sphere { matiere laque }"),
     e("mots-sans-guillemets", "Plusieurs mots à la suite font une liste. Un texte avec des espaces va entre guillemets.", "texte Bonjour à tous", "texte \"Bonjour à tous\""),

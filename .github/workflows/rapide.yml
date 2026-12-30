@@ -60,6 +60,9 @@ jobs:
         with: { node-version: '${{ env.NODE }}', cache: npm }
       - run: npm ci
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: dtolnay/rust-toolchain@stable
+      # A film is read by the MDE language: nothing to download, a few seconds.
+      - run: cargo build --locked -p ms-mde-lang
       - run: npm run typecheck --workspace @motion-studio/mcp-server
       - run: npm test --workspace @motion-studio/mcp-server
       - run: node scripts/check-docs-drift.mjs --base "$(git merge-base origin/main HEAD)" --head HEAD
@@ -75,6 +78,9 @@ jobs:
         with: { node-version: '${{ env.NODE }}', cache: npm }
       - run: npm ci
       - run: choco install ffmpeg --no-progress -y
+      - uses: dtolnay/rust-toolchain@stable
+      # A film is read by the MDE language: nothing to download, a few seconds.
+      - run: cargo build --locked -p ms-mde-lang
       - run: npx vitest run packages
       - run: node --test scripts/next-version.test.mjs scripts/agent-bench.test.mjs scripts/bench-rendu.test.mjs scripts/render-artistique.test.mjs
       - run: python -B scripts/test_align_narration.py

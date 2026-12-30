@@ -24,7 +24,7 @@
 - **Projects**: `list_projects`, `create_project`, `connect_external_project`, `inspect_project`, `get_project_context`
 - **Videos**: `create_video`, `list_videos`, `get_video_context`, `duplicate_video`
 - **Scenes**: `create_scene`, `update_scene`, `reorder_scenes`, `validate_scene`
-- **Production**: `create_storyboard`, `preview_video`, `render_video`, `render_html_video`, `render_artistique_video`, `render_mde_project` (`.mde.json` V4 format with DI, Playwright web captures, Tailwind v4 3D, FFmpeg `xfade` transitions and parallel render `--concurrency 3`), `cancel_render`, `get_render_status`
+- **Production**: `create_storyboard`, `preview_video`, `render_video`, `render_html_video`, `render_artistique_video`, `render_mde_project` (a `film.mdsl`, with Playwright web captures, Tailwind v4 3D, FFmpeg `xfade` transitions and parallel render `--concurrency 3`), `cancel_render`, `get_render_status`
 - **Web & Media Explorer**: `capture_webpage` (Playwright-Core on the system's Chrome, full-page captures for the 3D `browser-tour`), `web_search` and `read_webpage` (Wikipedia, or the whole web with `BRAVE_SEARCH_API_KEY`), `search_stock_media` and `download_media` (Commons, Openverse, Pexels with `PEXELS_API_KEY`; licence reread and record written). Only public machines can be reached: see `packages/mde-web`
 - **Voiceover / TTS**: `list_voices`, `generate_voiceover` (modes `edge-neural` human, free, 40+ languages, `local-offline`, and `external` OpenAI/ElevenLabs)
 
@@ -43,19 +43,17 @@
 
 ## MDE v5 Agent-First Extensions
 - **Discovery & Components**: `discover_components` (`detail: compact|standard|full`), `get_component_spec`, Resource `motion://registry/components` and `motion://capabilities/artistique`.
-- **Differential & Transactional Editing**: `validate_mde`, `patch_mde_scene`, `patch_mde_element`, `update_mde_timeline`, `apply_patch` (`expected_revision` + `REVISION_CONFLICT`), `rollback_mde_revision`.
+- **Checking**: `validate_mde`. These tools take a `film.mdsl` and nothing else. The ones that edited or migrated a film in JSON (`patch_mde_scene`, `patch_mde_element`, `update_mde_timeline`, `apply_patch`, `rollback_mde_revision`, `refine_mde_scene`, `autofix_mde`, `upsert_chapter`, `migrate_mde_v5_to_v6`) are gone: `project_write` with `edits` corrects the text, and keeps the former one.
 - **Quality & Asynchronous Render**: `preview_mde_scenes`, `inspect_mde_visual` (Level 3 DOM), `audit_mp4_output` (Level 4 FFprobe), `render_mde_project` (async), `get_mde_render_status`, `cancel_mde_render`.
 - **MCP-First Pipeline MDE v5 (3-file DI, LayoutRegistry, blocking validation)**:
-  - `init_video_vision`: creates the 3-file scaffold (`vision.mde.json` + `tokens.mde.json` + `storyboard.mde.json`) suited to the brief (zero `.ts` editing).
+  - `init_video_vision`: creates `film.mdsl` and its `tokens.json`, suited to the brief (zero `.ts` editing).
   - `discover_layouts`: queries the `LayoutRegistry` by intent or family (`editorial-2d`, `cinema-media`, `spatial-3d`, `code-terminal`, `data-viz`, `web-capture`).
-  - `upsert_chapter`: writes a modular chapter in `chapters/`, merges it into `storyboard.mde.json` and runs `validate_mde_strict` immediately.
   - `validate_mde_strict`: blocking validation before the render (`DUPLICATE_SCENE_TITLE`, `DUPLICATE_VOICEOVER`, `META_PROMPT_LEAK`, `ORPHAN_IMPORT`, `LONG_SCENE_MISSING_CUES` > 6 s, `OFF_TOKEN_COLOR`, `VISUAL_MONOTONY`).
   - `render_contact_sheet`: generates 1 PNG per scene (`--preview-only`) for a mandatory visual inspection before the 1080p render.
   - `build_contact_sheet`: assembles the preview PNGs into a single grid `contact-sheet.png` with pure FFmpeg (`scripts/contact-sheet.mjs`, zero Python dependency).
-  - `refine_mde_scene`: fast loop on 1 scene (patch + `validate_mde_strict` + re-capture `--only-scenes` + regeneration of `contact-sheet.png`).
   - `list_style_packs` + resource `motion://style-packs`: exposes 6 Style Packs (`mapper-tech`, `editorial-paper`, `dark-studio-3d`, `product-keynote`, `warm-documentary`, `oxide-terminal`) usable through `init_video_vision(style_pack=...)`.
-  - **Autopilot for light models (v5.4)**: `list_templates` (`motion://templates`), `create_from_template` (6 complete templates), `add_scene_by_intent` (5-field API), `autofix_mde` (deterministic repair + `autoDirector`), `produce_video_pipeline` (all-in-one `autofix → validate → contact-sheet → render`), and a compact `next_step` rail in the key responses.
-  - **MDE v6 format**: `migrate_mde_v5_to_v6` (unified payload `scene.content`), `expand_mde_variants` (`16:9`/`9:16`/`1:1` + `i18n`), and resource `motion://schema/v6` (`schemas/mde-v6.schema.json`). Cinema documentary support: `narrationMode` (`voiceover|silent|clip-audio`), `clipAudio` (FFmpeg ducking), `trimStart`/`playbackRate`/`loop` on `<video>`, `leadInSec`/`tailSec` per scene, and multi-act `soundbeds[]`. Vector & multi-voice support (v6.2): `kinetic-text`, `character-stage` (SVG rig + lip-sync `generateMouthCues`), `characters`, `dialogue[]`, `scene.voice`, and a self-sizing LRU cache.
+  - **Autopilot for light models (v5.4)**: `list_templates` (`motion://templates`), `create_from_template` (6 complete templates), `add_scene_by_intent` (5-field API), `produce_video_pipeline` (all-in-one `validate → contact-sheet → render`), and a compact `next_step` rail in the key responses.
+  - **Variants**: `expand_mde_variants` (`16:9`/`9:16`/`1:1` + `i18n`), and resource `motion://schema/v6` (`schemas/mde-v6.schema.json`). Cinema documentary support: `narrationMode` (`voiceover|silent|clip-audio`), `clipAudio` (FFmpeg ducking), `trimStart`/`playbackRate`/`loop` on `<video>`, `leadInSec`/`tailSec` per scene, and multi-act `soundbeds[]`. Vector & multi-voice support (v6.2): `kinetic-text`, `character-stage` (SVG rig + lip-sync `generateMouthCues`), `characters`, `dialogue[]`, `scene.voice`, and a self-sizing LRU cache.
   - `audit_mp4_output(deep=true)`: runs `silencedetect`, `ebur128` (LUFS) and `freezedetect` in pure FFmpeg.
   - Resource `motion://llms.txt`: exposes the quick index `llms.txt` (< 50 lines) for the instant onboarding of AI agents.
   - `extract_video_audio`: extracts the 48 kHz audio + analysis of the vocal pauses of a reference video.
@@ -70,8 +68,8 @@ A project is a folder. These tools go through the local API: the window and the 
 | Tool | Role |
 | --- | --- |
 | `workspace` | Read or change the folder where projects are born; also says which version answers, from which folder, and warns if two copies of the program are getting mixed up |
-| `project_create` | Create the folder of a project; also returns the essentials in ten lines, the person's tastes and the closest entries of the atelier, or "nothing close" |
-| `project_write` | Write or correct several files in one call, all or nothing; returns the errors of film.json. A `film.mdsl` is compiled into `film.json` first, its errors given with their line, the rule of each kind of error under `rules`, and a `next` that points to the "Start here" section of `get_skill "mde/film-mdsl"`; when the render would refuse the film, `at` gives the lines of `film.mdsl` to correct (found by the Rust checker; `validate.ts` still decides); the promises of the person in `film.promises.mdsl` are checked too, and writing that file is refused; a hand edit of `film.json` is then refused. Text, code and shaders (`.wgsl`, `.glsl`) are accepted. The previous state stays in `tmp/avant/`. `sorties/` and any path outside the project are refused |
+| `project_create` | Create the folder of a project, with a `film.mdsl` still without a scene; also returns the essentials in ten lines, the person's tastes and the closest entries of the atelier, or "nothing close" |
+| `project_write` | Write or correct several files in one call, all or nothing. `film.mdsl` is the only source of a film: it is compiled at once, and its errors come with their line, the rule of each kind of error under `rules`, and a `next` that points to the "Start here" section of `get_skill "mde/film-mdsl"`; when the render would refuse the film, `at` gives the lines to correct (found by the Rust checker; `validate.ts` still decides). **Writing `film.json` is refused**: the program makes it. The promises of the person in `film.promises.mdsl` are checked too, and writing that file is refused. Text, code and shaders (`.wgsl`, `.glsl`) are accepted. The previous state stays in `tmp/avant/`. `sorties/` and any path outside the project are refused |
 | `project_read` | Read a text or see a picture of the project |
 | `project_preview` | Check then **see** the film: a single picture with all the requested moments, each with its scene and its second. `around` returns twelve consecutive frames, to judge a gesture |
 | `project_list`, `project_get` | List the projects, read a project |
@@ -81,7 +79,7 @@ A project is a folder. These tools go through the local API: the window and the 
 | `project_share` | Light copy of a finished video, in `partage/`: 10 MB by default, the original stays whole |
 | `project_export` | GIF, MP4 (as it is or under a size) or the whole project as a zip, in `partage/`: tells how far it is, stops on demand, says what went wrong |
 | `check_sound` | Check a sound without hearing it: volume, peak, silences, cut-off ending, and its shape in digits from 0 to 9 |
-| `project_prepare_video` | Prepare a video where the person films themselves: silences removed, real voice kept, passages of one scene, words placed, gridded sheet to locate the face, and a first film.json. `install_hearing` adds the listening program (199 MB), only after the person's yes |
+| `project_prepare_video` | Prepare a video where the person films themselves: silences removed, real voice kept, passages of one scene, words placed, gridded sheet to locate the face, and a first `film.mdsl`. `install_hearing` adds the listening program (199 MB), only after the person's yes |
 | `study_picture` | Take a still picture apart without drawing it again: subject cut out, silhouette, outline, inner lines, mesh, skeleton with angles, dominant colours with their share and place, enlarged details, empty places for a panel. Writes `medias/<name>/` with `etude.json`, and returns a ruled sheet to correct the cut |
 | `study_video` | Measure a video the person likes: rhythm of the shots, colours, place of the text. Writes `donnees/style.json`. The look, never the content. What it teaches is kept with `atelier_save`, kind `skill` |
 | `analyze_rhythm` | Tempo, beats and strong hits of a piece of music in the project |
@@ -101,7 +99,7 @@ In the downloaded software, the server takes the program's FFmpeg, Node and brow
 
 The tastes come from the `VISION.md` at the root of the workspace, otherwise from the repository's. The rest is asked for with `get_skill` (`mde/recit`, `mde/camera`…).
 
-Each tool first says its family, in brackets (`[Film]`, `[Atelier]`, `[Method]`, `[Sound]`…): none is removed, but an AI knows which ones to look at (`families.ts`). A page requested through the MCP loses its file links and what is only useful with the repository.
+Each tool first says its family, in brackets (`[Film]`, `[Atelier]`, `[Method]`, `[Sound]`…): an AI knows which ones to look at (`families.ts`). A page requested through the MCP loses its file links and what is only useful with the repository.
 
 An overloaded computer is not an error of the film: `project_preview` waits for the page, then says so clearly and advises fewer scenes.
 
@@ -113,7 +111,7 @@ A linked memory, shared by all the projects. The lists are short: the AI opens i
 | --- | --- |
 | `atelier_search` | Search before creating; returns a few entries at most and the reason for each |
 | `atelier_read` | Read an entry in full: instructions, files, links, history |
-| `atelier_use` | Copy one or several items (`ids`) and what they need into a project. Returns `scene`, ready for film.json, and `settings` |
+| `atelier_use` | Copy one or several items (`ids`) and what they need into a project. Returns `scene`, a text ready for `film.mdsl`, and `settings` |
 | `project_remarks` | Read what the person pointed at on the picture (second, place, words), then answer each remark |
 | `atelier_save` | Keep or improve an item, with its conditions, its limits and its proof; the old version is kept. A component without `reglages.json` is refused |
 | `atelier_feedback` | Say whether the item gave a good result |

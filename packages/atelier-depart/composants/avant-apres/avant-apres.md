@@ -13,9 +13,13 @@ conditions-en: the same framing on both sides; otherwise the eye searches instea
 origine: Motion Studio
 ---
 
-```json
-{ "use": "avant-apres", "props": { "avant": "$assets.a", "apres": "$assets.b", "passages": [{ "a": 0.8, "vers": 0.5 }, { "a": 3, "vers": 1 }] } }
+```mdsl
+layer avant-apres {
+  avant $assets.a
+  apres $assets.b
+  passages [{ a 0.8, vers 0.5 }, { a 3, vers 1 }]
+}
 ```
 
 - Stop in the middle long enough to compare, then finish.
-- Each side can be an element: `{ "use": "code-qui-s-ecrit", "props": { … } }`, see [[code-qui-s-ecrit]].
+- Each side can be an element: `{ use code-qui-s-ecrit, props { … } }`, see [[code-qui-s-ecrit]].

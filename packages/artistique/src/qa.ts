@@ -218,7 +218,7 @@ export function runStaticQa(spec: MdeProjectSpec, baseDir?: string): QaReport {
             sceneId: scene.id,
             code: 'ELEMENT_OUT_OF_FRAME',
             message: `Element "${el.id}" (${x},${y} ${w}x${h}) exceeds canvas bounds ${canvasW}x${canvasH}.`,
-            suggestion: `Adjust transform.x/y/width/height of "${el.id}" via patch_mde_element to fit within ${canvasW}x${canvasH}.`,
+            suggestion: `Adjust transform.x/y/width/height of "${el.id}" to fit within ${canvasW}x${canvasH}.`,
           });
         }
       }
@@ -233,7 +233,7 @@ export function runStaticQa(spec: MdeProjectSpec, baseDir?: string): QaReport {
           severity: 'error',
           code: 'MISSING_DATA_FILE',
           message: `imports.data.${key} file not found: ${rel}`,
-          suggestion: 'Check relative path from the .mde.json directory.',
+          suggestion: 'Check relative path from the film.mdsl folder.',
         });
       }
     }

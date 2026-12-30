@@ -83,7 +83,7 @@ export function essentialFor(workspace: string): string {
 
 Answer in the language of the person, and write the film in the language they ask for.
 
-**Now, only once: get_skill \`mde/methode\`.** It is the whole method and the way to write film.json. For a showreel or a film led by the music, add get_skill \`mde/showreel\`. If the person gives a video of themselves: \`project_prepare_video\`, then get_skill \`mde/video-filmee\`.`, tastes(workspace)].filter(Boolean).join('\n\n');
+**Now, only once: get_skill \`mde/methode\`.** It is the whole method and the way to write film.mdsl. For a showreel or a film led by the music, add get_skill \`mde/showreel\`. If the person gives a video of themselves: \`project_prepare_video\`, then get_skill \`mde/video-filmee\`.`, tastes(workspace)].filter(Boolean).join('\n\n');
 }
 
 const looked = new Set<string>();

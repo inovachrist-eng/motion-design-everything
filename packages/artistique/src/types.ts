@@ -519,7 +519,7 @@ export interface MdeDirection {
 }
 
 /**
- * Unified V3/V4/V5/V6/V7 (.mde.json) contract.
+ * Unified V3/V4/V5/V6/V7 (compiled film) contract.
  */
 export interface ArtistiqueVideoSpec {
   $schema?: string;

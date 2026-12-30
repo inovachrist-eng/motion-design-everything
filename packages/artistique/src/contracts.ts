@@ -54,7 +54,7 @@ export interface MdeVisionFile {
 
 /**
  * Loads optional external `tokens.mde.json` and `vision.mde.json` into a project spec
- * without breaking backward compatibility with monolithic `.mde.json` files.
+ * without breaking backward compatibility with monolithic film files.
  */
 export function resolveExternalTokensAndVision(
   rawSpec: MdeProjectSpec,

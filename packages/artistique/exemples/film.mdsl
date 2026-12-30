@@ -1,0 +1,365 @@
+mde 5
+title "Une scène de chaque mise en page"
+direction {
+  format 16:9
+  theme light-editorial
+  fps 30
+  syncMode fixed
+  voiceSource silent
+  captions false
+  sfx false
+}
+asset desert image ./desert.jpg
+asset mer image ./mer.jpg
+asset foret image ./foret.jpg
+asset ville image ./ville.jpg
+asset cote video ./cote.mp4
+characters {
+  lea { name Léa, hairStyle wavy, outfit denim-jacket, primaryColor #2C4A6E, backdrop studio-warm }
+  noe { name Noé, hairStyle short, glasses round, beard true, outfit turtleneck, primaryColor #4B5563 }
+}
+
+scene cinema-title "Là où la route s’arrête" 6s {
+  layout cinema-title
+  narrationMode silent
+  subtitle "Trois jours dans le désert"
+  mediaRef assets.desert
+}
+
+scene collage-nostalgia "Quatre paysages, un seul été" 6s {
+  layout collage-nostalgia
+  narrationMode silent
+  content {
+    items [
+      { title "La mer", year Juin, mediaRef assets.mer, accent blue }
+      { title "La forêt", year Juillet, mediaRef assets.foret, accent emerald }
+      { title "Le désert", year Août, mediaRef assets.desert, accent amber }
+      { title "La ville", year Septembre, mediaRef assets.ville, accent rose }
+    ]
+  }
+}
+
+scene split-story "La forêt garde l’eau" 6s {
+  layout split-story
+  narrationMode silent
+  subtitle "Ses racines la retiennent, puis la rendent goutte à goutte."
+  mediaRef assets.foret
+}
+
+scene video-overlay-card "La côte, vue d’en haut" 6s {
+  layout video-overlay-card
+  narrationMode silent
+  content {
+    mediaRef assets.cote
+    frameMode archive-frame
+    yearBadge "1990"
+    callouts [{ text "Le trait de côte recule", tone accent }]
+    trendLine down
+  }
+}
+
+scene code "Lire un fichier, ligne par ligne" 6s {
+  layout code
+  narrationMode silent
+  content {
+    filename lire.rs
+    lines [
+      "use std::fs::File;"
+      "use std::io::{BufRead, BufReader};"
+      ""
+      "fn main() -> std::io::Result<()> {"
+      "    let fichier = File::open(\"notes.txt\")?;"
+      "    for ligne in BufReader::new(fichier).lines() {"
+      "        println!(\"{}\", ligne?);"
+      "    }"
+      "    Ok(())"
+      "}"
+    ]
+  }
+}
+
+scene code-evolution "La même boucle, sans le bruit" 6s {
+  layout code-evolution
+  narrationMode silent
+  content {
+    beforeLabel avant.ts
+    beforeLines [
+      "const noms = [];"
+      "for (let i = 0; i < gens.length; i++) {"
+      "  if (gens[i].actif) {"
+      "    noms.push(gens[i].nom);"
+      "  }"
+      "}"
+    ]
+    afterLabel apres.ts
+    afterLines "const noms = gens" "  .filter((g) => g.actif)" "  .map((g) => g.nom);"
+  }
+}
+
+scene hybrid-tool-cards "Trois commandes suffisent" 6s {
+  layout hybrid-tool-cards
+  narrationMode silent
+  content {
+    tools [
+      {
+        name Installer
+        command "npm install"
+        desc "Prend les paquets du projet."
+        status ok
+        statusText "une fois"
+      }
+      { name Vérifier, command "npm test", desc "Lance tous les essais.", status ok, statusText souvent }
+      {
+        name Publier
+        command "git push"
+        desc "Envoie le travail aux autres."
+        status warning
+        statusText "à relire"
+      }
+    ]
+  }
+}
+
+scene data-chart "Le lac se remplit au printemps" 6s {
+  layout data-chart
+  narrationMode silent
+  content {
+    type line
+    title "Niveau de l’eau"
+    unit " m"
+    points [
+      { label Jan, value 12 }
+      { label Fév, value 14 }
+      { label Mar, value 19 }
+      { label Avr, value 27 }
+      { label Mai, value 31 }
+      { label Juin, value 29 }
+    ]
+  }
+}
+
+scene donut-breakdown "Où va l’eau d’une maison" 6s {
+  layout donut-breakdown
+  narrationMode silent
+  content {
+    centerValue "39 %"
+    centerLabel "Bains et douches"
+    segments [
+      { label "Bains et douches", value 39, color #181A20 }
+      { label Toilettes, value 20, color #C83E2B }
+      { label Linge, value 12, color #D99B26 }
+      { label Reste, value 29, color #8A8F98 }
+    ]
+  }
+}
+
+scene editorial-data "L’eau couvre presque tout" 6s {
+  layout editorial-data
+  narrationMode silent
+  subtitle "de la surface de la Terre"
+  content { mode segmented-bar, percent 71, activeLabel Océans, remainingLabel Terres }
+}
+
+scene latency-brace "Le programme attend plus qu’il ne calcule" 6s {
+  layout latency-brace
+  narrationMode silent
+  content { aLabel "Un par un", bLabel Ensemble, note "Même attente du disque" }
+}
+
+scene before-after "Le bureau, puis le studio" 6s {
+  layout before-after
+  narrationMode silent
+  content {
+    before {
+      label Avant
+      items "Trois logiciels ouverts" "Des exports à la main" "Un fichier perdu par semaine"
+    }
+    after { label Après, items "Un seul fichier" "Le rendu part tout seul" "Chaque version est gardée" }
+    scannerWipe true
+  }
+}
+
+scene chapter-card "La source" 6s {
+  layout chapter-card
+  narrationMode silent
+  subtitle "Tout commence sous la roche"
+  content { chapter "CHAPITRE 02" }
+}
+
+scene character-stage "Pourquoi la mer est salée ?" 6s {
+  layout character-stage
+  narrationMode silent
+  characterRef lea
+  secondaryCharacterRef noe
+  pose wave
+  dialogue [
+    { speaker lea, text "Pourquoi la mer est salée ?" }
+    { speaker noe, text "La pluie arrache du sel aux roches, et les rivières l’emportent." }
+  ]
+}
+
+scene comparison-arena "Trois langages, trois métiers" 6s {
+  layout comparison-arena
+  narrationMode silent
+  content {
+    mode languages
+    items [
+      { label Python, icon python, detail "Essayer vite" }
+      { label Rust, icon rust, detail "Tenir longtemps", highlight true }
+      { label TypeScript, icon typescript, detail "Vivre dans la page" }
+    ]
+  }
+}
+
+scene comparison-matrix "Quel vélo pour la ville ?" 6s {
+  layout comparison-matrix
+  narrationMode silent
+  content {
+    firstColumnLabel Vélo
+    columns Léger Pliable "Porte tout"
+    rows [
+      { name "De route", cells [ok, err, err] }
+      { name Pliant, cells [na, ok, err] }
+      { name Cargo, dark true, cells [err, err, ok] }
+    ]
+  }
+}
+
+scene cycle-loop "Le voyage de l’eau" 6s {
+  layout cycle-loop
+  narrationMode silent
+  content {
+    centerLabel L’eau
+    centerSublabel "ne se perd pas"
+    steps [
+      { label "Elle s’évapore" }
+      { label "Elle devient nuage" }
+      { label "Elle tombe", highlight true }
+      { label "Elle retourne à la mer" }
+    ]
+  }
+}
+
+scene decomposition-tree "Ce qu’il y a dans un film" 6s {
+  layout decomposition-tree
+  narrationMode silent
+  content {
+    root { label "Un film", sublabel film.json }
+    branches [
+      { label "Les scènes", detail "ce qu’on voit" }
+      { label "La voix", detail "ce qu’on entend", accent true }
+      { label "Le style", detail "ce qui relie tout" }
+    ]
+  }
+}
+
+scene flow-diagram "Trois rivières, un fleuve" 6s {
+  layout flow-diagram
+  narrationMode silent
+  content {
+    sources [
+      { id a, label "La Marne", sublabel "514 km" }
+      { id b, label L’Oise, sublabel "341 km" }
+      { id c, label L’Yonne, sublabel "292 km" }
+    ]
+    edgeLabel "se jettent dans"
+    target { id s, label "La Seine", sublabel "vers la mer" }
+  }
+}
+
+scene inline-char-diff "Un seul signe change tout" 6s {
+  layout inline-char-diff
+  narrationMode silent
+  content { left "prix: \"42\"", right "prix: 42", flag "Un texte n’est pas un nombre" }
+}
+
+scene kinetic-text "Chaque mot arrive quand on le dit" 6s {
+  layout kinetic-text
+  narrationMode silent
+}
+
+scene metaphor-diagram "La boucle fermée de la dette" 6s {
+  layout metaphor-diagram
+  narrationMode silent
+  content { kind closed-circuit, centerMetric "90 %", centerLabel DOMESTIQUE }
+}
+
+scene migration-grid "On change une pièce à la fois" 6s {
+  layout migration-grid
+  narrationMode silent
+  content {
+    folder maison/
+    items [
+      { name cuisine, migrated true }
+      { name salon, migrated true }
+      { name entrée, migrated true }
+      { name chambre, migrated false }
+      { name bureau, migrated false }
+      { name cave, migrated false }
+    ]
+  }
+}
+
+scene punchline "Couper" 6s {
+  layout punchline
+  narrationMode silent
+  content { left Couper, operator ≠, right Raccourcir, kicker "À retenir" }
+}
+
+scene strikethrough-stamp "On n’utilise que 10 % de son cerveau" 6s {
+  layout strikethrough-stamp
+  narrationMode silent
+  content {
+    claim "On n’utilise que 10 % de son cerveau"
+    stamp FAUX
+    reality "Tout le cerveau travaille, même la nuit."
+  }
+}
+
+scene timeline-rail "De la première photo au film parlant" 6s {
+  layout timeline-rail
+  narrationMode silent
+  content {
+    milestones [
+      { year "1826", label "La photo", detail Niépce }
+      { year "1895", label "Le cinéma", detail "Les frères Lumière", highlight true }
+      { year "1927", label "Le parlant", detail "The Jazz Singer" }
+    ]
+  }
+}
+
+scene isometric-voxel "Le sol, couche par couche" 6s {
+  layout isometric-voxel
+  narrationMode silent
+  content {
+    layers [
+      { label Herbe, color #5B8C3E }
+      { label Terre, color #8A5A33 }
+      { label Argile, color #C27B48 }
+      { label Roche, color #6D7480 }
+    ]
+  }
+}
+
+scene spatial-3d "Une ville reliée" 6s {
+  layout spatial-3d
+  narrationMode silent
+  subtitle "Chaque point est une gare"
+  content {
+    nodes [
+      { label Centre, x 0, y 0, z 0 }
+      { label Port, x -200, y -70, z 110 }
+      { label Marché, x 210, y -50, z -90 }
+      { label Colline, x -120, y 110, z -120 }
+      { label Lac, x 150, y 100, z 130 }
+    ]
+  }
+}
+
+scene browser-tour "La page, comme on la visite" 6s {
+  layout browser-tour
+  narrationMode silent
+  subtitle "Le film défile dans le vrai site."
+  mediaRef assets.ville
+  browserUrl https://exemple.org/ville
+}

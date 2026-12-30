@@ -9,6 +9,7 @@ import { resolveMdeProject } from '../resolver.ts';
 // @ts-expect-error -- plain JSX, bundled in the page
 import { Part, Scene, Scene3d } from '../scene-parts.jsx';
 import { filesOf, findEngine3d, withCode, withFiles } from '../moteur-3d.ts';
+import { loadFilmSpec } from '../../../mde-native/src/index.ts';
 import { checkUses, pageOfUses, scene3dOf, type SceneUse } from '../scene-use.ts';
 import { validateMdeProjectMultilevel } from '../validator-v7.ts';
 
@@ -93,12 +94,17 @@ describe('a scene set from the JSON', () => {
     const given = path.resolve(import.meta.dirname, '../../../atelier-depart');
     for (const kind of ['composants', 'scripts']) fs.cpSync(path.join(given, kind), path.join(dir, 'atelier'), { recursive: true });
     const all = { assets: Object.fromEntries(['a', 'b', 'c', 'fond', 'rue', 'premierPlan', 'portrait'].map((k) => [k, { type: 'image', src: `./${k}.jpg` }]).concat([['moi-1', { type: 'video', src: './moi-1.mp4' }]])) };
-    for (const id of fs.readdirSync(path.join(given, 'composants'))) {
+    // The first example of each note, compiled by the language like any film.
+    const ids = fs.readdirSync(path.join(given, 'composants'));
+    const written = ids.map((id) => `scene ${id} 3s {\n${/```mdsl\r?\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(dir, 'atelier', id, `${id}.md`), 'utf8'))![1]}\n}`);
+    fs.writeFileSync(path.join(dir, 'exemples.mdsl'), `mde 5\n${Object.entries(all.assets).map(([k, a]) => `asset ${k} ${a.type} ${a.src}`).join('\n')}\n${written.join('\n')}\n`);
+    const examples = (loadFilmSpec(path.join(dir, 'exemples.mdsl')) as { scenes: SceneUse[] }).scenes;
+    for (const id of ids) {
       const rules = JSON.parse(fs.readFileSync(path.join(dir, 'atelier', id, 'reglages.json'), 'utf8')) as Record<string, { exemple?: unknown }>;
       const props = Object.fromEntries(Object.entries(rules).filter(([, r]) => r.exemple !== undefined).map(([k, r]) => [k, r.exemple]));
-      const written = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(dir, 'atelier', id, `${id}.md`), 'utf8'))![1]!) as object;
+      const written = examples.find((s) => s.id === id)!;
       expect(checkUses({ id, use: id, props }, all, dir)).toEqual([]);
-      expect(checkUses({ id, ...written }, all, dir)).toEqual([]);
+      expect(checkUses(written, all, dir)).toEqual([]);
       expect(pageOfUses({ id, use: id, props }, all, dir)).toContain('<script>');
     }
   }, 40_000);
@@ -124,7 +130,7 @@ describe('a film led by its music', () => {
     expect(spec.direction).toMatchObject({ audioTrack: path.join(dir, 'voix', 'musique.wav'), syncMode: 'audioTrack', voiceSource: 'audioTrack' });
     expect(spec.scenes[1]!.customHtml).toContain('"startSec":2,"durationSec":2,"bpm":120');
   }, 40_000);
-  it('finds the background music next to film.json, and refuses two sounds in the same place', () => {
+  it('finds the background music next to film.mdsl, and refuses two sounds in the same place', () => {
     expect(resolveMdeProject(film({ music: { path: './voix/musique.wav' } }) as never, { baseDir: dir }).spec.music?.path).toBe(path.join(dir, 'voix', 'musique.wav'));
     expect(() => resolveMdeProject(film({ soundtrack: './voix/musique.wav', audioTrack: './voix/musique.wav' }) as never, { baseDir: dir })).toThrow(/either soundtrack/);
   }, 40_000);

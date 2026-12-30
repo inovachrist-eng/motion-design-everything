@@ -6,26 +6,24 @@ import { detectRedundantComponent, queryMdeCapabilities } from '../component-man
 import { evalContractExpr, evaluateContracts } from '../contract-engine.ts';
 import { compileSceneHtml } from '../compiler.ts';
 import { compileToMdeIr, patchProjectByKey, validateDifferential } from '../ir.ts';
-import { migrateToV7 } from '../migrator.ts';
+import { loadFilmSpec } from '../../../mde-native/src/index.ts';
 import { analyzeFeasibilityAndPlan, createEmptyRenderJournal, filterPendingSegments } from '../planner.ts';
 import { validateMdeProjectMultilevel } from '../validator-v7.ts';
 
 const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../../../..');
 
-function readJson(rel: string) {
-  return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
-}
+const readFilm = (rel: string) => loadFilmSpec(path.join(REPO_ROOT, rel), REPO_ROOT) as any;
 
 describe('MDE v7 Architecture, Forensics Blocking & 6 Mandatory Scenarios', () => {
   it('Scenarios 1-5 compile cleanly to frame-exact MDE IR with 0 errors', () => {
     for (const rel of [
-      'examples/scenarios/01-simple-intro/storyboard.mde.json',
-      'examples/scenarios/02-complex-composition/storyboard.mde.json',
-      'examples/scenarios/03-vector-motion/storyboard.mde.json',
-      'examples/scenarios/04-documentary-30min/storyboard.mde.json',
-      'examples/scenarios/05-documentary-45min/storyboard.mde.json',
+      'examples/scenarios/01-simple-intro/storyboard.mdsl',
+      'examples/scenarios/02-complex-composition/storyboard.mdsl',
+      'examples/scenarios/03-vector-motion/storyboard.mdsl',
+      'examples/scenarios/04-documentary-30min/storyboard.mdsl',
+      'examples/scenarios/05-documentary-45min/storyboard.mdsl',
     ]) {
-      const spec = readJson(rel);
+      const spec = readFilm(rel);
       const res = compileToMdeIr(spec, { file: path.basename(rel), strictV7: true, checkFilesOnDisk: false });
       expect(res.ok, `${rel} failed: ${JSON.stringify(res.report.diagnostics)}`).toBe(true);
       expect(res.report.errorCount).toBe(0);
@@ -34,12 +32,12 @@ describe('MDE v7 Architecture, Forensics Blocking & 6 Mandatory Scenarios', () =
   });
 
   it('Scenario 4 (30 min) & Scenario 5 (45 min) plan segmented renders, resume cleanly, and validate differentially < 50ms', () => {
-    const doc30 = readJson('examples/scenarios/04-documentary-30min/storyboard.mde.json');
+    const doc30 = readFilm('examples/scenarios/04-documentary-30min/storyboard.mdsl');
     const ir30 = compileToMdeIr(doc30, { strictV7: true, checkFilesOnDisk: false }).ir!;
     expect(ir30.totalDurationSec).toBe(1800);
     expect(ir30.scenes.length).toBe(120);
 
-    const doc45 = readJson('examples/scenarios/05-documentary-45min/storyboard.mde.json');
+    const doc45 = readFilm('examples/scenarios/05-documentary-45min/storyboard.mdsl');
     const ir45 = compileToMdeIr(doc45, { strictV7: true, checkFilesOnDisk: false }).ir!;
     expect(ir45.totalDurationSec).toBe(2700);
     const plan45 = analyzeFeasibilityAndPlan(ir45, { maxScenesPerSegment: 10 });
@@ -58,9 +56,9 @@ describe('MDE v7 Architecture, Forensics Blocking & 6 Mandatory Scenarios', () =
   });
 
   it('Scenario 6 (Stress-Test IA v4.1) blocks ALL forensic anomalies with structured MdeDiagnostics', () => {
-    const stress = readJson('examples/scenarios/06-stress-test-anomalies/storyboard.mde.json');
+    const stress = readFilm('examples/scenarios/06-stress-test-anomalies/storyboard.mdsl');
     const report = validateMdeProjectMultilevel(stress, {
-      file: 'storyboard.mde.json',
+      file: 'storyboard.mdsl',
       repoRoot: REPO_ROOT,
       strictV7: true,
       checkFilesOnDisk: false,
@@ -84,23 +82,6 @@ describe('MDE v7 Architecture, Forensics Blocking & 6 Mandatory Scenarios', () =
     expect(subDiag!.elementKey).toBe('cue.st.1');
     expect(Array.isArray(subDiag!.expected)).toBe(true);
     expect(subDiag!.affectedDependencies).toContain('scene.stress.legacy_data');
-  });
-
-  // These trainings stay on the author's computer: the test shows as skipped elsewhere.
-  it.skipIf(!fs.existsSync(path.resolve('entrainement/3/v4.1')))('migrates historical v1, v6, and v4.1 specs to MDE v7 cleanly', () => {
-    for (const rel of [
-      'entrainement/1/v1/rust-ai-v1.mde.json',
-      'entrainement/2/v1/tailwind-doc.mde.json',
-      'entrainement/2/v6/storyboard.mde.json',
-      'entrainement/3/v4.1/storyboard.mde.json',
-    ]) {
-      const raw = readJson(rel);
-      const { spec } = migrateToV7(raw);
-      expect(spec.$schema).toBe('mde/v7');
-      expect(spec.schemaVersion).toBe('7.0.0');
-      expect(spec.scenes.every((s) => Boolean(s.key) && s.id === undefined)).toBe(true);
-      expect(spec.scenes.every((s) => (s as any).data === undefined && (s as any).archetypeData === undefined)).toBe(true);
-    }
   });
 
   it('ensures frame-exact ZERO overlap on cut transitions and pure cacheHash independent of sceneIndex', () => {

@@ -39,7 +39,7 @@ A project is a folder, with a single path to give to the AI:
 ```text
 <workspace>/le-pain-leve/
   VISION.md     the idea, written at creation
-  film.json     the film
+  film.mdsl     the film
   medias/  voix/
   sorties/      v01.mp4, v02.mp4: only finished videos
 ```

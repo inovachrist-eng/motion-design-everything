@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { getComponent } from '../../component-registry/src/index.ts';
 import { validateMdeSpec } from '../../shared-schemas/src/index.ts';
 import {
-  applyTransactionalPatch,
   createStudioProject,
   defineComponent,
   evaluateCameraAt,
@@ -83,24 +82,4 @@ describe('Motion Studio Master Plan — Steps 2 to 6', () => {
     expect(right.x).toBe((left.x as number) + (left.width as number) + 40);
   });
 
-  it('Step 6: enforces expectedRevision in applyTransactionalPatch and provides rollback snapshot', () => {
-    const base = createStudioProject({ id: 'tx-demo', title: 'TX' });
-    base.addScene({ id: 's1', title: 'Intro', voiceover: 'Test.' }).addElement('text', { id: 'el-1', content: 'Old' });
-    const spec0 = base.build();
-
-    const res = applyTransactionalPatch(spec0, {
-      expectedRevision: 0,
-      operations: [{ op: 'update', sceneId: 's1', elementId: 'el-1', patch: { content: 'New' } }],
-    });
-    expect(res.revisionAfter).toBe(1);
-    expect(res.spec.scenes[0].composition?.elements[0].content).toBe('New');
-    expect(res.snapshotBefore.scenes[0].composition?.elements[0].content).toBe('Old');
-
-    expect(() =>
-      applyTransactionalPatch(res.spec, {
-        expectedRevision: 0,
-        operations: [],
-      }),
-    ).toThrow(/REVISION_CONFLICT/);
-  });
 });

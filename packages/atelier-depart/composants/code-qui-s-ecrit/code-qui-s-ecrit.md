@@ -15,14 +15,19 @@ limites-en: colours by eye, without analysing the language; a comment over sever
 origine: Motion Studio
 ---
 
-```json
-{ "layers": [
-  { "use": "fond", "props": { "couleur": "#141a22", "vers": "#07090d", "angle": 160 } },
-  { "use": "code-qui-s-ecrit", "props": { "code": "const film = prepare('moi.mp4');\nfilm.enleve('blancs');\nfilm.garde('voix');", "regards": [{ "a": 3, "lignes": [2] }] } }
-] }
+```mdsl
+layer fond {
+  couleur #141a22
+  vers #07090d
+  angle 160
+}
+layer code-qui-s-ecrit {
+  code "const film = prepare('moi.mp4');\nfilm.enleve('blancs');\nfilm.garde('voix');"
+  regards [{ a 3, lignes [2] }]
+}
 ```
 
 - Show three to six lines, the ones being talked about. A whole file cannot be read.
-- `regards` when the voice names the line: `"a": "$voice.blancs"`.
-- Beside [[presentateur]]: `"x": 0.46, "largeur": 0.5`.
+- `regards` when the voice names the line: `a $voice.blancs`.
+- Beside [[presentateur]]: `x 0.46, largeur 0.5`.
 - The code comes from the real project; code invented for the example is declared.

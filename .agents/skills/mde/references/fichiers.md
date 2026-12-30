@@ -3,7 +3,8 @@
 ```text
 films/<short-name>/
   VISION.md           intention, audience, mood, wanted, refused, assumptions; sources of the facts
-  film.json           the project: only source of the film
+  film.mdsl           the film: its only source
+  film.json           made by the program from film.mdsl: never written, never read
   scene.html          the custom pages, if there are any
   donnees/            the numbers provided, as they are
   voix/               voix.wav, voix.txt, transcription.json
@@ -21,7 +22,7 @@ If the user gives another output folder, follow it and keep these names.
 - **Paths** relative to the project, except `--cache-dir`, which must be absolute.
 - **Temporary files**: everything goes in `tmp/`, emptied after delivery. The pieces of a render remake themselves.
 - **Cleaning**: keep the last version and the one the user approved. To delete anything else, show the list, check that a copy exists, wait for the agreement.
-- **Git**: texts and JSON only. No video, no voice, no heavy image, no key.
+- **Git**: texts and data only, without `film.json`. No video, no voice, no heavy image, no key.
 
 ## Resuming interrupted work
 

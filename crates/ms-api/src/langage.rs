@@ -1,10 +1,11 @@
-//! Le langage MDE : compile un `film.mdsl` du dossier des films en film.json.
+//! Le langage MDE : compile un `film.mdsl` du dossier des films, et écrit ce que le moteur lit.
 
 use crate::{ApiError, AppState};
 use axum::extract::State;
 use axum::routing::post;
 use axum::{Json, Router};
 use ms_core::CoreError;
+use ms_films::source::{is_film, Script};
 use ms_mde_lang::Lang;
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -41,18 +42,28 @@ async fn compile(
     if !roots.iter().any(|r| real.starts_with(r)) {
         return Err(CoreError::PathNotAllowed(ask.path).into());
     }
-    let out = tokio::task::spawn_blocking(move || ms_mde_lang::compile_file(&real))
-        .await
-        .map_err(|e| CoreError::Internal(e.to_string()))?
-        .map_err(|e| CoreError::Internal(e.to_string()))?;
+    let (script, made) = tokio::task::spawn_blocking(move || {
+        // The promises of a film are read by the language, and never drawn.
+        let script = Script::open(&real)?;
+        let made = match is_film(&real) && script.faults.is_empty() {
+            true => Some(script.make(&real)?),
+            false => None,
+        };
+        Ok::<_, String>((script, made))
+    })
+    .await
+    .map_err(|e| CoreError::Internal(e.to_string()))?
+    .map_err(CoreError::Internal)?;
     let lang = match ask.lang {
         Some(code) => code,
         None => s.queue.preferences().await?.language,
     };
-    Ok(Json(answer(&out, Lang::from_code(&lang))))
+    let mut said = answer(script.output(), Lang::from_code(&lang));
+    said["made"] = serde_json::json!(made);
+    Ok(Json(said))
 }
 
-/// `{ ok, film, diagnostics, checks }` : film.json quand il n'y a pas d'erreur, sinon ce qui ne va pas ;
+/// `{ ok, film, diagnostics, checks }` : le film compilé quand il n'y a pas d'erreur, sinon ce qui ne va pas ;
 /// `checks`, ce qu'Artistique refusera au rendu, à la ligne du .mdsl.
 fn answer(out: &ms_mde_lang::Output, lang: Lang) -> serde_json::Value {
     let diagnostics: Vec<serde_json::Value> = out
@@ -68,7 +79,7 @@ fn answer(out: &ms_mde_lang::Output, lang: Lang) -> serde_json::Value {
     } else {
         serde_json::Value::Null
     };
-    // Ce que le rendu refusera, à la ligne du .mdsl ; n'empêche pas d'écrire film.json.
+    // Ce que le rendu refusera, à la ligne du .mdsl ; n'empêche pas d'écrire le film.
     let checks: serde_json::Value =
         serde_json::from_str(&ms_mde_lang::to_json(&out.checks_value(lang), false))
             .unwrap_or_default();

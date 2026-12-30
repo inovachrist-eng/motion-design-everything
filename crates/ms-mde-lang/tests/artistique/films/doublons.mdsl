@@ -1,0 +1,44 @@
+$schema mde/v5
+title "Doublons et consignes"
+imports { assets { rue ./rue.jpg, carte ./carte.png }, data { prix ./prix.json } }
+
+scene a "Le marché" 4s {
+  layout hero-stat
+  voiceover "Le marché a doublé en un an."
+  mediaRef assets.rue
+}
+
+scene a "  le  MARCHÉ " 4s {
+  layout hero-stat
+  voiceover "le marché a doublé   en un an."
+}
+
+scene c "Vide" 4s {
+  layout hero-stat
+  voiceover ""
+}
+
+scene d "Plan" 4s {
+  layout hero-stat
+  voiceover "Zoom sur la carte du pays"
+}
+
+scene e "Encore un TODO" 4s {
+  layout hero-stat
+  voiceover "Une phrase normale."
+}
+
+scene f "Plan serré" 4s {
+  layout hero-stat
+  voiceover "Plan serré sur le visage du témoin."
+}
+
+scene g "Bavard" 4s {
+  layout hero-stat
+  voiceover "un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize dix-sept dix-huit dix-neuf vingt"
+}
+
+scene h "Fait avec MDE v5" 1s {
+  layout hero-stat
+  narrationMode silent
+}

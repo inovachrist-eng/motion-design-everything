@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { validateMdeProjectMultilevel } from '../../../artistique/src/validator-v7.ts';
 import { compileProject } from '../compile.ts';
 import { loadProject } from '../node/load-project.ts';
+import { loadFilmSpec } from '../../../mde-native/src/index.ts';
 
 const repo = path.resolve(import.meta.dirname, '../../../..');
 const root = path.join(repo, '.agents/skills/mde');
@@ -42,10 +43,10 @@ describe('the MDE skill', () => {
     expect(pages.filter((f) => /\]\(<?(file:|[a-z]:[\\/])/i.test(fs.readFileSync(path.join(repo, f), 'utf8')))).toEqual([]);
   });
   it('gives examples the engines accept', () => {
-    const film = compileProject(loadProject(path.join(root, 'exemples/voix/film.json')));
+    const film = compileProject(loadProject(path.join(root, 'exemples/voix/film.mdsl')));
     expect(film.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     const dir = path.join(root, 'exemples/page');
-    const page = validateMdeProjectMultilevel(JSON.parse(fs.readFileSync(path.join(dir, 'film.json'), 'utf8')), { baseDir: dir, checkFilesOnDisk: true });
+    const page = validateMdeProjectMultilevel(loadFilmSpec(path.join(dir, 'film.mdsl'), repo) as never, { baseDir: dir, checkFilesOnDisk: true });
     expect(page.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
   });
 });

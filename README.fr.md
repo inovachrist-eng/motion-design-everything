@@ -6,9 +6,9 @@
 
 Libre et gratuit, pour Windows et Linux. Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 
-<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4"><img src="docs/guide-visuel/le-point-sur-les-i.webp" width="100%" alt="Le point sur les i : une boule orange sert de point au i de chaque mot et traverse des lettres en 3D, dix lieux, de vraies vidéos et un zoom sans fin"></a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4"><img src="docs/guide-visuel/caret.webp" width="100%" alt="Caret : un curseur de texte bleu tape une ligne, devient un objet en 3D, tombe avec quatre-vingts dominos, se change en 200 000 points de lumière et traverse huit lieux"></a></p>
 
-<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
+<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
 
 <p align="center">
   <a href="#démarrer-en-quatre-étapes">Démarrer</a> ·
@@ -31,16 +31,19 @@ Ton idée ──► ton IA écrit film.mdsl ──► MDE le contrôle et lui en
 - **Sa propre fenêtre.** Écrite en Rust et dessinée par ta carte graphique, elle montre tes films, les lit, les monte et parle avec ton IA. Aucun navigateur n'est nécessaire.
 - **Fait pour les petits PC.** Un rendu à la fois, et une liste d'outils courte pour l'IA : de 51 747 à 18 665 signes (mesuré).
 
-**« Le point sur les i »**, la vidéo ci-dessus, a été faite par une IA avec MDE. Chaque mot montre une chose que MDE sait faire :
+**« Caret »**, la vidéo ci-dessus, a été faite par une IA avec MDE, en anglais, avec le langage `film.mdsl`. Un même curseur de texte la traverse, et chaque phrase montre une chose que MDE sait faire :
 
-| Mot | Ce qu'on y voit |
+| Phrase de la vidéo | Ce que tu vois |
 | --- | --- |
-| point, vite | Dessin et typographie animés, calés sur la musique |
-| ligne, matière | Le moteur 3D : métal, marbre, bois, reflets, ombres |
-| brille | Un mot plat qui devient un volume, brille et se déforme (WebGL) |
-| ici | Le même mot dans dix lieux en 3D |
-| vie | De vraies vidéos, puis une méduse en 150 000 points de lumière |
-| infini, imagine | Un zoom sans fin, et le flou de mouvement |
+| Write one line. It becomes a thing. (Écris une ligne, elle devient une chose) | Une ligne de texte, puis l'objet 3D qu'elle décrit |
+| Say it once. Get eighty. (Dis-le une fois, il y en a quatre-vingts) | Une boucle du langage : quatre-vingts dominos à partir d'un seul |
+| Or two hundred thousand. (Ou deux cent mille) | Des points de lumière, déplacés par quelques lignes de code |
+| Wake a still picture. (Réveille une image fixe) | Un tableau découpé par `study_picture`, puis mis en mouvement |
+| Miss a letter? It says where. (Une lettre oubliée ? Il dit où) | L'erreur, sa ligne et sa correction |
+| 85% less to write. (85 % de moins à écrire) | Le même film : 7 137 caractères au lieu de 46 174 (mesuré) |
+| Take it anywhere. (Emmène-le partout) | Le même objet dans huit lieux en 3D |
+
+Une autre, en français : [Le point sur les i](https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/le-point-sur-les-i.mp4) (1 minute).
 
 <p align="center"><img src="docs/guide-visuel/lieux-3d.webp" width="100%" alt="Dix lieux dessinés par le moteur 3D de MDE : désert, temple, pyramides, statue, ville, montagnes, mer, studio, village et forêt"></p>
 
@@ -60,7 +63,7 @@ Toute la visite, en images et sans code : [Comment ça marche](docs/COMMENT_CA_M
 
 ## Le langage MDE : `film.mdsl`
 
-Un film est un texte court. MDE le compile en `film.json`, le format que lisent tous les moteurs. Celui-ci fait tomber trois boules orange l'une après l'autre, sous un titre :
+Un film est un texte court, `film.mdsl`, et rien d'autre : le JSON n'est plus accepté. MDE le compile pour ses moteurs. Celui-ci fait tomber trois boules orange l'une après l'autre, sous un titre :
 
 ```mdsl
 mde 5
@@ -88,7 +91,9 @@ scene boules "Trois boules tombent" 4s {
 }
 ```
 
-Ces 23 lignes donnent 92 lignes de `film.json`. Ce que le langage apporte :
+Ces 23 lignes remplacent 92 lignes de JSON. Sur un film entier, l'écart se creuse : « Caret », une minute, tient en 161 lignes au lieu de 2 989. [Le même film écrit des deux façons, et pourquoi on a changé](examples/caret/README.fr.md).
+
+Ce que le langage apporte :
 
 | | |
 | --- | --- |
@@ -99,12 +104,10 @@ Ces 23 lignes donnent 92 lignes de `film.json`. Ce que le langage apporte :
 | **Du code dedans** | Composants (`./titre.tsx`), HTML, CSS et shaders WGSL, par leur chemin ou entre accents graves, gardés à l'identique |
 | **Sûr pour les IA** | Paramètres typés (`taille: number 40..200`), composants décrits avec `extern`, un avertissement pour chaque nom jamais lu, `match`, `..$base`, et `mde-lang explain` pour chaque erreur |
 | **Tes promesses** | `film.promises.mdsl` garde ce que tu as demandé (`max-duration 60s`, `format 9:16`). Chaque film est vérifié dessus, et l'IA ne peut pas le changer |
-| **Rien ne casse** | Tout `film.json` est déjà un `film.mdsl` valide. `mde-lang decompile` réécrit un ancien film en texte et vérifie qu'il redonne exactement le même film |
+| **Une seule source** | `film.mdsl` est ce que toi, l'IA et la fenêtre écrivez. `film.json` est un fichier interne que le programme en fabrique : personne ne l'écrit, et un film resté en JSON est refusé avec un message clair |
 
 ```powershell
 cargo run -p ms-mde-lang --bin mde-lang -- check film.mdsl
-cargo run -p ms-mde-lang --bin mde-lang -- compile film.mdsl -o film.json
-cargo run -p ms-mde-lang --bin mde-lang -- decompile film.json -o film.mdsl
 cargo run -p ms-mde-lang --bin mde-lang -- explain prop-inconnue
 ```
 
@@ -147,7 +150,7 @@ Toi ──► fenêtre (Rust) ───┐
                           ├──► programme Rust, 127.0.0.1:4789 ──► file des rendus ──► moteurs ──► MP4
 Ton IA ──► outils MCP ────┘         (API et direct)
               │
-              └── film.mdsl ──► ms-mde-lang ──► film.json
+              └── film.mdsl ──► ms-mde-lang ──► moteurs
 ```
 
 L'**atelier** relie tous les films : composants, sons, styles et leçons y sont rangés dans `Documents/Motion Studio/Atelier`, en fichiers simples et reliés comme des notes. Ton IA y cherche avant de créer et y garde ce qui a marché ; la page Atelier montre chaque chose pour ce qu'elle est : une image, un son à écouter, des couleurs, du code. Une fiche n'est dite validée que si quelque chose le prouve. Le rangement du savoir est décrit dans [skills.md](docs/architecture/skills.md).
@@ -160,7 +163,7 @@ La fenêtre appelle le programme directement, sans passer par le réseau. Ce qu'
 | --- | --- | --- |
 | [`crates/ms-app`](crates/ms-app) | **La fenêtre** : films, montage, discussion avec l'IA, ses outils et ses modèles, atelier, réglages | Rust (egui) |
 | [`crates/`](crates) | **Le programme** : ouvre la fenêtre, sert l'API et l'icône, garde la file des rendus. **Le moteur 3D** ([`ms-scene`](crates/ms-scene)) dessine les scènes en volume | Rust |
-| [`crates/ms-mde-lang`](crates/ms-mde-lang) | **Le langage MDE** : `film.mdsl`, un texte court compilé en `film.json`, et la commande `mde-lang` | Rust, sans dépendance |
+| [`crates/ms-mde-lang`](crates/ms-mde-lang) | **Le langage MDE** : `film.mdsl`, le seul format d'un film, compilé pour les moteurs, et la commande `mde-lang` | Rust, sans dépendance |
 | [`editors/vscode-mdsl`](editors/vscode-mdsl) | **Couleurs et extraits** pour `film.mdsl` dans VS Code, Cursor ou Windsurf | JSON |
 | [`packages/`](packages) | **Les moteurs vidéo** : dessin, animation, contrôle, son | TypeScript |
 | [`apps/mcp-server/`](apps/mcp-server) | **La prise pour les IA** : les outils que Claude Code utilise | TypeScript |
@@ -168,7 +171,7 @@ La fenêtre appelle le programme directement, sans passer par le réseau. Ce qu'
 | [`scripts/`](scripts) | **Les commandes** : rendre, contrôler, parler, fabriquer le zip | JavaScript |
 | [`docs/`](docs) | Les explications. Les anciens plans sont dans [`docs/archives/`](docs/archives) | Texte |
 | [`benchmarks/`](benchmarks) | Les épreuves qui mesurent la qualité du travail d'une IA | JSON |
-| [`schemas/`](schemas), [`examples/`](examples) | Le format des films, et des exemples | JSON |
+| [`schemas/`](schemas), [`examples/`](examples) | Le format interne des moteurs, et des films d'exemple | JSON, MDE |
 
 Tes projets et tes films d'essai (`films/`, `entrainement/`) restent sur ton ordinateur et ne vont jamais sur GitHub. La base et les fichiers temporaires vont dans le dossier de données du système (`%LOCALAPPDATA%\MotionStudio` ou `~/.local/share/MotionStudio`).
 
@@ -197,7 +200,7 @@ Les règles sont dans [CONTRIBUTING.md](CONTRIBUTING.md). Quand une API, un outi
 ### Fabriquer le programme à télécharger
 
 ```powershell
-cargo build --release -p ms-runtime -p ms-scene -p ms-colis
+cargo build --release -p ms-runtime -p ms-scene -p ms-mde-lang -p ms-colis
 node scripts/make-package.mjs --program target/release/MotionStudio.exe --out paquet/MotionStudio
 node scripts/check-package.mjs paquet/MotionStudio
 ```
