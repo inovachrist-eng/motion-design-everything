@@ -798,6 +798,27 @@ pub fn commande(c: &str, ici: &Path, dossier: &Path) -> Avis {
 /// A tool of Motion Studio. All of them stay in the project and keep what they replace.
 pub fn outil(nom: &str) -> Avis {
     match nom {
+        "sound_make" => Demande(
+            l(
+                "Crée un son sur mesure en utilisant tes crédits ElevenLabs",
+                "Makes a custom sound using your ElevenLabs credits",
+            )
+            .into(),
+        ),
+        "sound_keep" => Note(
+            l(
+                "Rapporte un son libre dans l'atelier, avec sa licence",
+                "Brings back a free sound into the atelier, with its licence",
+            )
+            .into(),
+        ),
+        "sound_find" => Note(
+            l(
+                "Cherche un son dans l'atelier et les catalogues libres",
+                "Searches for a sound in the atelier and free catalogues",
+            )
+            .into(),
+        ),
         "download_media" => Note(
             l(
                 "Rapporte un média libre, avec sa licence",

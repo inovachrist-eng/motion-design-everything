@@ -94,7 +94,7 @@ export function writeFiles(root: string, changes: Change[]): string[] {
 }
 
 /** What a project without its film.mdsl is told: an old film in JSON is named, never read. */
-const missing = (root: string) => (fs.existsSync(path.join(root, 'film.json'))
+export const missing = (root: string) => (fs.existsSync(path.join(root, 'film.json'))
   ? 'This project has no film.mdsl. Its film.json is not read: write the film in film.mdsl, in the MDE language (get_skill "mde/film-mdsl").'
   : 'This project has no film.mdsl yet: write it with project_write, in the MDE language (get_skill "mde/film-mdsl").');
 
@@ -460,7 +460,7 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     const made = JSON.parse(stdout.trim().split(/\r?\n/).pop()!) as { sheet?: string; columns?: number; shots: { scene: string; t: number; file: string }[]; warnings?: string[] };
     if (!made.sheet) throw new Error('The preview made no picture');
     // The sound is checked with the pictures: what is off is said before the render, never after it.
-    const sound = scenes?.length || around ? undefined : await filmSound(root).then((r) => (r.notes.length ? r.notes.map((n) => n.say) : undefined), () => undefined);
+    const sound = scenes?.length || around ? undefined : await filmSound(root).then((r) => ('notes' in r && Array.isArray(r.notes) && r.notes.length ? r.notes.map((n) => n.say) : undefined), () => undefined);
     return [text({ film, ...(sound ? { sound } : {}), columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`), ...(made.warnings?.length ? { warnings: made.warnings } : {}) }), picture(made.sheet), { type: 'text', text: around ? 'Twelve pictures in a row. Does the movement read? A jump, a stop, an uneven gap between two pictures are corrected here.' : questionsFor(root) }];
   }));
 

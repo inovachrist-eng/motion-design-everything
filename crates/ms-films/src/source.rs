@@ -106,9 +106,19 @@ pub fn made_file(film: &Path) -> PathBuf {
         n => film.with_file_name(format!("{n}.{MADE}")),
     }
 }
-/// Whether this name is one of those files.
+/// Whether this name is a file made or kept by the program: `film.json`, `<name>.film.json`,
+/// `.film.json.sha256`, `.<name>.film.json.sha256`, `film.old-*.json`, `<name>.film.old-*.json`.
 pub fn is_made(name: &str) -> bool {
-    name == MADE || name.ends_with(&format!(".{MADE}"))
+    let n = name.to_ascii_lowercase();
+    if n == MADE || n.ends_with(&format!(".{MADE}")) {
+        return true;
+    }
+    if n == format!(".{MADE}.sha256")
+        || (n.starts_with('.') && n.ends_with(&format!(".{MADE}.sha256")))
+    {
+        return true;
+    }
+    n.ends_with(".json") && (n.starts_with("film.old-") || n.contains(".film.old-"))
 }
 
 /// The first text of a project.
@@ -286,7 +296,20 @@ mod tests {
         assert!(said.starts_with("- film.mdsl:3:"), "{said}");
         assert!(std::fs::read_to_string(&film).unwrap().contains("Un"));
         assert_eq!(made_file(&d.join("essai.mdsl")), d.join("essai.film.json"));
-        assert!(is_made("essai.film.json") && !is_made("film.old-20261230-111900.json"));
+        for made_name in [
+            "film.json",
+            "essai.film.json",
+            "film.old-20261230-111900.json",
+            "film.old-20261230-111900-2.json",
+            "essai.film.old-20261230-111900.json",
+            ".film.json.sha256",
+            ".essai.film.json.sha256",
+        ] {
+            assert!(is_made(made_name), "expected is_made({made_name}) = true");
+        }
+        for user_name in ["film.mdsl", "data.json", "notes.old-2026.json"] {
+            assert!(!is_made(user_name), "expected is_made({user_name}) = false");
+        }
         std::fs::remove_dir_all(d).unwrap();
     }
 

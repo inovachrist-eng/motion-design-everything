@@ -15,33 +15,12 @@ Only to maintain the code of `@motion-studio/artistique` or a site that already 
 - **Human Neural Voiceover per scene**: Uses `msedge-tts` (e.g. `fr-FR-HenriNeural`, `en-US-AndrewNeural`) with automatic scene duration calculation (`Math.max(minDuration, voiceDuration + 0.85s)`).
 - **Scales to 1h+ videos**: Chunked scene-by-scene rendering with SHA-256 content-addressed MP4 cache — constant RAM and instant re-renders when editing a single scene.
 
-## Spec Contract (`ArtistiqueVideoSpec`)
-```json
-{
-  "title": "Product Presentation",
-  "format": "16:9",
-  "theme": "light-editorial",
-  "fps": 30,
-  "voice": "fr-FR-HenriNeural",
-  "voiceRate": "+4%",
-  "scenes": [
-    {
-      "id": "intro",
-      "layout": "hero",
-      "badge": { "icon": "sparkles", "text": "INTRO" },
-      "title": "Build faster with Mapper",
-      "highlight": "Mapper",
-      "subtitle": "Dynamic multi-tenant backend.",
-      "voiceover": "Spoken narration for this chapter."
-    }
-  ]
-}
-```
+## Film format
+Films are written in **`film.mdsl`** using the `mde` skill (not in JSON). This skill only describes the internal `@motion-studio/artistique` runtime for maintaining its code or existing sites.
 
 ## Available Lucide Icons
 `database`, `layers`, `zap`, `shield`, `cpu`, `globe`, `code`, `terminal`, `sparkles`, `check`, `arrow-right`, `lock`, `rocket`, `activity`, `bot`, `server`, `clock`, `award`.
 
-## Execution via MCP
-1. Write the JSON spec file (e.g. `project/motion/spec.json`).
-2. Call MCP tool `render_artistique_video` with `spec_path`, `output_path`, and optional `beat_path`.
-3. Inspect the returned `previews` PNGs to verify typography, contrast, and alignment.
+## Execution
+1. To make or edit a film, write `film.mdsl` (see `mde/film-mdsl`) and let Motion Studio compile and render it.
+2. When maintaining the runtime itself, inspect `packages/artistique/src/` and its Vitest suite.

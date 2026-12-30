@@ -11,6 +11,23 @@
 # [values name]     the words a setting accepts: "english engine".
 
 # A layer, in any scene.
+[direction]
+genre genre =genre
+
+[values genre]
+tutorial tutorial
+product product
+ad ad
+social social
+documentary documentary
+story story
+music-video music-video
+data data
+lesson lesson
+trailer trailer
+event event
+ambient ambient
+
 [layer]
 place place =place
 margin marge

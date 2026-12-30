@@ -118,6 +118,11 @@ pub struct Done {
 /// Turns the English of every scene into the names of the engines.
 pub fn to_engine(root: &mut Value) -> Done {
     let mut done = Done::default();
+    if let Some(Value::Obj(direction)) = root.get_mut("direction") {
+        if let Some((_, g)) = direction.iter_mut().find(|(k, _)| k == "genre") {
+            word(g, "genre", "direction.genre", "genre", &mut done);
+        }
+    }
     if let Some(Value::Arr(scenes)) = root.get_mut("scenes") {
         for (i, scene) in scenes.iter_mut().enumerate() {
             let at = format!("scenes[{i}]");
@@ -307,8 +312,15 @@ fn word(v: &mut Value, list: &str, at: &str, key: &str, done: &mut Done) {
                 done.faults.push(english_word(at, s, en));
             } else if list != "use" {
                 let names: Vec<&str> = pairs.iter().map(|(en, _)| en.as_str()).collect();
-                let aide = crate::diag::suggest(s, names.iter().copied())
-                    .unwrap_or_else(|| format!("l'un de : {}", names.join(", ")));
+                let aide = if list == "genre" {
+                    match crate::diag::suggest(s, names.iter().copied()) {
+                        Some(sug) => format!("{sug} — l'un de : {}", names.join(", ")),
+                        None => format!("l'un de : {}", names.join(", ")),
+                    }
+                } else {
+                    crate::diag::suggest(s, names.iter().copied())
+                        .unwrap_or_else(|| format!("l'un de : {}", names.join(", ")))
+                };
                 done.faults.push(Fault {
                     path: at.into(),
                     code: "unknown-value",
@@ -316,6 +328,16 @@ fn word(v: &mut Value, list: &str, at: &str, key: &str, done: &mut Done) {
                     aide: Some(aide),
                 });
             }
+        }
+        other if list == "genre" && !matches!(other, Value::Str(_)) => {
+            let pairs = &words().values[list];
+            let names: Vec<&str> = pairs.iter().map(|(en, _)| en.as_str()).collect();
+            done.faults.push(Fault {
+                path: at.into(),
+                code: "unknown-value",
+                message: format!("« {key} » attend un nom de genre"),
+                aide: Some(format!("l'un de : {}", names.join(", "))),
+            });
         }
         _ => {}
     }

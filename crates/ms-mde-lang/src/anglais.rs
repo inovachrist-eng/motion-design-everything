@@ -51,6 +51,8 @@ const PAIRS: &[(&str, &str)] = &[
     ("un chemin ./fichier", "a path ./file"),
     ("une valeur", "a value"),
     ("l'un de : {0}", "one of: {0}"),
+    ("{0} — l'un de : {1}", "{0!} — one of: {1}"),
+    ("« {0} » attend un nom de genre", "\"{0}\" expects a genre name"),
     ("{0} attendu, reçu {1}", "expected {0!}, got {1!}"),
     ("« {0}… »", "\"{0}…\""),
     ("« {0} »", "\"{0}\""),

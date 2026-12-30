@@ -125,3 +125,8 @@ A linked memory, shared by all the projects. The lists are short: the AI opens i
 `preview_mde_scenes` returns `sheet`, a single light picture with all the requested moments (`at`).
 
 `get_skill` also opens a page of a guide: `mde/film`, `mde/recit`, `mde/medias`…
+
+### Sound tools & permissions (0.7.4)
+
+- `check_film_sound` compiles `film.mdsl` via `compileFilm(root)` before inspecting the film sound, returns compiler errors verbatim, and returns the `missing()` message when `film.mdsl` is absent instead of throwing `ENOENT`.
+- Permission policy (`crates/ms-agents/src/permis.rs`): `sound_make` requires confirmation (`Demande`) because it spends ElevenLabs credits; `sound_keep` and `sound_find` are logged (`Note`) like `download_media`.
