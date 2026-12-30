@@ -13,18 +13,18 @@ direction {
 scene boule "La boule tombe" 4s {
   narrationMode silent
   layer scene-3d {
-    sol studio
-    couleur #2b46f0
-    vue { position 0 1.6 7, regard 0 1.3 0 }
+    ground studio
+    color #2b46f0
+    view { position 0 1.6 7, lookAt 0 1.3 0 }
     object sphere {
-      matiere laque
-      couleur #ff4d12
+      material lacquer
+      color #ff4d12
       keyframe 0s { position 0 5 0 }
-      keyframe 0.6s { position 0 0 0, elan lance }
+      keyframe 0.6s { position 0 0 0, ease launch }
     }
   }
   layer ./titre.tsx {
-    de 0.8
+    from 0.8
     texte Bonjour
   }
 }

@@ -2,14 +2,14 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
-## [0.7.1]
+## [0.7.3]
 
 ### Added
 - **Fast, cue-aware preview & 3D telemetry.** `project_preview` defaults to `quality: "fast"` (`draft` profile), samples `--preview-multi` merged with scene `cue` times (or `at_pct`), cleans stale PNGs in `tmp/apercu/`, and returns 3D frustum-clipping, blown-out white, and DOM text-collision `warnings`.
 - **Longer waits, self-documenting tools & offline GeoJSON.** `wait_sec` max raised from 50 s to 300 s on `project_render_status` and `project_export`. `more_tools` returns parameter schemas for unlocked tools. New `project_geo` tool projects GeoJSON / Overpass coordinates to local metres with simplification and WGSL output.
-- **3D `scene-hdr` & WGSL upgrades.** Non-uniform keyframe scale (`taille: [x, y, z]`), `polygone` concave 2D extrusion (ear clipping), `params` (16 floats) and `donnees` storage buffer for WGSL `swarm` shaders, `// @include "./file.wgsl"` support, damped camera `shake` (`secousses`), `vitesse` / `temps` time-remapping, `ressort` and `bezier(...)` easing, parentable `light` (`suit`), and bilingual EN/FR 3D property aliases in `film.mdsl`.
-- **3D-to-2D bridge.** Sibling `.tsx` layers inside a `scene-3d` / `scene-hdr` scene receive `project([x, y, z])` and `anchors`.
-- **Sound 0.7.1.** Whole-film loudness mastering (`direction.loudness`, default −16 LUFS, peak −1 dBTP), simultaneous `audioTrack`/`soundtrack` + `music` + `soundbeds` + `cue`, per-cue `volume` (`dB` or linear) and `pitch`, atelier/file resolution on `cue`, removal of automatic transition whooshes, spectral sub-bass/transient/sync analysis in `check_sound`, and 7 new CC0 sounds in the starting atelier (`impact-sub-sismique`, `choc-metal-lourd`, `verin-hydraulique`, `whoosh-cinematique`, `montee-tension`, `ambiance-ville-vent`, `pulsation-100`).
+- **3D `scene-hdr` & WGSL upgrades.** Non-uniform keyframe scale (`size [x, y, z]`), `polygon` concave 2D extrusion (`contour`, ear clipping), `params` (16 floats) and `data` storage buffer for WGSL `swarm` shaders, `// @include "./file.wgsl"` support, damped camera `shake`, `speed` / `timeMap` time-remapping, `spring` and `bezier(...)` easing, and parentable `light` (`follow`), all registered in `schemas/mdsl-words.txt` (English-only `film.mdsl`).
+- **3D-to-2D bridge.** Sibling `.tsx` layers inside a `scene-3d` / `scene-hdr` scene receive `project([x, y, z])` and `anchors`, scoped per `<Scene>` so 2D scenes never inherit stale 3D state.
+- **Sound 0.7.3.** Whole-film loudness mastering (`direction.loudness`, default −16 LUFS, peak −1 dBTP), simultaneous `audioTrack`/`soundtrack` + `music` + `soundbeds` + `cue`, per-cue `volume` (`dB` or linear) and `pitch`, atelier/file resolution on `cue`, removal of automatic transition whooshes, spectral sub-bass/transient/sync analysis in `check_sound`, and 7 new CC0 sounds in the starting atelier (`impact-sub-sismique`, `choc-metal-lourd`, `verin-hydraulique`, `whoosh-cinematique`, `montee-tension`, `ambiance-ville-vent`, `pulsation-100`).
 
 ### Fixed
 - `project_get` excludes `tmp` and `partage` from the file listing.
@@ -18,6 +18,23 @@ All notable changes to **Motion Studio** are documented in this file.
 - The desktop assistant prompt clarifies that `.tsx`, `.wgsl`, and `donnees/*.json` are allowed alongside `film.mdsl`.
 - Per-scene Tailwind CSS compilation keeps unchanged scenes cached when a sibling scene changes.
 - Atelier accepts `.mdsl` and `.wgsl` files for reusable 3D bricks.
+
+## [0.7.2]
+
+### Changed
+- **`film.mdsl` is written in English only.** The words of the language were already English; now the settings and their values are too: `ground studio`, `material lacquer`, `ease launch`, `place bottom-left`, `from 1s`, `layer background { color #000 }`, `asset vase model ./vase.glb`. A French name (`matiere`, `fond`, `bas-gauche`, `de`…) is an error that gives the English word to write. `film.json` keeps the names of the engines: it is internal. The words are listed once, in `schemas/mdsl-words.txt`, read by the compiler and by what writes `film.mdsl` for you (`atelier_use`, a new film around a video).
+- **The settings are checked before the render.** In `scene-3d`, `scene-hdr`, `background`, `image` and `video`, an unknown setting or value is refused at its line, with the list of the right ones.
+- **The error codes are English**: `duplicate`, `unknown-name`, `unknown-prop`, `promise-broken`… (`mde-lang explain <code>`). The messages still follow `--lang`.
+- The checks of the render (Artistique) speak French by default and English with `--lang en`, like the rest of the language. Their advice is written in `film.mdsl`, not in JSON.
+- The page of the settings is `mde/settings` (it was `mde/film-json`), in English, with the settings of a layer and of the built-in layers.
+- `study_video` says how to read its `style.json` in `film.mdsl` (`data style ./donnees/style.json`, then `$data.style.colors.accent`). Its names are English: `colors`, `rhythm`, `texts`.
+
+### Fixed
+- A `film.json` written by someone is never written over: each one is kept beside the film under its own name, `film.old-<date>.json`. The program knows its own file by its content.
+- Two examples of the method were refused by the compiler (`framing`, `place`). Every `mdsl` block of the skills is now compiled by a test.
+
+### Removed
+- The resource `motion://schema/v6`, which served a JSON schema to AIs. The schema stays with the engine.
 
 ## [0.7.0]
 

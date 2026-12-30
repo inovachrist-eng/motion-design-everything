@@ -96,7 +96,7 @@ export function rolesOf(palette) {
   const accent = read(palette.filter((c) => c.part >= 0.002 && c.vif >= 0.07).sort((a, b) => b.vif * b.part ** 0.25 - a.vif * a.part ** 0.25), 2.4, texte);
   const plan = palette.slice(1).find((c) => c.couleur !== accent && contrast(c.couleur, fond) < 2 && c.part > 0.02)?.couleur ?? fond;
   const second = read(palette.filter((c) => ![accent, texte, plan].includes(c.couleur)), 4.5, texte);
-  return { fond, plan, texte, second, accent };
+  return { background: fond, surface: plan, text: texte, secondary: second, accent };
 }
 
 async function framesOf(file, from, sec) {
@@ -133,18 +133,19 @@ export async function studyVideo({ video, project, nom = 'reference', de = 0, a 
   const calm = moves.filter((m) => m < 0.004).length / Math.max(1, moves.length);
   const sampled = frames.filter((_, i) => i % Math.max(1, Math.round(frames.length / 160)) === 0);
   const palette = paletteOf(sampled);
-  const couleurs = rolesOf(palette);
-  const rythme = {
-    plans: shots.length, planMedian: round(median(lasts)), planCourt: round(Math.min(...lasts)), planLong: round(Math.max(...lasts)),
-    plansParMinute: round((shots.length / (frames.length / fps)) * 60, 1), mouvement: round(median(moves) * 100, 2), immobile: round(calm),
+  // style.json is read in film.mdsl as $data.style.colors.accent: its names are English, like the language.
+  const colors = rolesOf(palette);
+  const rhythm = {
+    shots: shots.length, medianShot: round(median(lasts)), shortestShot: round(Math.min(...lasts)), longestShot: round(Math.max(...lasts)),
+    shotsPerMinute: round((shots.length / (frames.length / fps)) * 60, 1), movement: round(median(moves) * 100, 2), still: round(calm),
   };
   const root = path.resolve(project);
   for (const d of ['donnees', 'tmp']) fs.mkdirSync(path.join(root, d), { recursive: true });
   const target = path.join(root, 'donnees', 'style.json');
   const before = fs.existsSync(target) ? JSON.parse(fs.readFileSync(target, 'utf8')) : undefined;
   // The texts are read by eye on the sheet: what someone already chose stays.
-  const textes = before?.textes ?? { police: 'MDE Affiche', taille: Math.round(Math.min(...taille) >= 1000 ? 150 : 130), y: taille[1] > taille[0] ? 0.68 : 0.84 };
-  fs.writeFileSync(target, `${JSON.stringify({ couleurs, rythme, textes }, null, 2)}\n`);
+  const texts = before?.texts ?? { font: 'MDE Affiche', size: Math.round(Math.min(...taille) >= 1000 ? 150 : 130), y: taille[1] > taille[0] ? 0.68 : 0.84 };
+  fs.writeFileSync(target, `${JSON.stringify({ colors, rhythm, texts }, null, 2)}\n`);
 
   const sheet = path.join(root, 'tmp', `${nom}-planche.jpg`);
   const pick = shots.length <= 20 ? shots : Array.from({ length: 20 }, (_, i) => shots[Math.round((i * (shots.length - 1)) / 19)]);
@@ -155,7 +156,7 @@ export async function studyVideo({ video, project, nom = 'reference', de = 0, a 
   await run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(from), '-i', file, '-an', '-vf', `fps=${fps},select='${at.map((n) => `eq(n,${n})`).join('+')}',scale=${tall ? '200:-2' : '360:-2'},tile=${across}x${Math.ceil(pick.length / across)}:padding=6`, '-frames:v', '1', '-fps_mode', 'vfr', '-q:v', '4', sheet], { maxBuffer: 1 << 24 });
   return {
     ok: true, resume: `${shots.length} shot${shots.length > 1 ? 's' : ''} in ${round(frames.length / fps, 1)} s, a change every ${round((frames.length / fps) / shots.length, 1)} s`,
-    taille, son, couleurs, rythme, plans: shots.slice(0, 40).map((s) => [s.de, s.sec]), palette: palette.slice(0, 8), style: 'donnees/style.json', planche: sheet,
+    taille, son, colors, rhythm, plans: shots.slice(0, 40).map((s) => [s.de, s.sec]), palette: palette.slice(0, 8), style: 'donnees/style.json', planche: sheet,
   };
 }
 

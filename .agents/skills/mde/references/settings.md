@@ -1,6 +1,6 @@
 # Every setting a film accepts
 
-The dictionary of the names used in `film.mdsl`. The page [film.md](film.md) is enough to start; this one serves when you look for a precise setting. How to write: [film-mdsl.md](film-mdsl.md). An unknown name in a layer is refused with the list of the right ones.
+The dictionary of the names used in `film.mdsl`, all in English: the language refuses the internal names of the engines (`matiere`, `fond`, `bas-gauche`…) and gives the English word. The page [film.md](film.md) is enough to start; this one serves when you look for a precise setting. How to write: [film-mdsl.md](film-mdsl.md). An unknown name in a layer is refused with the list of the right ones.
 
 ## At the top
 
@@ -18,7 +18,7 @@ The dictionary of the names used in `film.mdsl`. The page [film.md](film.md) is 
 | `soundtrack` | `./voix/musique.wav` | The soundtrack, as it is. May coexist with `music`, `soundbeds` and `cue` |
 | `audioTrack` | `./voix/voix.wav` | The voice, with `syncMode audioTrack` and `voiceSource audioTrack`. May coexist with `music`, `soundbeds` and `cue` |
 | `music` | `{ path ./medias/fond.mp3, volume 0.11 }` | **Background** music, looped: fades in over 1.5 s and ducks under the voice |
-| `soundbeds` | `[{ fromScene rue, toScene port, src ./medias/vent.mp3, volume 0.08, fadeSec 0.6 }]` | An ambience from one scene to another |
+| `soundbeds` | `[{ fromScene street, toScene harbour, src ./medias/vent.mp3, volume 0.08, fadeSec 0.6 }]` | An ambience from one scene to another |
 | `sfx` | `true`, `false` | Automatic sound effects at the transitions |
 | `captions` | `true`, `false` | Subtitles of the voice |
 | `defaultTransition` | `{ type dissolve, duration 0.4 }` | The transition when a scene says nothing about it |
@@ -27,8 +27,8 @@ The simplest for a film with voice and music: mix the two beforehand, and give t
 
 ## Files
 
-- `asset rue image ./medias/rue.jpg`; types `image`, `video`, `audio`, `modele`. Read as `$assets.rue`.
-- `data ventes ./donnees/ventes.json`. Read as `$data.ventes.paris.0`. A transcription of the voice goes here: `$voice.budget` gives the second when this word is said, `"$voice.budget#2"` the second time.
+- `asset street image ./medias/street.jpg`; types `image`, `video`, `audio`, `model`. Read as `$assets.street`.
+- `data sales ./donnees/sales.json`. Read as `$data.sales.paris.0`. A transcription of the voice goes here: `$voice.budget` gives the second when this word is said, `"$voice.budget#2"` the second time.
 
 ## A scene
 
@@ -43,7 +43,21 @@ A scene lasts a whole number of pictures: at 60 pictures per second, a duration 
 
 ## A layer
 
-`layer <what> { … }`, where what is an item of the atelier, `./fichier.tsx`, `image`, `video`, `fond`, `scene-3d` or `scene-hdr`. `place`, `marge`, `style`, `de` and `a` belong to the layer; everything else goes to the component.
+`layer <what> { … }`, where what is an item of the atelier, `./file.tsx`, `image`, `video`, `background`, `scene-3d` or `scene-hdr`. `place`, `margin`, `style`, `from` and `to` belong to the layer; everything else goes to the component.
+
+| Setting of the layer | Values |
+| --- | --- |
+| `place` | `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`. Without it, the component fills the picture |
+| `margin` | the space to the edge, in pixels (110 by default) |
+| `from`, `to` | the seconds of the scene between which it is shown |
+| `style` | CSS |
+
+| Built-in layer | Its settings |
+| --- | --- |
+| `image` | `src`, `focus` (the point kept visible, `50% 50%`), `zoom` (0.08 is slow) |
+| `video` | `src`, `start` (the second of the video to start from), `focus`, `zoom` |
+| `background` | `color`, `toColor` (for a gradient), `angle` |
+| `scene-3d`, `scene-hdr` | [scene-3d.md](scene-3d.md), [scene-hdr.md](scene-hdr.md) |
 
 Each component receives, besides its settings:
 

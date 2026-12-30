@@ -2802,7 +2802,7 @@ dependencies = [
 
 [[package]]
 name = "ms-agents"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -2818,7 +2818,7 @@ dependencies = [
 
 [[package]]
 name = "ms-analyzer"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "hex",
  "ms-core",
@@ -2829,7 +2829,7 @@ dependencies = [
 
 [[package]]
 name = "ms-api"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "axum",
  "ms-analyzer",
@@ -2849,7 +2849,7 @@ dependencies = [
 
 [[package]]
 name = "ms-app"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "eframe",
  "image",
@@ -2869,7 +2869,7 @@ dependencies = [
 
 [[package]]
 name = "ms-colis"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "dirs",
  "eframe",
@@ -2888,7 +2888,7 @@ dependencies = [
 
 [[package]]
 name = "ms-core"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "chrono",
  "serde",
@@ -2899,7 +2899,7 @@ dependencies = [
 
 [[package]]
 name = "ms-db"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "hex",
  "ms-core",
@@ -2911,7 +2911,7 @@ dependencies = [
 
 [[package]]
 name = "ms-films"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "dirs",
  "hex",
@@ -2940,11 +2940,11 @@ dependencies = [
 
 [[package]]
 name = "ms-mde-lang"
-version = "0.7.1"
+version = "0.7.3"
 
 [[package]]
 name = "ms-metrics"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "chrono",
  "ms-core",
@@ -2954,7 +2954,7 @@ dependencies = [
 
 [[package]]
 name = "ms-runtime"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "axum",
  "ms-api",
@@ -2974,7 +2974,7 @@ dependencies = [
 
 [[package]]
 name = "ms-scene"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2989,7 +2989,7 @@ dependencies = [
 
 [[package]]
 name = "ms-style"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "eframe",
  "image",
@@ -2999,7 +2999,7 @@ dependencies = [
 
 [[package]]
 name = "ms-worker-host"
-version = "0.7.1"
+version = "0.7.3"
 dependencies = [
  "hex",
  "ms-core",

@@ -15,7 +15,7 @@ origine: Motion Studio
 
 ```mdsl
 layer mots-portes-par-la-voix {
-  place centre
+  place center
   phrase "Le pain respire"
   fort respire
   taille 150

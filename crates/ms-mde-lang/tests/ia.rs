@@ -46,15 +46,15 @@ fn a_typed_template_refuses_what_it_does_not_declare() {
         ("texte A, taille 900", "type", "entre 40 et 200"),
         ("texte A, ton nuit", "type", "l'un de : neon, papier"),
         ("texte 3", "type", "un texte"),
-        ("txte A", "parametre-inconnu", "texte"),
-        ("taille 50", "parametre-manquant", "texte: text"),
+        ("txte A", "unknown-parameter", "texte"),
+        ("taille 50", "missing-parameter", "texte: text"),
     ] {
         let o = out(&format!(
             "mde 5\n{TITRE}scene a \"A\" 2s {{\n  include titre {{ {args} }}\n}}"
         ));
         // Une seule erreur : le corps du modèle n'est pas lu après une faute dans ses arguments.
         assert!(
-            codes(&o).iter().filter(|c| **c != "inutilise").count() <= 2,
+            codes(&o).iter().filter(|c| **c != "unused").count() <= 2,
             "{args}: {:?}",
             codes(&o)
         );
@@ -93,7 +93,7 @@ const EXTERN: &str =
 #[test]
 fn an_extern_checks_every_layer_of_its_component() {
     let ok = film(&format!(
-        "mde 5\n{EXTERN}scene a \"A\" 2s {{\n  layer ./titre.tsx {{ de 1s, texte Bonjour, couleur #ff4d12 }}\n  layer autre {{ nimporte quoi }}\n}}"
+        "mde 5\n{EXTERN}scene a \"A\" 2s {{\n  layer ./titre.tsx {{ from 1s, texte Bonjour, couleur #ff4d12 }}\n  layer autre {{ nimporte quoi }}\n}}"
     ));
     assert!(ok.contains(r#""de":1"#));
     let o = out(&format!(
@@ -101,8 +101,8 @@ fn an_extern_checks_every_layer_of_its_component() {
     ));
     let mut c = codes(&o);
     c.sort_unstable();
-    assert_eq!(c, ["prop-inconnue", "prop-manquante", "type", "type"]);
-    let unknown = o.diags.iter().find(|d| d.code == "prop-inconnue").unwrap();
+    assert_eq!(c, ["missing-prop", "type", "type", "unknown-prop"]);
+    let unknown = o.diags.iter().find(|d| d.code == "unknown-prop").unwrap();
     assert_eq!((unknown.line, unknown.col), (4, 23));
     assert!(unknown.aide.as_deref().unwrap_or("").contains("texte"));
 }
@@ -110,7 +110,7 @@ fn an_extern_checks_every_layer_of_its_component() {
 #[test]
 fn an_extern_sees_the_props_of_default_layer() {
     let j = film(&format!(
-        "mde 5\n{EXTERN}default layer ./titre.tsx {{ texte Bonjour }}\nscene a \"A\" 2s {{ layer ./titre.tsx {{ de 1s }} }}"
+        "mde 5\n{EXTERN}default layer ./titre.tsx {{ texte Bonjour }}\nscene a \"A\" 2s {{ layer ./titre.tsx {{ from 1s }} }}"
     ));
     assert!(j.contains(r#""texte":"Bonjour""#), "{j}");
 }
@@ -137,13 +137,13 @@ fn an_extern_needs_types() {
 #[test]
 fn names_never_read_are_reported() {
     let o = out(
-        "mde 5\nlet a = 1\nlet _garde = 2\nlet lu = 3\ntemplate t() { }\nasset rue image ./r.jpg\nasset pris image ./p.jpg\ndata v ./v.json\nextern ./x.tsx { t: text }\nscene s \"S\" 1s { layer image { src $assets.pris, n $lu } }",
+        "mde 5\nlet a = 1\nlet _garde = 2\nlet lu = 3\ntemplate t() { }\nasset rue image ./r.jpg\nasset pris image ./p.jpg\ndata v ./v.json\nextern ./x.tsx { t: text }\nscene s \"S\" 1s { layer ./y.tsx { src $assets.pris, n $lu } }",
     );
     let found: Vec<String> = o
         .diags
         .iter()
         .map(|d| {
-            assert_eq!(d.code, "inutilise");
+            assert_eq!(d.code, "unused");
             assert!(!d.is_error());
             d.message.clone()
         })
@@ -217,7 +217,7 @@ fn a_spread_takes_a_block_and_written_keys_win() {
 
 #[test]
 fn a_spread_in_a_layer_goes_to_the_layer_and_its_props() {
-    let j = film("let base = { de 1s, texte Bonjour }\nmde 5\nscene a \"A\" 1s { layer ./t.tsx { ..$base } }");
+    let j = film("let base = { from 1s, texte Bonjour }\nmde 5\nscene a \"A\" 1s { layer ./t.tsx { ..$base } }");
     assert!(
         j.contains(r#""de":1"#) && j.contains(r#""props":{"texte":"Bonjour"}"#),
         "{j}"
@@ -232,7 +232,7 @@ fn match_chooses_one_case() {
         "{j}"
     );
     let o = out("let s = nuit\nfond match $s { neon #000, papier #fff }");
-    assert_eq!(codes(&o)[0], "match-sans-cas");
+    assert_eq!(codes(&o)[0], "match-without-case");
     assert!(o.diags[0].message.contains("« neon », « papier »"));
 }
 
@@ -264,7 +264,7 @@ fn promises_are_checked_on_the_film() {
     let broken: Vec<_> = o
         .diags
         .iter()
-        .filter(|d| d.code == "promesse-non-tenue")
+        .filter(|d| d.code == "promise-broken")
         .collect();
     assert_eq!(
         broken.len(),
@@ -302,7 +302,7 @@ fn kept_promises_say_nothing() {
 fn a_promise_is_written_apart_and_with_known_words() {
     assert_eq!(
         codes(&out("mde 5\npromise \"x\" { fps 30 }")),
-        ["promesse-ici"]
+        ["promise-here"]
     );
     let o = compile_file(&folder(
         "mots",
@@ -310,7 +310,7 @@ fn a_promise_is_written_apart_and_with_known_words() {
         Some("promise \"x\" { max-duree 3s }"),
     ))
     .unwrap();
-    assert_eq!(codes(&o), ["promesse"]);
+    assert_eq!(codes(&o), ["promise"]);
 }
 
 /// Les exemples de « Say what is accepted » se compilent sans erreur.
@@ -328,7 +328,7 @@ fn the_typed_example_of_the_guide_compiles() {
         .next()
         .unwrap();
     let o = out(&format!(
-        "{block}\nmde 5\nscene a \"A\" 2s {{ include carte {{ titre Bonjour }} }}"
+        "{block}\nmde 5\nscene a \"A\" 2s {{ include card {{ title Hello }} }}"
     ));
     assert!(
         o.diags.is_empty(),

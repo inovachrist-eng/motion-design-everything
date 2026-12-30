@@ -75,19 +75,19 @@ let orange = #ff4d12
 scene boules "Trois boules tombent" 4s {
   narrationMode silent
   layer scene-3d {
-    sol studio
-    couleur #2b46f0
-    vue { position 0 1.6 7, regard 0 1.3 0 }
+    ground studio
+    color #2b46f0
+    view { position 0 1.6 7, lookAt 0 1.3 0 }
     for i in 0..3 {
       object sphere {
-        matiere laque
-        couleur $orange
+        material lacquer
+        color $orange
         keyframe ($i * 0.5s) { position (($i - 1) * 1.5m) 5m 0 }
-        keyframe ($i * 0.5s + 0.5s) { position (($i - 1) * 1.5m) 0 0, elan lance }
+        keyframe ($i * 0.5s + 0.5s) { position (($i - 1) * 1.5m) 0 0, ease launch }
       }
     }
   }
-  layer ./titre.tsx { de 0.8s, texte Bonjour }
+  layer ./titre.tsx { from 0.8s, texte Bonjour }
 }
 ```
 
@@ -102,7 +102,7 @@ Ce que le langage apporte :
 | **Unités et calculs** | `600ms`, `2min`, `20cm`, `90deg`, et `($i * 0.5s)` calculé avant le rendu. Une unité qui ne va pas avec le réglage est signalée |
 | **Des erreurs claires** | La ligne, la colonne, ce qui ne va pas et comment le corriger, en français ou en anglais (`--lang en`). Une clé écrite deux fois est une erreur |
 | **Du code dedans** | Composants (`./titre.tsx`), HTML, CSS et shaders WGSL, par leur chemin ou entre accents graves, gardés à l'identique |
-| **Sûr pour les IA** | Paramètres typés (`taille: number 40..200`), composants décrits avec `extern`, un avertissement pour chaque nom jamais lu, `match`, `..$base`, et `mde-lang explain` pour chaque erreur |
+| **Sûr pour les IA** | Paramètres typés (`size: number 40..200`), composants décrits avec `extern`, un avertissement pour chaque nom jamais lu, `match`, `..$base`, et `mde-lang explain` pour chaque erreur |
 | **Tes promesses** | `film.promises.mdsl` garde ce que tu as demandé (`max-duration 60s`, `format 9:16`). Chaque film est vérifié dessus, et l'IA ne peut pas le changer |
 | **Une seule source** | `film.mdsl` est ce que toi, l'IA et la fenêtre écrivez. `film.json` est un fichier interne que le programme en fabrique : personne ne l'écrit, et un film resté en JSON est refusé avec un message clair |
 

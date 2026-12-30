@@ -13,18 +13,18 @@ direction {
 scene losange "Le losange devient un cube" 2s {
   narrationMode silent
   layer scene-3d {
-    sol studio
-    couleur #f4eee2
-    eclat 0.12
-    flou_mouvement 0.5
-    vue { position 0 2.8 9, regard 0 1.5 0 }
-    swarm voile {
+    ground studio
+    color #f4eee2
+    shine 0.12
+    motionBlur 0.5
+    view { position 0 2.8 9, lookAt 0 1.5 0 }
+    swarm veil {
       code ./losange.wgsl
-      nombre 97
-      fil 96
-      couleur #ff4d12
-      opaque 1
-      brillance 0.3
+      count 97
+      segments 96
+      color #ff4d12
+      opacity 1
+      gloss 0.3
     }
   }
 }

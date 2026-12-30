@@ -23,7 +23,7 @@ describe('the study of a video', () => {
   it('gives colours that can be read on their background, light or dark', () => {
     for (const [ground, word] of [[[16, 18, 24], [240, 240, 236]], [[244, 240, 230], [24, 22, 20]]] as [[number, number, number], [number, number, number]][]) {
       const roles = rolesOf(paletteOf([frame((x, y) => (y > 30 ? word : x > 56 ? [255, 90, 30] : ground))]));
-      expect(contrast(roles.texte, roles.fond)).toBeGreaterThan(7);
+      expect(contrast(roles.text, roles.background)).toBeGreaterThan(7);
       expect(roles.accent).toBe('#ff5a1e');
     }
   });

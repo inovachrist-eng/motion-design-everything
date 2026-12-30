@@ -10,7 +10,7 @@ They are the subject. The drawing serves their sentence; it does not cover it.
 
 - **Read the sheet:** each square is a tenth. The middle of the face gives `visage { x 0.5, y 0.4 }`, to put in each `presentateur`.
 - **Read again what is said** (`passages[].dit`). A sentence that failed or is repeated: run again with `remove`. A useful breath cut off: `keep`. The original video is never touched.
-- **The words.** `mots.par` says where they come from. `entendus` (heard) or `donnes` (given): `$voice.mot` is exact. `repartis` (spread): within a tenth of a second, sometimes half a second; look before aligning a hit. `aucun` (none): ask the person for their text, or whether the listening program may be installed (`install_hearing`, 199 MB, once, the voice stays on the computer). Never without their yes.
+- **The words.** `mots.par` says where they come from. `entendus` (heard) or `donnes` (given): `$voice.mot` is exact. `repartis` (spread): within a tenth of a second, sometimes half a second; look before aligning a hit. `none` (none): ask the person for their text, or whether the listening program may be installed (`install_hearing`, 199 MB, once, the voice stays on the computer). Never without their yes.
 - `pause: 0.45` gives a lively rhythm. For a calm story, 0.8.
 
 ## 2. Write the score
@@ -22,23 +22,23 @@ One line per sentence, before touching film.mdsl:
 | They say | Show | They stand |
 | --- | --- | --- |
 | something to someone, an emotion, a confession | nothing: them, and their words | `plein`, or `serre` for the sentence that counts |
-| a number | `grand-chiffre`, or `courbe` if it evolves | `gauche` |
+| a number | `grand-chiffre`, or `courbe` if it evolves | `left` |
 | a screen, a gesture in a program | `ecran-montre`, their real capture | `bulle` |
-| code, a command | `code-qui-s-ecrit`, three to six real lines | `gauche` |
+| code, a command | `code-qui-s-ecrit`, three to six real lines | `left` |
 | a before and an after | `avant-apres` | `parti` |
 | a sound, their voice, music | `onde-sonore` | `bulle` |
 | the sentence to remember | `carton`, one to five words | underneath, still speaking |
 | a place, a period, a crowd | `scene-3d`, a real photo | `parti`, then they come back |
-| an object, an idea of their own | draw it, custom | `gauche` or `droite` |
+| an object, an idea of their own | draw it, custom | `left` or `right` |
 
 **Most sentences need nothing.** A drawing every 4 to 8 seconds is enough; in between, their face carries the film.
 
 ## 3. Edit
 
 ```mdsl
-layer fond {
-  couleur $data.style.couleurs.plan
-  vers $data.style.couleurs.fond
+layer background {
+  color $data.style.colors.surface
+  toColor $data.style.colors.background
 }
 layer presentateur {
   video $assets.moi-2
@@ -47,8 +47,8 @@ layer presentateur {
   cadres [{ a 0, cadre plein }, { a 3.1, cadre gauche }, { a 7.9, cadre serre }]
 }
 layer code-qui-s-ecrit {
-  de 3.3
-  a 7.8
+  from 3.3
+  to 7.8
   code "…"
   x 0.45
   largeur 0.52
@@ -63,9 +63,9 @@ layer sous-titres {
 - **Keep `coupes`.** At each silence removed, the frame tightens or widens a little: the jump becomes a choice.
 - **The drawing arrives 0.1 to 0.2 s before the word**, never after. The person moves aside first, the drawing enters next, it leaves before they come back.
 - One drawing at a time. During a `carton`, or when the screen already writes the sentence, `sous-titres` keeps quiet (`cacher`).
-- A `fond` under the person: it appears as soon as they make room.
+- A `background` under the person: it appears as soon as they make room.
 - The first shot is the person, saying the strongest sentence. No animated title before.
-- Vertical (9:16): `haut` and `bas` in place of `gauche` and `droite`. Keep the bottom fifth and the right edge free: the phone puts its buttons there.
+- Vertical (9:16): `top` and `bottom` in place of `left` and `right`. Keep the bottom fifth and the right edge free: the phone puts its buttons there.
 - **Their voice comes first.** Music stays 18 to 20 dB below; a sound effect only when something large lands.
 
 ## 4. A style that changes in one file

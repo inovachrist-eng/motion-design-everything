@@ -45,7 +45,7 @@ Reference points that worked well, not laws. When the vision of the project asks
 | `reveal` | An element outside the frame changes the meaning |
 | `rack` | Two planes answer each other |
 
-Small text to read asks for `framing: "close"`: `push` alone is not always enough.
+Small text to read asks for `framing close`: `push` alone is not always enough.
 
 ## Diagrams
 

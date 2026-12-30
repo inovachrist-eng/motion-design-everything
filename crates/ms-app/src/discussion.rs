@@ -114,7 +114,7 @@ pub fn consigne(p: &Poste) -> String {
     let mut c = format!(
         "Tu travailles dans Motion Studio, un logiciel qui fait des vidéos. Le film ouvert est dans {} ; son id, pour les outils project_*, est {}. \
 Son fichier film.mdsl décrit tout, dans le langage de Motion Studio : le titre (title), la direction, et les plans, écrits « scene nom \"Titre\" 4s {{ … }} », \
-avec leur voix (voiceover), leurs calques (layer) et leurs repères (cue). film.mdsl remplace film.json (écrire film.json ou film.promises.mdsl est refusé) ; \
+avec leur voix (voiceover), leurs calques (layer) et leurs repères (cue). Ce langage s'écrit tout en anglais : les mots, les réglages et leurs valeurs (ground studio, material lacquer, place bottom-left, from 1s) ; un nom français est refusé avec le mot anglais à écrire. film.mdsl remplace film.json (écrire film.json ou film.promises.mdsl est refusé) ; \
 project_write écrit librement les composants du projet (.tsx), les shaders (.wgsl) et les données (donnees/*.json). L'idée de la personne est dans VISION.md. \
 Regarde le film avant de le changer. Change seulement ce qui est demandé, et garde un film.mdsl qui se compile. \
 Si tu as les outils de Motion Studio (directement comme get_skill, ou via voir_outils / appeler_outil), commence par lire son guide avec get_skill. \

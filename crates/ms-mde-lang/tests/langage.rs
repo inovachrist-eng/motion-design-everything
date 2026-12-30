@@ -87,20 +87,20 @@ scene boule "La boule tombe" 4s {
   narrationMode silent
   cue 1.2s pop-card
   layer scene-3d {
-    sol studio
-    vue { position 0 1.6 7, regard 0 1.3 0 }
+    ground studio
+    view { position 0 1.6 7, lookAt 0 1.3 0 }
     object sphere {
-      matiere laque
+      material lacquer
       keyframe 0s { position 0 5 0 }
-      keyframe 600ms { position 0 0 0, elan lance }
+      keyframe 600ms { position 0 0 0, ease launch }
     }
-    swarm points { nombre 2000 }
+    swarm points { count 2000 }
     light { position 1 2 3 }
     waypoint 0s { position 0 1 5 }
   }
   layer ./titre.tsx {
-    de 0.8s
-    place bas
+    from 0.8s
+    place bottom
     texte Bonjour
   }
 }
@@ -129,7 +129,7 @@ scene boule "La boule tombe" 4s {
 #[test]
 fn a_prop_named_like_a_layer_key_goes_in_props() {
     same(
-        "scene a { layer ./carte.tsx { de 1s\n props { place Paris } } }",
+        "scene a { layer ./carte.tsx { from 1s\n props { place Paris } } }",
         r#"{ "scenes": [{ "id": "a", "layers": [{ "use": "./carte.tsx", "de": 1, "props": { "place": "Paris" } }] }] }"#,
     );
 }
@@ -181,12 +181,12 @@ scene b 2s { narrationMode voice }
 
 #[test]
 fn units_are_converted_and_checked() {
-    same("scene a 1.5min { layer scene-3d { object boite { taille 20cm, tourne 0 (pi * 1rad / pi) 0 } } }",
+    same("scene a 1.5min { layer scene-3d { object box { size 20cm, rotate 0 (pi * 1rad / pi) 0 } } }",
         r#"{ "scenes": [{ "id": "a", "durationSec": 90, "layers": [{ "use": "scene-3d", "props": { "objets": [{ "forme": "boite", "taille": 0.2, "tourne": [0, 57.29577951308232, 0] }] } }] }] }"#);
-    assert_eq!(warnings("scene a 4m"), vec!["unite"]);
+    assert_eq!(warnings("scene a 4m"), vec!["unit"]);
     assert_eq!(
-        warnings("scene a { layer scene-3d { object boite { position 0 1s 0 } } }"),
-        vec!["unite"]
+        warnings("scene a { layer scene-3d { object box { position 0 1s 0 } } }"),
+        vec!["unit"]
     );
 }
 
@@ -199,7 +199,7 @@ fn trigonometry_is_in_degrees_like_film_json() {
 #[test]
 fn errors_say_where_and_what_to_do() {
     // Une clé donnée deux fois.
-    assert_eq!(errors("fps 30\nfps 24"), vec![("doublon".to_string(), 2)]);
+    assert_eq!(errors("fps 30\nfps 24"), vec![("duplicate".to_string(), 2)]);
     // Un nom inconnu, avec la correction proposée.
     let out = compile_source(
         "let couleur = #fff\nscene a { layer x { c $coleur } }",
@@ -209,7 +209,7 @@ fn errors_say_where_and_what_to_do() {
     let d = out
         .diags
         .iter()
-        .find(|d| d.code == "nom-inconnu")
+        .find(|d| d.code == "unknown-name")
         .expect("une erreur");
     assert_eq!(d.line, 2);
     assert!(
@@ -219,23 +219,25 @@ fn errors_say_where_and_what_to_do() {
     );
     // Une formule du moteur écrite comme un calcul : l'aide dit de la mettre entre guillemets.
     let out = compile_source("tourne (sin(t * 3))", "film.mdsl", None);
-    assert!(out.diags.iter().any(
-        |d| d.code == "calcul" && d.aide.as_deref().unwrap_or_default().contains("guillemets")
-    ));
+    assert!(out
+        .diags
+        .iter()
+        .any(|d| d.code == "calculation"
+            && d.aide.as_deref().unwrap_or_default().contains("guillemets")));
     // Un raccourci au mauvais endroit.
     assert_eq!(
         errors("object sphere { taille 1 }"),
-        vec![("mal-place".to_string(), 1)]
+        vec![("misplaced".to_string(), 1)]
     );
     // Un bloc jamais fermé est signalé à son ouverture.
     assert_eq!(
         errors("scene a {\n  layer x {\n"),
-        vec![("accolade".to_string(), 2), ("accolade".to_string(), 1)]
+        vec![("brace".to_string(), 2), ("brace".to_string(), 1)]
     );
     // Un modèle appelé avec un paramètre mal écrit.
     let e = errors("template t(texte) { a $texte }\ninclude t { txte 1 }");
-    assert!(e.iter().any(|(c, _)| c == "parametre-inconnu"), "{e:?}");
-    assert!(e.iter().any(|(c, _)| c == "parametre-manquant"), "{e:?}");
+    assert!(e.iter().any(|(c, _)| c == "unknown-parameter"), "{e:?}");
+    assert!(e.iter().any(|(c, _)| c == "missing-parameter"), "{e:?}");
     // Plusieurs fautes sont toutes rapportées, pas seulement la première.
     assert_eq!(errors("a\nb 1\nc\n").len(), 2);
 }
@@ -292,7 +294,7 @@ fn a_film_imports_only_from_its_own_folder() {
     std::fs::create_dir_all(&film).unwrap();
     std::fs::write(
         film.join("commun.mdsl"),
-        "let accent = #ff4d12\ntemplate fond(c) { layer fond { couleur $c } }",
+        "let accent = #ff4d12\ntemplate fond(c) { layer background { color $c } }",
     )
     .unwrap();
     std::fs::write(root.join("dehors.mdsl"), "let x = 1").unwrap();
@@ -323,7 +325,7 @@ fn a_film_imports_only_from_its_own_folder() {
 #[test]
 fn injected_code_is_kept_exactly() {
     // Un bloc : le retrait de la fermeture est ôté, le reste est gardé tel quel.
-    let text = "scene a {\n  layer scene-hdr {\n    swarm traits {\n      code ```\n        fn forme(k: f32, s: f32, t: f32) -> vec3f {\n          return vec3f(k, s, t);\n        }\n        ```\n    }\n  }\n}";
+    let text = "scene a {\n  layer scene-hdr {\n    swarm lines {\n      code ```\n        fn forme(k: f32, s: f32, t: f32) -> vec3f {\n          return vec3f(k, s, t);\n        }\n        ```\n    }\n  }\n}";
     let out = compile_source(text, "film.mdsl", None);
     assert!(
         out.ok(),
@@ -357,7 +359,7 @@ fn injected_code_is_kept_exactly() {
     // Une ligne moins en retrait que la fermeture est une erreur, pas un texte tronqué.
     assert_eq!(
         errors("code ```\nx\n  ```").first().map(|e| e.0.as_str()),
-        Some("texte-ouvert")
+        Some("open-text")
     );
 }
 
@@ -417,7 +419,7 @@ fn words_without_quotes_are_reported() {
         None,
     );
     let codes: Vec<&str> = out.diags.iter().map(|d| d.code).collect();
-    assert_eq!(codes, ["mots-sans-guillemets"]);
+    assert_eq!(codes, ["unquoted-words"]);
     assert!(out.diags[0]
         .aide
         .as_deref()
@@ -429,15 +431,27 @@ fn words_without_quotes_are_reported() {
 #[test]
 fn a_french_word_of_the_language_is_reported() {
     let out = compile_source(
-        "mde 5\nscene a \"A\" 1s {\n  layer scene-3d { objet sphere { matiere laque } }\n}",
+        "mde 5\nscene a \"A\" 1s {\n  layer scene-3d { objet sphere { material lacquer } }\n}",
         "film.mdsl",
         None,
     );
-    assert_eq!(out.diags.len(), 1);
-    assert_eq!(out.diags[0].code, "mot-du-langage");
+    assert!(!out.ok(), "English only: a French word is an error");
+    assert_eq!(out.diags[0].code, "english-only");
     assert!(out.diags[0]
         .aide
         .as_deref()
         .unwrap_or("")
         .contains("object"));
+    // A setting of the engine, written in French, gives the English word too.
+    let out = compile_source(
+        "mde 5\nscene a \"A\" 1s {\n  layer scene-3d { object sphere { matiere laque } }\n}",
+        "film.mdsl",
+        None,
+    );
+    let said: Vec<String> = out
+        .diags
+        .iter()
+        .map(|d| d.aide.clone().unwrap_or_default())
+        .collect();
+    assert!(said.iter().any(|a| a.contains("« material »")), "{said:?}");
 }

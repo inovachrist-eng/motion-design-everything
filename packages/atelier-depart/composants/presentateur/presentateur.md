@@ -16,9 +16,9 @@ origine: Motion Studio
 ---
 
 ```mdsl
-layer fond {
-  couleur #12161c
-  vers #05070a
+layer background {
+  color #12161c
+  toColor #05070a
 }
 layer presentateur {
   video $assets.moi-1

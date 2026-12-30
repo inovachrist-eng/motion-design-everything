@@ -28,7 +28,7 @@ scene foule "Foule comptée" 4s {
     recul 0.8
   }
   layer grand-chiffre {
-    place centre
+    place center
     valeur $data.b.painsParJour
     unite "pains par jour"
     ombre #10222e
@@ -53,7 +53,7 @@ scene part "Part allumée" 4s {
     fond #10222e
   }
   layer grand-chiffre {
-    place droite
+    place right
     style { color #f6f1e6 }
     valeur $data.b.satisfaits
     signe %
@@ -82,7 +82,7 @@ scene rue "Rue qui s'ouvre" 4s {
     ]
   }
   layer grand-chiffre {
-    place haut-gauche
+    place top-left
     style { color #f6f1e6 }
     valeur $data.b.boutiques
     unite boutiques
@@ -100,7 +100,7 @@ scene jours "Jours qui passent" 4s {
     parJour 1.1
   }
   layer grand-chiffre {
-    place gauche
+    place left
     style { color #f6f1e6 }
     valeur $data.b.joursDeLevain
     unite "jours de levain"
@@ -113,8 +113,8 @@ scene points "Matière de points" 4s {
   cue 1.2s
   cue 2.6s
   transition { type cut, duration 0 }
-  layer fond {
-    couleur #10222e
+  layer background {
+    color #10222e
   }
   layer matiere-de-points {
     total 900
@@ -129,13 +129,13 @@ scene mots "Mots portés par la voix" 4s {
   cue 1.2s
   cue 2.6s
   transition { type cut, duration 0 }
-  layer fond {
-    couleur #10222e
-    vers #274657
+  layer background {
+    color #10222e
+    toColor #274657
     angle 160
   }
   layer mots-portes-par-la-voix {
-    place centre
+    place center
     phrase "Le pain respire"
     fort respire
     taille 230
@@ -186,9 +186,9 @@ scene orbite "Cartes en orbite" 4s {
   cue 1.2s
   cue 2.6s
   transition { type cut, duration 0 }
-  layer fond {
-    couleur #10222e
-    vers #274657
+  layer background {
+    color #10222e
+    toColor #274657
   }
   layer cartes-en-orbite {
     etapes [{ a 0, devant 0 }, { a 1.4, devant 1 }, { a 2.8, devant 2 }]

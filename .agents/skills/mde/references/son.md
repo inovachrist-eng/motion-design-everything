@@ -51,9 +51,9 @@ Measure it on the MP4, do not assume it. Louder than −13 is turned down by the
 
 **Vertical clips:** the sound starts on the first picture, without a silent lead-in. TikTok adds its own ending with its own hit after the film: end your sound cleanly (a tail or a 0.3 s fade), do not add a last boom.
 
-## In film.mdsl (0.7.1)
+## In film.mdsl (0.7.3)
 
-- `direction { … }`: `loudness` (−14 social, −16 default, mastered whole-film at −1 dBTP without per-scene jumps), `audioTrack`, `soundtrack`, `music`, `soundbeds` (may now coexist cleanly), `bpm`. Details: [film-json.md](film-json.md).
+- `direction { … }`: `loudness` (−14 social, −16 default, mastered whole-film at −1 dBTP without per-scene jumps), `audioTrack`, `soundtrack`, `music`, `soundbeds` (may now coexist cleanly), `bpm`. Details: [settings.md](settings.md).
 - `cue 2.4s impact-sub-sismique { volume -6dB, pitch 0.9 }` in a scene: accepts a project file (`./sons/hit.wav`), an atelier sound id, or built-in names (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`, `tick-packet`, `strike-red`, `impact-sub`, `metal-thud`, `servo-lock`).
 - Automatic whooshes at every scene change are gone: `sfx false` only silences explicit transition SFX; declared `cue` events always play.
 - Seven new CC0 sounds ship in the atelier (`impact-sub-sismique`, `choc-metal-lourd`, `verin-hydraulique`, `whoosh-cinematique`, `montee-tension`, `ambiance-ville-vent`, `pulsation-100`).

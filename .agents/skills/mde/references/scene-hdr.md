@@ -6,65 +6,65 @@
 scene naissance 6s {
   narrationMode silent
   layer scene-hdr {
-    fond [#06222c, #010406]
-    nettete { sur [0, 0, 0], flou 0.5 }
+    background [#06222c, #010406]
+    focus { point [0, 0, 0], blur 0.5 }
     swarm points {
-      forme [nuage, meduse]
-      nombre 120000
-      couleur [#7fe9e0, #2fa6c8]
-      eclat 1.4
-      souffle 0.01
-      keyframe 1s { forme nuage }
-      keyframe 3.5s { forme meduse }
-      keyframe 5s { desordre 0, eclat 1.4 }
-      keyframe 6s { desordre 2.5, eclat 0, elan lance }
+      shape [cloud, jellyfish]
+      count 120000
+      color [#7fe9e0, #2fa6c8]
+      shine 1.4
+      drift 0.01
+      keyframe 1s { shape cloud }
+      keyframe 3.5s { shape jellyfish }
+      keyframe 5s { disorder 0, shine 1.4 }
+      keyframe 6s { disorder 2.5, shine 0, ease launch }
     }
-    swarm traits {
-      forme flux
-      nombre 120
-      couleur [#0aa6d8, #d8fbff]
-      eclat 0.6
-      grandeur 2
-      coule 0.3
-      trace 0
-      keyframe 2s { trace 1 }
+    swarm lines {
+      shape flow
+      count 120
+      color [#0aa6d8, #d8fbff]
+      shine 0.6
+      scale 2
+      pulse 0.3
+      trail 0
+      keyframe 2s { trail 1 }
     }
-    waypoint 0s { position [0, 0.4, 5], regard [0, 0, 0] }
-    waypoint 6s { position [1.5, 0, 3.2], regard [0, 0, 0] }
+    waypoint 0s { position [0, 0.4, 5], lookAt [0, 0, 0] }
+    waypoint 6s { position [1.5, 0, 3.2], lookAt [0, 0, 0] }
   }
   layer ./titre.tsx {
-    de 4
+    from 4
   }
 }
 ```
 
-Alone in the first layer. The words are laid in the next layers. All the settings of [scene-3d.md](scene-3d.md) work too: `vue`, `trajet`, `camera`, `lumieres`, `objets` (boxes, metal, `.glb` models), `brume`, `eclat` (the halo). The starting place is called `vide`.
+Alone in the first layer. The words are laid in the next layers. All the settings of [scene-3d.md](scene-3d.md) work too: `view`, `route`, `camera`, `lights`, `objects` (boxes, metal, `.glb` models), `haze`, `shine` (the halo). The starting place is called `empty`.
 
-## A swarm (`nuees`)
+## A swarm (`swarms`)
 
 | Setting | Values |
 | --- | --- |
-| `genre` | `points`, `traits` (each one a line), `voile` (a surface), `plaque` (a stack of engraved glass plates) |
-| `forme` | `sphere`, `anneau`, `helice`, `plan`, `vague`, `galaxie`, `tunnel`, `nuage`, `cube`, `meduse`, `flux`, `circuit`, `ruban`, `image`, `code`. A list, to go from one to another with `cles` |
+| `kind` | `points`, `lines` (each one a line), `veil` (a surface), `plate` (a stack of engraved glass plates) |
+| `shape` | `sphere`, `ring`, `helix`, `plane`, `wave`, `galaxy`, `tunnel`, `cloud`, `cube`, `jellyfish`, `flow`, `circuit`, `ribbon`, `image`, `code`. A list, to go from one to another with `keyframes` |
 | `image` | `$assets.logo`: the points settle on its light parts (light on black or transparent). A word, a brand, a silhouette |
-| `nombre`, `fil` | points (20,000, one million at most), lines (400) and segments per line (64), rows of the veil (97) |
-| `taille` | in metres: 0.004 to 0.02 |
-| `couleur` | one, or two: from the start to the end of the line |
-| `eclat` | 1 reads well whatever the number; above 1.5 the halo rises |
-| `opaque` | 0: light. 1: matter, for a veil lit by `lumieres` or ink on a light `fond` |
-| `brillance` | for an opaque veil: 0 matt, 1 metal, which reflects each lamp like a large light box |
-| `position`, `tourne`, `toupie`, `grandeur` | a shape fits in a radius of about 1 metre |
-| `desordre`, `souffle` | scattering in metres; living drift |
-| `trace` | part already drawn, from 0 to 1: the head of the line is bright |
-| `coule` | pulses that run along the lines, per second |
-| `egal` | for lines: 1, all of the same thickness and brightness. A technical drawing; without it, a living tangle |
-| `de`, `a` | seconds between which it is there |
+| `count`, `segments` | points (20,000, one million at most), lines (400) and segments per line (64), rows of the veil (97) |
+| `size` | in metres: 0.004 to 0.02 |
+| `color` | one, or two: from the start to the end of the line |
+| `shine` | 1 reads well whatever the number; above 1.5 the halo rises |
+| `opacity` | 0: light. 1: matter, for a veil lit by `lights` or ink on a light `background` |
+| `gloss` | for an opaque veil: 0 matt, 1 metal, which reflects each lamp like a large light box |
+| `position`, `rotate`, `spin`, `scale` | a shape fits in a radius of about 1 metre |
+| `disorder`, `drift` | scattering in metres; living drift |
+| `trail` | part already drawn, from 0 to 1: the head of the line is bright |
+| `pulse` | pulses that run along the lines, per second |
+| `even` | for lines: 1, all of the same thickness and brightness. A technical drawing; without it, a living tangle |
+| `from`, `to` | seconds between which it is there |
 
-`cles`: `[{ a 2, eclat 0 }, …]` with `forme`, `eclat`, `taille`, `desordre`, `souffle`, `trace`, `grandeur`, `position`, `tourne`, and `elan` (`doux`, `droit`, `rebond`, `lance`, `ressort`, `bezier(x1,y1,x2,y2)`). A setting starts from its initial value and reaches each key where it is written. Write a key to hold it before changing it.
+`keyframe 2s { shine 0 }` with `shape`, `shine`, `size`, `disorder`, `drift`, `trail`, `scale`, `position`, `rotate`, and `ease` (`smooth`, `linear`, `bounce`, `launch`, `spring`, `bezier(x1,y1,x2,y2)`). A setting reaches each key where it is written.
 
-`params` (≤16 floats → `param(i)`), `donnees` (`lus` buffer) and `// @include "./f.wgsl"` work on `swarm`. `shake 2.3s { force 0.08, duree 0.35s }`, `vitesse`/`temps`, and `light { suit <nom> }` are supported. EN aliases: `ground`, `material`, `rotate`, `follow`, `profile`, `square`, `round`, `sharpness`, `glow`, `shape`, `size`, `color`, `count`, `ease`, `polygon`, `speed`, `data`, `lookAt`, `fov`, `strength`.
+`params` (≤16 floats → `param(i)`), `data` (`lus` buffer) and `// @include "./f.wgsl"` work on `swarm`. `shake 2.3s { strength 0.08, duration 0.35s }`, `speed`/`timeMap`, and `light { follow <name> }` are supported.
 
-`flou_mouvement` is 0.5, as in cinema. What does not move costs nothing more.
+`motionBlur` is 0.5, as in cinema. What does not move costs nothing more.
 
 ## A shape of your own
 
@@ -77,79 +77,79 @@ fn forme(k: f32, s: f32, t: f32) -> vec3f { // k: which one, from 0 to 1; s: whe
 }
 ```
 
-Ready to use inside: `TOUR`, `S(a, b, x)` (smooth passage), `n3(p)` (noise), `hasard3(u32(k * 65536.), 1u)`. The same function serves the three kinds: points on an almost transparent `voile` give a body. A mistake is reported before the render, with its line.
+Ready to use inside: `TOUR`, `S(a, b, x)` (smooth passage), `n3(p)` (noise), `hasard3(u32(k * 65536.), 1u)`. The same function serves the three kinds: points on an almost transparent `veil` give a body. A mistake is reported before the render, with its line.
 
 ## A technical plan, a wireframe
 
-- **Plates**: `{ genre plaque, nombre 7, motif [grille, cercles, rayons, points], trou [0.64, 0, 0.64, 0], coin 0.34, ecart 0.42, opaque 0.8, couleur [#93b4cc, #19c8ee] }`. Patterns: `grille`, `cercles`, `rayons`, `points`, `uni`; `motif` and `trou` repeat from one plate to the next, four at most. They stack on the z axis, half-side of one metre. In `cles`: `ecart` opens them, `trace` makes them grow from the centre, `balai` (from -2.4 to 3.6) sweeps a band of light over them.
-- **Lines that join**: a shape in pieces with `code` and `egal 1`. Each piece can come from elsewhere, then take its place.
-- **The light of each line, or of each point**: beside `forme`, a second function, `fn eclaire(k: f32, s: f32, t: f32) -> vec2f`. The first number goes from the first to the second colour, the second multiplies the brightness. This is how a wave of light runs through an architecture. A brightness of 0 hides the point: a cloud in disorder can go out in a lens and come out again as a grid.
-- A long focal length (`focale` of 2.3, camera at 9 or 12 metres) renders a technical drawing; 1.6 up close distorts it. Lines of 0.0035, background almost black, a very pale grid behind.
+- **Plates**: `{ kind plate, count 7, pattern [grid, circles, rays, points], hole [0.64, 0, 0.64, 0], corner 0.34, spread 0.42, opacity 0.8, color [#93b4cc, #19c8ee] }`. Patterns: `grid`, `circles`, `rays`, `points`, `plain`; `pattern` and `hole` repeat from one plate to the next, four at most. They stack on the z axis, half-side of one metre. In `keyframes`: `spread` opens them, `trail` makes them grow from the centre, `sweep` (from -2.4 to 3.6) sweeps a band of light over them.
+- **Lines that join**: a shape in pieces with `code` and `even 1`. Each piece can come from elsewhere, then take its place.
+- **The light of each line, or of each point**: beside `shape`, a second function, `fn eclaire(k: f32, s: f32, t: f32) -> vec2f`. The first number goes from the first to the second colour, the second multiplies the brightness. This is how a wave of light runs through an architecture. A brightness of 0 hides the point: a cloud in disorder can go out in a lens and come out again as a grid.
+- A long focal length (`focal` of 2.3, camera at 9 or 12 metres) renders a technical drawing; 1.6 up close distorts it. Lines of 0.0035, background almost black, a very pale grid behind.
 
 ## A real object: metal, glass, studio light
 
-The place `vide` lights like a photo studio: large light boxes reflect in the materials. `reflets` sets their strength (1; 0 turns it off) and can also be written in another place; the ground `studio` already has them. `flou_mouvement` is 0.5 there: `0` for particles sharp to the point. A camera, a bottle, a watch are made in a few lines, without a model:
+The place `empty` lights like a photo studio: large light boxes reflect in the materials. `reflections` sets their strength (1; 0 turns it off) and can also be written in another place; the ground `studio` already has them. `motionBlur` is 0.5 there: `0` for particles sharp to the point. A camera, a bottle, a watch are made in a few lines, without a model:
 
 ```mdsl
 scene produit 4s {
   narrationMode silent
   layer scene-hdr {
-    fond [#07090c, #020304, #141a20]
-    sol poli
-    nettete { sur [0, 1.1, 0.2], flou 0.4 }
-    object { nom appareil, position [0, 1.1, 0], tourne [90, 0, 0], pose false }
+    background [#07090c, #020304, #141a20]
+    ground polished
+    focus { point [0, 1.1, 0.2], blur 0.4 }
+    object { name appareil, position [0, 1.1, 0], rotate [90, 0, 0], grounded false }
     object {
-      nom objectif
-      suit appareil
+      name objectif
+      follow appareil
       keyframe 0s { position [0, 0.9, 0] }
       keyframe 2s { position [0, 0, 0] }
     }
-    object profil {
-      profil [[0, -0.36], [0.9, -0.36], [1, -0.26], [1, 0.1], [0.94, 0.17], [0, 0.17]]
-      carre 0.78
-      arrondi 0.035
-      matiere graphite
-      suit appareil
+    object profile {
+      profile [[0, -0.36], [0.9, -0.36], [1, -0.26], [1, 0.1], [0.94, 0.17], [0, 0.17]]
+      squareness 0.78
+      rounding 0.035
+      material graphite
+      follow appareil
     }
-    object profil {
-      profil [[0.63, 0.1], [0.63, 0.3], [0.6, 0.33], [0.47, 0.3], [0.46, 0.18], [0, 0.18]]
-      arrondi 0.008
-      matiere brosse
-      suit objectif
+    object profile {
+      profile [[0.63, 0.1], [0.63, 0.3], [0.6, 0.33], [0.47, 0.3], [0.46, 0.18], [0, 0.18]]
+      rounding 0.008
+      material brushed
+      follow objectif
     }
-    object profil {
-      profil [[0.44, 0.22], [0.3, 0.3], [0.14, 0.34], [0, 0.35]]
-      arrondi 0.05
-      matiere verre
-      suit objectif
+    object profile {
+      profile [[0.44, 0.22], [0.3, 0.3], [0.14, 0.34], [0, 0.35]]
+      rounding 0.05
+      material glass
+      follow objectif
     }
     swarm points {
-      forme nuage
-      nombre 400
-      taille 0.012
-      grandeur 0.05
+      shape cloud
+      count 400
+      size 0.012
+      scale 0.05
       position [0, 0.22, 0]
-      couleur #8feaff
-      eclat 0.8
-      suit objectif
+      color #8feaff
+      shine 0.8
+      follow objectif
     }
-    light { position [3.4, 2, 2.2], couleur #4fd0ff, force 1.1 }
-    waypoint 0s { position [-1.9, 1.7, 4.2], regard [0, 1.1, 0] }
-    waypoint 4s { position [-0.6, 1.4, 2.6], regard [0, 1.1, 0] }
+    light { position [3.4, 2, 2.2], color #4fd0ff, strength 1.1 }
+    waypoint 0s { position [-1.9, 1.7, 4.2], lookAt [0, 1.1, 0] }
+    waypoint 4s { position [-0.6, 1.4, 2.6], lookAt [0, 1.1, 0] }
   }
 }
 ```
 
-- **`profil`**: `[radius, height]` bottom-to-top around Y (`carre` 0..1 extends corners diagonally, `arrondi` softens edges). On a `suit` chain, `+y`/`-y` rotate opposite on `rx`.
-- **Object materials**: `graphite`, `chrome`, `brosse` (metal brushed in circles), `laque`, `verre`. `rugosite` from 0 (mirror) to 1 in `{ nom chrome, rugosite 0.3 }`. A strip of `lampe` with `lueur` draws a luminous outline.
-- **`nom` and `suit`**: what follows an object moves and turns with it, swarms included. An object with a `nom` and without a `forme` is an invisible axis: that is what you turn. Parts that join make an exploded view.
-- A third colour in `fond` is a glow in the middle: the dark object stands out from it.
-- A detail every few centimetres (groove, ring, graduation in `traits`, logo engraved with `photo`) makes the object believable.
+- **`profile`**: `[radius, height]` bottom-to-top around Y (`squareness` 0..1 extends corners, `rounding` softens edges). On a `follow` chain, `+y`/`-y` rotate opposite on `rx`.
+- **Object materials**: `graphite`, `chrome`, `brushed`, `lacquer`, `glass`. `roughness` 0..1 in `{ name chrome, roughness 0.3 }`. `lamp` with `glow` draws a luminous outline.
+- **`name` and `follow`**: what follows moves and turns with its parent (swarms and lights too). Without a `shape`, a named object is an invisible axis.
+- A third colour in `background` adds a central glow.
+- Small details (groove, ring, graduation in `lines`, logo via `photo`) sell the object.
 
 ## Making it beautiful
 
 - One subject, and real depth: a few large blurred points very close to the camera, dust far away.
 - Two colours at most, plus a warm one for what must be looked at.
-- Leave some black. If everything shines, nothing shines any more: an `eclat` of 0.4 to 1 for what surrounds, more than 1.5 for a single thing. A bright colour and too much brightness give white.
+- Leave some black. If everything shines, nothing shines any more: an `shine` of 0.4 to 1 for what surrounds, more than 1.5 for a single thing. A bright colour and too much brightness give white.
 - Tight lines become a blot: 200 to 500 can be read, 1,500 cannot.
 - The camera moves forward while the shape changes: that is what gives the weight.

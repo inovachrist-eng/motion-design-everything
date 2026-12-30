@@ -20,22 +20,22 @@ scene lieu "The place" 5s {
     zoom 0.08
   }
   layer mots-portes-par-la-voix {
-    place bas-gauche
+    place bottom-left
     style { color #fff }
     phrase $data.faits.titre
     fort empty
     taille 180
   }
   layer ./enseigne.tsx {
-    de 1.2
+    from 1.2
     couleur #e8b04a
   }
 }
 ```
 
 - One `layer` per component, the first one at the back.
-- `use`: an item of the atelier, a component of the project (`"./enseigne.tsx"`), or `image` (`src`, `centre`, `zoom`), `video` (`src`, `debut`, `centre`, `zoom`), `fond` (`couleur`, `vers`, `angle`).
-- `place`: `centre`, `haut`, `bas`, `gauche`, `droite`, `haut-gauche`… with `marge` (110 px). Without `place`, the component fills the picture. `style`: CSS. `de` and `a`: seconds between which it is visible.
+- `use`: an item of the atelier, a component of the project (`"./enseigne.tsx"`), or `image` (`src`, `focus`, `zoom`), `video` (`src`, `start`, `focus`, `zoom`), `background` (`color`, `toColor`, `angle`).
+- `place`: `center`, `top`, `bottom`, `left`, `right`, `top-left`… with `margin` (110 px). Without `place`, the component fills the picture. `style`: CSS. `from` and `to`: seconds between which it is visible.
 - Live values: `"$assets.nom"`, `"$data.ventes.paris.total"`, `"$voice.budget"` (second when the voice says this word, `#2` for the second time).
 - A setting of type `element` receives another component: `{ use …, props { … } }`.
 

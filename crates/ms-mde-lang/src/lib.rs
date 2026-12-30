@@ -17,6 +17,7 @@ pub mod promises;
 pub mod scenes;
 pub mod types;
 pub mod value;
+pub mod words;
 
 pub use anglais::Lang;
 pub use compile::{compile_file, compile_source, compile_text, Output};
