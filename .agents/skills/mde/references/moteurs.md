@@ -40,8 +40,8 @@ The preview is fast, the render is long: fix on the preview, render when it is g
 
 ## Sounds of the page
 
-- With a voice (`audioTrack`): a sound is placed on a second, `cue 2.4s pop-card`. Sounds: `whoosh-pan`, `pop-card`, `tick-packet`, `strike-red`, `stamp-thud`, `chime-ok`, `type-key`. `sfx true` is needed in `direction`.
-- Without a voice: `sfx false` for a really silent film. `transition { sfx whoosh.mp3 }` plays a sound of `packages/mde-render/sfx` at the start of the scene.
+- A sound plays only where the film names it: `cue 2.4s <sound>` in a scene, or `transition { sfx <sound> }` at its start. A sound is an id of the atelier, a file (`./sons/porte.wav`), or a name of the program. Nothing is added to each scene. How to choose them: [son.md](son.md).
+- The whole film is brought to `direction.loudness`, or to the one of its `genre` (−16 LUFS by default).
 - Between two scenes: `transition { type cut, duration 0 }`, or `dissolve`, `fadeblack`, `smoothleft`, `circleopen`, `zoomin`.
 
 ## MCP tools

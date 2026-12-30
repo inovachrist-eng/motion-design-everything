@@ -12,14 +12,14 @@ A silent film with music laid on top is felt at once. The sound is built with th
 
 ## Where a sound comes from
 
-In this order, and stop at the first that fits:
+The atelier is a memory, never a limit: take the best real sound, wherever it is.
 
-1. **The atelier**: `atelier_search` with `kind: "son"` and the words of the need ("soft whoosh", "low impact", "calm music 90"). It returns what the person already has, measured, with its tempo and its licence ([atelier.md](atelier.md)).
-2. **The sounds of the program**: the names a `cue` accepts (below).
-3. **Openverse**, free sounds, most from Freesound: keep only **CC0** and **CC BY**, never NonCommercial, ShareAlike or NoDerivatives. Search with concrete words ("glass shatter", "keyboard typing"), never "dramatic sound". Write each CC BY credit (title, author, licence, address) in the credits of the project. Anonymous use: about 20 searches a minute, 200 a day.
-4. **Computed**: wind = filtered noise that breathes, water = higher noise, drum = low note that drops in 35 ms, string = softened noise loop. The same seed always gives the same sound.
+1. **`sound_find`** with concrete words ("soft whoosh", "low impact", "wooden door"), never "dramatic sound". It answers with the atelier (what the person already has, measured) **and** the free catalogues, every time: Openverse (most of Freesound) and Wikimedia Commons, CC0, public domain or CC BY only. Of the atelier: `atelier_use`, then `cue <second> <id>`. Of a catalogue: `sound_keep`, which downloads it with its licence read at the source, turns it into WAV, measures it (length, loudness, `hits_at_sec`) and stores it in the atelier and the project. Openverse: about 20 searches a minute, 200 a day.
+2. **`sound_make`**, when no catalogue has it: ElevenLabs makes it from a sentence, kept like the others and declared as generated. It needs the key of the person and uses their credits: ask first.
+3. **The program**: the names a `cue` accepts (below).
+4. **Computed**: wind = filtered noise that breathes, water = higher noise, drum = low note that drops in 35 ms. The same seed always gives the same sound.
 
-A sound found keeps its licence and its address ([medias.md](medias.md)). A sound found or made that could serve again is stored: `atelier_save` with `kind: "son"`.
+A CC BY sound, or one made by an AI, is credited by the render, in the video and in `<video>.credits.txt` ([medias.md](medias.md)).
 
 ## Aligning
 
@@ -53,11 +53,14 @@ Measure it on the MP4, do not assume it. Louder than −13 is turned down by the
 
 ## In film.mdsl (0.7.1)
 
-- `direction { … }`: `loudness` (−14 social, −16 default, mastered whole-film at −1 dBTP without per-scene jumps), `audioTrack`, `soundtrack`, `music`, `soundbeds` (may now coexist cleanly), `bpm`. Details: [film-json.md](film-json.md).
+- `direction { genre tuto }`: the kind of film sets the loudness, how many strong sounds and how far the music stays under the voice ([son-genres.md](son-genres.md)).
+- `direction { … }`: `loudness` (−14 social, −16 default, wins over the genre; mastered whole-film at −1 dBTP without per-scene jumps), `audioTrack`, `soundtrack`, `music`, `soundbeds` (may now coexist cleanly), `bpm`. Details: [film-json.md](film-json.md).
 - `cue 2.4s impact-sub-sismique { volume -6dB, pitch 0.9 }` in a scene: accepts a project file (`./sons/hit.wav`), an atelier sound id, or built-in names (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`, `tick-packet`, `strike-red`, `impact-sub`, `metal-thud`, `servo-lock`).
-- Automatic whooshes at every scene change are gone: `sfx false` only silences explicit transition SFX; declared `cue` events always play.
+- `cue $voice.budget impact-sub-sismique` on a word (`#2` the second time), `cue $beat.9 …` on the 9th beat (needs `bpm`).
+- **Place a sound by its hit**, not by its start: `sound_keep` gives `hits_at_sec`, `check_film_sound` gives `hits`. A whoosh that hits 0.13 s after its start, for a cut at 2.8 s: `cue 2.67s`.
+- No sound is ever added by itself, at a cut, a layout or a camera move: `sfx false` only silences explicit transition SFX; declared `cue` events always play.
 - Seven new CC0 sounds ship in the atelier (`impact-sub-sismique`, `choc-metal-lourd`, `verin-hydraulique`, `whoosh-cinematique`, `montee-tension`, `ambiance-ville-vent`, `pulsation-100`).
 
 ## Check
 
-Listen to the beginning, each strong moment and the end. Without an ear, `check_sound`: volume, peak, silences, cut-off end, and the shape of the sound in one line of digits. No script for that. Then name **five moments** with their second for the person to listen to, and write "not listened to" if nobody has listened. The checklist: [son-design.md](son-design.md).
+Before the render, `check_film_sound` (and `project_preview`) say each sound with the second it hits, a sound a few frames off a cut, too many or none for the genre, a music too close to the voice, the sounds of the atelier left aside. After it, `check_sound` on the MP4. No script for that. Listen to the beginning, each strong moment and the end. Then name **five moments** with their second for the person to listen to, and write "not listened to" if nobody has listened. The checklist: [son-design.md](son-design.md).

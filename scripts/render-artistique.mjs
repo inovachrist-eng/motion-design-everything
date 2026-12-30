@@ -22,6 +22,7 @@ import { resolveExternalTokensAndVision } from '../packages/artistique/src/contr
 import { resolveMdeProject } from '../packages/artistique/src/resolver.ts';
 import { highlightBlockWithShiki } from '../packages/artistique/src/shiki.ts';
 import { collectSceneSfxEvents, resolveCueSound } from '../packages/artistique/src/sfx.ts';
+import { creditFor, genreOf, soundCredits, transcriptWords, writeCredits, xfadeStarts } from '../packages/artistique/src/son.ts';
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
 import { Engine3d, engine3dMark, filesOf, findEngine3d, HOW_TO_GET, withCode, withFiles } from '../packages/artistique/src/moteur-3d.ts';
@@ -487,23 +488,35 @@ export function buildWholeFilmAudioMixPlan({
  */
 function applyFinalLoudnessMastering(outMp4, targetLufs, ffThreads) {
   const target = Math.max(-24, Math.min(-10, Number(targetLufs ?? -16)));
-  const probe = spawnSync(
-    'ffmpeg',
-    ['-hide_banner', '-i', outMp4, '-af', 'ebur128=framelog=verbose', '-f', 'null', '-'],
-    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
-  );
-  const measured = parseEbur128Lufs(probe.stderr);
-  if (measured === null || measured <= -60) return { applied: false, measuredLufs: measured, targetLufs: target };
-  const gainDb = target - measured;
-  if (Math.abs(gainDb) < 0.2) return { applied: false, measuredLufs: measured, targetLufs: target, gainDb: 0 };
+  // Two passes of loudnorm: the film is measured, then brought to the target in a straight line, true peaks
+  // kept under −1.5 dBTP so the AAC encoding stays under −1. A plain gain and a sample limiter let the
+  // encoded file reach 0 dBFS and miss the target by a decibel.
+  const norm = `loudnorm=I=${target}:TP=-1.5:LRA=11`;
+  const first = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-threads', ffThreads, '-i', outMp4, '-vn', '-af', `${norm}:print_format=json`, '-f', 'null', '-'], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  const log = String(first.stderr || '');
+  const json = /\{[^{}]*"input_i"[^{}]*\}/.exec(log.slice(log.lastIndexOf('Parsed_loudnorm')));
+  let m = null;
+  try { m = json ? JSON.parse(json[0]) : null; } catch { m = null; }
+  const measured = m ? Number(m.input_i) : null;
+  if (measured === null || !Number.isFinite(measured) || measured <= -60) return { applied: false, measuredLufs: measured, targetLufs: target };
+  if (Math.abs(target - measured) < 0.2 && Number(m.input_tp) <= -1) return { applied: false, measuredLufs: measured, targetLufs: target, gainDb: 0 };
+  // The pictures set the length: the sound ends with them.
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', outMp4], { encoding: 'utf8' });
+  const duration = Number(String(probe.stdout || '').trim()) || 0;
   const tmpOut = `${outMp4}.master.mp4`;
+  const correct = `${norm}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
   const res = spawnSync(
     'ffmpeg',
     [
       '-y', '-threads', ffThreads,
       '-i', outMp4,
+      '-map', '0:v:0', '-map', '0:a:0',
       '-c:v', 'copy',
-      '-af', `volume=${gainDb.toFixed(2)}dB,alimiter=limit=0.891:attack=5:release=50`,
+      '-af', `${correct},aresample=48000`,
+      ...(duration ? ['-t', duration.toFixed(3)] : []),
       '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
       '-movflags', '+faststart',
       tmpOut,
@@ -515,7 +528,7 @@ function applyFinalLoudnessMastering(outMp4, targetLufs, ffThreads) {
     throw new Error(`FFmpeg loudness mastering failed: ${(res.stderr || '').slice(-500)}`);
   }
   renameWhenFree(tmpOut, outMp4);
-  return { applied: true, measuredLufs: measured, targetLufs: target, gainDb: Number(gainDb.toFixed(2)) };
+  return { applied: true, measuredLufs: measured, targetLufs: target, gainDb: Number((target - measured).toFixed(2)) };
 }
 
 async function main() {
@@ -573,6 +586,8 @@ async function main() {
     process.argv.includes('--preview-only') ? 'libx264' : encoderArg === 'auto' && !profile.preferHw ? detectBestVideoEncoder('auto', ['h264_qsv']) : detectBestVideoEncoder(encoderArg);
   const GPU_TIER = arg('gpu-tier', adaptive.logicalCores <= 4 || adaptive.totalRamGb <= 9 ? 'low' : 'balanced');
   const SFX_DIR = path.join(ROOT, 'packages', 'mde-render', 'sfx');
+  /** Cues that cannot be placed (a word the voice never says, a beat without bpm): said once at the end. */
+  const soundProblems = [];
   const GSAP_PATH = path.join(ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
 
   if (!SPEC_PATH || (!OUT_MP4 && !PREVIEW_ONLY)) {
@@ -2151,10 +2166,11 @@ async function main() {
       mtCursor += j.exactDurationSec;
     }
     const existingSoundbeds = (spec.direction?.soundbeds || []).filter((sb) => sb.src && fs.existsSync(sb.src));
+    // A sound plays where the film names it, never by itself: a layout or a camera move adds none.
     const sfxEvents = collectSceneSfxEvents(
       sceneJobs.map((j) => j.scene),
       sceneJobs.map((j) => j.exactDurationSec),
-      { includeAuto: spec.direction?.sfx !== false },
+      { includeAuto: false, starts: sceneJobs.map((_, i) => sceneJobs.slice(0, i).reduce((a, j) => a + (j.nominalFrames ?? j.totalFrames) / fps, 0)), words: transcriptWords(rawSpec.imports?.data, specDir), bpm: spec.direction?.bpm ?? null, problems: soundProblems },
     ).map((ev) => ({
       ...ev,
       file: resolveCueSound(ev.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }),
@@ -2257,10 +2273,11 @@ async function main() {
       sbCursor += j.exactDurationSec;
     }
     const existingSoundbeds = (spec.direction?.soundbeds || []).filter((sb) => sb.src && fs.existsSync(sb.src));
+    const sceneStarts = xfadeStarts(sceneJobs.map((j) => ({ durationSec: j.exactDurationSec, transition: j.scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 } })));
     const cueSfxEvents = collectSceneSfxEvents(
       sceneJobs.map((j) => j.scene),
       sceneJobs.map((j) => j.exactDurationSec),
-      { includeAuto: false },
+      { includeAuto: false, starts: sceneStarts, words: sceneJobs.flatMap((j, i) => (j.audio.timing.words || []).map((w) => ({ w: w.text, start: sceneStarts[i] + w.startSec }))), bpm: spec.direction?.bpm ?? null, problems: soundProblems },
     ).map((ev) => ({
       ...ev,
       file: resolveCueSound(ev.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }),
@@ -2341,8 +2358,20 @@ async function main() {
     }
   }
 
-  // Whole-film loudness mastering pass (target direction.loudness ?? -16 LUFS, true peak -1.0 dBTP)
-  const mastering = applyFinalLoudnessMastering(OUT_MP4, spec.direction?.loudness ?? -16, FF_THREADS);
+  // Whole-film loudness mastering pass (target direction.loudness, else the one of its genre, else -16 LUFS; true peak -1.0 dBTP)
+  const mastering = applyFinalLoudnessMastering(OUT_MP4, spec.direction?.loudness ?? genreOf(spec.direction?.genre)?.loudness ?? -16, FF_THREADS);
+  // A CC BY sound, or one made by an AI, is credited: in the description of the video and in <video>.credits.txt.
+  const credits = soundCredits(sceneJobs.flatMap((j) => [...(j.scene.cues || []), ...(j.scene.beats || [])])
+    .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
+    .filter(Boolean).map((file) => ({ credit: creditFor(file) })));
+  const creditsFile = writeCredits(OUT_MP4, credits);
+  if (credits.length) {
+    const tagged = `${OUT_MP4}.credits.mp4`;
+    const tag = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', OUT_MP4, '-map', '0', '-c', 'copy', '-metadata', `comment=Sons : ${credits.join(' ; ')}`, '-metadata', `description=Sons : ${credits.join(' ; ')}`, '-movflags', '+faststart', tagged], { encoding: 'utf8' });
+    if (tag.status === 0) fs.renameSync(tagged, OUT_MP4);
+    else fs.rmSync(tagged, { force: true });
+  }
+  for (const p of soundProblems) console.warn(`[son] ${p}`);
 
   // Prune only once the film exists: an interrupted render keeps every finished scene.
   const pinnedStems = new Set(sceneJobs.flatMap((j) => [`scene-${j.sceneKey}`, `tts-${j.audio.audioHash}`]));

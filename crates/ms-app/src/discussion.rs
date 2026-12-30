@@ -179,6 +179,13 @@ fn clair(nom: &str) -> String {
         "appeler_outil" => l("Se sert d’un outil", "Uses a tool"),
         "atelier_use" | "prendre_atelier" => l("Prend dans l’atelier", "Takes from the atelier"),
         "check_sound" => l("Écoute le son", "Listens to the sound"),
+        "check_film_sound" => l("Vérifie le son du film", "Checks the sound of the film"),
+        "sound_find" => l("Cherche un son", "Looks for a sound"),
+        "sound_keep" => l(
+            "Range un son dans l’atelier",
+            "Keeps a sound in the atelier",
+        ),
+        "sound_make" => l("Fabrique un son", "Makes a sound"),
         "atelier_search" | "chercher_atelier" => {
             l("Cherche dans l’atelier", "Searches the atelier")
         }

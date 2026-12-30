@@ -43,7 +43,7 @@ The check of the film refuses an unknown, forgotten or wrong setting, and says w
 
 ## Sounds come from the atelier too
 
-Before choosing a music or an effect: `atelier_search` with `kind: "son"`. A sound of the atelier carries its licence, its length, its loudness and, for a music, its tempo and the second of each strong beat: use those seconds for the cuts. A sound of the atelier serves as `soundtrack`, `music`, `soundbeds` or directly on a `cue` ([son.md](son.md)). `atelier_save` and `atelier_use` also accept `.mdsl` and `.wgsl` files for reusable 3D rigs and shaders. After the film, `atelier_feedback` on each sound (already-rated items for the same project are not re-asked), and `atelier_save` (`kind: "son"`) for a sound found or made that can serve again, with the second of its attack.
+Before choosing a music or an effect: `sound_find`, which answers with the atelier and the free catalogues together: the atelier is a memory, never a limit. A sound of the atelier carries its licence, its length, its loudness and, for a music, its tempo and the second of each strong beat: use those seconds for the cuts. A sound of the atelier serves as `soundtrack`, `music`, `soundbeds` or directly on a `cue` ([son.md](son.md)). `atelier_save` and `atelier_use` also accept `.mdsl` and `.wgsl` files for reusable 3D rigs and shaders. After the film, `atelier_feedback` on each sound (already-rated items for the same project are not re-asked), and `atelier_save` (`kind: "son"`) for a sound found or made that can serve again, with the second of its attack.
 
 ## Custom work stays the heart of the film
 

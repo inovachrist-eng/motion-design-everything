@@ -49,9 +49,10 @@ describe('Motion Studio MCP Server helpers', () => {
       const names = async () => (await client.listTools()).tools.map((t) => t.name);
       const few = await names();
       // Each one is paid at every question. The three that list, read and open a project let an AI find the right film.
-      expect(few.length).toBeLessThanOrEqual(26);
+      // The two of the sound (find, keep) give every film real sounds, from the atelier or the free catalogues.
+      expect(few.length).toBeLessThanOrEqual(28);
       expect(few).toEqual(expect.arrayContaining(['project_list', 'project_get', 'project_open', 'project_geo']));
-      expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'more_tools']));
+      expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'sound_find', 'sound_keep', 'more_tools']));
       const say = async (args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name: 'more_tools', arguments: args })).content as { text: string }[])[0]!.text);
       const families = await say({}) as Record<string, string[]>;
       const firstFamily = Object.keys(families)[0]!;
