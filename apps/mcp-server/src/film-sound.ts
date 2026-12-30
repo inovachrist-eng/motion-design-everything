@@ -29,7 +29,10 @@ export async function filmSound(root: string, atelier: (q: string) => Promise<{ 
     const file = resolveCueSound(e.sfx, { specDir: root, repoRoot: REPO, sfxDir: path.join(REPO, 'packages', 'mde-render', 'sfx') });
     const scene = scenes.find((_, i) => e.timeSec >= starts[i]! && e.timeSec < starts[i]! + durations[i]!)?.id;
     if (!file) { found.push(`${scene ?? 'film'}: the sound "${e.sfx}" is not in the project, its atelier/ or the program. atelier_use it, or sound_find`); continue; }
-    const inside = (dir: string) => !path.relative(dir, file).startsWith('..');
+    const inside = (dir: string) => {
+      const rel = path.relative(dir, file);
+      return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+    };
     const origin = inside(path.join(root, 'atelier')) || inside(path.join(REPO, 'packages', 'atelier-depart')) ? 'atelier' : inside(root) ? 'projet' : inside(path.join(REPO, 'packages', 'mde-render', 'sfx')) ? 'programme' : 'calcul';
     events.push({ timeSec: e.timeSec, name: e.sfx, file, origin, ...(scene ? { scene } : {}) });
   }
