@@ -21,7 +21,8 @@ import { compileSceneHtml, getDimensions } from '../packages/artistique/src/comp
 import { resolveExternalTokensAndVision } from '../packages/artistique/src/contracts.ts';
 import { resolveMdeProject } from '../packages/artistique/src/resolver.ts';
 import { highlightBlockWithShiki } from '../packages/artistique/src/shiki.ts';
-import { collectSceneSfxEvents, ensureSfxLibrary, soundFile } from '../packages/artistique/src/sfx.ts';
+import { collectSceneSfxEvents, resolveCueSound } from '../packages/artistique/src/sfx.ts';
+import { creditFor, genreOf, soundCredits, transcriptWords, writeCredits, xfadeStarts } from '../packages/artistique/src/son.ts';
 import { validateMdeStrict } from '../packages/artistique/src/validate.ts';
 import { validateMdeProjectMultilevel } from '../packages/artistique/src/validator-v7.ts';
 import { Engine3d, engine3dMark, filesOf, findEngine3d, HOW_TO_GET, withCode, withFiles } from '../packages/artistique/src/moteur-3d.ts';
@@ -228,7 +229,7 @@ export function buildSceneAudioPlan(opts) {
   if (hasVoice && hasClip) {
     inputs.push('-i', opts.voicePath);
     inputs.push('-i', opts.clipAudioPath);
-    chains.push(`[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr},asplit=2[vm][vsc]`);
+    chains.push(`[1:a]adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr},asplit=2[vm][vsc]`);
     chains.push(`[2:a]atrim=start=${clipStart}:duration=${durStr},asetpts=PTS-STARTPTS,volume=${clipVol},afade=t=in:st=0:d=${fadeIn},afade=t=out:st=${fadeOutStart}:d=${fadeOut},apad=whole_dur=${durStr}[cin]`);
     chains.push(`[cin][vsc]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=300[cduck]`);
     if (hasSfx) {
@@ -246,11 +247,11 @@ export function buildSceneAudioPlan(opts) {
     inputs.push('-i', opts.voicePath);
     if (hasSfx) {
       inputs.push('-i', opts.sfxPath);
-      chains.push(`[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr}[v]`);
+      chains.push(`[1:a]adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr}[v]`);
       chains.push(`[2:a]volume=0.20,apad=whole_dur=${durStr}[s]`);
       chains.push(`[v][s]amix=inputs=2:duration=first:normalize=0,atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
     } else {
-      chains.push(`[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr},atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
+      chains.push(`[1:a]adelay=${leadInMs}|${leadInMs},apad=whole_dur=${durStr},atrim=0:${durStr},asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[aout]`);
     }
     return { inputs, filterComplex: chains.join(';'), outLabel: '[aout]' };
   }
@@ -313,6 +314,223 @@ export function buildSoundbedsFilterComplex(soundbeds, sceneTimings) {
   return { inputs, filterComplex: chains.join(';') };
 }
 
+/**
+ * Computes deduplicated preview timestamps for a scene (max 6 shots/scene).
+ * If `previewAt` is non-empty, uses those explicit seconds.
+ * Otherwise merges `previewPct` (default 15,30,50,70,90 for 3D / 15,50,85 for 2D) with cue `atSec`.
+ */
+export function buildPreviewShotTimes({ durationSec, is3d = false, previewAt = [], previewPct = [], cues = [] }) {
+  const dur = Math.max(0.1, Number(durationSec || 4));
+  if (previewAt.length > 0) {
+    return previewAt
+      .map(Number)
+      .filter((t) => Number.isFinite(t) && t >= 0 && t < dur)
+      .sort((a, b) => a - b)
+      .slice(0, 6);
+  }
+  const pcts = previewPct.length > 0 ? previewPct : is3d ? [15, 30, 50, 70, 90] : [15, 50, 85];
+  const merged = [
+    ...pcts.map((p) => (Math.max(0, Math.min(100, Number(p))) / 100) * dur),
+    ...(Array.isArray(cues) ? cues.map((c) => Number(c?.atSec)) : []),
+  ]
+    .filter((t) => Number.isFinite(t) && t >= 0 && t < dur)
+    .sort((a, b) => a - b);
+  const deduped = [];
+  for (const t of merged) {
+    if (deduped.length === 0 || t - deduped[deduped.length - 1] > 0.12) {
+      deduped.push(t);
+    }
+  }
+  return deduped.slice(0, 6);
+}
+
+/**
+ * Parses integrated loudness (LUFS) from FFmpeg `ebur128` stderr output.
+ */
+export function parseEbur128Lufs(stderr) {
+  const matches = [...String(stderr || '').matchAll(/\bI:\s*(-?\d+(?:\.\d+)?)\s*LUFS/g)];
+  if (!matches.length) return null;
+  const val = Number(matches[matches.length - 1][1]);
+  return Number.isFinite(val) ? val : null;
+}
+
+/**
+ * Builds the whole-film FFmpeg audio mix graph so `audioTrack`/`soundtrack`, `music`, `soundbeds`, and `cues` coexist cleanly.
+ */
+export function buildWholeFilmAudioMixPlan({
+  mainAudioInputIdx = 0,
+  padMain = false,
+  musicPath = '',
+  musicVolume = 0.11,
+  soundbeds = [],
+  sceneTimings = [],
+  sfxEvents = [],
+  nextInputIdx = 1,
+}) {
+  const inputs = [];
+  const chains = [];
+  let inCursor = nextInputIdx;
+  const hasMusic = Boolean(musicPath);
+  const hasBeds = Array.isArray(soundbeds) && soundbeds.length > 0 && Array.isArray(sceneTimings) && sceneTimings.length > 0;
+  const byId = new Map(sceneTimings.map((s) => [s.id, s]));
+  const validBeds = hasBeds
+    ? soundbeds
+        .filter((sb) => sb.src && byId.has(sb.fromScene) && byId.has(sb.toScene))
+        .map((sb) => {
+          const from = byId.get(sb.fromScene);
+          const to = byId.get(sb.toScene);
+          const startSec = Math.max(0, from.startSec);
+          const endSec = Math.max(startSec + 0.5, to.startSec + to.durationSec);
+          return {
+            src: sb.src,
+            startSec,
+            durationSec: endSec - startSec,
+            volume: sb.volume ?? 0.14,
+            fadeSec: Math.max(0.2, sb.fadeSec ?? 1.2),
+          };
+        })
+    : [];
+  const validSfx = sfxEvents.filter((ev) => ev.file);
+
+  const mainLabel = padMain ? 'wf_main_pad' : `${mainAudioInputIdx}:a`;
+  if (padMain) chains.push(`[${mainAudioInputIdx}:a]apad[wf_main_pad]`);
+
+  const needsDuck = hasMusic || validBeds.length > 0;
+  const mixLabels = [];
+  let scCount = 0;
+  if (needsDuck) {
+    scCount = (hasMusic ? 1 : 0) + (validBeds.length > 0 ? 1 : 0);
+    chains.push(`[${mainLabel}]asplit=${1 + scCount}[wf_main]${Array.from({ length: scCount }, (_, i) => `[wf_sc${i}]`).join('')}`);
+    mixLabels.push('[wf_main]');
+  } else {
+    mixLabels.push(`[${mainLabel}]`);
+  }
+
+  let scIdx = 0;
+  if (hasMusic) {
+    const idx = inCursor++;
+    inputs.push('-stream_loop', '-1', '-i', musicPath);
+    chains.push(`[${idx}:a]volume=${musicVolume},afade=t=in:st=0:d=1.5[wf_mus_in]`);
+    chains.push(`[wf_mus_in][wf_sc${scIdx++}]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=350[wf_mus]`);
+    mixLabels.push('[wf_mus]');
+  }
+
+  if (validBeds.length > 0) {
+    const bedLabels = [];
+    validBeds.forEach((b, i) => {
+      const idx = inCursor++;
+      inputs.push('-stream_loop', '-1', '-i', b.src);
+      const delayMs = Math.round(b.startSec * 1000);
+      const fadeOutSt = Math.max(0, b.durationSec - b.fadeSec).toFixed(2);
+      const dStr = b.durationSec.toFixed(3);
+      chains.push(
+        `[${idx}:a]atrim=0:${dStr},asetpts=PTS-STARTPTS,volume=${b.volume},afade=t=in:st=0:d=${b.fadeSec.toFixed(2)},afade=t=out:st=${fadeOutSt}:d=${b.fadeSec.toFixed(2)},adelay=${delayMs}|${delayMs}[wf_bed${i}]`,
+      );
+      bedLabels.push(`[wf_bed${i}]`);
+    });
+    if (bedLabels.length === 1) {
+      chains.push(`${bedLabels[0]}[wf_sc${scIdx++}]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=350[wf_beds]`);
+    } else {
+      chains.push(`${bedLabels.join('')}amix=inputs=${bedLabels.length}:duration=longest:normalize=0[wf_bed_sum]`);
+      chains.push(`[wf_bed_sum][wf_sc${scIdx++}]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=350[wf_beds]`);
+    }
+    mixLabels.push('[wf_beds]');
+  }
+
+  const byFile = new Map();
+  for (const ev of validSfx) {
+    if (!byFile.has(ev.file)) byFile.set(ev.file, []);
+    byFile.get(ev.file).push(ev);
+  }
+  let sfxCounter = 0;
+  for (const [file, events] of byFile.entries()) {
+    const idx = inCursor++;
+    inputs.push('-i', file);
+    if (events.length === 1) {
+      const ev = events[0];
+      const ms = Math.max(0, Math.round(ev.timeSec * 1000));
+      const pitch = typeof ev.pitch === 'number' && Math.abs(ev.pitch - 1) > 1e-3
+        ? `asetrate=48000*${Math.max(0.4, Math.min(2.5, ev.pitch)).toFixed(4)},aresample=48000,`
+        : '';
+      const vol = typeof ev.volume === 'number' && ev.volume >= 0
+        ? `volume=${ev.volume.toFixed(4)}`
+        : `volume=${ev.volumeDb.toFixed(2)}dB`;
+      chains.push(`[${idx}:a]aresample=48000,${pitch}adelay=${ms}|${ms},${vol}[wf_sfx${sfxCounter}]`);
+      mixLabels.push(`[wf_sfx${sfxCounter++}]`);
+    } else {
+      const splitLabels = events.map((_, i) => `[wf_sraw${sfxCounter + i}]`);
+      chains.push(`[${idx}:a]aresample=48000,asplit=${events.length}${splitLabels.join('')}`);
+      events.forEach((ev, i) => {
+        const ms = Math.max(0, Math.round(ev.timeSec * 1000));
+        const pitch = typeof ev.pitch === 'number' && Math.abs(ev.pitch - 1) > 1e-3
+          ? `asetrate=48000*${Math.max(0.4, Math.min(2.5, ev.pitch)).toFixed(4)},aresample=48000,`
+          : '';
+        const vol = typeof ev.volume === 'number' && ev.volume >= 0
+          ? `volume=${ev.volume.toFixed(4)}`
+          : `volume=${ev.volumeDb.toFixed(2)}dB`;
+        chains.push(`[wf_sraw${sfxCounter + i}]${pitch}adelay=${ms}|${ms},${vol}[wf_sfx${sfxCounter + i}]`);
+        mixLabels.push(`[wf_sfx${sfxCounter + i}]`);
+      });
+      sfxCounter += events.length;
+    }
+  }
+
+  if (mixLabels.length === 1) {
+    return null;
+  }
+  chains.push(`${mixLabels.join('')}amix=inputs=${mixLabels.length}:duration=first:normalize=0[aout]`);
+  return { inputs, filterComplex: chains.join(';') };
+}
+
+/**
+ * Whole-film final loudness mastering pass (target LUFS, true peak -1.0 dBTP via linear gain + alimiter).
+ * Safe no-op on silent films.
+ */
+function applyFinalLoudnessMastering(outMp4, targetLufs, ffThreads) {
+  const target = Math.max(-24, Math.min(-10, Number(targetLufs ?? -16)));
+  // Two passes of loudnorm: the film is measured, then brought to the target in a straight line, true peaks
+  // kept under −1.5 dBTP so the AAC encoding stays under −1. A plain gain and a sample limiter let the
+  // encoded file reach 0 dBFS and miss the target by a decibel.
+  const norm = `loudnorm=I=${target}:TP=-1.5:LRA=11`;
+  const first = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-threads', ffThreads, '-i', outMp4, '-vn', '-af', `${norm}:print_format=json`, '-f', 'null', '-'], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  const log = String(first.stderr || '');
+  const json = /\{[^{}]*"input_i"[^{}]*\}/.exec(log.slice(log.lastIndexOf('Parsed_loudnorm')));
+  let m = null;
+  try { m = json ? JSON.parse(json[0]) : null; } catch { m = null; }
+  const measured = m ? Number(m.input_i) : null;
+  if (measured === null || !Number.isFinite(measured) || measured <= -60) return { applied: false, measuredLufs: measured, targetLufs: target };
+  if (Math.abs(target - measured) < 0.2 && Number(m.input_tp) <= -1) return { applied: false, measuredLufs: measured, targetLufs: target, gainDb: 0 };
+  // The pictures set the length: the sound ends with them.
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', outMp4], { encoding: 'utf8' });
+  const duration = Number(String(probe.stdout || '').trim()) || 0;
+  const tmpOut = `${outMp4}.master.mp4`;
+  const correct = `${norm}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
+  const res = spawnSync(
+    'ffmpeg',
+    [
+      '-y', '-threads', ffThreads,
+      '-i', outMp4,
+      '-map', '0:v:0', '-map', '0:a:0',
+      '-c:v', 'copy',
+      '-af', `${correct},aresample=48000`,
+      ...(duration ? ['-t', duration.toFixed(3)] : []),
+      '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+      '-movflags', '+faststart',
+      tmpOut,
+    ],
+    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (res.status !== 0 || !fs.existsSync(tmpOut) || fs.statSync(tmpOut).size === 0) {
+    fs.rmSync(tmpOut, { force: true });
+    throw new Error(`FFmpeg loudness mastering failed: ${(res.stderr || '').slice(-500)}`);
+  }
+  renameWhenFree(tmpOut, outMp4);
+  return { applied: true, measuredLufs: measured, targetLufs: target, gainDb: Number((target - measured).toFixed(2)) };
+}
+
 async function main() {
   const phaseMarks = [performance.now()];
   const captureDetail = { chromeBootSec: 0, pageReadySec: 0 }; // summed over workers
@@ -330,7 +548,10 @@ async function main() {
   // --preview-at 1.5,4 : these seconds of each scene, to look at the moments that matter before a render.
   const PREVIEW_AT = arg('preview-at').split(',').filter(Boolean).map(Number);
   if (PREVIEW_AT.some((t) => !(t >= 0))) throw new Error('--preview-at expects seconds, for example 1.5,4');
-  const PREVIEW_MULTI = process.argv.includes('--preview-multi') || PREVIEW_AT.length > 0;
+  // --preview-pct 15,50,90 : percentage points of each scene when --preview-at is empty.
+  const PREVIEW_PCT = arg('preview-pct').split(',').filter(Boolean).map(Number);
+  if (PREVIEW_PCT.some((p) => !(p >= 0 && p <= 100))) throw new Error('--preview-pct expects percentages 0..100, for example 15,50,90');
+  const PREVIEW_MULTI = process.argv.includes('--preview-multi') || PREVIEW_AT.length > 0 || PREVIEW_PCT.length > 0;
   const ONLY_SCENES_RAW = arg('only-scenes', '');
   const ONLY_SCENES = ONLY_SCENES_RAW
     ? new Set(ONLY_SCENES_RAW.split(',').map((s) => s.trim()).filter(Boolean))
@@ -365,6 +586,8 @@ async function main() {
     process.argv.includes('--preview-only') ? 'libx264' : encoderArg === 'auto' && !profile.preferHw ? detectBestVideoEncoder('auto', ['h264_qsv']) : detectBestVideoEncoder(encoderArg);
   const GPU_TIER = arg('gpu-tier', adaptive.logicalCores <= 4 || adaptive.totalRamGb <= 9 ? 'low' : 'balanced');
   const SFX_DIR = path.join(ROOT, 'packages', 'mde-render', 'sfx');
+  /** Cues that cannot be placed (a word the voice never says, a beat without bpm): said once at the end. */
+  const soundProblems = [];
   const GSAP_PATH = path.join(ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
 
   if (!SPEC_PATH || (!OUT_MP4 && !PREVIEW_ONLY)) {
@@ -636,16 +859,8 @@ async function main() {
     return { audioPath: outPath, audioHash: dlgHash, durationSec, timing: { durationSec, sentences: mergedSentences, words: mergedWords } };
   }
 
-  async function buildTailwindCss(htmlSamples) {
-    const candidates = new Set();
-    for (const html of htmlSamples) {
-      for (const m of html.matchAll(/class="([^"]+)"/g)) {
-        for (const cls of m[1].split(/\s+/)) {
-          if (cls) candidates.add(cls);
-        }
-      }
-    }
-    const compiled = await compileTailwind('@import "tailwindcss";', {
+  async function createTailwindBuilder() {
+    return compileTailwind('@import "tailwindcss";', {
       async loadStylesheet(id, base) {
         if (id === 'tailwindcss') {
           const p = path.join(ROOT, 'node_modules', 'tailwindcss', 'index.css');
@@ -655,6 +870,14 @@ async function main() {
         return { path: p, base: path.dirname(p), content: fs.readFileSync(p, 'utf8') };
       },
     });
+  }
+  function buildTailwindForHtml(compiled, html) {
+    const candidates = new Set();
+    for (const m of html.matchAll(/class="([^"]+)"/g)) {
+      for (const cls of m[1].split(/\s+/)) {
+        if (cls) candidates.add(cls);
+      }
+    }
     return compiled.build([...candidates]);
   }
 
@@ -769,7 +992,8 @@ async function main() {
     }
   }
 
-  // 2. Compile Tailwind CSS v4 once across all active scenes
+  // 2. Compile Tailwind CSS v4 once, then build per-scene CSS so scene 2 changes never invalidate scene 1 cache
+  const tailwindBuilder = await createTailwindBuilder();
   const draftHtmls = prepared.map(({ scene, idx, audio, exactDurationSec }) =>
     compileSceneHtml(scene, {
       theme,
@@ -792,7 +1016,7 @@ async function main() {
       shikiMap,
     }),
   );
-  const tailwindCss = await buildTailwindCss(draftHtmls);
+  const sceneTailwindCss = draftHtmls.map((h) => buildTailwindForHtml(tailwindBuilder, h));
   phaseMarks.push(performance.now());
 
   let mark = '';
@@ -804,7 +1028,7 @@ async function main() {
 
   // 3. Final scene HTML + SHA-256 cache key (advances rmsCursor by nominalFrames -> ZERO lip-sync drift!)
   let rmsCursor = 0;
-  const sceneJobs = prepared.map(({ scene, idx, audio, totalFrames, exactDurationSec, nominalFrames, overlapOutFrames }) => {
+  const sceneJobs = prepared.map(({ scene, idx, audio, totalFrames, exactDurationSec, nominalFrames, overlapOutFrames }, pos) => {
     const stepFrames = typeof nominalFrames === 'number' ? nominalFrames : totalFrames;
     const sceneRms = MASTER_RMS_ENVELOPE.length
       ? MASTER_RMS_ENVELOPE.slice(rmsCursor, rmsCursor + totalFrames)
@@ -816,7 +1040,7 @@ async function main() {
       durationSec: exactDurationSec,
       sceneIndex: idx,
       totalScenes: spec.scenes.length,
-      tailwindCss,
+      tailwindCss: sceneTailwindCss[pos],
       gsapPath: pathToFileURL(GSAP_PATH).href,
       timing: audio.timing,
       captions: captionsEnabled,
@@ -847,6 +1071,15 @@ async function main() {
 
   const journalPath = OUT_MP4 ? path.join(path.dirname(OUT_MP4), 'render-journal.json') : '';
   const shotsTaken = [];
+  const previewWarnings = [];
+  const seenPreviewWarnings = new Set();
+  const pushPreviewWarning = (w) => {
+    const s = String(w || '').trim();
+    if (s && !seenPreviewWarnings.has(s)) {
+      seenPreviewWarnings.add(s);
+      previewWarnings.push(s);
+    }
+  };
   const uncached = PREVIEW_ONLY
     ? sceneJobs
     : sceneJobs.filter((j) => !fs.existsSync(j.mp4Path) || fs.statSync(j.mp4Path).size < 4096);
@@ -1151,6 +1384,7 @@ async function main() {
           })()` });
           mustDraw(0, read);
           const scene = withCode(withFiles(JSON.parse(read.result.value), resolvedAssets), specDir);
+          if (PREVIEW_ONLY && PROFILE_NAME === 'draft') scene.flou_mouvement = 0;
           await engine3d.ask({ ouvre: { scene, dossier: specDir, largeur: width, hauteur: height, duree: job.exactDurationSec, ips: fps, ffmpeg } })
             .catch((e) => { throw new Error(`Scene "${job.scene.key || job.scene.id}", 3D: ${e.message}`); });
         };
@@ -1158,11 +1392,65 @@ async function main() {
           await cdp('Emulation.setDefaultBackgroundColorOverride', {});
           await engine3d.ask('ferme');
         };
+        /** Lightweight DOM check for overlapping or viewport-clipped leaf text elements. */
+        const checkDomTextWarnings = async (t) => {
+          const r = await cdp('Runtime.evaluate', {
+            returnByValue: true,
+            expression: `(() => {
+              const out = [];
+              const vw = window.innerWidth || ${baseDims.width};
+              const vh = window.innerHeight || ${baseDims.height};
+              const els = [];
+              for (const el of document.querySelectorAll('text,h1,h2,h3,h4,h5,h6,p,span,div')) {
+                const tag = el.tagName.toLowerCase();
+                if ((tag === 'span' || tag === 'div') && el.children.length > 0) continue;
+                const txt = (el.textContent || '').trim();
+                if (!txt) continue;
+                const st = getComputedStyle(el);
+                if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity || '1') <= 0.05) continue;
+                const rect = el.getBoundingClientRect();
+                if (rect.width < 2 || rect.height < 2) continue;
+                if (rect.left < -2 || rect.top < -2 || rect.right > vw + 2 || rect.bottom > vh + 2) {
+                  out.push('clip: "' + txt.slice(0, 28) + '"');
+                }
+                els.push({ rect, txt: txt.slice(0, 24) });
+              }
+              for (let i = 0; i < els.length; i++) {
+                const a = els[i].rect;
+                for (let j = i + 1; j < els.length; j++) {
+                  const b = els[j].rect;
+                  const ox = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+                  const oy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+                  if (ox * oy > 18) {
+                    out.push('overlap: "' + els[i].txt + '" / "' + els[j].txt + '" (' + Math.round(ox * oy) + 'px2)');
+                    if (out.length >= 12) return out;
+                  }
+                }
+              }
+              return out;
+            })()`,
+          }).catch(() => null);
+          const items = r?.result?.value;
+          if (Array.isArray(items)) {
+            const label = job.scene.id ?? job.scene.key ?? job.idx + 1;
+            for (const msg of items) pushPreviewWarning(`[${label} @ ${t.toFixed(2)}s] ${msg}`);
+          }
+        };
         /** One full picture in a file. */
         const photo = async (t, file) => {
-          if (is3d) { await page3d(t); await engine3d.ask({ photo: { t, fichier: path.resolve(file) } }); return; }
+          if (is3d) {
+            await page3d(t);
+            const ans = await engine3d.ask({ photo: { t, fichier: path.resolve(file) } });
+            if (Array.isArray(ans?.warnings)) {
+              const label = job.scene.id ?? job.scene.key ?? job.idx + 1;
+              for (const w of ans.warnings) pushPreviewWarning(`[${label} @ ${t.toFixed(2)}s] ${w}`);
+            }
+            if (PREVIEW_ONLY) await checkDomTextWarnings(t);
+            return;
+          }
           await waitVideosReady(t);
           fs.writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+          if (PREVIEW_ONLY) await checkDomTextWarnings(t);
         };
 
         /** The scene and the second, drawn apart: the sheet says which picture to correct, and the picture stays whole. */
@@ -1180,14 +1468,14 @@ async function main() {
           if (is3d) await open3d();
           if (PREVIEW_MULTI) {
             const base = job.previewPath.replace(/\.png$/i, '');
-            const shots = PREVIEW_AT.length ? PREVIEW_AT.filter((t) => t < job.exactDurationSec).map((t) => ({ tag: `t${t.toFixed(2).padStart(6, '0')}`, t })) : [
-              { tag: 't1', t: Math.min(1.0, job.exactDurationSec * 0.15) },
-              // In volume the camera turns: more moments show more sides.
-              ...(is3d ? [{ tag: 't30', t: job.exactDurationSec * 0.3 }] : []),
-              { tag: 't50', t: job.exactDurationSec * 0.5 },
-              ...(is3d ? [{ tag: 't70', t: job.exactDurationSec * 0.7 }] : []),
-              { tag: 't90', t: job.exactDurationSec * 0.9 },
-            ];
+            const times = buildPreviewShotTimes({
+              durationSec: job.exactDurationSec,
+              is3d,
+              previewAt: PREVIEW_AT,
+              previewPct: PREVIEW_PCT,
+              cues: job.scene.cues,
+            });
+            const shots = times.map((t) => ({ tag: `t${t.toFixed(2).padStart(6, '0')}`, t }));
             for (const sh of shots) {
               const file = `${base}-${sh.tag}.png`;
               await photo(sh.t, file);
@@ -1203,9 +1491,9 @@ async function main() {
         }
 
         const previewFrame = Math.min(job.totalFrames - 1, Math.round(job.totalFrames * 0.72));
-        // `sfx: false` silences the default sounds; one named by a scene is still played.
-        const sfxFile = job.scene.transition?.sfx || (spec.direction?.sfx === false ? '' : job.idx === 0 ? 'impact-bass-1.mp3' : 'whoosh-cinematic.mp3');
-        const sfxPath = soundFile(sfxFile, SFX_DIR);
+        // Only play a transition SFX when the scene explicitly asks for one (P4).
+        const sfxFile = job.scene.transition?.sfx || '';
+        const sfxPath = sfxFile ? resolveCueSound(sfxFile, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : '';
         const hasSfx = Boolean(sfxPath);
         const delayMs = Math.round(VOICE_LEAD_IN * 1000);
         const durStr = job.exactDurationSec.toFixed(4);
@@ -1590,6 +1878,7 @@ async function main() {
         ffmpegThreads: Number(FF_THREADS),
         ...(made ? { sheet, columns } : {}),
         shots: shotsTaken.map(({ scene, t, file }) => ({ scene, t: Number(t.toFixed(2)), file })),
+        warnings: previewWarnings,
       }),
     );
     return;
@@ -1870,66 +2159,65 @@ async function main() {
       'utf8',
     );
 
-    let sfxMixed = false;
-    if (spec.direction?.sfx !== false) {
-      const sfxEvents = collectSceneSfxEvents(
-        sceneJobs.map((j) => j.scene),
-        sceneJobs.map((j) => j.exactDurationSec),
-      );
-      if (sfxEvents.length > 0) {
-        const sfxLib = ensureSfxLibrary();
-        const inputs = ['-f', 'concat', '-safe', '0', '-i', masterList, '-i', AUDIO_TRACK];
-        const filterLines = [];
-        const mixLabels = ['[1:a]'];
-        // One input per kind of sound, however many times it plays: no limit on the length of a film.
-        for (const kind of new Set(sfxEvents.map((ev) => ev.sfx))) {
-          const wav = sfxLib[kind];
-          if (!wav) throw new Error(`Unknown sound "${kind}". Known: ${Object.keys(sfxLib).join(', ')}`);
-          const events = sfxEvents.filter((ev) => ev.sfx === kind);
-          const inIdx = inputs.filter((x) => x === '-i').length;
-          inputs.push('-i', wav);
-          const n = mixLabels.length;
-          filterLines.push(`[${inIdx}:a]asplit=${events.length}${events.map((_, i) => `[raw${n + i}]`).join('')}`);
-          events.forEach((ev, i) => {
-            const ms = Math.max(0, Math.round(ev.timeSec * 1000));
-            filterLines.push(`[raw${n + i}]adelay=${ms}|${ms},volume=${ev.volumeDb}dB[sfx${n + i}]`);
-            mixLabels.push(`[sfx${n + i}]`);
-          });
-        }
-        if (mixLabels.length > 1) {
-          filterLines.push(`${mixLabels.join('')}amix=inputs=${mixLabels.length}:duration=first:normalize=0[aout]`);
-          const fcPath = path.join(CACHE_DIR, `sfx-fc-${sha256(OUT_MP4)}.txt`);
-          fs.writeFileSync(fcPath, filterLines.join(';\n'), 'utf8');
-          const sfxRes = spawnSync(
-            'ffmpeg',
-            [
-              '-y',
-              '-threads', FF_THREADS,
-              ...inputs,
-              // FFmpeg 8 dropped -filter_complex_script; the file form that replaces it needs FFmpeg 7.
-              ...(filterLines.join(';').length < 24_000 ? ['-filter_complex', filterLines.join(';')] : ['-/filter_complex', fcPath]),
-              '-map', '0:v:0',
-              '-map', '[aout]',
-              '-c:v', 'copy',
-              '-c:a', 'aac',
-              '-b:a', '192k',
-              '-ar', '48000',
-              '-ac', '2',
-              '-shortest',
-              '-movflags', '+faststart',
-              OUT_MP4,
-            ],
-            { encoding: 'utf8' },
-          );
-          if (sfxRes.status !== 0) {
-            throw new Error(`FFmpeg master-audio + SFX mix failed: ${(sfxRes.stderr || sfxRes.error?.message || '').slice(-600)}`);
-          }
-          sfxMixed = true;
-        }
-      }
+    const masterTimings = [];
+    let mtCursor = 0;
+    for (const j of sceneJobs) {
+      masterTimings.push({ id: j.scene.id, startSec: mtCursor, durationSec: j.exactDurationSec });
+      mtCursor += j.exactDurationSec;
     }
+    const existingSoundbeds = (spec.direction?.soundbeds || []).filter((sb) => sb.src && fs.existsSync(sb.src));
+    // A sound plays where the film names it, never by itself: a layout or a camera move adds none.
+    const sfxEvents = collectSceneSfxEvents(
+      sceneJobs.map((j) => j.scene),
+      sceneJobs.map((j) => j.exactDurationSec),
+      { includeAuto: false, starts: sceneJobs.map((_, i) => sceneJobs.slice(0, i).reduce((a, j) => a + (j.nominalFrames ?? j.totalFrames) / fps, 0)), words: transcriptWords(rawSpec.imports?.data, specDir), bpm: spec.direction?.bpm ?? null, problems: soundProblems },
+    ).map((ev) => ({
+      ...ev,
+      file: resolveCueSound(ev.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }),
+    }));
+    const missingSfx = sfxEvents.find((ev) => !ev.file);
+    if (missingSfx) throw new Error(`Unknown sound "${missingSfx.sfx}".`);
 
-    if (!sfxMixed) {
+    const wfPlan = buildWholeFilmAudioMixPlan({
+      mainAudioInputIdx: 1,
+      padMain: Boolean(spec.direction?.soundtrack),
+      musicPath: BEAT_PATH && fs.existsSync(BEAT_PATH) ? BEAT_PATH : '',
+      musicVolume: BEAT_VOL,
+      soundbeds: existingSoundbeds,
+      sceneTimings: masterTimings,
+      sfxEvents,
+      nextInputIdx: 2,
+    });
+
+    if (wfPlan) {
+      const fcPath = path.join(CACHE_DIR, `sfx-fc-${sha256(OUT_MP4)}.txt`);
+      fs.writeFileSync(fcPath, wfPlan.filterComplex, 'utf8');
+      const mixRes = spawnSync(
+        'ffmpeg',
+        [
+          '-y',
+          '-threads', FF_THREADS,
+          '-f', 'concat', '-safe', '0', '-i', masterList,
+          '-i', AUDIO_TRACK,
+          ...wfPlan.inputs,
+          ...(wfPlan.filterComplex.length < 24_000 ? ['-filter_complex', wfPlan.filterComplex] : ['-/filter_complex', fcPath]),
+          '-map', '0:v:0',
+          '-map', '[aout]',
+          '-c:v', 'copy',
+          '-c:a', 'aac',
+          '-b:a', '192k',
+          '-ar', '48000',
+          '-ac', '2',
+          '-shortest',
+          '-movflags', '+faststart',
+          OUT_MP4,
+        ],
+        { encoding: 'utf8' },
+      );
+      if (mixRes.status !== 0) {
+        throw new Error(`FFmpeg master-audio mix failed: ${(mixRes.stderr || mixRes.error?.message || '').slice(-600)}`);
+      }
+    } else {
       const res = spawnSync(
         'ffmpeg',
         [
@@ -1985,11 +2273,30 @@ async function main() {
       sbCursor += j.exactDurationSec;
     }
     const existingSoundbeds = (spec.direction?.soundbeds || []).filter((sb) => sb.src && fs.existsSync(sb.src));
-    const sbPlan = existingSoundbeds.length
-      ? buildSoundbedsFilterComplex(existingSoundbeds, soundbedTimings)
-      : null;
+    const sceneStarts = xfadeStarts(sceneJobs.map((j) => ({ durationSec: j.exactDurationSec, transition: j.scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 } })));
+    const cueSfxEvents = collectSceneSfxEvents(
+      sceneJobs.map((j) => j.scene),
+      sceneJobs.map((j) => j.exactDurationSec),
+      { includeAuto: false, starts: sceneStarts, words: sceneJobs.flatMap((j, i) => (j.audio.timing.words || []).map((w) => ({ w: w.text, start: sceneStarts[i] + w.startSec }))), bpm: spec.direction?.bpm ?? null, problems: soundProblems },
+    ).map((ev) => ({
+      ...ev,
+      file: resolveCueSound(ev.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }),
+    })).filter((ev) => Boolean(ev.file));
 
-    if (sbPlan) {
+    const wfPlan = buildWholeFilmAudioMixPlan({
+      mainAudioInputIdx: 0,
+      padMain: false,
+      musicPath: BEAT_PATH && fs.existsSync(BEAT_PATH) ? BEAT_PATH : '',
+      musicVolume: BEAT_VOL,
+      soundbeds: existingSoundbeds,
+      sceneTimings: soundbedTimings,
+      sfxEvents: cueSfxEvents,
+      nextInputIdx: 1,
+    });
+
+    if (wfPlan) {
+      const fcPath = path.join(CACHE_DIR, `wf-fc-${sha256(OUT_MP4)}.txt`);
+      fs.writeFileSync(fcPath, wfPlan.filterComplex, 'utf8');
       const res = spawnSync(
         'ffmpeg',
         [
@@ -1998,50 +2305,22 @@ async function main() {
           '-f', 'concat',
           '-safe', '0',
           '-i', concatListPath,
-          ...sbPlan.inputs,
-          '-filter_complex',
-          sbPlan.filterComplex,
+          ...wfPlan.inputs,
+          ...(wfPlan.filterComplex.length < 24_000 ? ['-filter_complex', wfPlan.filterComplex] : ['-/filter_complex', fcPath]),
           '-map', '0:v',
           '-map', '[aout]',
           '-c:v', 'copy',
           '-c:a', 'aac',
           '-b:a', '192k',
+          '-ar', '48000',
+          '-ac', '2',
           '-movflags', '+faststart',
           OUT_MP4,
         ],
         { encoding: 'utf8' },
       );
       if (res.status !== 0) {
-        throw new Error(`FFmpeg final concat+soundbeds failed: ${res.stderr?.slice(-600)}`);
-      }
-    } else if (BEAT_PATH && fs.existsSync(BEAT_PATH)) {
-      const res = spawnSync(
-        'ffmpeg',
-        [
-          '-y',
-          '-threads', FF_THREADS,
-          '-f', 'concat',
-          '-safe', '0',
-          '-i', concatListPath,
-          '-stream_loop', '-1',
-          '-i', BEAT_PATH,
-          '-filter_complex',
-          `[0:a]asplit=2[voice_main][voice_sc];` +
-            `[1:a]volume=${BEAT_VOL},afade=t=in:st=0:d=1.5[beat_in];` +
-            `[beat_in][voice_sc]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=350[beat_duck];` +
-            `[voice_main][beat_duck]amix=inputs=2:duration=first:normalize=0[aout]`,
-          '-map', '0:v',
-          '-map', '[aout]',
-          '-c:v', 'copy',
-          '-c:a', 'aac',
-          '-b:a', '192k',
-          '-movflags', '+faststart',
-          OUT_MP4,
-        ],
-        { encoding: 'utf8' },
-      );
-      if (res.status !== 0) {
-        throw new Error(`FFmpeg final concat+ducked-beat failed: ${res.stderr?.slice(-600)}`);
+        throw new Error(`FFmpeg final concat+audio-mix failed: ${res.stderr?.slice(-600)}`);
       }
     } else {
       const rawConcatPath = path.join(CACHE_DIR, `concat-raw-${sha256(OUT_MP4)}.mp4`);
@@ -2078,6 +2357,21 @@ async function main() {
       }
     }
   }
+
+  // Whole-film loudness mastering pass (target direction.loudness, else the one of its genre, else -16 LUFS; true peak -1.0 dBTP)
+  const mastering = applyFinalLoudnessMastering(OUT_MP4, spec.direction?.loudness ?? genreOf(spec.direction?.genre)?.loudness ?? -16, FF_THREADS);
+  // A CC BY sound, or one made by an AI, is credited: in the description of the video and in <video>.credits.txt.
+  const credits = soundCredits(sceneJobs.flatMap((j) => [...(j.scene.cues || []), ...(j.scene.beats || [])])
+    .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
+    .filter(Boolean).map((file) => ({ credit: creditFor(file) })));
+  const creditsFile = writeCredits(OUT_MP4, credits);
+  if (credits.length) {
+    const tagged = `${OUT_MP4}.credits.mp4`;
+    const tag = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', OUT_MP4, '-map', '0', '-c', 'copy', '-metadata', `comment=Sons : ${credits.join(' ; ')}`, '-metadata', `description=Sons : ${credits.join(' ; ')}`, '-movflags', '+faststart', tagged], { encoding: 'utf8' });
+    if (tag.status === 0) fs.renameSync(tagged, OUT_MP4);
+    else fs.rmSync(tagged, { force: true });
+  }
+  for (const p of soundProblems) console.warn(`[son] ${p}`);
 
   // Prune only once the film exists: an interrupted render keeps every finished scene.
   const pinnedStems = new Set(sceneJobs.flatMap((j) => [`scene-${j.sceneKey}`, `tts-${j.audio.audioHash}`]));

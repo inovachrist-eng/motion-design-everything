@@ -36,6 +36,12 @@ dite!(Scene {
     sol: String, eau: f32, objets: Vec<Objet>, lumieres: Vec<Lumiere>, soleil: Soleil, ciel: Ciel,
     brume: f32, nuages: f32, atmosphere: String, eclat: f32, nettete: Nettete, personnes: u32, couleur: String, image: String,
     fond: UnOu<String, Vec<String>>, nuees: Vec<Nuee>, flou_mouvement: f32, reflets: f32, grain: f32, vignette: f32,
+    secousses: Vec<Secousse>, vitesse: f32, temps: Vec<[f32; 2]>,
+});
+dite!(Secousse {
+    a: f32,
+    force: f32,
+    duree: f32,
 });
 impl Scene {
     /// La force des reflets de studio. Un studio les a d'office : sans eux, l'or n'a rien à refléter.
@@ -59,7 +65,8 @@ dite!(Lumiere {
     position: Trois,
     couleur: String,
     force: f32,
-    vacille: f32
+    vacille: f32,
+    suit: String,
 });
 dite!(Soleil {
     cote: f32,
@@ -81,14 +88,14 @@ dite!(Cle {
     a: f32,
     position: Trois,
     tourne: Nombre,
-    taille: f32,
+    taille: Nombre,
     elan: String
 });
 dite!(Objet {
     forme: UnOu<String, Vec<String>>, fichier: String, position: Trois, taille: Nombre, tourne: Nombre,
     matiere: UnOu<MatiereDite, Vec<MatiereDite>>, couleur: UnOu<String, Vec<String>>, lueur: f32, image: String,
     repete: Repete, cles: Vec<Cle>, toupie: f32, flotte: f32, marche: [f32; 2], apparait: f32, de: f32, a: f32, pose: bool, role: String,
-    nom: String, suit: String, profil: Vec<[f32; 2]>, carre: f32, arrondi: f32,
+    nom: String, suit: String, profil: Vec<[f32; 2]>, contour: Vec<[f32; 2]>, carre: f32, arrondi: f32,
 });
 
 // Des points, des traits ou un voile : voir `nuee.rs`.
@@ -97,6 +104,7 @@ dite!(Nuee {
     couleur: UnOu<String, Vec<String>>, eclat: f32, opaque: f32, brillance: f32, position: Trois, tourne: Nombre, toupie: f32, grandeur: f32,
     desordre: f32, souffle: f32, coule: f32, trace: f32, graine: f32, de: f32, a: f32, cles: Vec<CleNuee>, suit: String,
     egal: f32, motif: UnOu<String, Vec<String>>, trou: UnOu<f32, Vec<f32>>, coin: f32, ecart: f32, balai: f32,
+    params: Vec<f32>, donnees: Vec<f32>,
 });
 dite!(CleNuee {
     a: f32,
@@ -252,6 +260,14 @@ fn choix(quoi: &str, nom: &str, liste: &[&str]) -> Result<(), String> {
 
 impl Prete {
     pub fn lire(json: &str, duree: f32) -> Result<Prete, String> {
+        Self::lire_dans(json, duree, None)
+    }
+
+    pub fn lire_dans(
+        json: &str,
+        duree: f32,
+        dossier: Option<&std::path::Path>,
+    ) -> Result<Prete, String> {
         let dite: Scene =
             serde_json::from_str(json).map_err(|e| format!("scène illisible : {e}"))?;
         let base: Scene = match &dite.lieu {
@@ -321,7 +337,10 @@ impl Prete {
             flou_mouvement,
             reflets,
             grain,
-            vignette
+            vignette,
+            secousses,
+            vitesse,
+            temps
         );
         if dite.lieu.is_some() {
             scene.brume = base.brume;
@@ -380,6 +399,19 @@ impl Prete {
                     None => format!("lieu, {} : {e}", o.role.as_deref().unwrap_or("objet")),
                 })?;
         }
+        for (k, l) in scene.lumieres.iter().flatten().enumerate() {
+            suite(&objets, l.suit.as_deref()).map_err(|e| format!("lumieres[{k}] : {e}"))?;
+        }
+        if let Some(dossier) = dossier {
+            for (k, n) in scene.nuees.iter_mut().flatten().enumerate() {
+                if let Some(code) = &n.code {
+                    n.code = Some(
+                        crate::nuee::resoudre_includes(code, dossier)
+                            .map_err(|e| format!("nuees[{k}] : {e}"))?,
+                    );
+                }
+            }
+        }
         for (k, n) in scene.nuees.iter().flatten().enumerate() {
             n.verifie()
                 .and_then(|()| suite(&objets, n.suit.as_deref()))
@@ -408,9 +440,58 @@ impl Prete {
         formes::terrain(self.scene.sol.as_deref().unwrap_or(""), vec2(x, z))
     }
 
+    /// Remaps real scene time `t` using `scene.temps` piecewise linear curve and `scene.vitesse`.
+    pub fn temps_virtuel(&self, t: f32) -> f32 {
+        let base = match self.scene.temps.as_ref().filter(|p| !p.is_empty()) {
+            Some(pts) => {
+                let mut sorted = pts.clone();
+                sorted.sort_by(|a, b| a[0].total_cmp(&b[0]));
+                if t <= sorted[0][0] {
+                    sorted[0][1]
+                } else if t >= sorted[sorted.len() - 1][0] {
+                    sorted[sorted.len() - 1][1]
+                } else {
+                    let i = sorted
+                        .iter()
+                        .rposition(|p| p[0] <= t)
+                        .unwrap_or(0)
+                        .min(sorted.len() - 2);
+                    let (a, b) = (sorted[i], sorted[i + 1]);
+                    let k = ((t - a[0]) / (b[0] - a[0]).max(1e-6)).clamp(0., 1.);
+                    a[1] + (b[1] - a[1]) * k
+                }
+            }
+            None => t,
+        };
+        base * self.scene.vitesse.unwrap_or(1.)
+    }
+
+    fn applique_secousses(&self, mut o: Oeil, t: f32) -> Oeil {
+        if let Some(secousses) = &self.scene.secousses {
+            for s in secousses {
+                let a = s.a.unwrap_or(0.);
+                let duree = s.duree.unwrap_or(0.5).max(1e-4);
+                let force = s.force.unwrap_or(0.);
+                let dt = t - a;
+                if dt >= 0. && dt < duree && force != 0. {
+                    let amp = (-5.0 * dt / duree).exp() * force;
+                    let off = vec3(
+                        (dt * 47.3).sin() * amp,
+                        (dt * 53.7 + 1.1).cos() * amp * 0.85,
+                        (dt * 41.9 + 2.3).sin() * amp * 0.6,
+                    );
+                    o.ro += off;
+                    o.ta += off * 0.5;
+                }
+            }
+        }
+        o
+    }
+
     /// Où est la caméra à cet instant.
     pub fn oeil(&self, t: f32) -> Oeil {
-        let souffle = (t * 0.4).sin() * 0.004;
+        let tv = self.temps_virtuel(t);
+        let souffle = (tv * 0.4).sin() * 0.004;
         let mut o = self.vue;
         if let Some(cles) = self.scene.trajet.as_ref().filter(|c| !c.is_empty()) {
             let pos = |k: &CleCamera| Vec3::from(k.position.unwrap_or(o.ro.into()));
@@ -422,7 +503,7 @@ impl Prete {
                     k.a.unwrap_or(i as f32 / (cles.len().max(2) - 1) as f32 * self.duree)
                 })
                 .collect();
-            let (i, k) = entre(&temps, t);
+            let (i, k) = entre(&temps, tv);
             let j = (i + 1).min(cles.len() - 1);
             // Une courbe qui passe par chaque point sans s'y arrêter ; douce au départ et à l'arrivée.
             let k = if cles.len() <= 2 {
@@ -450,14 +531,17 @@ impl Prete {
             };
             let foc = |c: &CleCamera| c.focale.unwrap_or(o.foc);
             let f = foc(&cles[i]) + (foc(&cles[j]) - foc(&cles[i])) * k;
-            return Oeil {
-                ro: courbe(&pos),
-                ta: courbe(&reg),
-                foc: f,
-                roll: souffle,
-            };
+            return self.applique_secousses(
+                Oeil {
+                    ro: courbe(&pos),
+                    ta: courbe(&reg),
+                    foc: f,
+                    roll: souffle,
+                },
+                t,
+            );
         }
-        let x = (t / self.duree).clamp(0., 1.);
+        let x = (tv / self.duree).clamp(0., 1.);
         let k = x * 0.7 + x * x * (3. - 2. * x) * 0.3;
         let f = self.scene.force.unwrap_or(1.);
         let d = o.ro - o.ta;
@@ -495,10 +579,12 @@ impl Prete {
             ) + de;
         o.ta += de * 0.8 + Vec3::Y * haut * 0.12;
         o.roll = souffle;
+        let o = self.applique_secousses(o, t);
         // Jamais dans le sol, quand il y en a un.
         if self.scene.sol.as_deref() == Some("aucun") && self.scene.eau.is_none() {
             return o;
         }
+        let mut o = o;
         o.ro.y = o.ro.y.max(
             self.terrain(o.ro.x, o.ro.z)
                 .max(self.scene.eau.unwrap_or(-1e3))
@@ -515,12 +601,13 @@ impl Prete {
         let Some(repere) = self.repere(o.suit.as_deref(), t) else {
             return vec![];
         };
+        let tv = self.temps_virtuel(t);
         let base = Vec3::from(o.position.unwrap_or_default());
         let pose = o.pose.unwrap_or(true) && o.suit.is_none();
-        let (mut dep, mut tour, mut gros) = (Vec3::ZERO, trois(&o.tourne), 1.0f32);
+        let (mut dep, mut tour, mut gros) = (Vec3::ZERO, trois(&o.tourne), Vec3::ONE);
         if let Some(cles) = o.cles.as_ref().filter(|c| !c.is_empty()) {
             let temps: Vec<f32> = cles.iter().map(|k| k.a.unwrap_or(0.)).collect();
-            let (i, k) = entre(&temps, t);
+            let (i, k) = entre(&temps, tv);
             let j = (i + 1).min(cles.len() - 1);
             let k = elan(cles[j].elan.as_deref(), k);
             let p = |c: &Cle| c.position.map_or(Vec3::ZERO, |p| Vec3::from(p) - base);
@@ -533,30 +620,35 @@ impl Prete {
             };
             dep = p(&cles[i]).lerp(p(&cles[j]), k);
             tour = r(&cles[i]).lerp(r(&cles[j]), k);
-            let g = |c: &Cle| c.taille.unwrap_or(1.);
-            gros = g(&cles[i]) + (g(&cles[j]) - g(&cles[i])) * k;
+            // Un nombre grossit tout ; trois écrasent ou étirent, chacun sur son axe.
+            let g = |c: &Cle| match &c.taille {
+                Some(UnOu::Un(x)) => Vec3::splat(*x),
+                Some(UnOu::Plusieurs(v)) => (*v).into(),
+                None => Vec3::ONE,
+            };
+            gros = g(&cles[i]).lerp(g(&cles[j]), k);
         }
-        tour.y += o.toupie.unwrap_or(0.) * t;
+        tour.y += o.toupie.unwrap_or(0.) * tv;
         let mut out = vec![];
         for (n, (d, e, r)) in repartis(o).into_iter().enumerate() {
             let g = n as f32;
             let mut p = base + dep + d;
             if let Some([x, z]) = o.marche {
-                p += vec3(x, 0., z) * t;
+                p += vec3(x, 0., z) * tv;
             }
             if pose {
                 p.y += self.terrain(p.x, p.z);
             }
             if o.marche.is_some() {
-                p.y += (t * 2.6 + g * 1.7).sin().abs() * 0.03;
+                p.y += (tv * 2.6 + g * 1.7).sin().abs() * 0.03;
             }
-            p.y += o.flotte.unwrap_or(0.) * (t * 1.3 + g * 2.1).sin();
+            p.y += o.flotte.unwrap_or(0.) * (tv * 1.3 + g * 2.1).sin();
             let mut e = e * gros;
             if let Some(debut) = o.apparait {
                 // L'un après l'autre quand il y en a plusieurs.
-                e *= ressort(((t - debut - g * 0.06) / 0.8).clamp(0., 1.));
+                e *= ressort(((tv - debut - g * 0.06) / 0.8).clamp(0., 1.));
             }
-            if e > 1e-4 {
+            if e.min_element() > 1e-4 {
                 let q = Quat::from_euler(
                     EulerRot::YXZ,
                     (tour.y + r).to_radians(),
@@ -564,7 +656,7 @@ impl Prete {
                     tour.z.to_radians(),
                 );
                 out.push(Place {
-                    m: repere * Affine3A::from_scale_rotation_translation(Vec3::splat(e), q, p),
+                    m: repere * Affine3A::from_scale_rotation_translation(e, q, p),
                     hasard: hasard(g + 1.7),
                     no: n,
                 });
@@ -578,6 +670,10 @@ impl Prete {
         let nom = suit?;
         self.objets.iter().find(|o| o.nom.as_deref() == Some(nom))
     }
+    /// Transform of a named object at time `t`, or `None` if absent/hidden.
+    pub fn suivi(&self, suit: &str, t: f32) -> Option<Affine3A> {
+        self.repere(Some(suit), t)
+    }
     /// Où est posé celui qu'on suit. `None` : il n'est pas là.
     fn repere(&self, suit: Option<&str>, t: f32) -> Option<Affine3A> {
         match self.meneur(suit) {
@@ -587,7 +683,7 @@ impl Prete {
     }
     /// L'état d'une nuée, une fois posée sur ce qu'elle suit.
     pub fn etat(&self, n: &Nuee, t: f32) -> crate::nuee::Etat {
-        let mut e = n.etat(t);
+        let mut e = n.etat_a(t, self.temps_virtuel(t));
         match self.repere(n.suit.as_deref(), t) {
             Some(m) => e.monde = Mat4::from(m) * e.monde,
             None => e.eclat = 0.,
@@ -615,12 +711,84 @@ pub struct Place {
     pub no: usize,
 }
 
+pub fn parse_bezier(nom: &str) -> Option<[f32; 4]> {
+    let inner = nom.strip_prefix("bezier(")?.strip_suffix(')')?;
+    let mut parts = inner.split(',').map(|s| s.trim().parse::<f32>().ok());
+    let [a, b, c, d] = [
+        parts.next()??,
+        parts.next()??,
+        parts.next()??,
+        parts.next()??,
+    ];
+    if parts.next().is_some() {
+        return None;
+    }
+    [a, b, c, d]
+        .into_iter()
+        .all(f32::is_finite)
+        .then_some([a, b, c, d])
+}
+
+pub fn elan_valide(nom: &str) -> bool {
+    matches!(nom, "doux" | "droit" | "rebond" | "lance" | "ressort") || parse_bezier(nom).is_some()
+}
+
+fn cubic_bezier_eval(p1: f32, p2: f32, u: f32) -> f32 {
+    let inv = 1. - u;
+    3. * inv * inv * u * p1 + 3. * inv * u * u * p2 + u * u * u
+}
+
+fn cubic_bezier_deriv(p1: f32, p2: f32, u: f32) -> f32 {
+    let inv = 1. - u;
+    3. * inv * inv * p1 + 6. * inv * u * (p2 - p1) + 3. * u * u * (1. - p2)
+}
+
+fn bezier_curve(x1: f32, y1: f32, x2: f32, y2: f32, k: f32) -> f32 {
+    let k = k.clamp(0., 1.);
+    if k <= 0. || k >= 1. {
+        return k;
+    }
+    let (mut lo, mut hi) = (0f32, 1f32);
+    let mut u = k;
+    for _ in 0..6 {
+        let x = cubic_bezier_eval(x1, x2, u) - k;
+        if x.abs() < 1e-5 {
+            break;
+        }
+        if x < 0. {
+            lo = u;
+        } else {
+            hi = u;
+        }
+        let d = cubic_bezier_deriv(x1, x2, u);
+        let next = if d.abs() > 1e-5 {
+            u - x / d
+        } else {
+            (lo + hi) * 0.5
+        };
+        u = if next > lo && next < hi {
+            next
+        } else {
+            (lo + hi) * 0.5
+        };
+    }
+    cubic_bezier_eval(y1, y2, u)
+}
+
 pub fn elan(nom: Option<&str>, k: f32) -> f32 {
     match nom {
         Some("droit") => k,
         Some("rebond") => ressort(k),
+        Some("ressort") => ressort_physique(k),
         Some("lance") => k * k * k,
-        _ => k * k * (3. - 2. * k),
+        Some(s) => {
+            if let Some([x1, y1, x2, y2]) = parse_bezier(s) {
+                bezier_curve(x1, y1, x2, y2, k)
+            } else {
+                k * k * (3. - 2. * k)
+            }
+        }
+        None => k * k * (3. - 2. * k),
     }
 }
 pub fn trois(n: &Option<Nombre>) -> Vec3 {
@@ -637,6 +805,15 @@ fn ressort(k: f32) -> f32 {
         1.
     } else {
         1. - (-6.5 * k).exp() * (k * 9.5).cos()
+    }
+}
+fn ressort_physique(k: f32) -> f32 {
+    if k <= 0. {
+        0.
+    } else if k >= 1. {
+        1.
+    } else {
+        1. - (-5.2 * k).exp() * (k * 13.5).cos()
     }
 }
 fn entre(temps: &[f32], t: f32) -> (usize, f32) {
@@ -749,6 +926,9 @@ fn verifie(o: &Objet) -> Result<(), String> {
     if o.profil.as_ref().is_some_and(|p| p.len() < 2) {
         return Err("« profil » : au moins deux points [rayon, hauteur]".into());
     }
+    if o.contour.as_ref().is_some_and(|p| p.len() < 3) {
+        return Err("« contour » : au moins trois points [x, z]".into());
+    }
     match (&o.forme, &o.fichier) {
         // Un point invisible, que d'autres suivent.
         (None, None) if o.nom.is_some() => {}
@@ -784,7 +964,11 @@ fn verifie(o: &Objet) -> Result<(), String> {
     }
     for k in o.cles.iter().flatten() {
         if let Some(e) = &k.elan {
-            choix("elan", e, &["doux", "droit", "rebond", "lance"])?;
+            if !elan_valide(e) {
+                return Err(format!(
+                    "elan : « {e} » n'existe pas. Choix : doux, droit, rebond, lance, ressort, bezier(x1,y1,x2,y2)"
+                ));
+            }
         }
         if k.a.is_none() {
             return Err(
@@ -981,6 +1165,20 @@ mod tests {
     }
 
     #[test]
+    fn une_cle_ecrase_ou_etire_sur_un_seul_axe() {
+        let p = Prete::lire(r#"{"sol":"aucun","objets":[{"forme":"sphere","cles":[{"a":0,"taille":1},{"a":2,"taille":[1.4,0.5,1.4],"elan":"droit"}]}]}"#, 4.).unwrap();
+        let e = |t: f32| {
+            p.places(&p.objets[0], t)[0]
+                .m
+                .to_scale_rotation_translation()
+                .0
+        };
+        assert!((e(0.) - Vec3::ONE).length() < 1e-4);
+        assert!((e(1.) - vec3(1.2, 0.75, 1.2)).length() < 1e-4);
+        assert!((e(3.) - vec3(1.4, 0.5, 1.4)).length() < 1e-4);
+    }
+
+    #[test]
     fn ce_qui_suit_bouge_avec_son_meneur() {
         let p = Prete::lire(r#"{"sol":"aucun","objets":[{"nom":"axe","cles":[{"a":0,"position":[0,0,0]},{"a":2,"position":[4,0,0]}]},{"forme":"boite","position":[0,1,0],"pose":false,"suit":"axe"}]}"#, 4.).unwrap();
         let ou = |t| p.places(&p.objets[1], t)[0].m.translation;
@@ -990,5 +1188,88 @@ mod tests {
         assert!(
             faux(r#"{"objets":[{"nom":"a","suit":"b"},{"nom":"b","suit":"a"}]}"#).contains("suit")
         );
+    }
+
+    #[test]
+    fn temps_virtuel_remaps_with_temps_and_vitesse() {
+        let p = Prete::lire(
+            r#"{"sol":"aucun","vitesse":2,"temps":[[2,1],[0,0],[4,4]]}"#,
+            4.,
+        )
+        .unwrap();
+        assert!((p.temps_virtuel(-1.) - 0.).abs() < 1e-5);
+        assert!((p.temps_virtuel(0.) - 0.).abs() < 1e-5);
+        assert!((p.temps_virtuel(1.) - 1.).abs() < 1e-5);
+        assert!((p.temps_virtuel(2.) - 2.).abs() < 1e-5);
+        assert!((p.temps_virtuel(3.) - 5.).abs() < 1e-5);
+        assert!((p.temps_virtuel(4.) - 8.).abs() < 1e-5);
+        assert!((p.temps_virtuel(9.) - 8.).abs() < 1e-5);
+    }
+
+    #[test]
+    fn secousses_shake_camera_with_damping() {
+        let p = Prete::lire(
+            r#"{"sol":"aucun","camera":"fixe","vue":{"position":[0,2,8],"regard":[0,1,0]},"secousses":[{"a":1.0,"force":0.5,"duree":1.0}]}"#,
+            4.,
+        )
+        .unwrap();
+        let base = p.oeil(0.5);
+        assert!((p.oeil(0.99).ro - base.ro).length() < 1e-4);
+        let early = (p.oeil(1.05).ro - base.ro).length();
+        let late = (p.oeil(1.85).ro - base.ro).length();
+        assert!(early > 0.01, "expected shake offset at t=1.05, got {early}");
+        assert!(late < early, "expected damping: early={early}, late={late}");
+        assert!((p.oeil(2.1).ro - base.ro).length() < 1e-4);
+    }
+
+    #[test]
+    fn elan_ressort_and_bezier() {
+        assert_eq!(elan(Some("ressort"), 0.), 0.);
+        assert_eq!(elan(Some("ressort"), 1.), 1.);
+        let mid = elan(Some("ressort"), 0.25);
+        assert!(mid > 0.8 && mid < 1.5, "ressort overshoot: {mid}");
+        // Linear bezier matches identity
+        for k in [0., 0.2, 0.5, 0.8, 1.] {
+            let y = elan(Some("bezier(0.25, 0.25, 0.75, 0.75)"), k);
+            assert!((y - k).abs() < 1e-2, "linear bezier({k}) = {y}");
+        }
+        // Standard ease-in-out
+        let e = elan(Some("bezier(0.42,0,0.58,1)"), 0.5);
+        assert!((e - 0.5).abs() < 0.02, "ease-in-out(0.5) = {e}");
+        // Validation in JSON
+        Prete::lire(
+            r#"{"sol":"aucun","objets":[{"forme":"boite","cles":[{"a":0,"position":[0,0,0]},{"a":1,"position":[1,0,0],"elan":"bezier(0.2,0.8,0.4,1)"}]}]}"#,
+            2.,
+        )
+        .unwrap();
+        Prete::lire(
+            r#"{"sol":"aucun","objets":[{"forme":"boite","cles":[{"a":0,"position":[0,0,0]},{"a":1,"position":[1,0,0],"elan":"ressort"}]}]}"#,
+            2.,
+        )
+        .unwrap();
+        assert!(Prete::lire(
+            r#"{"sol":"aucun","objets":[{"forme":"boite","cles":[{"a":0},{"a":1,"elan":"bezier(1,2)"}]}]}"#,
+            2.
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn lumiere_suit_validates_target_and_contour_length() {
+        Prete::lire(
+            r#"{"sol":"aucun","objets":[{"nom":"torso","forme":"boite"}],"lumieres":[{"position":[0,1,0],"suit":"torso"}]}"#,
+            2.,
+        )
+        .unwrap();
+        assert!(Prete::lire(
+            r#"{"sol":"aucun","lumieres":[{"position":[0,1,0],"suit":"missing"}]}"#,
+            2.
+        )
+        .is_err());
+        assert!(Prete::lire(
+            r#"{"sol":"aucun","objets":[{"forme":"polygone","contour":[[0,0],[1,0]]}]}"#,
+            2.
+        )
+        .is_err());
     }
 }

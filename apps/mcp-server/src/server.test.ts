@@ -49,12 +49,18 @@ describe('Motion Studio MCP Server helpers', () => {
       const names = async () => (await client.listTools()).tools.map((t) => t.name);
       const few = await names();
       // Each one is paid at every question. The three that list, read and open a project let an AI find the right film.
-      expect(few.length).toBeLessThanOrEqual(25);
-      expect(few).toEqual(expect.arrayContaining(['project_list', 'project_get', 'project_open']));
-      expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'more_tools']));
+      // The two of the sound (find, keep) give every film real sounds, from the atelier or the free catalogues.
+      expect(few.length).toBeLessThanOrEqual(28);
+      expect(few).toEqual(expect.arrayContaining(['project_list', 'project_get', 'project_open', 'project_geo']));
+      expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'sound_find', 'sound_keep', 'more_tools']));
       const say = async (args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name: 'more_tools', arguments: args })).content as { text: string }[])[0]!.text);
       const families = await say({}) as Record<string, string[]>;
-      for (const family of Object.keys(families)) await say({ family });
+      const firstFamily = Object.keys(families)[0]!;
+      const added = await say({ family: firstFamily }) as { added: string[]; schemas: Record<string, { description: string; params: Record<string, string> }> };
+      expect(added.added.length).toBeGreaterThan(0);
+      expect(added.schemas[added.added[0]!]).toBeDefined();
+      expect(typeof added.schemas[added.added[0]!].description).toBe('string');
+      for (const family of Object.keys(families).slice(1)) await say({ family });
       expect((await names()).length).toBeGreaterThanOrEqual(73);
       await client.close();
     } finally { delete process.env.MDE_OUTILS; }

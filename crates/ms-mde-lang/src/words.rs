@@ -297,6 +297,9 @@ fn word(v: &mut Value, list: &str, at: &str, key: &str, done: &mut Done) {
             }
         }
         Value::Str(s) if !s.starts_with('$') => {
+            if list == "ease" && s.starts_with("bezier(") && s.ends_with(')') {
+                return;
+            }
             let pairs = &words().values[list];
             if let Some((_, engine)) = pairs.iter().find(|(en, _)| en == s) {
                 *s = engine.clone();

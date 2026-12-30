@@ -74,6 +74,11 @@ pub const FORMES: &[(&str, &str, &[&str])] = &[
         "une pièce tournée : ton « profil » (rayon, hauteur) autour d'un axe, ronde ou carrée",
         &["graphite"],
     ),
+    (
+        "polygone",
+        "un polygone plat extrudé à partir de son « contour » 2D",
+        &["platre"],
+    ),
 ];
 
 fn pas(a: f32, b: f32, x: f32) -> f32 {
@@ -395,6 +400,14 @@ pub fn forme(nom: &str, cotes: Option<Vec3>) -> Option<Maille> {
                 0.,
                 0.03,
             ))
+        }
+        "polygone" => {
+            return Some(polygone(&[
+                [-0.5, -0.5],
+                [0.5, -0.5],
+                [0.5, 0.5],
+                [-0.5, 0.5],
+            ]))
         }
         "sphere" => boule(&mut m, 40, vec3(0., 0.5, 0.), 0, &|_| 0.5),
         "cylindre" => m.tour(
@@ -1029,6 +1042,110 @@ pub fn profil(p: &[[f32; 2]], carre: f32, arrondi: f32) -> Maille {
     m
 }
 
+fn cross2(a: Vec2, b: Vec2, c: Vec2) -> f32 {
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+}
+
+fn point_in_tri_2d(p: Vec2, a: Vec2, b: Vec2, c: Vec2) -> bool {
+    let eps = -1e-6;
+    cross2(a, b, p) >= eps && cross2(b, c, p) >= eps && cross2(c, a, p) >= eps
+}
+
+/// Triangulates a simple 2D polygon (CCW winding) via ear clipping.
+/// Returns vertex index triplets into `pts`.
+pub fn trianguler_polygone(pts: &[Vec2]) -> Vec<[usize; 3]> {
+    let n = pts.len();
+    if n < 3 {
+        return vec![];
+    }
+    let mut rem: Vec<usize> = (0..n).collect();
+    let mut tris = Vec::with_capacity(n - 2);
+    let mut guard = n * n;
+    while rem.len() > 3 && guard > 0 {
+        guard -= 1;
+        let len = rem.len();
+        let mut clipped = false;
+        for i in 0..len {
+            let prev = rem[(i + len - 1) % len];
+            let curr = rem[i];
+            let next = rem[(i + 1) % len];
+            let (a, b, c) = (pts[prev], pts[curr], pts[next]);
+            if cross2(a, b, c) <= 1e-7 {
+                continue;
+            }
+            let contains_other = rem.iter().any(|&idx| {
+                idx != prev && idx != curr && idx != next && point_in_tri_2d(pts[idx], a, b, c)
+            });
+            if !contains_other {
+                tris.push([prev, curr, next]);
+                rem.remove(i);
+                clipped = true;
+                break;
+            }
+        }
+        if !clipped {
+            break;
+        }
+    }
+    if rem.len() == 3 {
+        tris.push([rem[0], rem[1], rem[2]]);
+    }
+    tris
+}
+
+/// Extrudes a 2D simple polygon contour `[x, z]` from `y = 0` to `y = 1` with outward normals.
+pub fn polygone(contour: &[[f32; 2]]) -> Maille {
+    let mut pts: Vec<Vec2> = contour.iter().map(|p| Vec2::from(*p)).collect();
+    if pts.len() >= 2 && pts.first().unwrap().distance(*pts.last().unwrap()) < 1e-6 {
+        pts.pop();
+    }
+    if pts.len() < 3 {
+        return Maille::default();
+    }
+    let area2: f32 = (0..pts.len())
+        .map(|i| {
+            let j = (i + 1) % pts.len();
+            pts[i].x * pts[j].y - pts[j].x * pts[i].y
+        })
+        .sum();
+    if area2 < 0. {
+        pts.reverse();
+    }
+    let mut m = Maille::default();
+    let tris = trianguler_polygone(&pts);
+    // Bottom cap (y = 0, normal -Y)
+    for &[i0, i1, i2] in &tris {
+        let p0 = vec3(pts[i0].x, 0., pts[i0].y);
+        let p1 = vec3(pts[i1].x, 0., pts[i1].y);
+        let p2 = vec3(pts[i2].x, 0., pts[i2].y);
+        let a = m.sommet(p0, Vec3::NEG_Y, pts[i0], 0);
+        let b = m.sommet(p1, Vec3::NEG_Y, pts[i1], 0);
+        let c = m.sommet(p2, Vec3::NEG_Y, pts[i2], 0);
+        m.i.extend([a, b, c]);
+    }
+    // Top cap (y = 1, normal +Y)
+    for &[i0, i1, i2] in &tris {
+        let p0 = vec3(pts[i0].x, 1., pts[i0].y);
+        let p1 = vec3(pts[i1].x, 1., pts[i1].y);
+        let p2 = vec3(pts[i2].x, 1., pts[i2].y);
+        let a = m.sommet(p0, Vec3::Y, pts[i0], 0);
+        let b = m.sommet(p2, Vec3::Y, pts[i2], 0);
+        let c = m.sommet(p1, Vec3::Y, pts[i1], 0);
+        m.i.extend([a, b, c]);
+    }
+    // Perimeter side quads with outward normals
+    for i in 0..pts.len() {
+        let j = (i + 1) % pts.len();
+        let (p, q) = (pts[i], pts[j]);
+        let a0 = vec3(p.x, 0., p.y);
+        let b0 = vec3(q.x, 0., q.y);
+        let b1 = vec3(q.x, 1., q.y);
+        let a1 = vec3(p.x, 1., p.y);
+        m.quad([a0, a1, b1, b0], 0);
+    }
+    m
+}
+
 /// La hauteur d'un terrain en un point.
 pub fn terrain(nom: &str, p: Vec2) -> f32 {
     match nom {
@@ -1141,6 +1258,7 @@ mod tests {
             "rocher",
             "colonne",
             "profil",
+            "polygone",
         ] {
             let m = forme(nom, None).unwrap();
             let v: f32 = m
@@ -1164,5 +1282,38 @@ mod tests {
                 "{nom} : des normales sont à l'envers"
             );
         }
+    }
+
+    #[test]
+    fn polygone_concave_l_shape_extrusion() {
+        let l_shape = [[0., 0.], [2., 0.], [2., 1.], [1., 1.], [1., 2.], [0., 2.]];
+        let pts: Vec<Vec2> = l_shape.iter().map(|p| Vec2::from(*p)).collect();
+        let tris = trianguler_polygone(&pts);
+        assert_eq!(tris.len(), l_shape.len() - 2);
+
+        let m = polygone(&l_shape);
+        let (bas, haut) = m.bornes();
+        assert!((bas.y - 0.).abs() < 1e-5 && (haut.y - 1.).abs() < 1e-5);
+        // Area of L-shape is 2*1 + 1*1 = 3.0; extruded height 1.0 -> signed volume * 6 = 18.0
+        let v6: f32 =
+            m.i.chunks(3)
+                .map(|t| {
+                    Vec3::from(m.s[t[0] as usize].p)
+                        .dot(Vec3::from(m.s[t[1] as usize].p).cross(m.s[t[2] as usize].p.into()))
+                })
+                .sum();
+        assert!((v6 - 18.0).abs() < 1e-3, "expected 6*vol=18.0, got {v6}");
+        // Reversed winding produces the same positive volume
+        let mut rev = l_shape;
+        rev.reverse();
+        let mr = polygone(&rev);
+        let vr6: f32 =
+            mr.i.chunks(3)
+                .map(|t| {
+                    Vec3::from(mr.s[t[0] as usize].p)
+                        .dot(Vec3::from(mr.s[t[1] as usize].p).cross(mr.s[t[2] as usize].p.into()))
+                })
+                .sum();
+        assert!((vr6 - 18.0).abs() < 1e-3, "reversed winding 6*vol={vr6}");
     }
 }

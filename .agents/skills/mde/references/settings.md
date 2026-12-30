@@ -14,11 +14,13 @@ The dictionary of the names used in `film.mdsl`, all in English: the language re
 | `theme` | `light-editorial`, `dark-luxe`… | Changes nothing in scenes made of layers |
 | `fps` | 24, 30, 60 | Respected in `production` only; `draft` and `preview` are at 24. 60 for very quick gestures |
 | `bpm` | 60 to 200 | Each component then receives `temps`, the beat of the film. `analyze_rhythm` finds it |
-| `soundtrack` | `./voix/musique.wav` | **The soundtrack, as it is**: no fade, no volume change, no added compression. For a film without a voice |
-| `audioTrack` | `./voix/voix.wav` | The voice, with `syncMode audioTrack` and `voiceSource audioTrack`. Not with `soundtrack` |
-| `music` | `{ path ./medias/fond.mp3, volume 0.11 }` | **Background** music, looped: comes in over 1.5 s and fades under the voice of the scenes. Without `audioTrack` or `soundtrack` |
-| `soundbeds` | `[{ fromScene street, toScene harbour, src ./medias/vent.mp3, volume 0.08, fadeSec 0.6 }]` | An ambience from one scene to another. Same limits as `music` |
-| `sfx` | `true`, `false` | Automatic sound effects at the transitions |
+| `loudness` | −24 to −10 | Whole-film mastering target in LUFS (−16 default, −14 social, peak −1 dBTP) |
+| `soundtrack` | `./voix/musique.wav` | The soundtrack, as it is. May coexist with `music`, `soundbeds` and `cue` |
+| `audioTrack` | `./voix/voix.wav` | The voice, with `syncMode audioTrack` and `voiceSource audioTrack`. May coexist with `music`, `soundbeds` and `cue` |
+| `music` | `{ path ./medias/fond.mp3, volume 0.11 }` | **Background** music, looped: fades in over 1.5 s and ducks under the voice |
+| `soundbeds` | `[{ fromScene street, toScene harbour, src ./medias/vent.mp3, volume 0.08, fadeSec 0.6 }]` | An ambience from one scene to another |
+| `sfx` | `true`, `false` | `false` silences the sounds of `transition { sfx }`. No sound is ever added by itself; `cue` always plays |
+| `genre` | `tuto`, `pub`, `documentaire`… | The kind of film: its loudness, its number of sounds, its music under the voice ([son-genres.md](son-genres.md)). `loudness` wins |
 | `captions` | `true`, `false` | Subtitles of the voice |
 | `defaultTransition` | `{ type dissolve, duration 0.4 }` | The transition when a scene says nothing about it |
 
@@ -34,7 +36,7 @@ The simplest for a film with voice and music: mix the two beforehand, and give t
 `scene <id> "<title>" <duration> { … }`: 20 s at most; under 1.5 s without a voice, a simple warning: good for fast editing. Inside:
 
 - `narrationMode`: `silent` without a voice.
-- `cue 1.2s pop-card`: a strong moment, and its sound if it has one.
+- `cue 1.2s impact-sub-sismique { volume -6dB, pitch 0.9 }`: a strong moment with a built-in name, atelier sound id, or `./path`. Always plays.
 - `transition { type cut, duration 0 }`: `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin`.
 - **One** of the three: `layer`s, `use` and `props`, or `customHtmlRef ./scene.html` (a full page, [page.md](page.md)).
 
@@ -66,6 +68,7 @@ Each component receives, besides its settings:
 | `duree` | the duration of the scene |
 | `film` | the second of the whole film: for what crosses several scenes |
 | `temps` | the beat of the film, if `bpm` is given: `temps % 1` is 0 on the hit |
+| `project`, `anchors` | only inside a scene with `scene-3d`/`scene-hdr`: `project([x, y, z])` -> `{ x, y, px, py, depth, visible }`, and named object positions |
 
 ## Render
 

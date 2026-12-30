@@ -265,7 +265,9 @@ fn shown(kind: AtelierKind, files: &[(PathBuf, String)]) -> Option<String> {
     drawn.cloned().or_else(|| match kind {
         AtelierKind::Son => ends(&["mp3", "wav", "ogg", "m4a"]),
         AtelierKind::Image => ends(&["webp", "jpg", "jpeg", "png", "svg"]),
-        AtelierKind::Composant | AtelierKind::Script => ends(&["tsx", "ts", "jsx", "js", "mjs"]),
+        AtelierKind::Composant | AtelierKind::Script | AtelierKind::Modele => {
+            ends(&["tsx", "ts", "jsx", "js", "mjs", "mdsl", "wgsl"])
+        }
         _ => None,
     })
 }
@@ -953,6 +955,20 @@ impl Atelier {
     pub fn suited(&self, ask: &str, limit: usize) -> Vec<AtelierFound> {
         let mut found = self.search(ask, None, 12);
         found.retain(|f| f.score >= SURE && f.why.starts_with(SAID));
+        for f in &mut found {
+            // Down-rank ungeneralized candidat items tied to a single project so reusable items come first.
+            let single_project = f.card.state == AtelierState::Candidat
+                && f.card.films.len() <= 1
+                && (f.card.origin.is_some() || f.card.summary.starts_with("Écrit à la main pour"));
+            if single_project {
+                f.score *= 0.5;
+            }
+        }
+        found.sort_by(|a, b| {
+            b.score
+                .total_cmp(&a.score)
+                .then_with(|| a.card.id.cmp(&b.card.id))
+        });
         found.truncate(limit);
         found
     }
@@ -1179,8 +1195,10 @@ impl Atelier {
         };
         let given = |v: &Option<String>| v.as_deref().is_some_and(|v| !v.trim().is_empty());
         match ask.kind {
-            AtelierKind::Composant if !ends(&[".tsx", ".jsx"]) => {
-                return Err(invalid("a component needs a .tsx file"))
+            AtelierKind::Composant if !ends(&[".tsx", ".jsx", ".mdsl", ".wgsl"]) => {
+                return Err(invalid(
+                    "a component needs a .tsx, .jsx, .mdsl or .wgsl file",
+                ))
             }
             AtelierKind::Son | AtelierKind::Image
                 if ask.files.is_empty() || !given(&ask.licence) || !given(&ask.origin) =>
@@ -1210,7 +1228,7 @@ impl Atelier {
         let fresh = self.root.join(format!(".nouveau-{}", ms_core::new_id()));
         std::fs::create_dir_all(&fresh).map_err(io("create folder"))?;
         let done = self.write_files(&fresh, &id, &ask.files).and_then(|()| {
-            if ask.kind == AtelierKind::Composant {
+            if ask.kind == AtelierKind::Composant && ends(&[".tsx", ".jsx"]) {
                 check_component(&fresh, &id)?;
             }
             let card = AtelierCard {

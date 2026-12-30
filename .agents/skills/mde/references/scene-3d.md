@@ -59,13 +59,13 @@ object { file $assets.vase, size 0.6, position [2, 0, 1] }
 object photo { image $assets.rue, size [3, 2, 0.05], position [-3, 1.5, 0], rotate 20 }
 ```
 
-- **Shapes**: `box`, `sphere`, `cylinder`, `cone`, `torus`, `plinth`, `photo`, `screen`, `pyramid`, `smooth-pyramid`, `obelisk`, `column`, `portico`, `wall`, `stairs`, `statue`, `person`, `woman`, `palm`, `tree`, `fir`, `grass`, `rock`, `cliff`, `boat`, `house`, `mud-house`, `building`, `tower`, `streetlight`, `vase`, `fire`.
+- **Shapes**: `box`, `sphere`, `cylinder`, `cone`, `torus`, `plinth`, `photo`, `screen`, `pyramid`, `smooth-pyramid`, `obelisk`, `column`, `portico`, `wall`, `stairs`, `statue`, `person`, `woman`, `palm`, `tree`, `fir`, `grass`, `rock`, `cliff`, `boat`, `house`, `mud-house`, `building`, `tower`, `streetlight`, `vase`, `fire`, `polygon` (extruded concave 2D `contour [[x, z], …]`).
 - **An object up close**, in metal or glass: `profile`, `name` and `follow`, in [scene-hdr.md](scene-hdr.md).
 - **A model made elsewhere**: `file`, a `.glb` declared in `imports.assets` with the type `model`. Check its licence.
 - **`size`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height.
 - **`material`**: `plaster`, `matte`, `plastic`, `black`, `sand`, `snow`, `sandstone`, `limestone`, `granite`, `marble`, `gold`, `copper`, `metal`, `rock`, `grey-stone`, `earth`, `water`, `facade`, `mountain`, `image`, `screen`, `linen`, `night`, `turquoise`, `red`, `wood`, `bark`, `leaf`, `grass`, `meadow`, `street`, `polished`, `flame`, `lamp`, `tile`, `paving`, `skin`. Your own: `{ name matte, color #c33, gloss 0.4, reflection 0.2, relief 0.1, glow 0 }`. `color` alone tints the object.
 - **Several**: `repeat` with `count` (or `[x, y, z]`), `step` in rows, `area` at random, `circle` in a circle, `corridor` to keep a passage, `seed` for another randomness.
-- **Move**: `keyframes` (`[{ at 1, position […], rotate 90, size 1.2 }, …]`, or one `keyframe 1s { … }` each), `spin`, `float`, `walk` (metres per second), `appear`, and `from`, `to` to show only for a while. `"$voice.mot"` aligns a moment on the voice.
+- **Move**: `keyframes` (`[{ at 1, position […], rotate 90, size 1.2 }, …]`, or one `keyframe 1s { … }` each), `spin`, `float`, `walk` (metres per second), `appear`, and `from`, `to` to show only for a while. `"$voice.mot"` aligns a moment on the voice. In a keyframe, `size` is a number or `[x, y, z]` to squash or stretch on one axis.
 
 ## Making it beautiful
 

@@ -4,15 +4,101 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const round = (x: number) => Math.round(x * 10) / 10;
+const round2 = (x: number) => Math.round(x * 100) / 100;
 
 export interface Heard {
   seconds: number; loudness_lufs: number | null; peak_db: number | null;
   /** One number per step, from 0 (silent) to 9 (full): the shape of the sound, read at a glance. */
   shape: string; step_sec: number; silences: string[]; to_fix: string[]; heard_by_nobody: true;
+  /** Low-band (25-120 Hz) mean RMS level in dBFS. */
+  sub_bass_db: number | null;
+  /** Seconds of sharp low-band (25-120 Hz) impact transients. */
+  low_hits: number[];
+  /** Seconds of sharp high-band (2-8 kHz) transients. */
+  high_hits: number[];
+  /** Warnings when expected cue/cut times have no detected hit within ±0.07 s. */
+  sync_warnings: string[];
+  /** Five key timestamps for a human ear to spot-check. */
+  five_moments: string[];
+}
+
+export interface BandReading {
+  meanDb: number | null;
+  hits: number[];
+}
+
+/** Parses ametadata RMS_level lines into mean dBFS and sharp transient hit times. */
+export function parseBand(text: string): BandReading {
+  const frames: [number, number][] = [];
+  let t = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const pt = /pts_time:\s*([\d.]+)/.exec(line);
+    if (pt) { t = Number(pt[1]); continue; }
+    const rms = /lavfi\.astats\.Overall\.RMS_level=(-?[\d.]+|-inf)/.exec(line);
+    if (rms) {
+      const db = rms[1] === '-inf' ? -90 : Math.max(-90, Number(rms[1]));
+      if (Number.isFinite(db)) frames.push([t, db]);
+    }
+  }
+  if (!frames.length) return { meanDb: null, hits: [] };
+  const linSum = frames.reduce((acc, [, db]) => acc + Math.pow(10, db / 10), 0);
+  const meanLin = linSum / frames.length;
+  const meanDb = meanLin > 1e-9 ? round(10 * Math.log10(meanLin)) : -90;
+
+  const hits: number[] = [];
+  let lastHit = -1;
+  for (let i = 1; i < frames.length; i++) {
+    const [nowT, nowDb] = frames[i]!;
+    const prevDb = frames[i - 1]![1];
+    // Onset: rises by >= 8 dB in one ~30ms window and reaches above -36 dBFS (and above floor)
+    if (nowDb > -36 && nowDb - prevDb >= 8 && nowT - lastHit >= 0.14) {
+      hits.push(round2(nowT));
+      lastHit = nowT;
+      if (hits.length >= 16) break;
+    }
+  }
+  return { meanDb, hits };
+}
+
+/** Picks five representative timestamps across a sound for human spot-checking. */
+export function fiveMoments(seconds: number, hits: number[] = [], silences: string[] = []): string[] {
+  if (seconds <= 0) return [];
+  const chosen = new Set<string>();
+  const add = (sec: number) => {
+    const clamped = Math.min(Math.max(0, sec), seconds);
+    chosen.add(`${round(clamped)}s`);
+  };
+  add(0.1 * seconds);
+  for (const h of hits.slice(0, 2)) add(h);
+  if (silences.length) {
+    const start = Number(silences[0]!.split('-')[0]);
+    if (Number.isFinite(start)) add(start);
+  }
+  for (const frac of [0.3, 0.5, 0.75, 0.95]) {
+    if (chosen.size >= 5) break;
+    add(frac * seconds);
+  }
+  return [...chosen].slice(0, 5).sort((a, b) => Number.parseFloat(a) - Number.parseFloat(b));
+}
+
+/** Checks whether expected cue/cut seconds have a nearby detected hit within ±0.07 s. */
+export function checkSync(cues: number[] | undefined, hits: number[]): string[] {
+  if (!cues?.length) return [];
+  const warnings: string[] = [];
+  for (const cue of cues) {
+    if (!hits.some((h) => Math.abs(h - cue) <= 0.07)) {
+      warnings.push(`No hit within ±0.07s of ${round2(cue)}s`);
+      if (warnings.length >= 8) break;
+    }
+  }
+  return warnings;
 }
 
 /** Reads what FFmpeg says of a sound. Apart, to be checked without a file. */
-export function read(said: string): Heard {
+export function read(
+  said: string,
+  extra?: { low?: BandReading; high?: BandReading; cues?: number[] },
+): Heard {
   const last = (re: RegExp) => { const all = [...said.matchAll(re)]; return all.length ? Number(all.at(-1)![1]) : null; };
   const levels = [...said.matchAll(/t:\s*([\d.]+)\s+TARGET:.*?M:\s*(-?[\d.]+|nan|-inf)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
   const seconds = levels.at(-1)?.[0] ?? 0;
@@ -35,16 +121,44 @@ export function read(said: string): Heard {
     ...(top !== null && top > -0.9 ? ['The peak is over -1 dB: it may crackle'] : []),
     ...(cut !== null && cut > -32 ? ['The sound stops at once at the end: add a fade of 0.3 s'] : []),
   ];
-  return { seconds: round(seconds), loudness_lufs: loud, peak_db: top, shape, step_sec: step, silences: silences.slice(0, 12), to_fix, heard_by_nobody: true };
+  const low_hits = extra?.low?.hits ?? [];
+  const high_hits = extra?.high?.hits ?? [];
+  const allHits = [...new Set([...low_hits, ...high_hits])].sort((a, b) => a - b);
+  return {
+    seconds: round(seconds),
+    loudness_lufs: loud,
+    peak_db: top,
+    shape,
+    step_sec: step,
+    silences: silences.slice(0, 12),
+    to_fix,
+    heard_by_nobody: true,
+    sub_bass_db: extra?.low?.meanDb ?? null,
+    low_hits,
+    high_hits,
+    sync_warnings: checkSync(extra?.cues, allHits),
+    five_moments: fiveMoments(seconds, allHits, silences),
+  };
 }
 
-export async function soundOf(file: string): Promise<Heard> {
+export async function soundOf(file: string, opts?: { cues?: number[] }): Promise<Heard> {
   const ask = (args: string[]) => run('ffmpeg', ['-hide_banner', '-nostats', ...args], { timeout: 120_000, maxBuffer: 50e6 }).then((r) => r.stderr);
-  const [whole, end] = await Promise.all([
+  const band = (filter: string) => run('ffmpeg', [
+    '-hide_banner', '-nostats', '-v', 'error', '-i', file, '-vn',
+    '-af', `${filter},asetnsamples=n=1440:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-`,
+    '-f', 'null', '-',
+  ], { timeout: 120_000, maxBuffer: 50e6 }).then((r) => parseBand(r.stdout)).catch(() => ({ meanDb: null, hits: [] }));
+
+  const [whole, end, low, high] = await Promise.all([
     ask(['-i', file, '-vn', '-af', 'silencedetect=n=-50dB:d=0.15,ebur128=peak=true:framelog=info', '-f', 'null', '-']),
     // The last instants, alone: a sound that is still loud there is cut.
     ask(['-sseof', '-0.04', '-i', file, '-vn', '-af', 'asetnsamples=n=100000:p=0,astats=metadata=1,ametadata=print:key=lavfi.astats.Overall.RMS_level', '-f', 'null', '-']).catch(() => ''),
+    band('highpass=f=25,lowpass=f=120'),
+    band('highpass=f=2000,lowpass=f=8000'),
   ]);
   if (!/ebur128/.test(whole)) throw new Error('This file has no sound');
-  return read(`${whole.replace(/^(?!.*(TARGET|silence_|I:|Peak:|Summary)).*$/gm, '')}\n${end.split('\n').filter((l) => l.includes('RMS_level')).join('\n')}`);
+  return read(
+    `${whole.replace(/^(?!.*(TARGET|silence_|I:|Peak:|Summary)).*$/gm, '')}\n${end.split('\n').filter((l) => l.includes('RMS_level')).join('\n')}`,
+    { low, high, cues: opts?.cues },
+  );
 }

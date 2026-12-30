@@ -84,6 +84,9 @@ color couleur
 image image
 background fond
 swarms nuees [swarm]
+shakes secousses [shake]
+speed vitesse
+timeMap temps
 motionBlur flou_mouvement
 reflections reflets
 grain grain
@@ -105,6 +108,12 @@ position position
 color couleur
 strength force
 flicker vacille
+follow suit
+
+[shake]
+at a
+strength force
+duration duree
 
 [sun]
 side cote
@@ -143,6 +152,7 @@ to a
 grounded pose
 follow suit
 profile profil
+contour contour
 squareness carre
 rounding arrondi
 
@@ -182,6 +192,8 @@ code code
 image image
 count nombre
 segments fil
+params params
+data donnees
 size taille
 color couleur
 shine eclat
@@ -309,6 +321,7 @@ streetlight lampadaire
 vase vase
 fire feu
 profile profil
+polygon polygone
 
 [values material]
 plaster platre
@@ -389,3 +402,4 @@ smooth doux
 linear droit
 bounce rebond
 launch lance
+spring ressort

@@ -368,7 +368,7 @@ fn list_files(root: &Path, dir: &Path, depth: usize, out: &mut Vec<FilmFile>) {
             return;
         }
         let n = name_of(&p);
-        if n.starts_with('.') || n == "node_modules" {
+        if n.starts_with('.') || n == "node_modules" || n == "tmp" || n == "partage" {
             continue;
         }
         let is_dir = p.is_dir();
@@ -705,6 +705,36 @@ mod tests {
         lib.refresh();
         let e = lib.entry(&old.to_string_lossy()).await.unwrap();
         assert!(e.project.is_none() && !e.film.can_render);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn tmp_and_partage_are_excluded_from_detail_files() {
+        let root = std::env::temp_dir().join(format!("films-tmp-{}", ms_core::new_id()));
+        let dir = root.join("mon film");
+        std::fs::create_dir_all(dir.join("tmp/apercu")).unwrap();
+        std::fs::create_dir_all(dir.join("partage")).unwrap();
+        std::fs::create_dir_all(dir.join("medias")).unwrap();
+        std::fs::write(dir.join("film.mdsl"), "mde 5\ntitle \"Test\"\nscene a 4s\n").unwrap();
+        std::fs::write(dir.join("tmp/apercu/a.png"), "x").unwrap();
+        std::fs::write(dir.join("partage/out.gif"), "x").unwrap();
+        std::fs::write(dir.join("medias/ok.png"), "x").unwrap();
+
+        let places = Places::find(&root.join("exe"), None, Some(root.clone()));
+        let lib = Library::new(Arc::new(places));
+        let films = lib.list().await.unwrap();
+        assert_eq!(films.len(), 1);
+
+        let d = lib.detail(&films[0].id, vec![]).await.unwrap();
+        assert!(d.files.iter().any(|f| f.path == "medias/ok.png"));
+        assert!(!d
+            .files
+            .iter()
+            .any(|f| f.path == "tmp" || f.path.starts_with("tmp/")));
+        assert!(!d
+            .files
+            .iter()
+            .any(|f| f.path == "partage" || f.path.starts_with("partage/")));
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

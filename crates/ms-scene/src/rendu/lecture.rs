@@ -103,7 +103,7 @@ impl Atelier {
         let mut tout = image::RgbImage::new(l * colonnes, h * rangs);
         for (k, t) in (0..).zip(instants) {
             self.dessine(c, *t);
-            let i = self.lue(c, Some(l))?;
+            let (i, _) = self.lue(c, Some(l))?;
             image::imageops::replace(
                 &mut tout,
                 &i,
@@ -114,10 +114,22 @@ impl Atelier {
         range(&tout, fichier)
     }
     pub fn photo(&mut self, c: &Carte, fichier: &Path, largeur: Option<u32>) -> Result<(), String> {
-        range(&self.lue(c, largeur)?, fichier)
+        let (img, _) = self.lue(c, largeur)?;
+        range(&img, fichier)
     }
-    /// La dernière image dessinée, à la largeur demandée.
-    fn lue(&mut self, c: &Carte, largeur: Option<u32>) -> Result<image::RgbImage, String> {
+    /// Saves the last rendered image and returns the fraction of blown-out white pixels (`r,g,b >= 252`).
+    pub fn photo_avec_stats(
+        &mut self,
+        c: &Carte,
+        fichier: &Path,
+        largeur: Option<u32>,
+    ) -> Result<f32, String> {
+        let (img, blown) = self.lue(c, largeur)?;
+        range(&img, fichier)?;
+        Ok(blown)
+    }
+    /// La dernière image dessinée, à la largeur demandée, et la fraction de pixels blancs saturés.
+    fn lue(&mut self, c: &Carte, largeur: Option<u32>) -> Result<(image::RgbImage, f32), String> {
         let large = (self.l * 4).next_multiple_of(256);
         let tampon = c.dev.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -151,11 +163,19 @@ impl Atelier {
             self.h as usize,
             &mut o,
         )?;
+        let total = (self.l as u64 * self.h as u64).max(1);
+        let blown_count = o
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] >= 252 && px[1] >= 252 && px[2] >= 252)
+            .count() as u64;
+        let blown = blown_count as f32 / total as f32;
         let i = image::DynamicImage::ImageRgba8(
             image::RgbaImage::from_raw(self.l, self.h, o).expect("taille connue"),
         )
         .into_rgb8();
-        Ok(match largeur.filter(|l| *l < self.l) {
+        let img = match largeur.filter(|l| *l < self.l) {
             Some(l) => image::imageops::resize(
                 &i,
                 l,
@@ -163,7 +183,8 @@ impl Atelier {
                 image::imageops::FilterType::Triangle,
             ),
             None => i,
-        })
+        };
+        Ok((img, blown))
     }
 }
 /// Écrite à part puis renommée : jamais une moitié d'image.

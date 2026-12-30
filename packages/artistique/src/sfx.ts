@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { AUDIO_FILE, cueSecond, type Word } from './son.ts';
 import type { ArtistiqueSceneSpec } from './types.ts';
 
 export type SfxKind =
@@ -9,12 +10,19 @@ export type SfxKind =
   | 'strike-red'
   | 'stamp-thud'
   | 'chime-ok'
-  | 'type-key';
+  | 'type-key'
+  | 'impact-sub'
+  | 'metal-thud'
+  | 'servo-lock';
 
 export interface SfxEvent {
   timeSec: number;
-  sfx: SfxKind;
+  sfx: string;
   volumeDb: number;
+  /** Raw cue volume (< 0 means dB, >= 0 means linear gain). */
+  volume?: number;
+  /** Playback pitch multiplier in 0.4..2.5. */
+  pitch?: number;
 }
 
 function writeMonoWav(filePath: string, samples: Float32Array, sampleRate = 48000): void {
@@ -42,7 +50,14 @@ function writeMonoWav(filePath: string, samples: Float32Array, sampleRate = 4800
 }
 
 function synthSfx(kind: SfxKind, sr = 48000): Float32Array {
-  const dur = kind === 'whoosh-pan' ? 0.24 : kind === 'chime-ok' ? 0.28 : kind === 'stamp-thud' ? 0.16 : 0.12;
+  const dur =
+    kind === 'impact-sub' ? 0.65
+      : kind === 'metal-thud' ? 0.32
+        : kind === 'servo-lock' ? 0.26
+          : kind === 'whoosh-pan' ? 0.24
+            : kind === 'chime-ok' ? 0.28
+              : kind === 'stamp-thud' ? 0.16
+                : 0.12;
   const n = Math.floor(sr * dur);
   const out = new Float32Array(n);
   let seed = 1337;
@@ -74,6 +89,24 @@ function synthSfx(kind: SfxKind, sr = 48000): Float32Array {
       const s1 = Math.sin(2 * Math.PI * 587.33 * t);
       const s2 = Math.sin(2 * Math.PI * 880 * t) * 0.6;
       out[i] = (s1 + s2) * Math.exp(-t * 12) * 0.35;
+    } else if (kind === 'impact-sub') {
+      const freq = 95 * Math.exp(-t * 9) + 32;
+      lp = lp * 0.94 + rand() * 0.06;
+      out[i] = (Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 4.5) * 0.85) + lp * Math.exp(-t * 14) * 0.35;
+    } else if (kind === 'metal-thud') {
+      const body = Math.sin(2 * Math.PI * (140 * Math.exp(-t * 16) + 52) * t) * Math.exp(-t * 14) * 0.65;
+      const ring = (Math.sin(2 * Math.PI * 320 * t) * 0.35 + Math.sin(2 * Math.PI * 515 * t) * 0.25 + Math.sin(2 * Math.PI * 790 * t) * 0.15) * Math.exp(-t * 18);
+      const transient = rand() * Math.exp(-t * 85) * 0.35;
+      out[i] = body + ring + transient;
+    } else if (kind === 'servo-lock') {
+      if (t < 0.17) {
+        const k = t / 0.17;
+        const f = 240 + 480 * k;
+        out[i] = (Math.sin(2 * Math.PI * f * t) * 0.28 + Math.sin(2 * Math.PI * f * 2 * t) * 0.1) * Math.sin(Math.PI * k);
+      } else {
+        const dt = t - 0.17;
+        out[i] = (Math.sin(2 * Math.PI * 820 * dt) * 0.45 + rand() * 0.35) * Math.exp(-dt * 70);
+      }
     }
   }
   return out;
@@ -81,7 +114,10 @@ function synthSfx(kind: SfxKind, sr = 48000): Float32Array {
 
 export function ensureSfxLibrary(cacheDir = path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'sfx')): Record<SfxKind, string> {
   fs.mkdirSync(cacheDir, { recursive: true });
-  const kinds: SfxKind[] = ['whoosh-pan', 'pop-card', 'tick-packet', 'strike-red', 'stamp-thud', 'chime-ok', 'type-key'];
+  const kinds: SfxKind[] = [
+    'whoosh-pan', 'pop-card', 'tick-packet', 'strike-red', 'stamp-thud', 'chime-ok', 'type-key',
+    'impact-sub', 'metal-thud', 'servo-lock',
+  ];
   const map = {} as Record<SfxKind, string>;
   for (const k of kinds) {
     const fp = path.join(cacheDir, `${k}.wav`);
@@ -139,34 +175,105 @@ export function soundFile(name: string, dir: string, cacheDir = path.resolve(pro
   return file;
 }
 
+/**
+ * Resolves a cue sound in order:
+ * 1. Project relative file (`./...`),
+ * 2. Copied atelier sound (`<specDir>/atelier/<id>/<id>.mp3|.wav`),
+ * 3. Built-in starting atelier sound (`<repoRoot>/packages/atelier-depart/sons/<id>/<id>.mp3|.wav`),
+ * 4. Synthesized SFX (`ensureSfxLibrary` / `soundFile`).
+ */
+export function resolveCueSound(
+  cueSfx: string,
+  opts: { specDir?: string; repoRoot?: string; sfxDir?: string; cacheDir?: string } = {},
+): string | undefined {
+  if (!cueSfx || typeof cueSfx !== 'string') return undefined;
+  const specDir = opts.specDir ? path.resolve(opts.specDir) : undefined;
+  if (cueSfx.startsWith('./') && specDir) {
+    const resolved = path.resolve(specDir, cueSfx);
+    const rel = path.relative(specDir, resolved);
+    if (!rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(resolved)) {
+      return resolved;
+    }
+    return undefined;
+  }
+  const safeId = /^[a-z0-9][a-z0-9_-]*$/i.test(cueSfx) ? cueSfx : undefined;
+  if (safeId) {
+    if (specDir) {
+      for (const ext of ['.mp3', '.wav']) {
+        const candidate = path.join(specDir, 'atelier', safeId, `${safeId}${ext}`);
+        if (fs.existsSync(candidate)) return candidate;
+      }
+      // A sound kept by sound_keep is named after its file: the item holds one sound, whatever its name.
+      const dir = path.join(specDir, 'atelier', safeId);
+      const any = fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => AUDIO_FILE.test(f)) : undefined;
+      if (any) return path.join(dir, any);
+    }
+    if (opts.repoRoot) {
+      for (const ext of ['.mp3', '.wav']) {
+        const candidate = path.join(opts.repoRoot, 'packages', 'atelier-depart', 'sons', safeId, `${safeId}${ext}`);
+        if (fs.existsSync(candidate)) return candidate;
+      }
+    }
+  }
+  const cacheDir = opts.cacheDir ?? path.resolve(process.env.MDE_CACHE_DIR ?? '.media-cache', 'sfx');
+  const lib = ensureSfxLibrary(cacheDir);
+  if (Object.hasOwn(lib, cueSfx)) return lib[cueSfx as SfxKind];
+  if (opts.sfxDir) return soundFile(cueSfx, opts.sfxDir, cacheDir);
+  return undefined;
+}
+
 export function collectSceneSfxEvents(
   scenes: ArtistiqueSceneSpec[],
   sceneDurations: number[],
+  opts: { includeAuto?: boolean; starts?: number[]; words?: Word[]; bpm?: number | null; problems?: string[] } = {},
 ): SfxEvent[] {
+  const includeAuto = opts.includeAuto !== false;
   const events: SfxEvent[] = [];
   let cursor = 0;
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
     const dur = sceneDurations[i] ?? sc.minDuration ?? 5;
-    if (sc.layout === 'chapter-card' || sc.cameraMove) {
-      events.push({ timeSec: cursor + 0.05, sfx: 'whoosh-pan', volumeDb: -21 });
-    }
-    if (sc.layout === 'strikethrough-stamp') {
-      events.push({ timeSec: cursor + 0.55, sfx: 'strike-red', volumeDb: -19 });
-      events.push({ timeSec: cursor + 0.90, sfx: 'stamp-thud', volumeDb: -17 });
-    } else if (sc.layout === 'punchline') {
-      events.push({ timeSec: cursor + 0.15, sfx: 'pop-card', volumeDb: -20 });
-    } else if (sc.layout === 'migration-grid' || sc.layout === 'comparison-matrix') {
-      events.push({ timeSec: cursor + 0.25, sfx: 'chime-ok', volumeDb: -22 });
+    // Where the scene really begins in the video (dissolves overlap), when the render knows it.
+    if (opts.starts?.[i] !== undefined) cursor = opts.starts[i]!;
+    if (includeAuto) {
+      if (sc.layout === 'chapter-card' || sc.cameraMove) {
+        events.push({ timeSec: cursor + 0.05, sfx: 'whoosh-pan', volumeDb: -21 });
+      }
+      if (sc.layout === 'strikethrough-stamp') {
+        events.push({ timeSec: cursor + 0.55, sfx: 'strike-red', volumeDb: -19 });
+        events.push({ timeSec: cursor + 0.90, sfx: 'stamp-thud', volumeDb: -17 });
+      } else if (sc.layout === 'punchline') {
+        events.push({ timeSec: cursor + 0.15, sfx: 'pop-card', volumeDb: -20 });
+      } else if (sc.layout === 'migration-grid' || sc.layout === 'comparison-matrix') {
+        events.push({ timeSec: cursor + 0.25, sfx: 'chime-ok', volumeDb: -22 });
+      }
     }
     // The same moment can be kept under both names: it sounds once.
     const heard = new Set<string>();
-    for (const beat of [...(sc.beats || []), ...(sc.cues || [])]) {
+    for (const beat of [...(sc.beats || []), ...(sc.cues || [])] as Array<{ atSec: number | string; sfx?: string; volume?: number; pitch?: number }>) {
       const key = `${beat.atSec}|${beat.sfx}`;
       if (beat.sfx && !heard.has(key)) {
         heard.add(key);
+        const pitch = typeof beat.pitch === 'number' && Number.isFinite(beat.pitch)
+          ? Math.max(0.4, Math.min(2.5, beat.pitch))
+          : undefined;
+        const volume = typeof beat.volume === 'number' && Number.isFinite(beat.volume)
+          ? beat.volume
+          : undefined;
+        const volumeDb = volume !== undefined
+          ? (volume < 0 ? volume : (volume > 0 ? 20 * Math.log10(volume) : -60))
+          : (beat.sfx === 'whoosh-pan' ? -8 : -13);
+        // A second of the scene, a word of the voice ($voice.budget) or a beat of the music ($beat.9).
+        const at = cueSecond(beat.atSec, { sceneStart: cursor, words: opts.words ?? [], bpm: opts.bpm ?? null });
+        if (typeof at !== 'number') { opts.problems?.push(`${sc.id ?? `scene ${i + 1}`}: ${at.problem}`); continue; }
         // Asked for by name: it must be heard under a voice.
-        events.push({ timeSec: cursor + beat.atSec, sfx: beat.sfx as SfxKind, volumeDb: beat.sfx === 'whoosh-pan' ? -8 : -13 });
+        events.push({
+          timeSec: at,
+          sfx: beat.sfx,
+          volumeDb,
+          ...(volume !== undefined ? { volume } : {}),
+          ...(pitch !== undefined ? { pitch } : {}),
+        });
       }
     }
     cursor += dur;

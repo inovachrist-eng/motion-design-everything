@@ -121,7 +121,13 @@ fn lance() -> Result<(), String> {
     let debut = Instant::now();
     let mut c = Carte::ouvre()?;
     let t_carte = debut.elapsed().as_millis() as u64;
-    let mut at = Atelier::ouvre(&mut c, Prete::lire(&json, duree)?, &dossier, l, h)?;
+    let mut at = Atelier::ouvre(
+        &mut c,
+        Prete::lire_dans(&json, duree, Some(&dossier))?,
+        &dossier,
+        l,
+        h,
+    )?;
     at.ips = fps;
     let t_scene = debut.elapsed().as_millis() as u64 - t_carte;
     if let Some(f) = lu("--calque") {

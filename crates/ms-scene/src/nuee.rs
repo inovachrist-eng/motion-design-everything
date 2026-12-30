@@ -11,7 +11,78 @@ pub const FORMES: &[&str] = &[
     "sphere", "anneau", "helice", "plan", "vague", "galaxie", "tunnel", "nuage", "cube", "meduse",
     "flux", "circuit", "ruban",
 ];
-const ELANS: &[&str] = &["doux", "droit", "rebond", "lance"];
+const MAX_INCLUDE_DEPTH: usize = 4;
+
+fn parse_include_line(line: &str) -> Option<&str> {
+    let trimmed = line.trim();
+    let rest = trimmed.strip_prefix("//")?.trim_start();
+    let rest = rest.strip_prefix("@include")?.trim_start();
+    let (quote, rest) = if let Some(r) = rest.strip_prefix('"') {
+        ('"', r)
+    } else {
+        let r = rest.strip_prefix('\'')?;
+        ('\'', r)
+    };
+    let end = rest.find(quote)?;
+    let path = &rest[..end];
+    if rest[end + 1..].trim().is_empty() && !path.is_empty() {
+        Some(path)
+    } else {
+        None
+    }
+}
+
+/// Resolves `// @include "./file.wgsl"` directives relative to `dossier`.
+/// Rejects absolute paths, `..` components, or paths escaping `dossier`, up to depth 4.
+pub fn resoudre_includes(code: &str, dossier: &std::path::Path) -> Result<String, String> {
+    resoudre_includes_rec(code, dossier, 0)
+}
+
+fn resoudre_includes_rec(
+    code: &str,
+    dossier: &std::path::Path,
+    depth: usize,
+) -> Result<String, String> {
+    let mut out = String::with_capacity(code.len());
+    for line in code.lines() {
+        if let Some(rel) = parse_include_line(line) {
+            if depth >= MAX_INCLUDE_DEPTH {
+                return Err(format!(
+                    "@include « {rel} » : profondeur maximale ({MAX_INCLUDE_DEPTH}) dépassée"
+                ));
+            }
+            let p = std::path::Path::new(rel);
+            if p.is_absolute()
+                || p.components()
+                    .any(|c| matches!(c, std::path::Component::ParentDir))
+            {
+                return Err(format!(
+                    "@include « {rel} » : chemin refusé (doit rester dans le dossier de la scène)"
+                ));
+            }
+            let base = dossier
+                .canonicalize()
+                .map_err(|e| format!("dossier « {} » : {e}", dossier.display()))?;
+            let cible = dossier
+                .join(p)
+                .canonicalize()
+                .map_err(|e| format!("@include « {rel} » : {e}"))?;
+            if !cible.starts_with(&base) {
+                return Err(format!(
+                    "@include « {rel} » : chemin hors du dossier de la scène"
+                ));
+            }
+            let contenu =
+                std::fs::read_to_string(&cible).map_err(|e| format!("@include « {rel} » : {e}"))?;
+            out.push_str(&resoudre_includes_rec(&contenu, dossier, depth + 1)?);
+            out.push('\n');
+        } else {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    Ok(out)
+}
 
 impl Nuee {
     pub fn genre(&self) -> &str {
@@ -157,7 +228,11 @@ impl Nuee {
             }
             avant = a;
             if let Some(e) = &c.elan {
-                choix("elan", e, ELANS)?;
+                if !crate::scene::elan_valide(e) {
+                    return Err(format!(
+                        "elan : « {e} » n'existe pas. Choix : doux, droit, rebond, lance, ressort, bezier(x1,y1,x2,y2)"
+                    ));
+                }
             }
             if let Some(f) = &c.forme {
                 if !formes.contains(f) {
@@ -191,7 +266,13 @@ impl Nuee {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn etat(&self, t: f32) -> Etat {
+        self.etat_a(t, t)
+    }
+
+    pub fn etat_a(&self, t_vis: f32, t_anim: f32) -> Etat {
+        let t = t_anim;
         let cles = self.cles.as_deref().unwrap_or(&[]);
         // Une valeur suit ses clés à elle ; avant la première, elle part de celle de la nuée.
         let suit = |base: Vec3, lit: &dyn Fn(&crate::scene::CleNuee) -> Option<Vec3>| -> Vec3 {
@@ -243,7 +324,7 @@ impl Nuee {
             tour.x.to_radians(),
             tour.z.to_radians(),
         );
-        let la = t >= self.de.unwrap_or(-1.) && t <= self.a.unwrap_or(f32::MAX);
+        let la = t_vis >= self.de.unwrap_or(-1.) && t_vis <= self.a.unwrap_or(f32::MAX);
         Etat {
             monde: Mat4::from_scale_rotation_translation(Vec3::splat(gros), q, place),
             forme,
@@ -383,5 +464,58 @@ mod tests {
         assert!(faute.contains("losange") && faute.contains("cercles"));
         // La couleur et l'éclat de chaque trait, écrits à la main.
         lu(r#"{"genre":"traits","egal":1,"code":"fn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, 0.); }\nfn eclaire(k: f32, s: f32, t: f32) -> vec2f { return vec2f(k, s); }"}"#).unwrap();
+    }
+
+    #[test]
+    fn params_et_donnees_valident_en_wgsl() {
+        Prete::lire(
+            r#"{"lieu":"vide","nuees":[{"genre":"traits","nombre":16,"params":[1.0,2.5,0.3,4.0],"donnees":[0,0,0,1,1,0,0,1],"code":"fn forme(k: f32, s: f32, t: f32) -> vec3f { let p = lus[u32(s) % max(u32(U.d.x), 1u)].xyz; return p * param(0u) + vec3f(param(1u), param(2u), sin(t * param(3u))); }"}]}"#,
+            3.,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn includes_wgsl_sont_resolus_et_securises() {
+        let dir = std::env::temp_dir().join(format!("ms_scene_inc_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("common.wgsl"),
+            "fn helper(x: f32) -> f32 { return x * 2.; }",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("d1.wgsl"),
+            "// @include './d2.wgsl'\nfn f1() -> f32 { return 1.; }",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("d2.wgsl"),
+            "// @include './d3.wgsl'\nfn f2() -> f32 { return 2.; }",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("d3.wgsl"),
+            "// @include './d4.wgsl'\nfn f3() -> f32 { return 3.; }",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("d4.wgsl"),
+            "// @include './d5.wgsl'\nfn f4() -> f32 { return 4.; }",
+        )
+        .unwrap();
+        std::fs::write(dir.join("d5.wgsl"), "fn f5() -> f32 { return 5.; }").unwrap();
+
+        let expanded = super::resoudre_includes(
+            "// @include \"./common.wgsl\"\nfn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(helper(k), s, t); }",
+            &dir,
+        )
+        .unwrap();
+        assert!(expanded.contains("fn helper("));
+        assert!(super::resoudre_includes("// @include \"../secret.wgsl\"", &dir).is_err());
+        assert!(super::resoudre_includes("// @include \"/etc/passwd\"", &dir).is_err());
+        assert!(super::resoudre_includes("// @include \"./d1.wgsl\"", &dir).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

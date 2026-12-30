@@ -355,11 +355,15 @@ impl Atelier {
         }
         let mut lamp_p = [Vec4::ZERO; 4];
         let mut lamp_c = [Vec4::ZERO; 4];
-        for (k, (q, f, vacille)) in self.lampes_dites.iter().enumerate() {
+        for (k, (q, f, vacille, suit)) in self.lampes_dites.iter().enumerate() {
             let s = 1.
                 + vacille
                     * ((t * 9.1).sin() * 0.5 + (t * 23.7).sin() * 0.3 + (t * 5.3).sin() * 0.4);
-            lamp_p[k] = q.extend(1.);
+            let pos = match suit.as_deref() {
+                Some(nom) => self.p.suivi(nom, t).map_or(*q, |m| m.transform_point3(*q)),
+                None => *q,
+            };
+            lamp_p[k] = pos.extend(1.);
             lamp_c[k] = (*f * s).extend(1.);
         }
         let m0 = self.miroir.unwrap_or(-1e4);
@@ -476,7 +480,7 @@ impl Atelier {
         let faces: Vec<(Mat4, Tranches)> = if self.lampes.is_empty() || self.lampe_faite {
             vec![]
         } else {
-            let q = self.lampes_dites[0].0;
+            let q = lamp_p[0].truncate();
             use Vec3 as A;
             [
                 (A::X, A::NEG_Y),
@@ -499,7 +503,8 @@ impl Atelier {
         // Les objets avant le sol, qui passe presque toujours dessous.
         let mut devant = vus.clone();
         devant.sort_by_key(|(k, _)| self.lots[*k].objet.is_none());
-        self.lampe_faite = self.lots.iter().all(|l| l.fixes.is_some());
+        self.lampe_faite = self.lots.iter().all(|l| l.fixes.is_some())
+            && self.lampes_dites.first().is_none_or(|l| l.3.is_none());
         if copies.is_empty() {
             copies.push(bytemuck::Zeroable::zeroed());
         }
@@ -602,6 +607,15 @@ impl Atelier {
                     fini.balai,
                     n.opaque.unwrap_or(0.8).clamp(0., 1.),
                 ),
+                params: {
+                    let mut p = [[0f32; 4]; 4];
+                    if let Some(src) = &n.params {
+                        for (i, &val) in src.iter().take(16).enumerate() {
+                            p[i >> 2][i & 3] = val;
+                        }
+                    }
+                    p
+                },
             };
             ecrit(porteur, e, &g.regle, bytemuck::bytes_of(&r));
         }

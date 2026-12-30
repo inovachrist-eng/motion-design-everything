@@ -87,7 +87,7 @@ pub fn sert() -> Result<(), String> {
             {
                 let mut a = Atelier::ouvre(
                     &mut c,
-                    Prete::lire(&scene.to_string(), duree)?,
+                    Prete::lire_dans(&scene.to_string(), duree, Some(&dossier))?,
                     &dossier,
                     largeur,
                     hauteur,
@@ -117,8 +117,15 @@ pub fn sert() -> Result<(), String> {
                 }
                 Ordre::Photo { t, fichier } => {
                     s.a.dessine(&c, t);
-                    s.a.photo(&c, &fichier, None)?;
-                    json!({ "photo": fichier })
+                    let mut warnings = s.a.warnings(t);
+                    let blown = s.a.photo_avec_stats(&c, &fichier, None)?;
+                    if blown > 0.12 {
+                        warnings.push(format!(
+                            "{}% blown-out white pixels at {t:.2}s",
+                            (blown * 100.).round() as u32
+                        ));
+                    }
+                    json!({ "photo": fichier, "warnings": warnings })
                 }
                 Ordre::Montre(f) => {
                     s.a.photo(&c, &f, Some(960))?;

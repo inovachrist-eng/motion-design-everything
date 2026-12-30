@@ -75,7 +75,7 @@ pub const ROOT_WORDS: [&str; 8] = [
     "mde", "scene", "asset", "data", "default", "import", "extern", "promise",
 ];
 pub const SCENE_WORDS: [&str; 2] = ["layer", "cue"];
-pub const PROPS3D_WORDS: [&str; 4] = ["object", "swarm", "light", "waypoint"];
+pub const PROPS3D_WORDS: [&str; 5] = ["object", "swarm", "light", "waypoint", "shake"];
 pub const KEYED_WORDS: [&str; 1] = ["keyframe"];
 /// Dans un calque, ces clés vont au calque ; toutes les autres vont dans ses `props`.
 pub const LAYER_KEYS: [&str; 5] = ["place", "margin", "style", "from", "to"];
@@ -115,8 +115,8 @@ pub fn is_3d(use_: &str) -> bool {
 
 pub fn expected_dim(key: &str) -> Option<Dim> {
     match key {
-        "durationSec" | "atSec" | "duration" | "from" | "to" | "at" | "start" | "fadeSec"
-        | "minDuration" | "maxDuration" => Some(Dim::Time),
+        "durationSec" | "atSec" | "duration" | "duree" | "from" | "to" | "at" | "start"
+        | "fadeSec" | "minDuration" | "maxDuration" => Some(Dim::Time),
         "size" | "position" | "lookAt" | "water" => Some(Dim::Length),
         "rotate" => Some(Dim::Angle),
         _ => None,
@@ -128,6 +128,7 @@ fn dim_name(d: Dim) -> &'static str {
         Dim::Time => "une durée (s, ms, min)",
         Dim::Length => "une longueur (m, cm, mm)",
         Dim::Angle => "un angle (deg, rad)",
+        Dim::Level => "un niveau en décibels (dB)",
     }
 }
 
@@ -1151,6 +1152,9 @@ impl Compiler {
             ("waypoint", Kind::Props3d | Kind::Layer { three_d: true }) => {
                 self.kw_item(c, sink, path, "route", "at", None, Kind::Generic, true);
             }
+            ("shake", Kind::Props3d | Kind::Layer { three_d: true }) => {
+                self.kw_item(c, sink, path, "shakes", "at", None, Kind::Generic, true);
+            }
             ("keyframe", Kind::Keyed) => {
                 self.kw_item(c, sink, path, "keyframes", "at", None, Kind::Generic, true);
             }
@@ -1164,6 +1168,7 @@ impl Compiler {
                     ("swarm", "dans un layer scene-3d ou scene-hdr"),
                     ("light", "dans un layer scene-3d ou scene-hdr"),
                     ("waypoint", "dans un layer scene-3d ou scene-hdr"),
+                    ("shake", "dans un layer scene-3d ou scene-hdr"),
                     ("keyframe", "dans un object ou un swarm"),
                 ];
                 // Les mots du langage sont anglais ; les réglages, eux, restent français.

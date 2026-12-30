@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { offered } from './atelier-tools.ts';
-import { soundOf } from './sound.ts';
+import { howTo, offered } from './atelier-tools.ts';
+import { checkSync, fiveMoments, parseBand, soundOf } from './sound.ts';
 
 const make = (name: string, filter: string) => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mde-son-')), name);
@@ -24,6 +24,36 @@ describe('a sound nobody hears', () => {
     expect(good.to_fix).toEqual([]);
     expect(JSON.stringify(cut).length).toBeLessThan(600);
   }, 30_000);
+});
+
+describe('spectral bands, sync checks, and atelier snippets', () => {
+  it('detects sharp band transients and reports missing cue hits', () => {
+    const sample = [
+      'frame:0 pts:0 pts_time:0.00', 'lavfi.astats.Overall.RMS_level=-50.0',
+      'frame:1 pts:1 pts_time:0.03', 'lavfi.astats.Overall.RMS_level=-48.0',
+      'frame:2 pts:2 pts_time:0.50', 'lavfi.astats.Overall.RMS_level=-12.0',
+      'frame:3 pts:3 pts_time:0.53', 'lavfi.astats.Overall.RMS_level=-28.0',
+      'frame:4 pts:4 pts_time:1.20', 'lavfi.astats.Overall.RMS_level=-10.0',
+    ].join('\n');
+    const band = parseBand(sample);
+    expect(band.meanDb).not.toBeNull();
+    expect(band.hits).toEqual([0.5, 1.2]);
+    expect(checkSync([0.52, 2.5], band.hits)).toEqual(['No hit within ±0.07s of 2.5s']);
+    expect(fiveMoments(10, band.hits, ['3-4'])).toHaveLength(5);
+  });
+
+  it('returns ready-to-paste snippets for audio, mdsl, and wgsl atelier items', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-howto-'));
+    try {
+      const audio = howTo(root, 'boom', ['atelier/boom/boom.mp3']);
+      expect(audio.cue).toBe('cue 1.0s ./atelier/boom/boom.mp3 { volume -6dB }');
+      expect(audio.soundtrack).toBe('soundtrack ./atelier/boom/boom.mp3');
+      const mdsl = howTo(root, 'brique', ['atelier/brique/brique.mdsl']);
+      expect(mdsl.include).toBe('include "./atelier/brique/brique.mdsl"');
+      const wgsl = howTo(root, 'eau', ['atelier/eau/eau.wgsl']);
+      expect(wgsl.code).toBe('code "./atelier/eau/eau.wgsl"');
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
 });
 
 describe('what a script offers', () => {

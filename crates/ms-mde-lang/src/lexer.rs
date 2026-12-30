@@ -12,6 +12,7 @@ pub enum Unit {
     Mm,
     Deg,
     Rad,
+    Db,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +20,7 @@ pub enum Dim {
     Time,
     Length,
     Angle,
+    Level,
 }
 
 impl Unit {
@@ -32,14 +34,15 @@ impl Unit {
             "mm" => Unit::Mm,
             "deg" => Unit::Deg,
             "rad" => Unit::Rad,
+            "dB" | "db" => Unit::Db,
             _ => return None,
         })
     }
 
-    /// En secondes, en mètres ou en degrés : les unités de film.json.
+    /// En secondes, en mètres, en degrés ou en décibels : les unités de film.json.
     pub fn to_base(self, n: f64) -> f64 {
         match self {
-            Unit::S | Unit::M | Unit::Deg => n,
+            Unit::S | Unit::M | Unit::Deg | Unit::Db => n,
             Unit::Ms | Unit::Mm => n / 1000.0,
             Unit::Min => n * 60.0,
             Unit::Cm => n / 100.0,
@@ -52,6 +55,7 @@ impl Unit {
             Unit::S | Unit::Ms | Unit::Min => Dim::Time,
             Unit::M | Unit::Cm | Unit::Mm => Dim::Length,
             Unit::Deg | Unit::Rad => Dim::Angle,
+            Unit::Db => Dim::Level,
         }
     }
 }
@@ -354,7 +358,7 @@ pub fn lex(text: &str, file: &str, diags: &mut Vec<Diag>) -> Vec<Token> {
                             c0,
                             "number",
                             format!("« {s} » n'est pas un nombre"),
-                            Some("unités possibles : s, ms, min, m, cm, mm, deg, rad"),
+                            Some("unités possibles : s, ms, min, m, cm, mm, deg, rad, dB"),
                         );
                         push(&mut out, Tok::Num(0.0, None));
                     }

@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { validateMdeStrict } from '../../../packages/artistique/src/index.ts';
+import { filmSound } from './film-sound.ts';
 import { apiRequest, compactJson, useProgramTools } from './client.ts';
 import { questionsFor } from './skills-loader.ts';
 
@@ -189,10 +190,182 @@ export async function sheetOf(video: string): Promise<Content> {
 export function atelierItemsOf(root: string): string[] {
   const dir = path.join(root, 'atelier');
   if (!fs.existsSync(dir)) return [];
-  const made = path.join(root, 'film.json');
-  const film = fs.existsSync(made) ? fs.readFileSync(made, 'utf8') : '';
-  const code = fs.readdirSync(root).filter((f) => /\.(tsx?|jsx)$/.test(f)).map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
-  return fs.readdirSync(dir).filter((id) => film.includes(`"${id}"`) || code.includes(`atelier/${id}/`));
+  const parts: string[] = [];
+  for (const name of ['film.mdsl', 'film.json']) {
+    const file = path.join(root, name);
+    if (fs.existsSync(file)) parts.push(fs.readFileSync(file, 'utf8'));
+  }
+  const skip = new Set(['atelier', 'tmp', 'sorties', 'partage', 'node_modules', '.git']);
+  const walk = (folder: string, depth: number) => {
+    if (depth > 3) return;
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (!skip.has(entry.name)) walk(path.join(folder, entry.name), depth + 1);
+      } else if (/\.(tsx?|jsx|wgsl)$/i.test(entry.name)) {
+        parts.push(fs.readFileSync(path.join(folder, entry.name), 'utf8'));
+      }
+    }
+  };
+  walk(root, 0);
+  const haystack = parts.join('\n');
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return fs.readdirSync(dir).filter((id) => {
+    if (haystack.includes(`atelier/${id}/`) || haystack.includes(`"${id}"`)) return true;
+    return new RegExp(`\\b${esc(id)}\\b`).test(haystack);
+  });
+}
+
+type Pt2 = [number, number];
+type Polyline = { id?: string; kind: 'polygon' | 'line'; tags?: Record<string, string>; points: Pt2[] };
+
+function rdpSimplify(points: Pt2[], tol: number): Pt2[] {
+  if (tol <= 0 || points.length <= 2) return points;
+  const [ax, ay] = points[0]!;
+  const [bx, by] = points[points.length - 1]!;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  let maxDist = -1;
+  let idx = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [px, py] = points[i]!;
+    const dist = lenSq === 0
+      ? Math.hypot(px - ax, py - ay)
+      : Math.abs(dy * px - dx * py + bx * ay - by * ax) / Math.sqrt(lenSq);
+    if (dist > maxDist) { maxDist = dist; idx = i; }
+  }
+  if (maxDist > tol) {
+    const left = rdpSimplify(points.slice(0, idx + 1), tol);
+    const right = rdpSimplify(points.slice(idx), tol);
+    return [...left.slice(0, -1), ...right];
+  }
+  return [points[0]!, points[points.length - 1]!];
+}
+
+export interface ProjectGeoResult {
+  center: [number, number];
+  size_m: number;
+  tolerance_m: number;
+  scale: number;
+  count: number;
+  points: number;
+  polylines: Polyline[];
+  wgsl: string;
+}
+
+/** Projects GeoJSON or Overpass JSON into local equirectangular metric polylines scaled to size_m. */
+export function projectGeoData(
+  input: unknown,
+  opts: { center?: [number, number]; size_m?: number; tolerance_m?: number } = {},
+): ProjectGeoResult {
+  const size_m = opts.size_m ?? 20;
+  const tolerance_m = opts.tolerance_m ?? 0;
+  const raw: { id?: string; kind: 'polygon' | 'line'; tags?: Record<string, string>; coords: [number, number][] }[] = [];
+
+  const pushCoords = (coords: unknown, kind: 'polygon' | 'line', id?: string, tags?: Record<string, string>) => {
+    if (!Array.isArray(coords)) return;
+    const pts: [number, number][] = [];
+    for (const c of coords) {
+      if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') pts.push([c[0], c[1]]);
+    }
+    if (pts.length >= 2) raw.push({ ...(id ? { id } : {}), kind, ...(tags ? { tags } : {}), coords: pts });
+  };
+
+  const visitGeom = (geom: Record<string, unknown> | null | undefined, id?: string, tags?: Record<string, string>) => {
+    if (!geom || typeof geom !== 'object') return;
+    const type = String(geom.type ?? '');
+    const coords = geom.coordinates;
+    if (type === 'LineString') pushCoords(coords, 'line', id, tags);
+    else if (type === 'MultiLineString' && Array.isArray(coords)) coords.forEach((c) => pushCoords(c, 'line', id, tags));
+    else if (type === 'Polygon' && Array.isArray(coords)) coords.forEach((ring) => pushCoords(ring, 'polygon', id, tags));
+    else if (type === 'MultiPolygon' && Array.isArray(coords)) coords.forEach((poly) => Array.isArray(poly) && poly.forEach((ring) => pushCoords(ring, 'polygon', id, tags)));
+  };
+
+  const doc = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  if (doc.type === 'FeatureCollection' && Array.isArray(doc.features)) {
+    for (const f of doc.features as Record<string, unknown>[]) {
+      const id = typeof f.id === 'string' || typeof f.id === 'number' ? String(f.id) : undefined;
+      const tags = f.properties && typeof f.properties === 'object' ? Object.fromEntries(Object.entries(f.properties as Record<string, unknown>).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, String(v)])) : undefined;
+      visitGeom(f.geometry as Record<string, unknown>, id, tags);
+    }
+  } else if (doc.type === 'Feature') {
+    const id = typeof doc.id === 'string' || typeof doc.id === 'number' ? String(doc.id) : undefined;
+    const tags = doc.properties && typeof doc.properties === 'object' ? Object.fromEntries(Object.entries(doc.properties as Record<string, unknown>).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, String(v)])) : undefined;
+    visitGeom(doc.geometry as Record<string, unknown>, id, tags);
+  } else if (Array.isArray(doc.elements)) {
+    for (const el of doc.elements as Record<string, unknown>[]) {
+      if (!Array.isArray(el.geometry)) continue;
+      const id = el.id !== undefined ? String(el.id) : undefined;
+      const tags = el.tags && typeof el.tags === 'object' ? (el.tags as Record<string, string>) : undefined;
+      const pts: [number, number][] = [];
+      for (const p of el.geometry as Record<string, unknown>[]) {
+        if (typeof p.lon === 'number' && typeof p.lat === 'number') pts.push([p.lon, p.lat]);
+      }
+      if (pts.length >= 2) {
+        const closed = pts.length >= 4 && pts[0]![0] === pts.at(-1)![0] && pts[0]![1] === pts.at(-1)![1];
+        raw.push({ ...(id ? { id } : {}), kind: closed ? 'polygon' : 'line', ...(tags ? { tags } : {}), coords: pts });
+      }
+    }
+  } else {
+    visitGeom(doc);
+  }
+
+  if (!raw.length) throw new Error('No supported LineString/Polygon/Overpass geometries found');
+
+  let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+  for (const r of raw) {
+    for (const [lon, lat] of r.coords) {
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+  }
+  const center: [number, number] = opts.center ?? [(minLon + maxLon) / 2, (minLat + maxLat) / 2];
+  const [lon0, lat0] = center;
+  const cosLat = Math.cos((lat0 * Math.PI) / 180);
+  const mPerDegLat = 111_320;
+  const mPerDegLon = mPerDegLat * cosLat;
+
+  let maxSpan = 0;
+  const metric = raw.map((r) => {
+    const pts: Pt2[] = r.coords.map(([lon, lat]) => {
+      const x = (lon - lon0) * mPerDegLon;
+      const y = (lat - lat0) * mPerDegLat;
+      if (Math.abs(x) * 2 > maxSpan) maxSpan = Math.abs(x) * 2;
+      if (Math.abs(y) * 2 > maxSpan) maxSpan = Math.abs(y) * 2;
+      return [x, y];
+    });
+    return { ...r, pts };
+  });
+  const scale = maxSpan > 0 ? size_m / maxSpan : 1;
+  const round3 = (n: number) => Math.round(n * 1000) / 1000;
+  const polylines: Polyline[] = metric.map((r) => {
+    const scaled: Pt2[] = r.pts.map(([x, y]) => [round3(x * scale), round3(y * scale)]);
+    const simplified = tolerance_m > 0 ? rdpSimplify(scaled, tolerance_m) : scaled;
+    return { ...(r.id ? { id: r.id } : {}), kind: r.kind, ...(r.tags ? { tags: r.tags } : {}), points: simplified };
+  });
+
+  const flatPts: Pt2[] = [];
+  const ranges: [number, number][] = [];
+  for (const pl of polylines) {
+    ranges.push([flatPts.length, pl.points.length]);
+    flatPts.push(...pl.points);
+  }
+  const wgsl = [
+    `// Generated by project_geo (center=${lon0.toFixed(5)},${lat0.toFixed(5)}, size_m=${size_m})`,
+    `const GEO_POLY_COUNT: u32 = ${polylines.length}u;`,
+    `const GEO_POINT_COUNT: u32 = ${flatPts.length}u;`,
+    `const GEO_RANGES: array<vec2u, ${polylines.length}> = array<vec2u, ${polylines.length}>(`,
+    ranges.map(([s, n]) => `  vec2u(${s}u, ${n}u),`).join('\n'),
+    `);`,
+    `const GEO_POINTS: array<vec2f, ${flatPts.length}> = array<vec2f, ${flatPts.length}>(`,
+    flatPts.map(([x, y]) => `  vec2f(${x}, ${y}),`).join('\n'),
+    `);`,
+    '',
+  ].join('\n');
+
+  return { center, size_m, tolerance_m, scale, count: polylines.length, points: flatPts.length, polylines, wgsl };
 }
 
 /** A copy light enough to send. The size decides the bitrate; two passes keep it honest. */
@@ -260,20 +433,65 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
 
   server.tool('project_preview', 'See the film before rendering it: checks film.mdsl, draws the moments you ask, and returns them as one light picture, one scene after the other, with the questions a director would ask. Fix everything you see in one project_write, then look again.', {
     project,
-    at: z.array(z.number().min(0)).min(1).max(8).optional().describe('Seconds inside each scene; by default one moment per scene'),
+    at: z.array(z.number().min(0)).min(1).max(8).optional().describe('Seconds inside each scene; by default multiple moments per scene'),
+    at_pct: z.array(z.number().min(0).max(100)).min(1).max(8).optional().describe('Percentage positions inside each scene (0 to 100)'),
+    quality: z.enum(['fast', 'full']).optional().describe('fast (draft profile, default) or full (production profile)'),
     scenes: z.array(z.string().min(1)).optional().describe('Ids of the scenes to look at; all by default'),
     around: z.object({ scene: z.string().min(1), sec: z.number().min(0) }).optional().describe('To judge a movement: twelve pictures in a row, at the pace of the film, around this second of this scene'),
-  }, ({ project, at, scenes, around }) => answer(async () => {
+  }, ({ project, at, at_pct, quality, scenes, around }) => answer(async () => {
     const root = await folderOf(project);
     const film = await checkSource(root);
     if (film.ok !== true) return [text({ ok: false, film })];
+    const previewDir = path.join(root, 'tmp', 'apercu');
+    if (fs.existsSync(previewDir)) {
+      for (const f of fs.readdirSync(previewDir)) {
+        if (/\.(png|jpe?g)$/i.test(f)) fs.rmSync(path.join(previewDir, f), { force: true });
+      }
+    }
+    const useMulti = !at && !around;
     if (around) { scenes = [around.scene]; at = strip(root, around.sec); }
+    const profile = (quality ?? 'fast') === 'full' ? 'production' : 'draft';
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(repo, 'scripts', 'render-artistique.mjs'),
-      '--spec', path.join(root, 'film.json'), '--preview-only', '--preview-dir', path.join(root, 'tmp', 'apercu'),
+      '--spec', path.join(root, 'film.json'), '--preview-only', '--preview-dir', previewDir, '--profile', profile,
       ...(process.env.MDE_CACHE_DIR ? ['--cache-dir', path.join(process.env.MDE_CACHE_DIR, '..', 'scenes-web')] : []),
+      ...(useMulti ? ['--preview-multi'] : []),
+      ...(at_pct?.length ? ['--preview-pct', at_pct.map((p) => Number(p.toFixed(2))).join(',')] : []),
       ...(at ? ['--preview-at', at.map((s) => Number(s.toFixed(4))).join(',')] : []), ...(scenes?.length ? ['--only-scenes', scenes.join(',')] : [])], { cwd: repo, timeout: PATIENCE, maxBuffer: 20e6 });
-    const made = JSON.parse(stdout.trim().split(/\r?\n/).pop()!) as { sheet?: string; columns?: number; shots: { scene: string; t: number; file: string }[] };
+    const made = JSON.parse(stdout.trim().split(/\r?\n/).pop()!) as { sheet?: string; columns?: number; shots: { scene: string; t: number; file: string }[]; warnings?: string[] };
     if (!made.sheet) throw new Error('The preview made no picture');
-    return [text({ film, columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`) }), picture(made.sheet), { type: 'text', text: around ? 'Twelve pictures in a row. Does the movement read? A jump, a stop, an uneven gap between two pictures are corrected here.' : questionsFor(root) }];
+    // The sound is checked with the pictures: what is off is said before the render, never after it.
+    const sound = scenes?.length || around ? undefined : await filmSound(root).then((r) => (r.notes.length ? r.notes.map((n) => n.say) : undefined), () => undefined);
+    return [text({ film, ...(sound ? { sound } : {}), columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`), ...(made.warnings?.length ? { warnings: made.warnings } : {}) }), picture(made.sheet), { type: 'text', text: around ? 'Twelve pictures in a row. Does the movement read? A jump, a stop, an uneven gap between two pictures are corrected here.' : questionsFor(root) }];
+  }));
+
+  server.tool('project_geo', 'Project GeoJSON or Overpass JSON offline into local metric polylines (equirectangular cos(lat0)) scaled to size_m, with optional Ramer-Douglas-Peucker simplification, writing JSON and/or ready-to-use WGSL polyline arrays.', {
+    project,
+    input_path: z.string().min(1).optional().describe('Path inside the project to a GeoJSON or Overpass JSON file'),
+    geojson: z.string().min(2).optional().describe('Raw GeoJSON or Overpass JSON string'),
+    center: z.tuple([z.number(), z.number()]).optional().describe('[lon, lat] origin; defaults to bbox midpoint'),
+    size_m: z.number().positive().optional().describe('Target max span in local units (default 20)'),
+    tolerance_m: z.number().min(0).optional().describe('Ramer-Douglas-Peucker simplification tolerance in local units (default 0)'),
+    out_json: z.string().min(1).optional().describe('Output JSON path inside the project'),
+    out_wgsl: z.string().min(1).optional().describe('Output WGSL path inside the project'),
+  }, ({ project, input_path, geojson, center, size_m, tolerance_m, out_json, out_wgsl }) => answer(async () => {
+    const root = await folderOf(project);
+    let rawText = geojson;
+    if (!rawText && input_path) rawText = fs.readFileSync(fileIn(root, input_path), 'utf8');
+    if (!rawText) throw new Error('Provide either input_path or geojson');
+    const result = projectGeoData(JSON.parse(rawText), { center, size_m, tolerance_m });
+    const written: string[] = [];
+    if (out_json) {
+      const target = fileIn(root, out_json);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, JSON.stringify({ center: result.center, size_m: result.size_m, scale: result.scale, polylines: result.polylines }, null, 2));
+      written.push(out_json);
+    }
+    if (out_wgsl) {
+      const target = fileIn(root, out_wgsl);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, result.wgsl);
+      written.push(out_wgsl);
+    }
+    return [text({ ok: true, center: result.center, size_m: result.size_m, count: result.count, points: result.points, written })];
   }));
 }
