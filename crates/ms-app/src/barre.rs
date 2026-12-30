@@ -27,7 +27,6 @@ pub enum Geste {
     Arrete,
     Choisit(&'static Ia),
     Modeles,
-    Montage(bool),
     /// How hard it thinks. `None`: as it does by itself.
     Effort(Option<String>),
 }
@@ -36,8 +35,6 @@ pub struct Ou<'a> {
     pub aide: &'a str,
     /// The scene on screen, when the question can be about it alone.
     pub plan: Option<&'a str>,
-    /// `None` where there is no film to edit.
-    pub montage: Option<bool>,
     /// In montage, the timeline needs the height.
     pub mince: bool,
     /// How hard the AI can think, as it said it, and what was chosen.
@@ -666,18 +663,6 @@ impl Barre {
                                 |ui| {
                                     fin(ui, &mut geste);
                                     mains(ui);
-                                    if let Some(m) = ou.montage {
-                                        let bout = if serre { bouton_icone } else { puce };
-                                        if bout(ui, icone::MONTAGE, l("Montage", "Editing"), m, t)
-                                            .on_hover_text(l(
-                                                "Ouvrir la frise et les réglages (M)",
-                                                "Open the timeline and the settings (M)",
-                                            ))
-                                            .clicked()
-                                        {
-                                            geste = Some(Geste::Montage(!m));
-                                        }
-                                    }
                                 },
                             );
                         });
@@ -695,75 +680,4 @@ impl Barre {
         }
         geste
     }
-}
-
-/// « Do you want to edit it yourself? », just above the bar. True or false once answered.
-pub fn propose_montage(ctx: &Context, place: Rect, hauteur: f32, t: &Teintes) -> Option<bool> {
-    let mut dit = None;
-    let id = Id::unique("propose-montage");
-    let la = arrivee(ctx, id.with("venue"), 0.5);
-    let pied = pos2(
-        place.center().x,
-        place.bottom() - 98.0 - hauteur + (1.0 - la) * 12.0,
-    );
-    Area::new(id)
-        .pivot(egui::Align2::CENTER_BOTTOM)
-        .fixed_pos(pied)
-        .constrain(false)
-        .show(ctx, |ui| {
-            ui.multiply_opacity(la);
-            Frame::new()
-                .fill(t.encre)
-                .corner_radius(24.0)
-                .shadow(ombre(110))
-                .inner_margin(Margin {
-                    left: 20,
-                    right: 7,
-                    top: 6,
-                    bottom: 6,
-                })
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        let g = ui.painter().layout_job(texte(
-                            l("Veux-tu passer en montage ?", "Switch to editing?"),
-                            13.5,
-                            580.0,
-                            t.surface,
-                        ));
-                        let (r, rep) =
-                            ui.allocate_exact_size(vec2(g.size().x, 32.0), Sense::hover());
-                        rep.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::Role::Label,
-                                true,
-                                l("Veux-tu passer en montage ?", "Switch to editing?"),
-                            )
-                        });
-                        ui.painter().galley(
-                            pos2(r.left(), r.center().y - g.size().y / 2.0),
-                            g,
-                            t.surface,
-                        );
-                        ui.add_space(6.0);
-                        // On a ground turned the other way, so are the buttons.
-                        let envers = Teintes {
-                            creux: t.encre.lerp_to_gamma(t.surface, 0.18),
-                            encre: t.surface,
-                            doux: t.surface.lerp_to_gamma(t.encre, 0.25),
-                            page: t.encre,
-                            filet: t.encre.lerp_to_gamma(t.surface, 0.3),
-                            ..*t
-                        };
-                        if puce(ui, icone::MONTAGE, l("Montage", "Editing"), true, &envers)
-                            .clicked()
-                        {
-                            dit = Some(true);
-                        }
-                        if puce(ui, "", l("Plus tard", "Later"), false, &envers).clicked() {
-                            dit = Some(false);
-                        }
-                    });
-                });
-        });
-    dit
 }

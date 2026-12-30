@@ -318,6 +318,18 @@ impl Ecran {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.commandes(ui, s, f, t);
+                // Two ways of working on the same film, as the workspaces of a video editor: always in view, never asked.
+                if n > 0 {
+                    ui.add_space(10.0);
+                    let modes = [
+                        (icone::REGARDER, l("Regarder", "Watch"), "M"),
+                        (icone::MONTAGE, l("Montage", "Editing"), "M"),
+                    ];
+                    if let Some(i) = style::segment(ui, &modes, usize::from(self.montage), t) {
+                        self.montage = i == 1;
+                    }
+                    ui.add_space(6.0);
+                }
                 let (avant, apres) = (self.film.peut_annuler(), self.film.peut_refaire());
                 if avant || apres {
                     ui.spacing_mut().item_spacing.x = 2.0;
