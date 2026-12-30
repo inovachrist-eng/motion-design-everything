@@ -282,6 +282,8 @@ export interface SceneCueEvent {
   action?: 'reveal' | 'hide' | 'focus' | 'highlight' | 'zoom' | 'strike' | 'stamp' | 'pan' | 'trigger' | 'attitude';
   motionVerb?: MotionVerb;
   sfx?: string;
+  volume?: number;
+  pitch?: number;
 }
 
 export type CameraMoveDirection =
@@ -516,6 +518,8 @@ export interface MdeDirection {
   defaultTransition?: ArtistiqueTransitionSpec;
   music?: { path?: string; ref?: string; volume?: number };
   soundbeds?: SoundbedSpec[];
+  /** Whole-film target loudness in LUFS (-24 to -10, default -16). */
+  loudness?: number;
 }
 
 /**

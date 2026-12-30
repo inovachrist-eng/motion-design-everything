@@ -87,6 +87,9 @@ BUILT_IN[SCENE_3D] = { name: 'Scene3d', settings: {
   flou_mouvement: { type: 'nombre', role: 'Flou de ce qui bouge, 0,5 est celui du cinéma', min: 0, max: 1 },
   grain: { type: 'nombre', role: "Grain de l'image, 1 d'office", min: 0, max: 8 },
   vignette: { type: 'nombre', role: "Ombre des bords, 1 d'office", min: 0, max: 3 },
+  secousses: free('Secousses de la caméra [{ a, force, duree }]', [{ a: 1.5, force: 0.3, duree: 0.4 }]),
+  vitesse: { type: 'nombre', role: 'Vitesse du temps dans la scène' },
+  temps: free('Courbe de temps [[réel, virtuel], ...]'),
 } };
 BUILT_IN[SCENE_HDR] = { name: 'SceneHdr', settings: BUILT_IN[SCENE_3D]!.settings };
 

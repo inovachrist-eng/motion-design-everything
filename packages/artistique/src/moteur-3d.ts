@@ -110,15 +110,34 @@ export function withFiles(value: unknown, files: Record<string, string>): unknow
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withFiles(v, files)]));
   return value;
 }
-/** A shape written by hand may live in its own file, `"code": "./forme.wgsl"`: the engine receives its text. */
+const WGSL_INCLUDE_RE = /^([ \t]*)\/\/[ \t]*@include[ \t]+["']([^"'\n]+)["'][ \t]*$/gm;
+
+/** Expands `// @include "./file.wgsl"` directives relative to `currentDir`, keeping all paths inside `baseDir` and depth <= 4. */
+export function expandWgslIncludes(source: string, baseDir: string, currentDir = baseDir, depth = 0): string {
+  if (depth > 4) throw new Error('WGSL @include: maximum nesting depth (4) exceeded');
+  return source.replace(WGSL_INCLUDE_RE, (_m, indent: string, rel: string) => {
+    const resolved = path.resolve(currentDir, rel);
+    const relativeToBase = path.relative(baseDir, resolved);
+    if (relativeToBase.startsWith('..') || path.isAbsolute(relativeToBase) || !fs.existsSync(resolved)) {
+      throw new Error(`WGSL @include: the file ${rel} is not in this project`);
+    }
+    const childSrc = fs.readFileSync(resolved, 'utf8');
+    const expanded = expandWgslIncludes(childSrc, baseDir, path.dirname(resolved), depth + 1);
+    return expanded.split('\n').map((line) => (line ? `${indent}${line}` : line)).join('\n');
+  });
+}
+
+/** A shape written by hand may live in its own file, `"code": "./forme.wgsl"`: the engine receives its text with any `// @include` expanded. */
 export function withCode(value: unknown, baseDir: string): unknown {
   if (Array.isArray(value)) return value.map((v) => withCode(v, baseDir));
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([k, v]) => {
-    if (k !== 'code' || typeof v !== 'string' || !/^\.\/[^\n]+\.wgsl$/.test(v)) return [k, withCode(v, baseDir)];
+    if (k !== 'code' || typeof v !== 'string') return [k, withCode(v, baseDir)];
+    if (!/^\.\/[^\n]+\.wgsl$/.test(v)) return [k, expandWgslIncludes(v, baseDir, baseDir, 0)];
     const file = path.resolve(baseDir, v);
-    if (path.relative(baseDir, file).startsWith('..') || !fs.existsSync(file)) throw new Error(`"code": the file ${v} is not in this project`);
-    return [k, fs.readFileSync(file, 'utf8')];
+    const relativeToBase = path.relative(baseDir, file);
+    if (relativeToBase.startsWith('..') || path.isAbsolute(relativeToBase) || !fs.existsSync(file)) throw new Error(`"code": the file ${v} is not in this project`);
+    return [k, expandWgslIncludes(fs.readFileSync(file, 'utf8'), baseDir, path.dirname(file), 0)];
   }));
 }
 /** The names behind the `$assets.name` of a scene. */

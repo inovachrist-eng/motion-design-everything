@@ -7,8 +7,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { importsReadByPages, loadScenePage } from '../scene-page.ts';
 import { resolveMdeProject } from '../resolver.ts';
 // @ts-expect-error -- plain JSX, bundled in the page
-import { Part, Scene, Scene3d } from '../scene-parts.jsx';
+import { create3dBridge, Part, Scene, Scene3d } from '../scene-parts.jsx';
 import { filesOf, findEngine3d, withCode, withFiles } from '../moteur-3d.ts';
+import { collectSceneSfxEvents, resolveCueSound } from '../sfx.ts';
 import { loadFilmSpec } from '../../../mde-native/src/index.ts';
 import { checkUses, pageOfUses, scene3dOf, type SceneUse } from '../scene-use.ts';
 import { validateMdeProjectMultilevel } from '../validator-v7.ts';
@@ -134,4 +135,108 @@ describe('a film led by its music', () => {
     expect(resolveMdeProject(film({ music: { path: './voix/musique.wav' } }) as never, { baseDir: dir }).spec.music?.path).toBe(path.join(dir, 'voix', 'musique.wav'));
     expect(() => resolveMdeProject(film({ soundtrack: './voix/musique.wav', audioTrack: './voix/musique.wav' }) as never, { baseDir: dir })).toThrow(/either soundtrack/);
   }, 40_000);
+});
+
+describe('3D to 2D project() and anchors bridge', () => {
+  it('injects project() and anchors only when window.__scene3d exists, and keeps 2D props exact', () => {
+    const page2d: { MDE: object; __scene3d?: object } = { MDE: { durationSec: 4, startSec: 1, bpm: 120, width: 1920, height: 1080 } };
+    vi.stubGlobal('window', page2d);
+    let seen2d: Record<string, unknown> = {};
+    renderToStaticMarkup(createElement(Scene, { t: 1 }, createElement(Part, { of: (p: Record<string, unknown>) => { seen2d = p; return null; }, props: {} })));
+    expect(Object.keys(seen2d).sort()).toEqual(['duree', 'film', 't', 'temps']);
+    expect(seen2d).toEqual({ t: 1, duree: 4, film: 2, temps: 4 });
+
+    const scene3d = {
+      lieu: 'vide',
+      camera: 'fixe',
+      vue: { position: [0, 0, 10], regard: [0, 0, 0], focale: 1.6 },
+      objets: [
+        { nom: 'parent', position: [1, 0, 0], cles: [{ a: 0, position: [1, 0, 0] }, { a: 2, position: [3, 0, 0], elan: 'droit' }] },
+        { nom: 'child', position: [0, 2, 0], suit: 'parent' },
+      ],
+    };
+    const page3d: { MDE: object; __scene3d?: object } = { MDE: { durationSec: 4, startSec: 0, width: 1920, height: 1080 } };
+    vi.stubGlobal('window', page3d);
+    let seen3d: Record<string, unknown> = {};
+    renderToStaticMarkup(createElement(Scene, { t: 1 }, [
+      createElement(Part, { key: 'bg', of: Scene3d, props: scene3d }),
+      createElement(Part, { key: 'fg', of: (p: Record<string, unknown>) => { seen3d = p; return null; }, props: {} }),
+    ]));
+    expect(typeof seen3d.project).toBe('function');
+    const anchors = seen3d.anchors as Record<string, { position: number[]; screen: { x: number; y: number; px: number; py: number; depth: number; visible: boolean } }>;
+    expect(anchors.parent.position).toEqual([2, 0, 0]);
+    expect(anchors.child.position).toEqual([2, 2, 0]);
+    const center = (seen3d.project as (p: number[]) => { x: number; y: number; px: number; py: number; depth: number; visible: boolean })([0, 0, 0]);
+    expect(center.visible).toBe(true);
+    expect(Math.abs(center.x - 0.5)).toBeLessThan(0.01);
+    expect(Math.abs(center.y - 0.5)).toBeLessThan(0.01);
+    expect(Math.abs(center.depth - 10)).toBeLessThan(0.1);
+    vi.unstubAllGlobals();
+  });
+
+  it('supports Catmull-Rom trajet, vitesse, temps, and secousses', () => {
+    const page = { MDE: { durationSec: 4, width: 1280, height: 720 } };
+    vi.stubGlobal('window', page);
+    const bridge = create3dBridge({
+      lieu: 'vide',
+      trajet: [
+        { a: 0, position: [0, 0, 10], regard: [0, 0, 0] },
+        { a: 2, position: [4, 0, 10], regard: [4, 0, 0] },
+      ],
+      secousses: [{ a: 1, force: 0.4, duree: 0.5 }],
+      objets: [{ nom: 'marker', position: [4, 0, 0] }],
+    }, 2, 4, 1280, 720);
+    expect(bridge.anchors.marker.screen.visible).toBe(true);
+    expect(Math.abs(bridge.anchors.marker.screen.x - 0.5)).toBeLessThan(0.02);
+
+    const slowed = create3dBridge({
+      lieu: 'vide',
+      vitesse: 0.5,
+      objets: [{ nom: 'mover', position: [0, 0, 0], cles: [{ a: 0, position: [0, 0, 0] }, { a: 2, position: [10, 0, 0], elan: 'droit' }] }],
+    }, 2, 4, 1280, 720);
+    expect(slowed.anchors.mover.position[0]).toBeCloseTo(5, 3);
+
+    const curve = create3dBridge({
+      lieu: 'vide',
+      temps: [[0, 0], [4, 2]],
+      objets: [{ nom: 'mover', position: [0, 0, 0], cles: [{ a: 0, position: [0, 0, 0] }, { a: 2, position: [10, 0, 0], elan: 'droit' }] }],
+    }, 2, 4, 1280, 720);
+    expect(curve.anchors.mover.position[0]).toBeCloseTo(5, 3);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('WGSL @include and cue sound resolution', () => {
+  it('expands // @include inside withCode and blocks traversal or deep nesting', () => {
+    put('wgsl/math.wgsl', 'fn helper(x: f32) -> f32 { return x * 2.0; }');
+    put('wgsl/main.wgsl', '// @include "./math.wgsl"\nfn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(helper(k), s, t); }');
+    const expanded = withCode({ code: './wgsl/main.wgsl' }, dir) as { code: string };
+    expect(expanded.code).toContain('fn helper(x: f32)');
+    put('wgsl/escape.wgsl', '// @include "../../outside.wgsl"');
+    expect(() => withCode({ code: './wgsl/escape.wgsl' }, dir)).toThrow(/not in this project/);
+    for (let i = 0; i <= 5; i++) {
+      put(`wgsl/d${i}.wgsl`, i < 5 ? `// @include "./d${i + 1}.wgsl"` : 'fn leaf() {}');
+    }
+    expect(() => withCode({ code: './wgsl/d0.wgsl' }, dir)).toThrow(/depth/i);
+  });
+
+  it('resolves synthesized 3D heavy cues and keeps explicit cues when includeAuto is false', () => {
+    const cacheDir = path.join(dir, 'sfx-cache');
+    for (const kind of ['impact-sub', 'metal-thud', 'servo-lock']) {
+      const fp = resolveCueSound(kind, { specDir: dir, cacheDir });
+      expect(fp && fs.existsSync(fp)).toBe(true);
+    }
+    put('atelier/boom/boom.wav', 'fake-wav');
+    expect(resolveCueSound('boom', { specDir: dir, cacheDir })).toBe(path.join(dir, 'atelier', 'boom', 'boom.wav'));
+    put('local-sfx.wav', 'local-wav');
+    expect(resolveCueSound('./local-sfx.wav', { specDir: dir, cacheDir })).toBe(path.join(dir, 'local-sfx.wav'));
+
+    const events = collectSceneSfxEvents(
+      [{ id: 'a', title: 'A', layout: 'chapter-card', cues: [{ atSec: 1.2, sfx: 'impact-sub', volume: -6, pitch: 0.8 }] }],
+      [4],
+      { includeAuto: false },
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ timeSec: 1.2, sfx: 'impact-sub', volumeDb: -6, volume: -6, pitch: 0.8 });
+  });
 });
