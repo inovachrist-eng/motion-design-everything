@@ -95,7 +95,9 @@ export async function take(id: string, project: string) {
   const taken = await apiRequest<{ project: string; items: { id: string; files: string[]; settings?: Rules | null }[] }>(`${at(id)}/take`, { method: 'POST', body: JSON.stringify({ project }) });
   const settings = taken.items.find((i) => i.id === id)?.settings;
   const items = taken.items.map(({ settings: has, ...i }) => ({ ...i, ...(has ? {} : howTo(taken.project, i.id, i.files)) }));
-  return { ...taken, items, ...(settings ? { scene: readyScene(id, settings), settings } : {}) };
+  // A sound needs no code: the line to write is all it takes.
+  const sound = taken.items.find((i) => i.id === id)?.files.some((f) => /\.(wav|mp3|ogg|flac|m4a)$/i.test(f));
+  return { ...taken, items, ...(settings ? { scene: readyScene(id, settings), settings } : {}), ...(sound ? { cue: `cue <second of the scene> ${id}`, or: `music { path ./atelier/${id}/<file>, volume 0.11 }` } : {}) };
 }
 
 export function registerAtelierTools(server: McpServer): void {

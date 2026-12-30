@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { validateMdeStrict } from '../../../packages/artistique/src/index.ts';
+import { filmSound } from './film-sound.ts';
 import { apiRequest, compactJson, useProgramTools } from './client.ts';
 import { questionsFor } from './skills-loader.ts';
 
@@ -458,7 +459,9 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
       ...(at ? ['--preview-at', at.map((s) => Number(s.toFixed(4))).join(',')] : []), ...(scenes?.length ? ['--only-scenes', scenes.join(',')] : [])], { cwd: repo, timeout: PATIENCE, maxBuffer: 20e6 });
     const made = JSON.parse(stdout.trim().split(/\r?\n/).pop()!) as { sheet?: string; columns?: number; shots: { scene: string; t: number; file: string }[]; warnings?: string[] };
     if (!made.sheet) throw new Error('The preview made no picture');
-    return [text({ film, columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`), ...(made.warnings?.length ? { warnings: made.warnings } : {}) }), picture(made.sheet), { type: 'text', text: around ? 'Twelve pictures in a row. Does the movement read? A jump, a stop, an uneven gap between two pictures are corrected here.' : questionsFor(root) }];
+    // The sound is checked with the pictures: what is off is said before the render, never after it.
+    const sound = scenes?.length || around ? undefined : await filmSound(root).then((r) => (r.notes.length ? r.notes.map((n) => n.say) : undefined), () => undefined);
+    return [text({ film, ...(sound ? { sound } : {}), columns: made.columns, shots: made.shots.map((s) => `${s.scene} ${s.t}s ${path.relative(root, s.file).replaceAll('\\', '/')}`), ...(made.warnings?.length ? { warnings: made.warnings } : {}) }), picture(made.sheet), { type: 'text', text: around ? 'Twelve pictures in a row. Does the movement read? A jump, a stop, an uneven gap between two pictures are corrected here.' : questionsFor(root) }];
   }));
 
   server.tool('project_geo', 'Project GeoJSON or Overpass JSON offline into local metric polylines (equirectangular cos(lat0)) scaled to size_m, with optional Ramer-Douglas-Peucker simplification, writing JSON and/or ready-to-use WGSL polyline arrays.', {

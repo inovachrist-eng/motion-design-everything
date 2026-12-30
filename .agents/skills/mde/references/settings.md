@@ -19,7 +19,8 @@ The dictionary of the names used in `film.mdsl`, all in English: the language re
 | `audioTrack` | `./voix/voix.wav` | The voice, with `syncMode audioTrack` and `voiceSource audioTrack`. May coexist with `music`, `soundbeds` and `cue` |
 | `music` | `{ path ./medias/fond.mp3, volume 0.11 }` | **Background** music, looped: fades in over 1.5 s and ducks under the voice |
 | `soundbeds` | `[{ fromScene street, toScene harbour, src ./medias/vent.mp3, volume 0.08, fadeSec 0.6 }]` | An ambience from one scene to another |
-| `sfx` | `true`, `false` | Automatic sound effects at the transitions |
+| `sfx` | `true`, `false` | `false` silences the sounds of `transition { sfx }`. No sound is ever added by itself; `cue` always plays |
+| `genre` | `tuto`, `pub`, `documentaire`… | The kind of film: its loudness, its number of sounds, its music under the voice ([son-genres.md](son-genres.md)). `loudness` wins |
 | `captions` | `true`, `false` | Subtitles of the voice |
 | `defaultTransition` | `{ type dissolve, duration 0.4 }` | The transition when a scene says nothing about it |
 

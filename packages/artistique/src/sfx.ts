@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { AUDIO_FILE, cueSecond, type Word } from './son.ts';
 import type { ArtistiqueSceneSpec } from './types.ts';
 
 export type SfxKind =
@@ -202,6 +203,10 @@ export function resolveCueSound(
         const candidate = path.join(specDir, 'atelier', safeId, `${safeId}${ext}`);
         if (fs.existsSync(candidate)) return candidate;
       }
+      // A sound kept by sound_keep is named after its file: the item holds one sound, whatever its name.
+      const dir = path.join(specDir, 'atelier', safeId);
+      const any = fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => AUDIO_FILE.test(f)) : undefined;
+      if (any) return path.join(dir, any);
     }
     if (opts.repoRoot) {
       for (const ext of ['.mp3', '.wav']) {
@@ -220,7 +225,7 @@ export function resolveCueSound(
 export function collectSceneSfxEvents(
   scenes: ArtistiqueSceneSpec[],
   sceneDurations: number[],
-  opts: { includeAuto?: boolean } = {},
+  opts: { includeAuto?: boolean; starts?: number[]; words?: Word[]; bpm?: number | null; problems?: string[] } = {},
 ): SfxEvent[] {
   const includeAuto = opts.includeAuto !== false;
   const events: SfxEvent[] = [];
@@ -228,6 +233,8 @@ export function collectSceneSfxEvents(
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
     const dur = sceneDurations[i] ?? sc.minDuration ?? 5;
+    // Where the scene really begins in the video (dissolves overlap), when the render knows it.
+    if (opts.starts?.[i] !== undefined) cursor = opts.starts[i]!;
     if (includeAuto) {
       if (sc.layout === 'chapter-card' || sc.cameraMove) {
         events.push({ timeSec: cursor + 0.05, sfx: 'whoosh-pan', volumeDb: -21 });
@@ -243,7 +250,7 @@ export function collectSceneSfxEvents(
     }
     // The same moment can be kept under both names: it sounds once.
     const heard = new Set<string>();
-    for (const beat of [...(sc.beats || []), ...(sc.cues || [])] as Array<{ atSec: number; sfx?: string; volume?: number; pitch?: number }>) {
+    for (const beat of [...(sc.beats || []), ...(sc.cues || [])] as Array<{ atSec: number | string; sfx?: string; volume?: number; pitch?: number }>) {
       const key = `${beat.atSec}|${beat.sfx}`;
       if (beat.sfx && !heard.has(key)) {
         heard.add(key);
@@ -256,9 +263,12 @@ export function collectSceneSfxEvents(
         const volumeDb = volume !== undefined
           ? (volume < 0 ? volume : (volume > 0 ? 20 * Math.log10(volume) : -60))
           : (beat.sfx === 'whoosh-pan' ? -8 : -13);
+        // A second of the scene, a word of the voice ($voice.budget) or a beat of the music ($beat.9).
+        const at = cueSecond(beat.atSec, { sceneStart: cursor, words: opts.words ?? [], bpm: opts.bpm ?? null });
+        if (typeof at !== 'number') { opts.problems?.push(`${sc.id ?? `scene ${i + 1}`}: ${at.problem}`); continue; }
         // Asked for by name: it must be heard under a voice.
         events.push({
-          timeSec: cursor + beat.atSec,
+          timeSec: at,
           sfx: beat.sfx,
           volumeDb,
           ...(volume !== undefined ? { volume } : {}),

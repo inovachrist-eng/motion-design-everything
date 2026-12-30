@@ -11,6 +11,11 @@ All notable changes to **Motion Studio** are documented in this file.
 - **3D-to-2D bridge.** Sibling `.tsx` layers inside a `scene-3d` / `scene-hdr` scene receive `project([x, y, z])` and `anchors`, scoped per `<Scene>` so 2D scenes never inherit stale 3D state.
 - **Sound 0.7.3.** Whole-film loudness mastering (`direction.loudness`, default −16 LUFS, peak −1 dBTP), simultaneous `audioTrack`/`soundtrack` + `music` + `soundbeds` + `cue`, per-cue `volume` (`dB` or linear) and `pitch`, atelier/file resolution on `cue`, removal of automatic transition whooshes, spectral sub-bass/transient/sync analysis in `check_sound`, and 7 new CC0 sounds in the starting atelier (`impact-sub-sismique`, `choc-metal-lourd`, `verin-hydraulique`, `whoosh-cinematique`, `montee-tension`, `ambiance-ville-vent`, `pulsation-100`).
 
+- **Sounds from everywhere, the atelier as a memory.** `sound_find` searches the atelier and the free catalogues (Openverse, Wikimedia Commons; CC0 and CC BY only) at every call, Openverse at most 20 times a minute and 200 a day. `sound_keep` downloads, converts to 48 kHz WAV, measures the loudness and the second of the hit, writes the licence card, saves it in the atelier and gives the `cue` line. `sound_make` makes a missing effect with ElevenLabs (`ELEVENLABS_API_KEY`).
+- **Sounds on a word or a beat.** `cue $voice.word#2 <sound>` plays on a word of the transcript, `cue $beat.8 <sound>` on a beat of the music.
+- **Twelve kinds of film.** `direction { genre tuto }` (tuto, produit, pub, reseau, documentaire, histoire, clip, donnees, cours, trailer, evenement, ambiance) sets the loudness, how many strong sounds fit in 30 s and how far the music stays under the voice. Skill page `son-genres.md`.
+- **Sound check before the render.** `check_film_sound`, and a `sound` list in `project_preview`: a sound that hits too close to a cut, too many strong sounds, music over the voice, an atelier id that does not exist.
+- **Credits written by the render.** A CC BY or generated sound gives `<film>.credits.txt` and a `comment` line in the MP4.
 ### Fixed
 - `project_get` excludes `tmp` and `partage` from the file listing.
 - `atelier_feedback` tracks copied sounds (`impulsion-128`) and skips items already rated for the same project.
@@ -18,6 +23,8 @@ All notable changes to **Motion Studio** are documented in this file.
 - The desktop assistant prompt clarifies that `.tsx`, `.wgsl`, and `donnees/*.json` are allowed alongside `film.mdsl`.
 - Per-scene Tailwind CSS compilation keeps unchanged scenes cached when a sibling scene changes.
 - Atelier accepts `.mdsl` and `.wgsl` files for reusable 3D bricks.
+- In a film cut in groups of scenes, a `cue` now plays at the real start of its scene, after the dissolves, and a `cue` written in the film is no longer lost.
+- No sound is added to each scene in the master-audio path either: only `cue` and `transition { sfx }` play.
 
 ## [0.7.2]
 

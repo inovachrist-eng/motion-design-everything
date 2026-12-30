@@ -15,7 +15,7 @@ Write them as a list: second, what happens, why it matters. Keep **three to six 
 
 ## 2. One sound per moment, from the right place
 
-For each moment, search in this order ([son.md](son.md)): `atelier_search` with `kind: "son"`, the names of the program, Openverse (CC0 or CC BY), then computed.
+For each moment, `sound_find` with concrete words: the atelier answers first, then Openverse (CC0 or CC BY), kept with `sound_keep`. Then the names of the program, then computed ([son.md](son.md)).
 
 | What happens | Sound | Placement |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ For each moment, search in this order ([son.md](son.md)): `atelier_search` with 
 
 The same sound used three times reads as a pattern: vary it, or keep it for one meaning (one sound = one kind of event).
 
-A sound whose attack is not at its start (a rise, a long whoosh) is placed by its attack: for a rise of 2.4 s ending on the hit at 8 s, start it at 5.6 s.
+A sound is placed by its hit, not its start: `sound_keep` gives `hits_at_sec`, `check_film_sound` gives `hits` for each sound. For a rise that hits 2.4 s in, on the hit at 8 s: `cue 5.6s`. Each cue takes `{ volume -6dB }` to sit lower.
 
 ## 3. Keep the voice and the music
 
@@ -37,11 +37,11 @@ The effects go **under** the voice and the music (8 to 14 dB under the voice). N
 
 ## 4. Score before anyone listens
 
-After the render, `check_sound` on the MP4, then write this table in your report:
+Before the render, `check_film_sound`: fix what it says. After the render, `check_sound` on the MP4, then write this table in your report:
 
 | Check | Aim | Seen |
 | --- | --- | --- |
-| Whole film | −14 LUFS (social) or −16 | … |
+| Whole film | −14 LUFS (social) or −16, set by `direction.genre` or `loudness` | … |
 | Peak | under −1 dB | … |
 | Sync | each strong moment within 2 frames of its picture | … |
 | Balance | music 14 to 20 dB under the voice, measured in the pauses | … |
@@ -62,4 +62,4 @@ End with five moments for a human ear, each with its second and what to listen f
 
 ## 6. Leave the atelier richer
 
-`atelier_feedback` on each sound used: did it fit, at what level. A sound found on Openverse or made for this film that could serve again: `atelier_save`, `kind: "son"`, with its licence, its address, its length, the second of its attack and when to use it. Next time, the search finds it first.
+`atelier_feedback` on each sound used: did it fit, at what level. A sound from Openverse is already in the atelier (`sound_keep`). One made for this film that could serve again: `atelier_save`, `kind: "son"`, with its licence, its length, the second it hits and when to use it. Next time, `sound_find` finds it first.

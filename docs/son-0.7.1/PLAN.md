@@ -199,3 +199,47 @@ Chaque page reste sous 9 000 octets (test `packages/mde-core/src/__tests__/skill
 - Le nom de la bibliothèque de la vidéo 1 est flouté ; Openverse est déduit de sa description. Le nom du skill sound designer n'apparaît pas.
 - earshot a été lu sur sa page de présentation, pas installé ni essayé.
 - Aucun film MDE n'a été rendu pour cette étude : les défauts du rendu viennent de la lecture du code.
+
+## 7. Ce qui est fait dans la 0.7.1 (mesuré)
+
+Film témoin : 4 scènes coupées, 15 s, voix réelle, musique `impulsion-128` à 0,11. Même film rendu avec la 0.7.0, puis avec la 0.7.1 (`genre reseau`, six `cue` vers des sons de l'atelier, placés au coup de chaque son).
+
+| Mesure | 0.7.0 | 0.7.1 |
+| --- | --- | --- |
+| Volume du film | −21,3 LUFS | −14,2 LUFS |
+| Crête | −5,3 dBFS | −1,4 dBFS |
+| Écart de volume (LRA) | 4,1 LU | 4,3 LU |
+| Durée image / son | 15,083 / 15,125 s | 15,083 / 15,083 s |
+| `cue` écrit dans le film | perdu (chemin scène par scène) | joué |
+| Sons ajoutés seuls | un whoosh à chaque coupe, coup 2,3 s après | aucun |
+
+Mesuré aussi : la première version du mastering (gain puis limiteur échantillon) donnait −13,2 LUFS et 0,0 dBFS sur ce film, après l'encodage AAC. Le mastering passe donc en deux passes `loudnorm`, crête vraie sous −1,5 dBTP avant l'encodage.
+
+Pas réglé : la musique reste à environ 10 dB sous la voix, pour 14 à 20 dB conseillés. `check_film_sound` le dit avant le rendu ; la correction reste au film (volume de la musique, ou `ducking`).
+
+Non vérifié ici : les appels réels à Openverse, Wikimedia Commons et ElevenLabs (bloqués dans cet environnement ; la logique est testée sans réseau), et l'écoute des films par une oreille humaine.
+
+## 8. MDE face aux autres outils
+
+| Outil | Ce qu'il fait pour le son | Ce que MDE fait |
+| --- | --- | --- |
+| Premiere Pro (sept. 2026) | Enhance Audio (nettoie la voix), Dynamic Auto Ducking, Generate Sound Effects, Generate Soundscape et Generate Music (bêta), Loudness Match | Volume final par genre, ducking `clipAudio`, `sound_make` pour un effet, sons sur un mot ou un temps. Pas encore : nettoyer une voix, une ambiance tirée de l'image |
+| CapCut | Ducking automatique, effets par IA, détection des temps de la musique | `$beat.n`, `$voice.mot#n`, vérification avant rendu. CapCut ne vérifie pas un son près d'une coupe |
+| Remotion `@remotion/sfx` | 31 effets normalisés à −3 dB de crête, posés à la main | Catalogues libres sans limite, atelier mesuré (volume, coup), volume du film entier ramené à une cible |
+| ElevenLabs | Effets et voix générés, MCP hébergé | `sound_make` l'utilise avec la clé de la personne |
+| earshot (MIT) | 20 outils MCP qui écoutent un son (modèles CLAP et AST, 1,1 Go) | `check_sound` mesure sans modèle. earshot reste à essayer pour juger un son « à l'oreille » |
+| HyperFrames (skill media-use) | Openverse CC0/CC BY, voix Kokoro ou ElevenLabs, musique générée | Même source Openverse, plus Commons, l'atelier, les crédits écrits par le rendu |
+
+Ce que MDE peut dépasser : aucun de ces outils ne relie un son à un mot de la voix dans un fichier texte que l'IA écrit, ni ne refuse un film avant le rendu pour un son mal placé. C'est le point fort à garder.
+
+Ce qui manque encore pour égaler Premiere : nettoyer une voix enregistrée, une ambiance tirée de l'image, et une musique générée.
+
+## 9. Intégrations
+
+Faites : Openverse et Wikimedia Commons (`sound_find`, `sound_keep`), ElevenLabs pour les effets (`sound_make`), douze genres (`son-genres.md`).
+
+Proposées, à décider :
+- Le MCP hébergé d'ElevenLabs pour les voix (offre gratuite de 10 000 crédits par mois), à brancher dans l'application et non dans MDE.
+- earshot pour écouter un son avec un modèle, en option, car il pèse 1,1 Go.
+- Kokoro pour une voix locale et gratuite.
+- Une clé Freesound n'apporte rien de plus : Openverse couvre déjà Freesound.
