@@ -2,6 +2,11 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.7.1] - in progress
+
+### Changed
+- **The sound of a film, written down.** The guide of the AI says where a sound comes from (the atelier first, then the program, then free sounds CC0 or CC BY, then computed), the level to aim at for each destination (−14 LUFS for social networks), and a sound design pass: list the moments, one sound per moment on its picture, a score before anyone listens, five moments to listen to. The plan of the version is in `docs/son-0.7.1/PLAN.md`.
+
 ## [0.7.0]
 
 ### Changed

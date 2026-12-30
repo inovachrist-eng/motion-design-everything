@@ -100,7 +100,7 @@ Because trust is lost only once:
 | Draw an object, a setting, a character | [dessin.md](references/dessin.md) |
 | Light, matter, characters, fast 3D | [volume.md](references/volume.md) |
 | Recipes: words, diagram, numbers, drawing, documentary, product, vertical | [recettes.md](references/recettes.md) |
-| Music, sound effects, levels | [son.md](references/son.md) |
+| Music, sound effects, levels | [son.md](references/son.md), the pass: [son-design.md](references/son-design.md) |
 | Web page or screen | [interface.md](references/interface.md) |
 | Critique, compare | [critique.md](references/critique.md) |
 | A defect you see, its cause | [defauts.md](references/defauts.md) |

@@ -41,6 +41,10 @@ scene lieu "The place" 5s {
 
 The check of the film refuses an unknown, forgotten or wrong setting, and says what to write instead.
 
+## Sounds come from the atelier too
+
+Before choosing a music or an effect: `atelier_search` with `kind: "son"`. A sound of the atelier carries its licence, its length, its loudness and, for a music, its tempo and the second of each strong beat: use those seconds for the cuts. Today a sound of the atelier serves as `soundtrack` or `music`; an effect on a moment is a `cue` name ([son.md](son.md)). After the film, `atelier_feedback` on each sound, and `atelier_save` (`kind: "son"`) for a sound found or made that can serve again, with the second of its attack.
+
 ## Custom work stays the heart of the film
 
 A ready-made component serves what many films share: depth, a sentence, a quantity. The picture people will remember, the one that only makes sense for this subject, is drawn by hand. Put it in a `.tsx` of the project, beside the ready components, or in a full page ([page.md](page.md)). Two films in a row with the same composition get noticed.
