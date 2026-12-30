@@ -75,7 +75,7 @@ pub const ROOT_WORDS: [&str; 8] = [
     "mde", "scene", "asset", "data", "default", "import", "extern", "promise",
 ];
 pub const SCENE_WORDS: [&str; 2] = ["layer", "cue"];
-pub const PROPS3D_WORDS: [&str; 4] = ["object", "swarm", "light", "waypoint"];
+pub const PROPS3D_WORDS: [&str; 5] = ["object", "swarm", "light", "waypoint", "shake"];
 pub const KEYED_WORDS: [&str; 1] = ["keyframe"];
 /// Dans un calque, ces clés vont au calque ; toutes les autres vont dans ses `props`.
 pub const LAYER_KEYS: [&str; 5] = ["place", "marge", "style", "de", "a"];
@@ -92,6 +92,10 @@ pub enum Kind {
     Props3d,
     /// Un objet ou une nuée : accepte `keyframe`.
     Keyed,
+    /// Un sous-bloc 3D (`light`, `waypoint`, `keyframe`).
+    Props3dSub,
+    /// Un bloc `shake` dans un calque 3D.
+    Shake3d,
     Generic,
 }
 
@@ -113,10 +117,50 @@ pub fn is_3d(use_: &str) -> bool {
     use_ == "scene-3d" || use_ == "scene-hdr"
 }
 
+fn alias_3d_key(key: &str, kind: Kind) -> &str {
+    let in_3d = matches!(
+        kind,
+        Kind::Props3d
+            | Kind::Layer { three_d: true }
+            | Kind::Keyed
+            | Kind::Props3dSub
+            | Kind::Shake3d
+    );
+    if !in_3d {
+        return key;
+    }
+    match key {
+        "setting" => "lieu",
+        "ground" => "sol",
+        "material" => "matiere",
+        "rotate" => "tourne",
+        "follow" => "suit",
+        "profile" | "lathe" => "profil",
+        "square" => "carre",
+        "round" => "arrondi",
+        "sharpness" => "nettete",
+        "glow" => "eclat",
+        "shape" => "forme",
+        "size" | "scale" => "taille",
+        "color" => "couleur",
+        "count" => "nombre",
+        "ease" => "elan",
+        "polygon" | "outline" => "contour",
+        "speed" => "vitesse",
+        "timeMap" => "temps",
+        "data" => "donnees",
+        "lookAt" => "regard",
+        "fov" | "focal" => "focale",
+        "strength" => "force",
+        "duration" if kind == Kind::Shake3d => "duree",
+        _ => key,
+    }
+}
+
 pub fn expected_dim(key: &str) -> Option<Dim> {
     match key {
-        "durationSec" | "atSec" | "duration" | "de" | "a" | "debut" | "fadeSec" | "minDuration"
-        | "maxDuration" => Some(Dim::Time),
+        "durationSec" | "atSec" | "duration" | "duree" | "de" | "a" | "debut" | "fadeSec"
+        | "minDuration" | "maxDuration" => Some(Dim::Time),
         "taille" | "position" | "regard" | "eau" => Some(Dim::Length),
         "tourne" => Some(Dim::Angle),
         _ => None,
@@ -128,6 +172,7 @@ fn dim_name(d: Dim) -> &'static str {
         Dim::Time => "une durée (s, ms, min)",
         Dim::Length => "une longueur (m, cm, mm)",
         Dim::Angle => "un angle (deg, rad)",
+        Dim::Level => "un niveau en décibels (dB)",
     }
 }
 
@@ -632,6 +677,7 @@ impl Compiler {
                 return;
             }
         };
+        let key = alias_3d_key(&key, kind).to_string();
         c.pos += 1;
         if self.tok(c) == &Tok::Colon {
             self.refuse_json(&start, Some(&key));
@@ -1115,13 +1161,16 @@ impl Compiler {
                 self.kw_item(c, sink, path, "nuees", "genre", None, Kind::Keyed, false);
             }
             ("light", Kind::Props3d | Kind::Layer { three_d: true }) => {
-                self.kw_item(c, sink, path, "lumieres", "", None, Kind::Generic, false);
+                self.kw_item(c, sink, path, "lumieres", "", None, Kind::Props3dSub, false);
             }
             ("waypoint", Kind::Props3d | Kind::Layer { three_d: true }) => {
-                self.kw_item(c, sink, path, "trajet", "a", None, Kind::Generic, true);
+                self.kw_item(c, sink, path, "trajet", "a", None, Kind::Props3dSub, true);
+            }
+            ("shake", Kind::Props3d | Kind::Layer { three_d: true }) => {
+                self.kw_item(c, sink, path, "secousses", "a", None, Kind::Shake3d, true);
             }
             ("keyframe", Kind::Keyed) => {
-                self.kw_item(c, sink, path, "cles", "a", None, Kind::Generic, true);
+                self.kw_item(c, sink, path, "cles", "a", None, Kind::Props3dSub, true);
             }
             _ => {
                 // Un mot-clé d'un autre bloc suivi d'un bloc { … } : le dire, plutôt que d'en faire une clé muette.
@@ -1133,6 +1182,7 @@ impl Compiler {
                     ("swarm", "dans un layer scene-3d ou scene-hdr"),
                     ("light", "dans un layer scene-3d ou scene-hdr"),
                     ("waypoint", "dans un layer scene-3d ou scene-hdr"),
+                    ("shake", "dans un layer scene-3d ou scene-hdr"),
                     ("keyframe", "dans un object ou un swarm"),
                 ];
                 // Les mots du langage sont anglais ; les réglages, eux, restent français.
