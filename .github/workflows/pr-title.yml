@@ -1,0 +1,40 @@
+name: PR Title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-title:
+    name: Validate PR title
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Check Conventional Commit format
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        shell: bash
+        run: |
+          PATTERN='^(feat|fix|docs|chore|refactor|test|perf|ci)(\([a-z0-9._/-]+\))?!?: .+'
+          if [[ "$PR_TITLE" =~ $PATTERN ]]; then
+            echo "Valid PR title: $PR_TITLE"
+            exit 0
+          fi
+
+          echo "::error::Invalid PR title: '$PR_TITLE'"
+          echo ""
+          echo "PR titles must match Conventional Commits:"
+          echo "  <type>[(<scope>)][!]: <summary>"
+          echo ""
+          echo "Allowed types: feat, fix, docs, chore, refactor, test, perf, ci"
+          echo "Pattern: $PATTERN"
+          echo ""
+          echo "Examples:"
+          echo "  feat(mcp): add cue-aware preview option"
+          echo "  fix(rendu): scope 3D bridge state per Scene"
+          echo "  docs: update branch governance guide"
+          echo "  chore(ci): enforce squash-merge PR titles"
+          exit 1
