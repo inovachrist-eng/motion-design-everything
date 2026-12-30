@@ -16,7 +16,7 @@ pub struct Vue {
     pub calme: Option<bool>,
 }
 
-fn change() -> ChangePreferences {
+pub(crate) fn change() -> ChangePreferences {
     ChangePreferences {
         language: None,
         power: None,

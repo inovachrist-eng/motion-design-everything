@@ -25,6 +25,8 @@ mod modeles;
 mod moteur;
 mod onglets;
 mod outils;
+mod palette;
+mod pied;
 mod raccourcis;
 mod reglages;
 mod reliees;

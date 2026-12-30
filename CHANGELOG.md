@@ -2,6 +2,19 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **A window that explains itself.** People found the window confusing; it now borrows the layout of the tools they already know.
+  - **A named side bar**, as in VS Code or DaVinci Resolve: the name of the program, then three groups (Create, Library, Artificial intelligence), each place with its word and its shortcut. Ctrl B folds it to its drawings, and the choice is kept.
+  - **A status bar** at the very bottom, as in a code editor: the AI that answers (or a click to choose one), the video being made, and the version.
+  - **Ctrl P finds anything**: pages, open films and actions, typed without accents and in any order.
+  - **"Getting started" on an empty home page**, as on the first screen of a video editor: choose your AI, describe your film, watch then make the video, and three ways in (an idea, a video of me, a video I like). With films but no AI, the first step stays at the top.
+  - **Watch and Editing are two modes in the header of a film**, as the workspaces of a video editor, always in view.
+
+### Removed
+- The question "Switch to editing?" that came up over the film, and the "Editing" button of the request bar: the mode switch in the header replaces both.
+
 ## [0.7.0]
 
 ### Changed

@@ -42,6 +42,98 @@ pub enum Suite {
     Commence(Fiche, String),
     /// A video of the person, cut and ready for its drawings.
     Montee(Fiche),
+    /// Steps of the guide: choose an AI, write the idea, learn from a video.
+    Modeles,
+    Ecrire,
+    Inspiration,
+}
+
+/// One step of the guide, as the first screen of an editor: a number, what to do, and the button that does it.
+fn etape(
+    ui: &mut Ui,
+    n: usize,
+    fait: bool,
+    nom: &str,
+    dit: &str,
+    bouton_nom: &str,
+    t: &Teintes,
+) -> bool {
+    let large = ui.available_width();
+    let (r, _) = ui.allocate_exact_size(vec2(large, 64.0), Sense::hover());
+    let rond = pos2(r.left() + 22.0, r.center().y);
+    if fait {
+        ui.painter()
+            .circle_filled(rond, 13.0, t.bien.gamma_multiply(0.2));
+        style::dessin(ui.painter(), rond, style::icone::FAIT, 15.0, t.bien);
+    } else {
+        ui.painter().circle_stroke(rond, 13.0, (1.5, t.filet));
+        style::ecris_au_centre(
+            ui.painter(),
+            rond,
+            texte(n.to_string(), 13.0, 620.0, t.encre),
+        );
+    }
+    let encre = if fait { t.doux } else { t.encre };
+    ecris(
+        ui.painter(),
+        pos2(r.left() + 50.0, r.center().y - 10.0),
+        texte(nom, 15.0, 620.0, encre),
+    );
+    ecris(
+        ui.painter(),
+        pos2(r.left() + 50.0, r.center().y + 11.0),
+        texte(dit, 13.0, 450.0, t.doux),
+    );
+    if bouton_nom.is_empty() || fait {
+        return false;
+    }
+    let place = Rect::from_min_max(
+        pos2(r.right() - 240.0, r.top()),
+        pos2(r.right() - 14.0, r.bottom()),
+    );
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(place)
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+        |ui| bouton(ui, bouton_nom, n == 1 || !fait, t).clicked(),
+    )
+    .inner
+}
+
+/// A way to start, drawn as a large tile: the first screen of a video editor offers the same three.
+fn depart(ui: &mut Ui, large: f32, quoi: &str, nom: &str, dit: &str, t: &Teintes) -> bool {
+    let (r, rep) = ui.allocate_exact_size(vec2(large, 112.0), Sense::click());
+    let vu = crate::mouvement::eveil(
+        ui.ctx(),
+        rep.id.with("vu"),
+        rep.hovered() || rep.has_focus(),
+    );
+    ui.painter()
+        .rect_filled(r, 16.0, t.surface.lerp_to_gamma(t.creux, vu));
+    ui.painter()
+        .rect_stroke(r, 16.0, (1.0, t.filet), egui::StrokeKind::Inside);
+    let coin = pos2(r.left() + 34.0, r.top() + 34.0);
+    ui.painter().rect_filled(
+        Rect::from_center_size(coin, vec2(36.0, 36.0)),
+        10.0,
+        t.creux.lerp_to_gamma(t.filet, vu),
+    );
+    style::dessin(ui.painter(), coin, quoi, 18.0, t.encre);
+    ecris(
+        ui.painter(),
+        pos2(r.left() + 18.0, r.top() + 72.0),
+        texte(nom, 15.0, 620.0, t.encre),
+    );
+    let g = ui.painter().layout_job({
+        let mut j = phrase(dit, 12.5, t.doux);
+        j.wrap.max_width = large - 36.0;
+        j.wrap.max_rows = 1;
+        j
+    });
+    ui.painter()
+        .galley(pos2(r.left() + 18.0, r.top() + 84.0), g, t.doux);
+    style::touche(ui, &rep, nom, false, t);
+    rep.clicked()
 }
 pub struct Accueil {
     demande: Sender<Demande>,
@@ -331,10 +423,12 @@ impl Accueil {
         ui: &mut Ui,
         bas: f32,
         rendus: &[ms_films::Render],
+        ia: bool,
         t: &Teintes,
     ) -> Option<Suite> {
         let ctx = ui.ctx().clone();
         let mut suite = None;
+        let mut guide = None;
         let mut voulue = None;
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -350,7 +444,8 @@ impl Accueil {
                     };
                     ui.label(miroite(&mots, 14.0, ctx.input(|i| i.time), t));
                     ctx.request_repaint_after(std::time::Duration::from_millis(40));
-                } else if bouton(ui, l("Monter une vidéo de moi", "Edit a video of me"), false, t)
+                } else if matches!(&self.fiches, Some(Ok(f)) if !f.is_empty())
+                    && bouton(ui, l("Monter une vidéo de moi", "Edit a video of me"), false, t)
                     .on_hover_text(l("Choisis-la, ou dépose-la dans la fenêtre", "Choose it, or drop it in the window"))
                     .clicked()
                 {
@@ -374,13 +469,49 @@ impl Accueil {
                     return;
                 }
                 Some(Ok(f)) if f.is_empty() => {
-                    ui.add_space(ui.available_height() * 0.22);
-                    ui.vertical_centered(|ui| {
-                        ui.label(titre(l("Ton premier film commence par une phrase.", "Your first film starts with a sentence."), 22.0, t.encre));
-                        ui.add_space(8.0);
-                        ui.label(phrase(l("Écris ton idée en bas. L’IA prépare le projet, et tu la regardes travailler.", "Write your idea below. The AI sets up the project, and you watch it work."), 14.5, t.doux));
+                    // Nothing yet: how it works, in three steps, then three ways in.
+                    ui.add_space(36.0);
+                    let large = ui.available_width().min(860.0);
+                    ui.scope(|ui| {
+                        ui.set_max_width(large);
+                        ui.label(titre(l("Pour commencer", "Getting started"), 20.0, t.encre));
+                        ui.add_space(4.0);
+                        ui.label(phrase(l("Tu décris, ton IA écrit le film, Motion Studio le dessine et te donne la vidéo.", "You describe, your AI writes the film, Motion Studio draws it and gives you the video."), 14.0, t.doux));
+                        ui.add_space(12.0);
+                        if etape(ui, 1, ia, l("Choisis ton IA", "Choose your AI"), l("Avec ton compte, une clé, ou un modèle gratuit sur ce PC.", "With your account, a key, or a free model on this PC."), l("Choisir une IA", "Choose an AI"), t) {
+                            guide = Some(Suite::Modeles);
+                        }
+                        if etape(ui, 2, false, l("Décris ton film", "Describe your film"), l("Une phrase suffit. L’IA prépare le projet et tu la regardes travailler.", "One sentence is enough. The AI sets up the project and you watch it work."), l("Écrire mon idée", "Write my idea"), t) {
+                            guide = Some(Suite::Ecrire);
+                        }
+                        etape(ui, 3, false, l("Regarde, corrige, puis fais la vidéo", "Watch, fix, then make the video"), l("En mode Montage, chaque plan se règle à la main. « Faire la vidéo » donne le MP4.", "In Editing mode, each scene can be set by hand. “Make the video” gives the MP4."), "", t);
+                        ui.add_space(26.0);
+                        ui.label(titre(l("Ou pars de…", "Or start from…"), 16.0, t.encre));
+                        ui.add_space(10.0);
+                        let un = ((large - 2.0 * 16.0) / 3.0).max(180.0);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 16.0;
+                            if depart(ui, un, style::icone::ECRIRE, l("Une idée", "An idea"), l("Écris-la dans la barre en bas.", "Write it in the bar below."), t) {
+                                guide = Some(Suite::Ecrire);
+                            }
+                            if depart(ui, un, style::icone::VIDEO, l("Une vidéo de moi", "A video of me"), l("Les silences partent, le motion design vient autour.", "Silences go, motion design comes around."), t) {
+                                voulue = rfd::FileDialog::new().add_filter(l("Vidéos", "Videos"), &VIDEOS).pick_file();
+                            }
+                            if depart(ui, un, style::icone::INSPIRATION, l("Une vidéo que j’aime", "A video I like"), l("L’IA en tire un style pour tes films.", "The AI draws a style for your films."), t) {
+                                guide = Some(Suite::Inspiration);
+                            }
+                        });
                     });
                     return;
+                }
+                Some(Ok(_)) if !ia => {
+                    // Films are there, but nobody would answer: said once, at the top, with its way out.
+                    ui.add_space(8.0);
+                    if etape(ui, 1, false, l("Choisis ton IA", "Choose your AI"), l("Tes demandes partent vers elle. Sans IA, la barre en bas ne peut rien envoyer.", "Your requests go to it. Without an AI, the bar below cannot send anything."), l("Choisir une IA", "Choose an AI"), t) {
+                        guide = Some(Suite::Modeles);
+                    }
+                    ui.add_space(18.0);
+                    match &self.fiches { Some(Ok(f)) => f, _ => return }
                 }
                 Some(Ok(f)) => f,
             };
@@ -475,7 +606,7 @@ impl Accueil {
                 texte(f, 13.5, 550.0, t.mal),
             );
         }
-        suite
+        suite.or(guide)
     }
 }
 

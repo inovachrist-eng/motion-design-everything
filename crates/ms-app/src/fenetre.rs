@@ -14,13 +14,15 @@ use crate::jointes;
 use crate::modeles::{Choix, PageModeles};
 use crate::moteur::{Moteur, Suivi};
 use crate::mouvement::{self, glisse};
-use crate::onglets::{self, Espace, Montage, Qui};
+use crate::onglets::{self, Espace, Qui};
 use crate::outils::PageOutils;
+use crate::palette::{Entree, Palette};
+use crate::pied;
 use crate::raccourcis;
 use crate::reglages::{self, Vue};
 use crate::reliees::Reliees;
 use crate::rendu::pourquoi;
-use crate::style::{self, bouton_icone, icone, l, Teintes};
+use crate::style::{self, icone, l, Teintes};
 use crate::trace::{self, Voulu};
 use crate::voix::{self, PageVoix};
 use crate::volets::Volet;
@@ -123,6 +125,24 @@ struct Fenetre {
     plein: bool,
     /// Files on their way to a project: its folder, and what will be asked once they are there.
     copies: Vec<Copie>,
+    /// The side bar shows only its drawings (Ctrl B).
+    replie: bool,
+    palette: Palette,
+}
+
+/// What a line of the palette does.
+#[derive(Clone, Copy)]
+enum Action {
+    Va(Page),
+    Film(usize),
+    Discute,
+    Montage,
+    Ecrit,
+    Monte,
+    Theme,
+    Langue,
+    Replie,
+    Raccourcis,
 }
 struct Copie {
     fichier: PathBuf,
@@ -136,7 +156,7 @@ impl Fenetre {
     }
     fn retiens(&self) {
         let films: Vec<_> = self.espaces.iter().map(|e| &e.ecran.film.fichier).collect();
-        let v = serde_json::json!({"ia": self.qui.ia.map(|i| i.nom), "modele": self.qui.modele.as_ref().map(|m| &m.id), "modele_nom": self.qui.modele.as_ref().map(|m| &m.nom), "effort": self.qui.effort, "sombre": self.vue.sombre, "calme": self.vue.calme, "films": films});
+        let v = serde_json::json!({"ia": self.qui.ia.map(|i| i.nom), "modele": self.qui.modele.as_ref().map(|m| &m.id), "modele_nom": self.qui.modele.as_ref().map(|m| &m.nom), "effort": self.qui.effort, "sombre": self.vue.sombre, "calme": self.vue.calme, "replie": self.replie, "films": films});
         let _ = std::fs::create_dir_all(&self.donnees)
             .and_then(|_| std::fs::write(self.reglages(), v.to_string()));
     }
@@ -318,11 +338,6 @@ impl Fenetre {
                 let film = ms_films::library::id_of(fichier.parent().unwrap_or(fichier));
                 let (discussion, garde) = Discussion::retrouve(&self.donnees, &film);
                 self.espaces.push(Espace {
-                    demande: if ecran.film.plans.is_empty() {
-                        Montage::Repondu
-                    } else {
-                        Montage::Demande
-                    },
                     discute: !discussion.tours.is_empty(),
                     qui: self.comme(&garde),
                     film,
@@ -515,6 +530,13 @@ impl Fenetre {
             }
             barre::vise(ctx);
         }
+        if appuie(M::COMMAND, Key::P) {
+            self.palette.ouvre();
+        }
+        if appuie(M::COMMAND, Key::B) {
+            self.replie = !self.replie;
+            self.retiens();
+        }
         if appuie(M::COMMAND, Key::M) && matches!(self.page, Page::Accueil | Page::Creation) {
             let m = self.programme.clone();
             self.barre_ici().dicte(&m, ctx);
@@ -530,147 +552,406 @@ impl Fenetre {
         }
     }
 
+    /// The side bar: every place named, in three groups, as in the editors people already know.
+    /// Ctrl B folds it to its drawings.
     fn rail(&mut self, ui: &mut Ui, t: &Teintes) {
-        ui.vertical_centered(|ui| {
-            ui.spacing_mut().item_spacing.y = 6.0;
-            if bouton_icone(
+        let etroit = ui.available_width() < 60.0;
+        ui.spacing_mut().item_spacing.y = 2.0;
+        // The name of the program, so that one always knows where one is.
+        let (haut, _) =
+            ui.allocate_exact_size(vec2(ui.available_width(), 44.0), egui::Sense::hover());
+        let marque = egui::pos2(
+            if etroit {
+                haut.center().x
+            } else {
+                haut.left() + 22.0
+            },
+            haut.center().y,
+        );
+        ui.painter().rect_filled(
+            Rect::from_center_size(marque, vec2(26.0, 26.0)),
+            7.0,
+            t.encre,
+        );
+        style::dessin(ui.painter(), marque, icone::PELLICULE, 15.0, t.page);
+        if !etroit {
+            style::ecris(
+                ui.painter(),
+                egui::pos2(haut.left() + 44.0, haut.center().y),
+                style::titre("Motion Studio", 15.0, t.encre),
+            );
+        }
+        ui.add_space(6.0);
+        let film = !self.espaces.is_empty();
+        let discute = self.espace().is_some_and(|e| e.discute);
+        let occupe = self.espaces.iter().any(|e| e.discussion.occupe());
+        let titre_film = self.espace().map(|e| e.ecran.film.titre.clone());
+        let mut va = None;
+        let groupe = |ui: &mut Ui, nom: &str| {
+            if etroit {
+                ui.add_space(10.0);
+            } else {
+                style::section(ui, nom, t);
+            }
+        };
+        groupe(ui, l("Créer", "Create"));
+        if style::rangee(
+            ui,
+            icone::ACCUEIL,
+            l("Tes films", "Your films"),
+            "Ctrl 1",
+            self.page == Page::Accueil,
+            t,
+        )
+        .clicked()
+        {
+            va = Some(Page::Accueil);
+        }
+        ui.add_enabled_ui(film, |ui| {
+            let nom = titre_film
+                .clone()
+                .unwrap_or_else(|| l("Aucun film ouvert", "No film open").into());
+            if style::rangee(
                 ui,
-                icone::ACCUEIL,
-                l("Tes films", "Your films"),
-                self.page == Page::Accueil,
+                icone::CREATION,
+                &nom,
+                "Ctrl 2",
+                self.page == Page::Creation && !discute,
                 t,
             )
+            .on_disabled_hover_text(l("Ouvre d’abord un film.", "Open a film first."))
             .clicked()
             {
-                self.va(Page::Accueil);
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.discute = false;
+                }
+                va = Some(Page::Creation);
             }
-            let film = !self.espaces.is_empty();
-            let discute = self.espace().is_some_and(|e| e.discute);
-            let occupe = self.espaces.iter().any(|e| e.discussion.occupe());
-            ui.add_enabled_ui(film, |ui| {
-                if bouton_icone(
-                    ui,
-                    icone::CREATION,
-                    l("Le film ouvert", "The open film"),
-                    self.page == Page::Creation,
-                    t,
-                )
-                .on_disabled_hover_text(l("Ouvre d’abord un film.", "Open a film first."))
-                .clicked()
-                {
-                    self.va(Page::Creation);
-                }
-                let la = self.page == Page::Creation && discute;
-                let rep = bouton_icone(
-                    ui,
-                    icone::IA,
-                    l("Discuter avec l’IA", "Talk with the AI"),
-                    la,
-                    t,
-                )
-                .on_disabled_hover_text(l("Ouvre d’abord un film.", "Open a film first."));
-                if occupe {
-                    ui.painter()
-                        .circle_filled(rep.rect.right_top() + vec2(-7.0, 8.0), 3.5, t.vif);
-                }
-                if rep.clicked() {
-                    if let Some(e) = self.espaces.get_mut(self.ici) {
-                        e.discute = !la;
-                    }
-                    self.va(Page::Creation);
-                }
-            });
-            if bouton_icone(
+            let la = self.page == Page::Creation && discute;
+            let rep = style::rangee(
                 ui,
+                icone::IA,
+                l("Discuter avec l’IA", "Talk with the AI"),
+                "",
+                la,
+                t,
+            )
+            .on_disabled_hover_text(l("Ouvre d’abord un film.", "Open a film first."));
+            if occupe {
+                let x = if etroit {
+                    rep.rect.right() - 12.0
+                } else {
+                    rep.rect.right() - 14.0
+                };
+                ui.painter()
+                    .circle_filled(egui::pos2(x, rep.rect.center().y), 3.5, t.vif);
+            }
+            if rep.clicked() {
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.discute = !la;
+                }
+                va = Some(Page::Creation);
+            }
+        });
+        groupe(ui, l("Bibliothèque", "Library"));
+        for (quoi, nom, cle, p) in [
+            (
                 icone::ATELIER,
                 l("Atelier", "Atelier"),
-                self.page == Page::Atelier,
-                t,
-            )
-            .clicked()
-            {
-                self.va(Page::Atelier);
-            }
-            if bouton_icone(
-                ui,
+                "Ctrl 3",
+                Page::Atelier,
+            ),
+            (
                 icone::INSPIRATION,
                 "Inspiration",
-                self.page == Page::Inspiration,
-                t,
-            )
-            .clicked()
-            {
-                self.va(Page::Inspiration);
+                "Ctrl 4",
+                Page::Inspiration,
+            ),
+            (icone::ONDE, l("Voix", "Voices"), "Ctrl 5", Page::Voix),
+        ] {
+            if style::rangee(ui, quoi, nom, cle, self.page == p, t).clicked() {
+                va = Some(p);
             }
-            if bouton_icone(
-                ui,
-                icone::ONDE,
-                l("Voix", "Voices"),
-                self.page == Page::Voix,
-                t,
-            )
-            .clicked()
-            {
-                self.va(Page::Voix);
-            }
-            if bouton_icone(
-                ui,
+        }
+        groupe(
+            ui,
+            l("Intelligence artificielle", "Artificial intelligence"),
+        );
+        for (quoi, nom, cle, p) in [
+            (
                 icone::MODELES,
                 l("Modèles et consommation", "Models and use"),
-                self.page == Page::Modeles,
+                "Ctrl 6",
+                Page::Modeles,
+            ),
+            (
+                icone::OUTIL,
+                l("Outils de l’IA", "Tools of the AI"),
+                "Ctrl 7",
+                Page::Outils,
+            ),
+        ] {
+            if style::rangee(ui, quoi, nom, cle, self.page == p, t).clicked() {
+                va = Some(p);
+            }
+        }
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            let (quoi, nom) = if self.replie {
+                (icone::DROITE, l("Déplier le menu", "Unfold the menu"))
+            } else {
+                (icone::GAUCHE, l("Replier le menu", "Fold the menu"))
+            };
+            if style::rangee(ui, quoi, nom, "Ctrl B", false, t).clicked() {
+                self.replie = !self.replie;
+                self.retiens();
+            }
+            let (d, nom) = if self.vue.sombre {
+                (icone::SOLEIL, l("Thème clair", "Light theme"))
+            } else {
+                (icone::LUNE, l("Thème sombre", "Dark theme"))
+            };
+            if style::rangee(ui, d, nom, "", false, t).clicked() {
+                self.vue.sombre = !self.vue.sombre;
+                self.retiens();
+            }
+            if style::rangee(
+                ui,
+                icone::CLAVIER,
+                l("Raccourcis du clavier", "Keyboard shortcuts"),
+                "F1",
+                self.aide,
                 t,
             )
             .clicked()
             {
-                self.va(Page::Modeles);
+                self.aide = true;
             }
-            if bouton_icone(
+            if style::rangee(
                 ui,
+                icone::REGLAGES,
+                l("Réglages", "Settings"),
+                "Ctrl 8",
+                self.page == Page::Reglages,
+                t,
+            )
+            .clicked()
+            {
+                va = Some(Page::Reglages);
+            }
+        });
+        if let Some(p) = va {
+            self.va(p);
+        }
+    }
+
+    /// Every place and every action, found by typing (Ctrl P).
+    fn palette_ici(&mut self, ctx: &egui::Context, t: &Teintes) {
+        if !self.palette.ouverte {
+            return;
+        }
+        let aller = l("Aller à", "Go to");
+        let films = l("Films ouverts", "Open films");
+        let faire = l("Actions", "Actions");
+        let mut liste: Vec<(Entree, Action)> = Vec::new();
+        let mut met = |quoi, nom: String, groupe, cle, a| {
+            liste.push((
+                Entree {
+                    quoi,
+                    nom,
+                    groupe,
+                    cle,
+                },
+                a,
+            ));
+        };
+        for (quoi, nom, cle, p) in [
+            (
+                icone::ACCUEIL,
+                l("Tes films", "Your films"),
+                "Ctrl 1",
+                Page::Accueil,
+            ),
+            (
+                icone::ATELIER,
+                l("Atelier", "Atelier"),
+                "Ctrl 3",
+                Page::Atelier,
+            ),
+            (
+                icone::INSPIRATION,
+                "Inspiration",
+                "Ctrl 4",
+                Page::Inspiration,
+            ),
+            (icone::ONDE, l("Voix", "Voices"), "Ctrl 5", Page::Voix),
+            (
+                icone::MODELES,
+                l("Modèles et consommation", "Models and use"),
+                "Ctrl 6",
+                Page::Modeles,
+            ),
+            (
                 icone::OUTIL,
                 l(
                     "Outils de l’IA : skills, MCP, plugins",
                     "Tools of the AI: skills, MCP, plugins",
                 ),
-                self.page == Page::Outils,
-                t,
-            )
-            .clicked()
-            {
-                self.va(Page::Outils);
-            }
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
-                if bouton_icone(
-                    ui,
-                    icone::REGLAGES,
-                    l("Réglages", "Settings"),
-                    self.page == Page::Reglages,
-                    t,
+                "Ctrl 7",
+                Page::Outils,
+            ),
+            (
+                icone::REGLAGES,
+                l("Réglages", "Settings"),
+                "Ctrl 8",
+                Page::Reglages,
+            ),
+        ] {
+            met(quoi, nom.to_owned(), aller, cle, Action::Va(p));
+        }
+        for (i, e) in self.espaces.iter().enumerate() {
+            met(
+                icone::CREATION,
+                e.ecran.film.titre.clone(),
+                films,
+                "",
+                Action::Film(i),
+            );
+        }
+        met(
+            icone::ECRIRE,
+            l("Nouveau film : écrire mon idée", "New film: write my idea").into(),
+            faire,
+            "Ctrl K",
+            Action::Ecrit,
+        );
+        met(
+            icone::VIDEO,
+            l("Monter une vidéo de moi", "Edit a video of me").into(),
+            faire,
+            "",
+            Action::Monte,
+        );
+        if !self.espaces.is_empty() {
+            met(
+                icone::IA,
+                l(
+                    "Discuter avec l’IA de ce film",
+                    "Talk with the AI about this film",
                 )
-                .clicked()
+                .into(),
+                faire,
+                "",
+                Action::Discute,
+            );
+            met(
+                icone::MONTAGE,
+                l(
+                    "Passer en montage ou en revenir",
+                    "Switch to editing or back",
+                )
+                .into(),
+                faire,
+                "M",
+                Action::Montage,
+            );
+        }
+        let theme = if self.vue.sombre {
+            l("Passer au thème clair", "Switch to the light theme")
+        } else {
+            l("Passer au thème sombre", "Switch to the dark theme")
+        };
+        met(
+            if self.vue.sombre {
+                icone::SOLEIL
+            } else {
+                icone::LUNE
+            },
+            theme.into(),
+            faire,
+            "",
+            Action::Theme,
+        );
+        met(
+            icone::LIEN,
+            l("Switch to English", "Passer en français").into(),
+            faire,
+            "",
+            Action::Langue,
+        );
+        let menu = if self.replie {
+            l("Déplier le menu", "Unfold the menu")
+        } else {
+            l("Replier le menu", "Fold the menu")
+        };
+        met(icone::GAUCHE, menu.into(), faire, "Ctrl B", Action::Replie);
+        met(
+            icone::CLAVIER,
+            l("Voir tous les raccourcis", "See all shortcuts").into(),
+            faire,
+            "F1",
+            Action::Raccourcis,
+        );
+        let entrees: Vec<Entree> = liste
+            .iter()
+            .map(|(e, _)| Entree {
+                quoi: e.quoi,
+                nom: e.nom.clone(),
+                groupe: e.groupe,
+                cle: e.cle,
+            })
+            .collect();
+        let Some(k) = self.palette.montre(ctx, &entrees, t) else {
+            return;
+        };
+        match liste[k].1 {
+            Action::Va(p) => self.va(p),
+            Action::Film(i) => {
+                self.montre(i);
+                self.va(Page::Creation);
+            }
+            Action::Discute => {
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.discute = true;
+                }
+                self.va(Page::Creation);
+            }
+            Action::Montage => {
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.ecran.montage = !e.ecran.montage;
+                }
+                self.va(Page::Creation);
+            }
+            Action::Ecrit => {
+                self.va(Page::Accueil);
+                barre::vise(ctx);
+            }
+            Action::Monte => {
+                self.va(Page::Accueil);
+                if let Some(v) = rfd::FileDialog::new()
+                    .add_filter(l("Vidéos", "Videos"), &VIDEOS)
+                    .pick_file()
                 {
-                    self.va(Page::Reglages);
+                    self.accueil.monte(v, ctx);
                 }
-                let nom = l("Raccourcis du clavier (F1)", "Keyboard shortcuts (F1)");
-                if bouton_icone(ui, icone::CLAVIER, nom, self.aide, t).clicked() {
-                    self.aide = true;
-                }
-                let (d, nom) = if self.vue.sombre {
-                    (
-                        icone::SOLEIL,
-                        l("Passer au thème clair", "Switch to the light theme"),
-                    )
-                } else {
-                    (
-                        icone::LUNE,
-                        l("Passer au thème sombre", "Switch to the dark theme"),
-                    )
-                };
-                if bouton_icone(ui, d, nom, false, t).clicked() {
-                    self.vue.sombre = !self.vue.sombre;
-                    self.retiens();
-                }
-            });
-        });
+            }
+            Action::Theme => {
+                self.vue.sombre = !self.vue.sombre;
+                self.retiens();
+            }
+            Action::Langue => {
+                let langue = if style::anglais() { "fr" } else { "en" };
+                self.suivi.change(ms_films::ChangePreferences {
+                    language: Some(langue.into()),
+                    ..reglages::change()
+                });
+            }
+            Action::Replie => {
+                self.replie = !self.replie;
+                self.retiens();
+            }
+            Action::Raccourcis => self.aide = true,
+        }
     }
 
     fn barre_ici(&mut self) -> &mut Barre {
@@ -762,7 +1043,6 @@ impl Fenetre {
                 )
             },
             plan: plan.as_deref(),
-            montage,
             mince: montage == Some(true),
             efforts: &efforts,
             effort: effort.as_deref(),
@@ -778,7 +1058,6 @@ impl Fenetre {
             _ => &mut self.barre,
         };
         let geste = barre.montre(ctx, &ou, ia, occupe, &self.reliees, t);
-        let hauteur = barre.hauteur;
         match geste {
             Some(Geste::Envoie(mots)) if creation => self.demande(ctx, &mots),
             Some(Geste::Envoie(mots)) => self.accueil.commence(&mots),
@@ -796,24 +1075,7 @@ impl Fenetre {
                     e.discussion.ordonne(Ordre::Arrete);
                 }
             }
-            Some(Geste::Montage(m)) => {
-                if let Some(e) = self.espaces.get_mut(self.ici) {
-                    (e.demande, e.ecran.montage) = (Montage::Repondu, m);
-                }
-            }
             None => {}
-        }
-        let Some(e) = self.espaces.get_mut(self.ici).filter(|_| creation) else {
-            return;
-        };
-        // An AI has just changed the film: the person may want to take it from there.
-        if !occupe && std::mem::take(&mut e.discussion.a_ecrit) && montage == Some(false) {
-            e.demande = Montage::Demande;
-        }
-        if montage == Some(false) && e.demande == Montage::Demande && !occupe {
-            if let Some(oui) = barre::propose_montage(ctx, place, hauteur, t) {
-                (e.demande, e.ecran.montage) = (Montage::Repondu, oui);
-            }
         }
     }
 
@@ -931,7 +1193,7 @@ impl eframe::App for Fenetre {
         style::habille(&ctx, &t, self.vue.sombre);
         self.nouvelles(&ctx);
         self.copies(&ctx);
-        if !self.aide {
+        if !self.aide && !self.palette.ouverte {
             self.clavier(&ctx);
         }
         self.inspiration.suit(&self.qui, &ctx);
@@ -952,7 +1214,6 @@ impl eframe::App for Fenetre {
                 self.ouvre(&ctx, &f.fichier, &f.titre, vec![]);
                 // The silences are out. What to draw around the person is said to the AI, and stays theirs to change.
                 if let Some(e) = self.espaces.get_mut(self.ici) {
-                    e.demande = Montage::Repondu;
                     e.barre.saisie = l(
                         "Écoute ce que je dis et ajoute autour de moi du motion design qui l’explique. Garde ma voix et mon image telles quelles.",
                         "Listen to what I say and add motion design around me that explains it. Keep my voice and my picture as they are.",
@@ -960,7 +1221,7 @@ impl eframe::App for Fenetre {
                     .into();
                 }
             }
-            None => {}
+            Some(Suite::Modeles | Suite::Ecrire | Suite::Inspiration) | None => {}
         }
         // A video dropped alone out of a film is one to edit. Anything else goes with the next request.
         let depose: Vec<PathBuf> = ctx.input(|i| {
@@ -992,12 +1253,47 @@ impl eframe::App for Fenetre {
         }
         let plat = |fond, marge| Frame::new().fill(fond).inner_margin(marge);
         if !plein {
-            Panel::left("menu")
-                .exact_size(56.0)
+            let geste = Panel::bottom("pied")
+                .exact_size(pied::HAUT)
                 .resizable(false)
                 .show_separator_line(false)
-                .frame(plat(t.surface, Margin::symmetric(8, 12)))
-                .show(ui, |ui| self.rail(ui, &t));
+                .frame(plat(t.surface, Margin::same(0)))
+                .show(ui, |ui| {
+                    let ia = self.qui().ia.map(|i| i.nom);
+                    let modele = self.qui().modele.as_ref().map(|m| m.nom.clone());
+                    let occupe = self.espaces.iter().any(|e| e.discussion.occupe());
+                    let videos = pied::videos(self.suivi.etat().file.as_ref());
+                    pied::montre(ui, ia.map(|i| (i, modele.as_deref())), occupe, videos, &t)
+                })
+                .inner;
+            match geste {
+                Some(pied::Geste::Modeles) => self.va(Page::Modeles),
+                Some(pied::Geste::Palette) => self.palette.ouvre(),
+                Some(pied::Geste::Film(id)) => {
+                    if let Some(i) = self.espaces.iter().position(|e| e.film == id) {
+                        self.montre(i);
+                        self.va(Page::Creation);
+                    }
+                }
+                None => {}
+            }
+            let large = 56.0
+                + 176.0
+                    * glisse(
+                        &ctx,
+                        egui::Id::unique("menu-large"),
+                        if self.replie { 0.0 } else { 1.0 },
+                        0.3,
+                    );
+            Panel::left("menu")
+                .exact_size(large)
+                .resizable(false)
+                .show_separator_line(false)
+                .frame(plat(t.surface, Margin::symmetric(8, 10)))
+                .show(ui, |ui| {
+                    ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
+                    self.rail(ui, &t)
+                });
         }
         if self.page == Page::Creation && self.espaces.len() > 1 && !plein {
             let geste = Panel::top("onglets")
@@ -1047,12 +1343,8 @@ impl eframe::App for Fenetre {
                 if let Some(x) = self.espaces.get_mut(self.ici) {
                     let e = &mut x.ecran;
                     e.sombre = self.vue.sombre;
-                    let montait = e.montage;
-                    if !self.aide {
+                    if !self.aide && !self.palette.ouverte {
                         e.clavier(&ctx);
-                    }
-                    if e.montage != montait {
-                        x.demande = Montage::Repondu;
                     }
                     e.suit(&ctx, x.discussion.occupe());
                     place = e.montre(ui, x.barre.hauteur, &self.suivi, &t);
@@ -1074,6 +1366,7 @@ impl eframe::App for Fenetre {
                     .file
                     .as_ref()
                     .map_or(vec![], |f| f.renders.clone());
+                let ia = self.qui.ia.is_some();
                 let suite = egui::CentralPanel::default()
                     .frame(plat(
                         t.page,
@@ -1084,10 +1377,14 @@ impl eframe::App for Fenetre {
                             bottom: 0,
                         },
                     ))
-                    .show(ui, |ui| self.accueil.page(ui, pied, &rendus, &t))
+                    .show(ui, |ui| self.accueil.page(ui, pied, &rendus, ia, &t))
                     .inner;
-                if let Some(Suite::Ouvre(f)) = suite {
-                    self.ouvre(&ctx, &f.fichier, &f.titre, vec![]);
+                match suite {
+                    Some(Suite::Ouvre(f)) => self.ouvre(&ctx, &f.fichier, &f.titre, vec![]),
+                    Some(Suite::Modeles) => self.va(Page::Modeles),
+                    Some(Suite::Inspiration) => self.va(Page::Inspiration),
+                    Some(Suite::Ecrire) => barre::vise(&ctx),
+                    _ => {}
                 }
                 self.bas(&ctx, place, &t);
             }
@@ -1234,6 +1531,7 @@ impl eframe::App for Fenetre {
             }
         }
         raccourcis::aide(&ctx, &mut self.aide, &t);
+        self.palette_ici(&ctx, &t);
         let vues = self.espace().is_none_or(|e| e.ecran.vues.pretes());
         if let Some(p) = &mut self.pilote {
             let pret = !self.reliees.regarde
@@ -1335,6 +1633,8 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 aide: false,
                 plein: false,
                 copies: Vec::new(),
+                replie: garde["replie"].as_bool().unwrap_or(false),
+                palette: Palette::default(),
             };
             // The films that were open come back, with their conversations. The first page stays in front.
             let films = garde["films"].as_array().into_iter().flatten();
@@ -1370,7 +1670,6 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 }
                 (Some(v), Some(e)) => {
                     (e.ecran.montage, e.ecran.volet) = (true, Volet::nomme(Some(v)));
-                    e.demande = Montage::Repondu;
                 }
                 _ => {}
             }
