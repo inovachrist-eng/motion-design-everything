@@ -113,6 +113,21 @@ cargo run -p ms-mde-lang --bin mde-lang -- explain prop-inconnue
 
 You rarely run these yourself: a new project already has its `film.mdsl`, the AI and the window write in it, and MDE compiles it each time the film is saved or previewed. Learn more: [the language, as the AI learns it](.agents/skills/mde/references/film-mdsl.md), and [why and how it was made](docs/architecture/mde-dsl.md) (in French). To write it by hand, [the VS Code extension](editors/vscode-mdsl) colours it and completes it.
 
+### Why `.mdsl`?
+
+Reproducible measurements without AI ([benchmark/json-vs-mdsl.mjs](benchmark/json-vs-mdsl.mjs), [results](benchmark/results-json-vs-mdsl.json), 2026-12-30, v0.7.4) and the B02 baseline ([mesures.json](benchmark/baseline/B02/mesures.json), 2026-12-28):
+
+| Metric | `film.json` | `film.mdsl` | Label |
+| --- | --- | --- | --- |
+| Caret size (bytes / lines) | 103,425 B / 2,989 lines | 7,303 B / 161 lines (-92.9%, 14.16× smaller) | measured (2026-12-30, v0.7.4) |
+| Caret tokens (`ceil(chars / 4)`) | ~25,856 | ~1,826 (-92.9%) | estimated (`chars / 4`) |
+| Caret parse / compile time (median, 10 runs) | 0.405 ms (`JSON.parse`) | 92.968 ms (`mde-lang compile` debug, includes spawn) | measured (2026-12-30, v0.7.4) |
+| NEXORA size (bytes / lines) | 12,613 B / 1 line (minified) | 9,468 B / 285 lines (-24.9%, 1.33× smaller) | measured (2026-12-30, v0.7.4) |
+| NEXORA tokens (`ceil(chars / 4)`) | ~3,154 | ~2,364 (-25.0%) | estimated (`chars / 4`) |
+| NEXORA parse / compile time (median, 10 runs) | 0.145 ms (`JSON.parse`) | 32.691 ms (`mde-lang compile` debug, includes spawn) | measured (2026-12-30, v0.7.4) |
+| Pre-render errors caught (6-case corpus) | 1 / 6 (`broken-syntax` only) | 6 / 6 (5 errors: `english-only`, `unknown-setting`, `invalid-color`, `duplicate`, `brace`; 1 warning: `unit`) | measured (2026-12-30, v0.7.4) |
+| Live AI session (B02 NEXORA) | 24.6 min, 84 tool calls, 4,364,979 cache-read, 252,169 cache-write, 86,257 output tokens | prepared in [benchmark.yml](.github/workflows/benchmark.yml) | measured (2026-12-28) / not run |
+
 ## A workshop for the AI you choose
 
 MDE works for video the way a coding agent works for code: the AI reads your film, changes it, checks it and tells you each step.

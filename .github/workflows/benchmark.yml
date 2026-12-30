@@ -1,0 +1,203 @@
+name: Benchmark
+
+# Redoes one run of the benchmark (benchmark/README.md) on a published version, and compares it with the measure of
+# 28 December (benchmark/baseline/B02).
+#   sans-ia : free. Every pull request that touches the benchmark, or by hand. Prepares everything, checks the
+#             machine and the AI server, replays the measures on test data. No AI, no secret.
+#   essai   : by hand only (Actions > Benchmark > Run workflow, mode « essai »). A real Claude Code session makes the
+#             film alone. It needs the secret CLAUDE_CODE_OAUTH_TOKEN (your subscription, like on 28 December) or
+#             ANTHROPIC_API_KEY (billed per token). The repository is public: logs and artifacts can be read by anyone.
+on:
+  pull_request:
+    paths: ['benchmark/**', '.github/workflows/benchmark.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: sans-ia (gratuit, vérifie tout) ou essai (une vraie IA fait le film)
+        type: choice
+        default: sans-ia
+        options: [sans-ia, essai]
+      version:
+        description: Version publiée de Motion Studio (étiquette de release)
+        default: v0.7.4
+      sujet:
+        description: Sujet du benchmark (B02 = NEXORA, le seul déjà mesuré)
+        type: choice
+        default: B02
+        options: [B02, B01, B03, C01]
+      modele:
+        description: Modèle (le 28 décembre, claude-opus-5-6)
+        default: claude-opus-5-6
+      effort:
+        description: Effort de Claude Code (defaut = celui de Claude Code)
+        type: choice
+        default: defaut
+        options: [defaut, low, medium, high, xhigh, max]
+      plafond:
+        description: Dépense maximale en dollars, avec une clé d'API seulement
+        default: '20'
+      claude_code:
+        description: Version de Claude Code (latest ou un numéro)
+        default: latest
+
+concurrency:
+  group: benchmark-${{ github.ref }}-${{ inputs.mode || 'sans-ia' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    name: Benchmark · ${{ inputs.mode || 'sans-ia' }} · ${{ inputs.sujet || 'B02' }} · ${{ inputs.version || 'v0.7.4' }}
+    # The Linux package is made and tried on 22.04 (pipeline.yml): the same system here.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 130
+    env:
+      MODE: ${{ inputs.mode || 'sans-ia' }}
+      VERSION: ${{ inputs.version || 'v0.7.4' }}
+      SUJET: ${{ inputs.sujet || 'B02' }}
+      MODELE: ${{ inputs.modele || 'claude-opus-5-6' }}
+      EFFORT: ${{ inputs.effort || 'defaut' }}
+      PLAFOND: ${{ inputs.plafond || '20' }}
+      CLAUDE_CODE: ${{ inputs.claude_code || 'latest' }}
+      PORT: '4811'
+      DISABLE_AUTOUPDATER: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+
+      - name: Dossiers
+        run: |
+          OUT="$RUNNER_TEMP/benchmark"; mkdir -p "$OUT"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          echo "ID=A-$SUJET" >> "$GITHUB_ENV"
+          echo "HOMEESSAIS=$(cd .. && pwd)/mde-essais" >> "$GITHUB_ENV"
+
+      - name: Le paquet publié, vérifié par son empreinte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$HOMEESSAIS" && cd "$HOMEESSAIS"
+          gh release download "$VERSION" -R "$GITHUB_REPOSITORY" -p MotionStudio-linux-x64.zip -p SHA256SUMS
+          grep -q ' MotionStudio-linux-x64.zip$' SHA256SUMS
+          sha256sum -c SHA256SUMS --ignore-missing
+          unzip -q MotionStudio-linux-x64.zip && mv MotionStudio programme && rm MotionStudio-linux-x64.zip
+          echo "Motion Studio $(cat programme/version.txt)"
+
+      # The 3D engine of the package draws with Vulkan: this machine has no graphics card, a software one draws.
+      - name: Une carte graphique imitée
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers libxkbcommon-x11-0
+
+      - name: Préparer l'essai, hors du dépôt
+        run: |
+          node benchmark/preparer.mjs "$ID" "$PORT" | tee "$OUT/preparation.json"
+          TRAVAIL=$(jq -r .dossier "$OUT/preparation.json"); RUN=$(dirname "$TRAVAIL")
+          echo "TRAVAIL=$TRAVAIL" >> "$GITHUB_ENV"; echo "RUN=$RUN" >> "$GITHUB_ENV"
+          # Fetched now, as on the PC: its download must not count in the time of the run.
+          mkdir -p "$RUN/donnees/navigateur"
+          "$HOMEESSAIS/programme/outils/node/bin/node" "$HOMEESSAIS/programme/moteur/scripts/get-browser.mjs" --to "$RUN/donnees/navigateur"
+
+      - name: Lancer Motion Studio
+        run: |
+          mapfile -t prog < <(jq -r '.programme[]' "$OUT/preparation.json")
+          (cd /tmp && nohup "${prog[@]}" > "$RUN/programme.log" 2>&1 &)
+          for i in $(seq 60); do curl -sf "http://127.0.0.1:$PORT/api/health" && break; sleep 1; done
+          echo
+          node benchmark/verifier-machine.mjs "$TRAVAIL"
+
+      - name: Les mesures, rejouées sur des données d'essai
+        run: node --test benchmark/mesure.test.mjs benchmark/comparer.test.mjs benchmark/json-vs-mdsl.test.mjs
+
+      - name: Claude Code
+        run: |
+          npm install -g --no-fund --no-audit "@anthropic-ai/claude-code@$CLAUDE_CODE"
+          claude --version | tee "$OUT/claude-code.txt"
+
+      - name: La machine
+        run: |
+          {
+            echo "Système : $(lsb_release -ds), $(nproc) fils, $(free -m | awk '/^Mem:/{print $2}') Mo de mémoire"
+            echo "Processeur : $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)"
+            echo "Carte graphique : aucune (dessin logiciel)"
+          } | tee "$OUT/machine.txt"
+
+      # Free: a whole film made by script, rendered with a voice, on this machine. It says the render works here.
+      - name: Un rendu sans IA, pour vérifier la machine
+        if: env.MODE == 'sans-ia'
+        continue-on-error: true
+        run: node scripts/check-package.mjs "$HOMEESSAIS/programme" --port 4802 --keep "$OUT/preuve"
+
+      - name: L'essai, par une vraie IA
+        if: env.MODE == 'essai'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Aucun secret : ajoute CLAUDE_CODE_OAUTH_TOKEN (abonnement) ou ANTHROPIC_API_KEY (au token) dans Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          # The subscription comes first: it is how the run of 28 December was paid.
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then unset ANTHROPIC_API_KEY; PAYE=abonnement; else PAYE="clé d'API"; fi
+          export BENCH_DB="$OUT/benchmark.db"
+          node benchmark/mesure.mjs essai "$ID" froid "$SUJET" "$VERSION" "GitHub Actions, $(head -1 "$OUT/machine.txt" | cut -d: -f2 | xargs), $PAYE, $(cat "$OUT/claude-code.txt")"
+          node benchmark/mesure.mjs sonde "$ID" 7200 & SONDE=$!
+          # The subject word for word, then the rules: « ce film » in the rules speaks of the subject above.
+          { cat "benchmark/prompts/$SUJET.txt"; echo; cat benchmark/regles.txt; } > "$OUT/consigne.txt"
+          SID=$(cat /proc/sys/kernel/random/uuid)
+          args=(-p --session-id "$SID" --model "$MODELE" --mcp-config "$TRAVAIL/.mcp.json" --strict-mcp-config
+                --permission-mode bypassPermissions --output-format stream-json --verbose)
+          [ "$EFFORT" = defaut ] || args+=(--effort "$EFFORT")
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || args+=(--max-budget-usd "$PLAFOND")
+          echo "Payé par : $PAYE. Session $SID."
+          set +e
+          (cd "$TRAVAIL" && timeout 100m claude "${args[@]}" < "$OUT/consigne.txt") > "$OUT/sortie.jsonl" 2> "$OUT/claude.err"
+          CODE=$?
+          set -e
+          kill "$SONDE" 2>/dev/null || true
+          echo "Claude Code a fini avec le code $CODE."; tail -c 2000 "$OUT/claude.err"
+          T=$(find "$HOME/.claude/projects" -name "$SID.jsonl" | head -1)
+          [ -n "$T" ] || { echo "::error::Pas de journal de session : rien à mesurer."; exit 1; }
+          cp "$T" "$OUT/transcript.jsonl"
+          node benchmark/mesure.mjs importer "$ID" "$OUT/transcript.jsonl"
+
+      - name: La vidéo
+        if: env.MODE == 'essai'
+        run: |
+          export BENCH_DB="$OUT/benchmark.db"
+          FFPROBE="$HOMEESSAIS/programme/outils/ffmpeg/bin/ffprobe"
+          V=$(find "$RUN/projets" -name '*.mp4' -not -path '*/tmp/*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
+          if [ -z "$V" ]; then echo "::warning::Aucune vidéo dans le projet."; exit 0; fi
+          echo "Vidéo : $V"
+          "$FFPROBE" -v error -show_entries stream=codec_name,width,height,r_frame_rate:format=duration,bit_rate -of default=nw=1 "$V" | tee "$OUT/video.txt"
+          node benchmark/mesure.mjs valeur "$ID" video_secondes "$("$FFPROBE" -v error -show_entries format=duration -of csv=p=0 "$V")" s mesure ffprobe
+          node benchmark/mesure.mjs valeur "$ID" video_mo "$(stat -c %s "$V" | awk '{printf "%.1f", $1/1048576}')" Mo mesure "taille du fichier"
+          cp "$V" "$OUT/video.mp4"
+
+      - name: Comparer avec le 28 décembre
+        if: env.MODE == 'essai'
+        run: |
+          export BENCH_DB="$OUT/benchmark.db"
+          node benchmark/mesure.mjs rapport "$ID" | tee "$OUT/rapport.json"
+          node benchmark/comparer.mjs "$ID" --sortie "$OUT/sortie.jsonl" --md "$OUT/comparaison.md" --json "$OUT/comparaison.json"
+          cat "$OUT/comparaison.md" >> "$GITHUB_STEP_SUMMARY"
+          node benchmark/mesure.mjs exporter && cp benchmark/metrics/benchmark.json "$OUT/benchmark.json"
+
+      # Everything the film left: the .mdsl, the compiled film, the previews. Not the temporary files.
+      - name: Garder le projet et les journaux
+        if: always()
+        run: |
+          [ -n "$RUN" ] || exit 0
+          tar -C "$RUN" --exclude='*/tmp' --exclude='node_modules' -czf "$OUT/projets.tgz" projets || true
+          cp "$RUN/programme.log" "$OUT/" 2>/dev/null || true
+          ls -la "$OUT"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-${{ env.MODE }}-${{ env.SUJET }}-${{ github.run_number }}
+          path: ${{ env.OUT }}
+          retention-days: 30
+          if-no-files-found: ignore

@@ -113,6 +113,21 @@ cargo run -p ms-mde-lang --bin mde-lang -- explain prop-inconnue
 
 Tu les lances rarement toi-même : quand un projet a un `film.mdsl`, l'IA écrit ce fichier, et MDE le compile à chaque fois que le film est enregistré ou prévisualisé. Pour aller plus loin : [le langage, tel que l'IA l'apprend](.agents/skills/mde/references/film-mdsl.md) (en anglais), et [pourquoi et comment il a été fait](docs/architecture/mde-dsl.md). Pour l'écrire à la main, [l'extension VS Code](editors/vscode-mdsl) le colore et le complète.
 
+### Pourquoi `.mdsl` ?
+
+Mesures reproductibles sans IA ([benchmark/json-vs-mdsl.mjs](benchmark/json-vs-mdsl.mjs), [résultats](benchmark/results-json-vs-mdsl.json), 2026-12-30, v0.7.4) et référence B02 ([mesures.json](benchmark/baseline/B02/mesures.json), 2026-12-28) :
+
+| Mesure | `film.json` | `film.mdsl` | Statut |
+| --- | --- | --- | --- |
+| Taille de Caret (octets / lignes) | 103 425 o / 2 989 lignes | 7 303 o / 161 lignes (-92,9 %, 14,16× plus petit) | mesuré (2026-12-30, v0.7.4) |
+| Tokens de Caret (`ceil(chars / 4)`) | ~25 856 | ~1 826 (-92,9 %) | estimé (`chars / 4`) |
+| Temps d'analyse / compilation Caret (médiane, 10 essais) | 0,405 ms (`JSON.parse`) | 92,968 ms (`mde-lang compile` debug, lancement inclus) | mesuré (2026-12-30, v0.7.4) |
+| Taille de NEXORA (octets / lignes) | 12 613 o / 1 ligne (minifié) | 9 468 o / 285 lignes (-24,9 %, 1,33× plus petit) | mesuré (2026-12-30, v0.7.4) |
+| Tokens de NEXORA (`ceil(chars / 4)`) | ~3 154 | ~2 364 (-25,0 %) | estimé (`chars / 4`) |
+| Temps d'analyse / compilation NEXORA (médiane, 10 essais) | 0,145 ms (`JSON.parse`) | 32,691 ms (`mde-lang compile` debug, lancement inclus) | mesuré (2026-12-30, v0.7.4) |
+| Erreurs détectées avant rendu (corpus de 6 cas) | 1 / 6 (`broken-syntax` seul) | 6 / 6 (5 erreurs : `english-only`, `unknown-setting`, `invalid-color`, `duplicate`, `brace` ; 1 avertissement : `unit`) | mesuré (2026-12-30, v0.7.4) |
+| Session IA réelle (B02 NEXORA) | 24,6 min, 84 appels d'outils, 4 364 979 tokens lus en cache, 252 169 écrits, 86 257 produits | préparé dans [benchmark.yml](.github/workflows/benchmark.yml) | mesuré (2026-12-28) / non lancé |
+
 ## Un atelier pour l'IA de ton choix
 
 MDE travaille pour la vidéo comme un agent travaille pour le code : l'IA lit ton film, le change, le contrôle et te montre chaque étape.
