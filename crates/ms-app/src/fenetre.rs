@@ -1267,12 +1267,25 @@ impl eframe::App for Fenetre {
                     let modele = self.qui().modele.as_ref().map(|m| m.nom.clone());
                     let occupe = self.espaces.iter().any(|e| e.discussion.occupe());
                     let videos = pied::videos(self.suivi.etat().file.as_ref());
-                    pied::montre(ui, ia.map(|i| (i, modele.as_deref())), occupe, videos, &t)
+                    let maj = self.nouveautes.resume_pied();
+                    pied::montre(
+                        ui,
+                        ia.map(|i| (i, modele.as_deref())),
+                        occupe,
+                        videos,
+                        maj,
+                        &t,
+                    )
                 })
                 .inner;
             match geste {
                 Some(pied::Geste::Modeles) => self.va(Page::Modeles),
                 Some(pied::Geste::Palette) => self.palette.ouvre(),
+                Some(pied::Geste::Maj) => {
+                    if !self.nouveautes.ouvre_attente() {
+                        self.va(Page::Reglages);
+                    }
+                }
                 Some(pied::Geste::Film(id)) => {
                     if let Some(i) = self.espaces.iter().position(|e| e.film == id) {
                         self.montre(i);
@@ -1547,6 +1560,13 @@ impl eframe::App for Fenetre {
         }
         raccourcis::aide(&ctx, &mut self.aide, &t);
         self.palette_ici(&ctx, &t);
+        let occupe_maj = self
+            .suivi
+            .etat()
+            .file
+            .as_ref()
+            .is_some_and(|f| f.renders.iter().any(en_cours));
+        self.nouveautes.ecran_attente(&ctx, occupe_maj, &t);
         let vues = self.espace().is_none_or(|e| e.ecran.vues.pretes());
         if let Some(p) = &mut self.pilote {
             let pret = !self.reliees.regarde

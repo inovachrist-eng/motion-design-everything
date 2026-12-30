@@ -12,6 +12,8 @@ pub enum Geste {
     Modeles,
     /// The film whose video is being made.
     Film(String),
+    /// Open the update screen or settings.
+    Maj,
     Palette,
 }
 
@@ -76,6 +78,7 @@ pub fn montre(
     ia: Option<(&str, Option<&str>)>,
     occupe: bool,
     videos: Option<(String, String)>,
+    maj: Option<(String, bool)>,
     t: &Teintes,
 ) -> Option<Geste> {
     let mut geste = None;
@@ -159,6 +162,19 @@ pub fn montre(
         t.doux,
     );
     raccourci(&p, pos2(chercher.right() - 8.0, y), "Ctrl P", t);
+    if let Some((texte_maj, actif)) = maj {
+        let col = if actif { t.vif } else { t.doux };
+        let gm = p.layout_job(texte(&texte_maj, 11.5, 480.0, col));
+        let rm = Rect::from_min_max(
+            pos2(chercher.left() - gm.size().x - 28.0, r.top()),
+            pos2(chercher.left() - 8.0, r.bottom()),
+        );
+        if zone(ui, rm, "pied-maj", &texte_maj).clicked() {
+            geste = Some(Geste::Maj);
+        }
+        p.circle_filled(pos2(rm.left() + 8.0, y), 3.5, col);
+        p.galley(pos2(rm.left() + 16.0, y - gm.size().y / 2.0), gm, col);
+    }
     geste
 }
 

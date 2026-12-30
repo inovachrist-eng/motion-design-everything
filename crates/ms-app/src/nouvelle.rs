@@ -2,15 +2,19 @@
 //! only the files that changed, and put in place when Motion Studio starts again. The work: `ms_maj`.
 
 use crate::style::{self, bouton, interrupteur, l, phrase, puce, riche, texte, Teintes};
-use eframe::egui::{self, vec2, Frame, Margin, Sense, Ui};
+use eframe::egui::{
+    self, pos2, vec2, Align, Align2, Color32, Frame, Id, Layout, Margin, Order, Sense, Stroke, Ui,
+};
 use ms_core::dis;
 use ms_films::Places;
 use ms_maj::offre::{self, Maniere, Nouvelle, Offre, Pourquoi};
 use ms_maj::reglage::{maintenant, Reglage};
+use std::f32::consts::TAU;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
+use std::time::Duration;
 
 enum Etat {
     Rien,
@@ -59,6 +63,8 @@ pub struct Nouveautes {
     cache: bool,
     /// The person asked: the answer is said, even "up to date" or "no network".
     manuel: bool,
+    /// Dedicated waiting overlay shown during download/restart.
+    plein_ecran: bool,
 }
 
 fn mo(o: u64) -> String {
@@ -122,6 +128,7 @@ impl Nouveautes {
             notes: false,
             cache: false,
             manuel: false,
+            plein_ecran: false,
         }
     }
 
@@ -173,53 +180,68 @@ impl Nouveautes {
             fait: 0,
             total: 0,
         };
+        self.plein_ecran = true;
     }
 
-    /// The answers of the thread at work.
-    pub fn recois(&mut self) {
-        let Some(recu) = &self.recu else {
-            return;
-        };
-        while let Ok(m) = recu.try_recv() {
-            match m {
-                Message::Trouve(r) => {
-                    self.reglage.vu = maintenant();
-                    let _ = self.reglage.ecris(&self.donnees);
-                    self.etat = match r {
-                        Ok(Offre::AJour) if self.manuel => Etat::AJour,
-                        Ok(Offre::AJour) => Etat::Rien,
-                        Ok(Offre::Nouvelle(n)) => Etat::Dispo(Box::new(n)),
-                        Err(e) if self.manuel => Etat::Faute(dis!(
-                            "GitHub n’a pas pu être lu ({e}). Réessaie plus tard.",
-                            "GitHub could not be read ({e}). Try again later."
-                        )),
-                        // Without the network nothing is said at the start: it is asked again later.
-                        Err(e) => {
-                            tracing::info!("updates: {e}");
-                            Etat::Rien
+    /// The answers of the thread at work, and periodic 10-minute checks while open.
+    pub fn recois(&mut self, ctx: &egui::Context, pilote: bool) {
+        if let Some(recu) = &self.recu {
+            while let Ok(m) = recu.try_recv() {
+                match m {
+                    Message::Trouve(r) => {
+                        self.reglage.vu = maintenant();
+                        let _ = self.reglage.ecris(&self.donnees);
+                        self.etat = match r {
+                            Ok(Offre::AJour) if self.manuel => Etat::AJour,
+                            Ok(Offre::AJour) => Etat::Rien,
+                            Ok(Offre::Nouvelle(n)) => Etat::Dispo(Box::new(n)),
+                            Err(e) if self.manuel => Etat::Faute(dis!(
+                                "GitHub n’a pas pu être lu ({e}). Réessaie plus tard.",
+                                "GitHub could not be read ({e}). Try again later."
+                            )),
+                            // Without the network nothing is said at the start: it is asked again later.
+                            Err(e) => {
+                                tracing::info!("updates: {e}");
+                                Etat::Rien
+                            }
+                        };
+                    }
+                    Message::Avance(f, t) => {
+                        if let Etat::Telecharge { fait, total, .. } = &mut self.etat {
+                            (*fait, *total) = (f, t);
                         }
-                    };
-                }
-                Message::Avance(f, t) => {
-                    if let Etat::Telecharge { fait, total, .. } = &mut self.etat {
-                        (*fait, *total) = (f, t);
+                    }
+                    Message::Fini(Ok(v)) => {
+                        self.etat = Etat::Prete(v);
+                    }
+                    Message::Fini(Err(e)) if e == ms_maj::prepare::ARRETE => {
+                        self.plein_ecran = false;
+                        let n = match std::mem::replace(&mut self.etat, Etat::Rien) {
+                            Etat::Telecharge { n, .. } => Etat::Dispo(n),
+                            autre => autre,
+                        };
+                        self.etat = n;
+                    }
+                    Message::Fini(Err(e)) => {
+                        self.plein_ecran = false;
+                        self.etat = Etat::Faute(dis!(
+                            "La mise à jour n’a pas abouti ({e}). Motion Studio reste en {}, tel qu’il était.",
+                            "The update did not finish ({e}). Motion Studio stays at {}, as it was.",
+                            self.ici
+                        ));
                     }
                 }
-                Message::Fini(Ok(v)) => self.etat = Etat::Prete(v),
-                Message::Fini(Err(e)) if e == ms_maj::prepare::ARRETE => {
-                    let n = match std::mem::replace(&mut self.etat, Etat::Rien) {
-                        Etat::Telecharge { n, .. } => Etat::Dispo(n),
-                        autre => autre,
-                    };
-                    self.etat = n;
-                }
-                Message::Fini(Err(e)) => {
-                    self.etat = Etat::Faute(dis!(
-                        "La mise à jour n’a pas abouti ({e}). Motion Studio reste en {}, tel qu’il était.",
-                        "The update did not finish ({e}). Motion Studio stays at {}, as it was.",
-                        self.ici
-                    ));
-                }
+            }
+        }
+        // Keep checking automatically every 10 minutes while the window remains open.
+        if !pilote
+            && ms_maj::version::lis(&self.ici).is_some()
+            && matches!(self.etat, Etat::Rien | Etat::AJour)
+        {
+            if self.reglage.a_demander(maintenant()) {
+                self.cherche(ctx, false);
+            } else if self.reglage.auto && std::env::var_os("MDE_SANS_MISE_A_JOUR").is_none() {
+                ctx.request_repaint_after(Duration::from_secs(60));
             }
         }
     }
@@ -241,6 +263,7 @@ impl Nouveautes {
         match fait {
             Ok(()) => {
                 self.etat = Etat::Repart;
+                self.plein_ecran = true;
                 // Linux: the program stops with its window. Windows: the helper asks it to leave.
                 #[cfg(unix)]
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -484,22 +507,15 @@ impl Nouveautes {
             ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
             ui.horizontal_wrapped(|ui| {
                 let oui = self.reglage.auto;
-                if interrupteur(
-                    ui,
-                    l("Chercher à l’ouverture", "Look when it opens"),
-                    oui,
-                    t,
-                )
-                .clicked()
-                {
+                let libelle = l(
+                    "Vérifier automatiquement (toutes les 10 min)",
+                    "Check automatically (every 10 min)",
+                );
+                if interrupteur(ui, libelle, oui, t).clicked() {
                     self.reglage.auto = !oui;
                     let _ = self.reglage.ecris(&self.donnees);
                 }
-                ui.label(phrase(
-                    l("Chercher à l’ouverture", "Look when it opens"),
-                    13.5,
-                    t.encre,
-                ));
+                ui.label(phrase(libelle, 13.5, t.encre));
                 ui.add_space(10.0);
                 let libre = !matches!(
                     self.etat,
@@ -514,6 +530,316 @@ impl Nouveautes {
             });
             self.contenu(ui, &ctx, occupe, false, t);
         });
+    }
+
+    /// Short status for the bottom status bar: `(label, accent_active)`.
+    pub fn resume_pied(&self) -> Option<(String, bool)> {
+        match &self.etat {
+            Etat::Dispo(n) if self.reglage.ignoree != n.version => Some((
+                dis!("Mise à jour {} dispo", "Update {} available", n.version),
+                true,
+            )),
+            Etat::Telecharge { fait, total, .. } => {
+                let pct = if *total > 0 {
+                    ((*fait as f64 / *total as f64) * 100.0).round() as u32
+                } else {
+                    0
+                };
+                Some((dis!("Mise à jour… {} %", "Updating… {}%", pct), true))
+            }
+            Etat::Prete(v) => Some((
+                dis!("Prêt à redémarrer ({})", "Ready to restart ({})", v),
+                true,
+            )),
+            Etat::Repart => Some((l("Redémarrage…", "Restarting…").to_owned(), true)),
+            _ => None,
+        }
+    }
+
+    /// Re-opens the waiting screen when downloading or ready in the background.
+    pub fn ouvre_attente(&mut self) -> bool {
+        if matches!(
+            self.etat,
+            Etat::Telecharge { .. } | Etat::Prete(_) | Etat::Repart
+        ) {
+            self.plein_ecran = true;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Dedicated calm waiting page displayed during download, ready state, and restart.
+    pub fn ecran_attente(&mut self, ctx: &egui::Context, occupe: bool, t: &Teintes) {
+        let show = matches!(self.etat, Etat::Repart)
+            || (self.plein_ecran && matches!(self.etat, Etat::Telecharge { .. } | Etat::Prete(_)));
+        if !show {
+            return;
+        }
+        let calme = ms_style::mouvement::est_calme(ctx);
+        let screen = ctx.content_rect();
+        let shade = if t.page.r() < 128 {
+            Color32::from_black_alpha(150)
+        } else {
+            Color32::from_black_alpha(85)
+        };
+        let mut hide = false;
+        let mut stop_dl = false;
+        let mut restart = false;
+
+        egui::Area::new(Id::unique("maj_attente"))
+            .order(Order::Foreground)
+            .fixed_pos(screen.min)
+            .show(ctx, |ui| {
+                let (_, _) = ui.allocate_exact_size(screen.size(), Sense::click());
+                ui.painter().rect_filled(screen, 0.0, shade);
+
+                let card_pos = pos2(
+                    screen.center().x - 230.0,
+                    (screen.center().y - 190.0).max(screen.top() + 24.0),
+                );
+                let mut child = ui.new_child(
+                    egui::UiBuilder::new()
+                        .max_rect(egui::Rect::from_min_size(card_pos, vec2(460.0, 420.0))),
+                );
+                Frame::new()
+                    .fill(t.surface)
+                    .stroke(Stroke::new(1.0, t.filet))
+                    .corner_radius(16.0)
+                    .inner_margin(Margin::same(28))
+                    .show(&mut child, |ui| {
+                        ui.set_width(404.0);
+                        ui.vertical_centered(|ui| {
+                            // Animated orbital emblem (calm static ring if reduced motion).
+                            let (r, _) = ui.allocate_exact_size(vec2(58.0, 58.0), Sense::hover());
+                            let c = r.center();
+                            let p = ui.painter();
+                            p.circle_filled(c, 28.0, t.vif.gamma_multiply(0.10));
+                            p.circle_stroke(c, 22.0, Stroke::new(3.0, t.creux));
+                            let time = ctx.input(|i| i.time) as f32;
+                            match &self.etat {
+                                Etat::Prete(_) => {
+                                    p.circle_stroke(c, 22.0, Stroke::new(3.0, t.bien));
+                                    p.line_segment(
+                                        [pos2(c.x - 8.0, c.y + 1.0), pos2(c.x - 2.0, c.y + 7.0)],
+                                        Stroke::new(2.8, t.bien),
+                                    );
+                                    p.line_segment(
+                                        [pos2(c.x - 2.0, c.y + 7.0), pos2(c.x + 9.0, c.y - 6.0)],
+                                        Stroke::new(2.8, t.bien),
+                                    );
+                                }
+                                _ => {
+                                    let start = if calme { -0.5 } else { time * 2.6 };
+                                    let arc_len = TAU * 0.28;
+                                    let steps = 18;
+                                    let pts: Vec<_> = (0..=steps)
+                                        .map(|k| {
+                                            let a = start + arc_len * (k as f32 / steps as f32);
+                                            pos2(c.x + 22.0 * a.cos(), c.y + 22.0 * a.sin())
+                                        })
+                                        .collect();
+                                    p.add(egui::Shape::line(pts, Stroke::new(3.2, t.vif)));
+                                    if !calme {
+                                        ctx.request_repaint();
+                                    }
+                                }
+                            }
+
+                            ui.add_space(12.0);
+                            let target_v = match &self.etat {
+                                Etat::Telecharge { n, .. } => n.version.as_str(),
+                                Etat::Prete(v) => v.as_str(),
+                                _ => "",
+                            };
+                            if !target_v.is_empty() {
+                                let badge = format!("v{}  →  v{}", self.ici, target_v);
+                                Frame::new()
+                                    .fill(t.creux)
+                                    .corner_radius(10.0)
+                                    .inner_margin(Margin::symmetric(10, 4))
+                                    .show(ui, |ui| {
+                                        ui.label(phrase(badge, 12.0, t.doux));
+                                    });
+                                ui.add_space(10.0);
+                            }
+
+                            let heading = match &self.etat {
+                                Etat::Telecharge { n, .. } => dis!(
+                                    "Mise à jour vers Motion Studio {}",
+                                    "Updating to Motion Studio {}",
+                                    n.version
+                                ),
+                                Etat::Prete(v) => {
+                                    dis!(
+                                        "Motion Studio {} est prêt",
+                                        "Motion Studio {} is ready",
+                                        v
+                                    )
+                                }
+                                _ => l("Redémarrage en cours…", "Restarting…").to_owned(),
+                            };
+                            ui.label(texte(heading, 17.5, 680.0, t.encre));
+                            ui.add_space(6.0);
+                            ui.label(phrase(
+                                l(
+                                    "Tes films, tes projets et tes réglages restent intacts.",
+                                    "Your films, projects and settings stay untouched.",
+                                ),
+                                13.0,
+                                t.doux,
+                            ));
+                        });
+
+                        ui.add_space(18.0);
+                        // 3-step live checklist
+                        let (step2_done, step3_active) = match &self.etat {
+                            Etat::Telecharge { .. } => (false, false),
+                            Etat::Prete(_) => (true, false),
+                            Etat::Repart => (true, true),
+                            _ => (false, false),
+                        };
+                        let row = |ui: &mut Ui, mark: &str, col: Color32, text: &str| {
+                            ui.horizontal(|ui| {
+                                ui.label(phrase(mark, 13.5, col));
+                                ui.label(phrase(text, 13.0, t.encre));
+                            });
+                        };
+                        row(
+                            ui,
+                            "✓",
+                            t.bien,
+                            l("Signature Ed25519 vérifiée", "Ed25519 signature verified"),
+                        );
+                        row(
+                            ui,
+                            if step2_done { "✓" } else { "●" },
+                            if step2_done { t.bien } else { t.vif },
+                            l(
+                                "Téléchargement des fichiers modifiés",
+                                "Downloading changed files",
+                            ),
+                        );
+                        row(
+                            ui,
+                            if step3_active { "●" } else { "○" },
+                            if step3_active { t.vif } else { t.doux },
+                            l(
+                                "Installation et relance automatique",
+                                "Install and automatic restart",
+                            ),
+                        );
+
+                        if let Etat::Telecharge { fait, total, .. } = &self.etat {
+                            ui.add_space(14.0);
+                            let part = if *total > 0 {
+                                (*fait as f32 / *total as f32).clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            };
+                            let (bar, _) = ui.allocate_exact_size(
+                                vec2(ui.available_width(), 8.0),
+                                Sense::hover(),
+                            );
+                            ui.painter().rect_filled(bar, 4.0, t.creux);
+                            let mut filled = bar;
+                            filled.set_width((bar.width() * part).max(if *total > 0 {
+                                6.0
+                            } else {
+                                0.0
+                            }));
+                            ui.painter().rect_filled(filled, 4.0, t.vif);
+                            ui.add_space(6.0);
+                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                ui.label(phrase(
+                                    format!("{} / {}", mo(*fait), mo(*total)),
+                                    12.5,
+                                    t.doux,
+                                ));
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    let pct = (part * 100.0).round() as u32;
+                                    ui.label(phrase(format!("{pct} %"), 12.5, t.encre));
+                                });
+                            });
+                        }
+
+                        if matches!(self.etat, Etat::Prete(_)) && occupe {
+                            ui.add_space(10.0);
+                            ui.label(phrase(
+                                l(
+                                    "Une vidéo est en cours : redémarre quand elle est finie.",
+                                    "A video is being made: restart once it is done.",
+                                ),
+                                12.5,
+                                t.doux,
+                            ));
+                        }
+
+                        ui.add_space(18.0);
+                        match &self.etat {
+                            Etat::Telecharge { .. } => {
+                                ui.horizontal(|ui| {
+                                    if bouton(
+                                        ui,
+                                        l("Continuer en arrière-plan", "Continue in background"),
+                                        false,
+                                        t,
+                                    )
+                                    .clicked()
+                                    {
+                                        hide = true;
+                                    }
+                                    if puce(ui, "", l("Arrêter", "Stop"), false, t).clicked() {
+                                        stop_dl = true;
+                                    }
+                                });
+                            }
+                            Etat::Prete(_) => {
+                                ui.horizontal(|ui| {
+                                    ui.add_enabled_ui(!occupe, |ui| {
+                                        if bouton(
+                                            ui,
+                                            l("Redémarrer maintenant", "Restart now"),
+                                            true,
+                                            t,
+                                        )
+                                        .clicked()
+                                        {
+                                            restart = true;
+                                        }
+                                    });
+                                    if puce(ui, "", l("Plus tard", "Later"), false, t).clicked() {
+                                        hide = true;
+                                    }
+                                });
+                            }
+                            Etat::Repart => {
+                                ui.with_layout(Layout::top_down(Align::Center), |ui| {
+                                    ui.label(phrase(
+                                        l(
+                                            "Patiente quelques secondes…",
+                                            "Please wait a few seconds…",
+                                        ),
+                                        12.5,
+                                        t.doux,
+                                    ));
+                                });
+                            }
+                            _ => {}
+                        }
+                    });
+                let _ = Align2::CENTER_CENTER;
+            });
+
+        if hide {
+            self.plein_ecran = false;
+        }
+        if stop_dl {
+            self.stop.store(true, Ordering::Relaxed);
+        }
+        if restart {
+            self.redemarre(ctx);
+        }
     }
 
     pub fn version(&self) -> &str {

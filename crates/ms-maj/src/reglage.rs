@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// GitHub answers 60 questions an hour to a computer without an account: once every 6 hours is plenty.
-pub const ENTRE_DEUX: u64 = 6 * 3600;
+/// GitHub answers 60 questions an hour to a computer without an account: once every 10 minutes (6/h) is safe and fast.
+pub const ENTRE_DEUX: u64 = 10 * 60;
 const FICHIER: &str = "mise-a-jour.json";
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -63,7 +63,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn github_is_asked_at_most_every_six_hours_and_never_when_turned_off() {
+    fn github_is_asked_at_most_every_ten_minutes_and_never_when_turned_off() {
+        assert_eq!(ENTRE_DEUX, 600);
         let mut r = Reglage::default();
         assert!(r.a_demander(1_000_000));
         r.vu = 1_000_000;

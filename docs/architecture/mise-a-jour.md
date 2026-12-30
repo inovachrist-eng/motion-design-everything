@@ -4,11 +4,11 @@ Asked by the person on 30 December 2026: the program finds the new releases on G
 
 ## What the person sees
 
-- When the window opens (at most once every 6 hours), the program asks GitHub for the last release. Without the network, nothing is said.
+- The program checks GitHub for the last release automatically every 10 minutes while the window is open (and at launch when due). Without the network, nothing is said.
 - A newer version shows a band at the top of the first page: its number, the megabytes to download, "Voir les nouveautés" (the notes of the release), "Mettre à jour" and "Plus tard". "Plus tard" hides that version; the next one is shown again.
-- "Mettre à jour" downloads the changed files beside the program that runs. A bar shows the progress, "Arrêter" stops it. Nothing in use is touched.
-- Once ready: "Redémarrer maintenant". The button waits while a video is being made. Motion Studio closes, the folders are exchanged, and it opens again in the new version, with its window.
-- **Réglages > Mises à jour**: the version on this computer, "Chercher à l'ouverture" (on or off), and "Chercher maintenant".
+- "Mettre à jour" opens a dedicated waiting screen with animated progress, a 3-step checklist (Ed25519 signature, changed files download, automatic restart), "Continuer en arrière-plan" and "Arrêter". Nothing in use is touched.
+- Once ready: "Redémarrer maintenant". The button waits while a video is being made. Motion Studio closes, displays the waiting screen, exchanges the folders, and opens again in the new version, with its window.
+- **Réglages > Mises à jour**: the version on this computer, "Vérifier automatiquement (toutes les 10 min)" (on or off), and "Chercher maintenant". The status bar also shows active update status and re-opens the waiting screen on click.
 - Films, projects, settings, the database and the atelier are never in the folder of the program (`places.rs`): an update cannot touch them. A file a person put inside the program folder is moved to `fichiers-gardes/`, as the installer does.
 
 `MDE_SANS_MISE_A_JOUR=1` turns the automatic look off on a computer. A trial driven by a test, a program built from the repository, or a version that is not a number (`essai-12`) never installs anything.
