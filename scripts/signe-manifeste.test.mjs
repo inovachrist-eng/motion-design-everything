@@ -43,3 +43,26 @@ test('without the key the lists get their version and no signature; --exige refu
   assert.ok(verifie(fs.readFileSync(f), fs.readFileSync(`${f}.sig`, 'utf8'), cle.publique));
   fs.rmSync(d, { recursive: true });
 });
+
+test('when the program trusts a key, a missing or foreign secret stops the release', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'signe-'));
+  const f = path.join(d, 'MotionStudio-linux-x64.json');
+  const pub = path.join(d, 'cle-publique.txt');
+  const script = path.join(ici, 'signe-manifeste.mjs');
+  const cle = nouvelleCle();
+  fs.writeFileSync(pub, `# remarque\n${cle.publique}\n`);
+  const lance = (secret) => {
+    fs.writeFileSync(f, liste);
+    return execFileSync(process.execPath, [script, '--version', '0.8.0', '--cle-publique', pub, f], { env: { ...process.env, MDE_CLE_MISE_A_JOUR: secret }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  };
+  assert.throws(() => lance(''));
+  assert.throws(() => lance(nouvelleCle().privee));
+  assert.ok(!fs.existsSync(`${f}.sig`));
+  assert.equal(lance(cle.privee).trim(), 'signe');
+  assert.ok(verifie(fs.readFileSync(f), fs.readFileSync(`${f}.sig`, 'utf8'), cle.publique));
+  // A file with only remarks is no key: the release goes on unsigned, as before the key existed.
+  fs.writeFileSync(pub, '# pas encore de clé\n');
+  fs.rmSync(`${f}.sig`);
+  assert.equal(lance('').trim(), 'sans-signature');
+  fs.rmSync(d, { recursive: true });
+});

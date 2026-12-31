@@ -11,7 +11,7 @@ const FICHIER: &str = "mise-a-jour.json";
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(default)]
 pub struct Reglage {
-    /// Look for a new version when the window opens.
+    /// Look for a new version by itself, every `ENTRE_DEUX` seconds while the window is open.
     pub auto: bool,
     /// When it was last asked, in seconds since 1970.
     pub vu: u64,

@@ -55,8 +55,26 @@ pub fn plateforme() -> &'static str {
 pub fn chemin_sur(c: &str) -> bool {
     !c.is_empty()
         && !c.contains(['\\', ':', '\0'])
-        && c.split('/')
-            .all(|p| !p.is_empty() && p != "." && p != ".." && !p.ends_with([' ', '.']))
+        && c.split('/').all(|p| {
+            !p.is_empty() && p != "." && p != ".." && !p.ends_with([' ', '.']) && !reserve(p)
+        })
+}
+
+/// A name Windows keeps for a device, with or without an extension, in any case: `CON`, `nul.txt`, `COM1`…
+/// Such a file can be neither written nor moved there, and the exchange of folders would stop in the middle.
+pub fn reserve(nom: &str) -> bool {
+    let base = nom.split('.').next().unwrap_or_default().trim_end();
+    let base = base.to_ascii_uppercase();
+    matches!(
+        base.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || (base.len() == 4
+        && (base.starts_with("COM") || base.starts_with("LPT"))
+        && matches!(base.as_bytes()[3], b'1'..=b'9'))
+        || ["COM", "LPT"].iter().any(|d| {
+            base.strip_prefix(d)
+                .is_some_and(|n| matches!(n, "\u{b9}" | "\u{b2}" | "\u{b3}"))
+        })
 }
 
 impl Manifeste {
@@ -269,12 +287,38 @@ mod tests {
             ".nouveau/MotionStudio",
             "fichiers-gardes/film.json",
             "moteur/a.js. ",
+            "CON",
+            "moteur/nul",
+            "moteur/NUL.txt",
+            "aux.tar.gz",
+            "Com1",
+            "lpt9.log",
+            "moteur/prn /a",
+            "COM\u{b9}",
         ] {
             assert!(lis(&liste(vec![ligne(mal)])).is_err(), "{mal:?}");
         }
         let (a, mut b) = (ligne("A.txt"), ligne("a.txt"));
         b.debut = 1;
         assert!(lis(&liste(vec![a, b])).is_err());
+    }
+
+    #[test]
+    fn names_close_to_a_reserved_one_stay_allowed() {
+        for bon in [
+            "console",
+            "nullable.js",
+            "com10",
+            "lpt0",
+            "auxiliaire/a",
+            "COM",
+            "con-fig.json",
+        ] {
+            assert!(chemin_sur(bon), "{bon:?}");
+        }
+        for mal in ["con", "CON.json", "Nul", "com3.dll", "LPT1", "conout$"] {
+            assert!(reserve(mal), "{mal:?}");
+        }
     }
 
     #[test]

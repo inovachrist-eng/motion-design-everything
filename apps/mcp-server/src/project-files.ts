@@ -128,7 +128,12 @@ export function refuseWhatIsNotWritten(names: string[]): void {
   if (said.some((n) => n.endsWith('.promises.mdsl'))) {
     throw new Error('film.promises.mdsl holds the promises of the person: never write it. Say in your answer which promise you would add or change, and why; the person writes it.');
   }
-  if (said.some((n) => n === 'film.json' || n.endsWith('.film.json') || n.endsWith('.mde.json'))) {
+  // The same names as is_made in crates/ms-films/src/source.rs: what the program makes and keeps for itself.
+  const made = (n: string) =>
+    n === 'film.json' || n.endsWith('.film.json') || n.endsWith('.mde.json')
+    || n === '.film.json.sha256' || (n.startsWith('.') && n.endsWith('.film.json.sha256'))
+    || (n.endsWith('.json') && (n.startsWith('film.old-') || n.includes('.film.old-')));
+  if (said.some(made)) {
     throw new Error('A film is written in film.mdsl, in the MDE language: JSON is refused, and film.json is made by the program. get_skill "mde/film-mdsl" says how to write it.');
   }
 }

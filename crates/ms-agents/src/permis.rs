@@ -833,8 +833,42 @@ pub fn outil(nom: &str) -> Avis {
             )
             .into(),
         ),
-        _ => Oui,
+        "generate_voiceover" => Note(
+            l(
+                "Crée une voix off (en mode externe, avec ta clé d'API)",
+                "Makes a voice-over (in external mode, with your API key)",
+            )
+            .into(),
+        ),
+        "web_search" | "read_webpage" | "capture_webpage" => Note(
+            l(
+                "Va sur le web pour chercher ou lire une page",
+                "Goes on the web to search or read a page",
+            )
+            .into(),
+        ),
+        n if classe_outil(n) == Some("free") => Oui,
+        _ => Demande(format!(
+            "{} : {nom}",
+            l(
+                "Outil de Motion Studio que la fenêtre ne connaît pas",
+                "A Motion Studio tool the window does not know",
+            )
+        )),
     }
+}
+
+/// The tools of the motion-studio server, with their class: `free`, `note` or `ask` (`schemas/mcp-tools.txt`).
+const OUTILS: &str = include_str!("../../../schemas/mcp-tools.txt");
+
+/// The class written for a tool in `schemas/mcp-tools.txt`, when it is there.
+fn classe_outil(nom: &str) -> Option<&'static str> {
+    OUTILS
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .filter_map(|l| l.split_once(' '))
+        .find(|(n, _)| *n == nom)
+        .map(|(_, c)| c.trim())
 }
 
 fn premier(r: &Value, noms: &[&str]) -> Option<String> {
@@ -942,6 +976,36 @@ pub fn acte(appel: &Value, dossier: &Path) -> Option<Avis> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn every_listed_tool_gets_the_level_of_its_class_and_an_unknown_one_waits() {
+        let mut vus = 0;
+        for l in OUTILS
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        {
+            let (n, c) = l.split_once(' ').expect("« outil classe »");
+            let attendu = match c.trim() {
+                "free" => 1,
+                "note" => 2,
+                "ask" => 3,
+                autre => panic!("classe inconnue {autre:?} pour {n}"),
+            };
+            let a = outil(n);
+            assert_eq!(niveau(&a), attendu, "{n}");
+            if let Demande(m) = &a {
+                assert!(
+                    !m.contains(n),
+                    "{n} a besoin de sa propre phrase, pas de celle d'un outil inconnu"
+                );
+            }
+            vus += 1;
+        }
+        assert!(vus > 50, "la liste des outils paraît vide ({vus})");
+        assert_eq!(niveau(&outil("delete_everything")), 3);
+        assert_eq!(niveau(&outil("")), 3);
+        assert_eq!(niveau(&outil("project_read")), 1);
+    }
 
     fn niveau(a: &Avis) -> u8 {
         match a {

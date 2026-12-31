@@ -846,3 +846,149 @@ impl Nouveautes {
         &self.ici
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A window that runs version 0.7.5, with its settings in a folder of its own, and a hand on the messages
+    /// the thread at work would send.
+    fn fenetre(nom: &str) -> (Nouveautes, PathBuf) {
+        let donnees =
+            std::env::temp_dir().join(format!("ms-nouvelle-{nom}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&donnees);
+        let (_envoi, recu) = channel::<Message>();
+        let n = Nouveautes {
+            etat: Etat::Rien,
+            reglage: Reglage::default(),
+            donnees: donnees.clone(),
+            dossier: Some(donnees.join("programme")),
+            ici: "0.7.5".into(),
+            recu: Some(recu),
+            stop: Arc::new(AtomicBool::new(false)),
+            notes: false,
+            cache: false,
+            manuel: false,
+            plein_ecran: false,
+        };
+        (n, donnees)
+    }
+    fn nouvelle(v: &str) -> Nouvelle {
+        Nouvelle {
+            version: v.into(),
+            notes: "notes".into(),
+            page: "https://example.invalid/release".into(),
+            maniere: Maniere::Page(Pourquoi::SansListe),
+        }
+    }
+    /// Gives the messages to the window, as the drawing of a frame does. `pilote`: no check by itself.
+    fn recois(n: &mut Nouveautes, m: Message) {
+        let (e, r) = channel();
+        e.send(m).unwrap();
+        n.recu = Some(r);
+        n.recois(&egui::Context::default(), true);
+    }
+
+    #[test]
+    fn up_to_date_is_said_only_when_the_person_asked_and_the_time_is_kept() {
+        let (mut n, d) = fenetre("a-jour");
+        recois(&mut n, Message::Trouve(Ok(Offre::AJour)));
+        assert!(matches!(n.etat, Etat::Rien));
+        assert!(
+            Reglage::lis(&d).vu > 0,
+            "the time of the question is written"
+        );
+        n.manuel = true;
+        recois(&mut n, Message::Trouve(Ok(Offre::AJour)));
+        assert!(matches!(n.etat, Etat::AJour));
+        assert!(!n.a_montrer());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn without_the_network_nothing_is_said_unless_asked() {
+        let (mut n, d) = fenetre("reseau");
+        recois(&mut n, Message::Trouve(Err("pas de réseau".into())));
+        assert!(matches!(n.etat, Etat::Rien));
+        n.manuel = true;
+        recois(&mut n, Message::Trouve(Err("pas de réseau".into())));
+        assert!(matches!(&n.etat, Etat::Faute(m) if m.contains("pas de réseau")));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_new_version_is_shown_unless_the_person_said_not_now_to_it() {
+        let (mut n, d) = fenetre("ignoree");
+        recois(
+            &mut n,
+            Message::Trouve(Ok(Offre::Nouvelle(nouvelle("0.7.6")))),
+        );
+        assert!(matches!(&n.etat, Etat::Dispo(v) if v.version == "0.7.6"));
+        assert!(n.a_montrer());
+        assert!(n.resume_pied().is_some_and(|(m, _)| m.contains("0.7.6")));
+        n.reglage.ignoree = "0.7.6".into();
+        assert!(!n.a_montrer());
+        assert!(n.resume_pied().is_none());
+        // A newer one than the ignored one is shown again.
+        recois(
+            &mut n,
+            Message::Trouve(Ok(Offre::Nouvelle(nouvelle("0.7.7")))),
+        );
+        assert!(n.a_montrer());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_download_moves_forward_then_waits_for_the_restart() {
+        let (mut n, d) = fenetre("telecharge");
+        n.etat = Etat::Telecharge {
+            n: Box::new(nouvelle("0.7.6")),
+            fait: 0,
+            total: 0,
+        };
+        n.plein_ecran = true;
+        recois(&mut n, Message::Avance(25, 100));
+        assert!(n.resume_pied().is_some_and(|(m, _)| m.contains("25")));
+        // A search asked in the middle changes nothing: no second thread.
+        n.cherche(&egui::Context::default(), true);
+        assert!(matches!(
+            n.etat,
+            Etat::Telecharge {
+                fait: 25,
+                total: 100,
+                ..
+            }
+        ));
+        recois(&mut n, Message::Fini(Ok("0.7.6".into())));
+        assert!(matches!(&n.etat, Etat::Prete(v) if v == "0.7.6"));
+        assert!(n.ouvre_attente() && n.a_montrer());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_stopped_download_offers_the_version_again_and_a_failed_one_says_why() {
+        let (mut n, d) = fenetre("echec");
+        n.etat = Etat::Telecharge {
+            n: Box::new(nouvelle("0.7.6")),
+            fait: 10,
+            total: 100,
+        };
+        n.plein_ecran = true;
+        recois(&mut n, Message::Fini(Err(ms_maj::prepare::ARRETE.into())));
+        assert!(matches!(&n.etat, Etat::Dispo(v) if v.version == "0.7.6"));
+        assert!(!n.plein_ecran);
+
+        n.etat = Etat::Telecharge {
+            n: Box::new(nouvelle("0.7.6")),
+            fait: 10,
+            total: 100,
+        };
+        n.plein_ecran = true;
+        recois(&mut n, Message::Fini(Err("empreinte fausse".into())));
+        assert!(
+            matches!(&n.etat, Etat::Faute(m) if m.contains("empreinte fausse") && m.contains("0.7.5"))
+        );
+        assert!(!n.plein_ecran && !n.ouvre_attente());
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

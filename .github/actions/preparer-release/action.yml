@@ -50,7 +50,8 @@ runs:
         MDE_CLE_MISE_A_JOUR: ${{ inputs.cle }}
       run: |
         if ls MotionStudio-*.json >/dev/null 2>&1; then
-          etat=$(node scripts/signe-manifeste.mjs --version "$VERSION" MotionStudio-*.json)
+          # With a key in cle-publique.txt the program installs only signed lists: a missing or foreign secret fails here.
+          etat=$(node scripts/signe-manifeste.mjs --version "$VERSION" --cle-publique crates/ms-maj/cle-publique.txt MotionStudio-*.json)
         else
           etat=sans-liste
         fi

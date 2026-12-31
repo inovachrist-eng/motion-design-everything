@@ -51,6 +51,11 @@ it('refuses to write film.json and the promises of the person', async () => {
   for (const bad of ['film.promises.mdsl', 'scenes/../FILM.PROMISES.MDSL']) expect((await write(bad)).content[0]!.text, bad).toMatch(/promises of the person/);
   expect(fs.readdirSync(root)).toEqual([]);
   expect(() => refuseWhatIsNotWritten(['film.mdsl', 'titre.tsx', 'donnees/ventes.json'])).not.toThrow();
+  // Aligned on is_made (crates/ms-films/src/source.rs): the copies and the fingerprint the program keeps.
+  for (const made of ['film.old-2026-12-30.json', 'Film.Old-1.JSON', 'intro.film.old-2.json', '.film.json.sha256', '.intro.film.json.sha256', 'sous/film.old-3.json. ']) {
+    expect(() => refuseWhatIsNotWritten([made]), made).toThrow();
+  }
+  expect(() => refuseWhatIsNotWritten(['donnees/film-old.json', 'film.json.notes.md', 'sha256.txt'])).not.toThrow();
 });
 
 it('checks the film the program compiled, and gives the lines to correct', async () => {
