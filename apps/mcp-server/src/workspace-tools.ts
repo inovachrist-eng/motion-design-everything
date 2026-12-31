@@ -12,7 +12,7 @@ import { apiRequest, compactJson } from './client.ts';
 import { atelierItemsOf, fileIn, folderOf, shareCopy, sheetOf } from './project-files.ts';
 import { analyseRhythm } from './rhythm.ts';
 import { findMsAudioBin, soundOf } from './sound.ts';
-import { essentialFor } from './skills-loader.ts';
+import { essentialFor, skillChapter } from './skills-loader.ts';
 
 const runExecFile = promisify(execFile);
 
@@ -147,6 +147,7 @@ export function registerWorkspaceTools(server: McpServer): void {
               ...(used.length ? { to_do: `Send one batched atelier_feedback call with items: [${used.map((u) => `{ id: "${u}", good: true/false, project: "${render.film_id}" }`).join(', ')}]` } : {}),
             }).content,
             ...(seen ? [seen] : []),
+            { type: 'text' as const, text: skillChapter('Deliver') },
           ],
         };
       }
