@@ -272,6 +272,8 @@ jobs:
         with: { pattern: 'MotionStudio-*', merge-multiple: true }
       - id: prepare
         uses: ./.github/actions/preparer-release
+        # No secret here: the signature is required only by release.yml.
+        with: { repetition: 'true' }
 
   bilan:
     name: Bilan

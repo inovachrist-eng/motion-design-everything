@@ -7,6 +7,9 @@ inputs:
   cle:
     description: La clé privée des mises à jour (secret MDE_CLE_MISE_A_JOUR). Sans elle, les listes ne sont pas signées.
     default: ''
+  repetition:
+    description: true pour la répétition du pipeline, qui n'a pas le secret. Sinon une clé dans cle-publique.txt exige la signature.
+    default: 'false'
 outputs:
   version:
     description: La version, vide s'il n'y a rien à publier
@@ -48,10 +51,14 @@ runs:
       env:
         VERSION: ${{ steps.version.outputs.version }}
         MDE_CLE_MISE_A_JOUR: ${{ inputs.cle }}
+        REPETITION: ${{ inputs.repetition }}
       run: |
         if ls MotionStudio-*.json >/dev/null 2>&1; then
-          # With a key in cle-publique.txt the program installs only signed lists: a missing or foreign secret fails here.
-          etat=$(node scripts/signe-manifeste.mjs --version "$VERSION" --cle-publique crates/ms-maj/cle-publique.txt MotionStudio-*.json)
+          # With a key in cle-publique.txt the program installs only signed lists: a missing or foreign secret fails the
+          # release here. The rehearsal of the pipeline has no secret: it only checks the rest.
+          exige=(--cle-publique crates/ms-maj/cle-publique.txt)
+          if [ "$REPETITION" = true ]; then exige=(); fi
+          etat=$(node scripts/signe-manifeste.mjs --version "$VERSION" "${exige[@]}" MotionStudio-*.json)
         else
           etat=sans-liste
         fi
