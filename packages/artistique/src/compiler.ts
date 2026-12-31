@@ -78,9 +78,21 @@ function toFileSrc(p?: string): string {
   return pathToFileURL(p).href;
 }
 
-export function getDimensions(format: ArtistiqueFormat): { width: number; height: number } {
+export function getDimensions(format: ArtistiqueFormat | string): { width: number; height: number } {
   if (format === '9:16') return { width: 1080, height: 1920 };
   if (format === '1:1') return { width: 1080, height: 1080 };
+  if (format === '16:9') return { width: 1920, height: 1080 };
+  const m = /^(\d+(?:\.\d+)?)\s*[:x/]\s*(\d+(?:\.\d+)?)$/.exec(String(format ?? '').trim());
+  if (m) {
+    const rw = Number(m[1]);
+    const rh = Number(m[2]);
+    if (Number.isFinite(rw) && Number.isFinite(rh) && rw > 0 && rh > 0) {
+      const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
+      if (rw > rh) return { width: 1920, height: even((1920 * rh) / rw) };
+      if (rw < rh) return { width: even((1080 * rw) / rh), height: 1080 };
+      return { width: 1080, height: 1080 };
+    }
+  }
   return { width: 1920, height: 1080 };
 }
 

@@ -36,6 +36,6 @@ An empty frame between two scenes, counters and codes too small to be read, numb
 
 ## Ready items
 
-`mot-qui-agit`, `trame-vivante` (accepts a photo), `nuee-en-mot`, `ruban-tisse`, `tunnel-de-formes`, `finition`, with the tools `gestes`, `polices`, `relief`, `balle`. Take two or three, set them for this subject, and draw the opening gesture and the ending yourself: that is where you are recognised.
+Canonical English aliases (resolved to their legacy atelier folders): `kinetic-word` (`mot-qui-agit`), `living-grid` (`trame-vivante`, accepts a photo), `word-swarm` (`nuee-en-mot`), `woven-ribbon` (`ruban-tisse`), `shape-tunnel` (`tunnel-de-formes`), `finish` (`finition`), with the tools `gestes`, `polices`, `relief`, `balle`. Common English props (`word`, `words`, `gesture`, `start`, `end`, `background`, `color`, `colors`, `endColor`, `size`, `speed`, `open`, `close`, `shutter`, `ink`, `edge`, `duration`, `font`, `weight`, `width`, `height`, `frame`) and gestures (`slam`, `slice`, `stretch`, `snap`, `spin`, `drop`, `rise`) are mapped automatically. Take two or three, set them for this subject, and draw the opening gesture and the ending yourself: that is where you are recognised.
 
 The soundtrack: `soundtrack ./voix/musique.wav` and `bpm 128`. All the settings: [settings.md](settings.md).

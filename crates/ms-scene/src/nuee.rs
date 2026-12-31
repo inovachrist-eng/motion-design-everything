@@ -112,7 +112,15 @@ impl Nuee {
     /// Combien de fois la nuée se couvre elle-même. Divisé par cela, l'éclat ne dépend plus du nombre : 1 se lit bien partout.
     pub fn masse(&self, taille: f32) -> f32 {
         match self.genre() {
-            "points" => 0.7 + self.nombre() as f32 * taille * taille * 0.9,
+            "points" => {
+                let n = self.nombre() as f32;
+                let base = 0.7 + n * taille * taille * 0.9;
+                if self.nombre() > 50_000 {
+                    base * (n / 50_000.0).sqrt()
+                } else {
+                    base
+                }
+            }
             "traits" => 0.8 + self.nombre() as f32 * taille * 0.35,
             _ => 1.,
         }
@@ -137,26 +145,34 @@ impl Nuee {
 
     /// Le programme de la carte pour cette nuée. Le même texte donne le même programme.
     pub fn programme(&self) -> String {
+        let code = self.code.as_deref().unwrap_or("");
+        let has_shape = code.contains("fn shape(");
+        let has_forme = code.contains("fn forme(");
+        let code_fn = if has_shape { "shape" } else { "forme" };
         let cas: String = self
             .formes()
             .iter()
             .enumerate()
             .map(|(i, f)| {
                 let appel = match f.as_str() {
-                    "code" => "forme(k, s, t)".into(),
+                    "code" => format!("{code_fn}(k, s, t)"),
                     "image" => "f_image(id)".into(),
                     f => format!("f_{f}(k, s, t)"),
                 };
                 format!("case {i}: {{ return {appel}; }} ")
             })
             .collect();
-        // Sans « eclaire », chaque trait garde la couleur et l'éclat de la nuée.
-        let code = self.code.as_deref().unwrap_or("");
+        // Sans « eclaire » / « shade » / « light », chaque trait garde la couleur et l'éclat de la nuée.
         let eclaire = if code.contains("fn eclaire(") {
             ""
+        } else if code.contains("fn shade(") {
+            "fn eclaire(k: f32, s: f32, t: f32) -> vec2f { return shade(k, s, t); }"
+        } else if code.contains("fn light(") {
+            "fn eclaire(k: f32, s: f32, t: f32) -> vec2f { return light(k, s, t); }"
         } else {
             "fn eclaire(k: f32, s: f32, t: f32) -> vec2f { return vec2f(-1., 1.); }"
         };
+        let _ = has_forme;
         format!(
             "{}{}\n{}\n{eclaire}\nfn choisie(i: i32, id: u32, k: f32, s: f32, t: f32) -> vec3f {{ switch i {{ {cas}default: {{ return vec3f(0.); }} }} }}\n{}",
             include_str!("shaders/commun.wgsl"),
@@ -242,9 +258,9 @@ impl Nuee {
         }
         if let Some(code) = &self.code {
             // Le programme tout prêt est juste : une faute ne peut venir que de la main.
-            if !code.contains("fn forme(") {
+            if !code.contains("fn shape(") && !code.contains("fn forme(") {
                 return Err(
-                    "« code » : il faut une fonction « fn forme(k: f32, s: f32, t: f32) -> vec3f »"
+                    "« code » : il faut une fonction « fn shape(k: f32, s: f32, t: f32) -> vec3f » (ou « fn forme »)"
                         .into(),
                 );
             }

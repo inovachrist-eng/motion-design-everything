@@ -56,6 +56,9 @@ fn cercle(d: f32) -> f32 { return clamp(abs(d - F.regle.z) / max(d, .1) * F.ecra
   }
   c *= F.regle.x; c += textureSampleLevel(B, lisse, v.uv, 0.).rgb * F.regle.y;
   let q = (v.uv - .5) * vec2f(1., .8); c *= max(1. - .55 * F.film.y * dot(q, q), 0.);
+  // Smooth shoulder roll-off above 4.0 preserves chromatic saturation for dense additive swarms.
+  let pk = max(c.r, max(c.g, c.b));
+  if (pk > 4.0) { c *= (4.0 + 4.0 * log2(1.0 + (pk - 4.0) * 0.25)) / pk; }
   c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14); c = pow(clamp(c, vec3f(0.), vec3f(1.)), vec3f(1. / 2.2));
   c += (hasard(v.clip.xy + fract(F.ecran.z * 7.13) * 217.) - .5) * .014 * F.film.x;
   // Les mots et les images de la page, posés par-dessus.

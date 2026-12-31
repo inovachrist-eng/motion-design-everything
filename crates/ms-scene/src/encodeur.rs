@@ -85,12 +85,55 @@ impl Film {
     }
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct MetriquesRendu {
+    pub images: u32,
+    pub total_ms: f64,
+    pub avg_ms: f64,
+    pub p50_ms: f64,
+    pub p95_ms: f64,
+    pub p99_ms: f64,
+    pub max_ms: f64,
+}
+
+pub fn calcule_metriques(samples_ms: &[f64]) -> MetriquesRendu {
+    if samples_ms.is_empty() {
+        return MetriquesRendu {
+            images: 0,
+            total_ms: 0.0,
+            avg_ms: 0.0,
+            p50_ms: 0.0,
+            p95_ms: 0.0,
+            p99_ms: 0.0,
+            max_ms: 0.0,
+        };
+    }
+    let mut sorted = samples_ms.to_vec();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let total_ms: f64 = sorted.iter().sum();
+    let avg_ms = total_ms / sorted.len() as f64;
+    let pct = |p: f64| -> f64 {
+        let idx = ((sorted.len() - 1) as f64 * p).round() as usize;
+        sorted[idx.min(sorted.len() - 1)]
+    };
+    MetriquesRendu {
+        images: sorted.len() as u32,
+        total_ms,
+        avg_ms,
+        p50_ms: pct(0.50),
+        p95_ms: pct(0.95),
+        p99_ms: pct(0.99),
+        max_ms: *sorted.last().unwrap(),
+    }
+}
+
 /// Une scène ouverte, et l'encodeur qui reçoit ses images quand il y en a un.
 pub struct Seance {
     pub a: Atelier,
     pub images: usize,
     film: Option<Film>,
     debut: Instant,
+    durees_ms: Vec<f64>,
 }
 impl Seance {
     pub fn nouvelle(a: Atelier, film: Option<Film>) -> Seance {
@@ -99,15 +142,18 @@ impl Seance {
             film,
             debut: Instant::now(),
             images: 0,
+            durees_ms: Vec::new(),
         }
     }
     pub fn image(&mut self, c: &Carte, t: f32) -> Result<(), String> {
+        let t0 = Instant::now();
         self.a.dessine(c, t);
         self.images += 1;
         self.a.envoie(c);
         while self.a.en_attente() > EN_VOL {
             self.sort(c)?;
         }
+        self.durees_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
         Ok(())
     }
     fn sort(&mut self, c: &Carte) -> Result<(), String> {
@@ -123,8 +169,17 @@ impl Seance {
         if let Some(mut f) = self.film.take() {
             f.ferme()?;
         }
-        Ok(
-            json!({ "ferme": { "images": self.images, "ms": self.debut.elapsed().as_millis() as u64 } }),
-        )
+        let m = calcule_metriques(&self.durees_ms);
+        Ok(json!({
+            "ferme": {
+                "images": self.images,
+                "ms": self.debut.elapsed().as_millis() as u64,
+                "avg_ms": m.avg_ms,
+                "p50_ms": m.p50_ms,
+                "p95_ms": m.p95_ms,
+                "p99_ms": m.p99_ms,
+                "max_ms": m.max_ms,
+            }
+        }))
     }
 }

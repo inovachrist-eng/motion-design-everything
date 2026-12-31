@@ -90,7 +90,35 @@ export function parseEbur128(stderr) {
       message: `Integrated loudness ${loudnessLufs} LUFS is outside [-24, -9] LUFS.`,
     });
   }
+  if (truePeakDb !== null && truePeakDb > -1.0) {
+    warnings.push({
+      code: 'AUDIO_TRUE_PEAK_HIGH',
+      message: `True peak ${truePeakDb} dBFS exceeds -1.0 dBTP ceiling.`,
+    });
+  }
   return { loudnessLufs, truePeakDb, warnings };
+}
+
+export function parseBlackDetect(stderr) {
+  const blackSegments = [];
+  const warnings = [];
+  const re = /black_start:\s*([0-9.]+)\s+black_end:\s*([0-9.]+)\s+black_duration:\s*([0-9.]+)/g;
+  let m;
+  while ((m = re.exec(stderr || '')) !== null) {
+    const startSec = Number(parseFloat(m[1]).toFixed(2));
+    const endSec = Number(parseFloat(m[2]).toFixed(2));
+    const durationSec = Number(parseFloat(m[3]).toFixed(2));
+    if (Number.isFinite(durationSec)) {
+      blackSegments.push({ startSec, endSec, durationSec });
+    }
+  }
+  if (blackSegments.length > 0) {
+    warnings.push({
+      code: 'BLACK_GAP_DETECTED',
+      message: `Detected ${blackSegments.length} black segment(s) >= 0.25s (max=${Math.max(...blackSegments.map((b) => b.durationSec))}s).`,
+    });
+  }
+  return { blackSegments, warnings };
 }
 
 export function parseFreezeDetect(stderr, minFreezeSec = 6.5) {
@@ -154,7 +182,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         '-hide_banner',
         '-i', mp4,
         '-an',
-        '-vf', 'fps=2,freezedetect=n=0.003:d=6.5',
+        '-vf', 'fps=2,freezedetect=n=0.003:d=6.5,blackdetect=d=0.25:pix_th=0.10',
         '-f', 'null',
         '-',
       ],
@@ -162,13 +190,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     );
     const videoErr = `${videoPass.stderr || ''}\n${videoPass.stdout || ''}`;
     const freeze = parseFreezeDetect(videoErr, 6.5);
+    const black = parseBlackDetect(videoErr);
 
     report.deep = true;
     report.loudnessLufs = ebur.loudnessLufs;
     report.truePeakDb = ebur.truePeakDb;
     report.silenceGaps = silence.silenceGaps;
     report.freezeGaps = freeze.freezeGaps;
-    report.warnings = [...silence.warnings, ...ebur.warnings, ...freeze.warnings];
+    report.blackSegments = black.blackSegments;
+    report.warnings = [...silence.warnings, ...ebur.warnings, ...freeze.warnings, ...black.warnings];
   }
 
   console.log(JSON.stringify(report));

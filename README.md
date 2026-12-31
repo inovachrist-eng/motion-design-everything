@@ -6,11 +6,16 @@
 
 Free and open source, for Windows and Linux. Everything runs on your computer, on `127.0.0.1`.
 
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/previous-vs-current.mp4"><img src="docs/guide-visuel/previous-vs-current.webp" width="100%" alt="Previous Version vs Current Version: 1-minute English presentation comparing MDE v0.7.5 against the v0.7.6 Rust engine"></a></p>
+
+<p align="center"><b><a href="docs/guide-visuel/previous-vs-current.mp4">▶ Watch Previous Version vs Current Version, with sound</a></b> (1 minute, English)</p>
+
 <p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4"><img src="docs/guide-visuel/caret.webp" width="100%" alt="Caret: a blue text cursor types a line, becomes a 3D object, falls with eighty dominoes, turns into 200,000 points of light and travels through eight places"></a></p>
 
-<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4">▶ Watch the whole video, with sound</a></b> (1 minute)</p>
+<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4">▶ Watch "Caret", with sound</a></b> (1 minute)</p>
 
 <p align="center">
+  <a href="#why-mde-previous-engine-vs-rust-implementation">Why MDE</a> ·
   <a href="#get-started-in-four-steps">Get started</a> ·
   <a href="#the-mde-language-filmmdsl">The MDE language</a> ·
   <a href="#a-workshop-for-the-ai-you-choose">Your AI</a> ·
@@ -18,6 +23,37 @@ Free and open source, for Windows and Linux. Everything runs on your computer, o
   <a href="#working-on-mde">Contribute</a> ·
   <a href="#documentation">Docs</a>
 </p>
+
+## Why MDE: Previous Engine vs Rust Implementation
+
+MDE is built to run fast on everyday hardware without cloud render farms. Moving the hot paths from browser/CLI scripts to pure-Rust crates (`ms-2d`, `ms-audio`, `ms-scene`, `ms-mde-lang`) cuts render time, memory usage, and AI token overhead while keeping every check local on `127.0.0.1`.
+
+### Architecture: Previous Engine (`v0.7.5`) vs Rust Implementation (`v0.7.6`)
+
+| Layer | Previous engine (`v0.7.5`) | Rust implementation (`v0.7.6`) |
+| --- | --- | --- |
+| **2D & typography** | Headless Chromium + Playwright + React/Canvas2D + PNG readback | **`ms-2d`**: `vello_cpu 0.4` + `kurbo` + `peniko` + `harfrust 0.15` (raw RGBA stream, **0 Chromium** for native `text`/`shape`/`mask` layers) |
+| **Audio analysis & FFT** | Multi-pass FFmpeg CLI + offline simulated wave bars | **`ms-audio`**: `symphonia 0.5` + `realfft 3.5` + `ebur128 0.1` (**0 C deps**, real 64-band FFT exposed via `analyze_fft` and WGSL `audio_fft(bin)`) |
+| **Audio mastering** | 1-pass `loudnorm` (clipped hot mixes hit `+4.1 dBTP` / crashed when `measured_I > 0`) | **`ms-audio` + `rubato 0.16`**: 4× oversampled brickwall true-peak limiter (`48 → 192 → 48 kHz`) + exponential fade-out |
+| **3D engine (`wgpu`)** | Static pivots on `grounded false`, un-sorted glass, no per-frame percentiles | **`ms-scene`**: `anchor center`, `pivot`, `boite` bevels, `polygon` `plane xy` + `holes`, GLB glass sorting, HDR shoulder roll-off + ACES Filmic, `<output>.metrics.json` (`P50/P95/P99`) |
+| **Film language** | JSON specs (verbose, hard for AIs to edit cleanly) | **`ms-mde-lang`**: English-only `film.mdsl`, `default object`, `b`/`beat` units, `shape ./shader.wgsl`, bilingual line-accurate diagnostics |
+| **Desktop IDE** | Fixed drawer, detached bottom bar, flat dark layers | **`ms-app` (`egui`/`wgpu`)**: resizable left AI sidebar, monotonic dark-mode elevation (`#141416 → #32323b`), adaptive `Proxy/HD` preview, SHA-256 plugin catalog |
+
+### Measured Benchmarks (`Windows 11 · Intel i5-7300U 2c/4t · 8 GB RAM · --release`)
+
+| Benchmark | Previous (`v0.7.5`) | Current Rust (`v0.7.6`) | Measured gain |
+| --- | ---: | ---: | --- |
+| **600f `1920×1080 @ 60 fps` 2D MP4** | `134.0 s` (`224 ms/f`, Chromium) | **`11.95 s`** (`15.37 ms/f` avg, `14.86` P50) | **`11.2×` faster** (`-91.1 %`, `0` Chromium) |
+| **Pure 2D frame render (`--out rien`, 1080p)** | N/A | **`9.19 ms/f` avg** (`7.77 ms` P50) | **`108+ FPS`** pure CPU Rust |
+| **60 s WAV audio analysis (LUFS + TP + hits)** | `669–1,170 ms` (FFmpeg CLI) | **`162.9 ms` internal** (`220 ms` wall) | **`3.0×–5.3×` faster** |
+| **60 s real 64-band FFT (`1,800 f @ 30 fps`)** | Not available | **`22.1 ms` internal** (`86.3 ms` wall) | Real-time WGSL/2D reactivity |
+| **Hot clipped audio → AAC 192k MP4** | `+4.1 dBTP` / `loudnorm` crash | **`-16.13 LUFS / -16.74 dBTP`** | `0` crash, `0` end-cut warning |
+| **All-cut 4×2s 720p30 concat** | `4,453 ms` (re-encode) | **`512 ms`** (`-c copy` demuxer) | **`8.7×` faster** (`-88.9 %` RAM) |
+| **Film source size (`Caret`, 1 min)** | `46,174` chars (JSON) | **`7,137` chars** (`film.mdsl`) | **`-85 %`** fewer characters |
+| **MCP 4 optimized tool payloads** | `40,126 B` | **`7,773 B`** | **`-80.6 %`** (dedup + batch + compact) |
+
+> [!NOTE]
+> The 26 existing `.tsx` Atelier components stay supported alongside native `ms-2d` layers. Video H.264/AAC muxing keeps `ffmpeg.exe` via raw pipe / `-c copy` when LLVM/`clang` and FFmpeg C dev headers (`ffmpeg-next`) are absent on the machine.
 
 ## What MDE does
 

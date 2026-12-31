@@ -7,6 +7,7 @@ pub enum Unit {
     S,
     Ms,
     Min,
+    Beat,
     M,
     Cm,
     Mm,
@@ -29,6 +30,7 @@ impl Unit {
             "s" => Unit::S,
             "ms" => Unit::Ms,
             "min" => Unit::Min,
+            "b" | "beat" => Unit::Beat,
             "m" => Unit::M,
             "cm" => Unit::Cm,
             "mm" => Unit::Mm,
@@ -42,7 +44,7 @@ impl Unit {
     /// En secondes, en mètres, en degrés ou en décibels : les unités de film.json.
     pub fn to_base(self, n: f64) -> f64 {
         match self {
-            Unit::S | Unit::M | Unit::Deg | Unit::Db => n,
+            Unit::S | Unit::Beat | Unit::M | Unit::Deg | Unit::Db => n,
             Unit::Ms | Unit::Mm => n / 1000.0,
             Unit::Min => n * 60.0,
             Unit::Cm => n / 100.0,
@@ -52,7 +54,7 @@ impl Unit {
 
     pub fn dim(self) -> Dim {
         match self {
-            Unit::S | Unit::Ms | Unit::Min => Dim::Time,
+            Unit::S | Unit::Ms | Unit::Min | Unit::Beat => Dim::Time,
             Unit::M | Unit::Cm | Unit::Mm => Dim::Length,
             Unit::Deg | Unit::Rad => Dim::Angle,
             Unit::Db => Dim::Level,

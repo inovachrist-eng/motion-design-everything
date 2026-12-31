@@ -2,26 +2,27 @@
 
 use crate::barre::ombre;
 use crate::mouvement::eveil;
-use crate::style::{dessin, ecris, icone, l, texte, touche, Teintes};
+use crate::style::{dessin, ecris, espace, icone, l, texte, touche, Teintes};
 use eframe::egui::{pos2, vec2, Frame, Margin, Popup, PopupCloseBehavior, Response, Sense, Ui};
 
 pub fn cadre(t: &Teintes) -> Frame {
     Frame::new()
-        .fill(t.surface)
-        .corner_radius(14.0)
-        .inner_margin(Margin::same(8))
-        .stroke((1.0, t.filet))
+        .fill(t.eleve)
+        .corner_radius(espace::RAYON_LG)
+        .inner_margin(Margin::same(espace::MENU_PAD))
+        .stroke((1.0, t.filet_fort))
         .shadow(ombre(120))
 }
 
 /// What a right click offers on something.
 pub fn droit(rep: &Response, t: &Teintes, dedans: impl FnOnce(&mut Ui)) {
     Popup::context_menu(rep)
+        .gap(espace::POPUP_GAP)
         .frame(cadre(t))
         .close_behavior(PopupCloseBehavior::CloseOnClick)
         .show(|ui| {
             ui.set_width(250.0);
-            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().item_spacing.y = espace::MENU_GAP;
             dedans(ui);
         });
 }
@@ -29,13 +30,14 @@ pub fn droit(rep: &Response, t: &Teintes, dedans: impl FnOnce(&mut Ui)) {
 /// One thing to do, its key beside it.
 pub fn choix(ui: &mut Ui, quoi: &str, nom: &str, cle: &str, va: bool, t: &Teintes) -> bool {
     let sens = if va { Sense::click() } else { Sense::hover() };
-    let (b, rep) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), sens);
+    let (b, rep) = ui.allocate_exact_size(vec2(ui.available_width(), espace::MENU_ROW), sens);
     let vu = eveil(
         ui.ctx(),
         rep.id.with("vu"),
         va && (rep.hovered() || rep.has_focus()),
     );
-    ui.painter().rect_filled(b, 9.0, t.creux.gamma_multiply(vu));
+    ui.painter()
+        .rect_filled(b, espace::RAYON_MD, t.survol.gamma_multiply(vu));
     let force = if va { 1.0 } else { 0.4 };
     let y = b.center().y;
     dessin(

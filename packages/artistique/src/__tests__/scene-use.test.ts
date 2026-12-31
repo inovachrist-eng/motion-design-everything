@@ -88,7 +88,7 @@ describe('a scene set from the JSON', () => {
     expect(page.__scene3d).toEqual(settings);
     let seen: object = {};
     renderToStaticMarkup(createElement(Scene, { t: 1 }, createElement(Part, { of: (p: object) => { seen = p; return null; }, props: {} })));
-    expect(seen).toEqual({ t: 1, duree: 3, film: 3, temps: 6 });
+    expect(seen).toEqual({ t: 1, time: 1, duration: 3, beat: 6, duree: 3, film: 3, temps: 6 });
     vi.unstubAllGlobals();
   });
   it('is ready with the first components of the atelier, whose examples are right', () => {
@@ -143,8 +143,8 @@ describe('3D to 2D project() and anchors bridge', () => {
     vi.stubGlobal('window', page2d);
     let seen2d: Record<string, unknown> = {};
     renderToStaticMarkup(createElement(Scene, { t: 1 }, createElement(Part, { of: (p: Record<string, unknown>) => { seen2d = p; return null; }, props: {} })));
-    expect(Object.keys(seen2d).sort()).toEqual(['duree', 'film', 't', 'temps']);
-    expect(seen2d).toEqual({ t: 1, duree: 4, film: 2, temps: 4 });
+    expect(Object.keys(seen2d).sort()).toEqual(['beat', 'duration', 'duree', 'film', 't', 'temps', 'time']);
+    expect(seen2d).toEqual({ t: 1, time: 1, duration: 4, beat: 4, duree: 4, film: 2, temps: 4 });
 
     const scene3d = {
       lieu: 'vide',

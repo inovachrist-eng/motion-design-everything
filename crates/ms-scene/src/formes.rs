@@ -378,7 +378,13 @@ fn carre(m: &mut Maille, etages: &[(f32, f32)], centre: Vec3, k: Vec2, mat: u32)
 }
 
 /// La maille d'une forme, ou `None` si le nom n'existe pas. `cotes` : la vraie taille d'une boîte, pour que l'arête reste fine.
+#[cfg(test)]
 pub fn forme(nom: &str, cotes: Option<Vec3>) -> Option<Maille> {
+    forme_avec_arrondi(nom, cotes, None)
+}
+
+/// Comme `forme`, avec un rayon d'arrondi explicite pour les boîtes et murs.
+pub fn forme_avec_arrondi(nom: &str, cotes: Option<Vec3>, arrondi: Option<f32>) -> Option<Maille> {
     let mut m = Maille::default();
     match nom {
         "boite" | "mur" => {
@@ -387,12 +393,10 @@ pub fn forme(nom: &str, cotes: Option<Vec3>) -> Option<Maille> {
             } else {
                 Vec3::ONE
             });
-            m.boite(
-                vec3(0., d.y / 2., 0.),
-                d / 2.,
-                (d.min_element() * 0.04).min(0.03),
-                0,
-            );
+            let r = arrondi
+                .map(|a| a.clamp(0., d.min_element() * 0.45))
+                .unwrap_or_else(|| (d.min_element() * 0.04).min(0.03));
+            m.boite(vec3(0., d.y / 2., 0.), d / 2., r, 0);
         }
         "profil" => {
             return Some(profil(
@@ -1093,8 +1097,109 @@ pub fn trianguler_polygone(pts: &[Vec2]) -> Vec<[usize; 3]> {
     tris
 }
 
+fn signed_area2(pts: &[Vec2]) -> f32 {
+    (0..pts.len())
+        .map(|i| {
+            let j = (i + 1) % pts.len();
+            pts[i].x * pts[j].y - pts[j].x * pts[i].y
+        })
+        .sum()
+}
+
+/// Bridges a CW hole ring into a CCW outer ring by finding the rightmost hole vertex
+/// and connecting it to a mutually visible vertex on the outer ring.
+fn bridge_hole(mut outer: Vec<Vec2>, hole: Vec<Vec2>) -> Vec<Vec2> {
+    let (h_idx, m) = hole
+        .iter()
+        .enumerate()
+        .max_by(|a, b| {
+            a.1.x
+                .total_cmp(&b.1.x)
+                .then_with(|| a.1.y.total_cmp(&b.1.y))
+        })
+        .map(|(i, p)| (i, *p))
+        .unwrap();
+
+    // Shoot +X ray from m to find closest intersection with an outer edge.
+    let n = outer.len();
+    let mut best_x = f32::INFINITY;
+    let mut best_edge = 0usize;
+    let mut best_pt = Vec2::ZERO;
+    for i in 0..n {
+        let a = outer[i];
+        let b = outer[(i + 1) % n];
+        if (a.y <= m.y && b.y > m.y) || (b.y <= m.y && a.y > m.y) {
+            let dy = b.y - a.y;
+            if dy.abs() > 1e-8 {
+                let t = (m.y - a.y) / dy;
+                let ix = a.x + t * (b.x - a.x);
+                if ix >= m.x - 1e-6 && ix < best_x {
+                    best_x = ix;
+                    best_edge = i;
+                    best_pt = vec2(ix, m.y);
+                }
+            }
+        }
+    }
+
+    // Candidate vertex: endpoint of intersected edge with largest X.
+    let mut vis = if outer[best_edge].x >= outer[(best_edge + 1) % n].x {
+        best_edge
+    } else {
+        (best_edge + 1) % n
+    };
+    let p_cand = outer[vis];
+
+    // Check if any reflex outer vertex lies strictly inside triangle (m, best_pt, p_cand).
+    let tri_area = cross2(m, best_pt, p_cand);
+    if tri_area.abs() > 1e-7 {
+        let (t0, t1, t2) = if tri_area > 0. {
+            (m, best_pt, p_cand)
+        } else {
+            (m, p_cand, best_pt)
+        };
+        let mut best_score = f32::INFINITY;
+        for i in 0..n {
+            if i == vis {
+                continue;
+            }
+            let prev = outer[(i + n - 1) % n];
+            let curr = outer[i];
+            let next = outer[(i + 1) % n];
+            // Reflex vertex check on CCW polygon
+            if cross2(prev, curr, next) < 0. && point_in_tri_2d(curr, t0, t1, t2) {
+                let dx = curr.x - m.x;
+                let dy = curr.y - m.y;
+                let angle_score = if dx > 1e-6 {
+                    (dy / dx).abs()
+                } else {
+                    f32::INFINITY
+                };
+                if angle_score < best_score {
+                    best_score = angle_score;
+                    vis = i;
+                }
+            }
+        }
+    }
+
+    // Splice: outer[0..=vis], hole[h_idx..], hole[..=h_idx], outer[vis..]
+    let mut merged = Vec::with_capacity(outer.len() + hole.len() + 2);
+    merged.extend_from_slice(&outer[..=vis]);
+    merged.extend_from_slice(&hole[h_idx..]);
+    merged.extend_from_slice(&hole[..=h_idx]);
+    merged.extend_from_slice(&outer[vis..]);
+    outer = merged;
+    outer
+}
+
 /// Extrudes a 2D simple polygon contour `[x, z]` from `y = 0` to `y = 1` with outward normals.
 pub fn polygone(contour: &[[f32; 2]]) -> Maille {
+    polygone_avec_options(contour, &[], "xz")
+}
+
+/// Extrudes a 2D polygon with optional holes and extrusion plane (`"xz"` along +Y, or `"xy"` along +Z).
+pub fn polygone_avec_options(contour: &[[f32; 2]], trous: &[Vec<[f32; 2]>], plan: &str) -> Maille {
     let mut pts: Vec<Vec2> = contour.iter().map(|p| Vec2::from(*p)).collect();
     if pts.len() >= 2 && pts.first().unwrap().distance(*pts.last().unwrap()) < 1e-6 {
         pts.pop();
@@ -1102,46 +1207,98 @@ pub fn polygone(contour: &[[f32; 2]]) -> Maille {
     if pts.len() < 3 {
         return Maille::default();
     }
-    let area2: f32 = (0..pts.len())
-        .map(|i| {
-            let j = (i + 1) % pts.len();
-            pts[i].x * pts[j].y - pts[j].x * pts[i].y
-        })
-        .sum();
-    if area2 < 0. {
+    if signed_area2(&pts) < 0. {
         pts.reverse();
     }
+
+    // Normalize holes to CW and sort by rightmost X descending for clean bridging.
+    let mut holes: Vec<Vec<Vec2>> = trous
+        .iter()
+        .filter_map(|h| {
+            let mut hp: Vec<Vec2> = h.iter().map(|p| Vec2::from(*p)).collect();
+            if hp.len() >= 2 && hp.first().unwrap().distance(*hp.last().unwrap()) < 1e-6 {
+                hp.pop();
+            }
+            if hp.len() < 3 {
+                return None;
+            }
+            if signed_area2(&hp) > 0. {
+                hp.reverse();
+            }
+            Some(hp)
+        })
+        .collect();
+    holes.sort_by(|a, b| {
+        let max_ax = a.iter().map(|p| p.x).fold(f32::NEG_INFINITY, f32::max);
+        let max_bx = b.iter().map(|p| p.x).fold(f32::NEG_INFINITY, f32::max);
+        max_bx.total_cmp(&max_ax)
+    });
+
+    // Save rings for side walls before bridging mutates vertex ordering.
+    let outer_ring = pts.clone();
+    let hole_rings = holes.clone();
+
+    let mut bridged = pts;
+    for hole in holes {
+        bridged = bridge_hole(bridged, hole);
+    }
+
     let mut m = Maille::default();
-    let tris = trianguler_polygone(&pts);
-    // Bottom cap (y = 0, normal -Y)
+    let tris = trianguler_polygone(&bridged);
+    let xy = plan == "xy";
+    let cap_n_back = if xy { Vec3::NEG_Z } else { Vec3::NEG_Y };
+    let cap_n_front = if xy { Vec3::Z } else { Vec3::Y };
+    let to3 = |p: Vec2, d: f32| {
+        if xy {
+            vec3(p.x, p.y, d)
+        } else {
+            vec3(p.x, d, p.y)
+        }
+    };
+
+    // Back/bottom cap (d = 0)
     for &[i0, i1, i2] in &tris {
-        let p0 = vec3(pts[i0].x, 0., pts[i0].y);
-        let p1 = vec3(pts[i1].x, 0., pts[i1].y);
-        let p2 = vec3(pts[i2].x, 0., pts[i2].y);
-        let a = m.sommet(p0, Vec3::NEG_Y, pts[i0], 0);
-        let b = m.sommet(p1, Vec3::NEG_Y, pts[i1], 0);
-        let c = m.sommet(p2, Vec3::NEG_Y, pts[i2], 0);
-        m.i.extend([a, b, c]);
+        let (p0, p1, p2) = (bridged[i0], bridged[i1], bridged[i2]);
+        let a = m.sommet(to3(p0, 0.), cap_n_back, p0, 0);
+        let b = m.sommet(to3(p1, 0.), cap_n_back, p1, 0);
+        let c = m.sommet(to3(p2, 0.), cap_n_back, p2, 0);
+        if xy {
+            m.i.extend([a, c, b]);
+        } else {
+            m.i.extend([a, b, c]);
+        }
     }
-    // Top cap (y = 1, normal +Y)
+    // Front/top cap (d = 1)
     for &[i0, i1, i2] in &tris {
-        let p0 = vec3(pts[i0].x, 1., pts[i0].y);
-        let p1 = vec3(pts[i1].x, 1., pts[i1].y);
-        let p2 = vec3(pts[i2].x, 1., pts[i2].y);
-        let a = m.sommet(p0, Vec3::Y, pts[i0], 0);
-        let b = m.sommet(p2, Vec3::Y, pts[i2], 0);
-        let c = m.sommet(p1, Vec3::Y, pts[i1], 0);
-        m.i.extend([a, b, c]);
+        let (p0, p1, p2) = (bridged[i0], bridged[i1], bridged[i2]);
+        let a = m.sommet(to3(p0, 1.), cap_n_front, p0, 0);
+        let b = m.sommet(to3(p1, 1.), cap_n_front, p1, 0);
+        let c = m.sommet(to3(p2, 1.), cap_n_front, p2, 0);
+        if xy {
+            m.i.extend([a, b, c]);
+        } else {
+            m.i.extend([a, c, b]);
+        }
     }
-    // Perimeter side quads with outward normals
-    for i in 0..pts.len() {
-        let j = (i + 1) % pts.len();
-        let (p, q) = (pts[i], pts[j]);
-        let a0 = vec3(p.x, 0., p.y);
-        let b0 = vec3(q.x, 0., q.y);
-        let b1 = vec3(q.x, 1., q.y);
-        let a1 = vec3(p.x, 1., p.y);
-        m.quad([a0, a1, b1, b0], 0);
+    // Side walls for outer ring and each hole ring (hole rings are CW so walls face inward toward the hole void).
+    let mut emit_walls = |ring: &[Vec2]| {
+        for i in 0..ring.len() {
+            let j = (i + 1) % ring.len();
+            let (p, q) = (ring[i], ring[j]);
+            let a0 = to3(p, 0.);
+            let b0 = to3(q, 0.);
+            let b1 = to3(q, 1.);
+            let a1 = to3(p, 1.);
+            if xy {
+                m.quad([a0, b0, b1, a1], 0);
+            } else {
+                m.quad([a0, a1, b1, b0], 0);
+            }
+        }
+    };
+    emit_walls(&outer_ring);
+    for hr in &hole_rings {
+        emit_walls(hr);
     }
     m
 }

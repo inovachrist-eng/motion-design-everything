@@ -33,7 +33,9 @@ impl Atelier {
                     }
                     None => 0,
                 };
-                let mat = range(regle(k, m.matiere)?)?;
+                let mat_val = regle(k, m.matiere)?;
+                let verre = mat_val.verre();
+                let mat = range(mat_val)?;
                 let maille = c.maille(&format!("{} {k}", dossier.join(f).display()), || m.maille);
                 lots.push(Lot {
                     grosseur: grosseur(o, Vec3::ONE, true),
@@ -42,10 +44,10 @@ impl Atelier {
                     mats: [mat; 4],
                     objet: Some((no, 0, 1)),
                     fixes: None,
-                    porte_ombre: true,
+                    porte_ombre: !verre,
                     eau: false,
                     mince: true,
-                    verre: false,
+                    verre,
                 });
             }
             return Ok(());
@@ -74,9 +76,9 @@ impl Atelier {
             let cle = if let Some(p) = propre {
                 format!("profil {p:?} {:?} {:?}", o.carre, o.arrondi)
             } else if let Some(c) = poly {
-                format!("polygone {c:?}")
+                format!("polygone {c:?} {:?} {:?}", o.trous, o.plan)
             } else if mesure {
-                format!("{nom} {:?}", cotes.unwrap())
+                format!("{nom} {:?} {:?}", cotes.unwrap(), o.arrondi)
             } else {
                 nom.clone()
             };
@@ -89,9 +91,14 @@ impl Atelier {
                     );
                 }
                 if let Some(c) = poly {
-                    return formes::polygone(c);
+                    return formes::polygone_avec_options(
+                        c,
+                        o.trous.as_deref().unwrap_or(&[]),
+                        o.plan.as_deref().unwrap_or("xz"),
+                    );
                 }
-                formes::forme(nom, cotes.filter(|_| mesure)).expect("forme vérifiée")
+                formes::forme_avec_arrondi(nom, cotes.filter(|_| mesure), o.arrondi)
+                    .expect("forme vérifiée")
             });
             let mut mats = [0; 4];
             let par_defaut = FORMES
@@ -177,6 +184,25 @@ pub(super) fn exemplaire(m: glam::Affine3A, g: Vec3, mats: [u32; 4], hasard: f32
         ech: e.extend(hasard).into(),
     }
 }
+pub(super) fn exemplaire_decale(
+    m: glam::Affine3A,
+    g: Vec3,
+    shift: Vec3,
+    mats: [u32; 4],
+    hasard: f32,
+) -> Exemplaire {
+    let m = Mat4::from(m) * Mat4::from_scale(g) * Mat4::from_translation(shift);
+    let e = vec3(
+        m.x_axis.truncate().length(),
+        m.y_axis.truncate().length(),
+        m.z_axis.truncate().length(),
+    );
+    Exemplaire {
+        m: [m.row(0).into(), m.row(1).into(), m.row(2).into()],
+        mats,
+        ech: e.extend(hasard).into(),
+    }
+}
 pub(super) fn places(
     p: &Prete,
     o: &Objet,
@@ -185,12 +211,20 @@ pub(super) fn places(
     sur: usize,
     t: f32,
 ) -> Vec<(Exemplaire, Vec3, f32)> {
+    let shift = if let Some(pv) = o.pivot {
+        -Vec3::from(pv)
+    } else if o.pose == Some(false) || o.ancre.as_deref() == Some("centre") {
+        vec3(0., -lot.maille.centre.y, 0.)
+    } else {
+        Vec3::ZERO
+    };
     p.places(o, t)
         .into_iter()
         .filter(|q| sur < 2 || q.no * 7 % 11 % sur == forme)
         .map(|q| {
-            let e = exemplaire(q.m, lot.grosseur, lot.mats, q.hasard);
-            let m = Mat4::from(q.m) * Mat4::from_scale(lot.grosseur);
+            let e = exemplaire_decale(q.m, lot.grosseur, shift, lot.mats, q.hasard);
+            let m =
+                Mat4::from(q.m) * Mat4::from_scale(lot.grosseur) * Mat4::from_translation(shift);
             (
                 e,
                 m.transform_point3(lot.maille.centre),

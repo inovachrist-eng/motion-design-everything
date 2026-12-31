@@ -2,7 +2,10 @@ import { z } from 'zod';
 
 export const SHARED_SCHEMAS_VERSION = '0.2.0';
 
-export const MdeFormatSchema = z.enum(['16:9', '9:16']);
+export const MdeFormatSchema = z.union([
+  z.enum(['16:9', '9:16', '1:1']),
+  z.string().regex(/^\d+(?:\.\d+)?:\d+(?:\.\d+)?$/),
+]);
 export const MdeThemeSchema = z.enum(['light-editorial', 'dark-studio']);
 export const MdeMoodSchema = z.enum([
   'light-editorial',
@@ -33,6 +36,7 @@ export const MdeLayoutSchema = z.enum([
 ]);
 
 export const MdeTransitionTypeSchema = z.enum([
+  'cut',
   'dissolve',
   'fadeblack',
   'smoothleft',
@@ -50,7 +54,7 @@ export const MdeTransitionTypeSchema = z.enum([
 
 export const MdeTransitionSchema = z.object({
   type: MdeTransitionTypeSchema,
-  duration: z.number().min(0.15).max(1.5).optional(),
+  duration: z.number().min(0).max(1.5).optional(),
   sfx: z.string().min(1).optional(),
 });
 
@@ -239,10 +243,12 @@ export const MdeSceneSchema = z.object({
   mood: MdeMoodSchema.optional(),
   act: z.string().optional(),
   badge: z.object({ icon: z.string().min(1), text: z.string().min(1) }).optional(),
-  title: z.string().min(1),
+  title: z.string().optional(),
   highlight: z.string().optional(),
   subtitle: z.string().optional(),
-  voiceover: z.string().min(1),
+  voiceover: z.string().optional(),
+  narrationMode: z.enum(['voiceover', 'silent', 'clip-audio']).optional(),
+  durationSec: z.number().positive().optional(),
   minDuration: z.number().min(1).max(180).optional(),
   transition: MdeTransitionSchema.optional(),
   mediaRef: z.string().optional(),
@@ -265,6 +271,20 @@ export const MdeSceneSchema = z.object({
   collage: z.array(MdeCollageItemSchema).optional(),
   cta: z.object({ command: z.string().min(1), note: z.string().optional() }).optional(),
   customHtml: z.string().optional(),
+  customHtmlRef: z.string().optional(),
+  use: z.string().min(1).optional(),
+  layers: z.array(z.record(z.string(), z.unknown())).optional(),
+  'scene-3d': z.record(z.string(), z.unknown()).optional(),
+  'scene-hdr': z.record(z.string(), z.unknown()).optional(),
+}).superRefine((scene, ctx) => {
+  const mode = scene.narrationMode ?? 'voiceover';
+  if (mode === 'voiceover' && scene.voiceover !== undefined && scene.voiceover.trim().length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['voiceover'],
+      message: 'voiceover must be non-empty unless narrationMode is "silent" or "clip-audio"',
+    });
+  }
 });
 
 export const MdeWebImportSchema = z.object({
@@ -327,7 +347,7 @@ export const MdeDirectionSchema = z.object({
 });
 
 export const MdeProjectSchema = z.object({
-  $schema: z.enum(['mde/v4', 'mde/v5']).optional(),
+  $schema: z.enum(['mde/v4', 'mde/v5', 'mde/v6']).optional(),
   schemaVersion: z.string().optional(),
   revision: z.number().int().min(0).optional(),
   id: z.string().min(1).optional(),
@@ -373,6 +393,27 @@ export function validateMdeSpec(
     }
     return { path: p, message: issue.message, suggestion };
   });
+  if (raw && typeof raw === 'object' && Array.isArray((raw as { scenes?: unknown[] }).scenes)) {
+    (raw as { scenes: unknown[] }).scenes.forEach((sc, idx) => {
+      if (sc && typeof sc === 'object') {
+        const s = sc as { narrationMode?: unknown; voiceover?: unknown };
+        const mode = s.narrationMode ?? 'voiceover';
+        const p = `scenes.${idx}.voiceover`;
+        if (
+          mode === 'voiceover' &&
+          typeof s.voiceover === 'string' &&
+          s.voiceover.trim().length === 0 &&
+          !errors.some((e) => e.path === p)
+        ) {
+          errors.push({
+            path: p,
+            message: 'voiceover must be non-empty unless narrationMode is "silent" or "clip-audio"',
+            suggestion: 'Every scene requires a non-empty narration string in "voiceover".',
+          });
+        }
+      }
+    });
+  }
   return { ok: false, errors };
 }
 

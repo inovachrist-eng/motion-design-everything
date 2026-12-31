@@ -79,10 +79,25 @@ async fn create(State(s): State<AppState>, Json(ask): Json<CreateFilm>) -> Answe
     Ok(Json(s.queue.library().create(&ask)?))
 }
 
-async fn detail(State(s): State<AppState>, Path(id): Path<String>) -> Answer<FilmDetail> {
-    let id = s.queue.library().entry(&id).await?.film.id;
-    let renders = s.queue.of_film(&id).await?;
-    Ok(Json(s.queue.library().detail(&id, renders).await?))
+#[derive(Deserialize)]
+struct DetailAsk {
+    include_files: Option<bool>,
+}
+
+async fn detail(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(ask): Query<DetailAsk>,
+) -> Answer<FilmDetail> {
+    let entry = s.queue.library().entry(&id).await?;
+    let renders = s.queue.of_film(&entry.film.id).await?;
+    let include_files = ask.include_files.unwrap_or(true);
+    Ok(Json(
+        s.queue
+            .library()
+            .detail_of_entry(entry, renders, include_files)
+            .await?,
+    ))
 }
 
 pub async fn send_file(

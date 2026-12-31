@@ -100,6 +100,31 @@ export async function take(id: string, project: string) {
   return { ...taken, items, ...(settings ? { scene: readyScene(id, settings), settings } : {}), ...(sound ? { cue: `cue <second of the scene> ${id}`, or: `music { path ./atelier/${id}/<file>, volume 0.11 }` } : {}) };
 }
 
+/** Deduplicates shared transitive `needs` returned across multiple `atelier_use` calls into `shared_needs`. */
+export function deduplicateTakenItems<T extends { id: string }>(
+  requested: string[],
+  taken: { project: string; items: T[]; [k: string]: unknown }[],
+) {
+  const requestedSet = new Set(requested);
+  const seenNeeds = new Map<string, T>();
+  const needCounts = new Map<string, number>();
+  for (const t of taken) {
+    for (const item of t.items) {
+      if (!requestedSet.has(item.id)) {
+        needCounts.set(item.id, (needCounts.get(item.id) ?? 0) + 1);
+        if (!seenNeeds.has(item.id)) seenNeeds.set(item.id, item);
+      }
+    }
+  }
+  const sharedIds = new Set([...needCounts.entries()].filter(([, n]) => n > 1).map(([k]) => k));
+  const shared_needs = [...sharedIds].map((k) => seenNeeds.get(k)!);
+  const results = taken.map((t) => ({
+    ...t,
+    items: t.items.filter((item) => !sharedIds.has(item.id)),
+  }));
+  return { project: taken[0]?.project, results, ...(shared_needs.length ? { shared_needs } : {}) };
+}
+
 export function registerAtelierTools(server: McpServer): void {
   server.tool('atelier_search', 'Search the long memory of the person, which fills by itself from their projects, and the library of the program, in French or in English: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.mdsl: no code to read or write. State candidat: written by hand for the project in made_for, never made general; take it to start from its code, then atelier_save with the same id once it serves any subject. Returns the closest items and those linked to them; without words, the liveliest ones.', {
     query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
@@ -133,29 +158,69 @@ export function registerAtelierTools(server: McpServer): void {
     if (!wanted.length) return reply({ ok: false, error: 'Give id or ids' }, true);
     try {
       const all = [];
-      for (const id of wanted) all.push(await take(id, project_id));
-      return reply(one && all.length === 1 ? all[0] : all);
+      for (const reqId of wanted) all.push(await take(reqId, project_id));
+      return reply(wanted.length === 1 ? all[0] : deduplicateTakenItems(wanted, all));
     } catch (e) {
       return reply({ ok: false, error: String(e instanceof Error ? e.message : e) }, true);
     }
   });
 
-  server.tool('atelier_feedback', 'After watching the render: did this item serve the film well? A good result makes it trusted; a bad one needs a note saying why.', {
-    id, good: z.boolean(), note: z.string().max(1000).optional(), project: z.string().optional(),
-  }, async ({ id, ...body }) => {
-    const res = await ask(`${at(id)}/feedback`, 'POST', body);
-    if (!res.isError && body.project) {
+  const feedbackItem = z.object({
+    id,
+    good: z.boolean(),
+    note: z.string().max(1000).optional(),
+    project: z.string().optional(),
+  });
+
+  server.tool('atelier_feedback', 'After watching the render: did item(s) serve the film well? Pass either a single { id, good, note, project } or a batch { items: [{ id, good, note, project }, ...] }.', {
+    id: id.optional(),
+    good: z.boolean().optional(),
+    note: z.string().max(1000).optional(),
+    project: z.string().optional(),
+    items: z.array(feedbackItem).min(1).max(30).optional(),
+  }, async ({ id: singleId, good, note, project, items }) => {
+    const batch = items?.length
+      ? items.map((it) => ({ ...it, project: it.project ?? project }))
+      : singleId && typeof good === 'boolean'
+        ? [{ id: singleId, good, note, project }]
+        : [];
+    if (!batch.length) return reply({ ok: false, error: 'Give { id, good } or { items: [...] }' }, true);
+
+    const results: { ok: boolean; id: string; state?: string; error?: string }[] = [];
+    const ratedByProject = new Map<string, string[]>();
+    let hasError = false;
+    for (const item of batch) {
       try {
-        const root = await folderOf(body.project);
+        const card = await apiRequest<{ state?: string }>(`${at(item.id)}/feedback`, {
+          method: 'POST',
+          body: JSON.stringify({ good: item.good, note: item.note, project: item.project }),
+        });
+        results.push({ ok: true, id: item.id, ...(card?.state ? { state: card.state } : {}) });
+        if (item.project) {
+          const list = ratedByProject.get(item.project) ?? [];
+          if (!list.includes(item.id)) list.push(item.id);
+          ratedByProject.set(item.project, list);
+        }
+      } catch (e) {
+        hasError = true;
+        results.push({ ok: false, id: item.id, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    for (const [proj, idsToRecord] of ratedByProject.entries()) {
+      try {
+        const root = await folderOf(proj);
         const file = path.join(root, 'tmp', 'atelier-feedback.json');
         const rated = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) as string[] : [];
-        if (!rated.includes(id)) {
-          fs.mkdirSync(path.dirname(file), { recursive: true });
-          fs.writeFileSync(file, JSON.stringify([...rated, id]));
-        }
+        const merged = [...new Set([...rated, ...idsToRecord])];
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(merged));
       } catch { /* Recording deduplication is best-effort. */ }
     }
-    return res;
+
+    return items?.length
+      ? reply({ ok: !hasError, results }, hasError)
+      : reply(results[0], hasError);
   });
 
   server.tool('atelier_tidy', 'Without id: what deserves a decision (duplicates, near items, disappointing, never used, broken links). Changes nothing. With id: put an item in the archive, or bring it back with archive false. Nothing is ever deleted.', {

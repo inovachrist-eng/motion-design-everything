@@ -429,7 +429,11 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
             (_, Some(Value::Arr(b))) => b.len(),
             _ => 0,
         };
-        if dur > 6.0 && !EXEMPT_LONG_LAYOUTS.contains(&layout.as_str()) && beats < 2 {
+        if dur > 6.0
+            && !EXEMPT_LONG_LAYOUTS.contains(&layout.as_str())
+            && !is_rich_world_scene(scene)
+            && beats < 2
+        {
             say(
                 Severity::Error,
                 "LONG_SCENE_MISSING_CUES",
@@ -610,8 +614,9 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
     }
     if scenes.len() >= 6 {
         let moods = distinct(scenes.iter().map(|s| mood_of(s)));
-        let bgs = distinct(scenes.iter().map(|s| {
-            match s.get("background") {
+        let bgs = distinct(scenes.iter().map(|s| visual_world_key(s)));
+        if moods.len() == 1 && bgs.len() == 1 {
+            let bg_label = match scenes[0].get("background") {
                 Some(Value::Str(_)) => "solid".to_string(),
                 Some(b) => b
                     .get("type")
@@ -619,9 +624,7 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                     .map(js_string)
                     .unwrap_or_else(|| "default".into()),
                 None => "default".into(),
-            }
-        }));
-        if moods.len() == 1 && bgs.len() == 1 {
+            };
             out.push(film_check(
                 Severity::Warning,
                 "VISUAL_MONOTONY",
@@ -629,7 +632,7 @@ pub fn validate(spec: &Value) -> Option<Vec<Check>> {
                     "les {} scènes ont le même mood (« {} ») et le même fond (« {} »)",
                     scenes.len(),
                     moods[0],
-                    bgs[0]
+                    bg_label
                 ),
                 "changez d\'univers visuel d\'un acte à l\'autre",
             ));
@@ -682,6 +685,95 @@ fn needs_v6(spec: &Value) -> bool {
 fn uses_of(scene: &Value) -> bool {
     matches!(scene.get("layers"), Some(Value::Arr(_)))
         || matches!(scene.get("use"), Some(Value::Str(_)))
+}
+
+/// Parité TS `isRichWorldScene`: une scène avec calques, `use`, `scene-3d`, `scene-hdr`,
+/// `customHtml` ou `customHtmlRef` est exemptée du faux positif `LONG_SCENE_MISSING_CUES`.
+fn is_rich_world_scene(scene: &Value) -> bool {
+    uses_of(scene)
+        || truthy(scene.get("scene-3d"))
+        || truthy(scene.get("scene-hdr"))
+        || truthy(scene.get("customHtml"))
+        || truthy(scene.get("customHtmlRef"))
+}
+
+/// Parité TS `visualWorldKey`: distingue les univers visuels 3D/HDR/calques/HTML
+/// pour éviter un faux positif `VISUAL_MONOTONY`.
+fn visual_world_key(scene: &Value) -> String {
+    let bg_key = match scene.get("background") {
+        Some(Value::Str(s)) => format!("solid:{s}"),
+        Some(b) => b
+            .get("type")
+            .filter(|t| truthy(Some(t)))
+            .map(js_string)
+            .unwrap_or_else(|| "default".into()),
+        None => "default".into(),
+    };
+    let mut parts = vec![bg_key];
+    if let Some(u) = scene
+        .get("use")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        parts.push(format!("use:{u}"));
+    }
+    if truthy(scene.get("customHtml")) {
+        parts.push("html".into());
+    }
+    if let Some(r) = scene
+        .get("customHtmlRef")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        parts.push(format!("ref:{r}"));
+    }
+    if let Some(Value::Arr(layers)) = scene.get("layers") {
+        for l in layers {
+            if let Some(u) = l
+                .get("use")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+            {
+                parts.push(format!("layer:{u}"));
+            }
+            if let Some(props) = l.get("props") {
+                for k in [
+                    "location",
+                    "time",
+                    "background",
+                    "color",
+                    "lieu",
+                    "moment",
+                    "fond",
+                    "couleur",
+                ] {
+                    if let Some(v) = props.get(k) {
+                        parts.push(format!("{k}:{}", js_string(v)));
+                    }
+                }
+            }
+        }
+    }
+    for wk in ["scene-3d", "scene-hdr"] {
+        if let Some(w @ Value::Obj(_)) = scene.get(wk) {
+            parts.push(wk.into());
+            for k in [
+                "location",
+                "time",
+                "background",
+                "color",
+                "lieu",
+                "moment",
+                "fond",
+                "couleur",
+            ] {
+                if let Some(v) = w.get(k) {
+                    parts.push(format!("{k}:{}", js_string(v)));
+                }
+            }
+        }
+    }
+    parts.join("|")
 }
 
 fn layout_payload(scene: &Value, layout: &str) -> Option<&'static str> {

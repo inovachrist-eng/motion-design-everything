@@ -18,6 +18,8 @@ mod nuee;
 mod rendu;
 mod scene;
 mod service;
+#[cfg(test)]
+mod v076_tests;
 
 use encodeur::{Film, Seance};
 use rendu::{Atelier, Carte};
@@ -130,14 +132,32 @@ fn lance() -> Result<(), String> {
     )?;
     at.ips = fps;
     let t_scene = debut.elapsed().as_millis() as u64 - t_carte;
+    let a_calque_png = lu("--calque").is_some();
     if let Some(f) = lu("--calque") {
         at.calque(
             &c,
             Some(&std::fs::read(&f).map_err(|e| format!("{f} : {e}"))?),
         )?;
     }
+    let calques_2d = if !a_calque_png {
+        let layers = at.calques_2d();
+        (!layers.is_empty()).then(|| {
+            (
+                ms_2d::Renderer2D::new(l, h),
+                ms_2d::Scene2D {
+                    width: l,
+                    height: h,
+                    background: None,
+                    layers: layers.to_vec(),
+                },
+            )
+        })
+    } else {
+        None
+    };
     let rien = vers.as_os_str() == "rien";
     let film = vers.extension().is_some_and(|e| e == "mp4" || e == "mkv");
+    let mut calques_2d = calques_2d;
     let film = if film {
         let s = |x: &str| x.to_string();
         Some(Film::ouvre(&[
@@ -176,6 +196,10 @@ fn lance() -> Result<(), String> {
             .map_err(|_| {
                 format!("--t attend une seconde, ou plusieurs : 0.5,2,4 ; pas « {instants} »")
             })?;
+        if let (Some((r2d, s2d)), [t]) = (calques_2d.as_mut(), instants.as_slice()) {
+            let rgba = r2d.render_scene(s2d, *t);
+            at.calque_brut(&c, &rgba)?;
+        }
         at.planche(&c, &instants, &vers)?;
         None
     };
@@ -183,15 +207,37 @@ fn lance() -> Result<(), String> {
     let mut s = Seance::nouvelle(at, film);
     if en_film {
         for k in 0..(duree * fps).round().max(1.) as usize {
-            s.image(&c, k as f32 / fps)?;
+            let t = k as f32 / fps;
+            if let Some((r2d, s2d)) = calques_2d.as_mut() {
+                let rgba = r2d.render_scene(s2d, t);
+                s.a.calque_brut(&c, &rgba)?;
+            }
+            s.image(&c, t)?;
         }
     }
     let fin = s.ferme(&c)?;
     let images = fin["ferme"]["images"].as_u64().unwrap_or(0).max(1);
-    println!(
-        "{}",
-        json!({ "vers": vers, "carte": c.nom, "niveau": c.niveau.nom, "carte_ms": t_carte, "scene_ms": t_scene, "images": fin["ferme"]["images"], "ms_par_image": fin["ferme"]["ms"].as_u64().unwrap_or(0) as f32 / images as f32 })
-    );
+    let summary = json!({
+        "vers": vers,
+        "carte": c.nom,
+        "niveau": c.niveau.nom,
+        "carte_ms": t_carte,
+        "scene_ms": t_scene,
+        "images": fin["ferme"]["images"],
+        "ms_par_image": fin["ferme"]["ms"].as_u64().unwrap_or(0) as f32 / images as f32,
+        "avg_ms": fin["ferme"]["avg_ms"],
+        "p50_ms": fin["ferme"]["p50_ms"],
+        "p95_ms": fin["ferme"]["p95_ms"],
+        "p99_ms": fin["ferme"]["p99_ms"],
+        "max_ms": fin["ferme"]["max_ms"],
+    });
+    if en_film && !rien {
+        let metrics_path = PathBuf::from(format!("{}.metrics.json", vers.display()));
+        if let Ok(text) = serde_json::to_string_pretty(&summary) {
+            let _ = std::fs::write(&metrics_path, text);
+        }
+    }
+    println!("{summary}");
     Ok(())
 }
 

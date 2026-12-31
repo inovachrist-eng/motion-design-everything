@@ -161,8 +161,21 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
   if (genre == 18.) {
     // Le verre : presque rien de face, un miroir de côté. Ce qui est derrière reste visible.
     if (!avant) { n = -n; } let f = miroitement(vec3f(.045), .04, max(dot(n, -rd), .02)); let r = reflect(rd, n);
-    var env = ciel(vec3f(r.x, abs(r.y), r.z)); if (STUDIO) { env = studio(r, .03, v.wp); } let bord2 = pow(1. - max(dot(n, -rd), 0.), 3.);
-    return vec4f(env * f * mix(vec3f(1.), vec3f(.75, .9, 1.25), .6) * (1. + m.d.x) + a * .05 * bord2, clamp(f.g + .06 + .5 * bord2, 0., .92));
+    var env = ciel(vec3f(r.x, abs(r.y), r.z));
+    if (STUDIO) { env = studio(r, .03, v.wp); }
+    else if (V.fond[0].w > .5) { env = fond(clamp(vec2f(r.x * .35 + .5, .5 - r.y * .35), vec2f(0.), vec2f(1.))); }
+    let bord2 = pow(1. - max(dot(n, -rd), 0.), 3.);
+    var spec = vec3f(0.);
+    let L = V.sun.xyz;
+    if (dot(n, L) > 0.) { spec += V.sunC.rgb * pow(max(dot(n, normalize(L - rd)), 0.), 180.) * .8; }
+    for (var i = 0; i < i32(V.nombre.x); i++) {
+      let d = V.lampP[i].xyz - v.wp; let d2 = dot(d, d); let l = d / sqrt(max(d2, 1e-4));
+      if (dot(n, l) > 0.) { spec += V.lampC[i].rgb / (1. + d2) * pow(max(dot(n, normalize(l - rd)), 0.), 120.) * .9; }
+    }
+    let tint = mix(vec3f(1.), a * 1.4, .65);
+    let glow = a * m.c.w;
+    let alpha = clamp(f.g + .10 + .5 * bord2 + min(m.c.w * .15, .4), 0., .92);
+    return vec4f(env * f * tint * (1. + m.d.x) + a * (.08 + .18 * bord2) + spec + glow, alpha);
   }
   if (STUDIO) {
     if (!avant) { n = -n; }

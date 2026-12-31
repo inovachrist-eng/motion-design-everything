@@ -17,6 +17,7 @@ glam = { version = "0.30", features = ["bytemuck"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 gltf = { version = "1.4", default-features = false, features = ["import", "utils", "names"] }
 pollster = "0.4"
+ms-2d = { path = "../ms-2d" }
 
 [dev-dependencies]
 ms-mde-lang = { path = "../ms-mde-lang" }

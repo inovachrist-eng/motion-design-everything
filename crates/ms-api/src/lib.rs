@@ -3,6 +3,7 @@
 mod atelier;
 mod films;
 mod langage;
+mod sessions;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{MatchedPath, Path, Query, Request, State};
@@ -34,6 +35,8 @@ pub struct AppState {
     pub bind_addr: String,
     pub queue: RenderQueue,
     pub atelier: Atelier,
+    /// Directory holding per-session observability folders (`logs/<open>__<close>/`).
+    pub logs_dir: std::path::PathBuf,
     /// Shows the window. Absent when the program runs without a screen.
     pub window: Option<OpenWindow>,
 }
@@ -92,6 +95,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(films::routes())
         .merge(atelier::routes())
         .merge(langage::routes())
+        .merge(sessions::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             metrics_middleware,
@@ -307,26 +311,106 @@ async fn compare_video_renders(
     State(state): State<AppState>,
     Path(video_id): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let video = state.db.get_video(&video_id).await?;
-    let renders = state.db.list_renders(&video_id).await?;
-    if renders.len() < 2 {
-        return Err(CoreError::Validation(
-            "at least 2 immutable renders are required to compare performance".into(),
-        )
-        .into());
+    match state.db.get_video(&video_id).await {
+        Ok(video) => {
+            let renders = state.db.list_renders(&video_id).await?;
+            if renders.len() < 2 {
+                return Err(CoreError::Validation(
+                    "at least 2 immutable renders are required to compare performance".into(),
+                )
+                .into());
+            }
+            let candidate = &renders[0];
+            let baseline = &renders[1];
+            let comparison = ms_metrics::compare_renders(baseline, candidate);
+            let recommendations =
+                ms_metrics::generate_recommendations(&video.project_id, &video.id, &comparison);
+            for rec in &recommendations {
+                let _ = state.db.save_recommendation(rec).await;
+            }
+            Ok(Json(VideoComparisonPayload {
+                comparison,
+                recommendations,
+            }))
+        }
+        Err(CoreError::NotFound(_)) => {
+            let film_entry = state.queue.library().entry(&video_id).await?;
+            let film_id = &film_entry.film.id;
+            let renders = state.queue.of_film(film_id).await?;
+            if renders.len() < 2 {
+                return Err(CoreError::Validation(
+                    "at least 2 film renders are required to compare performance".into(),
+                )
+                .into());
+            }
+            let parse_iso_ms = |s: &str| -> Option<i64> {
+                let (date, time) = s.split_once('T')?;
+                let mut d = date.split('-');
+                let y: i64 = d.next()?.parse().ok()?;
+                let m: u32 = d.next()?.parse().ok()?;
+                let day: u32 = d.next()?.parse().ok()?;
+                let time = time.trim_end_matches('Z').split('+').next().unwrap_or(time);
+                let (hms, frac) = time.split_once('.').unwrap_or((time, "0"));
+                let mut t = hms.split(':');
+                let hh: i64 = t.next()?.parse().ok()?;
+                let mm: i64 = t.next()?.parse().ok()?;
+                let ss: i64 = t.next()?.parse().ok()?;
+                let frac_ms: i64 = {
+                    let digits: String = frac.chars().take(3).collect();
+                    let padded = format!("{digits:0<3}");
+                    padded.parse().unwrap_or(0)
+                };
+                // Howard Hinnant's days-from-civil algorithm
+                let y_adj = y - i64::from(m <= 2);
+                let era = if y_adj >= 0 { y_adj } else { y_adj - 399 } / 400;
+                let yoe = y_adj - era * 400;
+                let mp = if m > 2 { m - 3 } else { m + 9 } as i64;
+                let doy = (153 * mp + 2) / 5 + day as i64 - 1;
+                let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+                let days = era * 146097 + doe - 719468;
+                Some((((days * 24 + hh) * 60 + mm) * 60 + ss) * 1000 + frac_ms)
+            };
+            let duration_of = |r: &ms_films::Render| -> i64 {
+                let (Some(start), Some(end)) = (r.started_at.as_deref(), r.finished_at.as_deref())
+                else {
+                    return 0;
+                };
+                match (parse_iso_ms(start), parse_iso_ms(end)) {
+                    (Some(s), Some(e)) => (e - s).max(0),
+                    _ => 0,
+                }
+            };
+            let candidate_ms = duration_of(&renders[0]);
+            let baseline_ms = duration_of(&renders[1]);
+            let duration_delta_ms = candidate_ms - baseline_ms;
+            let duration_delta_pct = if baseline_ms > 0 {
+                (duration_delta_ms as f64 / baseline_ms as f64) * 100.0
+            } else {
+                0.0
+            };
+            let regression_detected = duration_delta_pct > 15.0;
+            let summary = format!(
+                "Film render {} vs {}: duration {:+} ms ({:+.1}%)",
+                renders[0].id, renders[1].id, duration_delta_ms, duration_delta_pct
+            );
+            Ok(Json(VideoComparisonPayload {
+                comparison: ms_core::RenderComparisonReport {
+                    baseline_render_id: renders[1].id.clone(),
+                    candidate_render_id: renders[0].id.clone(),
+                    duration_delta_ms,
+                    duration_delta_pct,
+                    size_delta_bytes: 0,
+                    size_delta_pct: 0.0,
+                    ram_delta_mb: 0,
+                    ram_delta_pct: 0.0,
+                    regression_detected,
+                    summary,
+                },
+                recommendations: vec![],
+            }))
+        }
+        Err(e) => Err(e.into()),
     }
-    let candidate = &renders[0];
-    let baseline = &renders[1];
-    let comparison = ms_metrics::compare_renders(baseline, candidate);
-    let recommendations =
-        ms_metrics::generate_recommendations(&video.project_id, &video.id, &comparison);
-    for rec in &recommendations {
-        let _ = state.db.save_recommendation(rec).await;
-    }
-    Ok(Json(VideoComparisonPayload {
-        comparison,
-        recommendations,
-    }))
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
@@ -691,6 +775,7 @@ mod tests {
         let library = ms_films::Library::new(Arc::new(places));
         let state = AppState {
             window: None,
+            logs_dir: root.join("logs"),
             atelier: Atelier::new(library.places().atelier.clone(), library.clone()),
             queue: RenderQueue::open(db.clone(), library).await.unwrap(),
             db,

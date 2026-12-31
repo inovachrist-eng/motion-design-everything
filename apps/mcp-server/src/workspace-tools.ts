@@ -1,15 +1,20 @@
 /** The workspace: one project is one folder. The program keeps it, so the window and the AI always see the same films. */
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { xfadeStarts } from '../../../packages/artistique/src/son.ts';
 import { known, NOTHING_NEAR } from './atelier-tools.ts';
 import { apiRequest, compactJson } from './client.ts';
 import { atelierItemsOf, fileIn, folderOf, shareCopy, sheetOf } from './project-files.ts';
 import { analyseRhythm } from './rhythm.ts';
-import { soundOf } from './sound.ts';
-import { essentialFor, skillChapter } from './skills-loader.ts';
+import { findMsAudioBin, soundOf } from './sound.ts';
+import { essentialFor } from './skills-loader.ts';
+
+const runExecFile = promisify(execFile);
 
 export const reply = (x: unknown, isError = false) => ({ content: [{ type: 'text' as const, text: compactJson(x) }], isError });
 export const ask = async (path: string, method = 'GET', body?: unknown) => {
@@ -75,7 +80,32 @@ export function registerWorkspaceTools(server: McpServer): void {
     return reply(every ? remarks : remarks.filter((r) => !r.done));
   });
 
-  server.tool('project_get', 'Read one project: full path, scenes, files, renders and the remarks of the person.', { id: ID }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}`));
+  server.tool('project_get', 'Read one project: full path, scenes, files, renders and the remarks of the person.', {
+    id: ID,
+    include_files: z.boolean().optional().describe('Include atelier/* file entries (default false; collapsed into atelier_file_count)'),
+  }, async ({ id, include_files }) => {
+    const showFiles = include_files === true;
+    const qs = showFiles ? '?include_files=true' : '?include_files=false';
+    const got = await ask(`/api/films/${encodeURIComponent(id)}${qs}`);
+    if (got.isError || showFiles) return got;
+    try {
+      const data = JSON.parse(got.content[0]!.text) as Record<string, unknown>;
+      if (Array.isArray(data.files)) {
+        const isAtelier = (f: unknown) => {
+          const p = typeof f === 'string' ? f : typeof (f as { path?: unknown })?.path === 'string' ? String((f as { path: string }).path) : '';
+          return /^atelier[\\/]/i.test(p);
+        };
+        const atelierCount = data.files.filter(isAtelier).length;
+        if (atelierCount > 0) {
+          data.files = data.files.filter((f) => !isAtelier(f));
+          data.atelier_file_count = atelierCount;
+        }
+      }
+      return reply(data);
+    } catch {
+      return got;
+    }
+  });
 
   server.tool('project_open', 'Put a project on the screen of the person, in its own tab of Motion Studio. Use it when they name another film than the one you work on. What is open stays open.', { id: ID }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}/show`, 'POST'));
 
@@ -83,8 +113,8 @@ export function registerWorkspaceTools(server: McpServer): void {
     id: ID, profile: z.enum(['draft', 'preview', 'production']).optional(),
   }, ({ id, profile }) => ask(`/api/films/${encodeURIComponent(id)}/renders`, 'POST', { profile: profile ?? null, priority: null }));
 
-  server.tool('project_render_status', 'Follow a queued render, or cancel it. With wait_sec, answers only when it ends or when that time is over (wait_sec: 240 is recommended for 3D production renders). A finished one comes with twelve moments of the video in one picture.', {
-    render_id: z.string().min(1), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(300).optional().describe('Up to 300s; wait_sec: 240 is recommended for 3D production renders'),
+  server.tool('project_render_status', 'Follow a queued render, or cancel it. With wait_sec, answers only when it ends or when that time is over (wait_sec: 110 is recommended, capped at 150s to stay below MCP client timeouts). A finished one comes with twelve moments of the video in one picture.', {
+    render_id: z.string().min(1), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(150).optional().describe('Up to 150s; wait_sec: 110 is recommended'),
   }, async ({ render_id, cancel, wait_sec }) => {
     const at = `/api/renders/${encodeURIComponent(render_id)}`;
     if (cancel) return ask(`${at}/cancel`, 'POST');
@@ -92,7 +122,13 @@ export function registerWorkspaceTools(server: McpServer): void {
     for (;;) {
       const got = await ask(at);
       if (got.isError) return got;
-      const { render, events } = JSON.parse(got.content[0]!.text) as { render: { status: string; film_id: string; output_name: string; progress: number; step: string; error: string | null }; events: unknown[] };
+      const { render } = JSON.parse(got.content[0]!.text) as {
+        render: {
+          id?: string; status: string; film_id: string; output_name: string; progress: number;
+          step?: string; scene?: string; frame_index?: number; avg_ms_per_frame?: number;
+          eta_sec?: number; started_at?: string | null; error: string | null;
+        };
+      };
       if (render.status === 'done') {
         const root = await folderOf(render.film_id);
         const video = path.join(root, 'sorties', render.output_name);
@@ -100,10 +136,44 @@ export function registerWorkspaceTools(server: McpServer): void {
         const ratedFile = path.join(root, 'tmp', 'atelier-feedback.json');
         const rated = new Set<string>(fs.existsSync(ratedFile) ? (() => { try { return JSON.parse(fs.readFileSync(ratedFile, 'utf8')) as string[]; } catch { return []; } })() : []);
         const used = atelierItemsOf(root).filter((id) => !rated.has(id));
-        return { content: [...reply({ status: 'done', video, ...(used.length ? { to_do: `Say now with atelier_feedback, one call each, whether these served the film well: ${used.join(', ')}` } : {}) }).content, ...(seen ? [seen] : []), { type: 'text' as const, text: skillChapter('Deliver') }] };
+        return {
+          content: [
+            ...reply({
+              id: render.id ?? render_id,
+              status: 'done',
+              progress: render.progress ?? 100,
+              output_name: render.output_name,
+              video,
+              ...(used.length ? { to_do: `Send one batched atelier_feedback call with items: [${used.map((u) => `{ id: "${u}", good: true/false, project: "${render.film_id}" }`).join(', ')}]` } : {}),
+            }).content,
+            ...(seen ? [seen] : []),
+          ],
+        };
       }
-      if (['failed', 'cancelled'].includes(render.status)) return reply({ render, events }, render.status === 'failed');
-      if (Date.now() >= until) return reply({ status: render.status, progress: render.progress, step: render.step });
+      const computedEta =
+        typeof render.eta_sec === 'number'
+          ? render.eta_sec
+          : render.status === 'running' && render.progress > 0 && render.progress < 100 && render.started_at
+            ? (() => {
+                const elapsedSec = (Date.now() - Date.parse(render.started_at)) / 1000;
+                return Number.isFinite(elapsedSec) && elapsedSec > 0
+                  ? Math.max(0, Math.round((elapsedSec * (100 - render.progress)) / render.progress))
+                  : undefined;
+              })()
+            : undefined;
+      const compact = {
+        id: render.id ?? render_id,
+        status: render.status,
+        progress: render.progress,
+        ...(render.scene ? { scene: render.scene } : render.step ? { scene: render.step } : {}),
+        ...(typeof render.frame_index === 'number' ? { frame_index: render.frame_index } : {}),
+        ...(typeof render.avg_ms_per_frame === 'number' ? { avg_ms_per_frame: render.avg_ms_per_frame } : {}),
+        ...(typeof computedEta === 'number' ? { eta_sec: computedEta } : {}),
+        ...(render.output_name ? { output_name: render.output_name } : {}),
+        ...(render.error ? { error: render.error } : {}),
+      };
+      if (['failed', 'cancelled'].includes(render.status)) return reply(compact, render.status === 'failed');
+      if (Date.now() >= until) return reply(compact);
       await new Promise((r) => setTimeout(r, 1500));
     }
   });
@@ -121,7 +191,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     width: z.number().int().min(120).max(3840).optional().describe('Of a GIF, in points: 800 by default, never wider than the video'),
     fps: z.number().int().min(1).max(60).optional().describe('Of a GIF: 15 by default'),
     megabytes: z.number().min(1).max(2000).optional().describe('Of an MP4: the size it must fit in'),
-    export_id: z.string().min(1).optional(), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(300).optional().describe('40 by default; up to 300s (wait_sec: 240 recommended for 3D production renders)'),
+    export_id: z.string().min(1).optional(), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(150).optional().describe('40 by default; up to 150s (wait_sec: 110 recommended)'),
   }, async ({ id, kind, video, width, fps, megabytes, export_id, cancel, wait_sec }) => {
     if (cancel && export_id) return ask(`/api/exports/${encodeURIComponent(export_id)}/cancel`, 'POST');
     let now = export_id;
@@ -155,20 +225,31 @@ export function registerWorkspaceTools(server: McpServer): void {
           const spec = JSON.parse(fs.readFileSync(filmFile, 'utf8')) as {
             audio?: { cues?: { atSec?: number; at?: number }[] };
             cues?: { atSec?: number; at?: number }[];
-            scenes?: { durationSec?: number }[];
+            direction?: { defaultTransition?: { type?: string; duration?: number } };
+            scenes?: { durationSec?: number; minDuration?: number; transition?: { type?: string; duration?: number }; cues?: { atSec?: number; at?: number }[] }[];
           };
           for (const c of [...(spec.cues ?? []), ...(spec.audio?.cues ?? [])]) {
             const t = typeof c.atSec === 'number' ? c.atSec : typeof c.at === 'number' ? c.at : null;
-            if (t !== null && Number.isFinite(t)) cues.push(t);
+            if (t !== null && Number.isFinite(t)) cues.push(Math.round(t * 100) / 100);
           }
-          let cursor = 0;
-          for (const s of spec.scenes ?? []) {
-            if (typeof s.durationSec === 'number' && s.durationSec > 0) {
-              cursor += s.durationSec;
-              if (cursor > 0) cues.push(Math.round(cursor * 100) / 100);
-            }
+          const scenes = spec.scenes ?? [];
+          if (scenes.length) {
+            const defaultTr = spec.direction?.defaultTransition ?? { type: 'dissolve', duration: 0.4 };
+            const starts = xfadeStarts(
+              scenes.map((s) => ({
+                durationSec: typeof s.durationSec === 'number' && s.durationSec > 0 ? s.durationSec : (typeof s.minDuration === 'number' && s.minDuration > 0 ? s.minDuration : 4),
+                transition: s.transition ?? defaultTr,
+              })),
+            );
+            scenes.forEach((s, idx) => {
+              const start = starts[idx] ?? 0;
+              if (idx > 0 && start > 0) cues.push(Math.round(start * 100) / 100);
+              for (const c of s.cues ?? []) {
+                const t = typeof c.atSec === 'number' ? c.atSec : typeof c.at === 'number' ? c.at : null;
+                if (t !== null && Number.isFinite(t)) cues.push(Math.round((start + t) * 100) / 100);
+              }
+            });
           }
-          if (cues.length > 1) cues.pop(); // exclude very end of film
         } catch { /* ignore unreadable film.json */ }
       }
       return reply(await soundOf(target, cues.length ? { cues: [...new Set(cues)].sort((a, b) => a - b) } : undefined));
@@ -179,5 +260,37 @@ export function registerWorkspaceTools(server: McpServer): void {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav'),
   }, async ({ project, path: name }) => {
     try { return reply(await analyseRhythm(fileIn(await folderOf(project), name))); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
+  });
+
+  server.tool('analyze_fft', 'Compute a per-frame log-spaced FFT spectrum of an audio file using ms-audio and write it to donnees/audio-fft.json (or a custom out path inside the project).', {
+    id: ID,
+    src: z.string().min(1).describe('Audio file relative to the project folder, e.g. voix/musique.wav'),
+    fps: z.number().min(1).max(240).optional().describe('Frames per second (default 30)'),
+    bands: z.number().int().min(1).max(512).optional().describe('Number of log-spaced frequency bands (default 64)'),
+    out: z.string().min(1).optional().describe('Output JSON path relative to the project folder (default donnees/audio-fft.json)'),
+  }, async ({ id, src, fps, bands, out }) => {
+    try {
+      const bin = findMsAudioBin();
+      if (!bin) return reply({ ok: false, error: 'ms-audio binary not found. Build crates/ms-audio or set MDE_MS_AUDIO.' }, true);
+      const root = await folderOf(id);
+      const inputPath = fileIn(root, src);
+      const outRel = out ?? 'donnees/audio-fft.json';
+      const outputPath = fileIn(root, outRel);
+      fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+      const args = ['fft', inputPath, '--fps', String(fps ?? 30), '--bands', String(bands ?? 64), '--out', outputPath];
+      const { stdout } = await runExecFile(bin, args, { timeout: 120_000, maxBuffer: 50e6 });
+      const summary = JSON.parse(stdout) as { ok: boolean; out: string; frames: number; bands: number; fps: number; duration_sec: number; elapsed_ms: number };
+      return reply({
+        ok: true,
+        out: outRel,
+        frames: summary.frames,
+        bands: summary.bands,
+        fps: summary.fps,
+        duration_sec: summary.duration_sec,
+        elapsed_ms: summary.elapsed_ms,
+      });
+    } catch (e) {
+      return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true);
+    }
   });
 }

@@ -1,0 +1,6 @@
+{
+ "fall": "object boite {\n  taille 0.3 1.5 0.12\n  matiere { nom laque, couleur $accent }\n  keyframe 0s   { position 0 4 0 }\n  keyframe 0.5s { position 0 0 0, elan lance }",
+ "loop": "for i in 0..80 {\n  include domino { i $i }\n}",
+ "light": "code ```\n  fn forme(k: f32, s: f32, t: f32) -> vec3f {\n    let h = vec3f(hasard3(u32(k * 199999.), 7u));\n    return (h - .5) * vec3f(.4, 2., .16);\n  }\n  ```",
+ "places": "for place in [desert, ville, mer, foret, temple, statue, village, pyramides] {\n  scene (\"in-\" + $place) (\"Take it anywhere: \" + $place) 1s {"
+}

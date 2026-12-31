@@ -177,6 +177,37 @@ impl Script {
             text,
         }
     }
+    /// Compiles a file without re-lexing `scenes::places()` or parsing its JSON back into `Value`.
+    pub fn open_for_compile(file: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(file).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => missing(file.parent().unwrap_or(file)),
+            _ => format!("{} : {e}", file.display()),
+        })?;
+        let out = compile_text(&text, file);
+        let made = to_json(&out.value, false);
+        let lang = lang();
+        Ok(Self {
+            film: Value::Null,
+            places: Vec::new(),
+            faults: out
+                .diags
+                .iter()
+                .filter(|d| d.is_error())
+                .map(|d| Fault {
+                    file: d.file.clone(),
+                    line: d.line as usize,
+                    col: d.col as usize,
+                    words: match &d.aide {
+                        Some(a) => format!("{}. {}", lang.say(&d.message), lang.say(a)),
+                        None => lang.say(&d.message),
+                    },
+                })
+                .collect(),
+            made,
+            out,
+            text,
+        })
+    }
     pub fn open(file: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(file).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => missing(file.parent().unwrap_or(file)),

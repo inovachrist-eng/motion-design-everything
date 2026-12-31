@@ -83,6 +83,7 @@ pub struct Capacites {
     /// Only what the person changed: the rest keeps its usual state.
     allume: BTreeMap<String, bool>,
     ajoutes: Vec<Mcp>,
+    catalogue_url: Option<String>,
     pub skills: Vec<Skill>,
     pub serveurs: Vec<Mcp>,
     pub plugins: Vec<Plugin>,
@@ -233,6 +234,11 @@ impl Capacites {
                     })
                 })
                 .collect(),
+            catalogue_url: v["catalogue_url"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned),
             skills: vec![],
             serveurs: vec![],
             plugins: vec![],
@@ -257,10 +263,24 @@ impl Capacites {
             .collect();
         let a = self.auto;
         let v = json!({"allume": self.allume, "serveurs": serveurs,
+            "catalogue_url": self.catalogue_url,
             "auto": {"controle": a.controle, "repare": a.repare, "regarde": a.relit}});
         std::fs::create_dir_all(&self.donnees)
             .and_then(|()| std::fs::write(self.donnees.join("capacites.json"), v.to_string()))
             .map_err(|e| e.to_string())
+    }
+    pub fn donnees(&self) -> &Path {
+        &self.donnees
+    }
+    pub fn plugins_dir(&self) -> PathBuf {
+        self.donnees.join("plugins")
+    }
+    pub fn catalogue_url(&self) -> Option<&str> {
+        self.catalogue_url.as_deref()
+    }
+    pub fn set_catalogue_url(&mut self, url: Option<String>) -> Result<(), String> {
+        self.catalogue_url = url.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+        self.garde()
     }
     fn vif(&self, cle: &str, usuel: bool) -> bool {
         self.allume.get(cle).copied().unwrap_or(usuel)

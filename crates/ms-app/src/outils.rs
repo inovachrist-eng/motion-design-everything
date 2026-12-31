@@ -2,10 +2,11 @@
 
 use crate::mouvement::eveil;
 use crate::style::{
-    bouton, ecris, etiquette, interrupteur, l, phrase, puce, texte, titre, Teintes,
+    bouton, ecris, espace, etiquette, interrupteur, l, phrase, puce, texte, titre, Teintes,
 };
 use eframe::egui::{self, pos2, vec2, Color32, Frame, Margin, ScrollArea, Sense, TextEdit, Ui};
 use ms_agents::capacites::{Capacites, De};
+use ms_agents::catalogue::{self, Catalogue, SourceCatalogue};
 use ms_agents::{Greffe, Serveur};
 use ms_core::dis;
 use std::path::PathBuf;
@@ -21,6 +22,10 @@ enum Onglet {
     Auto,
 }
 type Vus = Result<Vec<String>, String>;
+enum CatMsg {
+    Charge(Result<Catalogue, String>),
+    Installe(String, Result<PathBuf, String>),
+}
 pub struct PageOutils {
     ici: Onglet,
     /// The text being pasted to add a server.
@@ -32,10 +37,20 @@ pub struct PageOutils {
     essais: Vec<(String, Option<Vus>)>,
     envoi: Sender<(String, Vus)>,
     recu: Receiver<(String, Vus)>,
+    cat_url: String,
+    cat_search: String,
+    cat_loaded: bool,
+    cat_loading: bool,
+    cat_error: Option<String>,
+    cat_data: Option<Catalogue>,
+    cat_installing: Vec<String>,
+    cat_envoi: Sender<CatMsg>,
+    cat_recu: Receiver<CatMsg>,
 }
 impl Default for PageOutils {
     fn default() -> Self {
         let (envoi, recu) = channel();
+        let (cat_envoi, cat_recu) = channel();
         Self {
             ici: Onglet::default(),
             neuf: None,
@@ -44,6 +59,15 @@ impl Default for PageOutils {
             essais: Vec::new(),
             envoi,
             recu,
+            cat_url: String::new(),
+            cat_search: String::new(),
+            cat_loaded: false,
+            cat_loading: false,
+            cat_error: None,
+            cat_data: None,
+            cat_installing: Vec::new(),
+            cat_envoi,
+            cat_recu,
         }
     }
 }
@@ -519,11 +543,48 @@ impl PageOutils {
 
     fn plugins(&mut self, ui: &mut Ui, c: &mut Capacites, t: &Teintes) -> bool {
         let mut neuf = false;
+        if !self.cat_loaded {
+            self.cat_loaded = true;
+            self.cat_url = SourceCatalogue::effective(c.catalogue_url()).unwrap_or_default();
+            self.cat_data = catalogue::charge_cache(c.donnees());
+        }
+        while let Ok(msg) = self.cat_recu.try_recv() {
+            match msg {
+                CatMsg::Charge(Ok(cat)) => {
+                    self.cat_loading = false;
+                    self.cat_error = None;
+                    let _ = catalogue::sauve_cache(c.donnees(), &cat);
+                    self.cat_data = Some(cat);
+                }
+                CatMsg::Charge(Err(e)) => {
+                    self.cat_loading = false;
+                    self.cat_error = Some(e);
+                }
+                CatMsg::Installe(id, Ok(_)) => {
+                    self.cat_installing.retain(|x| x != &id);
+                    self.cat_error = None;
+                    c.relis();
+                    neuf = true;
+                }
+                CatMsg::Installe(id, Err(e)) => {
+                    self.cat_installing.retain(|x| x != &id);
+                    self.cat_error = Some(e);
+                }
+            }
+        }
+
+        // Installed local plugins
+        ui.label(titre(
+            l("Plugins installés", "Installed plugins"),
+            17.0,
+            t.encre,
+        ));
+        ui.add_space(espace::U8);
         if c.plugins.is_empty() {
             ui.label(phrase(
                 l("Aucun plugin pour l’instant.", "No plugin yet."),
                 14.0,
-                t.encre,
+                t.doux,
             ));
         }
         for p in c.plugins.clone() {
@@ -551,7 +612,195 @@ impl PageOutils {
             let g = self.ligne(ui, &chose, t, |_, _| {});
             neuf |= self.fais(c, "plugin", &p.id, g);
         }
-        neuf | self.ajoute_dossier(ui, c, l("Ajouter un plugin", "Add a plugin"), t)
+        neuf |= self.ajoute_dossier(ui, c, l("Ajouter un dossier local", "Add local folder"), t);
+
+        // Remote catalog section
+        ui.add_space(espace::U24);
+        let (sep, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+        ui.painter()
+            .hline(sep.x_range(), sep.center().y, (1.0, t.filet));
+        ui.add_space(espace::U16);
+
+        ui.label(titre(
+            l("Catalogue distant", "Remote catalog"),
+            17.0,
+            t.encre,
+        ));
+        ui.add_space(espace::U8);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = espace::U8;
+            let url_w = (ui.available_width() - 180.0).max(160.0);
+            Frame::new()
+                .fill(t.creux)
+                .stroke((1.0, t.filet))
+                .corner_radius(espace::RAYON_SM)
+                .inner_margin(Margin::symmetric(8, 6))
+                .show(ui, |ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut self.cat_url)
+                            .id(egui::Id::unique("plugin-catalog-url"))
+                            .frame(Frame::new())
+                            .background_color(Color32::TRANSPARENT)
+                            .hint_text(texte("https://.../catalog.json", 13.0, 430.0, t.discret))
+                            .desired_width(url_w),
+                    );
+                });
+            let can_refresh = !self.cat_loading && !self.cat_url.trim().is_empty();
+            ui.add_enabled_ui(can_refresh, |ui| {
+                let label = if self.cat_loading {
+                    l("Chargement…", "Loading…")
+                } else {
+                    l("Actualiser", "Refresh")
+                };
+                if bouton(ui, label, true, t).clicked() {
+                    let url = self.cat_url.trim().to_owned();
+                    let _ = c.set_catalogue_url(Some(url.clone()));
+                    self.cat_loading = true;
+                    self.cat_error = None;
+                    let tx = self.cat_envoi.clone();
+                    let ctx = ui.ctx().clone();
+                    std::thread::spawn(move || {
+                        let res = catalogue::cherche_catalogue(&url);
+                        let _ = tx.send(CatMsg::Charge(res));
+                        ctx.request_repaint();
+                    });
+                }
+            });
+        });
+
+        if let Some(err) = self.cat_error.clone() {
+            ui.add_space(espace::U8);
+            crate::ecran::alerte(ui, &err, t);
+        }
+
+        if let Some(cat) = self.cat_data.clone() {
+            ui.add_space(espace::U12);
+            crate::atelier::chercher(
+                ui,
+                &mut self.cat_search,
+                "plugin-catalog-search",
+                l("Filtrer le catalogue…", "Filter catalog…"),
+                t,
+            );
+            ui.add_space(espace::U12);
+            let q = self.cat_search.trim().to_lowercase();
+            let mut any = false;
+            for entry in cat.entries {
+                if !q.is_empty()
+                    && !entry.name.to_lowercase().contains(&q)
+                    && !entry.description.to_lowercase().contains(&q)
+                    && !entry.tags.iter().any(|tag| tag.to_lowercase().contains(&q))
+                {
+                    continue;
+                }
+                any = true;
+                let installed = c.plugins.iter().any(|p| p.id == entry.id);
+                let installing = self.cat_installing.contains(&entry.id);
+                Frame::new()
+                    .fill(t.surface)
+                    .stroke((1.0, t.filet))
+                    .corner_radius(espace::RAYON_MD)
+                    .inner_margin(Margin::symmetric(14, 10))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.set_max_width((ui.available_width() - 130.0).max(120.0));
+                                ui.horizontal(|ui| {
+                                    ui.label(texte(entry.name.as_str(), 14.0, 620.0, t.encre));
+                                    if !entry.version.is_empty() {
+                                        ui.label(texte(
+                                            format!("v{}", entry.version),
+                                            11.5,
+                                            480.0,
+                                            t.discret,
+                                        ));
+                                    }
+                                });
+                                if !entry.description.is_empty() {
+                                    ui.label(phrase(entry.description.as_str(), 12.5, t.doux));
+                                }
+                                let meta = format!(
+                                    "{} skills · {} MCP{}",
+                                    entry.skills_count,
+                                    entry.mcp_count,
+                                    if entry.author.is_empty() {
+                                        String::new()
+                                    } else {
+                                        format!(" · {}", entry.author)
+                                    }
+                                );
+                                ui.label(texte(meta, 11.5, 440.0, t.discret));
+                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if installed {
+                                        puce(
+                                            ui,
+                                            crate::style::icone::FAIT,
+                                            l("Installé", "Installed"),
+                                            true,
+                                            t,
+                                        );
+                                    } else if installing {
+                                        ui.label(texte(
+                                            l("Installation…", "Installing…"),
+                                            12.5,
+                                            520.0,
+                                            t.vif,
+                                        ));
+                                    } else if bouton(ui, l("Installer", "Install"), false, t)
+                                        .clicked()
+                                    {
+                                        self.cat_installing.push(entry.id.clone());
+                                        let tx = self.cat_envoi.clone();
+                                        let ctx = ui.ctx().clone();
+                                        let plugins_dir = c.plugins_dir();
+                                        std::thread::spawn(move || {
+                                            let res =
+                                                catalogue::telecharge_octets(&entry.archive_url)
+                                                    .and_then(|bytes| {
+                                                        catalogue::installe_archive_tar_gz(
+                                                            &bytes,
+                                                            &entry.sha256,
+                                                            &entry.id,
+                                                            &plugins_dir,
+                                                        )
+                                                    });
+                                            let _ = tx.send(CatMsg::Installe(entry.id, res));
+                                            ctx.request_repaint();
+                                        });
+                                    }
+                                },
+                            );
+                        });
+                    });
+                ui.add_space(espace::U8);
+            }
+            if !any {
+                ui.label(phrase(
+                    l(
+                        "Aucun plugin ne correspond à la recherche.",
+                        "No catalog plugins match the filter.",
+                    ),
+                    13.0,
+                    t.doux,
+                ));
+            }
+        } else if self.cat_url.trim().is_empty() {
+            ui.add_space(espace::U8);
+            ui.label(phrase(
+                l(
+                    "Renseigne une URL de catalogue JSON (ou MDE_PLUGIN_CATALOGUE_URL) puis clique sur Actualiser.",
+                    "Enter a JSON catalog URL (or set MDE_PLUGIN_CATALOGUE_URL) and click Refresh.",
+                ),
+                13.0,
+                t.doux,
+            ));
+        }
+
+        neuf
     }
 
     fn auto(&mut self, ui: &mut Ui, c: &mut Capacites, t: &Teintes) {

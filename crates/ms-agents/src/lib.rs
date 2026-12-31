@@ -6,6 +6,7 @@
 
 mod acp;
 pub mod capacites;
+pub mod catalogue;
 pub mod cles;
 pub mod conso;
 pub mod ias;

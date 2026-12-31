@@ -62,7 +62,7 @@ Alone in the first layer. The words are laid in the next layers. All the setting
 
 `keyframe 2s { shine 0 }` with `shape`, `shine`, `size`, `disorder`, `drift`, `trail`, `scale`, `position`, `rotate`, and `ease` (`smooth`, `linear`, `bounce`, `launch`, `spring`, `bezier(x1,y1,x2,y2)`). A setting reaches each key where it is written.
 
-`params` (≤16 floats → `param(i)`), `data` (`lus` buffer) and `// @include "./f.wgsl"` work on `swarm`. `shake 2.3s { strength 0.08, duration 0.35s }`, `speed`/`timeMap`, and `light { follow <name> }` are supported.
+`params` (≤16 floats → `param(i)`), `data` (`lus` buffer, also exposed as `audio_fft(bin)` when `audio_fft` is supplied), and `// @include "./f.wgsl"` work on `swarm`. `shake 2.3s { strength 0.08, duration 0.35s }`, `speed`/`timeMap`, and `light { follow <name> }` are supported.
 
 `motionBlur` is 0.5, as in cinema. What does not move costs nothing more.
 
@@ -141,6 +141,7 @@ scene produit 4s {
 ```
 
 - **`profile`**: `[radius, height]` bottom-to-top around Y (`squareness` 0..1 extends corners, `rounding` softens edges). On a `follow` chain, `+y`/`-y` rotate opposite on `rx`.
+- **Object origin & extrusion**: `anchor` (`bottom` or `center`), `pivot [x, y, z]`, `plane` (`xz` or `xy`), and `holes` for extruded `polygon` contours.
 - **Object materials**: `graphite`, `chrome`, `brushed`, `lacquer`, `glass`. `roughness` 0..1 in `{ name chrome, roughness 0.3 }`. `lamp` with `glow` draws a luminous outline.
 - **`name` and `follow`**: what follows moves and turns with its parent (swarms and lights too). Without a `shape`, a named object is an invisible axis.
 - A third colour in `background` adds a central glow.

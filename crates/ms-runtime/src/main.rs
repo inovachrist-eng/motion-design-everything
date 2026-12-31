@@ -236,6 +236,7 @@ async fn serve(
     let state = AppState {
         db,
         metrics: metrics.clone(),
+        logs_dir: data_dir.join("logs"),
         render_manager: Arc::new(RenderManager::new(data_dir)),
         started_at: Instant::now(),
         bind_addr: bind_addr.clone(),

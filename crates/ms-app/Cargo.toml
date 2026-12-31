@@ -11,6 +11,7 @@ ms-core = { path = "../ms-core" }
 ms-db = { path = "../ms-db" }
 ms-films = { path = "../ms-films" }
 ms-maj = { path = "../ms-maj" }
+ms-metrics = { path = "../ms-metrics" }
 ms-style = { path = "../ms-style" }
 ms-worker-host = { path = "../ms-worker-host" }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }

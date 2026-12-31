@@ -2,6 +2,11 @@
 use super::*;
 
 impl Atelier {
+    /// Native 2D overlay layers rendered by `ms-2d` on top of the 3D scene when present.
+    pub fn calques_2d(&self) -> &[ms_2d::Layer2D] {
+        self.p.scene.calques_2d.as_deref().unwrap_or(&[])
+    }
+
     /// Ce que voit la caméra à cet instant : elle, son ouverture, et de quoi passer du monde à l'image.
     pub(super) fn camera(&self, t: f32) -> (Oeil, f32, Mat4) {
         let oeil = self.p.oeil(t);
@@ -40,13 +45,11 @@ impl Atelier {
                 .lots
                 .iter()
                 .find(|l| l.objet.is_some_and(|(idx, _, _)| idx == no));
-            let (bmin, bmax, scale) = match lot {
-                Some(l) => {
-                    let half = l.maille.haut * 0.5;
-                    (l.maille.centre - half, l.maille.centre + half, l.grosseur)
-                }
-                None => (vec3(-0.5, 0., -0.5), vec3(0.5, 1., 0.5), Vec3::ONE),
+            let Some(l) = lot else {
+                continue;
             };
+            let half = l.maille.haut * 0.5;
+            let (bmin, bmax, scale) = (l.maille.centre - half, l.maille.centre + half, l.grosseur);
             let mut found: Option<String> = None;
             'places: for place in &places {
                 let m = Mat4::from(place.m) * Mat4::from_scale(scale);

@@ -76,7 +76,7 @@ export default function TrameVivante({ t, ...r }: Reglages & { t: number }) {
       // La photo arrive : l'image du film attend, puis se redessine avec elle.
       if (!x.gris) (window as unknown as { MDE: { wait(p: Promise<unknown>): void } }).MDE.wait(x.attente!.then(() => dessinerTrame(ctx, t, r)));
     }
-    flou(ctx, t, (c, s) => dessinerTrame(c, s, r), r.pas ?? 4, r.obturateur ?? 1 / 60);
+    flou(ctx, t, (c, s) => dessinerTrame(c, s, r), r.pas ?? 4, r.obturateur ?? 1 / 60, [r.debut ?? 0, Infinity]);
   });
   return <canvas ref={ref} style={plein} />;
 }

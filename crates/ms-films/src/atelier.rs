@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const JOURNAL: &str = "journal.jsonl";
@@ -142,6 +142,59 @@ impl Item {
     }
 }
 
+/// English ↔ French ID aliases for built-in atelier components and sounds.
+fn alias_of(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "kinetic-word" => "mot-qui-agit",
+        "finish" => "finition",
+        "sub-seismic-impact" => "impact-sub-sismique",
+        "hydraulic-piston" => "verin-hydraulique",
+        "tension-riser" => "montee-tension",
+        "heavy-metal-clang" => "choc-metal-lourd",
+        "cinematic-whoosh" => "whoosh-cinematique",
+        "impulse-128" => "impulsion-128",
+        "pulse-100" => "pulsation-100",
+        "urban-wind-ambience" => "ambiance-ville-vent",
+        "big-number" => "grand-chiffre",
+        "drawing" => "dessin",
+        "rhythm" => "rythme",
+        "point-matter" => "matiere-de-points",
+        "warm-night" => "nuit-chaude",
+        "morning-paper" => "papier-du-matin",
+        _ => return None,
+    })
+}
+
+fn dir_stamp(root: &Path) -> u64 {
+    fn walk(dir: &Path, depth: u8, acc: &mut u64) {
+        if depth == 0 {
+            return;
+        }
+        for p in list_dir(dir) {
+            if let Ok(m) = p.metadata() {
+                let ns = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_nanos() as u64);
+                *acc = acc.wrapping_add(ns.wrapping_mul(31).wrapping_add(m.len()));
+                if m.is_dir() {
+                    walk(&p, depth - 1, acc);
+                }
+            }
+        }
+    }
+    let mut sum = 0u64;
+    walk(root, 3, &mut sum);
+    sum
+}
+
+struct CachedMind {
+    root_stamp: u64,
+    films_ptr: usize,
+    mind: Arc<Mind>,
+}
+
 #[derive(Clone)]
 pub struct Atelier {
     root: PathBuf,
@@ -151,6 +204,8 @@ pub struct Atelier {
     writing: Arc<Mutex<()>>,
     /// What the projects lived, from their last reading.
     films: Arc<Mutex<Films>>,
+    /// Cached in-memory mind graph, invalidated on mutations or root/films changes.
+    cache: Arc<RwLock<Option<CachedMind>>>,
 }
 
 /// The scan that was read, and what the projects of that scan lived.
@@ -509,7 +564,12 @@ impl Atelier {
             library,
             writing: Arc::default(),
             films: Arc::default(),
+            cache: Arc::default(),
         }
+    }
+
+    fn invalidate(&self) {
+        *self.cache.write().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// Reads the projects again when they changed: this is how the memory fills.
@@ -533,6 +593,7 @@ impl Atelier {
         });
         if let Ok(films) = films.await {
             *self.films.lock().unwrap() = (Some(scan), Arc::new(films));
+            self.invalidate();
         }
     }
 
@@ -673,12 +734,34 @@ impl Atelier {
     }
 
     fn read(&self) -> BTreeMap<String, Item> {
-        self.mind().items
+        self.mind().items.clone()
     }
 
-    fn mind(&self) -> Mind {
-        let now = now_ms();
+    fn mind(&self) -> Arc<Mind> {
         let films = self.films.lock().unwrap().1.clone();
+        let films_ptr = Arc::as_ptr(&films) as usize;
+        let root_stamp = dir_stamp(&self.root);
+        if let Some(c) = self
+            .cache
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+        {
+            if c.root_stamp == root_stamp && c.films_ptr == films_ptr {
+                return c.mind.clone();
+            }
+        }
+        let mind = Arc::new(self.build_mind(films));
+        *self.cache.write().unwrap_or_else(|e| e.into_inner()) = Some(CachedMind {
+            root_stamp,
+            films_ptr,
+            mind: mind.clone(),
+        });
+        mind
+    }
+
+    fn build_mind(&self, films: Arc<Vec<Lived>>) -> Mind {
+        let now = now_ms();
         let mut all: BTreeMap<String, Item> = BTreeMap::new();
         for (root, given) in [(&self.root, false), (&self.given, true)] {
             for kind in AtelierKind::ALL {
@@ -825,9 +908,16 @@ impl Atelier {
     }
 
     fn get(&self, id: &str) -> Result<Item, CoreError> {
-        self.read()
-            .remove(id)
-            .ok_or_else(|| CoreError::NotFound(format!("atelier item {id}")))
+        let mind = self.mind();
+        if let Some(item) = mind.items.get(id) {
+            return Ok(item.clone());
+        }
+        if let Some(canon) = alias_of(id) {
+            if let Some(item) = mind.items.get(canon) {
+                return Ok(item.clone());
+            }
+        }
+        Err(CoreError::NotFound(format!("atelier item {id}")))
     }
 
     pub fn view(&self) -> AtelierView {
@@ -859,7 +949,7 @@ impl Atelier {
                 used: known(&mut f.used.iter()),
             })
             .collect();
-        let mut cards: Vec<_> = mind.items.into_values().map(|i| i.card).collect();
+        let mut cards: Vec<_> = mind.items.values().map(|i| i.card.clone()).collect();
         cards.sort_by(|a, b| b.life.total_cmp(&a.life));
         AtelierView {
             path: self.root.to_string_lossy().into_owned(),
@@ -1276,8 +1366,9 @@ impl Atelier {
         });
         let _ = std::fs::remove_dir_all(&fresh);
         let card = done?;
-        let all = self.read();
-        let near = Self::near(&all, &card, 0.3);
+        self.invalidate();
+        let mind = self.mind();
+        let near = Self::near(&mind.items, &card, 0.3);
         Ok(AtelierSaved {
             path: dir.to_string_lossy().into_owned(),
             near,
@@ -1320,22 +1411,29 @@ impl Atelier {
     pub async fn take(&self, id: &str, project: &str) -> Result<AtelierTaken, CoreError> {
         let (dir, title) = self.library.folder(project).await?;
         let _turn = self.writing.lock().unwrap();
-        let all = self.read();
+        let mind = self.mind();
+        let resolved_id = if mind.items.contains_key(id) {
+            id
+        } else {
+            alias_of(id).unwrap_or(id)
+        };
         let mut order = Vec::new();
-        let mut todo = vec![id.to_owned()];
+        let mut todo = vec![resolved_id.to_owned()];
         while let Some(next) = todo.pop() {
             if order.contains(&next) {
                 continue;
             }
-            let item = all
+            let item = mind
+                .items
                 .get(&next)
                 .ok_or_else(|| CoreError::NotFound(format!("atelier item {next}")))?;
             todo.extend(item.card.needs.clone());
             order.push(next);
         }
         let mut items = Vec::new();
+        let mut changed = false;
         for id in order {
-            let item = &all[&id];
+            let item = &mind.items[&id];
             let to = dir.join("atelier").join(&id);
             // A project may have changed its copy: it is never written over.
             let kept = to.exists();
@@ -1350,6 +1448,7 @@ impl Atelier {
                     std::fs::copy(p, target).map_err(io("copy"))?;
                 }
                 self.write_act(item, "utilise", Some(title.clone()), None)?;
+                changed = true;
             }
             items.push(AtelierCopy {
                 files: files
@@ -1362,6 +1461,9 @@ impl Atelier {
                 already_there: kept,
                 id,
             });
+        }
+        if changed {
+            self.invalidate();
         }
         Ok(AtelierTaken {
             project: dir.to_string_lossy().into_owned(),
@@ -1382,7 +1484,7 @@ impl Atelier {
     /// What it gave in a real film. The first good result makes it trusted.
     pub fn feedback(&self, id: &str, ask: AtelierFeedback) -> Result<AtelierCard, CoreError> {
         let _turn = self.writing.lock().unwrap();
-        let item = self.get(id)?;
+        let mut item = self.get(id)?;
         if !ask.good && ask.note.as_deref().unwrap_or_default().trim().is_empty() {
             return Err(invalid("note: say what went wrong, for the next one"));
         }
@@ -1393,14 +1495,23 @@ impl Atelier {
             .filter(|v| !v.trim().is_empty())
             .collect();
         self.write_act(&item, act, ask.project, ask.note)?;
-        if ask.good && item.card.state == AtelierState::Essai && item.from == Source::Kept {
-            let mut item = item;
-            if item.card.proof.is_none() && !seen.is_empty() {
-                item.card.proof = Some(format!("vu dans un film : {}", seen.join(", ")));
+        if ask.good {
+            item.card.good += 1;
+            if item.card.state == AtelierState::Essai && item.from == Source::Kept {
+                if item.card.proof.is_none() && !seen.is_empty() {
+                    item.card.proof = Some(format!("vu dans un film : {}", seen.join(", ")));
+                }
+                self.set_state(&item, AtelierState::Valide)?;
+                item.card.state = AtelierState::Valide;
+            } else if item.card.state == AtelierState::Essai && item.from == Source::Given {
+                item.card.state = AtelierState::Valide;
             }
-            self.set_state(&item, AtelierState::Valide)?;
+        } else {
+            item.card.bad += 1;
         }
-        Ok(self.get(id)?.card)
+        item.card.last_ms = now_ms();
+        self.invalidate();
+        Ok(item.card)
     }
 
     /// Out of the way, never lost: `archive: false` brings it back.
@@ -1432,6 +1543,7 @@ impl Atelier {
             self.set_state(&item, state)?;
         }
         self.write_act(&item, act, None, ask.note)?;
+        self.invalidate();
         Ok(self.get(id)?.card)
     }
 
@@ -1754,6 +1866,7 @@ mod tests {
     fn with_library(a: &Atelier) -> Atelier {
         Atelier {
             given: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/atelier-depart"),
+            cache: Arc::default(),
             ..a.clone()
         }
     }

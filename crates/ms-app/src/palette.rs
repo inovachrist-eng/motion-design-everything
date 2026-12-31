@@ -2,7 +2,7 @@
 
 use crate::barre::ombre;
 use crate::mouvement::arrivee;
-use crate::style::{dessin, ecris, etiquette, l, raccourci, texte, Teintes};
+use crate::style::{dessin, ecris, espace, etiquette, l, raccourci, texte, Teintes};
 use eframe::egui::{
     self, pos2, vec2, Area, Color32, Context, Frame, Id, Key, Margin, Order, Rect, ScrollArea,
     Sense, TextEdit,
@@ -108,14 +108,14 @@ impl Palette {
             .show(ctx, |ui| {
                 ui.multiply_opacity(la);
                 Frame::new()
-                    .fill(t.surface)
-                    .corner_radius(16.0)
-                    .stroke((1.0, t.filet))
+                    .fill(t.eleve)
+                    .corner_radius(espace::RAYON_LG)
+                    .stroke((1.0, t.filet_fort))
                     .shadow(ombre(150))
-                    .inner_margin(Margin::same(8))
+                    .inner_margin(Margin::same(espace::MENU_PAD))
                     .show(ui, |ui| {
                         ui.set_width(large - 16.0);
-                        ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
+                        ui.spacing_mut().item_spacing = vec2(0.0, espace::MENU_GAP);
                         let champ = ui.add(
                             TextEdit::singleline(&mut self.cherche)
                                 .id(Id::unique("palette-champ"))
@@ -183,7 +183,7 @@ impl Palette {
                                     }
                                     let la = k == self.ici;
                                     if la {
-                                        ui.painter().rect_filled(r, 9.0, t.creux);
+                                        ui.painter().rect_filled(r, espace::RAYON_MD, t.survol);
                                         if bas || haut {
                                             ui.scroll_to_rect(r, None);
                                         }

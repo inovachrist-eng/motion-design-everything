@@ -4,7 +4,24 @@ import { AFFICHE, usePolices } from '../polices/polices.ts';
 import { arrive, ressort } from '../rythme/rythme.ts';
 
 export type Geste = 'claque' | 'tombe' | 'coupe' | 'etire' | 'tourne' | 'leve' | 'resserre';
-interface Reglages { mot: string; geste?: Geste; debut?: number; fin?: number; taille?: number; cadre?: number; largeur?: number; x?: number; y?: number; couleur?: string; accent?: string; fond?: string; police?: string; poids?: number; obturateur?: number }
+export type GestureEn = 'slam' | 'drop' | 'slice' | 'stretch' | 'spin' | 'rise' | 'snap';
+const GESTURE_MAP: Record<GestureEn, Geste> = { slam: 'claque', drop: 'tombe', slice: 'coupe', stretch: 'etire', spin: 'tourne', rise: 'leve', snap: 'resserre' };
+interface Reglages {
+  mot?: string; word?: string;
+  geste?: Geste | GestureEn; gesture?: Geste | GestureEn;
+  debut?: number; start?: number;
+  fin?: number; end?: number;
+  taille?: number; size?: number;
+  cadre?: number; frame?: number;
+  largeur?: number; width?: number;
+  x?: number; y?: number;
+  couleur?: string; color?: string;
+  accent?: string;
+  fond?: string; background?: string;
+  police?: string; font?: string;
+  poids?: number; weight?: number;
+  obturateur?: number; shutter?: number;
+}
 
 type Dessin = (c: Ctx, q: number, m: Mot, o: { couleur: string; accent: string; ecrit: Ecriture; mot: string }) => void;
 const debout = (c: Ctx, m: Mot, f: (l: Mot['lettres'][number], i: number) => void) => m.lettres.forEach((l, i) => { c.save(); c.translate(l.x + l.largeur / 2, m.hauteur / 2); f(l, i); c.restore(); });
@@ -94,7 +111,19 @@ const GESTES: Record<Geste, Dessin> = {
 const CALME = 1.1;
 
 export function dessinerMot(ctx: Ctx, t: number, r: Reglages) {
-  const { mot, geste = 'claque', debut = 0, fin, taille = 640, largeur = 86, couleur = '#17130f', accent = '#ff4a1c', police = AFFICHE, poids = 800, obturateur = 1 / 60 } = r;
+  const mot = r.mot ?? r.word ?? '';
+  const rawGeste = r.geste ?? r.gesture ?? 'claque';
+  const geste: Geste = (rawGeste in GESTURE_MAP ? GESTURE_MAP[rawGeste as GestureEn] : rawGeste) as Geste;
+  const debut = r.debut ?? r.start ?? 0;
+  const fin = r.fin ?? r.end;
+  const taille = r.taille ?? r.size ?? 640;
+  const cadre = r.cadre ?? r.frame ?? 0.86;
+  const largeur = r.largeur ?? r.width ?? 86;
+  const couleur = r.couleur ?? r.color ?? '#17130f';
+  const accent = r.accent ?? '#ff4a1c';
+  const police = r.police ?? r.font ?? AFFICHE;
+  const poids = r.poids ?? r.weight ?? 800;
+  const obturateur = r.obturateur ?? r.shutter ?? 1 / 60;
   const [l, h] = [ctx.canvas.width, ctx.canvas.height];
   const ecrit: Ecriture = { police, poids, largeur };
   const q0 = t - debut;
@@ -106,15 +135,17 @@ export function dessinerMot(ctx: Ctx, t: number, r: Reglages) {
     c.save(); c.translate(l * (r.x ?? 0.5), h * (r.y ?? 0.5));
     // Il sort en venant vers nous : la scène suivante naît derrière lui.
     if (sortie) { c.globalAlpha = 1 - sortie; c.scale(1 + sortie * 3, 1 + sortie * 3); }
-    const m = composer(c, mot, taille * (h / 1080), ecrit, l * (r.cadre ?? 0.86));
+    const m = composer(c, mot, taille * (h / 1080), ecrit, l * cadre);
+    c.font = m.police; c.fontStretch = m.fontStretch; c.letterSpacing = m.letterSpacing;
     c.lineJoin = 'round';
     GESTES[geste](c, s - debut, m, { couleur, accent, ecrit, mot });
     c.restore();
-  }, vite ? 12 : 1, obturateur);
+  }, vite ? 12 : 1, obturateur, [debut, fin ?? Infinity]);
 }
 
-export default function MotQuiAgit({ t, fond, ...r }: Reglages & { t: number }) {
+export default function MotQuiAgit({ t, fond, background, ...r }: Reglages & { t: number }) {
   usePolices();
-  const ref = useToile((ctx) => { if (fond) { ctx.fillStyle = fond; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); } dessinerMot(ctx, t, r); });
+  const bg = fond ?? background;
+  const ref = useToile((ctx) => { if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); } dessinerMot(ctx, t, r); });
   return <canvas ref={ref} style={plein} />;
 }

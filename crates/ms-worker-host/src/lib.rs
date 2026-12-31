@@ -408,6 +408,38 @@ async fn render_scene_ffmpeg(
     }
 }
 
+fn resolve_ffmpeg_bin() -> String {
+    if let Ok(env_path) = std::env::var("MDE_FFMPEG") {
+        let p = Path::new(&env_path);
+        if p.is_file() {
+            return env_path;
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for rel in [
+                "outils/ffmpeg/bin/ffmpeg.exe",
+                "outils/ffmpeg/bin/ffmpeg",
+                "ffmpeg.exe",
+                "ffmpeg",
+            ] {
+                let candidate = dir.join(rel);
+                if candidate.is_file() {
+                    return candidate.to_string_lossy().into_owned();
+                }
+            }
+        }
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        let candidate =
+            Path::new(&local).join("Programs/MotionStudio/outils/ffmpeg/bin/ffmpeg.exe");
+        if candidate.is_file() {
+            return candidate.to_string_lossy().into_owned();
+        }
+    }
+    "ffmpeg".into()
+}
+
 async fn concat_segments_ffmpeg(
     segments: &[PathBuf],
     output: &Path,
@@ -427,11 +459,13 @@ async fn concat_segments_ffmpeg(
             .to_string_lossy()
             .replace('\\', "/");
         let clean = abs.trim_start_matches("//?/");
-        list_content.push_str(&format!("file '{clean}'\n"));
+        let escaped = clean.replace('\'', "'\\''");
+        list_content.push_str(&format!("file '{escaped}'\n"));
     }
     std::fs::write(&list_path, &list_content).map_err(|e| format!("write concat list: {e}"))?;
 
-    let mut child = quiet("ffmpeg")
+    let ffmpeg = resolve_ffmpeg_bin();
+    let mut child = quiet(&ffmpeg)
         .args(["-y", "-f", "concat", "-safe", "0", "-i"])
         .arg(&list_path)
         .args(["-c", "copy", "-movflags", "+faststart"])
@@ -461,9 +495,20 @@ async fn concat_segments_ffmpeg(
 }
 
 fn hash_file_sha256(path: &Path) -> Result<String, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("read output for sha256: {e}"))?;
+    use std::io::Read;
+    let file = std::fs::File::open(path).map_err(|e| format!("open output for sha256: {e}"))?;
+    let mut reader = std::io::BufReader::with_capacity(64 * 1024, file);
     let mut hasher = Sha256::new();
-    hasher.update(&bytes);
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| format!("read output for sha256: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
     Ok(hex::encode(hasher.finalize()))
 }
 

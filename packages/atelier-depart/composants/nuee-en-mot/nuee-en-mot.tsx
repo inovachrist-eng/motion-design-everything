@@ -38,6 +38,9 @@ function semer(g: Gl, mot: string, police: string, taille: number, grains: numbe
   const c = document.createElement('canvas'); c.width = l; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true })!;
   const m = composer(x, mot, taille * (h / 1080), { police, poids: 800, largeur: 86, serre: 0.02 }, l * 0.86);
+  x.font = m.police;
+  x.fontStretch = m.fontStretch;
+  x.letterSpacing = m.letterSpacing;
   for (const e of m.lettres) x.fillText(e.signe, l / 2 + e.x, h / 2 + m.hauteur / 2);
   const px = x.getImageData(0, 0, l, h).data;
   const dedans: number[] = [];
@@ -74,8 +77,9 @@ export function dessinerNuee(ctx: Ctx, t: number, r: Reglages) {
   ctx.drawImage(g.canvas as HTMLCanvasElement, 0, 0);
 }
 
-export default function NueeEnMot({ t, ...r }: Reglages & { t: number }) {
+export default function NueeEnMot({ t, duree, duration, ...r }: Reglages & { t: number; duree?: number; duration?: number }) {
   usePolices();
-  const ref = useToile((ctx) => flou(ctx, t, (c, s) => dessinerNuee(c, s, r), 6, r.obturateur ?? 1 / 60));
+  const fin = duree ?? duration ?? Infinity;
+  const ref = useToile((ctx) => flou(ctx, t, (c, s) => dessinerNuee(c, s, r), 6, r.obturateur ?? 1 / 60, [r.debut ?? 0, fin]));
   return <canvas ref={ref} style={plein} />;
 }

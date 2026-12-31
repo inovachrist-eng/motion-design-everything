@@ -204,11 +204,6 @@
    "pages": true,
    "issues": [
     [
-     "VISUAL_MONOTONY",
-     "",
-     "warning"
-    ],
-    [
      "NON_SPOKEN_SHORT",
      "",
      "warning"
@@ -218,13 +213,7 @@
   {
    "file": "examples/le-chemin-de-l-eau/film.mdsl",
    "pages": true,
-   "issues": [
-    [
-     "VISUAL_MONOTONY",
-     "",
-     "warning"
-    ]
-   ]
+   "issues": []
   },
   {
    "file": "examples/losange-cube/losange-cube.mdsl",
@@ -237,15 +226,14 @@
    "issues": []
   },
   {
+   "file": "examples/previous-vs-current/film.mdsl",
+   "pages": true,
+   "issues": []
+  },
+  {
    "file": "examples/visite-des-effets/film.mdsl",
    "pages": true,
-   "issues": [
-    [
-     "VISUAL_MONOTONY",
-     "",
-     "warning"
-    ]
-   ]
+   "issues": []
   },
   {
    "file": ".agents/skills/mde/exemples/page/film.mdsl",

@@ -47,6 +47,7 @@ pub(crate) struct Ecran {
     pub video: Option<(PathBuf, std::time::SystemTime)>,
     pub voit_video: bool,
     pub lecteur: Option<Lecteur>,
+    pub mode_apercu: crate::lecteur::ModeApercu,
     /// The last moment the player gave, and whether it was playing.
     pub dernier: f32,
     pub lisait: bool,
@@ -156,6 +157,7 @@ impl Ecran {
             video: None,
             voit_video: false,
             lecteur: None,
+            mode_apercu: crate::lecteur::ModeApercu::Auto,
             dernier: -1.0,
             lisait: false,
             direct: None,
@@ -424,6 +426,7 @@ impl Ecran {
         let nomme = cadre.width() > 520.0;
         if f.video {
             large += if nomme { 236.0 } else { 76.0 };
+            large += 110.0;
         }
         let fond = Rect::from_min_size(
             pos2(cadre.right() - large - 10.0, cadre.top() + 10.0),
@@ -438,6 +441,58 @@ impl Ecran {
                 ui.painter()
                     .rect_filled(fond, 12.0, Color32::from_black_alpha(215));
                 ui.spacing_mut().item_spacing.x = 2.0;
+                if f.video {
+                    use crate::lecteur::{ModeApercu, QualiteApercu};
+                    let mode_label = match self.mode_apercu {
+                        ModeApercu::Auto => "Auto",
+                        ModeApercu::Proxy => "Proxy",
+                        ModeApercu::Hd => "HD",
+                    };
+                    let lod = self.lecteur.as_ref().map_or(
+                        if self.lecture {
+                            QualiteApercu::Proxy
+                        } else {
+                            QualiteApercu::Hd
+                        },
+                        Lecteur::qualite,
+                    );
+                    let badge = match lod {
+                        QualiteApercu::Proxy => "PROXY",
+                        QualiteApercu::Hd => "HD",
+                    };
+                    if puce(ui, "", mode_label, self.mode_apercu != ModeApercu::Auto, &t)
+                        .on_hover_text(format!(
+                            "{} ({badge})",
+                            l(
+                                "Mode d’aperçu adaptatif : clic pour changer (Auto / Proxy / HD)",
+                                "Adaptive preview mode: click to cycle (Auto / Proxy / HD)",
+                            )
+                        ))
+                        .clicked()
+                    {
+                        self.mode_apercu = match self.mode_apercu {
+                            ModeApercu::Auto => ModeApercu::Proxy,
+                            ModeApercu::Proxy => ModeApercu::Hd,
+                            ModeApercu::Hd => ModeApercu::Auto,
+                        };
+                    }
+                    let bg_g = ui.painter().layout_job(style::texte(
+                        badge,
+                        10.0,
+                        680.0,
+                        if lod == QualiteApercu::Hd {
+                            style::SOMBRE.bien
+                        } else {
+                            style::SOMBRE.avert
+                        },
+                    ));
+                    let (br, _) =
+                        ui.allocate_exact_size(vec2(bg_g.size().x + 12.0, 20.0), Sense::hover());
+                    ui.painter()
+                        .rect_filled(br, 6.0, Color32::from_black_alpha(190));
+                    ui.painter()
+                        .galley(br.center() - bg_g.size() / 2.0, bg_g, Color32::WHITE);
+                }
                 let (d, nom) = if self.plein {
                     (
                         icone::PETIT,
@@ -1263,7 +1318,7 @@ impl Ecran {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(tete), |ui| {
                     self.tete(ui, s, &faits, t)
                 });
-                let bas = centre.bottom() - pied - 28.0;
+                let bas = centre.bottom() - if pied > 0.0 { pied + 28.0 } else { 14.0 };
                 let barre = Rect::from_min_max(
                     pos2(centre.left() + 24.0, bas - 42.0),
                     pos2(centre.right() - 24.0, bas),

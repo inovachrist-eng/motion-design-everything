@@ -1,0 +1,96 @@
+[
+  {
+    "key": "keyboard-click",
+    "file": "keyboard-click.wav",
+    "cached": true,
+    "sha256": "adea92c3d95ca976e06492994cb4e8782761e2edea4988c71ac2333c429abeed",
+    "origin": "https://freesound.org/people/UberBosser/sounds/421583",
+    "title": "qKey.wav",
+    "author": "UberBosser",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "Son : UberBosser, freesound.org, CC0",
+    "retrievedAt": "2026-12-31",
+    "durationSec": 0.2
+  },
+  {
+    "key": "whoosh-impact",
+    "file": "whoosh-impact.wav",
+    "cached": true,
+    "sha256": "c187bcd1d83998a6854e7a0d95103580c796e1474410ca55d83641de454389d4",
+    "origin": "https://freesound.org/people/mmasonghi/sounds/321810",
+    "title": "Blocking Arm With Hand",
+    "author": "mmasonghi",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "Son : mmasonghi, freesound.org, CC0",
+    "retrievedAt": "2026-12-31",
+    "durationSec": 0.4
+  },
+  {
+    "key": "domino-clatter",
+    "file": "domino-clatter.wav",
+    "cached": true,
+    "sha256": "c4802131d34fe986179749743a0ffb4878d9eca313e3333b6141f47e3680b90f",
+    "origin": "https://freesound.org/people/Sawuare/sounds/500927",
+    "title": "Wood Click 3.wav",
+    "author": "Sawuare",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "Son : Sawuare, freesound.org, CC0",
+    "retrievedAt": "2026-12-31",
+    "durationSec": 0.1
+  },
+  {
+    "key": "space-synth",
+    "file": "space-synth.wav",
+    "cached": true,
+    "sha256": "a8ae5f0e72cc4f4cb9e14cf2058ca92109dca8cc7899c7fe5c3fe3bf81145c8d",
+    "origin": "https://freesound.org/people/Jay4real/sounds/530219",
+    "title": "Synth Pad loop 120 bpm.wav",
+    "author": "Jay4real",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "Son : Jay4real, freesound.org, CC0",
+    "retrievedAt": "2026-12-31",
+    "durationSec": 8
+  },
+  {
+    "key": "flute-fife",
+    "file": "flute-fife.wav",
+    "cached": true,
+    "sha256": "b8f0a38e299d6fb29f7bee718c1430d069afdfd8d282c967b1a78ed3eab44fad",
+    "origin": "https://freesound.org/people/yano1/sounds/257363",
+    "title": "overall quality of single note - flute - C4",
+    "author": "yano1",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "Son : yano1, freesound.org, CC0",
+    "retrievedAt": "2026-12-31",
+    "durationSec": 4
+  },
+  {
+    "key": "ui-blip",
+    "file": "ui-blip.wav",
+    "cached": true,
+    "sha256": "829a95e895e668c1edc3cc2fe7c95260d377cf530609382838dd71dc6bcc45a6",
+    "origin": "https://freesound.org/people/MATRIXXX_/sounds/657948",
+    "title": "Family Friendly Inspect Sound, UI, or In-Game Notification.wav",
+    "author": "MATRIXXX_",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "Son : MATRIXXX_, freesound.org, CC0",
+    "retrievedAt": "2026-12-31",
+    "durationSec": 0.1
+  },
+  {
+    "key": "final-chord",
+    "missing": true,
+    "query": "piano chord"
+  },
+  {
+    "key": "music-groove",
+    "missing": true,
+    "query": "electronic beat"
+  }
+]

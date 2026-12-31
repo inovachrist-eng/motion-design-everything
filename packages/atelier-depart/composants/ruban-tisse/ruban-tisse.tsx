@@ -4,7 +4,25 @@ import { AFFICHE, usePolices } from '../polices/polices.ts';
 import { camera, chemin, couleur3, croix, type Gl, moins, programme, texture, toile3d, unite } from '../relief/relief.ts';
 import { arrive, voyage } from '../rythme/rythme.ts';
 
-interface Reglages { mot: string; debut?: number; tisse?: number; duree?: number; couleurs?: string[]; fond?: string; fondBas?: string; lettres?: string; tranche?: string; epaisseur?: number; tours?: number; obturateur?: number; police?: string; angle?: number; largeur?: number; elan?: number; depart?: number }
+interface Reglages {
+  mot?: string; word?: string;
+  debut?: number; start?: number;
+  tisse?: number;
+  duree?: number; duration?: number;
+  couleurs?: string[]; colors?: string[];
+  fond?: string; background?: string;
+  fondBas?: string;
+  lettres?: string;
+  tranche?: string; edge?: string;
+  epaisseur?: number;
+  tours?: number;
+  obturateur?: number; shutter?: number;
+  police?: string; font?: string;
+  angle?: number;
+  largeur?: number; width?: number;
+  elan?: number;
+  depart?: number;
+}
 type V3 = readonly [number, number, number];
 
 const BRUIT = `float grain(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }`;
@@ -72,6 +90,7 @@ function ecrire(g: Gl, o: Outils, mot: string, police: string, largeur: number) 
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
   const x = c.getContext('2d')!;
   const m = composer(x, mot, 760, { police, poids: 800, largeur, serre: 0.045 }, 1900);
+  x.font = m.police; x.fontStretch = m.fontStretch; x.letterSpacing = m.letterSpacing;
   x.fillStyle = '#fff';
   for (const l of m.lettres) x.fillText(l.signe, 1024 + l.x, 512 + m.hauteur / 2);
   o.image = texture(g, c, o.image); o.traits = m.lettres.map((l) => ({ ...l, x: l.x * U, largeur: l.largeur * U })); o.dim = [2048 * U, 1024 * U]; o.cle = cle;
@@ -92,7 +111,22 @@ export function trajet(lettres: Lettre[], tours = 2.5, haut = 1.5, profondeur = 
 }
 
 export function dessinerRuban(ctx: Ctx, t: number, r: Reglages) {
-  const { mot, debut = 0, tisse = 2, duree = 4, couleurs = ['#ff3b1f', '#ff8a1e', '#ffc93c'], fond = '#2b37ff', fondBas = '#1420b8', lettres = '#fff6e6', tranche = '#c9b9a2', epaisseur = 0.25, tours = 2.5, police = AFFICHE, angle = 1, largeur = 86, elan = 0, depart = 0 } = r;
+  const mot = r.mot ?? r.word ?? '';
+  const debut = r.debut ?? r.start ?? 0;
+  const tisse = r.tisse ?? 2;
+  const duree = r.duree ?? r.duration ?? 4;
+  const couleurs = r.couleurs ?? r.colors ?? ['#ff3b1f', '#ff8a1e', '#ffc93c'];
+  const fond = r.fond ?? r.background ?? '#2b37ff';
+  const fondBas = r.fondBas ?? '#1420b8';
+  const lettres = r.lettres ?? '#fff6e6';
+  const tranche = r.tranche ?? r.edge ?? '#c9b9a2';
+  const epaisseur = r.epaisseur ?? 0.25;
+  const tours = r.tours ?? 2.5;
+  const police = r.police ?? r.font ?? AFFICHE;
+  const angle = r.angle ?? 1;
+  const largeur = r.largeur ?? r.width ?? 86;
+  const elan = r.elan ?? 0;
+  const depart = r.depart ?? 0;
   const [l, h] = [ctx.canvas.width, ctx.canvas.height];
   const g = toile3d(l, h), o = prepare(g);
   ecrire(g, o, mot, police, largeur);
@@ -154,7 +188,9 @@ export function dessinerRuban(ctx: Ctx, t: number, r: Reglages) {
 
 export default function RubanTisse({ t, ...r }: Reglages & { t: number }) {
   usePolices();
-  const q = t - (r.debut ?? 0);
-  const ref = useToile((ctx) => flou(ctx, t, (c, s) => dessinerRuban(c, s, r), q > 0 && q < (r.duree ?? 4) ? 7 : 1, r.obturateur ?? 1 / 60));
+  const debut = r.debut ?? r.start ?? 0;
+  const q = t - debut;
+  const fin = debut + (r.duree ?? r.duration ?? 4);
+  const ref = useToile((ctx) => flou(ctx, t, (c, s) => dessinerRuban(c, s, r), q > 0 && q < (r.duree ?? r.duration ?? 4) ? 7 : 1, r.obturateur ?? r.shutter ?? 1 / 60, [debut, fin]));
   return <canvas ref={ref} style={plein} />;
 }

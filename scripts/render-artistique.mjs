@@ -263,29 +263,41 @@ export function buildSceneAudioPlan(opts) {
 
 /**
  * Pure FFmpeg filter builder for act-scoped background soundbeds with smooth fade-in/out & ducking.
+ * Supports optional `fadeIn`/`fadeOut` (falling back to `fadeSec`), `start`/`end` seconds (overriding or
+ * refining `fromScene`/`toScene`), and `loop` (boolean, default `true`).
  * `sceneTimings`: Array<{ id: string; startSec: number; durationSec: number }>.
  */
+function resolveSoundbedWindow(sb, byId) {
+  if (!sb?.src) return null;
+  const from = sb.fromScene ? byId.get(sb.fromScene) : undefined;
+  const to = sb.toScene ? byId.get(sb.toScene) : undefined;
+  const hasStart = typeof sb.start === 'number' && Number.isFinite(sb.start);
+  const hasEnd = typeof sb.end === 'number' && Number.isFinite(sb.end);
+  if (!hasStart && !from) return null;
+  if (!hasEnd && !to) return null;
+  const startSec = Math.max(0, hasStart ? sb.start : from.startSec);
+  const rawEnd = hasEnd ? sb.end : to.startSec + to.durationSec;
+  const endSec = Math.max(startSec + 0.5, rawEnd);
+  const baseFade = Math.max(0.2, sb.fadeSec ?? 1.2);
+  const fadeIn = Math.max(0, sb.fadeIn ?? baseFade);
+  const fadeOut = Math.max(0, sb.fadeOut ?? baseFade);
+  return {
+    src: sb.src,
+    startSec,
+    durationSec: endSec - startSec,
+    volume: sb.volume ?? 0.14,
+    fadeIn,
+    fadeOut,
+    loop: sb.loop !== false,
+  };
+}
+
 export function buildSoundbedsFilterComplex(soundbeds, sceneTimings) {
   if (!Array.isArray(soundbeds) || soundbeds.length === 0 || !Array.isArray(sceneTimings) || sceneTimings.length === 0) {
     return null;
   }
   const byId = new Map(sceneTimings.map((s) => [s.id, s]));
-  const valid = [];
-  for (const sb of soundbeds) {
-    if (!sb.src) continue;
-    const from = byId.get(sb.fromScene);
-    const to = byId.get(sb.toScene);
-    if (!from || !to) continue;
-    const startSec = Math.max(0, from.startSec);
-    const endSec = Math.max(startSec + 0.5, to.startSec + to.durationSec);
-    valid.push({
-      src: sb.src,
-      startSec,
-      durationSec: endSec - startSec,
-      volume: sb.volume ?? 0.14,
-      fadeSec: Math.max(0.2, sb.fadeSec ?? 1.2),
-    });
-  }
+  const valid = soundbeds.map((sb) => resolveSoundbedWindow(sb, byId)).filter(Boolean);
   if (valid.length === 0) return null;
 
   const inputs = [];
@@ -293,12 +305,13 @@ export function buildSoundbedsFilterComplex(soundbeds, sceneTimings) {
   const bedLabels = [];
   valid.forEach((b, i) => {
     const inIdx = 1 + i;
-    inputs.push('-stream_loop', '-1', '-i', b.src);
+    if (b.loop) inputs.push('-stream_loop', '-1', '-i', b.src);
+    else inputs.push('-i', b.src);
     const delayMs = Math.round(b.startSec * 1000);
-    const fadeOutSt = Math.max(0, b.durationSec - b.fadeSec).toFixed(2);
+    const fadeOutSt = Math.max(0, b.durationSec - b.fadeOut).toFixed(2);
     const dStr = b.durationSec.toFixed(3);
     chains.push(
-      `[${inIdx}:a]atrim=0:${dStr},asetpts=PTS-STARTPTS,volume=${b.volume},afade=t=in:st=0:d=${b.fadeSec.toFixed(2)},afade=t=out:st=${fadeOutSt}:d=${b.fadeSec.toFixed(2)},adelay=${delayMs}|${delayMs}[bed${i}]`,
+      `[${inIdx}:a]atrim=0:${dStr},asetpts=PTS-STARTPTS,volume=${b.volume},afade=t=in:st=0:d=${b.fadeIn.toFixed(2)},afade=t=out:st=${fadeOutSt}:d=${b.fadeOut.toFixed(2)},adelay=${delayMs}|${delayMs}[bed${i}]`,
     );
     bedLabels.push(`[bed${i}]`);
   });
@@ -315,9 +328,128 @@ export function buildSoundbedsFilterComplex(soundbeds, sceneTimings) {
 }
 
 /**
- * Computes deduplicated preview timestamps for a scene (max 6 shots/scene).
- * If `previewAt` is non-empty, uses those explicit seconds.
- * Otherwise merges `previewPct` (default 15,30,50,70,90 for 3D / 15,50,85 for 2D) with cue `atSec`.
+ * Pure FFmpeg filter builder for merging a batch of scene clips with `concat`/`xfade`.
+ * Normalizes every input stream to `fps=${fps},settb=1/${fps}` and re-pins `settb=1/${fps}` after
+ * every `concat` node before any subsequent `xfade` to prevent timebase mismatch crashes.
+ */
+export function buildXfadeBatchFilter({
+  jobs,
+  fps,
+  xfadeMap = {},
+  camToXfade = {},
+  defaultTransition = { type: 'dissolve', duration: 0.4 },
+  hasAudio = true,
+}) {
+  const filters = [];
+  for (let i = 0; i < jobs.length; i++) {
+    filters.push(`[${i}:v]fps=${fps},settb=1/${fps}[nv${i}]`);
+    if (hasAudio) filters.push(`[${i}:a]aresample=async=1:first_pts=0[na${i}]`);
+  }
+  let offset = Number(jobs[0]?.exactDurationSec || 0);
+  let prevV = 'nv0';
+  let prevA = 'na0';
+  let allCuts = true;
+
+  for (let i = 1; i < jobs.length; i++) {
+    const j = jobs[i];
+    const outV = i === jobs.length - 1 ? 'vout' : `v${i}`;
+    const outA = i === jobs.length - 1 ? 'aout' : `a${i}`;
+    if (hasAudio) {
+      const tr = j.scene?.transition || defaultTransition || { type: 'dissolve', duration: 0.4 };
+      const trName = xfadeMap[tr.type] || 'fade';
+      const trDur = transitionSec(tr);
+      if (trDur === 0) {
+        filters.push(`[${prevV}][${prevA}][nv${i}][na${i}]concat=n=2:v=1:a=1[${outV}_c][${outA}]`);
+        filters.push(`[${outV}_c]settb=1/${fps}[${outV}]`);
+        prevV = outV;
+        prevA = outA;
+        offset += Number(j.exactDurationSec || 0);
+        continue;
+      }
+      allCuts = false;
+      const xfadeOffset = Math.max(0.1, offset - trDur);
+      filters.push(
+        `[${prevV}][nv${i}]xfade=transition=${trName}:duration=${trDur.toFixed(2)}:offset=${xfadeOffset.toFixed(4)}[${outV}]`,
+      );
+      filters.push(`[${prevA}][na${i}]acrossfade=d=${trDur.toFixed(2)}:c1=tri:c2=tri[${outA}]`);
+      prevV = outV;
+      prevA = outA;
+      offset = xfadeOffset + Number(j.exactDurationSec || 0);
+    } else {
+      const trType = j.scene?.transition?.type;
+      const prevOverlapFrames = Number(jobs[i - 1]?.overlapOutFrames || 0);
+      if (trType === 'cut' || prevOverlapFrames <= 0) {
+        filters.push(`[${prevV}][nv${i}]concat=n=2:v=1:a=0,settb=1/${fps}[${outV}]`);
+        prevV = outV;
+        offset += Number(j.exactDurationSec || 0);
+        continue;
+      }
+      allCuts = false;
+      const trName =
+        (trType && xfadeMap[trType]) ||
+        camToXfade[j.scene?.cameraMove] ||
+        'smoothleft';
+      const trDur = prevOverlapFrames / fps;
+      const xfadeOffset = Math.max(0.04, offset - trDur);
+      filters.push(
+        `[${prevV}][nv${i}]xfade=transition=${trName}:duration=${trDur.toFixed(4)}:offset=${xfadeOffset.toFixed(4)}[${outV}]`,
+      );
+      prevV = outV;
+      offset = xfadeOffset + Number(j.exactDurationSec || 0);
+    }
+  }
+
+  const exactBatchDur = offset.toFixed(4);
+  if (hasAudio) {
+    filters.push(`[${prevA}]aresample=async=1:first_pts=0,apad=whole_dur=${exactBatchDur},atrim=0:${exactBatchDur}[aexact]`);
+  }
+  return { filterComplex: filters.join(';'), exactBatchDur, allCuts };
+}
+
+/**
+ * Pure FFmpeg mastering audio-filter builder with optional two-pass loudnorm (safely clamped),
+ * 4x-oversampled -2.0 dBFS brickwall limiter (`aresample=192000,alimiter=limit=0.794,...`) so
+ * post-AAC true peak stays strictly <= -1.0 dBTP, and smooth global end fade-out.
+ */
+export function buildLoudnessFilter({ targetLufs = -16, measured = null, durationSec = 0, fadeOutSec = 0.4 } = {}) {
+  const parts = [];
+  const target = Math.max(-24, Math.min(-10, Number(targetLufs ?? -16)));
+  if (measured && Number.isFinite(Number(measured.input_i))) {
+    const mi = Number(measured.input_i);
+    const mtp = Number(measured.input_tp);
+    const mlra = Number(measured.input_lra);
+    const mth = Number(measured.input_thresh);
+    const off = Number(measured.target_offset);
+    if (
+      mi >= -99 && mi <= 0 &&
+      Number.isFinite(mtp) && mtp >= -99 && mtp <= 99 &&
+      Number.isFinite(mlra) && mlra >= 0 && mlra <= 99 &&
+      Number.isFinite(mth) && mth >= -99 && mth <= 0 &&
+      Number.isFinite(off)
+    ) {
+      const norm = `loudnorm=I=${target}:TP=-1.5:LRA=11`;
+      parts.push(
+        `${norm}:measured_I=${mi}:measured_TP=${mtp}:measured_LRA=${mlra}:measured_thresh=${mth}:offset=${off}:linear=true`,
+      );
+    } else {
+      // Out-of-range measured_I (e.g. > 0 on clipped hot audio) crashes FFmpeg 2-pass loudnorm.
+      parts.push(`loudnorm=I=${target}:TP=-1.5:LRA=11`);
+    }
+  }
+  const fadeD = Math.max(0, Number(fadeOutSec ?? 0.4));
+  if (fadeD > 0 && Number(durationSec) > 0) {
+    parts.push(`afade=t=out:st=${Math.max(0, Number(durationSec) - fadeD).toFixed(3)}:d=${fadeD.toFixed(3)}:curve=exp`);
+  }
+  parts.push('aresample=192000');
+  parts.push('alimiter=limit=0.794:level=disabled:attack=2:release=40');
+  parts.push('aresample=48000');
+  return parts.join(',');
+}
+
+/**
+ * Computes deduplicated preview timestamps for a scene.
+ * If `previewAt` is non-empty, uses those explicit seconds (up to 12 frames so `around` strips stay intact).
+ * Otherwise merges `previewPct` (default 15,30,50,70,90 for 3D / 15,50,85 for 2D) with cue `atSec` (max 6).
  */
 export function buildPreviewShotTimes({ durationSec, is3d = false, previewAt = [], previewPct = [], cues = [] }) {
   const dur = Math.max(0.1, Number(durationSec || 4));
@@ -326,7 +458,7 @@ export function buildPreviewShotTimes({ durationSec, is3d = false, previewAt = [
       .map(Number)
       .filter((t) => Number.isFinite(t) && t >= 0 && t < dur)
       .sort((a, b) => a - b)
-      .slice(0, 6);
+      .slice(0, 12);
   }
   const pcts = previewPct.length > 0 ? previewPct : is3d ? [15, 30, 50, 70, 90] : [15, 50, 85];
   const merged = [
@@ -374,21 +506,7 @@ export function buildWholeFilmAudioMixPlan({
   const hasBeds = Array.isArray(soundbeds) && soundbeds.length > 0 && Array.isArray(sceneTimings) && sceneTimings.length > 0;
   const byId = new Map(sceneTimings.map((s) => [s.id, s]));
   const validBeds = hasBeds
-    ? soundbeds
-        .filter((sb) => sb.src && byId.has(sb.fromScene) && byId.has(sb.toScene))
-        .map((sb) => {
-          const from = byId.get(sb.fromScene);
-          const to = byId.get(sb.toScene);
-          const startSec = Math.max(0, from.startSec);
-          const endSec = Math.max(startSec + 0.5, to.startSec + to.durationSec);
-          return {
-            src: sb.src,
-            startSec,
-            durationSec: endSec - startSec,
-            volume: sb.volume ?? 0.14,
-            fadeSec: Math.max(0.2, sb.fadeSec ?? 1.2),
-          };
-        })
+    ? soundbeds.map((sb) => resolveSoundbedWindow(sb, byId)).filter(Boolean)
     : [];
   const validSfx = sfxEvents.filter((ev) => ev.file);
 
@@ -419,12 +537,13 @@ export function buildWholeFilmAudioMixPlan({
     const bedLabels = [];
     validBeds.forEach((b, i) => {
       const idx = inCursor++;
-      inputs.push('-stream_loop', '-1', '-i', b.src);
+      if (b.loop) inputs.push('-stream_loop', '-1', '-i', b.src);
+      else inputs.push('-i', b.src);
       const delayMs = Math.round(b.startSec * 1000);
-      const fadeOutSt = Math.max(0, b.durationSec - b.fadeSec).toFixed(2);
+      const fadeOutSt = Math.max(0, b.durationSec - b.fadeOut).toFixed(2);
       const dStr = b.durationSec.toFixed(3);
       chains.push(
-        `[${idx}:a]atrim=0:${dStr},asetpts=PTS-STARTPTS,volume=${b.volume},afade=t=in:st=0:d=${b.fadeSec.toFixed(2)},afade=t=out:st=${fadeOutSt}:d=${b.fadeSec.toFixed(2)},adelay=${delayMs}|${delayMs}[wf_bed${i}]`,
+        `[${idx}:a]atrim=0:${dStr},asetpts=PTS-STARTPTS,volume=${b.volume},afade=t=in:st=0:d=${b.fadeIn.toFixed(2)},afade=t=out:st=${fadeOutSt}:d=${b.fadeOut.toFixed(2)},adelay=${delayMs}|${delayMs}[wf_bed${i}]`,
       );
       bedLabels.push(`[wf_bed${i}]`);
     });
@@ -486,11 +605,10 @@ export function buildWholeFilmAudioMixPlan({
  * Whole-film final loudness mastering pass (target LUFS, true peak -1.0 dBTP via linear gain + alimiter).
  * Safe no-op on silent films.
  */
-function applyFinalLoudnessMastering(outMp4, targetLufs, ffThreads) {
+function applyFinalLoudnessMastering(outMp4, targetLufs, ffThreads, fadeOutSec = 0.3) {
   const target = Math.max(-24, Math.min(-10, Number(targetLufs ?? -16)));
   // Two passes of loudnorm: the film is measured, then brought to the target in a straight line, true peaks
-  // kept under −1.5 dBTP so the AAC encoding stays under −1. A plain gain and a sample limiter let the
-  // encoded file reach 0 dBFS and miss the target by a decibel.
+  // kept under −1.5 dBTP via both loudnorm and alimiter so AAC encoding stays safely below −1.0 dBTP.
   const norm = `loudnorm=I=${target}:TP=-1.5:LRA=11`;
   const first = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-threads', ffThreads, '-i', outMp4, '-vn', '-af', `${norm}:print_format=json`, '-f', 'null', '-'], {
     encoding: 'utf8',
@@ -502,12 +620,12 @@ function applyFinalLoudnessMastering(outMp4, targetLufs, ffThreads) {
   try { m = json ? JSON.parse(json[0]) : null; } catch { m = null; }
   const measured = m ? Number(m.input_i) : null;
   if (measured === null || !Number.isFinite(measured) || measured <= -60) return { applied: false, measuredLufs: measured, targetLufs: target };
-  if (Math.abs(target - measured) < 0.2 && Number(m.input_tp) <= -1) return { applied: false, measuredLufs: measured, targetLufs: target, gainDb: 0 };
+  if (Math.abs(target - measured) < 0.2 && Number(m.input_tp) <= -1.5) return { applied: false, measuredLufs: measured, targetLufs: target, gainDb: 0 };
   // The pictures set the length: the sound ends with them.
   const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', outMp4], { encoding: 'utf8' });
   const duration = Number(String(probe.stdout || '').trim()) || 0;
   const tmpOut = `${outMp4}.master.mp4`;
-  const correct = `${norm}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
+  const af = buildLoudnessFilter({ targetLufs: target, measured: m, durationSec: duration, fadeOutSec });
   const res = spawnSync(
     'ffmpeg',
     [
@@ -515,7 +633,7 @@ function applyFinalLoudnessMastering(outMp4, targetLufs, ffThreads) {
       '-i', outMp4,
       '-map', '0:v:0', '-map', '0:a:0',
       '-c:v', 'copy',
-      '-af', `${correct},aresample=48000`,
+      '-af', af,
       ...(duration ? ['-t', duration.toFixed(3)] : []),
       '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
       '-movflags', '+faststart',
@@ -910,9 +1028,10 @@ async function main() {
       const nextScene = pos < activeScenes.length - 1 ? activeScenes[pos + 1].scene : null;
       const isBatchTail = batchTailPositions.has(pos);
       const nextTr = nextScene?.transition || spec.direction?.defaultTransition;
+      const nextTrDur = nextTr && nextTr.type !== 'cut' ? transitionSec(nextTr) : 0;
       const overlapOutFrames =
-        !isBatchTail && nextScene && nextTr && nextTr.type !== 'cut' && Number(nextTr.duration ?? 0) > 0
-          ? Math.min(Math.floor(nominalFrames * 0.4), Math.round(Math.min(0.5, Number(nextTr.duration)) * fps))
+        !isBatchTail && nextScene && nextTrDur > 0
+          ? Math.min(Math.floor(nominalFrames * 0.4), Math.round(nextTrDur * fps))
           : 0;
       const totalFrames = nominalFrames + overlapOutFrames;
       const exactDurationSec = totalFrames / fps;
@@ -2008,53 +2127,46 @@ async function main() {
     }
   }
 
+  function concatCopyBatch(batchJobs, outBatchPath, label) {
+    const listPath = path.join(CACHE_DIR, `concat-batch-${sha256(batchJobs.map(joinKey).join('|'))}.txt`);
+    fs.writeFileSync(
+      listPath,
+      batchJobs.map((j) => `file '${j.mp4Path.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
+      'utf8',
+    );
+    try {
+      runFfmpegAtomic(
+        ['-y', '-threads', FF_THREADS, '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart'],
+        outBatchPath,
+        `${label} (copy)`,
+      );
+    } finally {
+      fs.rmSync(listPath, { force: true });
+    }
+  }
+
   function mergeBatchWithXfade(batchJobs, outBatchPath) {
     if (batchJobs.length === 1) {
       fs.copyFileSync(batchJobs[0].mp4Path, outBatchPath);
+      return;
+    }
+    const { filterComplex, exactBatchDur, allCuts } = buildXfadeBatchFilter({
+      jobs: batchJobs,
+      fps,
+      xfadeMap: XFADE_MAP,
+      defaultTransition: spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 },
+      hasAudio: true,
+    });
+    if (allCuts) {
+      concatCopyBatch(batchJobs, outBatchPath, 'scene batch concat');
       return;
     }
     const args = ['-y', '-threads', FF_THREADS];
     for (const j of batchJobs) {
       args.push('-i', j.mp4Path);
     }
-    const filters = [];
-    for (let i = 0; i < batchJobs.length; i++) {
-      filters.push(`[${i}:v]settb=AVTB,fps=${fps}[nv${i}]`);
-      filters.push(`[${i}:a]aresample=async=1:first_pts=0[na${i}]`);
-    }
-    let offset = batchJobs[0].exactDurationSec;
-    let prevV = 'nv0';
-    let prevA = 'na0';
-
-    for (let i = 1; i < batchJobs.length; i++) {
-      const tr =
-        batchJobs[i].scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 };
-      const trName = XFADE_MAP[tr.type] || 'fade';
-      const trDur = transitionSec(tr);
-      const xfadeOffset = Math.max(0.1, offset - trDur);
-      const outV = i === batchJobs.length - 1 ? 'vout' : `v${i}`;
-      const outA = i === batchJobs.length - 1 ? 'aout' : `a${i}`;
-      if (trDur === 0) {
-        filters.push(`[${prevV}][${prevA}][nv${i}][na${i}]concat=n=2:v=1:a=1[${outV}][${outA}]`);
-        prevV = outV;
-        prevA = outA;
-        offset += batchJobs[i].exactDurationSec;
-        continue;
-      }
-      filters.push(
-        `[${prevV}][nv${i}]xfade=transition=${trName}:duration=${trDur.toFixed(2)}:offset=${xfadeOffset.toFixed(4)}[${outV}]`,
-      );
-      filters.push(`[${prevA}][na${i}]acrossfade=d=${trDur.toFixed(2)}:c1=tri:c2=tri[${outA}]`);
-      prevV = outV;
-      prevA = outA;
-      offset = xfadeOffset + batchJobs[i].exactDurationSec;
-    }
-
-    const exactBatchDur = offset.toFixed(4);
-    filters.push(`[${prevA}]aresample=async=1:first_pts=0,apad=whole_dur=${exactBatchDur},atrim=0:${exactBatchDur}[aexact]`);
-
     args.push(
-      '-filter_complex', filters.join(';'),
+      '-filter_complex', filterComplex,
       '-map', '[vout]',
       '-map', '[aexact]',
       ...buildVideoEncoderArgs(VIDEO_ENCODER, profile, FF_THREADS),
@@ -2070,6 +2182,8 @@ async function main() {
     runFfmpegAtomic(args, outBatchPath, 'scene batch merge');
   }
 
+  const pinnedBatchStems = [];
+  const globalFadeOutSec = Number(spec.direction?.fadeOutSec ?? spec.music?.fadeOutSec ?? 0.3);
   if (HAS_MASTER_AUDIO) {
     // Master-audio-track mode: smooth spatial xfade transitions in batches + untouched master audio (+ subtle SFX)
     const CAM_TO_XFADE = {
@@ -2085,40 +2199,21 @@ async function main() {
         fs.copyFileSync(batchJobs[0].mp4Path, outBatchPath);
         return;
       }
+      const { filterComplex, allCuts } = buildXfadeBatchFilter({
+        jobs: batchJobs,
+        fps,
+        xfadeMap: XFADE_MAP,
+        camToXfade: CAM_TO_XFADE,
+        hasAudio: false,
+      });
+      if (allCuts) {
+        concatCopyBatch(batchJobs, outBatchPath, 'video batch concat');
+        return;
+      }
       const args = ['-y', '-threads', FF_THREADS];
       for (const j of batchJobs) args.push('-i', j.mp4Path);
-      const filters = [];
-      for (let i = 0; i < batchJobs.length; i++) {
-        filters.push(`[${i}:v]settb=AVTB,fps=${fps}[nv${i}]`);
-      }
-      let offset = batchJobs[0].exactDurationSec;
-      let prevV = 'nv0';
-      for (let i = 1; i < batchJobs.length; i++) {
-        const j = batchJobs[i];
-        const trType = j.scene.transition?.type;
-        const prevOverlapFrames = Number(batchJobs[i - 1].overlapOutFrames || 0);
-        if (trType === 'cut' || prevOverlapFrames <= 0) {
-          const outV = i === batchJobs.length - 1 ? 'vout' : `v${i}`;
-          filters.push(`[${prevV}][nv${i}]concat=n=2:v=1:a=0[${outV}]`);
-          prevV = outV;
-          offset += j.exactDurationSec;
-          continue;
-        }
-        const trName =
-          (trType && XFADE_MAP[trType]) ||
-          CAM_TO_XFADE[j.scene.cameraMove] ||
-          'smoothleft';
-        const trDur = prevOverlapFrames / fps;
-        const xfadeOffset = Math.max(0.04, offset - trDur);
-        const outV = i === batchJobs.length - 1 ? 'vout' : `v${i}`;
-        filters.push(
-          `[${prevV}][nv${i}]xfade=transition=${trName}:duration=${trDur.toFixed(4)}:offset=${xfadeOffset.toFixed(4)}[${outV}]`,
-        );
-        prevV = outV;
-        offset = xfadeOffset + j.exactDurationSec;
-      }
       args.push(
-        '-filter_complex', filters.join(';'),
+        '-filter_complex', filterComplex,
         '-map', '[vout]',
         '-an',
         ...buildVideoEncoderArgs(VIDEO_ENCODER, profile, FF_THREADS),
@@ -2150,6 +2245,7 @@ async function main() {
         mergeVideoBatchWithXfade(slice, bOut);
       }
       vBatches.push(bOut);
+      pinnedBatchStems.push(`vbatch-${bHash}`);
     }
 
     const masterList = path.join(CACHE_DIR, `concat-master-${sha256(OUT_MP4)}.txt`);
@@ -2257,6 +2353,7 @@ async function main() {
         mergeBatchWithXfade(slice, batchOut);
       }
       batchPaths.push(batchOut);
+      pinnedBatchStems.push(`batch-${batchHash}`);
     }
 
     const concatListPath = path.join(CACHE_DIR, `concat-${sha256(OUT_MP4)}.txt`);
@@ -2266,14 +2363,9 @@ async function main() {
       'utf8',
     );
 
-    const soundbedTimings = [];
-    let sbCursor = 0;
-    for (const j of sceneJobs) {
-      soundbedTimings.push({ id: j.scene.id, startSec: sbCursor, durationSec: j.exactDurationSec });
-      sbCursor += j.exactDurationSec;
-    }
     const existingSoundbeds = (spec.direction?.soundbeds || []).filter((sb) => sb.src && fs.existsSync(sb.src));
     const sceneStarts = xfadeStarts(sceneJobs.map((j) => ({ durationSec: j.exactDurationSec, transition: j.scene.transition || spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 } })));
+    const soundbedTimings = sceneJobs.map((j, i) => ({ id: j.scene.id, startSec: sceneStarts[i] ?? 0, durationSec: j.exactDurationSec }));
     const cueSfxEvents = collectSceneSfxEvents(
       sceneJobs.map((j) => j.scene),
       sceneJobs.map((j) => j.exactDurationSec),
@@ -2332,14 +2424,16 @@ async function main() {
       if (catRes.status !== 0) {
         throw new Error(`FFmpeg final concat failed: ${catRes.stderr?.slice(-600)}`);
       }
-      const vDur = probeDurationSec(rawConcatPath).toFixed(4);
+      const vDurNum = probeDurationSec(rawConcatPath);
+      const vDur = vDurNum.toFixed(4);
+      const tailAf = `aresample=async=1:first_pts=0,apad=whole_dur=${vDur},atrim=0:${vDur},${buildLoudnessFilter({ durationSec: vDurNum, fadeOutSec: globalFadeOutSec })}`;
       const res = spawnSync(
         'ffmpeg',
         [
           '-y', '-threads', FF_THREADS,
           '-i', rawConcatPath,
           '-c:v', 'copy',
-          '-af', `aresample=async=1:first_pts=0,apad=whole_dur=${vDur},atrim=0:${vDur}`,
+          '-af', tailAf,
           '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
           '-t', vDur,
           '-movflags', '+faststart',
@@ -2358,8 +2452,8 @@ async function main() {
     }
   }
 
-  // Whole-film loudness mastering pass (target direction.loudness, else the one of its genre, else -16 LUFS; true peak -1.0 dBTP)
-  const mastering = applyFinalLoudnessMastering(OUT_MP4, spec.direction?.loudness ?? genreOf(spec.direction?.genre)?.loudness ?? -16, FF_THREADS);
+  // Whole-film loudness mastering pass (target direction.loudness, else the one of its genre, else -16 LUFS; true peak -1.5 dBTP + global fade-out)
+  const mastering = applyFinalLoudnessMastering(OUT_MP4, spec.direction?.loudness ?? genreOf(spec.direction?.genre)?.loudness ?? -16, FF_THREADS, globalFadeOutSec);
   // A CC BY sound, or one made by an AI, is credited: in the description of the video and in <video>.credits.txt.
   const credits = soundCredits(sceneJobs.flatMap((j) => [...(j.scene.cues || []), ...(j.scene.beats || [])])
     .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
@@ -2374,7 +2468,7 @@ async function main() {
   for (const p of soundProblems) console.warn(`[son] ${p}`);
 
   // Prune only once the film exists: an interrupted render keeps every finished scene.
-  const pinnedStems = new Set(sceneJobs.flatMap((j) => [`scene-${j.sceneKey}`, `tts-${j.audio.audioHash}`]));
+  const pinnedStems = new Set([...sceneJobs.flatMap((j) => [`scene-${j.sceneKey}`, `tts-${j.audio.audioHash}`]), ...pinnedBatchStems]);
   pruneCacheLru(CACHE_DIR, EFFECTIVE_CACHE_MB, pinnedStems);
 
   phaseMarks.push(performance.now());

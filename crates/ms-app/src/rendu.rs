@@ -6,7 +6,8 @@ use crate::lecteur::{Lecteur, Tour};
 use crate::moteur::{etape, qualite, Suivi, QUALITES};
 use crate::mouvement::eveil;
 use crate::style::{
-    self, bouton, bouton_icone, dessin, ecris, icone, l, phrase, puce, texte, touche, Teintes,
+    self, bouton, bouton_icone, dessin, ecris, espace, icone, l, phrase, puce, texte, touche,
+    Teintes,
 };
 use eframe::egui::{
     self, pos2, vec2, Area, Color32, Frame, Id, Key, Margin, Popup, PopupCloseBehavior, Pos2, Rect,
@@ -149,7 +150,8 @@ fn ligne(ui: &mut Ui, quoi: &str, nom: &str, dit: &str, ici: bool, t: &Teintes) 
         rep.id.with("vu"),
         rep.hovered() || rep.has_focus(),
     );
-    ui.painter().rect_filled(b, 9.0, t.creux.gamma_multiply(vu));
+    ui.painter()
+        .rect_filled(b, espace::RAYON_MD, t.survol.gamma_multiply(vu));
     if !quoi.is_empty() {
         dessin(
             ui.painter(),
@@ -235,6 +237,10 @@ impl Ecran {
             self.bobine = None;
         }
         let ailleurs = (self.temps - self.dernier).abs() > 0.001;
+        let glisse = ailleurs && !self.lecture;
+        let (qualite, taille_u32) =
+            crate::lecteur::taille_pour(self.mode_apercu, self.lecture, glisse, v.native());
+        v.set_taille([taille_u32[0] as usize, taille_u32[1] as usize], qualite);
         if self.lecture != self.lisait || (ailleurs && self.lecture) {
             v.va(ctx, self.temps, self.lecture);
             (self.lisait, self.dernier) = (self.lecture, self.temps);
@@ -284,19 +290,12 @@ impl Ecran {
                 t,
             );
             Popup::menu(&menu)
-                .gap(6.0)
-                .frame(
-                    Frame::new()
-                        .fill(t.surface)
-                        .corner_radius(14.0)
-                        .inner_margin(Margin::same(8))
-                        .stroke((1.0, t.filet))
-                        .shadow(ombre(120)),
-                )
+                .gap(espace::POPUP_GAP)
+                .frame(crate::menus::cadre(t))
                 .close_behavior(PopupCloseBehavior::CloseOnClick)
                 .show(|ui| {
                     ui.set_width(270.0);
-                    ui.spacing_mut().item_spacing.y = 2.0;
+                    ui.spacing_mut().item_spacing.y = espace::MENU_GAP;
                     for q in QUALITES {
                         let (nom, dit) = qualite(q);
                         let ici = q == f.qualite;
@@ -381,12 +380,12 @@ impl Ecran {
             Popup::open_id(ui.ctx(), Popup::default_response_id(&menu));
         }
         Popup::menu(&menu)
-            .gap(6.0)
+            .gap(espace::POPUP_GAP)
             .frame(crate::menus::cadre(t))
             .close_behavior(PopupCloseBehavior::CloseOnClick)
             .show(|ui| {
                 ui.set_width(300.0);
-                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.spacing_mut().item_spacing.y = espace::MENU_GAP;
                 for (nom, dit, quoi) in sorties() {
                     let va = f.video || quoi.kind == ExportKind::Projet;
                     let dit = if va {
@@ -423,15 +422,8 @@ impl Ecran {
             t,
         );
         Popup::menu(&rep)
-            .gap(6.0)
-            .frame(
-                Frame::new()
-                    .fill(t.surface)
-                    .corner_radius(14.0)
-                    .inner_margin(Margin::same(16))
-                    .stroke((1.0, t.filet))
-                    .shadow(ombre(120)),
-            )
+            .gap(espace::POPUP_GAP)
+            .frame(crate::menus::cadre(t).inner_margin(Margin::same(espace::U16 as i8)))
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_width(320.0);
@@ -501,14 +493,8 @@ impl Ecran {
             );
             touche(ui, &rep, &r.text, false, t);
             Popup::menu(&rep)
-                .gap(8.0)
-                .frame(
-                    Frame::new()
-                        .fill(t.surface)
-                        .corner_radius(14.0)
-                        .inner_margin(Margin::same(14))
-                        .shadow(ombre(120)),
-                )
+                .gap(espace::POPUP_GAP)
+                .frame(crate::menus::cadre(t).inner_margin(Margin::same(14)))
                 .show(|ui| {
                     ui.set_width(270.0);
                     // In a menu, a line is stretched to both sides: words are not.

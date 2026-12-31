@@ -175,6 +175,17 @@ export function soundFile(name: string, dir: string, cacheDir = path.resolve(pro
   return file;
 }
 
+export const SOUND_ALIASES: Record<string, string> = {
+  'sub-seismic-impact': 'impact-sub-sismique',
+  'hydraulic-piston': 'verin-hydraulique',
+  'tension-riser': 'montee-tension',
+  'heavy-metal-clang': 'choc-metal-lourd',
+  'cinematic-whoosh': 'whoosh-cinematique',
+  'impulse-128': 'impulsion-128',
+  'pulse-100': 'pulsation-100',
+  'urban-wind-ambience': 'ambiance-ville-vent',
+};
+
 /**
  * Resolves a cue sound in order:
  * 1. Project relative file (`./...`),
@@ -198,20 +209,25 @@ export function resolveCueSound(
   }
   const safeId = /^[a-z0-9][a-z0-9_-]*$/i.test(cueSfx) ? cueSfx : undefined;
   if (safeId) {
-    if (specDir) {
-      for (const ext of ['.mp3', '.wav']) {
-        const candidate = path.join(specDir, 'atelier', safeId, `${safeId}${ext}`);
-        if (fs.existsSync(candidate)) return candidate;
+    const candidateIds = Object.hasOwn(SOUND_ALIASES, safeId)
+      ? [safeId, SOUND_ALIASES[safeId]!]
+      : [safeId];
+    for (const id of candidateIds) {
+      if (specDir) {
+        for (const ext of ['.mp3', '.wav']) {
+          const candidate = path.join(specDir, 'atelier', id, `${id}${ext}`);
+          if (fs.existsSync(candidate)) return candidate;
+        }
+        // A sound kept by sound_keep is named after its file: the item holds one sound, whatever its name.
+        const dir = path.join(specDir, 'atelier', id);
+        const any = fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => AUDIO_FILE.test(f)) : undefined;
+        if (any) return path.join(dir, any);
       }
-      // A sound kept by sound_keep is named after its file: the item holds one sound, whatever its name.
-      const dir = path.join(specDir, 'atelier', safeId);
-      const any = fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => AUDIO_FILE.test(f)) : undefined;
-      if (any) return path.join(dir, any);
-    }
-    if (opts.repoRoot) {
-      for (const ext of ['.mp3', '.wav']) {
-        const candidate = path.join(opts.repoRoot, 'packages', 'atelier-depart', 'sons', safeId, `${safeId}${ext}`);
-        if (fs.existsSync(candidate)) return candidate;
+      if (opts.repoRoot) {
+        for (const ext of ['.mp3', '.wav']) {
+          const candidate = path.join(opts.repoRoot, 'packages', 'atelier-depart', 'sons', id, `${id}${ext}`);
+          if (fs.existsSync(candidate)) return candidate;
+        }
       }
     }
   }

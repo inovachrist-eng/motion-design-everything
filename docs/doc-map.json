@@ -68,6 +68,12 @@
       "codePrefixes": ["crates/ms-mde-lang/src/artistique/", "crates/ms-mde-lang/tests/artistique", "scripts/artistique-attendus.mjs", "packages/artistique/src/validate.ts"],
       "severity": "mandatory",
       "docs": ["docs/architecture/artistique-rust.md"]
+    },
+    {
+      "name": "Pure-Rust Audio & 2D Engines",
+      "codePrefixes": ["crates/ms-audio/", "crates/ms-2d/"],
+      "severity": "recommended",
+      "docs": ["docs/ARCHITECTURE.md", "docs/MCP_SPECIFICATION.md"]
     }
   ]
 }

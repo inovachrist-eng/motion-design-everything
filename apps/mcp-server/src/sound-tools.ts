@@ -93,14 +93,20 @@ export function registerSoundTools(server: McpServer, deps: SoundToolDeps = {}):
     query: z.string().min(2).max(120), limit: z.number().int().min(1).max(12).optional(),
   }, async ({ query, limit }) => {
     try {
-      const mine = await known(query, limit ?? 6, 'son').catch(() => []);
+      const mine = (await known(query, limit ?? 6, 'son').catch(() => [])).map((c) => ({
+        id: c.id,
+        name: c.name,
+        summary: c.summary,
+        ...(c.licence ? { licence: c.licence } : {}),
+        ...(c.why ? { why: c.why } : {}),
+      }));
       const may = mayAskOpenverse();
       const found = await searchMedia(query, { kind: 'audio', limit: 24, ...(may.ok ? {} : { source: 'commons' as const }) });
       const items = rankSounds(found.items).slice(0, limit ?? 8).map(({ thumbnail: _t, kind: _k, ...m }) => m);
       return reply({
         atelier: mine, found: items,
         ...(found.problems.length || !may.ok ? { problems: [...found.problems, ...(may.ok ? [] : [may.wait])] } : {}),
-        next: [mine.length ? 'atelier_use an id of the atelier, then cue <second> <id>' : '', items.length ? 'sound_keep the id of a found sound: downloaded with its licence, measured, kept in the atelier' : '', 'Nothing fits: other words (the object, the gesture, the material), or sound_make'].filter(Boolean).join('. '),
+        next: 'Use atelier_use + cue for atelier ids, sound_keep for catalogue ids, or sound_make if nothing fits.',
       });
     } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });

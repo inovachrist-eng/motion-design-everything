@@ -3,7 +3,22 @@ import { borne, composer, coup, flou, lettre } from '../gestes/gestes.ts';
 import { AFFICHE, usePolices } from '../polices/polices.ts';
 import { arrive } from '../rythme/rythme.ts';
 
-interface Reglages { mots?: { mot: string; a: number }[]; debut?: number; vitesse?: number; accelere?: number; tour?: number; forme?: 'rond' | 'carre' | 'mixte'; couleurs?: string[]; ecart?: number; decalage?: number; police?: string; taille?: number; obturateur?: number; encre?: string; ouvre?: number; ferme?: number; couleurFin?: string }
+interface Reglages {
+  mots?: { mot: string; a: number }[]; words?: { mot: string; a: number }[];
+  debut?: number; start?: number;
+  vitesse?: number; speed?: number;
+  accelere?: number; tour?: number;
+  forme?: 'rond' | 'carre' | 'mixte';
+  couleurs?: string[]; colors?: string[];
+  ecart?: number; decalage?: number;
+  police?: string; font?: string;
+  taille?: number; size?: number;
+  obturateur?: number; shutter?: number;
+  encre?: string; ink?: string;
+  ouvre?: number; open?: number;
+  ferme?: number; close?: number;
+  couleurFin?: string; endColor?: string;
+}
 
 /** Le mot séparé en rouge, vert et bleu, qui se recolle : le coup du temps fort. */
 export function eclatCouleur(c: Ctx, force: number, dessin: (c: Ctx) => void, encre: string) {
@@ -14,7 +29,21 @@ export function eclatCouleur(c: Ctx, force: number, dessin: (c: Ctx) => void, en
 }
 
 export function dessinerTunnel(ctx: Ctx, t: number, r: Reglages) {
-  const { mots = [], debut = 0, vitesse = 1.5, accelere = 0, tour = 0.16, forme = 'mixte', couleurs = ['#ff3b1f', '#17130f', '#ffc93c', '#2b37ff', '#fff6e6'], ecart = 1.55, decalage = 0.06, police = AFFICHE, taille = 420, encre = '#ffffff', ouvre, ferme, couleurFin = '#f4ede0' } = r;
+  const mots = r.mots ?? r.words ?? [];
+  const debut = r.debut ?? r.start ?? 0;
+  const vitesse = r.vitesse ?? r.speed ?? 1.5;
+  const accelere = r.accelere ?? 0;
+  const tour = r.tour ?? 0.16;
+  const forme = r.forme ?? 'mixte';
+  const couleurs = r.couleurs ?? r.colors ?? ['#ff3b1f', '#17130f', '#ffc93c', '#2b37ff', '#fff6e6'];
+  const ecart = r.ecart ?? 1.55;
+  const decalage = r.decalage ?? 0.06;
+  const police = r.police ?? r.font ?? AFFICHE;
+  const taille = r.taille ?? r.size ?? 420;
+  const encre = r.encre ?? r.ink ?? '#ffffff';
+  const ouvre = r.ouvre ?? r.open;
+  const ferme = r.ferme ?? r.close;
+  const couleurFin = r.couleurFin ?? r.endColor ?? '#f4ede0';
   const [l, h] = [ctx.canvas.width, ctx.canvas.height];
   const q = Math.max(0, t - debut);
   const avance = vitesse * q + 0.5 * accelere * q * q;
@@ -53,6 +82,7 @@ export function dessinerTunnel(ctx: Ctx, t: number, r: Reglages) {
   ctx.save(); ctx.translate(l / 2, h / 2);
   const s = (0.35 + 0.65 * p) * (1 + 0.05 * (t - m.a)) * (1 + part * 1.6); ctx.scale(s, s); ctx.globalAlpha = 1 - part;
   const mot = composer(ctx, m.mot, taille * (h / 1080), { police, poids: 800, largeur: 86 }, l * 0.84);
+  ctx.font = mot.police; ctx.fontStretch = mot.fontStretch; ctx.letterSpacing = mot.letterSpacing;
   const ecrire = (c: Ctx) => mot.lettres.forEach((x) => { c.save(); c.translate(x.x + x.largeur / 2, mot.hauteur / 2); lettre(c, x); c.restore(); });
   // Le mot flotte devant le puits.
   ctx.fillStyle = 'rgb(0 0 0 / 0.07)';
@@ -62,8 +92,9 @@ export function dessinerTunnel(ctx: Ctx, t: number, r: Reglages) {
   fermer();
 }
 
-export default function TunnelDeFormes({ t, ...r }: Reglages & { t: number }) {
+export default function TunnelDeFormes({ t, duree, duration, ...r }: Reglages & { t: number; duree?: number; duration?: number }) {
   usePolices();
-  const ref = useToile((ctx) => flou(ctx, t, (c, s) => dessinerTunnel(c, s, r), 8, r.obturateur ?? 1 / 60));
+  const fin = duree ?? duration ?? Infinity;
+  const ref = useToile((ctx) => flou(ctx, t, (c, s) => dessinerTunnel(c, s, r), 8, r.obturateur ?? r.shutter ?? 1 / 60, [r.debut ?? r.start ?? 0, fin]));
   return <canvas ref={ref} style={plein} />;
 }

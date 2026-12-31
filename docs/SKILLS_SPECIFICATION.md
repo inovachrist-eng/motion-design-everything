@@ -43,4 +43,5 @@ Claude Code reads only `.claude/skills`: the pointer therefore remains necessary
 - `.agents/skills/artistique-sdk/SKILL.md` no longer documents a JSON film contract (`ArtistiqueVideoSpec`); films are written in `film.mdsl` via the `mde` skill.
 - Links are relative, never to a disk. A test checks it.
 - A rule is written in only one place.
+- Since 0.7.6, `settings.md`, `son.md`, `showreel.md`, `film-mdsl.md`, `scene-3d.md`, and `scene-hdr.md` document canonical English names (sound IDs, Atelier aliases, `duration`/`beat`/`time`, WGSL `fn shape`/`fn shade`/`TAU`/`hash3`, and 3D `anchor`/`pivot`/`plane`/`holes`).
 - `format.md` and `catalog.llm.md` are generated: `npm run docs:sync`.

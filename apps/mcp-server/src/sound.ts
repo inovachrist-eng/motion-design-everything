@@ -1,10 +1,44 @@
 /** What can be known of a sound without hearing it: how loud, where it is silent, whether it is cut. Said in a few lines. */
 import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const round = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+/** Locates the native pure-Rust `ms-audio` binary if available. */
+export function findMsAudioBin(): string | null {
+  const exe = process.platform === 'win32' ? 'ms-audio.exe' : 'ms-audio';
+  const candidates = [
+    process.env.MDE_MS_AUDIO,
+    path.join(REPO_ROOT, 'target', 'release', exe),
+    path.join(REPO_ROOT, 'target', 'debug', exe),
+  ].filter((p): p is string => Boolean(p));
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+interface MsAudioAnalysis {
+  duration_sec: number;
+  sample_rate: number;
+  channels: number;
+  loudness_lufs: number | null;
+  true_peak_db: number | null;
+  sub_bass_db: number | null;
+  low_hits: number[];
+  high_hits: number[];
+  shape: string;
+  silences: [number, number][];
+  abrupt_end: boolean;
+  warnings: string[];
+  elapsed_ms: number;
+}
 
 export interface Heard {
   seconds: number; loudness_lufs: number | null; peak_db: number | null;
@@ -47,6 +81,10 @@ export function parseBand(text: string): BandReading {
 
   const hits: number[] = [];
   let lastHit = -1;
+  if (frames[0]![1] > -36) {
+    hits.push(round2(frames[0]![0]));
+    lastHit = frames[0]![0];
+  }
   for (let i = 1; i < frames.length; i++) {
     const [nowT, nowDb] = frames[i]!;
     const prevDb = frames[i - 1]![1];
@@ -54,7 +92,7 @@ export function parseBand(text: string): BandReading {
     if (nowDb > -36 && nowDb - prevDb >= 8 && nowT - lastHit >= 0.14) {
       hits.push(round2(nowT));
       lastHit = nowT;
-      if (hits.length >= 16) break;
+      if (hits.length >= 512) break;
     }
   }
   return { meanDb, hits };
@@ -118,7 +156,7 @@ export function read(
   const cut = last(/lavfi\.astats\.Overall\.RMS_level=(-?[\d.]+)/g);
   const to_fix = [
     ...(loud === null || loud < -60 ? ['Nothing is heard: the sound is missing or silent'] : loud < -18 ? [`Too quiet: raise it by ${round(-15 - loud)} dB (aim at -16 to -14 LUFS)`] : loud > -13 ? [`Too loud: lower it by ${round(loud + 15)} dB`] : []),
-    ...(top !== null && top > -0.9 ? ['The peak is over -1 dB: it may crackle'] : []),
+    ...(top !== null && top > -1.0 ? ['The peak is over -1 dB: it may crackle'] : []),
     ...(cut !== null && cut > -32 ? ['The sound stops at once at the end: add a fade of 0.3 s'] : []),
   ];
   const low_hits = extra?.low?.hits ?? [];
@@ -141,7 +179,44 @@ export function read(
   };
 }
 
+export type SoundReading = Heard;
+
+/** Runs the pure-Rust `ms-audio analyze` binary and maps its output to the `Heard` / `SoundReading` shape. */
+export async function readWithMsAudio(file: string, opts?: { cues?: number[] }): Promise<Heard> {
+  const bin = findMsAudioBin();
+  if (!bin) throw new Error('ms-audio binary not found');
+  const { stdout } = await run(bin, ['analyze', file], { timeout: 120_000, maxBuffer: 50e6 });
+  const data = JSON.parse(stdout) as MsAudioAnalysis;
+  const seconds = round(data.duration_sec);
+  const low_hits = Array.isArray(data.low_hits) ? data.low_hits : [];
+  const high_hits = Array.isArray(data.high_hits) ? data.high_hits : [];
+  const allHits = [...new Set([...low_hits, ...high_hits])].sort((a, b) => a - b);
+  const silences = (Array.isArray(data.silences) ? data.silences : []).map(([s, e]) => `${round(s)}-${round(e)}`);
+  return {
+    seconds,
+    loudness_lufs: data.loudness_lufs,
+    peak_db: data.true_peak_db,
+    shape: data.shape,
+    step_sec: 0.2,
+    silences: silences.slice(0, 12),
+    to_fix: Array.isArray(data.warnings) ? data.warnings : [],
+    heard_by_nobody: true,
+    sub_bass_db: data.sub_bass_db,
+    low_hits,
+    high_hits,
+    sync_warnings: checkSync(opts?.cues, allHits),
+    five_moments: fiveMoments(seconds, allHits, silences),
+  };
+}
+
 export async function soundOf(file: string, opts?: { cues?: number[] }): Promise<Heard> {
+  if (findMsAudioBin()) {
+    try {
+      return await readWithMsAudio(file, opts);
+    } catch {
+      // Fall back cleanly to FFmpeg path on any ms-audio error.
+    }
+  }
   const ask = (args: string[]) => run('ffmpeg', ['-hide_banner', '-nostats', ...args], { timeout: 120_000, maxBuffer: 50e6 }).then((r) => r.stderr);
   const band = (filter: string) => run('ffmpeg', [
     '-hide_banner', '-nostats', '-v', 'error', '-i', file, '-vn',

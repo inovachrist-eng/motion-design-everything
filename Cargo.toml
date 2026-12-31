@@ -17,6 +17,8 @@ members = [
     "crates/ms-colis",
     "crates/ms-maj",
     "crates/ms-style",
+    "crates/ms-audio",
+    "crates/ms-2d",
 ]
 
 [workspace.package]

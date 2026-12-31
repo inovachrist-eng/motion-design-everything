@@ -115,12 +115,49 @@ struct Totals {
     /// What was called, by the name the program gave it: how many times, milliseconds, the longest, errors.
     calls: BTreeMap<(&'static str, String), Calls>,
 }
-#[derive(Default, Clone, Copy)]
+const MAX_ROUTE_SAMPLES: usize = 512;
+
+#[derive(Default, Clone)]
 struct Calls {
     n: u64,
     ms: f64,
     longest: f64,
     wrong: u64,
+    samples: Vec<f64>,
+    next_idx: usize,
+}
+
+impl Calls {
+    fn record(&mut self, ms: f64, wrong: bool) {
+        self.n += 1;
+        self.ms += ms;
+        self.longest = self.longest.max(ms);
+        self.wrong += wrong as u64;
+        if self.samples.len() < MAX_ROUTE_SAMPLES {
+            self.samples.push(ms);
+        } else {
+            self.samples[self.next_idx] = ms;
+            self.next_idx = (self.next_idx + 1) % MAX_ROUTE_SAMPLES;
+        }
+    }
+
+    fn percentile(&self, p: f64) -> f64 {
+        if self.samples.is_empty() {
+            return 0.0;
+        }
+        let mut sorted = self.samples.clone();
+        sorted.sort_by(|a, b| a.total_cmp(b));
+        let idx = ((sorted.len() - 1) as f64 * p).round() as usize;
+        sorted[idx.min(sorted.len() - 1)]
+    }
+
+    pub fn p95_ms(&self) -> f64 {
+        self.percentile(0.95)
+    }
+
+    pub fn p99_ms(&self) -> f64 {
+        self.percentile(0.99)
+    }
 }
 struct State {
     file: File,
@@ -277,10 +314,7 @@ impl Session {
     pub fn call(&self, table: &'static str, name: &str, ms: f64, wrong: bool) {
         self.with(|s| {
             let c = s.totals.calls.entry((table, name.to_owned())).or_default();
-            c.n += 1;
-            c.ms += ms;
-            c.longest = c.longest.max(ms);
-            c.wrong += wrong as u64;
+            c.record(ms, wrong);
         });
     }
 
@@ -499,8 +533,8 @@ impl Session {
                 if *title != table {
                     let _ = write!(
                         s.file,
-                        "\r\n{title}\r\n{:<44}{:>8}{:>12}{:>12}{:>9}\r\n",
-                        "", "fois", "moyenne", "au plus", "erreurs"
+                        "\r\n{title}\r\n{:<44}{:>8}{:>12}{:>12}{:>9}{:>12}{:>12}\r\n",
+                        "", "fois", "moyenne", "au plus", "erreurs", "p95", "p99"
                     );
                     table = title;
                 }
@@ -513,9 +547,10 @@ impl Session {
                     }
                 };
                 let (mean, longest) = (ms(c.ms / c.n as f64), ms(c.longest));
+                let (p95, p99) = (ms(c.p95_ms()), ms(c.p99_ms()));
                 let _ = write!(
                     s.file,
-                    "{name:<44}{:>8}{mean:>12}{longest:>12}{:>9}\r\n",
+                    "{name:<44}{:>8}{mean:>12}{longest:>12}{:>9}{p95:>12}{p99:>12}\r\n",
                     c.n, c.wrong
                 );
             }

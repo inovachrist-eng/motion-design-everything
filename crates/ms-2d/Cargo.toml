@@ -1,0 +1,19 @@
+[package]
+name = "ms-2d"
+version.workspace = true
+edition.workspace = true
+description = "Pure-Rust 2D vector, mask, and typography renderer powered by vello_cpu and harfrust"
+
+[[bin]]
+name = "ms-2d"
+path = "src/main.rs"
+
+[dependencies]
+vello_cpu = "0.4"
+kurbo = "0.13"
+peniko = "0.6"
+harfrust = "0.15"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }

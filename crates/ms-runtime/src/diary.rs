@@ -1,19 +1,28 @@
 //! Feeds the journal of the use: what the program measures, what it reports, what the renders become.
 
 use ms_films::types::{LiveMessage, RenderStatus};
-use ms_metrics::{MetricsCollector, Session};
+use ms_metrics::{ActiveSession, MetricsCollector, Session};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::broadcast::{error::RecvError, Receiver};
 use tracing::field::{Field, Visit};
-use tracing::{Event, Level, Subscriber};
+use tracing::{span, Event, Id, Level, Subscriber};
 use tracing_subscriber::layer::Context;
+use tracing_subscriber::registry::LookupSpan;
 
 static SESSION: OnceLock<Arc<Session>> = OnceLock::new();
+static ACTIVE: OnceLock<Arc<ActiveSession>> = OnceLock::new();
 
 /// Only once the port is taken: a second copy has no use of its own to tell.
 pub fn open(data: &Path, version: &str) {
+    match ActiveSession::open(&data.join("logs"), version, None) {
+        Ok(a) => {
+            a.write_log("INFO", "ms_runtime", &format!("session opened v{version}"));
+            let _ = ACTIVE.set(a);
+        }
+        Err(e) => tracing::warn!(error = %e, "The session log folder could not be opened"),
+    }
     match Session::open(&data.join("journaux"), version) {
         Ok(s) => {
             let _ = SESSION.set(s);
@@ -22,6 +31,9 @@ pub fn open(data: &Path, version: &str) {
     }
 }
 pub fn note(what: &str, words: &str) {
+    if let Some(a) = ACTIVE.get() {
+        a.write_log("INFO", what, words);
+    }
     if let Some(s) = SESSION.get() {
         s.note(what, words);
     }
@@ -29,6 +41,12 @@ pub fn note(what: &str, words: &str) {
 pub fn close() {
     if let Some(s) = SESSION.get() {
         s.close();
+    }
+    if let Some(a) = ACTIVE.get() {
+        a.write_log("INFO", "ms_runtime", "session closing cleanly");
+        if let Err(e) = a.close() {
+            eprintln!("failed to close session log folder: {e}");
+        }
     }
 }
 /// The place in the code is enough: the words of a fall can hold a title or a folder.
@@ -82,6 +100,8 @@ pub fn follow(mut news: Receiver<LiveMessage>, metrics: Arc<MetricsCollector>) {
 /// Copies warnings and errors in the journal. Their `error` field stays out: it repeats words from elsewhere.
 pub struct Faults;
 
+struct SpanStart(Instant);
+
 #[derive(Default)]
 struct Said {
     words: String,
@@ -102,21 +122,67 @@ impl Visit for Said {
         self.numbers.push((field.name(), value));
     }
 }
-impl<S: Subscriber> tracing_subscriber::Layer<S> for Faults {
+impl<S: Subscriber + for<'a> LookupSpan<'a>> tracing_subscriber::Layer<S> for Faults {
+    fn on_new_span(&self, _attrs: &span::Attributes<'_>, id: &Id, ctx: Context<'_, S>) {
+        if let Some(span_ref) = ctx.span(id) {
+            span_ref.extensions_mut().insert(SpanStart(Instant::now()));
+        }
+    }
+
+    fn on_close(&self, id: Id, ctx: Context<'_, S>) {
+        let Some(a) = ACTIVE.get() else { return };
+        let Some(span_ref) = ctx.span(&id) else {
+            return;
+        };
+        let micros = span_ref
+            .extensions()
+            .get::<SpanStart>()
+            .map_or(0, |s| s.0.elapsed().as_micros() as u64);
+        if micros == 0 {
+            return;
+        }
+        let mut names: Vec<String> = span_ref
+            .scope()
+            .from_root()
+            .map(|sp| format!("{}::{}", sp.metadata().target(), sp.name()))
+            .collect();
+        if names.is_empty() {
+            names.push(span_ref.name().to_string());
+        }
+        a.record_span(&names.join(";"), micros);
+    }
+
     fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
-        let Some(s) = SESSION.get() else { return };
         let level = *event.metadata().level();
-        let measure = event.metadata().target() == "mesure";
+        let target = event.metadata().target();
+        let mut said = Said::default();
+        event.record(&mut said);
+        if let Some(a) = ACTIVE.get() {
+            let lvl = match level {
+                Level::ERROR => "ERROR",
+                Level::WARN => "WARN",
+                Level::INFO => "INFO",
+                Level::DEBUG => "DEBUG",
+                Level::TRACE => "TRACE",
+            };
+            if level <= Level::INFO || target == "mesure" || target == "recours" {
+                let msg = if said.words.is_empty() {
+                    said.programme.clone()
+                } else {
+                    said.words.trim_matches('"').to_string()
+                };
+                a.write_log(lvl, target, &msg);
+            }
+        }
+        let Some(s) = SESSION.get() else { return };
+        let measure = target == "mesure";
         // An AI wanted to work without the tools of Motion Studio.
-        let beside = event.metadata().target() == "recours";
+        let beside = target == "recours";
         if !measure && !beside && level > Level::WARN {
             return;
         }
         // The libraries speak of what they carry: their words are not ours to keep.
-        let ours = event.metadata().target().starts_with("ms_")
-            || event.metadata().target().starts_with("MotionStudio");
-        let mut said = Said::default();
-        event.record(&mut said);
+        let ours = target.starts_with("ms_") || target.starts_with("MotionStudio");
         if measure {
             let of = |name| {
                 let found = said.numbers.iter().find(|(n, _)| *n == name);

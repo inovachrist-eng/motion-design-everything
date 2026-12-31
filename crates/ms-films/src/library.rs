@@ -362,7 +362,13 @@ fn visit(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Entry>) {
     }
 }
 
-fn list_files(root: &Path, dir: &Path, depth: usize, out: &mut Vec<FilmFile>) {
+fn list_files(
+    root: &Path,
+    dir: &Path,
+    depth: usize,
+    include_atelier: bool,
+    out: &mut Vec<FilmFile>,
+) {
     for p in list_dir(dir) {
         if out.len() > MAX_FILES {
             return;
@@ -372,6 +378,14 @@ fn list_files(root: &Path, dir: &Path, depth: usize, out: &mut Vec<FilmFile>) {
             continue;
         }
         let is_dir = p.is_dir();
+        if !include_atelier && is_dir && n == "atelier" && dir == root {
+            out.push(FilmFile {
+                path: "atelier".into(),
+                is_dir: true,
+                size_bytes: 0,
+            });
+            continue;
+        }
         out.push(FilmFile {
             path: p
                 .strip_prefix(root)
@@ -382,7 +396,7 @@ fn list_files(root: &Path, dir: &Path, depth: usize, out: &mut Vec<FilmFile>) {
             size_bytes: if is_dir { 0 } else { stamp(&p).0 },
         });
         if is_dir && depth > 0 {
-            list_files(root, &p, depth - 1, out);
+            list_files(root, &p, depth - 1, include_atelier, out);
         }
     }
 }
@@ -592,10 +606,19 @@ impl Library {
 
     pub async fn detail(&self, id: &str, renders: Vec<Render>) -> Result<FilmDetail, CoreError> {
         let e = self.entry(id).await?;
+        self.detail_of_entry(e, renders, true).await
+    }
+
+    pub async fn detail_of_entry(
+        &self,
+        e: Entry,
+        renders: Vec<Render>,
+        include_files: bool,
+    ) -> Result<FilmDetail, CoreError> {
         let film = self.with_length(&e);
         tokio::task::spawn_blocking(move || {
             let mut files = Vec::new();
-            list_files(&e.dir, &e.dir, 3, &mut files);
+            list_files(&e.dir, &e.dir, 3, include_files, &mut files);
             let files_cut = files.len() > MAX_FILES;
             files.truncate(MAX_FILES);
             FilmDetail {

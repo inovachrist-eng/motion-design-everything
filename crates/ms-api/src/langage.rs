@@ -33,27 +33,27 @@ async fn compile(
         );
     }
     let workspace = s.queue.library().workspace();
-    let roots: Vec<PathBuf> = std::iter::once(workspace.path)
-        .chain(workspace.others)
-        .filter_map(|r| std::fs::canonicalize(r).ok())
-        .collect();
-    let real = std::fs::canonicalize(&file)
-        .map_err(|e| CoreError::NotFound(format!("{} : {e}", ask.path)))?;
-    if !roots.iter().any(|r| real.starts_with(r)) {
-        return Err(CoreError::PathNotAllowed(ask.path).into());
-    }
+    let ask_path = ask.path.clone();
     let (script, made) = tokio::task::spawn_blocking(move || {
+        let roots: Vec<PathBuf> = std::iter::once(workspace.path)
+            .chain(workspace.others)
+            .filter_map(|r| std::fs::canonicalize(r).ok())
+            .collect();
+        let real = std::fs::canonicalize(&file)
+            .map_err(|e| CoreError::NotFound(format!("{ask_path} : {e}")))?;
+        if !roots.iter().any(|r| real.starts_with(r)) {
+            return Err(CoreError::PathNotAllowed(ask_path));
+        }
         // The promises of a film are read by the language, and never drawn.
-        let script = Script::open(&real)?;
+        let script = Script::open_for_compile(&real).map_err(CoreError::Internal)?;
         let made = match is_film(&real) && script.faults.is_empty() {
-            true => Some(script.make(&real)?),
+            true => Some(script.make(&real).map_err(CoreError::Internal)?),
             false => None,
         };
-        Ok::<_, String>((script, made))
+        Ok::<_, CoreError>((script, made))
     })
     .await
-    .map_err(|e| CoreError::Internal(e.to_string()))?
-    .map_err(CoreError::Internal)?;
+    .map_err(|e| CoreError::Internal(e.to_string()))??;
     let lang = match ask.lang {
         Some(code) => code,
         None => s.queue.preferences().await?.language,
@@ -63,26 +63,42 @@ async fn compile(
     Ok(Json(said))
 }
 
+fn to_serde_value(v: &ms_mde_lang::Value) -> serde_json::Value {
+    match v {
+        ms_mde_lang::Value::Null => serde_json::Value::Null,
+        ms_mde_lang::Value::Bool(b) => serde_json::Value::Bool(*b),
+        ms_mde_lang::Value::Num(n) => serde_json::Number::from_f64(*n)
+            .map(serde_json::Value::Number)
+            .unwrap_or(serde_json::Value::Null),
+        ms_mde_lang::Value::Str(s) => serde_json::Value::String(s.clone()),
+        ms_mde_lang::Value::Arr(a) => {
+            serde_json::Value::Array(a.iter().map(to_serde_value).collect())
+        }
+        ms_mde_lang::Value::Obj(o) => {
+            let mut map = serde_json::Map::with_capacity(o.len());
+            for (k, x) in o {
+                map.insert(k.clone(), to_serde_value(x));
+            }
+            serde_json::Value::Object(map)
+        }
+    }
+}
+
 /// `{ ok, film, diagnostics, checks }` : le film compilé quand il n'y a pas d'erreur, sinon ce qui ne va pas ;
 /// `checks`, ce qu'Artistique refusera au rendu, à la ligne du .mdsl.
 fn answer(out: &ms_mde_lang::Output, lang: Lang) -> serde_json::Value {
     let diagnostics: Vec<serde_json::Value> = out
         .diags
         .iter()
-        .map(|d| {
-            serde_json::from_str(&ms_mde_lang::to_json(&d.to_value(lang), false))
-                .unwrap_or_default()
-        })
+        .map(|d| to_serde_value(&d.to_value(lang)))
         .collect();
     let film = if out.ok() {
-        serde_json::from_str(&ms_mde_lang::to_json(&out.value, false)).unwrap_or_default()
+        to_serde_value(&out.value)
     } else {
         serde_json::Value::Null
     };
     // Ce que le rendu refusera, à la ligne du .mdsl ; n'empêche pas d'écrire le film.
-    let checks: serde_json::Value =
-        serde_json::from_str(&ms_mde_lang::to_json(&out.checks_value(lang), false))
-            .unwrap_or_default();
+    let checks = to_serde_value(&out.checks_value(lang));
     serde_json::json!({ "ok": out.ok(), "film": film, "diagnostics": diagnostics, "checks": checks })
 }
 

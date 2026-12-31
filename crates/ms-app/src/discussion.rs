@@ -193,6 +193,7 @@ fn clair(nom: &str) -> String {
 }
 
 /// A group of steps in one line: « 2 lectures, 1 écriture ».
+#[allow(dead_code)]
 pub fn resume(blocs: &[Bloc]) -> String {
     let compte = |g: Genre| {
         blocs
@@ -247,6 +248,88 @@ pub fn resume(blocs: &[Bloc]) -> String {
         "Thought for {} s",
         (pense.round() as u64).max(1)
     )
+}
+
+/// Concise summary computed strictly from revealed steps.
+/// Never outputs "Worked for N seconds".
+pub(crate) fn tool_group_summary(blocs: &[Bloc]) -> String {
+    let mut ran = 0usize;
+    let mut edited = 0usize;
+    let mut read = 0usize;
+    let mut searched = 0usize;
+    let mut failed = 0usize;
+    let mut running = false;
+    let mut thinking = false;
+
+    for b in blocs {
+        match b {
+            Bloc::Pas { genre, etat, .. } => {
+                if *etat == Etat::EnCours {
+                    running = true;
+                } else if *etat == Etat::Rate {
+                    failed += 1;
+                }
+                match genre {
+                    Genre::Lancer => ran += 1,
+                    Genre::Ecrire => edited += 1,
+                    Genre::Lire => read += 1,
+                    Genre::Chercher => searched += 1,
+                    Genre::Agent | Genre::Autre => {}
+                }
+            }
+            Bloc::Pensee { a, .. } if a.is_none() => {
+                thinking = true;
+            }
+            _ => {}
+        }
+    }
+
+    let mut parts: Vec<String> = Vec::new();
+    if ran > 0 {
+        parts.push(if ran == 1 {
+            l("1 commande", "ran 1 command").into()
+        } else {
+            dis!("{ran} commandes", "ran {ran} commands")
+        });
+    }
+    if edited > 0 {
+        parts.push(if edited == 1 {
+            l("1 fichier modifié", "edited 1 file").into()
+        } else {
+            dis!("{edited} fichiers modifiés", "edited {edited} files")
+        });
+    }
+    if read > 0 {
+        parts.push(if read == 1 {
+            l("1 fichier lu", "read 1 file").into()
+        } else {
+            dis!("{read} fichiers lus", "read {read} files")
+        });
+    }
+    if searched > 0 {
+        parts.push(if searched == 1 {
+            l("1 recherche", "1 search").into()
+        } else {
+            dis!("{searched} recherches", "{searched} searches")
+        });
+    }
+    if failed > 0 {
+        parts.push(if failed == 1 {
+            l("1 échec", "1 failed").into()
+        } else {
+            dis!("{failed} échecs", "{failed} failed")
+        });
+    }
+
+    if !parts.is_empty() {
+        parts.join(" · ")
+    } else if thinking {
+        l("Réflexion…", "Thinking…").into()
+    } else if running {
+        l("En cours…", "Working…").into()
+    } else {
+        l("Terminé", "Worked").into()
+    }
 }
 
 impl Tour {

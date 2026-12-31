@@ -30,6 +30,7 @@ Each item keeps its `journal.jsonl`: creation, versions, uses per project, good 
 One text file per opening of the program, in `<data>/journaux/` (Windows: `%LOCALAPPDATA%\MotionStudio\journaux`).
 
 - **Name**: `[2026-12-29 07h12m19][2026-12-29 07h13m53].txt`, opening then closing. Windows forbids ":" in a name. During the session, the second date is `en cours` (in progress). After a power cut or crash, the next startup completes the name and writes "ARRÊT NON PRÉVU" (unexpected stop).
-- **Inside**: version, processor, memory, graphics card; startup steps in milliseconds; load recorded; each render (frames, milliseconds per frame, size, memory); errors; summary, with the requests to the program and the AI's tools counted.
+- **Inside**: version, processor, memory, graphics card; startup steps in milliseconds; load recorded; each render (frames, milliseconds per frame, size, memory); errors; summary, with the requests to the program (count, avg, P95, P99, max since 0.7.6) and the AI's tools counted.
+- **3D render telemetry (0.7.6)**: `ms-scene` records per-frame timings (`avg_ms`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`) and writes `<output>.metrics.json` alongside rendered video files.
 - **Never inside**: title or text of a film, name of a personal folder, account name, key, email address.
 - The last 200 are kept. Nothing leaves the computer.

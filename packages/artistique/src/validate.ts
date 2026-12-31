@@ -61,6 +61,53 @@ function collectStrings(val: unknown, out: string[] = []): string[] {
   return out;
 }
 
+/** True when a scene renders a custom/layered/3D/HDR world rather than a static slide layout. */
+function isRichWorldScene(scene: ArtistiqueSceneSpec): boolean {
+  const s = scene as unknown as Record<string, unknown>;
+  return Boolean(
+    usesOf(scene) ||
+    s['scene-3d'] ||
+    s['scene-hdr'] ||
+    scene.customHtml ||
+    s.customHtmlRef ||
+    (Array.isArray(scene.layers) && scene.layers.some((l) => {
+      const u = typeof l?.use === 'string' ? l.use : '';
+      return u === 'scene-3d' || u === 'scene-hdr';
+    })),
+  );
+}
+
+/** Signature of a scene's visual world so distinct layered/3D/HDR scenes are never flagged as monotonous. */
+function visualWorldKey(scene: ArtistiqueSceneSpec): string {
+  const s = scene as unknown as Record<string, unknown>;
+  const bgKey = typeof scene.background === 'string' ? `solid:${scene.background}` : scene.background?.type || 'default';
+  const parts: string[] = [bgKey];
+  if (typeof s.use === 'string' && s.use) parts.push(`use:${s.use}`);
+  if (scene.customHtml) parts.push('html');
+  if (typeof s.customHtmlRef === 'string' && s.customHtmlRef) parts.push(`ref:${s.customHtmlRef}`);
+  const layerList = Array.isArray(scene.layers) ? scene.layers : [];
+  for (const l of layerList) {
+    const rec = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>;
+    const u = typeof rec.use === 'string' ? rec.use : '';
+    const props = (rec.props && typeof rec.props === 'object' ? rec.props : {}) as Record<string, unknown>;
+    if (u) parts.push(`layer:${u}`);
+    for (const k of ['location', 'time', 'background', 'color', 'lieu', 'moment', 'fond', 'couleur']) {
+      if (props[k] !== undefined) parts.push(`${k}:${String(props[k])}`);
+    }
+  }
+  for (const wk of ['scene-3d', 'scene-hdr'] as const) {
+    const w = s[wk];
+    if (w && typeof w === 'object') {
+      parts.push(wk);
+      const rec = w as Record<string, unknown>;
+      for (const k of ['location', 'time', 'background', 'color', 'lieu', 'moment', 'fond', 'couleur']) {
+        if (rec[k] !== undefined) parts.push(`${k}:${String(rec[k])}`);
+      }
+    }
+  }
+  return parts.join('|');
+}
+
 function checkLayoutPayload(scene: ArtistiqueSceneSpec): string | null {
   switch (scene.layout) {
     case 'flow-diagram':
@@ -377,7 +424,7 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
 
     // 6. Sub-beat density gate for scenes > 6s
     const cues = scene.cues || scene.beats || [];
-    if (dur > 6 && !EXEMPT_LONG_LAYOUTS.has(scene.layout || '') && cues.length < 2) {
+    if (dur > 6 && !EXEMPT_LONG_LAYOUTS.has(scene.layout || '') && !isRichWorldScene(scene) && cues.length < 2) {
       issues.push({
         severity: 'error',
         code: 'LONG_SCENE_MISSING_CUES',
@@ -518,9 +565,7 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
   }
   if (scenes.length >= 6) {
     const moods = new Set(scenes.map((s) => s.mood || theme));
-    const bgs = new Set(
-      scenes.map((s) => (typeof s.background === 'string' ? 'solid' : s.background?.type || 'default')),
-    );
+    const bgs = new Set(scenes.map((s) => visualWorldKey(s)));
     if (moods.size === 1 && bgs.size === 1) {
       issues.push({
         severity: 'warn',

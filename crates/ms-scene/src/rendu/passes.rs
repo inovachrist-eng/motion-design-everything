@@ -10,6 +10,7 @@ pub(super) struct Tirage<'a> {
     part: (u32, u32),
     vus: Tranches,
     devant: Tranches,
+    verre_trie: Tranches,
     reflets: Tranches,
     ombres: Vec<Tranches>,
     faces: Vec<Tranches>,
@@ -232,11 +233,9 @@ impl Etape for Objets {
             }
         }
         // Le verre vient après ce qu'il laisse voir, le plus loin d'abord.
-        let mut verre = x.garde(&x.devant, |l| l.verre);
-        verre.reverse();
-        if !verre.is_empty() {
+        if !x.verre_trie.is_empty() {
             q.set_pipeline(&n.verre);
-            x.trace(&mut q, &verre, true);
+            x.trace(&mut q, &x.verre_trie, true);
         }
         if a.grains > 0 {
             q.set_bind_group(1, &a.images[0], &[]);
@@ -503,6 +502,20 @@ impl Atelier {
         // Les objets avant le sol, qui passe presque toujours dessous.
         let mut devant = vus.clone();
         devant.sort_by_key(|(k, _)| self.lots[*k].objet.is_none());
+        // Le verre trié du plus loin au plus près de la caméra.
+        let mut verre_d: Vec<(f32, (usize, std::ops::Range<u32>))> = devant
+            .iter()
+            .filter(|(k, _)| self.lots[*k].verre)
+            .map(|&(k, ref r)| {
+                let d = tous[k]
+                    .iter()
+                    .map(|(_, q, _)| q.distance_squared(oeil.ro))
+                    .fold(0f32, f32::max);
+                (d, (k, r.clone()))
+            })
+            .collect();
+        verre_d.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let verre_trie: Tranches = verre_d.into_iter().map(|(_, tr)| tr).collect();
         self.lampe_faite = self.lots.iter().all(|l| l.fixes.is_some())
             && self.lampes_dites.first().is_none_or(|l| l.3.is_none());
         if copies.is_empty() {
@@ -627,6 +640,7 @@ impl Atelier {
             part: (k_part, parts),
             vus,
             devant,
+            verre_trie,
             reflets,
             ombres,
             faces: faces.into_iter().map(|f| f.1).collect(),

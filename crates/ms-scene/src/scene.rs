@@ -37,6 +37,7 @@ dite!(Scene {
     brume: f32, nuages: f32, atmosphere: String, eclat: f32, nettete: Nettete, personnes: u32, couleur: String, image: String,
     fond: UnOu<String, Vec<String>>, nuees: Vec<Nuee>, flou_mouvement: f32, reflets: f32, grain: f32, vignette: f32,
     secousses: Vec<Secousse>, vitesse: f32, temps: Vec<[f32; 2]>,
+    calques_2d: Vec<ms_2d::Layer2D>, audio_fft: String,
 });
 dite!(Secousse {
     a: f32,
@@ -96,6 +97,7 @@ dite!(Objet {
     matiere: UnOu<MatiereDite, Vec<MatiereDite>>, couleur: UnOu<String, Vec<String>>, lueur: f32, image: String,
     repete: Repete, cles: Vec<Cle>, toupie: f32, flotte: f32, marche: [f32; 2], apparait: f32, de: f32, a: f32, pose: bool, role: String,
     nom: String, suit: String, profil: Vec<[f32; 2]>, contour: Vec<[f32; 2]>, carre: f32, arrondi: f32,
+    ancre: String, pivot: Trois, plan: String, trous: Vec<Vec<[f32; 2]>>,
 });
 
 // Des points, des traits ou un voile : voir `nuee.rs`.
@@ -340,7 +342,9 @@ impl Prete {
             vignette,
             secousses,
             vitesse,
-            temps
+            temps,
+            audio_fft,
+            calques_2d
         );
         if dite.lieu.is_some() {
             scene.brume = base.brume;
@@ -928,6 +932,17 @@ fn verifie(o: &Objet) -> Result<(), String> {
     }
     if o.contour.as_ref().is_some_and(|p| p.len() < 3) {
         return Err("« contour » : au moins trois points [x, z]".into());
+    }
+    if let Some(ancre) = &o.ancre {
+        choix("ancre", ancre, &["bas", "centre"])?;
+    }
+    if let Some(plan) = &o.plan {
+        choix("plan", plan, &["xz", "xy"])?;
+    }
+    if let Some(trous) = &o.trous {
+        if trous.iter().any(|t| t.len() < 3) {
+            return Err("« trous » : chaque trou doit avoir au moins trois points".into());
+        }
     }
     match (&o.forme, &o.fichier) {
         // Un point invisible, que d'autres suivent.

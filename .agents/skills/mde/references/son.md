@@ -23,7 +23,7 @@ A CC BY sound, or one made by an AI, is credited by the render, in the video and
 
 ## Aligning
 
-- `analyze_rhythm` returns the tempo, the second of each beat and the strongest hits. Write `direction.bpm`: each component receives `temps`.
+- `analyze_rhythm` returns the tempo, the second of each beat and the strongest hits. Write `direction.bpm`: each component receives `beat` (legacy alias `temps`).
 - At `b` beats per minute, a beat lasts `60 / b` s: 100 → 0.6 s. Cut on a first beat, one bar in two or four. Cutting on all of them is tiring.
 - The picture arrives 2 to 3 frames **before** the hit, not after: the eye reads more slowly than the ear. A hit late by more than 2 frames is felt.
 - With a voice, the word commands and the music adapts: `$voice.word` gives the second of a word. A gap of more than 0.2 s is felt.
@@ -55,11 +55,11 @@ Measure it on the MP4, do not assume it. Louder than −13 is turned down by the
 
 - `direction { genre tutorial }`: the kind of film sets the loudness, how many strong sounds and how far the music stays under the voice ([son-genres.md](son-genres.md)).
 - `direction { … }`: `loudness` (−14 social, −16 default, wins over the genre; mastered whole-film at −1 dBTP without per-scene jumps), `audioTrack`, `soundtrack`, `music`, `soundbeds` (may now coexist cleanly), `bpm`. Details: [settings.md](settings.md).
-- `cue 2.4s impact-sub-sismique { volume -6dB, pitch 0.9 }` in a scene: accepts a project file (`./sons/hit.wav`), an atelier sound id, or built-in names (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`, `tick-packet`, `strike-red`, `impact-sub`, `metal-thud`, `servo-lock`).
-- `cue $voice.budget impact-sub-sismique` on a word (`#2` the second time), `cue $beat.9 …` on the 9th beat (needs `bpm`).
+- `cue 2.4s sub-seismic-impact { volume -6dB, pitch 0.9 }` in a scene: accepts a project file (`./sons/hit.wav`), an atelier sound id, or built-in names (`whoosh-pan`, `pop-card`, `stamp-thud`, `chime-ok`, `type-key`, `tick-packet`, `strike-red`, `impact-sub`, `metal-thud`, `servo-lock`).
+- `cue $voice.budget sub-seismic-impact` on a word (`#2` the second time), `cue $beat.9 …` on the 9th beat (needs `bpm`).
 - **Place a sound by its hit**, not by its start: `sound_keep` gives `hits_at_sec`, `check_film_sound` gives `hits`. A whoosh that hits 0.13 s after its start, for a cut at 2.8 s: `cue 2.67s`.
 - No sound is ever added by itself, at a cut, a layout or a camera move: `sfx false` only silences explicit transition SFX; declared `cue` events always play.
-- Seven new CC0 sounds ship in the atelier (`impact-sub-sismique`, `choc-metal-lourd`, `verin-hydraulique`, `whoosh-cinematique`, `montee-tension`, `ambiance-ville-vent`, `pulsation-100`).
+- CC0 atelier sounds have canonical English IDs (with legacy French folder IDs still accepted): `sub-seismic-impact` (`impact-sub-sismique`), `heavy-metal-clang` (`choc-metal-lourd`), `hydraulic-piston` (`verin-hydraulique`), `cinematic-whoosh` (`whoosh-cinematique`), `tension-riser` (`montee-tension`), `urban-wind-ambience` (`ambiance-ville-vent`), `pulse-100` (`pulsation-100`), `impulse-128` (`impulsion-128`).
 
 ## Check
 

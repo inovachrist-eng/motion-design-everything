@@ -13,14 +13,14 @@ The dictionary of the names used in `film.mdsl`, all in English: the language re
 | `format` | `16:9`, `9:16`, `1:1` | |
 | `theme` | `light-editorial`, `dark-luxe`… | Changes nothing in scenes made of layers |
 | `fps` | 24, 30, 60 | Respected in `production` only; `draft` and `preview` are at 24. 60 for very quick gestures |
-| `bpm` | 60 to 200 | Each component then receives `temps`, the beat of the film. `analyze_rhythm` finds it |
+| `bpm` | 60 to 200 | Each component then receives `beat` (legacy alias `temps`), the beat of the film. `analyze_rhythm` finds it |
 | `loudness` | −24 to −10 | Whole-film mastering target in LUFS (−16 default, −14 social, peak −1 dBTP) |
 | `soundtrack` | `./voix/musique.wav` | The soundtrack, as it is. May coexist with `music`, `soundbeds` and `cue` |
 | `audioTrack` | `./voix/voix.wav` | The voice, with `syncMode audioTrack` and `voiceSource audioTrack`. May coexist with `music`, `soundbeds` and `cue` |
 | `music` | `{ path ./medias/fond.mp3, volume 0.11 }` | **Background** music, looped: fades in over 1.5 s and ducks under the voice |
 | `soundbeds` | `[{ fromScene street, toScene harbour, src ./medias/vent.mp3, volume 0.08, fadeSec 0.6 }]` | An ambience from one scene to another |
 | `sfx` | `true`, `false` | `false` silences the sounds of `transition { sfx }`. No sound is ever added by itself; `cue` always plays |
-| `genre` | `tuto`, `pub`, `documentaire`… | The kind of film: its loudness, its number of sounds, its music under the voice ([son-genres.md](son-genres.md)). `loudness` wins |
+| `genre` | `tutorial`, `ad`, `documentary`… | The kind of film: its loudness, its number of sounds, its music under the voice ([son-genres.md](son-genres.md)). `loudness` wins |
 | `captions` | `true`, `false` | Subtitles of the voice |
 | `defaultTransition` | `{ type dissolve, duration 0.4 }` | The transition when a scene says nothing about it |
 
@@ -36,7 +36,7 @@ The simplest for a film with voice and music: mix the two beforehand, and give t
 `scene <id> "<title>" <duration> { … }`: 20 s at most; under 1.5 s without a voice, a simple warning: good for fast editing. Inside:
 
 - `narrationMode`: `silent` without a voice.
-- `cue 1.2s impact-sub-sismique { volume -6dB, pitch 0.9 }`: a strong moment with a built-in name, atelier sound id, or `./path`. Always plays.
+- `cue 1.2s sub-seismic-impact { volume -6dB, pitch 0.9 }`: a strong moment with a built-in name, atelier sound id (English canonical or legacy French), or `./path`. Always plays.
 - `transition { type cut, duration 0 }`: `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin`.
 - **One** of the three: `layer`s, `use` and `props`, or `customHtmlRef ./scene.html` (a full page, [page.md](page.md)).
 
@@ -59,15 +59,18 @@ A scene lasts a whole number of pictures: at 60 pictures per second, a duration 
 | `video` | `src`, `start` (the second of the video to start from), `focus`, `zoom` |
 | `background` | `color`, `toColor` (for a gradient), `angle` |
 | `scene-3d`, `scene-hdr` | [scene-3d.md](scene-3d.md), [scene-hdr.md](scene-hdr.md) |
+| `text` | pure-Rust `ms-2d` text layer: `content`, `x`, `y`, `size`, `color`, `weight`, `font`, `align`, `opacity`, `scale`, `rotate`, `maxWidth`, `from`, `to` |
+| `shape` | pure-Rust `ms-2d` vector layer: `shape` (`rect`, `circle`, `line`, `path`), `x`, `y`, `width`, `height`, `radius`, `fill`, `stroke`, `strokeWidth`, `points`, `opacity`, `scale`, `rotate`, `from`, `to` |
+| `mask` | pure-Rust `ms-2d` clip mask layer: `shape`, `x`, `y`, `width`, `height`, `radius`, `children`, `from`, `to` |
 
 Each component receives, besides its settings:
 
 | Name | What it is |
 | --- | --- |
-| `t` | the second of the scene |
-| `duree` | the duration of the scene |
+| `t` / `time` | the second of the scene |
+| `duration` | the duration of the scene (legacy alias `duree`) |
 | `film` | the second of the whole film: for what crosses several scenes |
-| `temps` | the beat of the film, if `bpm` is given: `temps % 1` is 0 on the hit |
+| `beat` | the beat of the film, if `bpm` is given: `beat % 1` is 0 on the hit (legacy alias `temps`) |
 | `project`, `anchors` | only inside a scene with `scene-3d`/`scene-hdr`: `project([x, y, z])` -> `{ x, y, px, py, depth, visible }`, and named object positions |
 
 ## Render

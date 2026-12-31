@@ -78,7 +78,7 @@ A project is a folder. These tools go through the local API: the window and the 
 | `project_render` | Put a project in the queue. Here as everywhere, the project is understood as `id`, `project` or `project_id` |
 | `project_render_status` | Follow or stop a render; `wait_sec` (up to `300`, `240` recommended for 3D production) avoids repeated calls, and a finished render arrives with twelve frames of the video and the list of unrated atelier items to rate |
 | `project_share` | Light copy of a finished video, in `partage/`: 10 MB by default, the original stays whole |
-| `project_export` | GIF, MP4 (as it is or under a size) or the whole project as a zip, in `partage/`: `wait_sec` up to `300`, tells how far it is, stops on demand, says what went wrong |
+| `project_export` | GIF, MP4 (as it is or under a size) or the whole project as a zip, in `partage/`: `wait_sec` up to `150` (`110` recommended), tells how far it is, stops on demand, says what went wrong |
 | `check_film_sound` | Before the render: each sound at its second (where it hits), the cuts, and notes: a sound too close to a cut, too many strong sounds, music over the voice, an atelier id that does not exist. Follows `direction.genre` |
 | `sound_find` | Search a sound: the atelier and the free catalogues (Openverse, Wikimedia Commons, CC0 and CC BY only) every time. Openverse is asked at most 20 times a minute, 200 a day |
 | `sound_keep` | Take a sound found by `sound_find` into the atelier: download, 48 kHz WAV, loudness and second of the hit measured, licence card, `atelier_save`, then the `cue` line to write |
@@ -130,3 +130,12 @@ A linked memory, shared by all the projects. The lists are short: the AI opens i
 
 - `check_film_sound` compiles `film.mdsl` via `compileFilm(root)` before inspecting the film sound, returns compiler errors verbatim, and returns the `missing()` message when `film.mdsl` is absent instead of throwing `ENOENT`.
 - Permission policy (`crates/ms-agents/src/permis.rs`): `sound_make` requires confirmation (`Demande`) because it spends ElevenLabs credits; `sound_keep` and `sound_find` are logged (`Note`) like `download_media`.
+
+### Reliability & token reductions (0.7.6)
+
+- `atelier_use` deduplicates shared transitive `needs` into `shared_needs`.
+- `atelier_feedback` supports batch `{ items: [...] }` and returns compact `{ ok, id, state }` or `{ ok, results }`.
+- `sound_find` returns compact atelier metadata; `project_get` supports `include_files` (default `false`, collapsing `atelier/*`).
+- `project_render_status` and `project_export` cap `wait_sec` at `150 s` (recommended `110 s`) with compact progress fields.
+- `check_sound` removes the 16-hit cap (512 max), detects `t = 0.0 s` hits, checks true peak `> -1.0 dBTP`, and includes per-scene `cues`.
+- `GET /api/videos/{video_id}/compare` falls back to modern `film_renders` when no legacy `videos` row exists.

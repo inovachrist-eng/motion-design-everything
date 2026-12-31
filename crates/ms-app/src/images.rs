@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 const PETITE: u32 = 330;
-const GRANDE: u32 = 1280;
+const GRANDE: u32 = 1920;
 /// The one on screen, the one before, and one ahead.
 const GARDEES: usize = 3;
 

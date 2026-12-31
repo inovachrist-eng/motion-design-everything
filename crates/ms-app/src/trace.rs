@@ -1,16 +1,15 @@
 //! Draws the conversation: each group of steps on its rail, the thought behind it, the answer, and what waits for the person.
 
-use crate::discussion::{resume, Bloc, Discussion, Tour};
+use crate::discussion::{tool_group_summary, Bloc, Discussion, Tour};
 use crate::memoire;
 use crate::mouvement::{arrivee, est_calme, eveil};
 use crate::style::{
-    self, bouton, dessin, etiquette, icone, l, machine, miroite, phrase, riche, texte, titre,
-    touche, Teintes,
+    self, bouton, dessin, espace, etiquette, icone, l, machine, miroite, phrase, riche, texte,
+    titre, touche, Teintes,
 };
 use eframe::egui::{
     self, collapsing_header::CollapsingState, epaint::QuadraticBezierShape, pos2, vec2, Color32,
-    CornerRadius, Frame, Id, Margin, Popup, PopupCloseBehavior, Pos2, Rect, RectAlign, ScrollArea,
-    Sense, Stroke, Ui,
+    CornerRadius, Frame, Id, Margin, Pos2, Rect, ScrollArea, Sense, Stroke, Ui,
 };
 use ms_agents::{Choix, Etat, Genre, Ordre};
 use ms_core::dis;
@@ -64,7 +63,7 @@ fn tourne(ui: &Ui, centre: Pos2, t: &Teintes) {
 
 /// The rail comes down and turns into the step.
 fn coude(ui: &Ui, x: f32, haut: f32, y: f32, t: &Teintes) {
-    let trait_ = Stroke::new(1.0, t.filet.lerp_to_gamma(t.doux, 0.3));
+    let trait_ = Stroke::new(1.0, t.filet_fort);
     ui.painter().vline(x, haut..=y - 6.0, trait_);
     ui.painter().add(QuadraticBezierShape::from_points_stroke(
         [pos2(x, y - 6.0), pos2(x, y), pos2(x + 6.0, y)],
@@ -75,11 +74,21 @@ fn coude(ui: &Ui, x: f32, haut: f32, y: f32, t: &Teintes) {
     ui.painter().hline(x + 6.0..=x + 12.0, y, trait_);
 }
 
-/// The result of a step: what a program wrote. A change shows what left and what came.
-fn rendu(ui: &mut Ui, mots: &str, id: Id, t: &Teintes) {
+/// The result of a step: differentiated for diffs (`+`/`-` tinted rows), terminal output, or plain code.
+fn rendu(ui: &mut Ui, mots: &str, id: Id, genre: Genre, t: &Teintes) {
+    let est_diff = mots
+        .lines()
+        .take(40)
+        .any(|l| l.starts_with("+ ") || l.starts_with("- ") || l.starts_with("@@ "));
+    let fond = if genre == Genre::Lancer {
+        t.page
+    } else {
+        t.creux
+    };
     Frame::new()
-        .fill(t.creux.gamma_multiply(0.7))
-        .corner_radius(8.0)
+        .fill(fond)
+        .stroke((1.0, t.filet))
+        .corner_radius(espace::RAYON_SM)
         .inner_margin(Margin::symmetric(10, 8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -87,14 +96,34 @@ fn rendu(ui: &mut Ui, mots: &str, id: Id, t: &Teintes) {
                 .id_salt(id)
                 .max_height(HAUT)
                 .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    for l in mots.lines().take(400) {
-                        let teinte = match l.get(..2) {
-                            Some("+ ") => t.bien,
-                            Some("- ") => t.mal,
-                            _ => t.doux,
-                        };
-                        ui.label(machine(l, 11.5, teinte));
+                    ui.spacing_mut().item_spacing.y = if est_diff { 1.0 } else { 0.0 };
+                    for line in mots.lines().take(400) {
+                        if est_diff && (line.starts_with("+ ") || line.starts_with("- ")) {
+                            let bg = if line.starts_with("+ ") {
+                                t.page.lerp_to_gamma(t.bien, 0.14)
+                            } else {
+                                t.page.lerp_to_gamma(t.mal, 0.14)
+                            };
+                            let fg = if line.starts_with("+ ") {
+                                t.bien
+                            } else {
+                                t.mal
+                            };
+                            Frame::new()
+                                .fill(bg)
+                                .inner_margin(Margin::symmetric(4, 1))
+                                .show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
+                                    ui.label(machine(line, 11.5, fg));
+                                });
+                        } else {
+                            let teinte = if genre == Genre::Lancer {
+                                t.encre
+                            } else {
+                                t.doux
+                            };
+                            ui.label(machine(line, 11.5, teinte));
+                        }
                     }
                 });
         });
@@ -104,6 +133,7 @@ struct Rang<'a> {
     quoi: &'a str,
     nom: &'a str,
     sujet: &'a str,
+    genre: Genre,
     etat: Etat,
     dessous: &'a str,
     /// With what it was called, and for how many seconds.
@@ -147,32 +177,40 @@ fn rang(ui: &mut Ui, r: &Rang, id: Id, dernier: bool, t: &Teintes) {
             etat.set_open(false);
         }
         let vu = eveil(ui.ctx(), rep.id.with("vu"), rep.hovered() && ouvrable);
-        ui.painter().rect_filled(
-            Rect::from_min_max(
-                pos2(x - 12.0, b.top() + 1.0),
-                pos2(b.right(), b.bottom() - 1.0),
-            ),
-            7.0,
-            t.creux.gamma_multiply(vu * 0.8),
-        );
+        if vu > 0.01 {
+            ui.painter().rect_filled(
+                Rect::from_min_max(
+                    pos2(x - 12.0, b.top() + 1.0),
+                    pos2(b.right(), b.bottom() - 1.0),
+                ),
+                espace::RAYON_SM,
+                t.panneau.lerp_to_gamma(t.survol, vu),
+            );
+        }
         let place = pos2(x, y);
         match r.etat {
             Etat::EnCours => tourne(ui, place, t),
             Etat::Rate => dessin(ui.painter(), place, icone::ALERTE, 15.0, t.mal),
             Etat::Fait => dessin(ui.painter(), place, r.quoi, 15.0, t.doux),
         }
-        // Under two seconds, a time is only noise.
-        let mut bord = b.right() - 34.0;
-        if r.duree >= 2.0 {
-            let mots = duree(r.duree);
-            let g = etiquette(ui.painter(), &mots, 12.0, 430.0, t.doux, 80.0);
-            bord -= g.size().x;
+        let mut bord = b.right() - 28.0;
+        let show_time = (r.pensee && r.etat == Etat::EnCours) || r.duree >= 2.0;
+        if show_time {
+            let mots = if r.pensee && r.etat == Etat::EnCours {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(100));
+                format!("{:.1} s", r.duree.max(0.0))
+            } else {
+                duree(r.duree)
+            };
+            let g = etiquette(ui.painter(), &mots, 11.5, 440.0, t.discret, 80.0);
+            bord -= g.size().x + 6.0;
             ui.painter()
-                .galley(pos2(bord + 6.0, y - g.size().y / 2.0), g, t.doux);
+                .galley(pos2(bord + 6.0, y - g.size().y / 2.0), g, t.discret);
         }
         let encre = if r.etat == Etat::Rate { t.mal } else { t.encre };
         let g = etiquette(ui.painter(), r.nom, 13.0, 550.0, encre, bord - x - 2.0);
-        let fin = x + 15.0 + g.size().x;
+        let mut fin = x + 15.0 + g.size().x;
         ui.painter()
             .galley(pos2(x + 15.0, y - g.size().y / 2.0), g, encre);
         let reste = bord - fin;
@@ -184,10 +222,12 @@ fn rang(ui: &mut Ui, r: &Rang, id: Id, dernier: bool, t: &Teintes) {
                 12.5,
                 430.0,
                 t.doux,
-                reste,
+                reste - 14.0,
             );
+            let gw = g.size().x;
             ui.painter()
-                .galley(pos2(fin + 9.0, y - g.size().y / 2.0), g, t.doux);
+                .galley(pos2(fin + 8.0, y - g.size().y / 2.0), g, t.doux);
+            fin += 8.0 + gw;
         }
         if ouvrable {
             touche(
@@ -200,9 +240,9 @@ fn rang(ui: &mut Ui, r: &Rang, id: Id, dernier: bool, t: &Teintes) {
             let o = etat.openness(ui.ctx());
             fleche(
                 ui,
-                pos2(b.right() - 14.0, y),
+                pos2((fin + 12.0).min(b.right() - 12.0), y),
                 o,
-                t.doux.gamma_multiply(0.5 + 0.5 * vu),
+                t.doux.lerp_to_gamma(t.encre, vu * 0.6),
             );
             if rep.clicked() {
                 etat.toggle(ui);
@@ -230,7 +270,7 @@ fn rang(ui: &mut Ui, r: &Rang, id: Id, dernier: bool, t: &Teintes) {
                             ui.add_space(6.0);
                         }
                         if !r.dessous.trim().is_empty() {
-                            rendu(ui, r.dessous, id, t);
+                            rendu(ui, r.dessous, id, r.genre, t);
                         }
                     }
                 });
@@ -239,7 +279,7 @@ fn rang(ui: &mut Ui, r: &Rang, id: Id, dernier: bool, t: &Teintes) {
             ui.painter().vline(
                 rail,
                 y - 6.0..=ui.cursor().top().max(bas),
-                (1.0, t.filet.lerp_to_gamma(t.doux, 0.3)),
+                (1.0, t.filet_fort),
             );
         }
     });
@@ -252,9 +292,9 @@ fn fleche(ui: &Ui, c: Pos2, ouvert: f32, teinte: Color32) {
     ui.painter().line(p.to_vec(), (1.5, teinte));
 }
 
-/// Several steps under one line that sums them up. It folds by itself when the work is over.
+/// Several steps under one 26px collapsible line that sums them up. It folds by itself when the work is over.
 fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
-    let (b, rep) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    let (b, rep) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
     let mut etat = CollapsingState::load_with_default_open(ui.ctx(), id, vivant);
     let etait: bool = ui.data(|d| d.get_temp(id.with("vivait"))).unwrap_or(vivant);
     if etait && !vivant {
@@ -262,27 +302,24 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
     }
     ui.data_mut(|d| d.insert_temp(id.with("vivait"), vivant));
     let vu = eveil(ui.ctx(), rep.id.with("vu"), rep.hovered());
-    let mots = match blocs.last() {
-        Some(Bloc::Pas {
-            nom,
-            etat: Etat::EnCours,
-            ..
-        }) if vivant => nom.clone(),
-        Some(Bloc::Pensee { a: None, .. }) if vivant => l("Réfléchit", "Thinking").into(),
-        _ => resume(blocs),
-    };
+    let mots = tool_group_summary(blocs);
     let job = if vivant && !est_calme(ui.ctx()) {
         ui.ctx().request_repaint();
-        miroite(&mots, 13.5, ui.input(|i| i.time), t)
+        miroite(&mots, 12.5, ui.input(|i| i.time), t)
     } else {
-        texte(&mots, 13.5, 560.0, t.doux.lerp_to_gamma(t.encre, vu))
+        texte(
+            mots.as_str(),
+            12.5,
+            560.0,
+            t.doux.lerp_to_gamma(t.encre, vu),
+        )
     };
     let r = style::ecris(ui.painter(), pos2(b.left() + 1.0, b.center().y), job);
     fleche(
         ui,
-        pos2(r.right() + 12.0, b.center().y),
+        pos2(r.right() + 10.0, b.center().y),
         etat.openness(ui.ctx()),
-        t.doux,
+        t.doux.lerp_to_gamma(t.encre, vu * 0.6),
     );
     touche(ui, &rep, &mots, etat.is_open(), t);
     if rep.clicked() {
@@ -298,6 +335,7 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
                     nom: l("Réflexion", "Thought"),
                     sujet: "",
                     avec: "",
+                    genre: Genre::Autre,
                     duree: a.unwrap_or(maintenant) - de,
                     etat: if a.is_some() {
                         Etat::Fait
@@ -323,6 +361,7 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
                     quoi: dessin_de(*genre),
                     nom,
                     sujet,
+                    genre: *genre,
                     etat: *etat,
                     dessous: rendu,
                     avec,
@@ -338,6 +377,7 @@ fn groupe(ui: &mut Ui, blocs: &[Bloc], id: Id, vivant: bool, t: &Teintes) {
                     quoi: icone::PAPIER,
                     nom: l("À savoir", "Note"),
                     sujet: m,
+                    genre: Genre::Autre,
                     etat: Etat::Fait,
                     dessous: m,
                     avec: "",
@@ -362,6 +402,7 @@ fn prose(ui: &mut Ui, s: &str, id: Id, t: &Teintes) {
                 ui,
                 part.split_once('\n').map_or(part, |p| p.1),
                 id.with(k),
+                Genre::Autre,
                 t,
             );
             continue;
@@ -624,102 +665,7 @@ fn quand(ms: u64) -> String {
     }
 }
 
-/// The conversations of this film: a new one, or one from before.
-fn passees(ui: &mut Ui, d: &Discussion, voulu: &mut Option<Voulu>, t: &Teintes) {
-    if d.autres.is_empty() {
-        return;
-    }
-    let rep = style::bouton_icone(
-        ui,
-        icone::PASSE,
-        l(
-            "Les discussions de ce film",
-            "The conversations of this film",
-        ),
-        false,
-        t,
-    );
-    let cadre = Frame::new()
-        .fill(t.surface)
-        .corner_radius(14.0)
-        .inner_margin(Margin::same(8))
-        .stroke((1.0, t.filet))
-        .shadow(crate::barre::ombre(120));
-    let sur = rep.id.with("sur");
-    Popup::menu(&rep)
-        .align(RectAlign::BOTTOM_END)
-        .gap(6.0)
-        .frame(cadre)
-        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .show(|ui| {
-            ui.set_width(300.0);
-            ui.spacing_mut().item_spacing.y = 2.0;
-            let ligne = |ui: &mut Ui, quoi: &str, nom: &str, dit: &str| {
-                let (b, rep) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
-                let la = rep.hovered() || rep.has_focus();
-                let vu = eveil(ui.ctx(), rep.id.with("vu"), la);
-                ui.painter().rect_filled(b, 9.0, t.creux.gamma_multiply(vu));
-                let y = b.center().y;
-                if !quoi.is_empty() {
-                    dessin(ui.painter(), pos2(b.left() + 17.0, y), quoi, 15.0, t.doux);
-                }
-                let fin = ui.painter().layout_job(texte(dit, 12.0, 440.0, t.doux));
-                let reste = b.width() - 53.0 - fin.size().x;
-                let g = etiquette(ui.painter(), nom, 13.5, 560.0, t.encre, reste);
-                ui.painter()
-                    .galley(pos2(b.left() + 33.0, y - g.size().y / 2.0), g, t.encre);
-                let x = b.right() - 10.0 - fin.size().x;
-                ui.painter()
-                    .galley(pos2(x, y - fin.size().y / 2.0), fin, t.doux);
-                touche(ui, &rep, nom, false, t);
-                rep.clicked()
-            };
-            let mut choix = None;
-            if !d.tours.is_empty()
-                && ligne(
-                    ui,
-                    icone::PLUS,
-                    l("Nouvelle discussion", "New conversation"),
-                    "",
-                )
-            {
-                choix = Some(Voulu::Neuf);
-            }
-            ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                for a in &d.autres {
-                    let ici = d.est(a);
-                    let quoi = if ici { icone::FAIT } else { "" };
-                    let mots = a.mots.lines().next().unwrap_or_default();
-                    if ligne(ui, quoi, mots, &quand(a.ms)) && !ici {
-                        choix = Some(Voulu::Ouvre(a.fichier.clone()));
-                    }
-                }
-            });
-            // Erased for good: asked twice.
-            let deja = ui.data(|x| x.get_temp::<bool>(sur).unwrap_or(false));
-            let nom = if deja {
-                l("Oui, l’effacer pour toujours", "Yes, erase it for good")
-            } else {
-                l("Effacer celle-ci", "Erase this one")
-            };
-            if !d.tours.is_empty() && ligne(ui, icone::RETIRER, nom, "") {
-                ui.data_mut(|x| x.insert_temp(sur, !deja));
-                if deja {
-                    choix = Some(Voulu::Efface);
-                }
-            }
-            if choix.is_some() {
-                *voulu = choix;
-                ui.close();
-            }
-        });
-    if !Popup::is_id_open(ui.ctx(), Popup::default_response_id(&rep)) {
-        ui.data_mut(|x| x.remove::<bool>(sur));
-    }
-}
-
-/// The panel at the left: the conversation about this film.
+/// The panel at the left: Chat | Sessions tabs, context ring, and conversation body.
 pub fn volet(
     ui: &mut Ui,
     d: &mut Discussion,
@@ -730,50 +676,104 @@ pub fn volet(
     let (attente, cle) = (d.attente, d.cle);
     let mut voulu = None;
     let mut ferme = false;
+    let tab_id = Id::unique("trace-tab-sessions");
+    let query_id = Id::unique("trace-sessions-query");
+    let mut show_sessions = ui.data(|x| x.get_temp::<bool>(tab_id).unwrap_or(false));
     let mut vue = CollapsingState::load_with_default_open(ui.ctx(), Id::unique("memoire"), false);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
-    let nom = nom_ia.unwrap_or("Discussion");
-    let mot = style::ecris(
-        ui.painter(),
-        pos2(r.left() + 20.0, r.center().y + 2.0),
-        titre(nom, 17.0, t.encre),
-    );
-    if let Some(m) = &d.modele {
-        let g = etiquette(
-            ui.painter(),
-            m,
-            12.5,
-            450.0,
-            t.doux,
-            r.right() - mot.right() - if d.memoire.is_some() { 194.0 } else { 100.0 },
-        );
-        ui.painter().galley(
-            pos2(mot.right() + 10.0, r.center().y + 3.0 - g.size().y / 2.0),
-            g,
-            t.doux,
-        );
-    }
+
+    // Header bar: Chat | Sessions tabs on left; +, context ring, close on right.
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
+    ui.painter().hline(r.x_range(), r.bottom(), (1.0, t.filet));
     ui.scope_builder(
         egui::UiBuilder::new()
-            .max_rect(r.shrink2(vec2(10.0, 8.0)))
-            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+            .max_rect(r.shrink2(vec2(10.0, 4.0)))
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
         |ui| {
-            ferme = style::bouton_icone(
-                ui,
-                icone::FERMER,
-                l("Fermer la discussion", "Close the conversation"),
-                false,
-                t,
-            )
-            .clicked();
-            passees(ui, d, &mut voulu, t);
-            if let Some(m) = &d.memoire {
-                if memoire::anneau(ui, m, vue.is_open(), t).clicked() {
-                    vue.toggle(ui);
+            ui.spacing_mut().item_spacing.x = espace::U4;
+            for (is_sessions, label) in [
+                (false, l("Discussion", "Chat")),
+                (true, l("Sessions", "Sessions")),
+            ] {
+                let active = show_sessions == is_sessions;
+                let g = ui.painter().layout_job(texte(
+                    label,
+                    13.0,
+                    if active { 640.0 } else { 500.0 },
+                    if active { t.encre } else { t.doux },
+                ));
+                let (tb, trep) =
+                    ui.allocate_exact_size(vec2(g.size().x + 16.0, 32.0), Sense::click());
+                let vu = eveil(ui.ctx(), trep.id.with("vu"), trep.hovered());
+                if vu > 0.01 && !active {
+                    ui.painter().rect_filled(
+                        tb,
+                        espace::RAYON_SM,
+                        t.panneau.lerp_to_gamma(t.survol, vu),
+                    );
+                }
+                ui.painter().galley(
+                    tb.center() - g.size() / 2.0,
+                    g,
+                    if active { t.encre } else { t.doux },
+                );
+                if active {
+                    ui.painter().hline(
+                        tb.left() + 6.0..=tb.right() - 6.0,
+                        r.bottom() - 1.0,
+                        (2.0, t.vif),
+                    );
+                }
+                touche(ui, &trep, label, active, t);
+                if trep.clicked() {
+                    show_sessions = is_sessions;
+                    ui.data_mut(|x| x.insert_temp(tab_id, show_sessions));
                 }
             }
+            if let Some(m) = &d.modele {
+                if !show_sessions {
+                    ui.add_space(4.0);
+                    let avail = (ui.available_width() - 120.0).max(0.0);
+                    if avail > 36.0 {
+                        let g = etiquette(ui.painter(), m, 11.5, 450.0, t.discret, avail);
+                        let (mr, _) =
+                            ui.allocate_exact_size(vec2(g.size().x, 24.0), Sense::hover());
+                        ui.painter()
+                            .galley(mr.center() - g.size() / 2.0, g, t.discret);
+                    }
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                ferme = style::bouton_icone(
+                    ui,
+                    icone::FERMER,
+                    l("Fermer la discussion", "Close the conversation"),
+                    false,
+                    t,
+                )
+                .clicked();
+                if style::bouton_icone(
+                    ui,
+                    icone::PLUS,
+                    l("Nouvelle discussion", "New conversation"),
+                    false,
+                    t,
+                )
+                .clicked()
+                {
+                    voulu = Some(Voulu::Neuf);
+                    show_sessions = false;
+                    ui.data_mut(|x| x.insert_temp(tab_id, false));
+                }
+                if let Some(m) = &d.memoire {
+                    if memoire::anneau(ui, m, vue.is_open(), t).clicked() {
+                        vue.toggle(ui);
+                    }
+                }
+            });
         },
     );
+
     if let Some(m) = d.memoire {
         let occupe = d.occupe();
         let corps = vue.show_body_unindented(ui, |ui| memoire::detail(ui, &m, occupe, t));
@@ -781,10 +781,152 @@ pub fn volet(
             voulu = Some(Voulu::Neuf);
         }
     }
+
+    if show_sessions {
+        let mut query = ui.data(|x| x.get_temp::<String>(query_id).unwrap_or_default());
+        Frame::new()
+            .inner_margin(Margin::symmetric(12, 10))
+            .show(ui, |ui| {
+                crate::atelier::chercher(
+                    ui,
+                    &mut query,
+                    "sessions-search",
+                    l("Filtrer les sessions…", "Filter sessions…"),
+                    t,
+                );
+                ui.data_mut(|x| x.insert_temp(query_id, query.clone()));
+            });
+        let q = query.trim().to_lowercase();
+        let sur = Id::unique("trace-session-erase-confirm");
+        let deja = ui.data(|x| x.get_temp::<bool>(sur).unwrap_or(false));
+        ScrollArea::vertical()
+            .id_salt("sessions-list")
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                Frame::new()
+                    .inner_margin(Margin::symmetric(10, 4))
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = espace::MENU_GAP;
+                        let mut any = false;
+                        for a in &d.autres {
+                            let title = a.mots.lines().next().unwrap_or_default();
+                            if !q.is_empty() && !title.to_lowercase().contains(&q) {
+                                continue;
+                            }
+                            any = true;
+                            let ici = d.est(a);
+                            let (b, rep) = ui.allocate_exact_size(
+                                vec2(ui.available_width(), 44.0),
+                                Sense::click(),
+                            );
+                            let vu = eveil(ui.ctx(), rep.id.with("vu"), rep.hovered());
+                            let fill = if ici {
+                                t.surface
+                            } else {
+                                t.panneau.lerp_to_gamma(t.survol, vu)
+                            };
+                            ui.painter().rect_filled(b, espace::RAYON_SM, fill);
+                            if ici {
+                                ui.painter().rect_stroke(
+                                    b,
+                                    espace::RAYON_SM,
+                                    (1.0, t.filet_fort),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            let dot = if ici && d.occupe() {
+                                t.vif
+                            } else if ici {
+                                t.bien
+                            } else {
+                                t.discret
+                            };
+                            ui.painter().circle_filled(
+                                pos2(b.left() + 12.0, b.center().y),
+                                3.5,
+                                dot,
+                            );
+                            let date_str = quand(a.ms);
+                            let date_g = ui.painter().layout_job(texte(
+                                date_str.as_str(),
+                                11.5,
+                                440.0,
+                                t.discret,
+                            ));
+                            let title_max = (b.width() - 36.0 - date_g.size().x).max(40.0);
+                            let tg = etiquette(
+                                ui.painter(),
+                                if title.is_empty() {
+                                    l("Sans titre", "Untitled")
+                                } else {
+                                    title
+                                },
+                                13.0,
+                                if ici { 600.0 } else { 500.0 },
+                                t.encre,
+                                title_max,
+                            );
+                            ui.painter().galley(
+                                pos2(b.left() + 24.0, b.center().y - tg.size().y / 2.0),
+                                tg,
+                                t.encre,
+                            );
+                            ui.painter().galley(
+                                pos2(
+                                    b.right() - 10.0 - date_g.size().x,
+                                    b.center().y - date_g.size().y / 2.0,
+                                ),
+                                date_g,
+                                t.discret,
+                            );
+                            touche(ui, &rep, title, ici, t);
+                            if rep.clicked() && !ici {
+                                voulu = Some(Voulu::Ouvre(a.fichier.clone()));
+                                ui.data_mut(|x| x.insert_temp(tab_id, false));
+                            }
+                        }
+                        if !any {
+                            ui.label(phrase(
+                                l("Aucune session trouvée.", "No sessions found."),
+                                13.0,
+                                t.doux,
+                            ));
+                        }
+                        if !d.tours.is_empty() {
+                            ui.add_space(espace::U8);
+                            let label = if deja {
+                                l(
+                                    "Oui, effacer la session active",
+                                    "Yes, erase active session",
+                                )
+                            } else {
+                                l("Effacer la session active", "Erase active session")
+                            };
+                            if bouton(ui, label, false, t).clicked() {
+                                ui.data_mut(|x| x.insert_temp(sur, !deja));
+                                if deja {
+                                    voulu = Some(Voulu::Efface);
+                                }
+                            }
+                        }
+                    });
+            });
+        return (voulu, ferme);
+    }
+
     if d.tours.is_empty() {
-        Frame::new().inner_margin(Margin::symmetric(20, 10)).show(ui, |ui| {
-            ui.label(phrase(l("Demande un changement dans la barre du bas. Chaque pas de l’IA s’affiche ici : ce qu’elle lit, ce qu’elle écrit, et à qui elle confie une tâche.", "Ask for a change in the bar below. Each step of the AI shows here: what it reads, what it writes, and to whom it hands a task."), 14.0, t.doux));
-        });
+        Frame::new()
+            .inner_margin(Margin::symmetric(18, 14))
+            .show(ui, |ui| {
+                ui.label(phrase(
+                    l(
+                        "Demande un changement ci-dessous. Chaque pas de l’IA s’affiche ici : ce qu’elle lit, ce qu’elle écrit, et à qui elle confie une tâche.",
+                        "Ask for a change below. Each step of the AI shows here: what it reads, what it writes, and to whom it hands a task.",
+                    ),
+                    13.5,
+                    t.doux,
+                ));
+            });
         return (voulu, ferme);
     }
     ScrollArea::vertical()
@@ -793,15 +935,15 @@ pub fn volet(
         .show(ui, |ui| {
             Frame::new()
                 .inner_margin(Margin {
-                    left: 20,
-                    right: 18,
-                    top: 4,
-                    bottom: 24,
+                    left: 16,
+                    right: 14,
+                    top: 10,
+                    bottom: 16,
                 })
                 .show(ui, |ui| {
                     for (i, un) in d.tours.iter_mut().enumerate() {
                         if i > 0 {
-                            ui.add_space(22.0);
+                            ui.add_space(20.0);
                         }
                         voulu = tour(
                             ui,

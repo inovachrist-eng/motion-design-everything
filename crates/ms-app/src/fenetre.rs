@@ -23,6 +23,7 @@ use crate::raccourcis;
 use crate::reglages::{self, Vue};
 use crate::reliees::Reliees;
 use crate::rendu::pourquoi;
+use crate::sessions::PageSessions;
 use crate::style::{self, icone, l, Teintes};
 use crate::trace::{self, Voulu};
 use crate::voix::{self, PageVoix};
@@ -88,6 +89,7 @@ enum Page {
     Voix,
     Modeles,
     Outils,
+    Sessions,
     Reglages,
 }
 /// Films that come back when the window opens. More would make a small PC wait.
@@ -103,6 +105,7 @@ struct Fenetre {
     barre: Barre,
     modeles: PageModeles,
     outils: PageOutils,
+    sessions: PageSessions,
     capacites: Capacites,
     /// What the AI can use has changed while it was working.
     a_relancer: bool,
@@ -475,6 +478,7 @@ impl Fenetre {
             match p {
                 Page::Modeles => self.modeles.entre(),
                 Page::Outils => self.capacites.relis(),
+                Page::Sessions => self.sessions.refresh(&self.donnees.join("logs")),
                 Page::Atelier => self.atelier.entre(),
                 Page::Voix => self.voix.entre(),
                 Page::Inspiration => self.inspiration.entre(),
@@ -517,6 +521,7 @@ impl Fenetre {
             (Key::Num6, Page::Modeles),
             (Key::Num7, Page::Outils),
             (Key::Num8, Page::Reglages),
+            (Key::Num9, Page::Sessions),
         ];
         for (k, p) in pages {
             if appuie(M::COMMAND, k) && (p != Page::Creation || !self.espaces.is_empty()) {
@@ -692,6 +697,12 @@ impl Fenetre {
                 l("Outils de l’IA", "Tools of the AI"),
                 "Ctrl 7",
                 Page::Outils,
+            ),
+            (
+                icone::CODE,
+                l("Sessions et profiling", "Sessions & Profiling"),
+                "Ctrl 9",
+                Page::Sessions,
             ),
         ] {
             if style::rangee(ui, quoi, nom, cle, self.page == p, t).clicked() {
@@ -1082,6 +1093,73 @@ impl Fenetre {
         }
     }
 
+    fn bas_dans(&mut self, ui: &mut Ui, t: &Teintes) {
+        let ctx = ui.ctx().clone();
+        let e = self.espace();
+        let film = e.map(|e| &e.ecran);
+        let plan = film
+            .and_then(|e| e.film.plans.get(e.choisi))
+            .map(|p| p.cle.clone());
+        let qui = self.qui();
+        let mut efforts = e.map_or(vec![], |e| e.discussion.efforts.0.clone());
+        if efforts.is_empty() {
+            let dits = qui.ia.map_or(&[][..], |i| i.efforts());
+            efforts = dits
+                .iter()
+                .map(|e| ms_agents::Modele {
+                    id: (*e).into(),
+                    nom: (*e).into(),
+                })
+                .collect();
+        }
+        let effort = qui
+            .effort
+            .clone()
+            .or(e.and_then(|e| e.discussion.efforts.1.clone()));
+        let programme = self.programme.clone();
+        let ou = Ou {
+            place: ui.max_rect(),
+            aide: l(
+                "Que veux-tu changer dans ce film ?",
+                "What do you want to change in this film?",
+            ),
+            plan: plan.as_deref(),
+            mince: false,
+            efforts: &efforts,
+            effort: effort.as_deref(),
+            moteur: &programme,
+        };
+        let occupe = e.is_some_and(|e| e.discussion.occupe());
+        let modele = e.and_then(|e| e.discussion.modele.clone()).or(self
+            .qui()
+            .modele
+            .as_ref()
+            .map(|m| m.nom.clone()));
+        let ia = self.qui().ia.map(|i| (i, modele.as_deref()));
+        let Some(barre) = self.espaces.get_mut(self.ici).map(|e| &mut e.barre) else {
+            return;
+        };
+        let geste = barre.montre_dans(ui, &ou, ia, occupe, &self.reliees, t);
+        match geste {
+            Some(Geste::Envoie(mots)) => self.demande(&ctx, &mots),
+            Some(Geste::Choisit(i)) => self.prend(i),
+            Some(Geste::Modeles) => self.va(Page::Modeles),
+            Some(Geste::Effort(n)) => {
+                self.change_qui(|q| q.effort = n.clone());
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.discussion.efforts.1 = n;
+                }
+            }
+            Some(Geste::Arrete) => {
+                if let Some(e) = self.espaces.get_mut(self.ici) {
+                    e.harnais.arrete();
+                    e.discussion.ordonne(Ordre::Arrete);
+                }
+            }
+            None => {}
+        }
+    }
+
     /// What the AIs, their programs and the rest of Motion Studio have said since the last picture.
     fn nouvelles(&mut self, ctx: &egui::Context) {
         let maintenant = ctx.input(|i| i.time);
@@ -1326,37 +1404,41 @@ impl eframe::App for Fenetre {
                 None => {}
             }
         }
-        let large = 384.0;
-        let la = glisse(
-            &ctx,
-            egui::Id::unique("conversation"),
-            f32::from(u8::from(
-                self.page == Page::Creation && self.espace().is_some_and(|e| e.discute),
-            )),
-            0.36,
-        );
-        if la > 0.005 && self.page == Page::Creation && !plein {
+        let sidebar_open =
+            self.page == Page::Creation && !plein && self.espace().is_some_and(|e| e.discute);
+        if sidebar_open {
             Panel::left("conversation")
-                .exact_size(large * la)
-                .resizable(false)
+                .resizable(true)
+                .default_size(380.0)
+                .size_range(320.0..=560.0)
                 .show_separator_line(false)
-                .frame(plat(t.surface, Margin::same(0)))
+                .frame(
+                    Frame::new()
+                        .fill(t.panneau)
+                        .stroke((1.0, t.filet))
+                        .inner_margin(Margin::same(0)),
+                )
                 .show(ui, |ui| {
                     let r = ui.max_rect();
                     ui.set_clip_rect(r.intersect(ui.clip_rect()));
-                    // It comes out from behind the rail, whole.
-                    let entier = Rect::from_min_size(
-                        egui::pos2(r.right() - large, r.top()),
-                        vec2(large, r.height()),
-                    );
-                    ui.scope_builder(egui::UiBuilder::new().max_rect(entier), |ui| {
-                        self.conversation(ui, &t)
-                    });
+                    Panel::bottom("conversation-composer")
+                        .resizable(false)
+                        .show_separator_line(false)
+                        .frame(
+                            Frame::new()
+                                .fill(t.panneau)
+                                .inner_margin(Margin::symmetric(10, 10)),
+                        )
+                        .show(ui, |ui| {
+                            self.bas_dans(ui, &t);
+                        });
+                    self.conversation(ui, &t);
                 });
         }
         let mut place = ui.available_rect_before_wrap();
         match self.page {
             Page::Creation => {
+                let docked = sidebar_open;
                 if let Some(x) = self.espaces.get_mut(self.ici) {
                     let e = &mut x.ecran;
                     e.sombre = self.vue.sombre;
@@ -1364,14 +1446,15 @@ impl eframe::App for Fenetre {
                         e.clavier(&ctx);
                     }
                     e.suit(&ctx, x.discussion.occupe());
-                    place = e.montre(ui, x.barre.hauteur, &self.suivi, &t);
+                    let reserve = if docked { 0.0 } else { x.barre.hauteur };
+                    place = e.montre(ui, reserve, &self.suivi, &t);
                     if let Some(mots) = e.a_dire.take() {
                         x.barre.saisie = mots;
                         e.plein = false;
                         barre::vise(&ctx);
                     }
                 }
-                if !plein {
+                if !plein && !docked {
                     self.bas(&ctx, place, &t);
                 }
             }
@@ -1498,6 +1581,19 @@ impl eframe::App for Fenetre {
                     self.retiens();
                 }
             }
+            Page::Sessions => {
+                egui::CentralPanel::default()
+                    .frame(plat(
+                        t.page,
+                        Margin {
+                            left: 44,
+                            right: 24,
+                            top: 14,
+                            bottom: 0,
+                        },
+                    ))
+                    .show(ui, |ui| self.sessions.page(ui, &self.donnees, &t));
+            }
             Page::Outils => {
                 let maison = self.maison();
                 let neuf = egui::CentralPanel::default()
@@ -1577,7 +1673,7 @@ impl eframe::App for Fenetre {
                     Page::Voix => self.voix.pret(),
                     Page::Inspiration => self.inspiration.pret(),
                     Page::Reglages => self.suivi.etat().systeme.is_some(),
-                    Page::Modeles | Page::Outils => true,
+                    Page::Modeles | Page::Outils | Page::Sessions => true,
                 };
             p.image(&ctx, pret);
         }
@@ -1661,6 +1757,7 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 barre: Barre::haute(104.0),
                 modeles: PageModeles::default(),
                 outils: PageOutils::default(),
+                sessions: PageSessions::default(),
                 capacites: Capacites::lis(&donnees, &places.engine),
                 a_relancer: false,
                 moteur: places.engine.clone(),

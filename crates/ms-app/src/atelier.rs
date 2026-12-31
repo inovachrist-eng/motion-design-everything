@@ -6,8 +6,8 @@ use crate::mouvement::{eveil, glisse};
 use crate::reseau::Reseau;
 use crate::son::{forme, Son};
 use crate::style::{
-    self, bouton, dessin, ecris, etiquette, icone, l, machine, phrase, puce, texte, titre, touche,
-    Teintes,
+    self, bouton, dessin, ecris, espace, etiquette, icone, l, machine, phrase, puce, texte, titre,
+    touche, Teintes,
 };
 use eframe::egui::{
     self, epaint::RectShape, pos2, vec2, Color32, ColorImage, Context, Frame, Margin, Painter,
@@ -474,8 +474,10 @@ impl PageAtelier {
     }
 
     fn tuile(&mut self, ui: &mut Ui, c: &AtelierCard, large: f32, t: &Teintes) {
-        let haut = large * 0.6;
-        let (tout, rep) = ui.allocate_exact_size(vec2(large, haut + 62.0), Sense::click());
+        let preview_h = (large * 0.56).round();
+        let meta_h = 74.0;
+        let total_h = preview_h + meta_h;
+        let (tout, rep) = ui.allocate_exact_size(vec2(large, total_h), Sense::click());
         if !ui.is_rect_visible(tout) {
             return;
         }
@@ -485,33 +487,82 @@ impl PageAtelier {
             rep.id.with("vu"),
             ici || rep.hovered() || rep.has_focus(),
         );
-        let r = Rect::from_min_size(tout.min - vec2(0.0, 3.0 * vu), vec2(large, haut));
-        if vu > 0.01 {
-            let mut o = crate::barre::ombre((46.0 * vu) as u8);
-            o.offset = [0, 8];
-            ui.painter().add(o.as_shape(r, 14.0));
-        }
+        let card_fill = if ici {
+            t.eleve
+        } else {
+            t.surface.lerp_to_gamma(t.survol, vu * 0.7)
+        };
+        let border = if ici {
+            Stroke::new(1.5, t.vif)
+        } else {
+            Stroke::new(1.0, t.filet.lerp_to_gamma(t.filet_fort, vu))
+        };
+        ui.painter().rect_filled(tout, espace::RAYON_MD, card_fill);
+        ui.painter()
+            .rect_stroke(tout, espace::RAYON_MD, border, egui::StrokeKind::Inside);
+
+        let r = Rect::from_min_size(tout.min + vec2(1.0, 1.0), vec2(large - 2.0, preview_h));
         self.montre(ui, r, c, false, t);
-        if ici {
-            ui.painter().rect_stroke(
-                r.expand(2.0),
-                16.0,
-                Stroke::new(2.0, t.encre),
-                egui::StrokeKind::Outside,
+
+        let x = tout.left() + espace::U12;
+        let inner_w = (large - espace::U24).max(40.0);
+        let (nom, dit) = nomme(c);
+        let g = etiquette(ui.painter(), nom, 13.5, 620.0, t.encre, inner_w);
+        ui.painter()
+            .galley(pos2(x, tout.top() + preview_h + espace::U8), g, t.encre);
+
+        let mut j = texte(dit, 12.0, 440.0, t.doux);
+        j.wrap = egui::text::TextWrapping::truncate_at_width(inner_w);
+        let g = ui.painter().layout_job(j);
+        ui.painter().galley(
+            pos2(x, tout.top() + preview_h + espace::U8 + 19.0),
+            g,
+            t.doux,
+        );
+
+        // Footer row: type pill + state indicator + usage count.
+        let fy = tout.bottom() - espace::U16;
+        let (_, kind_name) = genre(c.kind);
+        let kg = ui
+            .painter()
+            .layout_job(texte(kind_name, 10.5, 560.0, t.doux));
+        let pill = Rect::from_min_size(pos2(x, fy - 9.0), vec2(kg.size().x + 12.0, 18.0));
+        ui.painter().rect_filled(pill, espace::RAYON_SM, t.creux);
+        ui.painter()
+            .galley(pill.center() - kg.size() / 2.0, kg, t.doux);
+
+        let dot_color = match c.state {
+            AtelierState::Valide => t.bien,
+            AtelierState::Essai => t.avert,
+            AtelierState::Candidat => t.vif,
+            AtelierState::Archive => t.discret,
+        };
+        let state_label = etat(c.state);
+        let sg = ui
+            .painter()
+            .layout_job(texte(state_label, 10.5, 500.0, t.discret));
+        let sx = pill.right() + espace::U8;
+        if sx + sg.size().x + 12.0 < tout.right() - 28.0 {
+            ui.painter()
+                .circle_filled(pos2(sx + 3.0, fy), 3.0, dot_color);
+            ui.painter()
+                .galley(pos2(sx + 10.0, fy - sg.size().y / 2.0), sg, t.discret);
+        }
+        let uses = c.films.len();
+        if uses > 0 {
+            let ug = ui
+                .painter()
+                .layout_job(texte(format!("{uses}×"), 10.5, 560.0, t.discret));
+            ui.painter().galley(
+                pos2(
+                    tout.right() - espace::U12 - ug.size().x,
+                    fy - ug.size().y / 2.0,
+                ),
+                ug,
+                t.discret,
             );
         }
-        let (nom, dit) = nomme(c);
-        let g = etiquette(ui.painter(), nom, 14.0, 620.0, t.encre, large);
-        ui.painter()
-            .galley(pos2(tout.left(), tout.top() + haut + 8.0), g, t.encre);
-        // What the picture already says is not said twice.
-        let deja = matches!(self.contenus.get(&c.id), Some(Some(Contenu::Rien)));
-        let bas = if deja { etat(c.state) } else { dit };
-        let mut j = texte(bas, 12.5, 440.0, t.doux);
-        j.wrap = egui::text::TextWrapping::truncate_at_width(large);
-        let g = ui.painter().layout_job(j);
-        ui.painter()
-            .galley(pos2(tout.left(), tout.top() + haut + 29.0), g, t.doux);
+
         touche(ui, &rep, nom, ici, t);
         if rep.clicked() {
             self.choisis(&c.id);
@@ -541,13 +592,13 @@ impl PageAtelier {
                 .exact_size(400.0 * la)
                 .resizable(false)
                 .show_separator_line(false)
-                .frame(Frame::new().fill(t.surface.lerp_to_gamma(t.page, 0.45)))
+                .frame(Frame::new().fill(t.panneau).stroke((1.0, t.filet)))
                 .show(ui, |ui| {
                     let r = ui.max_rect();
                     ui.set_clip_rect(r.intersect(ui.clip_rect()));
                     let entier = Rect::from_min_size(r.min, vec2(400.0, r.height()));
                     ui.scope_builder(
-                        egui::UiBuilder::new().max_rect(entier.shrink2(vec2(22.0, 0.0))),
+                        egui::UiBuilder::new().max_rect(entier.shrink2(vec2(20.0, 0.0))),
                         |ui| {
                             suite = if self.vue == Vue::Mises {
                                 self.mises.piece(ui, film, t)
@@ -807,10 +858,20 @@ impl PageAtelier {
             self.montre(ui, r, &c, true, t);
             ui.add_space(14.0);
             let (nom, dit) = nomme(&c);
-            ui.label(titre(nom, 23.0, t.encre));
-            ui.add_space(2.0);
-            ui.label(phrase(dit, 14.0, t.doux));
-            ui.add_space(12.0);
+            ui.label(titre(nom, 22.0, t.encre));
+            ui.add_space(espace::U4);
+            // Copyable ID pill.
+            ui.horizontal(|ui| {
+                if puce(ui, icone::COPIER, &c.id, false, t)
+                    .on_hover_text(l("Copier l’identifiant", "Copy ID"))
+                    .clicked()
+                {
+                    ui.ctx().copy_text(c.id.clone());
+                }
+            });
+            ui.add_space(espace::U8);
+            ui.label(phrase(dit, 13.5, t.doux));
+            ui.add_space(espace::U12);
             ui.horizontal(|ui| {
                 ui.add_enabled_ui(film, |ui| {
                     let b = bouton(
@@ -839,7 +900,11 @@ impl PageAtelier {
                     }
                 }
             });
-            ui.add_space(16.0);
+            ui.add_space(espace::U16);
+            let (sep, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+            ui.painter()
+                .hline(sep.x_range(), sep.center().y, (1.0, t.filet));
+            ui.add_space(espace::U12);
             if c.kind == AtelierKind::Style {
                 couleurs(ui, &c, t);
             }

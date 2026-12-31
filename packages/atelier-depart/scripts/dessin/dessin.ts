@@ -48,11 +48,26 @@ export const lueur = (ctx: Ctx, x: number, y: number, r: number, couleur: string
   ctx.save(); ctx.globalAlpha *= Math.min(1, force); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore();
 };
 
-/** Entre deux couleurs « #rrggbb ». */
+/** Entre deux couleurs (`#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)`, `rgba(...)`). */
 export function melange(a: string, b: string, k: number): string {
-  const lire = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const lire = (c: string): [number, number, number] => {
+    const s = c.trim();
+    if (s.startsWith('#')) {
+      const hex = s.slice(1);
+      if (hex.length === 3 || hex.length === 4) {
+        return [parseInt(hex[0]! + hex[0]!, 16), parseInt(hex[1]! + hex[1]!, 16), parseInt(hex[2]! + hex[2]!, 16)];
+      }
+      if (hex.length >= 6) {
+        return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+      }
+    }
+    const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+    if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+    return [0, 0, 0];
+  };
   const [u, v] = [lire(a), lire(b)];
-  return `rgb(${u.map((x, i) => Math.round(x + (v[i]! - x) * Math.min(1, Math.max(0, k)))).join(' ')})`;
+  const t = Math.min(1, Math.max(0, k));
+  return `rgb(${u.map((x, i) => Math.round(x + (v[i]! - x) * t)).join(' ')})`;
 }
 /** Toujours le même nombre entre 0 et 1 pour le même rang. */
 export const sort = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -61,11 +76,19 @@ export const sort = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 4375
 export function useToile(peindre: (ctx: Ctx, l: number, h: number) => void) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
-    const c = ref.current!;
-    const [l, h] = [window.innerWidth, window.innerHeight];
+    const c = ref.current;
+    if (!c) return;
+    const [l, h] = [c.clientWidth || window.innerWidth, c.clientHeight || window.innerHeight];
     if (c.width !== l || c.height !== h) { c.width = l; c.height = h; }
     const ctx = c.getContext('2d')!;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, l, h);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.filter = 'none';
+    ctx.shadowBlur = 0;
+    ctx.fontStretch = 'normal';
+    ctx.letterSpacing = '0px';
+    ctx.clearRect(0, 0, l, h);
     peindre(ctx, l, h);
   });
   return ref;

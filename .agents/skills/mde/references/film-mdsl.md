@@ -74,15 +74,19 @@ A film can hold a component file (`layer ./sign.tsx { … }`), a full page (`cus
 ````mdsl
 swarm lines {
   code ```
-    fn forme(k: f32, s: f32, t: f32) -> vec3f {
-      return vec3f(cos(s * TOUR), (k - .5) * .4, sin(s * TOUR));
+    fn shape(k: f32, s: f32, t: f32) -> vec3f {
+      return vec3f(cos(s * TAU), (k - .5) * .4, sin(s * TAU));
+    }
+    fn shade(k: f32, s: f32, t: f32) -> vec3f {
+      let h = hash3(vec3f(k, s, t));
+      return mix(vec3f(0.1, 0.4, 1.0), vec3f(1.0, 0.9, 0.7), h);
     }
     ```
 }
 ````
 
 - The opening backquotes end their line, the closing ones stand alone on theirs. The indentation of the closing line is removed from every line, so the code follows the indentation of the film.
-- On one line: `` code `fn forme(…) { … }` ``. A text that holds backquotes, such as JavaScript, opens and closes with more of them than it holds: ```` ``let s = `a`;`` ````.
+- On one line: `` code `fn shape(…) { … }` ``. Prefer canonical English WGSL names: `fn shape`, `fn shade`, `TAU`, and `hash3`. A text that holds backquotes, such as JavaScript, opens and closes with more of them than it holds: ```` ``let s = `a`;`` ````.
 - The language never runs this code: it passes it to the engine as text. The engine checks WGSL before the render and gives the faulty line.
 
 ## 3D scenes

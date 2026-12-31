@@ -228,3 +228,11 @@ Depuis la 0.7.2, `film.mdsl` s'écrit entièrement en anglais : les mots du lang
 
 - `direction { genre … }` est déclaré dans `schemas/mdsl-words.txt` (`[direction]` / `[values genre]`) et vérifié par `crates/ms-mde-lang/src/words.rs` : `tutorial`, `product`, `ad`, `social`, `documentary`, `story`, `music-video`, `data`, `lesson`, `trailer`, `event`, `ambient`.
 - Aucun alias français (`tuto`, `pub`, `cours`…) n'est accepté : une valeur inconnue produit une erreur `unknown-value` à sa ligne, avec la liste des genres valides en suggestion.
+
+## 13. Ergonomie 3D, pistes son et unités musicales (0.7.6)
+
+- Nouveaux mots de `schemas/mdsl-words.txt` sous `[object]` : `anchor` (`bottom` / `center`), `pivot`, `plane` (`xz` / `xy`) et `holes`.
+- `default object { grounded false }` injecte des valeurs par défaut à chaque `object` d'une scène `scene-3d`/`scene-hdr`.
+- Raccourci `swarm { shape ./path.wgsl }` compilé vers `shape: "code"` + `code: "./path.wgsl"`.
+- Unités musicales `b` / `beat` converties en secondes à partir du `bpm` de la scène ou de `direction.bpm`.
+- `soundbeds` accepte `start`, `end`, `fadeIn`, `fadeOut` et `loop`.

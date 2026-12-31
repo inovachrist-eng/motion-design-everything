@@ -171,6 +171,12 @@ formes! {
         pub step: String,
         /// Key of the scene being drawn.
         pub scene: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub frame_index: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub avg_ms_per_frame: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub eta_sec: Option<u32>,
         pub output_name: String,
         /// Words of the engine, for the person who must fix the film.
         pub error: Option<String>,

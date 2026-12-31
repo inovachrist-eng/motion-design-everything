@@ -53,6 +53,53 @@ video video
 background fond
 scene-3d scene-3d
 scene-hdr scene-hdr
+text text
+shape shape
+mask mask
+
+[text]
+content content
+x x
+y y
+size size
+color color
+weight weight
+font font
+align align
+opacity opacity
+from from
+to to
+scale scale
+rotate rotate
+maxWidth max_width
+
+[shape]
+shape shape
+x x
+y y
+width width
+height height
+radius radius
+fill fill
+stroke stroke
+strokeWidth stroke_width
+opacity opacity
+from from
+to to
+rotate rotate
+scale scale
+points points
+
+[mask]
+shape shape
+x x
+y y
+width width
+height height
+radius radius
+from from
+to to
+children children
 
 [background]
 color couleur
@@ -172,6 +219,10 @@ profile profil
 contour contour
 squareness carre
 rounding arrondi
+anchor ancre =anchor
+pivot pivot
+plane plan =plane
+holes trous
 
 [repeat]
 count nombre
@@ -420,3 +471,11 @@ linear droit
 bounce rebond
 launch lance
 spring ressort
+
+[values anchor]
+bottom bas
+center centre
+
+[values plane]
+xz xz
+xy xy

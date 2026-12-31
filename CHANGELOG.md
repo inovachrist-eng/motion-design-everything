@@ -2,6 +2,32 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.7.6]
+
+### Added
+- **Pure-Rust audio engine (`crates/ms-audio`).** Zero-C pipeline (`symphonia`, `realfft`, `ebur128`, `rubato`, `hound`) with CLI `ms-audio` (`analyze`, `fft`, `master`), 4× oversampled brickwall true-peak limiter (`48 → 192 → 48 kHz`), exponential end fade-out, fast-path in `apps/mcp-server/src/sound.ts`, and new `analyze_fft` MCP tool (`64` log-spaced bands).
+- **Native Rust 2D/typography engine (`crates/ms-2d`).** Zero-Chromium renderer using `vello_cpu 0.4`, `kurbo`, `peniko`, and `harfrust 0.15` (already in `Cargo.lock`) with embedded `instrument.ttf`/`mono.ttf`, `Text`/`Shape`/`Mask` layers, CLI `ms-2d` (raw RGBA → `ffmpeg` pipe or `.png`/`rien` benchmark), `ms-scene` `calques_2d` integration, WGSL `audio_fft(bin)` helper, and `text`/`shape`/`mask` in `schemas/mdsl-words.txt`.
+- **IDE AI left sidebar (`crates/ms-app`).** Resizable left conversation sidebar (`320–560 px`, default `380 px`) docking the composer inside its bottom area on `Page::Creation`, reclaiming full height for the film and timeline. Includes `Chat` / `Sessions` header tabs with searchable session list, `tool_group_summary` revealed-only step counts (never `"Worked for N seconds"`), opaque SVG-style activity rail, live reasoning block timer (`184 px` max height), and differentiated code/diff/terminal expanders.
+- **Dark-mode Background Layering & 4/8 px spacing tokens (`crates/ms-style`).** Monotonic elevation hierarchy (`page #141416 < panneau #1E1E22 < surface #25252B < eleve #2C2C34 < survol #32323B`), `filet_fort`, `discret`, `avert`, and `pub mod espace` (`U4`–`U24`, `MENU_PAD`, `MENU_GAP`, `POPUP_GAP`, `RAYON_*`) applied uniformly across `menus::cadre` and popovers.
+- **Adaptive Smart Preview (`crates/ms-app/src/lecteur.rs`, `images.rs`, `ecran.rs`).** `ModeApercu` (`Auto` / `Proxy` / `HD`) and `QualiteApercu` switch playback/scrubbing to `<= 640 px` proxy frames and promote paused/settled frames to HD (`<= 1920 px`), with a live corner LOD badge.
+- **Atelier UI redesign & remote plugin catalog (`crates/ms-agents/src/catalogue.rs`, `atelier.rs`, `outils.rs`).** Elevated card grid and structured 400 px inspector, plus remote `.tar.gz` plugin catalog support (`MDE_PLUGIN_CATALOGUE_URL`, cached in `catalogue.json`) with SHA-256 verification, traversal/symlink rejection, and MCP servers disabled by default.
+- **3D Engine & MDSL (`crates/ms-scene`, `crates/ms-mde-lang`, `schemas/mdsl-words.txt`).**
+  - `anchor` (`bottom`/`center`), `pivot`, `polygon` `plane xy` + `holes` ear-clipping bridging, custom `boite` bevel (`arrondi`), GLB glass material support, back-to-front glass sorting, dark-studio glass shading, HDR shoulder roll-off + strengthened swarm mass normalization, and frame telemetry (`avg_ms`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms` written to `<output>.metrics.json`).
+  - `default object { grounded false }`, `shape ./path.wgsl` shorthand, `b`/`beat` time units (with `bpm`), and `soundbeds` `start`/`end`/`fadeIn`/`fadeOut`/`loop`.
+  - English WGSL entry points and helpers (`fn shape`, `fn shade`/`fn light`, `TAU`, `hash3`) alongside legacy French symbols.
+- **English standardization aliases (`packages/artistique`, `crates/ms-films`).** Canonical English React runtime props (`duration`, `beat`, `time`), 8 English sound ID aliases (`SOUND_ALIASES`), 26 English Atelier component aliases (`ATELIER_COMPONENT_ALIASES`), 22 prop aliases, and 7 gesture aliases — all backward-compatible with existing French names.
+- **Session P95/P99 latency metrics (`crates/ms-metrics/src/session.rs`).** Bounded 512-sample ring buffer per API route reporting `p95` and `p99` in session summaries.
+
+### Fixed
+- **SSRF NAT64 IPv6 (`packages/mde-web/src/safe-fetch.ts`).** Recognizes `64:ff9b::/96` and `64:ff9c::/96` by validating the embedded IPv4 address (unblocking public CDNs such as `cdn.freesound.org` while keeping loopback/private/link-local blocked).
+- **FFmpeg render pipeline (`scripts/render-artistique.mjs`, `scripts/audit-mp4.mjs`).** Re-pins `settb=1/${fps}` after every `concat` before `xfade`, uses `-c copy` concat demuxer for all-cut batches, pins `batch-*`/`vbatch-*` in LRU cache, adds `alimiter=limit=0.841` (~`-1.5 dBTP`) and global `afade=t=out` (default `0.3 s`), aligns `overlapOutFrames` and `soundbedTimings`, keeps all 12 frames in `around` preview strips, and adds `blackdetect` + `AUDIO_TRUE_PEAK_HIGH` warnings in `audit-mp4.mjs`.
+- **`check_sound` (`apps/mcp-server/src/sound.ts`, `workspace-tools.ts`).** Removes the 16-hit truncation cap (512 cap), detects hits at `t = 0.0 s`, aligns true-peak warning to `> -1.0 dBTP`, and reads per-scene `cues` with `xfadeStarts`.
+- **MCP reliability & token reduction (`apps/mcp-server`).** Deduplicates shared transitive `needs` in `atelier_use`, adds batch mode + compact response to `atelier_feedback`, compacts `sound_find`, adds `include_files` (default `false`) to `project_get`, caps `wait_sec` at `150 s` with compact `project_render_status`, and adds `safeTruncateMarkdown` in `skills-loader.ts` so `VISION.md` is never cut mid-tag.
+- **Validators & aspect ratios (`packages/shared-schemas`, `compiler.ts`, `validate.ts`, `validate.rs`).** Supports arbitrary even `W:H` formats (`7:8` -> `944×1080`, `4:5` -> `864×1080`), aligns `MdeProjectSchema` with `mde/v6` silent/`cut` films, and prevents `LONG_SCENE_MISSING_CUES` / `VISUAL_MONOTONY` false positives on rich `scene-3d`/`scene-hdr`/`layers` scenes.
+- **Canvas2D Atelier scripts (`gestes.ts`, `dessin.ts`, `nuee-en-mot.tsx`).** `composer()` saves/restores canvas font state and adds `cx`; `flou()` accepts optional `[min, max]` cut bounds; `melange()` parses `#hex` and `rgb()`/`rgba()` without `NaN`; `useToile()` guards null ref and resets canvas state.
+- **3D engine pivots & warnings (`crates/ms-scene`).** Objects with `grounded false` or `anchor center` rotate/scale around their center; invisible pivot objects (`lot == None`) no longer emit false frustum warnings.
+- **Backend API performance & legacy 404 (`crates/ms-films`, `crates/ms-api`).** Caches `Atelier::mind()` with mutation invalidation, eliminates duplicate `get()`/`entry()` scans, moves `/api/langage/compile` into `spawn_blocking` without redundant JSON round-trips, adds `?include_files=false` on `GET /api/films/{id}`, and falls back to modern `film_renders` on `GET /api/videos/{id}/compare`.
+
 ## [0.7.5]
 
 ### Added

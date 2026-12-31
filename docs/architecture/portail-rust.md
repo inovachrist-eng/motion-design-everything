@@ -155,6 +155,13 @@ Each answer is taken from a tool people already use, so it reads at a glance:
 
 Not done yet: one name for the program on screen and in the README ("Motion Studio" in the window, "Motion Design Everything (MDE)" in the README) waits for the owner's choice.
 
+## 0.7.6: IDE left sidebar, dark-mode layering, adaptive preview, remote plugins
+
+- **Left IDE AI sidebar** (`fenetre.rs`, `barre.rs`, `trace.rs`, `discussion.rs`): resizable `320–560 px` left drawer docking the composer on `Page::Creation`, `Chat`/`Sessions` header tabs, revealed-only `tool_group_summary`, opaque activity rail, live reasoning block timer, and code/diff/terminal expanders.
+- **Background Layering & 4/8 px tokens** (`crates/ms-style`): `page < panneau < surface < eleve < survol`, `filet_fort`, `discret`, `avert`, and `espace` spacing/radius constants applied to `menus::cadre` and popovers.
+- **Adaptive Smart Preview** (`lecteur.rs`, `images.rs`, `ecran.rs`): `Auto / Proxy / HD` mode toggle with `<= 640 px` proxy frames during playback/scrubbing and HD frames on pause/settle.
+- **Atelier redesign & remote plugin catalog** (`atelier.rs`, `outils.rs`, `ms-agents/src/catalogue.rs`): elevated card grid, structured inspector, and SHA-256-verified `.tar.gz` catalog installation (`MDE_PLUGIN_CATALOGUE_URL`, cached in `catalogue.json`).
+
 ## Ideas taken from "Aqui Studio"
 
 Video shown by the person: an editing application made by a creator, connected to his AI subscription.

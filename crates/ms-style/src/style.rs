@@ -12,38 +12,71 @@ pub use ms_core::langue::{anglais, l, parle_anglais};
 #[derive(Clone, Copy)]
 pub struct Teintes {
     pub page: Color32,
+    pub panneau: Color32,
     pub surface: Color32,
+    pub eleve: Color32,
     pub creux: Color32,
+    pub survol: Color32,
     pub filet: Color32,
+    pub filet_fort: Color32,
     pub encre: Color32,
     pub doux: Color32,
+    pub discret: Color32,
     /// What is happening now, or chosen now. Nothing else is blue.
     pub vif: Color32,
+    pub avert: Color32,
     pub mal: Color32,
     pub bien: Color32,
+}
+pub mod espace {
+    pub const U4: f32 = 4.0;
+    pub const U8: f32 = 8.0;
+    pub const U12: f32 = 12.0;
+    pub const U16: f32 = 16.0;
+    pub const U20: f32 = 20.0;
+    pub const U24: f32 = 24.0;
+    pub const MENU_PAD: i8 = 8;
+    pub const MENU_GAP: f32 = 4.0;
+    pub const MENU_ROW: f32 = 34.0;
+    pub const POPUP_GAP: f32 = 8.0;
+    pub const RAYON_SM: f32 = 6.0;
+    pub const RAYON_MD: f32 = 10.0;
+    pub const RAYON_LG: f32 = 14.0;
 }
 const fn c(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 pub const SOMBRE: Teintes = Teintes {
-    page: c(12, 12, 14),
-    surface: c(22, 22, 25),
-    creux: c(34, 34, 38),
-    filet: c(45, 45, 50),
+    page: c(20, 20, 22),
+    panneau: c(30, 30, 34),
+    surface: c(37, 37, 43),
+    eleve: c(44, 44, 52),
+    creux: c(40, 40, 47),
+    survol: c(50, 50, 59),
+    filet: c(46, 46, 52),
+    filet_fort: c(62, 62, 72),
     encre: c(244, 244, 245),
     doux: c(165, 165, 174),
+    discret: c(113, 113, 122),
     vif: c(122, 167, 255),
+    avert: c(245, 185, 82),
     mal: c(255, 154, 143),
     bien: c(134, 214, 160),
 };
 pub const CLAIR: Teintes = Teintes {
     page: c(245, 245, 246),
+    panneau: c(250, 250, 251),
     surface: c(255, 255, 255),
-    creux: c(236, 236, 238),
-    filet: c(222, 222, 225),
-    encre: c(10, 10, 11),
-    doux: c(85, 85, 92),
+    eleve: c(255, 255, 255),
+    creux: c(236, 236, 239),
+    survol: c(230, 230, 235),
+    filet: c(222, 222, 226),
+    filet_fort: c(200, 200, 208),
+    encre: c(14, 14, 17),
+    doux: c(82, 82, 91),
+    discret: c(130, 130, 140),
     vif: c(37, 99, 235),
+    avert: c(180, 112, 14),
     mal: c(180, 35, 24),
     bien: c(22, 110, 60),
 };
@@ -171,12 +204,14 @@ pub fn habille(ctx: &egui::Context, t: &Teintes, sombre: bool) {
     let sans = crate::mouvement::est_calme(ctx);
     ctx.all_styles_mut(|s| {
         let v = &mut s.visuals;
-        v.panel_fill = t.page;
+        v.window_fill = t.eleve;
+        v.panel_fill = t.panneau;
+        v.faint_bg_color = t.surface;
+        v.extreme_bg_color = t.creux;
         v.override_text_color = Some(t.encre);
-        v.extreme_bg_color = t.surface;
         v.selection.bg_fill = t.vif.gamma_multiply(0.35);
         v.text_cursor.stroke.color = t.vif;
-        s.spacing.item_spacing = vec2(8.0, 8.0);
+        s.spacing.item_spacing = vec2(espace::U8, espace::U8);
         s.animation_time = if sans { 0.0 } else { 0.18 };
         s.spacing.scroll = egui::style::ScrollStyle::thin();
     });

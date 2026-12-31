@@ -280,13 +280,23 @@ export function create3dBridge(scene, t, duree, stageW, stageH) {
   return { project, anchors, eye };
 }
 
-/** One component with its settings. It always receives `t`, the second of the scene, `duree`, `film`, the second of the whole film, and `temps`, its beat when `direction.bpm` is given. */
+/** One component with its settings. It receives `t`, `time`, `duration`, `film`, and `beat` (when `direction.bpm` is given), plus legacy `duree` and `temps` aliases. */
 export function Part({ of, props, place, marge = 110, style, de = 0, a = Infinity }) {
   const t = useContext(Time);
   const scene3dRef = useContext(Scene3dRef);
   if (t < de || t >= a) return null;
   const film = (window.MDE.startSec ?? 0) + t;
-  const baseProps = { duree: window.MDE.durationSec, film, temps: window.MDE.bpm ? (film * window.MDE.bpm) / 60 : undefined, ...props, t };
+  const beat = window.MDE.bpm ? (film * window.MDE.bpm) / 60 : undefined;
+  const baseProps = {
+    duration: window.MDE.durationSec,
+    beat,
+    time: t,
+    duree: window.MDE.durationSec,
+    temps: beat,
+    film,
+    ...props,
+    t,
+  };
   const is3dLayer = of === Scene3d || of === SceneHdr;
   if (is3dLayer && scene3dRef) scene3dRef.current = of === SceneHdr ? { lieu: 'vide', ...props } : props;
   const active3d = scene3dRef ? scene3dRef.current : window.__scene3d;
@@ -331,7 +341,7 @@ export function Video({ t, duree, src, debut = 0, centre = '50% 50%', zoom = 0 }
 }
 
 /** Drawn by the 3D engine, under the page: the page only says what to draw. The engine refuses a word it does not know: what every component receives stays here. */
-export function Scene3d({ t, duree, film, temps, ...scene }) {
+export function Scene3d({ t, time, duree, duration, film, temps, beat, ...scene }) {
   window.__scene3d = scene;
   return null;
 }

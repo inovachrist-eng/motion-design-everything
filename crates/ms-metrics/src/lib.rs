@@ -1,8 +1,20 @@
 //! Windows system, application, and render observability collector + comparative optimization assistant.
 
+pub mod profiling;
 pub mod session;
+pub mod sessions;
 
+pub use profiling::{
+    diff_folded, estimate_tokens, filter_folded, filter_log_lines, parse_and_aggregate_folded,
+    redact_secrets, render_flamegraph_svg, FoldedDiffEntry, FoldedDiffReport, FoldedEntry,
+    FoldedMode,
+};
 pub use session::Session;
+pub use sessions::{
+    build_ai_pack, diff_sessions, format_folder_stamp, get_or_generate_svg, list_sessions,
+    read_session_folded, read_session_log, read_session_meta, recover_crashed_sessions,
+    resolve_session_dir, validate_session_id, ActiveSession, AiPack, SessionMeta,
+};
 
 use ms_core::{
     new_id, now_utc_iso, LiveMetricsSnapshot, MetricHistoryPoint, OptimizationRecommendation,

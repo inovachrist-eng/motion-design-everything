@@ -56,10 +56,62 @@ export function skillChapter(title: string): string {
   return forMcp(chapter);
 }
 
+/** Truncates markdown at a safe boundary without slicing mid-tag or leaving unclosed fenced code blocks. */
+export function safeTruncateMarkdown(text: string, maxChars: number): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  let slice = trimmed.slice(0, maxChars);
+
+  // Drop trailing partial line if not ending at a newline.
+  const lastNl = slice.lastIndexOf('\n');
+  if (lastNl > 0) slice = slice.slice(0, lastNl);
+
+  // If a fenced code block is left open (odd number of fence lines), trim back before the opening fence.
+  const fenceLines: number[] = [];
+  let pos = 0;
+  for (const line of slice.split(/\r?\n/)) {
+    if (/^\s*```/.test(line)) fenceLines.push(pos);
+    pos += line.length + 1;
+  }
+  if (fenceLines.length % 2 === 1) {
+    slice = slice.slice(0, fenceLines[fenceLines.length - 1]!).trimEnd();
+  }
+
+  // If an XML-like tag (e.g. <gotchas>...</gotchas>) is left unclosed, trim back before its opening tag.
+  const openTags: { name: string; index: number }[] = [];
+  const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9_-]*)(?:\s[^>]*)?(\/?)>/g;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(slice)) !== null) {
+    const [, closing, name, selfClosing] = m;
+    if (selfClosing === '/') continue;
+    if (closing === '/') {
+      for (let i = openTags.length - 1; i >= 0; i--) {
+        if (openTags[i]!.name.toLowerCase() === name!.toLowerCase()) {
+          openTags.splice(i, 1);
+          break;
+        }
+      }
+    } else {
+      openTags.push({ name: name!, index: m.index });
+    }
+  }
+  if (openTags.length > 0) {
+    slice = slice.slice(0, openTags[0]!.index).trimEnd();
+  }
+
+  // Also drop a dangling partial tag like `<got` at the very end.
+  const partialTag = slice.lastIndexOf('<');
+  if (partialTag > slice.lastIndexOf('>')) {
+    slice = slice.slice(0, partialTag).trimEnd();
+  }
+
+  return slice.trim();
+}
+
 /** The lasting tastes of the person: those of their workspace, else those of the repository. */
 function tastes(workspace: string): string {
   const file = [workspace, resolveRepoRoot()].map((d) => path.join(d, 'VISION.md')).find((f) => fs.existsSync(f));
-  return file ? fs.readFileSync(file, 'utf8').slice(0, 4000).trim() : '';
+  return file ? safeTruncateMarkdown(fs.readFileSync(file, 'utf8'), 4000) : '';
 }
 
 /** What a good film needs before the first line is written: the method, the tastes, how to make it, where the rest is. */

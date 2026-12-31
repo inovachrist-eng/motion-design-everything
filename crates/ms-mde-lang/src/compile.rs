@@ -115,8 +115,8 @@ pub fn is_3d(use_: &str) -> bool {
 
 pub fn expected_dim(key: &str) -> Option<Dim> {
     match key {
-        "durationSec" | "atSec" | "duration" | "duree" | "from" | "to" | "at" | "start"
-        | "fadeSec" | "minDuration" | "maxDuration" => Some(Dim::Time),
+        "durationSec" | "atSec" | "duration" | "duree" | "from" | "to" | "at" | "start" | "end"
+        | "fadeIn" | "fadeOut" | "fadeSec" | "minDuration" | "maxDuration" => Some(Dim::Time),
         "size" | "position" | "lookAt" | "water" => Some(Dim::Length),
         "rotate" => Some(Dim::Angle),
         _ => None,
@@ -234,6 +234,8 @@ pub struct Compiler {
     imported: HashSet<PathBuf>,
     default_scene: Option<(Obj, Cur)>,
     default_layers: Vec<(String, Obj)>,
+    default_object: Option<(Obj, Cur)>,
+    beats: Vec<(String, f64)>,
     depth: usize,
     externs: HashMap<String, Extern>,
     /// Les noms lus avec `$`, les modèles inclus, les composants utilisés.
@@ -259,6 +261,8 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
         imported: HashSet::new(),
         default_scene: None,
         default_layers: vec![],
+        default_object: None,
+        beats: vec![],
         depth: 0,
         externs: HashMap::new(),
         used: RefCell::new(HashSet::new()),
@@ -291,6 +295,7 @@ pub fn compile_source(text: &str, file_name: &str, dir: Option<&Path>) -> Output
         c.block(&mut cur, &mut Sink::Obj(&mut root), Kind::Root, "", false);
     }
     c.apply_defaults(&mut root);
+    c.resolve_beats(&mut root);
     c.check_externs(&root);
     c.fill_externs(&mut root);
     if c.no_json && !c.promises_mode {
@@ -710,6 +715,11 @@ impl Compiler {
         }
         for p in &values {
             self.check_dim(&key, p, start.f);
+            if p.unit == Some(Unit::Beat) {
+                if let Value::Num(n) = p.v {
+                    self.beats.push((child.clone(), n));
+                }
+            }
         }
         let list_of_uses = self.promises_mode && (key == "uses" || key == "never-uses");
         if values.len() >= 2 && values.iter().all(|p| p.bare) && !list_of_uses {
@@ -1935,13 +1945,17 @@ impl Compiler {
                 return;
             }
         }
+        let mut scene_beat_dur: Option<f64> = None;
         for p in it {
             match &p.v {
                 Value::Str(_) if !scene.iter().any(|(k, _)| k == "title") => {
                     scene.push(("title".into(), p.v.clone()))
                 }
-                Value::Num(_) if !scene.iter().any(|(k, _)| k == "durationSec") => {
+                Value::Num(n) if !scene.iter().any(|(k, _)| k == "durationSec") => {
                     self.check_dim("durationSec", &p, c.f);
+                    if p.unit == Some(Unit::Beat) {
+                        scene_beat_dur = Some(*n);
+                    }
                     scene.push(("durationSec".into(), p.v.clone()));
                 }
                 _ => self.diag(
@@ -1961,6 +1975,9 @@ impl Compiler {
             _ => 0,
         };
         let p = format!("{}[{i}]", join_key(path, "scenes"));
+        if let Some(n) = scene_beat_dur {
+            self.beats.push((join_key(&p, "durationSec"), n));
+        }
         self.record(&p, line, col, c.f);
         if self.tok(c) == &Tok::LBrace {
             c.pos += 1;
@@ -2064,6 +2081,17 @@ impl Compiler {
             } else {
                 if first_is_time {
                     self.check_dim("at", &p, c.f);
+                    if p.unit == Some(Unit::Beat) {
+                        if let Value::Num(n) = p.v {
+                            let (obj, base) = sink.route(list, path);
+                            let idx = match obj.iter().find(|(k, _)| k == list) {
+                                Some((_, Value::Arr(a))) => a.len(),
+                                _ => 0,
+                            };
+                            self.beats
+                                .push((format!("{}[{idx}].{first}", join_key(&base, list)), n));
+                        }
+                    }
                 }
                 item.push((first.to_string(), p.v));
             }
@@ -2110,6 +2138,21 @@ impl Compiler {
         if self.tok(c) == &Tok::LBrace {
             c.pos += 1;
             self.block(c, &mut Sink::Obj(&mut item), inner, &p, true);
+        }
+        // Desugar `swarm { shape ./path.wgsl }` into `shape: "code"` + `code: "./path.wgsl"`.
+        if list == "swarms" && !item.iter().any(|(k, _)| k == "code") {
+            let wgsl_path = item
+                .iter()
+                .find(|(k, _)| k == "shape")
+                .and_then(|(_, v)| v.as_str())
+                .filter(|s| s.ends_with(".wgsl") || (s.starts_with("./") && s.contains('.')))
+                .map(str::to_string);
+            if let Some(wgsl) = wgsl_path {
+                if let Some((_, v)) = item.iter_mut().find(|(k, _)| k == "shape") {
+                    *v = Value::Str("code".into());
+                }
+                item.push(("code".into(), Value::Str(wgsl)));
+            }
         }
         let (obj, _) = sink.route(list, path);
         self.push(obj, list, Value::Obj(item), &at);
@@ -2325,11 +2368,37 @@ impl Compiler {
                 );
                 self.default_layers.push((use_, props));
             }
+            Tok::Word(w) if w == "object" => {
+                c.pos += 1;
+                if self.tok(c) != &Tok::LBrace {
+                    self.error_at(
+                        c,
+                        "default",
+                        "« default object » attend un bloc { … }".into(),
+                        None,
+                    );
+                    self.skip_statement(c);
+                    return;
+                }
+                c.pos += 1;
+                let mut o = vec![];
+                self.block(c, &mut Sink::Obj(&mut o), Kind::Keyed, "", true);
+                if self.default_object.is_some() {
+                    self.error_at(
+                        &at,
+                        "duplicate",
+                        "« default object » est déjà donné".into(),
+                        None,
+                    );
+                } else {
+                    self.default_object = Some((o, at));
+                }
+            }
             _ => {
                 self.error_at(
                     c,
                     "default",
-                    "« default » s'écrit : default scene { … } ou default layer ./title.tsx { … }"
+                    "« default » s'écrit : default scene { … }, default object { … } ou default layer ./title.tsx { … }"
                         .into(),
                     None,
                 );
@@ -2871,6 +2940,7 @@ impl Compiler {
 
     fn apply_defaults(&mut self, root: &mut Obj) {
         let default_scene = self.default_scene.take();
+        let default_object = self.default_object.take();
         let layers = std::mem::take(&mut self.default_layers);
         let Some((_, Value::Arr(scenes))) = root.iter_mut().find(|(k, _)| k == "scenes") else {
             return;
@@ -2919,9 +2989,120 @@ impl Compiler {
                         }
                     }
                 }
+                if is_3d(&use_) {
+                    if let Some((obj_defaults, _)) = &default_object {
+                        if let Some((_, Value::Obj(p))) = l.iter_mut().find(|(k, _)| k == "props") {
+                            if let Some((_, Value::Arr(objs))) =
+                                p.iter_mut().find(|(k, _)| k == "objects")
+                            {
+                                for obj in objs.iter_mut() {
+                                    let Value::Obj(o) = obj else { continue };
+                                    for (k, v) in obj_defaults {
+                                        if !o.iter().any(|(k2, _)| k2 == k) {
+                                            o.push((k.clone(), v.clone()));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+
+    fn resolve_beats(&mut self, root: &mut Obj) {
+        let beats = std::mem::take(&mut self.beats);
+        if beats.is_empty() {
+            return;
+        }
+        let dir_bpm = root
+            .iter()
+            .find(|(k, _)| k == "direction")
+            .and_then(|(_, v)| v.get("bpm"))
+            .and_then(Value::as_num)
+            .or_else(|| {
+                root.iter()
+                    .find(|(k, _)| k == "bpm")
+                    .and_then(|(_, v)| v.as_num())
+            });
+        for (path, n) in beats {
+            let scene_bpm = path
+                .strip_prefix("scenes[")
+                .and_then(|rest| rest.split_once(']'))
+                .and_then(|(idx, _)| idx.parse::<usize>().ok())
+                .and_then(|idx| {
+                    root.iter()
+                        .find(|(k, _)| k == "scenes")
+                        .and_then(|(_, v)| match v {
+                            Value::Arr(a) => a.get(idx),
+                            _ => None,
+                        })
+                        .and_then(|s| s.get("bpm"))
+                        .and_then(Value::as_num)
+                });
+            let Some(bpm) = scene_bpm.or(dir_bpm).filter(|b| *b > 0.0) else {
+                self.diag_at(
+                    &path,
+                    Severity::Error,
+                    "unit",
+                    "la durée en temps (b/beat) a besoin d'un « bpm »".into(),
+                    Some("ajoutez « bpm 120 » dans direction ou dans la scène".into()),
+                );
+                continue;
+            };
+            let secs = n * 60.0 / bpm;
+            if let Some(slot) = get_mut_by_path(root, &path) {
+                *slot = Value::Num(secs);
+            }
+        }
+    }
+}
+
+fn get_mut_by_path<'a>(root: &'a mut Obj, path: &str) -> Option<&'a mut Value> {
+    let mut parts = path.split('.').peekable();
+    let first = parts.next()?;
+    let (name, idx) = split_index(first);
+    let mut cur = &mut root.iter_mut().find(|(k, _)| k == name)?.1;
+    for i in idx {
+        cur = match cur {
+            Value::Arr(a) => a.get_mut(i)?,
+            _ => return None,
+        };
+    }
+    for part in parts {
+        let (name, idx) = split_index(part);
+        cur = match cur {
+            Value::Obj(o) => &mut o.iter_mut().find(|(k, _)| k == name)?.1,
+            _ => return None,
+        };
+        for i in idx {
+            cur = match cur {
+                Value::Arr(a) => a.get_mut(i)?,
+                _ => return None,
+            };
+        }
+    }
+    Some(cur)
+}
+
+fn split_index(segment: &str) -> (&str, Vec<usize>) {
+    let Some(first) = segment.find('[') else {
+        return (segment, vec![]);
+    };
+    let name = &segment[..first];
+    let mut indices = vec![];
+    let mut rest = &segment[first..];
+    while let Some(start) = rest.strip_prefix('[') {
+        let Some((num, tail)) = start.split_once(']') else {
+            break;
+        };
+        if let Ok(i) = num.parse::<usize>() {
+            indices.push(i);
+        }
+        rest = tail;
+    }
+    (name, indices)
 }
 
 fn collect_texts(v: &Value, out: &mut Vec<String>) {

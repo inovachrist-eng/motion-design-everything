@@ -6,11 +6,16 @@
 
 Libre et gratuit, pour Windows et Linux. Tout tourne sur ton ordinateur, sur `127.0.0.1`.
 
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/previous-vs-current.mp4"><img src="docs/guide-visuel/previous-vs-current.webp" width="100%" alt="Previous Version vs Current Version : présentation en anglais de 1 minute comparant MDE v0.7.5 au moteur Rust v0.7.6"></a></p>
+
+<p align="center"><b><a href="docs/guide-visuel/previous-vs-current.mp4">▶ Voir Previous Version vs Current Version, avec le son</a></b> (1 minute, en anglais)</p>
+
 <p align="center"><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4"><img src="docs/guide-visuel/caret.webp" width="100%" alt="Caret : un curseur de texte bleu tape une ligne, devient un objet en 3D, tombe avec quatre-vingts dominos, se change en 200 000 points de lumière et traverse huit lieux"></a></p>
 
-<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4">▶ Voir la vidéo entière, avec le son</a></b> (1 minute)</p>
+<p align="center"><b><a href="https://cdn.jsdelivr.net/gh/inovachrist-eng/motion-design-everything@main/docs/guide-visuel/caret.mp4">▶ Voir « Caret », avec le son</a></b> (1 minute)</p>
 
 <p align="center">
+  <a href="#pourquoi-mde--moteur-précédent-vs-implémentation-rust">Pourquoi MDE</a> ·
   <a href="#démarrer-en-quatre-étapes">Démarrer</a> ·
   <a href="#le-langage-mde--filmmdsl">Le langage MDE</a> ·
   <a href="#un-atelier-pour-lia-de-ton-choix">Ton IA</a> ·
@@ -18,6 +23,37 @@ Libre et gratuit, pour Windows et Linux. Tout tourne sur ton ordinateur, sur `12
   <a href="#travailler-sur-mde">Contribuer</a> ·
   <a href="#documentation">Docs</a>
 </p>
+
+## Pourquoi MDE : moteur précédent vs implémentation Rust
+
+MDE est conçu pour tourner vite sur un ordinateur modeste, sans ferme de rendu distante. Le passage des chemins critiques des scripts navigateur/CLI vers des crates pur Rust (`ms-2d`, `ms-audio`, `ms-scene`, `ms-mde-lang`) réduit fortement le temps de rendu, la RAM et les tokens envoyés à l’IA, tout en gardant l’exécution en local sur `127.0.0.1`.
+
+### Architecture : moteur précédent (`v0.7.5`) vs implémentation Rust (`v0.7.6`)
+
+| Brique | Moteur précédent (`v0.7.5`) | Implémentation Rust (`v0.7.6`) |
+| --- | --- | --- |
+| **2D & typographie** | Chromium headless + Playwright + React/Canvas2D + readback PNG | **`ms-2d`** : `vello_cpu 0.4` + `kurbo` + `peniko` + `harfrust 0.15` (flux RGBA brut, **0 Chromium** pour les calques natifs `text`/`shape`/`mask`) |
+| **Analyse audio & FFT** | FFmpeg CLI multi-passes + barres sinusoïdales simulées | **`ms-audio`** : `symphonia 0.5` + `realfft 3.5` + `ebur128 0.1` (**0 dépendance C**, vraie FFT 64 bandes via `analyze_fft` et WGSL `audio_fft(bin)`) |
+| **Mastering audio** | `loudnorm` 1 passe (`+4,1 dBTP` / crash si `measured_I > 0`) | **`ms-audio` + `rubato 0.16`** : limiteur brickwall true-peak **oversamplé 4×** (`48 → 192 → 48 kHz`) + fade-out exponentiel |
+| **Moteur 3D (`wgpu`)** | Pivots figés sur `grounded false`, verre non trié, sans percentiles | **`ms-scene`** : `anchor center`, `pivot`, biseaux `boite`, `polygon` `plane xy` + `holes`, tri du verre, roll-off HDR + ACES Filmic, `<output>.metrics.json` (`P50/P95/P99`) |
+| **Langage de film** | JSON verbeux | **`ms-mde-lang`** : `film.mdsl` anglais uniquement, `default object`, unités `b`/`beat`, raccourci `shape ./shader.wgsl`, erreurs bilingues à la ligne |
+| **Application bureau** | Tiroir fixe, barre détachée en bas, couches sombres plates | **`ms-app` (`egui`/`wgpu`)** : sidebar IA à gauche redimensionnable, élévation sombre monotone (`#141416 → #32323b`), aperçu adaptatif `Proxy/HD`, catalogue plugins SHA-256 |
+
+### Benchmarks mesurés (`Windows 11 · Intel i5-7300U 2c/4t · 8 Go RAM · --release`)
+
+| Benchmark | Avant (`v0.7.5`) | Actuel Rust (`v0.7.6`) | Gain mesuré |
+| --- | ---: | ---: | --- |
+| **600f `1920×1080 @ 60 fps` 2D MP4** | `134,0 s` (`224 ms/f`, Chromium) | **`11,95 s`** (`15,37 ms/f` moy, `14,86` P50) | **`11,2×` plus rapide** (`-91,1 %`, `0` Chromium) |
+| **Rendu pur 2D (`--out rien`, 1080p)** | N/D | **`9,19 ms/f` moy** (`7,77 ms` P50) | **`108+ FPS`** CPU pur Rust |
+| **Analyse audio 60 s WAV (LUFS + TP + hits)** | `669–1 170 ms` (FFmpeg CLI) | **`162,9 ms` interne** (`220 ms` wall) | **`3,0×–5,3×` plus rapide** |
+| **Vraie FFT 64 bandes sur 60 s (`1 800 f`)** | Absent | **`22,1 ms` interne** (`86,3 ms` wall) | Réactivité temps réel WGSL/2D |
+| **Audio chaud saturé → AAC 192k MP4** | `+4,1 dBTP` / crash `loudnorm` | **`-16,13 LUFS / -16,74 dBTP`** | `0` crash, `0` coupure sèche |
+| **Concat 4×2s 720p30 (tous `cut`)** | `4 453 ms` (ré-encodage) | **`512 ms`** (demuxer `-c copy`) | **`8,7×` plus rapide** (`-88,9 %` RAM) |
+| **Taille du film (`Caret`, 1 min)** | `46 174` signes (JSON) | **`7 137` signes** (`film.mdsl`) | **`-85 %`** de caractères |
+| **4 outils MCP optimisés** | `40 126 B` | **`7 773 B`** | **`-80,6 %`** (dédup + batch + compact) |
+
+> [!NOTE]
+> Les 26 composants `.tsx` existants de l’atelier restent compatibles à côté des calques natifs `ms-2d`. Le mux vidéo H.264/AAC conserve `ffmpeg.exe` en pipe raw / `-c copy` tant que LLVM/`clang` et les headers C de développement FFmpeg (`ffmpeg-next`) ne sont pas installés sur la machine.
 
 ## Ce que fait MDE
 

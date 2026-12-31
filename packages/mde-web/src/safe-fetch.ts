@@ -21,10 +21,39 @@ PUBLIC_V6.addSubnet('2000::', 3, 'ipv6');
 const NOT_PUBLIC_V6 = new BlockList();
 for (const [ip, bits] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]] as const) NOT_PUBLIC_V6.addSubnet(ip, bits, 'ipv6');
 
+/** Extracts the embedded IPv4 address from RFC 6052 NAT64 well-known (64:ff9b::/96) or local-use (64:ff9c::/96) IPv6 addresses. */
+function extractNat64Ipv4(ip: string): string | null {
+  const lower = ip.toLowerCase();
+  if (!lower.startsWith('64:ff9b:') && !lower.startsWith('64:ff9c:')) return null;
+  let normalized = lower;
+  const lastColon = normalized.lastIndexOf(':');
+  const tail = normalized.slice(lastColon + 1);
+  if (net.isIPv4(tail)) {
+    const [a, b, c, d] = tail.split('.').map(Number);
+    normalized = `${normalized.slice(0, lastColon + 1)}${((a! << 8) | b!).toString(16)}:${((c! << 8) | d!).toString(16)}`;
+  }
+  const halves = normalized.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = 8 - left.length - right.length;
+  if (halves.length === 2 ? missing < 0 : left.length !== 8) return null;
+  const parts = halves.length === 2 ? [...left, ...Array(missing).fill('0'), ...right] : left;
+  if (parts.length !== 8) return null;
+  const h = parts.map((p) => Number.parseInt(p, 16));
+  if (h.some((n) => !Number.isFinite(n) || n < 0 || n > 0xffff)) return null;
+  if (h[0] !== 0x0064 || (h[1] !== 0xff9b && h[1] !== 0xff9c)) return null;
+  if (h[2] !== 0 || h[3] !== 0 || h[4] !== 0 || h[5] !== 0) return null;
+  return `${(h[6]! >> 8) & 0xff}.${h[6]! & 0xff}.${(h[7]! >> 8) & 0xff}.${h[7]! & 0xff}`;
+}
+
 export function isPublicIp(raw: string): boolean {
   const ip = String(raw ?? '').trim().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
   if (net.isIPv4(ip)) return !NOT_PUBLIC_V4.check(ip);
-  return net.isIPv6(ip) && PUBLIC_V6.check(ip, 'ipv6') && !NOT_PUBLIC_V6.check(ip, 'ipv6');
+  if (!net.isIPv6(ip)) return false;
+  const nat64V4 = extractNat64Ipv4(ip);
+  if (nat64V4 !== null) return !NOT_PUBLIC_V4.check(nat64V4, 'ipv4');
+  return PUBLIC_V6.check(ip, 'ipv6') && !NOT_PUBLIC_V6.check(ip, 'ipv6');
 }
 
 /** What decides where a request may go. Replaced only by tests, from code: no tool or setting gives access to it. */

@@ -33,8 +33,11 @@ mod reglages;
 mod reliees;
 mod rendu;
 mod reseau;
+mod sessions;
 mod son;
 mod trace;
+#[cfg(test)]
+mod v076_tests;
 mod voix;
 mod volets;
 

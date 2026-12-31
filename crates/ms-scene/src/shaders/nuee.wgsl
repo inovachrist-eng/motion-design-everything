@@ -15,8 +15,10 @@ struct Nuee {
 @group(1) @binding(0) var<uniform> U: Nuee;
 @group(1) @binding(1) var<storage, read> lus: array<vec4f>;
 const TOUR: f32 = 6.2831853;
+const TAU: f32 = TOUR;
 
 fn param(i: u32) -> f32 { return U.params[(i >> 2u) & 3u][i & 3u]; }
+fn audio_fft(bin: u32) -> f32 { let n = arrayLength(&lus); if (n == 0u) { return 0.; } return lus[min(bin, n - 1u)].x; }
 
 fn hasard3(a: u32, b: u32) -> vec3f {
   var v = vec3u(a, b, a ^ 0x9e3779b9u) * 1664525u + 1013904223u;
@@ -24,6 +26,7 @@ fn hasard3(a: u32, b: u32) -> vec3f {
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   return vec3f(v) / 4294967295.;
 }
+fn hash3(a: u32, b: u32) -> vec3f { return hasard3(a, b); }
 
 fn f_sphere(k: f32, s: f32, t: f32) -> vec3f { let y = 1. - 2. * k; let r = sqrt(max(1. - y * y, 0.)); return vec3f(cos(s * TOUR) * r, y, sin(s * TOUR) * r); }
 fn f_anneau(k: f32, s: f32, t: f32) -> vec3f { let r = 1. + .32 * cos(k * TOUR); return vec3f(cos(s * TOUR) * r, .32 * sin(k * TOUR), sin(s * TOUR) * r); }

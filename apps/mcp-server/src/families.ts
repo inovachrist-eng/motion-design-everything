@@ -1,4 +1,7 @@
 /** Eighty tools are easier to choose from when each one says first what it is for. */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
@@ -52,6 +55,29 @@ export function summarizeParams(rawShape: unknown): Record<string, string> {
   return out;
 }
 
+function familiesStateFile(): string {
+  const dir = process.env.MOTION_STUDIO_DATA_DIR
+    || (process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'MotionStudio') : path.join(os.homedir(), '.local', 'share', 'MotionStudio'));
+  return path.join(dir, 'mcp-families.json');
+}
+
+function loadUnlockedFamilies(): Set<string> {
+  try {
+    const raw = fs.readFileSync(familiesStateFile(), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return new Set(parsed.filter((x): x is string => typeof x === 'string'));
+  } catch { /* missing or unreadable state file is non-fatal */ }
+  return new Set();
+}
+
+function saveUnlockedFamilies(unlocked: Set<string>): void {
+  try {
+    const file = familiesStateFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify([...unlocked].sort()), 'utf8');
+  } catch { /* best-effort persistence */ }
+}
+
 /** To call before the tools are registered. Returns what to call after: in light mode it puts the others aside, one call away. */
 export function nameFamilies(server: McpServer): () => void {
   const register = server.tool.bind(server) as (...all: unknown[]) => Kept;
@@ -67,13 +93,22 @@ export function nameFamilies(server: McpServer): () => void {
   };
   return () => {
     if (!isLight()) return;
+    const unlocked = loadUnlockedFamilies();
     const waiting = new Map<string, string[]>();
-    for (const [name, tool] of made) if (!FOR_A_FILM.test(name)) { tool.disable(); waiting.set(familyOf(name), [...(waiting.get(familyOf(name)) ?? []), name]); }
+    for (const [name, tool] of made) {
+      const fam = familyOf(name);
+      if (!FOR_A_FILM.test(name) && !unlocked.has(fam)) {
+        tool.disable();
+        waiting.set(fam, [...(waiting.get(fam) ?? []), name]);
+      }
+    }
     const list = () => Object.fromEntries(waiting);
     server.tool('more_tools', `Only the tools of a film are shown; all the others are one call away. Without family: their names. With family (${[...waiting.keys()].join(' | ')}): they are added to your tools.`, { family: z.string().optional() }, ({ family }) => {
       const names = family === undefined ? undefined : waiting.get(family);
       names?.forEach((n) => made.get(n)!.enable());
-      if (names?.length) {
+      if (family && names?.length) {
+        unlocked.add(family);
+        saveUnlockedFamilies(unlocked);
         (server as { server?: { sendToolListChanged?: () => void } }).server?.sendToolListChanged?.();
         const schemas = Object.fromEntries(names.map((n) => [n, info.get(n) ?? { description: '', params: {} }]));
         return { content: [{ type: 'text' as const, text: JSON.stringify({ added: names, schemas }) }] };

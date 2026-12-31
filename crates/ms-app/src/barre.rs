@@ -8,8 +8,8 @@ use crate::moteur::Moteur;
 use crate::mouvement::{arrivee, eveil};
 use crate::reliees::Reliees;
 use crate::style::{
-    bouton_icone, chiffres, dessin, ecris, etiquette, icone, l, miroite, phrase, puce, texte,
-    touche, Teintes,
+    bouton_icone, chiffres, dessin, ecris, espace, etiquette, icone, l, miroite, phrase, puce,
+    texte, touche, Teintes,
 };
 use eframe::egui::{
     self, pos2, vec2, Area, Color32, Context, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers,
@@ -103,12 +103,12 @@ fn reflexion(ui: &mut Ui, ou: &Ou, occupe: bool, serre: bool, t: &Teintes) -> Op
         ));
     Popup::menu(&rep)
         .align(RectAlign::TOP_START)
-        .gap(8.0)
+        .gap(espace::POPUP_GAP)
         .frame(cadre(t))
         .close_behavior(PopupCloseBehavior::CloseOnClick)
         .show(|ui| {
             ui.set_width(220.0);
-            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().item_spacing.y = espace::MENU_GAP;
             let coche = |oui| if oui { icone::FAIT } else { "" };
             let defaut = l("Comme elle le fait seule", "As it does by itself");
             if menus::choix(ui, coche(ou.effort.is_none()), defaut, "", true, t) {
@@ -236,22 +236,25 @@ fn qui(
     );
     Popup::menu(&rep)
         .align(RectAlign::TOP_START)
-        .gap(8.0)
+        .gap(espace::POPUP_GAP)
         .frame(cadre(t))
         .close_behavior(PopupCloseBehavior::CloseOnClick)
         .show(|ui| {
             ui.set_width(250.0);
-            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().item_spacing.y = espace::MENU_GAP;
             let ligne = |ui: &mut Ui, qui: Option<&Ia>, quoi: &str, nom: &str, dit: &str| {
                 let ici = quoi == icone::FAIT;
-                let (b, rep) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+                let (b, rep) = ui.allocate_exact_size(
+                    vec2(ui.available_width(), espace::MENU_ROW + 2.0),
+                    Sense::click(),
+                );
                 let vu = eveil(
                     ui.ctx(),
                     rep.id.with("vu"),
                     rep.hovered() || rep.has_focus(),
                 );
-                ui.painter().rect_filled(b, 9.0, t.creux.gamma_multiply(vu));
+                ui.painter()
+                    .rect_filled(b, espace::RAYON_MD, t.survol.gamma_multiply(vu));
                 let place = pos2(b.left() + 17.0, b.center().y);
                 if let Some(i) = qui {
                     marques::pose(ui.painter(), place, i, 15.0, f32::from(u8::from(ici)), t);
@@ -674,6 +677,136 @@ impl Barre {
         }
         if joint && !self.copie {
             jointes::ajoute(&mut self.jointes, jointes::choisis(), ctx);
+        }
+        if let Some(Geste::Envoie(mots)) = &mut geste {
+            *mots = std::mem::take(&mut self.saisie).trim().to_owned();
+        }
+        geste
+    }
+
+    /// Docked composer mode inside the left AI sidebar (VS Code-style).
+    pub fn montre_dans(
+        &mut self,
+        ui: &mut Ui,
+        ou: &Ou,
+        ia: Option<(&'static Ia, Option<&str>)>,
+        occupe: bool,
+        r: &Reliees,
+        t: &Teintes,
+    ) -> Option<Geste> {
+        let ctx = ui.ctx().clone();
+        let mut geste = None;
+        self.entends(ou.moteur, &ctx);
+        let (mut micro, mut joint) = (false, false);
+        let id = Id::unique("barre");
+        let champ = id.with("champ");
+        let ecrit = ctx.memory(|m| m.has_focus(champ));
+        let eclaire = eveil(&ctx, id.with("eclaire"), ecrit);
+        let dessus = ctx.input(|i| !i.raw.hovered_files.is_empty());
+        let bord = if dessus {
+            t.vif
+        } else {
+            t.filet.lerp_to_gamma(t.filet_fort, eclaire)
+        };
+        Frame::new()
+            .fill(t.creux)
+            .corner_radius(espace::RAYON_MD)
+            .stroke((1.0, bord))
+            .inner_margin(Margin::symmetric(10, 8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing = vec2(espace::U4, espace::U4);
+                self.dessus(ui, ou.moteur, t);
+                let vide = self.saisie.trim().is_empty() || self.copie;
+                let ecoute = self.ecoute.is_some();
+                let aide = if dessus {
+                    l(
+                        "Lâche ici : tes fichiers partent avec ta demande",
+                        "Drop here: your files go with your request",
+                    )
+                } else {
+                    ou.aide
+                };
+                let ligne = KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter);
+                let envoie = ecrit
+                    && !occupe
+                    && !vide
+                    && ctx.input_mut(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
+                let rangs = self.saisie.lines().count().clamp(2, 6);
+                let edit = TextEdit::multiline(&mut self.saisie)
+                    .id(champ)
+                    .frame(Frame::new())
+                    .background_color(Color32::TRANSPARENT)
+                    .margin(Margin::symmetric(2, 2))
+                    .hint_text(texte(aide, 13.5, 430.0, t.discret))
+                    .font(egui::FontId::proportional(13.5))
+                    .return_key(ligne)
+                    .desired_rows(rangs)
+                    .desired_width(f32::INFINITY);
+                egui::ScrollArea::vertical()
+                    .id_salt("saisie-sidebar")
+                    .min_scrolled_height(0.0)
+                    .max_height(132.0)
+                    .show(ui, |ui| ui.add(edit));
+                let rang = vec2(ui.available_width(), 32.0);
+                ui.allocate_ui_with_layout(
+                    rang,
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        let nom_joint = l("Joindre des fichiers", "Attach files");
+                        joint |= bouton_icone(ui, icone::JOINDRE, nom_joint, false, t).clicked();
+                        geste = qui(ui, ia, occupe, 64.0, r, t);
+                        geste = geste.take().or(reflexion(ui, ou, occupe, true, t));
+                        if let Some(p) = ou.plan {
+                            let nom = if self.ce_plan {
+                                let p = court_nom(p);
+                                dis!("Plan « {p} »", "Scene “{p}”")
+                            } else {
+                                l("Tout le film", "The whole film").into()
+                            };
+                            let quoi = if self.ce_plan {
+                                icone::REGLER
+                            } else {
+                                icone::CREATION
+                            };
+                            if bouton_icone(ui, quoi, &nom, self.ce_plan, t)
+                                .on_hover_text(l(
+                                    "Dit à l’IA si ta demande vise ce plan ou tout le film",
+                                    "Tells the AI whether you mean this scene or the whole film",
+                                ))
+                                .clicked()
+                            {
+                                self.ce_plan = !self.ce_plan;
+                            }
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if occupe {
+                                if rond(
+                                    ui,
+                                    icone::ARRETER,
+                                    l("Arrêter l’IA", "Stop the AI"),
+                                    true,
+                                    t,
+                                ) {
+                                    geste = Some(Geste::Arrete);
+                                }
+                            } else if rond(ui, icone::ENVOYER, l("Envoyer", "Send"), !vide, t)
+                                || envoie
+                            {
+                                geste = Some(Geste::Envoie(String::new()));
+                            }
+                            let nom = l("Dicter (Ctrl M)", "Dictate (Ctrl M)");
+                            micro |= bouton_icone(ui, icone::MICRO, nom, ecoute, t).clicked();
+                        });
+                    },
+                );
+            });
+        self.hauteur = 0.0;
+        if micro {
+            self.dicte(ou.moteur, &ctx);
+        }
+        if joint && !self.copie {
+            jointes::ajoute(&mut self.jointes, jointes::choisis(), &ctx);
         }
         if let Some(Geste::Envoie(mots)) = &mut geste {
             *mots = std::mem::take(&mut self.saisie).trim().to_owned();
