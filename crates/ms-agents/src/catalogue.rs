@@ -92,12 +92,21 @@ pub fn sauve_cache(data_dir: &Path, cat: &Catalogue) -> Result<(), String> {
     std::fs::rename(tmp, path).map_err(|e| e.to_string())
 }
 
+/// Only `https://`: in plain `http://` anyone on the network could change the list, and with it the
+/// fingerprint that the archive is checked against.
+pub fn adresse_sure(url: &str) -> bool {
+    let url = url.trim();
+    url.len() > "https://".len()
+        && url[..8].eq_ignore_ascii_case("https://")
+        && !url.contains(char::is_whitespace)
+}
+
 pub fn cherche_catalogue(url: &str) -> Result<Catalogue, String> {
     let url = url.trim();
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
+    if !adresse_sure(url) {
         return Err(l(
-            "L’adresse du catalogue doit commencer par https:// ou http://.",
-            "The catalog URL must start with https:// or http://.",
+            "L’adresse du catalogue doit commencer par https://.",
+            "The catalog URL must start with https://.",
         )
         .into());
     }
@@ -118,10 +127,10 @@ pub fn cherche_catalogue(url: &str) -> Result<Catalogue, String> {
 
 pub fn telecharge_octets(url: &str) -> Result<Vec<u8>, String> {
     let url = url.trim();
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
+    if !adresse_sure(url) {
         return Err(l(
-            "L’adresse de l’archive doit commencer par https:// ou http://.",
-            "The archive URL must start with https:// or http://.",
+            "L’adresse de l’archive doit commencer par https://.",
+            "The archive URL must start with https://.",
         )
         .into());
     }
@@ -333,6 +342,29 @@ mod tests {
         h.set_mode(0o644);
         h.set_cksum();
         tar.append_data(&mut h, path, data).unwrap();
+    }
+
+    #[test]
+    fn only_https_addresses_are_followed() {
+        for bon in [
+            "https://exemple.org/catalogue.json",
+            "HTTPS://exemple.org/a.tar.gz",
+            "  https://a.b/c  ",
+        ] {
+            assert!(adresse_sure(bon), "{bon:?}");
+        }
+        for mal in [
+            "http://exemple.org/catalogue.json",
+            "ftp://a/b",
+            "https://",
+            "https://a b",
+            "file:///etc/passwd",
+            "",
+        ] {
+            assert!(!adresse_sure(mal), "{mal:?}");
+        }
+        assert!(cherche_catalogue("http://exemple.org/c.json").is_err());
+        assert!(telecharge_octets("http://exemple.org/a.tar.gz").is_err());
     }
 
     #[test]

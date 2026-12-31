@@ -18,6 +18,6 @@ preuve-en: Loudness measured at −9.8 LUFS (peak −0.5 dBFS) with ffmpeg ebur1
 origine: Motion Studio
 ---
 
-`cue 1.0s ./atelier/whoosh-cinematique/whoosh-cinematique.mp3 { volume -8dB }`
+`cue 1.0s ./atelier/cinematic-whoosh/cinematic-whoosh.mp3 { volume -8dB }`
 
-Goes with: [[mot-qui-agit]], [[ruban-tisse]], [[impact-sub-sismique]].
+Goes with: [[mot-qui-agit]], [[ruban-tisse]], [[sub-seismic-impact]].

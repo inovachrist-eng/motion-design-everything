@@ -18,7 +18,7 @@ preuve-en: Tempo found again at 128.00 by analyze_rhythm, volume measured at −
 origine: Motion Studio
 ---
 
-A beat lasts 0.46875 s. `"soundtrack": "./atelier/impulsion-128/impulsion-128.mp3"`, `"bpm": 128`.
+A beat lasts 0.46875 s. `soundtrack ./atelier/impulse-128/impulse-128.mp3` and `bpm 128` in `direction`.
 
 | Beat | Second | What is heard |
 | --- | --- | --- |

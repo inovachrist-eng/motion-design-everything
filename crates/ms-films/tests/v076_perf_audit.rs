@@ -35,13 +35,7 @@ fn make_atelier(tag: &str) -> (PathBuf, Atelier) {
 fn atelier_resolves_english_aliases_to_existing_items() {
     let (data, atelier) = make_atelier("alias");
 
-    for (en, fr) in [
-        ("kinetic-word", "mot-qui-agit"),
-        ("finish", "finition"),
-        ("sub-seismic-impact", "impact-sub-sismique"),
-        ("hydraulic-piston", "verin-hydraulique"),
-        ("tension-riser", "montee-tension"),
-    ] {
+    for (en, fr) in [("kinetic-word", "mot-qui-agit"), ("finish", "finition")] {
         let got_en = atelier.detail(en).unwrap_or_else(|e| {
             panic!("English alias '{en}' should resolve to '{fr}': {e}");
         });

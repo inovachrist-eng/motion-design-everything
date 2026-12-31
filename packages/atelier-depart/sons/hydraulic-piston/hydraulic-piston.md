@@ -18,6 +18,6 @@ preuve-en: Loudness measured at −14.2 LUFS (peak −2.0 dBFS) with ffmpeg ebur
 origine: Motion Studio
 ---
 
-`cue 1.0s ./atelier/verin-hydraulique/verin-hydraulique.mp3 { volume -6dB }`
+`cue 1.0s ./atelier/hydraulic-piston/hydraulic-piston.mp3 { volume -6dB }`
 
-Goes with: [[choc-metal-lourd]], [[ruban-tisse]], [[impulsion-128]].
+Goes with: [[heavy-metal-clang]], [[ruban-tisse]], [[impulse-128]].

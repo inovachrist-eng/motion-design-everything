@@ -5,6 +5,7 @@
 # A tool that is not in this list waits for a yes. apps/mcp-server/src/tools-list.test.ts checks that every tool
 # the server serves is here, and that nothing here is gone from the server.
 add_scene_by_intent free
+analyze_fft free
 analyze_rhythm free
 atelier_feedback free
 atelier_read free

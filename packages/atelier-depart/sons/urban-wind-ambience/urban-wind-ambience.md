@@ -18,6 +18,6 @@ preuve-en: Loudness measured at −19.3 LUFS (peak −7.5 dBFS) with ffmpeg ebur
 origine: Motion Studio
 ---
 
-`soundtrack ./atelier/ambiance-ville-vent/ambiance-ville-vent.mp3`
+`soundtrack ./atelier/urban-wind-ambience/urban-wind-ambience.mp3`
 
-Goes with: [[pulsation-100]], [[impact-sub-sismique]], [[ruban-tisse]].
+Goes with: [[pulse-100]], [[sub-seismic-impact]], [[ruban-tisse]].

@@ -25,14 +25,14 @@ scene opening "Previous vs Current" 6s {
   narrationMode silent
   transition { type cut, duration 0 }
   layer background { color $dark }
-  cue 0.0s impact-sub-sismique
+  cue 0.0s sub-seismic-impact
 }
 
 scene architecture "Two Engines Side by Side" 8s {
   narrationMode silent
   transition { type dissolve, duration 0.4 }
   layer background { color $dark }
-  cue 0.0s whoosh-cinematique
+  cue 0.0s cinematic-whoosh
 }
 
 scene monoliths "Real 3D Studio" 8s {
@@ -66,21 +66,21 @@ scene monoliths "Real 3D Studio" 8s {
       keyframe 8s { rotate 0 -18 0 }
     }
   }
-  cue 0.0s verin-hydraulique
+  cue 0.0s hydraulic-piston
 }
 
 scene speed-2d "11.2x Faster 2D" 8s {
   narrationMode silent
   transition { type cut, duration 0 }
   layer background { color #f5f3ef }
-  cue 0.0s impact-sub-sismique
+  cue 0.0s sub-seismic-impact
 }
 
 scene audio-fft "Real 64-Band Rust Audio" 8s {
   narrationMode silent
   transition { type dissolve, duration 0.4 }
   layer background { color $dark }
-  cue 0.0s whoosh-cinematique
+  cue 0.0s cinematic-whoosh
 }
 
 scene swarm-hdr "ACES HDR Swarm" 8s {
@@ -99,19 +99,19 @@ scene swarm-hdr "ACES HDR Swarm" 8s {
       spin 18
     }
   }
-  cue 0.0s montee-tension
+  cue 0.0s tension-riser
 }
 
 scene ide-workspace "Built for Real Work" 7s {
   narrationMode silent
   transition { type dissolve, duration 0.4 }
   layer background { color $dark }
-  cue 0.0s whoosh-cinematique
+  cue 0.0s cinematic-whoosh
 }
 
 scene closing "Motion Design Everything 0.7.6" 7s {
   narrationMode silent
   transition { type fadeblack, duration 0.5 }
   layer background { color $dark }
-  cue 0.0s impact-sub-sismique
+  cue 0.0s sub-seismic-impact
 }

@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { xfadeStarts } from '../../../packages/artistique/src/son.ts';
 import { known, NOTHING_NEAR } from './atelier-tools.ts';
 import { apiRequest, compactJson } from './client.ts';
-import { atelierItemsOf, fileIn, folderOf, shareCopy, sheetOf } from './project-files.ts';
+import { atelierItemsOf, fileIn, folderOf, refuseWhatIsNotWritten, shareCopy, sheetOf } from './project-files.ts';
 import { analyseRhythm } from './rhythm.ts';
 import { findMsAudioBin, soundOf } from './sound.ts';
 import { essentialFor, skillChapter } from './skills-loader.ts';
@@ -271,11 +271,14 @@ export function registerWorkspaceTools(server: McpServer): void {
     out: z.string().min(1).optional().describe('Output JSON path relative to the project folder (default donnees/audio-fft.json)'),
   }, async ({ id, src, fps, bands, out }) => {
     try {
+      const outRel = out ?? 'donnees/audio-fft.json';
+      // The spectrum is data: it never takes the place of the film, of its promises or of what the program makes.
+      if (!/\.json$/i.test(outRel.trim())) throw new Error(`out must be a .json file in the project, such as donnees/audio-fft.json (not ${outRel}).`);
+      refuseWhatIsNotWritten([outRel]);
       const bin = findMsAudioBin();
       if (!bin) return reply({ ok: false, error: 'ms-audio binary not found. Build crates/ms-audio or set MDE_MS_AUDIO.' }, true);
       const root = await folderOf(id);
       const inputPath = fileIn(root, src);
-      const outRel = out ?? 'donnees/audio-fft.json';
       const outputPath = fileIn(root, outRel);
       fs.mkdirSync(path.dirname(outputPath), { recursive: true });
       const args = ['fft', inputPath, '--fps', String(fps ?? 30), '--bands', String(bands ?? 64), '--out', outputPath];

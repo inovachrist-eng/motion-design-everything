@@ -18,6 +18,6 @@ preuve-en: Loudness measured at −13.5 LUFS (peak −0.8 dBFS) with ffmpeg ebur
 origine: Motion Studio
 ---
 
-`cue 1.0s ./atelier/impact-sub-sismique/impact-sub-sismique.mp3 { volume -4dB }`
+`cue 1.0s ./atelier/sub-seismic-impact/sub-seismic-impact.mp3 { volume -4dB }`
 
-Goes with: [[mot-qui-agit]], [[impulsion-128]], [[montee-tension]].
+Goes with: [[mot-qui-agit]], [[impulse-128]], [[tension-riser]].

@@ -142,19 +142,11 @@ impl Item {
     }
 }
 
-/// English ↔ French ID aliases for built-in atelier components and sounds.
+/// English ↔ French ID aliases for built-in atelier components (the sounds carry their English id).
 fn alias_of(id: &str) -> Option<&'static str> {
     Some(match id {
         "kinetic-word" => "mot-qui-agit",
         "finish" => "finition",
-        "sub-seismic-impact" => "impact-sub-sismique",
-        "hydraulic-piston" => "verin-hydraulique",
-        "tension-riser" => "montee-tension",
-        "heavy-metal-clang" => "choc-metal-lourd",
-        "cinematic-whoosh" => "whoosh-cinematique",
-        "impulse-128" => "impulsion-128",
-        "pulse-100" => "pulsation-100",
-        "urban-wind-ambience" => "ambiance-ville-vent",
         "big-number" => "grand-chiffre",
         "drawing" => "dessin",
         "rhythm" => "rythme",

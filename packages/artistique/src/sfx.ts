@@ -175,16 +175,6 @@ export function soundFile(name: string, dir: string, cacheDir = path.resolve(pro
   return file;
 }
 
-export const SOUND_ALIASES: Record<string, string> = {
-  'sub-seismic-impact': 'impact-sub-sismique',
-  'hydraulic-piston': 'verin-hydraulique',
-  'tension-riser': 'montee-tension',
-  'heavy-metal-clang': 'choc-metal-lourd',
-  'cinematic-whoosh': 'whoosh-cinematique',
-  'impulse-128': 'impulsion-128',
-  'pulse-100': 'pulsation-100',
-  'urban-wind-ambience': 'ambiance-ville-vent',
-};
 
 /**
  * Resolves a cue sound in order:
@@ -209,9 +199,8 @@ export function resolveCueSound(
   }
   const safeId = /^[a-z0-9][a-z0-9_-]*$/i.test(cueSfx) ? cueSfx : undefined;
   if (safeId) {
-    const candidateIds = Object.hasOwn(SOUND_ALIASES, safeId)
-      ? [safeId, SOUND_ALIASES[safeId]!]
-      : [safeId];
+    // The sounds of the atelier are named in English only: a French name is an unknown sound.
+    const candidateIds = [safeId];
     for (const id of candidateIds) {
       if (specDir) {
         for (const ext of ['.mp3', '.wav']) {

@@ -106,10 +106,10 @@ it('shares only a finished video of the project', async () => {
 });
 
 it('detects copied sounds and wgsl bricks via bare word or path', () => {
-  for (const id of ['impulsion-128', 'shader-eau', 'unused-brick']) fs.mkdirSync(path.join(root, 'atelier', id), { recursive: true });
-  fs.writeFileSync(path.join(root, 'film.mdsl'), 'soundtrack ./atelier/impulsion-128/impulsion-128.mp3');
+  for (const id of ['impulse-128', 'shader-eau', 'unused-brick']) fs.mkdirSync(path.join(root, 'atelier', id), { recursive: true });
+  fs.writeFileSync(path.join(root, 'film.mdsl'), 'soundtrack ./atelier/impulse-128/impulse-128.mp3');
   fs.writeFileSync(path.join(root, 'scene.wgsl'), '// uses shader-eau helper');
-  expect(atelierItemsOf(root)).toEqual(['impulsion-128', 'shader-eau'].sort());
+  expect(atelierItemsOf(root)).toEqual(['impulse-128', 'shader-eau'].sort());
 });
 
 it('projects GeoJSON and Overpass JSON into scaled metric polylines and WGSL', () => {

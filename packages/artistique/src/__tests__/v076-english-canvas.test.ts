@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getDimensions } from '../compiler.ts';
-import { resolveCueSound, SOUND_ALIASES } from '../sfx.ts';
+import { resolveCueSound } from '../sfx.ts';
 import {
   ATELIER_COMPONENT_ALIASES,
   ATELIER_PROP_ALIASES,
@@ -104,8 +104,12 @@ describe('v0.7.6 English standardization & Canvas2D fixes', () => {
     expect(r45).toEqual({ width: 864, height: 1080 });
   });
 
-  it('resolveCueSound resolves all canonical English sound IDs', () => {
-    expect(Object.keys(SOUND_ALIASES).length).toBeGreaterThanOrEqual(8);
+  it('resolveCueSound resolves the English sound IDs, and only them', () => {
+    // English only, without a French name kept in reserve (0.7.7): the former names are unknown sounds.
+    for (const frId of ['impact-sub-sismique', 'verin-hydraulique', 'montee-tension', 'choc-metal-lourd', 'whoosh-cinematique', 'impulsion-128', 'pulsation-100', 'ambiance-ville-vent']) {
+      const resolved = resolveCueSound(frId, { specDir: REPO_ROOT, repoRoot: REPO_ROOT });
+      expect(resolved === undefined || !resolved.includes('atelier-depart'), frId).toBe(true);
+    }
     for (const enId of [
       'sub-seismic-impact',
       'hydraulic-piston',

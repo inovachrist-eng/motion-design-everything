@@ -18,7 +18,7 @@ preuve-en: Loudness measured at −14.9 LUFS (peak −0.4 dBFS) with ffmpeg ebur
 origine: Motion Studio
 ---
 
-A beat lasts 0.6 s. `soundtrack ./atelier/pulsation-100/pulsation-100.mp3`, `bpm 100`.
+A beat lasts 0.6 s. `soundtrack ./atelier/pulse-100/pulse-100.mp3`, `bpm 100`.
 
 | Time | Beats | Section |
 | --- | --- | --- |
@@ -27,4 +27,4 @@ A beat lasts 0.6 s. `soundtrack ./atelier/pulsation-100/pulsation-100.mp3`, `bpm
 | 14.4 – 21.6 s | 24–35 | Climax |
 | 21.6 – 24.0 s | 36–39 | Resolve |
 
-Goes with: [[impulsion-128]], [[montee-tension]], [[mot-qui-agit]].
+Goes with: [[impulse-128]], [[tension-riser]], [[mot-qui-agit]].

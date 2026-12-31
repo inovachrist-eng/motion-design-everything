@@ -18,6 +18,6 @@ preuve-en: Loudness measured at −16.1 LUFS (peak −0.8 dBFS) with ffmpeg ebur
 origine: Motion Studio
 ---
 
-`cue 1.0s ./atelier/choc-metal-lourd/choc-metal-lourd.mp3 { volume -6dB }`
+`cue 1.0s ./atelier/heavy-metal-clang/heavy-metal-clang.mp3 { volume -6dB }`
 
-Goes with: [[impact-sub-sismique]], [[verin-hydraulique]], [[mot-qui-agit]].
+Goes with: [[sub-seismic-impact]], [[hydraulic-piston]], [[mot-qui-agit]].

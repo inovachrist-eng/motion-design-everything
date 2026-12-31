@@ -10,6 +10,40 @@ use crate::value::{join_key, Value};
 
 const TEXT: &str = include_str!("../../../schemas/mdsl-words.txt");
 
+/// The settings of `direction` that the engines read (`packages/artistique/src/types.ts` `MdeDirection`, the
+/// render and the sound).
+pub const DIRECTION: &[&str] = &[
+    "audioTrack",
+    "autoDirector",
+    "bpm",
+    "captions",
+    "defaultTransition",
+    "fadeOutSec",
+    "filmGrain",
+    "fonts",
+    "format",
+    "fps",
+    "genre",
+    "hideFooter",
+    "loudness",
+    "mood",
+    "motion",
+    "motionBlur",
+    "music",
+    "palette",
+    "safeZone",
+    "sfx",
+    "soundbeds",
+    "soundtrack",
+    "strictMotionRules",
+    "strictSync",
+    "syncMode",
+    "theme",
+    "voice",
+    "voiceRate",
+    "voiceSource",
+];
+
 /// What the value of a setting holds.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Holds {
@@ -121,6 +155,19 @@ pub fn to_engine(root: &mut Value) -> Done {
     if let Some(Value::Obj(direction)) = root.get_mut("direction") {
         if let Some((_, g)) = direction.iter_mut().find(|(k, _)| k == "genre") {
             word(g, "genre", "direction.genre", "genre", &mut done);
+        }
+        // A setting the engines do not read would be lost in silence (`images 30` instead of `fps 30`).
+        for (k, _) in direction.iter() {
+            if !DIRECTION.contains(&k.as_str()) {
+                let aide = crate::diag::suggest(k, DIRECTION.iter().copied())
+                    .unwrap_or_else(|| format!("les réglages : {}", DIRECTION.join(", ")));
+                done.faults.push(Fault {
+                    path: join_key("direction", k),
+                    code: "unknown-setting",
+                    message: format!("« {k} » n'est pas un réglage de direction"),
+                    aide: Some(aide),
+                });
+            }
         }
     }
     if let Some(Value::Arr(scenes)) = root.get_mut("scenes") {
