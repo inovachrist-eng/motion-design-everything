@@ -1,9 +1,12 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { compactJson, paginate } from './client.ts';
+import { UNLOCK_KEEP_MS } from './families.ts';
 import { createMotionStudioMcpServer } from './index.ts';
 import { loadSkillContent, loadSkillRegistry } from './skills-loader.ts';
 
@@ -41,6 +44,10 @@ describe('Motion Studio MCP Server helpers', () => {
 
   it('keeps the other tools one call away in light mode', async () => {
     process.env.MDE_OUTILS = 'film';
+    // The families opened here are written in a data folder of the test, never in the person's.
+    const data = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-familles-'));
+    const before = process.env.MOTION_STUDIO_DATA_DIR;
+    process.env.MOTION_STUDIO_DATA_DIR = data;
     try {
       const server = createMotionStudioMcpServer();
       const client = new Client({ name: 'test', version: '1.0.0' });
@@ -63,7 +70,31 @@ describe('Motion Studio MCP Server helpers', () => {
       for (const family of Object.keys(families).slice(1)) await say({ family });
       expect((await names()).length).toBeGreaterThanOrEqual(73);
       await client.close();
-    } finally { delete process.env.MDE_OUTILS; }
+
+      // Opened families survive a restart of the server, as long as the work lasts…
+      const again = async () => {
+        const s2 = createMotionStudioMcpServer();
+        const c2 = new Client({ name: 'test', version: '1.0.0' });
+        const [x, y] = InMemoryTransport.createLinkedPair();
+        await Promise.all([s2.connect(x), c2.connect(y)]);
+        const n = (await c2.listTools()).tools.length;
+        await c2.close();
+        return n;
+      };
+      expect(await again()).toBeGreaterThanOrEqual(73);
+      // …then the light mode comes back by itself.
+      const file = path.join(data, 'mcp-families.json');
+      const old = Date.now() - UNLOCK_KEEP_MS - 1000;
+      fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.keys(families).map((f) => [f, old]))));
+      expect(await again()).toBeLessThanOrEqual(28);
+      // The list without times of 0.7.6 opens nothing.
+      fs.writeFileSync(file, JSON.stringify(Object.keys(families)));
+      expect(await again()).toBeLessThanOrEqual(28);
+    } finally {
+      delete process.env.MDE_OUTILS;
+      if (before === undefined) delete process.env.MOTION_STUDIO_DATA_DIR; else process.env.MOTION_STUDIO_DATA_DIR = before;
+      fs.rmSync(data, { recursive: true, force: true });
+    }
   }, 30_000);
 
   it('offers the long-film engine, and refuses a broken film with its reason', async () => {

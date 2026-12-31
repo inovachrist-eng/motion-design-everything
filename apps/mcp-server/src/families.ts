@@ -61,20 +61,38 @@ function familiesStateFile(): string {
   return path.join(dir, 'mcp-families.json');
 }
 
-function loadUnlockedFamilies(): Set<string> {
+/**
+ * A family unlocked by `more_tools` stays open across a restart of the server during the same work, then closes
+ * again: kept for ever, one curious AI would have opened every family for every film after it, and the light mode
+ * would cost all the tools at each question again.
+ */
+export const UNLOCK_KEEP_MS = 3 * 60 * 60 * 1000;
+
+function loadUnlockedFamilies(now = Date.now()): Set<string> {
   try {
-    const raw = fs.readFileSync(familiesStateFile(), 'utf8');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return new Set(parsed.filter((x): x is string => typeof x === 'string'));
+    const parsed = JSON.parse(fs.readFileSync(familiesStateFile(), 'utf8')) as unknown;
+    // { "Sound": 1767196800000, … }: when each was last opened. The list of 0.7.6 had no time: it has expired.
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return new Set(Object.entries(parsed as Record<string, unknown>)
+        .filter(([, at]) => typeof at === 'number' && now - at >= 0 && now - at < UNLOCK_KEEP_MS)
+        .map(([name]) => name));
+    }
   } catch { /* missing or unreadable state file is non-fatal */ }
   return new Set();
 }
 
-function saveUnlockedFamilies(unlocked: Set<string>): void {
+function saveUnlockedFamilies(unlocked: Set<string>, now = Date.now()): void {
   try {
     const file = familiesStateFile();
+    let kept: Record<string, number> = {};
+    try {
+      const old = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown;
+      if (old && typeof old === 'object' && !Array.isArray(old)) kept = old as Record<string, number>;
+    } catch { /* first save */ }
+    for (const name of unlocked) kept[name] = now;
+    const fresh = Object.fromEntries(Object.entries(kept).filter(([, at]) => typeof at === 'number' && now - at < UNLOCK_KEEP_MS));
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify([...unlocked].sort()), 'utf8');
+    fs.writeFileSync(file, JSON.stringify(fresh), 'utf8');
   } catch { /* best-effort persistence */ }
 }
 
