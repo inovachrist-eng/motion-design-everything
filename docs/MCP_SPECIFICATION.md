@@ -76,7 +76,7 @@ A project is a folder. These tools go through the local API: the window and the 
 | `project_list`, `project_get` | List the projects, read a project (`tmp/` and `partage/` are excluded from `files`) |
 | `project_open` | Put a project on the screen of the person, in its own tab |
 | `project_render` | Put a project in the queue. Here as everywhere, the project is understood as `id`, `project` or `project_id` |
-| `project_render_status` | Follow or stop a render; `wait_sec` (up to `300`, `240` recommended for 3D production) avoids repeated calls, and a finished render arrives with twelve frames of the video and the list of unrated atelier items to rate |
+| `project_render_status` | Follow or stop a render; `wait_sec` (cap `110–150` recommended) avoids repeated calls, and a finished render (`status: "done"`) arrives once with twelve frames of the video, the `Deliver` chapter, and the list of unrated atelier items to rate |
 | `project_share` | Light copy of a finished video, in `partage/`: 10 MB by default, the original stays whole |
 | `project_export` | GIF, MP4 (as it is or under a size) or the whole project as a zip, in `partage/`: `wait_sec` up to `150` (`110` recommended), tells how far it is, stops on demand, says what went wrong |
 | `check_film_sound` | Before the render: each sound at its second (where it hits), the cuts, and notes: a sound too close to a cut, too many strong sounds, music over the voice, an atelier id that does not exist. Follows `direction.genre` |
