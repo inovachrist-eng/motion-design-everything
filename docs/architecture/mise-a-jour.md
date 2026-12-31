@@ -37,7 +37,8 @@ MotionStudio-<os>.pack   ──►   3. fetches only the parts of the pack it la
 ## Release
 
 - `pipeline.yml`, Fabriquer: after `make-package.mjs`, `target/release/manifeste paquet/MotionStudio <os> MotionStudio-<os>` writes the list (without version) and the pack. On Windows `--en-plus Desinstaller.exe=target/release/MotionStudio-Installer.exe` adds the helper: it is the installer without its parcel, byte for byte the file a full install puts. Both go in the artifact with the zip.
-- `preparer-release`: after the zips, `scripts/signe-manifeste.mjs --version <x.y.z>` writes the version in each list and signs it with the secret `MDE_CLE_MISE_A_JOUR`. Without the secret, the lists get no signature and a warning says so.
+- `preparer-release`: after the zips, `scripts/signe-manifeste.mjs --version <x.y.z> --cle-publique crates/ms-maj/cle-publique.txt` writes the version in each list and signs it with the secret `MDE_CLE_MISE_A_JOUR`. Since 0.7.7, when `cle-publique.txt` holds a key, the release **stops** if the secret is missing or is not the pair of that key: the programs would refuse those lists. Only while the file holds no key do the lists go out unsigned, with a warning.
+- A line of a list may not name a device of Windows (`CON`, `NUL`, `COM1`, `lpt9.log`…): such a file can be neither written nor moved, and would stop the exchange of folders (`manifeste::reserve`).
 - `release.yml` publishes the lists, their `.sig` and the packs only when they are signed.
 
 ## What the owner does once
@@ -52,6 +53,9 @@ MotionStudio-<os>.pack   ──►   3. fetches only the parts of the pack it la
 - `cargo test -p ms-maj --test reseau -- --ignored`: the real `releases/latest`, and two parts of a file of the release read alone. A network that re-signs sites gives its certificates with `MDE_CERTIFICATS=<bundle.pem>`.
 - `node --test scripts/signe-manifeste.test.mjs`: version, signature, refusal without the key under `--exige`.
 - `crates/ms-colis/src/place_tests.rs`: the former tests of `place.rs`, with real parcels (Windows).
+- `crates/ms-colis/src/travail.rs` (Windows): `applique` puts a ready `.nouveau` in place and writes the version in the list of Windows; a missing or unfinished `.nouveau` leaves the program that runs.
+- `crates/ms-maj/src/bascule.rs` (Linux): the same exchange, then the shell that starts the program again with its arguments once the old one has left.
+- `crates/ms-app/src/nouvelle.rs`: the states of the window (up to date, no network, a version ignored, download, ready, stopped, failed).
 
 Not yet tried: a real update from one published release to the next, on Windows and on Linux. It needs two releases that carry the lists.
 

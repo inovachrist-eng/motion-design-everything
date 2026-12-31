@@ -162,6 +162,11 @@ Not done yet: one name for the program on screen and in the README ("Motion Stud
 - **Adaptive Smart Preview** (`lecteur.rs`, `images.rs`, `ecran.rs`): `Auto / Proxy / HD` mode toggle with `<= 640 px` proxy frames during playback/scrubbing and HD frames on pause/settle.
 - **Atelier redesign & remote plugin catalog** (`atelier.rs`, `outils.rs`, `ms-agents/src/catalogue.rs`): elevated card grid, structured inspector, and SHA-256-verified `.tar.gz` catalog installation (`MDE_PLUGIN_CATALOGUE_URL`, cached in `catalogue.json`).
 
+## 0.7.7: what the AI of the window may do
+
+- **An unknown tool of Motion Studio waits for a yes** (`permis::outil`). Each tool of the server has its class in `schemas/mcp-tools.txt` (`free`, `note`, `ask`), read by the window and checked against the server by `apps/mcp-server/src/tools-list.test.ts`: a new tool that is not written there asks before it runs.
+- **Plugins only over `https://`** (`catalogue::adresse_sure`): in plain `http://` anyone on the network could change the list, and with it the fingerprint the archive is checked against. A signature of the catalogue itself is in `docs/plan-apres-0.7.7.md`.
+
 ## Ideas taken from "Aqui Studio"
 
 Video shown by the person: an editing application made by a creator, connected to his AI subscription.

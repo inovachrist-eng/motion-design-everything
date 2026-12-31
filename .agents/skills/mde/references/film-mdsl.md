@@ -133,7 +133,7 @@ film.mdsl:3:30: error [unknown-name] $titl is not defined
  help: did you mean "$title"
 ```
 
-A key given twice in the same block is an error, not a silent replacement. With `project_write`, each kind of error also comes with its rule and a correct example, under `rules`. From the repository, `mde-lang explain <code> --lang en` gives the same: `mde-lang explain type`, `mde-lang explain unknown-prop`.
+A key given twice in the same block is an error, not a silent replacement. So is a setting of `direction` that no engine reads (`images 30` instead of `fps 30`): the error gives the nearest one. With `project_write`, each kind of error also comes with its rule and a correct example, under `rules`. From the repository, `mde-lang explain <code> --lang en` gives the same: `mde-lang explain type`, `mde-lang explain unknown-prop`.
 
 ## Commands
 

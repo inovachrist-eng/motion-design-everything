@@ -236,3 +236,8 @@ Depuis la 0.7.2, `film.mdsl` s'écrit entièrement en anglais : les mots du lang
 - Raccourci `swarm { shape ./path.wgsl }` compilé vers `shape: "code"` + `code: "./path.wgsl"`.
 - Unités musicales `b` / `beat` converties en secondes à partir du `bpm` de la scène ou de `direction.bpm`.
 - `soundbeds` accepte `start`, `end`, `fadeIn`, `fadeOut` et `loop`.
+
+## 14. Un réglage de direction inconnu est refusé (0.7.7)
+
+- `direction` n'accepte que les réglages que les moteurs lisent (`words::DIRECTION`) : `images 30` est une erreur `unknown-setting` à sa ligne, avec le réglage le plus proche (`fps`).
+- Les sons de l'atelier de départ n'ont plus qu'un nom, anglais (`sub-seismic-impact`, `tension-riser`…) : l'ancien nom français est un son inconnu.
