@@ -43,11 +43,21 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const fichierPublic = k >= 0 ? args[k + 1] : undefined;
   const fichiers = args.filter((a, j) => a.endsWith('.json') && j !== i + 1 && (k < 0 || j !== k + 1));
   if (!version || !fichiers.length) {
-    console.error('Usage : signe-manifeste.mjs --version <x.y.z> [--exige] <MotionStudio-*.json>…');
+    console.error('Usage : signe-manifeste.mjs --version <x.y.z> [--exige] [--cle-publique <fichier>] <MotionStudio-*.json>…');
     process.exit(2);
   }
+  if (k >= 0) {
+    if (!fichierPublic || !fichierPublic.trim() || fichierPublic.startsWith('-')) {
+      console.error('--cle-publique attend un chemin de fichier de clé publique.');
+      process.exit(2);
+    }
+    if (!fs.existsSync(fichierPublic) || !fs.statSync(fichierPublic).isFile()) {
+      console.error(`Fichier --cle-publique introuvable : ${fichierPublic}`);
+      process.exit(1);
+    }
+  }
   const cle = process.env.MDE_CLE_MISE_A_JOUR?.trim();
-  const texte = fichierPublic && fs.existsSync(fichierPublic) ? fs.readFileSync(fichierPublic, 'utf8') : '';
+  const texte = fichierPublic ? fs.readFileSync(fichierPublic, 'utf8') : '';
   const publique = aUneCle(texte) ? texte.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#')) : undefined;
   if (!cle && (args.includes('--exige') || publique)) {
     console.error(publique

@@ -68,29 +68,39 @@ function familiesStateFile(): string {
  */
 export const UNLOCK_KEEP_MS = 3 * 60 * 60 * 1000;
 
-function loadUnlockedFamilies(now = Date.now()): Set<string> {
+const isFreshTimestamp = (at: unknown, now: number): at is number =>
+  typeof at === 'number' && Number.isFinite(at) && now - at >= 0 && now - at < UNLOCK_KEEP_MS;
+
+function loadUnlockedFamilies(now = Date.now()): Map<string, number> {
   try {
     const parsed = JSON.parse(fs.readFileSync(familiesStateFile(), 'utf8')) as unknown;
-    // { "Sound": 1767196800000, … }: when each was last opened. The list of 0.7.6 had no time: it has expired.
+    // { "Sound": 1767196800000, … }: when each was opened. The list of 0.7.6 had no time: it has expired.
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return new Set(Object.entries(parsed as Record<string, unknown>)
-        .filter(([, at]) => typeof at === 'number' && now - at >= 0 && now - at < UNLOCK_KEEP_MS)
-        .map(([name]) => name));
+      const entries: [string, number][] = [];
+      for (const [name, at] of Object.entries(parsed as Record<string, unknown>)) {
+        if (isFreshTimestamp(at, now)) entries.push([name, at]);
+      }
+      return new Map(entries);
     }
   } catch { /* missing or unreadable state file is non-fatal */ }
-  return new Set();
+  return new Map();
 }
 
-function saveUnlockedFamilies(unlocked: Set<string>, now = Date.now()): void {
+function saveUnlockedFamilies(unlocked: Map<string, number>, now = Date.now()): void {
   try {
     const file = familiesStateFile();
-    let kept: Record<string, number> = {};
+    let kept: Record<string, unknown> = {};
     try {
       const old = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown;
-      if (old && typeof old === 'object' && !Array.isArray(old)) kept = old as Record<string, number>;
+      if (old && typeof old === 'object' && !Array.isArray(old)) kept = old as Record<string, unknown>;
     } catch { /* first save */ }
-    for (const name of unlocked) kept[name] = now;
-    const fresh = Object.fromEntries(Object.entries(kept).filter(([, at]) => typeof at === 'number' && now - at < UNLOCK_KEEP_MS));
+    const fresh: Record<string, number> = {};
+    for (const [name, at] of Object.entries(kept)) {
+      if (isFreshTimestamp(at, now)) fresh[name] = at;
+    }
+    for (const [name, at] of unlocked) {
+      if (isFreshTimestamp(at, now) && !(name in fresh)) fresh[name] = at;
+    }
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(fresh), 'utf8');
   } catch { /* best-effort persistence */ }
@@ -125,8 +135,9 @@ export function nameFamilies(server: McpServer): () => void {
       const names = family === undefined ? undefined : waiting.get(family);
       names?.forEach((n) => made.get(n)!.enable());
       if (family && names?.length) {
-        unlocked.add(family);
-        saveUnlockedFamilies(unlocked);
+        const now = Date.now();
+        if (!unlocked.has(family)) unlocked.set(family, now);
+        saveUnlockedFamilies(unlocked, now);
         (server as { server?: { sendToolListChanged?: () => void } }).server?.sendToolListChanged?.();
         const schemas = Object.fromEntries(names.map((n) => [n, info.get(n) ?? { description: '', params: {} }]));
         return { content: [{ type: 'text' as const, text: JSON.stringify({ added: names, schemas }) }] };

@@ -66,3 +66,30 @@ test('when the program trusts a key, a missing or foreign secret stops the relea
   assert.equal(lance('').trim(), 'sans-signature');
   fs.rmSync(d, { recursive: true });
 });
+
+test('--cle-publique fails closed when its path is missing, empty, or does not exist', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'signe-'));
+  const f = path.join(d, 'MotionStudio-linux-x64.json');
+  const script = path.join(ici, 'signe-manifeste.mjs');
+  const env = { ...process.env, MDE_CLE_MISE_A_JOUR: '' };
+  const runBad = (extraArgs) => {
+    fs.writeFileSync(f, liste);
+    return assert.throws(() => execFileSync(process.execPath, [script, '--version', '0.8.0', ...extraArgs], { env, stdio: 'pipe' }), (err) => {
+      assert.ok(typeof err.status === 'number' && err.status !== 0);
+      assert.ok(String(err.stderr).trim().length > 0);
+      return true;
+    });
+  };
+  // Missing value at end of argv
+  runBad([f, '--cle-publique']);
+  // Empty path
+  runBad(['--cle-publique', '', f]);
+  // Flag where path was expected
+  runBad(['--cle-publique', '--exige', f]);
+  // Non-existent file on disk
+  runBad(['--cle-publique', path.join(d, 'introuvable.txt'), f]);
+  // Directory instead of a file
+  runBad(['--cle-publique', d, f]);
+  assert.ok(!fs.existsSync(`${f}.sig`));
+  fs.rmSync(d, { recursive: true });
+});

@@ -90,6 +90,33 @@ describe('Motion Studio MCP Server helpers', () => {
       // The list without times of 0.7.6 opens nothing.
       fs.writeFileSync(file, JSON.stringify(Object.keys(families)));
       expect(await again()).toBeLessThanOrEqual(28);
+      // Future timestamps (clock skew) open nothing.
+      const future = Date.now() + 60_000;
+      fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.keys(families).map((f) => [f, future]))));
+      expect(await again()).toBeLessThanOrEqual(28);
+
+      // Unlocking a second family preserves the first family's original timestamp and prunes future/expired entries.
+      const familyKeys = Object.keys(families);
+      const famA = familyKeys[0]!;
+      const famB = familyKeys[1]!;
+      const earlier = Date.now() - 60_000;
+      fs.writeFileSync(file, JSON.stringify({
+        [famA]: earlier,
+        FutureSkew: future,
+        ExpiredFamily: old,
+      }));
+      const s3 = createMotionStudioMcpServer();
+      const c3 = new Client({ name: 'test', version: '1.0.0' });
+      const [m, n] = InMemoryTransport.createLinkedPair();
+      await Promise.all([s3.connect(m), c3.connect(n)]);
+      const beforeUnlock = Date.now();
+      await c3.callTool({ name: 'more_tools', arguments: { family: famB } });
+      await c3.close();
+      const persisted = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, number>;
+      expect(persisted[famA]).toBe(earlier);
+      expect(persisted[famB]).toBeGreaterThanOrEqual(beforeUnlock);
+      expect(persisted.FutureSkew).toBeUndefined();
+      expect(persisted.ExpiredFamily).toBeUndefined();
     } finally {
       delete process.env.MDE_OUTILS;
       if (before === undefined) delete process.env.MOTION_STUDIO_DATA_DIR; else process.env.MOTION_STUDIO_DATA_DIR = before;

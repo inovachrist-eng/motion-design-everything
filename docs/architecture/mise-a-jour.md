@@ -51,7 +51,7 @@ MotionStudio-<os>.pack   ──►   3. fetches only the parts of the pack it la
 
 - `cargo test -p ms-maj`: version order, lists that lead out of the folder or the pack, signature good, changed, missing, foreign (a list signed by `scripts/signe-manifeste.mjs` with a test key, so Node and Rust agree), the choice of what to download, a whole update on the disk (only the changed files read, hard links kept, program files executable, the folder identical to a fresh install, files of the person set aside), a damaged pack and a change of mind that leave the program as it was, and the whole pack in one request.
 - `cargo test -p ms-maj --test reseau -- --ignored`: the real `releases/latest`, and two parts of a file of the release read alone. A network that re-signs sites gives its certificates with `MDE_CERTIFICATS=<bundle.pem>`.
-- `node --test scripts/signe-manifeste.test.mjs`: version, signature, refusal without the key under `--exige`.
+- `node --test scripts/signe-manifeste.test.mjs`: version, signature, refusal without the key under `--exige`, and fail-closed errors when `--cle-publique` is missing its path, points to a non-existent file, or does not match the secret.
 - `crates/ms-colis/src/place_tests.rs`: the former tests of `place.rs`, with real parcels (Windows).
 - `crates/ms-colis/src/travail.rs` (Windows): `applique` puts a ready `.nouveau` in place and writes the version in the list of Windows; a missing or unfinished `.nouveau` leaves the program that runs.
 - `crates/ms-maj/src/bascule.rs` (Linux): the same exchange, then the shell that starts the program again with its arguments once the old one has left.
