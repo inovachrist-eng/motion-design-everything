@@ -21,7 +21,7 @@ it('keeps every file inside the project', () => {
 
 it('writes all or nothing, changes only the given words, and keeps what it replaces', () => {
   // The guide advises `"code": "./creature.wgsl"`: an AI that only has the MCP must be able to write it.
-  expect(writeFiles(root, [{ path: 'creature.wgsl', content: 'fn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, t); }' }])).toEqual(['creature.wgsl']);
+  expect(writeFiles(root, [{ path: 'creature.wgsl', content: 'fn shape(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, t); }' }])).toEqual(['creature.wgsl']);
   writeFiles(root, [{ path: 'donnees/a.json', content: '{"prix":10,"note":"$& ok"}' }]);
   expect(() => writeFiles(root, [{ path: 'b.md', content: 'b' }, { path: 'donnees/a.json', edits: [{ old: 'absent', new: 'x' }] }])).toThrow(/0 times/);
   expect(fs.existsSync(path.join(root, 'b.md'))).toBe(false);

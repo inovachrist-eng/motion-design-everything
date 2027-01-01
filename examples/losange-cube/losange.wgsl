@@ -1,5 +1,5 @@
 // Un losange en 3D tombe, touche le sol, puis devient un cube.
-fn forme(k: f32, s: f32, t: f32) -> vec3f {
+fn shape(k: f32, s: f32, t: f32) -> vec3f {
   // Un point sur un cube : s fait le tour, k monte du dessous vers le dessus.
   let cote = floor(min(s, .9999) * 4.); let u = s * 8. - cote * 2. - 1.;
   var bord = vec2f(1., u); if (cote == 1.) { bord = vec2f(-u, 1.); } if (cote == 2.) { bord = vec2f(-1., -u); } if (cote == 3.) { bord = vec2f(u, -1.); }

@@ -404,8 +404,8 @@ fn generate_wgsl_ref() -> String {
 
     out.push_str("## Custom Swarm Contract\n\n");
     out.push_str("Implemented by `Nuee::programme()` in `crates/ms-scene/src/nuee.rs`:\n\n");
-    out.push_str("- **Required shape function**: `fn shape(k: f32, s: f32, t: f32) -> vec3f` (legacy alias: `fn forme`). `k` selects the particle/line/row in `[0, 1]`, `s` is the position along it in `[0, 1]`, `t` is the scene time in seconds.\n");
-    out.push_str("- **Optional shade function**: `fn shade(k: f32, s: f32, t: f32) -> vec2f` (aliases: `fn light`, `fn eclaire`). Returns `vec2f(color_mix, brightness)` where `.x` mixes between the swarm's two colors (`< 0` uses default), and `.y` multiplies brightness (`0` hides the element). Default when omitted: `vec2f(-1., 1.)`.\n");
+    out.push_str("- **Required shape function**: `fn shape(k: f32, s: f32, t: f32) -> vec3f` (legacy `fn forme` is rejected). `k` selects the particle/line/row in `[0, 1]`, `s` is the position along it in `[0, 1]`, `t` is the scene time in seconds.\n");
+    out.push_str("- **Optional shade function**: `fn shade(k: f32, s: f32, t: f32) -> vec2f` (alias: `fn light`; legacy `fn eclaire` is rejected). Returns `vec2f(color_mix, brightness)` where `.x` mixes between the swarm's two colors (`< 0` uses default), and `.y` multiplies brightness (`0` hides the element). Default when omitted: `vec2f(-1., 1.)`.\n");
     writeln!(
         out,
         "- **Uniform params**: up to **{}** floats via `param(i: u32)`. Storage buffer `lus: array<vec4f>` holds `data` or `audio_fft` (read with `audio_fft(bin: u32)`).",

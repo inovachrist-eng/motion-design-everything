@@ -134,8 +134,8 @@ Un bloc s'ouvre par des accents graves en fin de ligne et se ferme par les même
 ````mde
 swarm traits {
   code ```
-    fn forme(k: f32, s: f32, t: f32) -> vec3f {
-      return vec3f(cos(s * TOUR), (k - .5) * .4, sin(s * TOUR));
+    fn shape(k: f32, s: f32, t: f32) -> vec3f {
+      return vec3f(cos(s * TAU), (k - .5) * .4, sin(s * TAU));
     }
     ```
 }
@@ -222,7 +222,7 @@ Depuis la 0.7.2, `film.mdsl` s'écrit entièrement en anglais : les mots du lang
 - Un nom français est une erreur (`english-only`) qui donne le mot anglais. Un réglage ou une valeur inconnus sont refusés avec la liste (`unknown-setting`, `unknown-value`). Pas d'alias gardé : c'est la règle de la personne, adopter la nouvelle technologie entièrement.
 - Les codes d'erreur sont anglais (`duplicate`, `unknown-name`, `promise-broken`…). Les messages suivent toujours `--lang`.
 - Vérifié : chaque film du dépôt réécrit en anglais donne exactement le même `film.json` qu'avant ; un test compile chaque bloc `mdsl` des skills ; un test TypeScript écrit un film en anglais et le recompile à l'identique.
-- Reste en français, hors du langage : les noms et réglages des composants de l'atelier (`grand-chiffre`, `presentateur`, `couleur`…), les fonctions WGSL du moteur 3D (`fn forme`, `TOUR`), les dossiers d'un projet (`medias/`, `donnees/`, `voix/`) et les props reçues par un composant (`duree`, `temps`). Les changer touche le code des composants et le rendu : c'est une étape à part.
+- Reste en français, hors du langage : les noms et réglages des composants de l'atelier (`grand-chiffre`, `presentateur`, `couleur`…), les dossiers d'un projet (`medias/`, `donnees/`, `voix/`) et les props reçues par un composant (`duree`, `temps`). Les changer touche le code des composants et le rendu : c'est une étape à part. (Les symboles WGSL du moteur 3D sont désormais uniquement en anglais : `fn shape`, `fn shade`/`fn light`, `TAU`, `hash3` ; les anciens noms français `fn forme`, `fn eclaire`, `TOUR`, `hasard3` sont refusés.)
 
 ## 12. Genres sonores en anglais (0.7.4)
 
