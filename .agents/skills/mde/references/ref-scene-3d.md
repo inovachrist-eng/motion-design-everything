@@ -76,7 +76,7 @@ Custom overrides in `{ name, ... }`: `gloss`, `relief`, `glow`, `reflection`, an
 | Area | Limit / Rule |
 | --- | --- |
 | `lights` (`lumieres`) | At most **4** lights; light 0 casts shadows. When `location` is set and not `studio`, effective strength is `strength * (0.25 + 0.75 * night)`. |
-| `spin` (`toupie`) | Scalar `f32` in deg/s around the **Y axis only** (`tour.y += toupie * t`). Use `rotate` (`[rx, ry, rz]`) or `keyframe` for X/Z rotation. |
+| `spin` (`toupie`) | Scalar `f32` (Y deg/s) or `[rx, ry, rz]` (3-axis deg/s: `tour += trois(&toupie) * t`). |
 | `size` (`taille`) | Scalar or `[x, y, z]` in metres, `> 0` and `<= 5000`. |
 | Distinct materials | At most **127** per scene. |
 | `repeat` (`repete`) | At most **2000** for `circle`; **20000** for linear/area layouts. |

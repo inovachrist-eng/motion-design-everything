@@ -261,7 +261,7 @@ fn generate_scene3d_ref() -> String {
         scene::MAX_LIGHTS
     )
     .unwrap();
-    out.push_str("| `spin` (`toupie`) | Scalar `f32` in deg/s around the **Y axis only** (`tour.y += toupie * t`). Use `rotate` (`[rx, ry, rz]`) or `keyframe` for X/Z rotation. |\n");
+    out.push_str("| `spin` (`toupie`) | Scalar `f32` (Y deg/s) or `[rx, ry, rz]` (3-axis deg/s: `tour += trois(&toupie) * t`). |\n");
     writeln!(
         out,
         "| `size` (`taille`) | Scalar or `[x, y, z]` in metres, `> 0` and `<= {}`. |",

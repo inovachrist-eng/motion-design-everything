@@ -95,7 +95,7 @@ dite!(Cle {
 dite!(Objet {
     forme: UnOu<String, Vec<String>>, fichier: String, position: Trois, taille: Nombre, tourne: Nombre,
     matiere: UnOu<MatiereDite, Vec<MatiereDite>>, couleur: UnOu<String, Vec<String>>, lueur: f32, image: String,
-    repete: Repete, cles: Vec<Cle>, toupie: f32, flotte: f32, marche: [f32; 2], apparait: f32, de: f32, a: f32, pose: bool, role: String,
+    repete: Repete, cles: Vec<Cle>, toupie: Nombre, flotte: f32, marche: [f32; 2], apparait: f32, de: f32, a: f32, pose: bool, role: String,
     nom: String, suit: String, profil: Vec<[f32; 2]>, contour: Vec<[f32; 2]>, carre: f32, arrondi: f32,
     ancre: String, pivot: Trois, plan: String, trous: Vec<Vec<[f32; 2]>>,
 });
@@ -103,7 +103,7 @@ dite!(Objet {
 // Des points, des traits ou un voile : voir `nuee.rs`.
 dite!(Nuee {
     genre: String, forme: UnOu<String, Vec<String>>, code: String, image: String, nombre: u32, fil: u32, taille: f32,
-    couleur: UnOu<String, Vec<String>>, eclat: f32, opaque: f32, brillance: f32, position: Trois, tourne: Nombre, toupie: f32, grandeur: f32,
+    couleur: UnOu<String, Vec<String>>, eclat: f32, opaque: f32, brillance: f32, position: Trois, tourne: Nombre, toupie: Nombre, grandeur: f32,
     desordre: f32, souffle: f32, coule: f32, trace: f32, graine: f32, de: f32, a: f32, cles: Vec<CleNuee>, suit: String,
     egal: f32, motif: UnOu<String, Vec<String>>, trou: UnOu<f32, Vec<f32>>, coin: f32, ecart: f32, balai: f32,
     params: Vec<f32>, donnees: Vec<f32>,
@@ -637,7 +637,7 @@ impl Prete {
             };
             gros = g(&cles[i]).lerp(g(&cles[j]), k);
         }
-        tour.y += o.toupie.unwrap_or(0.) * tv;
+        tour += trois(&o.toupie) * tv;
         let mut out = vec![];
         for (n, (d, e, r)) in repartis(o).into_iter().enumerate() {
             let g = n as f32;
@@ -1272,6 +1272,30 @@ mod tests {
             2.
         )
         .is_err());
+    }
+
+    #[test]
+    fn spin_accepts_scalar_y_and_three_axis_vector() {
+        let p = Prete::lire(
+            r#"{
+                "sol": "aucun",
+                "objets": [
+                    {"forme": "boite", "toupie": 30},
+                    {"forme": "sphere", "toupie": [10, 28, 12]}
+                ],
+                "nuees": [
+                    {"genre": "points", "nombre": 10, "toupie": 15},
+                    {"genre": "points", "nombre": 10, "toupie": [5, 20, -8]}
+                ]
+            }"#,
+            2.,
+        )
+        .unwrap();
+        assert_eq!(trois(&p.objets[0].toupie), vec3(0., 30., 0.));
+        assert_eq!(trois(&p.objets[1].toupie), vec3(10., 28., 12.));
+        let nuees = p.scene.nuees.as_deref().unwrap();
+        assert_eq!(trois(&nuees[0].toupie), vec3(0., 15., 0.));
+        assert_eq!(trois(&nuees[1].toupie), vec3(5., 20., -8.));
     }
 
     #[test]
