@@ -131,6 +131,124 @@ export function computeWholeFilmCacheKey(input) {
   return crypto.createHash('sha256').update(JSON.stringify({ version: 'wf1', ...input })).digest('hex').slice(0, 16);
 }
 
+function isCutTransitionEntry(tr) {
+  if (!tr) return true;
+  if (typeof tr === 'string') return tr.trim().toLowerCase() === 'cut';
+  return tr.type === 'cut' || transitionSec(tr) === 0;
+}
+
+/**
+ * Partitions consecutive `cut` scenes (no xfade transition between them) into fast
+ * `-c copy` concat batches while preserving exact `xfade` joins at dissolve/transition boundaries.
+ *
+ * `transitions` (optional) holds the incoming transition for each scene index (string or `{ type, duration }`);
+ * when omitted, reads `sceneJobs[i]?.scene?.transition`.
+ *
+ * Returns `Array<{ mode: 'copy' | 'xfade', jobs: Array<any>, startIndex: number }>`.
+ */
+export function planConcatGroups(sceneJobs, transitions) {
+  if (!Array.isArray(sceneJobs) || sceneJobs.length === 0) return [];
+  if (sceneJobs.length === 1) {
+    return [{ mode: 'copy', jobs: [sceneJobs[0]], startIndex: 0 }];
+  }
+
+  const groups = [];
+  const incomingTr = (i) =>
+    Array.isArray(transitions) ? transitions[i] : sceneJobs[i]?.scene?.transition;
+
+  let current = { mode: 'copy', jobs: [sceneJobs[0]], startIndex: 0 };
+  for (let i = 1; i < sceneJobs.length; i++) {
+    const tr = incomingTr(i);
+    if (isCutTransitionEntry(tr)) {
+      if (current.mode === 'copy') {
+        current.jobs.push(sceneJobs[i]);
+      } else {
+        groups.push(current);
+        current = { mode: 'copy', jobs: [sceneJobs[i]], startIndex: i };
+      }
+    } else if (current.mode === 'xfade') {
+      current.jobs.push(sceneJobs[i]);
+    } else if (current.jobs.length === 1) {
+      current.mode = 'xfade';
+      current.jobs.push(sceneJobs[i]);
+    } else {
+      const anchor = current.jobs.pop();
+      groups.push(current);
+      current = { mode: 'xfade', jobs: [anchor, sceneJobs[i]], startIndex: i - 1 };
+    }
+  }
+  groups.push(current);
+  return groups;
+}
+
+function getCheckpointPath(cacheDir, filmKey) {
+  return path.join(cacheDir, `checkpoint-${filmKey}.json`);
+}
+
+/**
+ * Loads a per-scene resume checkpoint for `filmKey`.
+ * Guards against mismatched `filmKey`, corrupt JSON, and stale/deleted/empty scene MP4s.
+ */
+export function loadRenderCheckpoint(cacheDir, filmKey) {
+  const empty = { filmKey, completedScenes: {}, updatedAt: null };
+  if (!cacheDir || !filmKey) return empty;
+  const cpPath = getCheckpointPath(cacheDir, filmKey);
+  if (!fs.existsSync(cpPath)) return empty;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cpPath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || parsed.filmKey !== filmKey) return empty;
+    const raw = parsed.completedScenes;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return empty;
+    const valid = {};
+    for (const [sceneKey, entry] of Object.entries(raw)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const mp4Path = entry.mp4Path;
+      if (typeof mp4Path !== 'string' || !mp4Path) continue;
+      try {
+        if (fs.statSync(mp4Path).size > 0) valid[sceneKey] = entry;
+      } catch {
+        // Skip deleted or unreadable scene MP4.
+      }
+    }
+    return {
+      filmKey,
+      completedScenes: valid,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+/**
+ * Persists completed scene MP4s for `filmKey` atomically to `checkpoint-<filmKey>.json`.
+ */
+export function saveRenderCheckpoint(cacheDir, filmKey, completedScenes = {}) {
+  fs.mkdirSync(cacheDir, { recursive: true });
+  const cpPath = getCheckpointPath(cacheDir, filmKey);
+  const tmpPath = `${cpPath}.tmp`;
+  const payload = {
+    version: 1,
+    filmKey,
+    updatedAt: new Date().toISOString(),
+    completedScenes,
+  };
+  fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
+  renameWhenFree(tmpPath, cpPath);
+  return cpPath;
+}
+
+/**
+ * Deletes `checkpoint-<filmKey>.json` once final film assembly succeeds.
+ */
+export function clearRenderCheckpoint(cacheDir, filmKey) {
+  if (!cacheDir || !filmKey) return false;
+  const cpPath = getCheckpointPath(cacheDir, filmKey);
+  if (!fs.existsSync(cpPath)) return false;
+  fs.rmSync(cpPath, { force: true });
+  return true;
+}
+
 /**
  * Renames a finished file. On Windows an antivirus or a file explorer may hold it for a moment: wait for it,
  * rather than lose a whole render for a tenth of a second.
@@ -1534,6 +1652,55 @@ async function main() {
     return { scene, idx, audio, totalFrames: BENCH_PICTURES ? Math.min(BENCH_PICTURES, totalFrames) : totalFrames, exactDurationSec, nominalFrames: stepFrames, overlapOutFrames: overlapOutFrames || 0, htmlPath, mp4Path, previewPath, sceneKey };
   });
 
+  /** Scenes joined together are remembered with the way they are joined. */
+  const joinKey = (j) => `${j.sceneKey}:${JSON.stringify(j.scene.transition ?? spec.direction?.defaultTransition ?? null)}`;
+  const globalFadeOutSec = Number(spec.direction?.fadeOutSec ?? spec.music?.fadeOutSec ?? 0.3);
+  const targetLoudness = spec.direction?.loudness ?? genreOf(spec.direction?.genre)?.loudness ?? -16;
+  const credits = soundCredits(sceneJobs.flatMap((j) => [...(j.scene.cues || []), ...(j.scene.beats || [])])
+    .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
+    .filter(Boolean).map((file) => ({ credit: creditFor(file) })));
+  const fileSig = (p) => {
+    if (!p) return '';
+    try {
+      const st = fs.statSync(p);
+      return `${p}:${st.size}:${st.mtimeMs}`;
+    } catch {
+      return '';
+    }
+  };
+  const sfxSigs = sceneJobs.flatMap((j) =>
+    [...(j.scene.cues || []), ...(j.scene.beats || [])]
+      .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
+      .filter(Boolean)
+      .map(fileSig),
+  );
+  const soundbedsSigs = (spec.direction?.soundbeds || []).map((sb) => ({
+    sig: fileSig(sb.src),
+    start: sb.start ?? null,
+    end: sb.end ?? null,
+    fadeIn: sb.fadeIn ?? null,
+    fadeOut: sb.fadeOut ?? null,
+    volume: sb.volume ?? null,
+    loop: sb.loop ?? null,
+  }));
+  const filmKey = computeWholeFilmCacheKey({
+    profile: PROFILE_NAME,
+    encoder: VIDEO_ENCODER,
+    width,
+    height,
+    fps,
+    scenes: sceneJobs.map(joinKey),
+    hasMasterAudio: HAS_MASTER_AUDIO,
+    masterAudioSig: HAS_MASTER_AUDIO ? fileSig(AUDIO_TRACK) : '',
+    musicSig: fileSig(BEAT_PATH),
+    musicVol: BEAT_VOL,
+    soundbedsSigs,
+    sfxSigs,
+    loudness: targetLoudness,
+    fadeOutSec: globalFadeOutSec,
+    credits,
+  });
+
   const journalPath = OUT_MP4 ? path.join(path.dirname(OUT_MP4), 'render-journal.json') : '';
   const shotsTaken = [];
   const previewWarnings = [];
@@ -1545,9 +1712,37 @@ async function main() {
       previewWarnings.push(s);
     }
   };
+  const noCacheFlag = process.argv.includes('--no-cache');
+  const checkpoint = (!PREVIEW_ONLY && !noCacheFlag)
+    ? loadRenderCheckpoint(CACHE_DIR, filmKey)
+    : { filmKey, completedScenes: {}, updatedAt: null };
+  const completedScenes = { ...checkpoint.completedScenes };
+  const recordCompletedScene = (job) => {
+    if (PREVIEW_ONLY || noCacheFlag) return;
+    try {
+      const st = fs.statSync(job.mp4Path);
+      if (st.size <= 0) return;
+      completedScenes[job.sceneKey] = {
+        sceneId: job.scene.id ?? job.scene.key ?? `s${job.idx + 1}`,
+        mp4Path: job.mp4Path,
+        size: st.size,
+        completedAt: new Date().toISOString(),
+      };
+      saveRenderCheckpoint(CACHE_DIR, filmKey, completedScenes);
+    } catch {
+      // Checkpoint write failure is non-fatal.
+    }
+  };
+  const hasCompleteSceneFile = (j) => {
+    if (noCacheFlag) return false;
+    const cp = checkpoint.completedScenes[j.sceneKey];
+    const candidatePath = cp?.mp4Path || j.mp4Path;
+    if (!fs.existsSync(candidatePath)) return false;
+    return fs.statSync(candidatePath).size >= 4096;
+  };
   const uncached = PREVIEW_ONLY
     ? sceneJobs
-    : sceneJobs.filter((j) => !fs.existsSync(j.mp4Path) || fs.statSync(j.mp4Path).size < 4096);
+    : sceneJobs.filter((j) => !hasCompleteSceneFile(j));
   const cacheHits = PREVIEW_ONLY ? 0 : sceneJobs.length - uncached.length;
   if (RESUME && journalPath && fs.existsSync(journalPath)) {
     console.log(`[resume] Found render journal: ${journalPath} (${cacheHits}/${sceneJobs.length} scene cache hits)`);
@@ -2104,6 +2299,7 @@ async function main() {
           await close3d();
           spent.totalMs = performance.now() - sceneStart;
           renameWhenFree(tmpMp4Path, job.mp4Path);
+          recordCompletedScene(job);
           tellScene('scene-prete', job);
           continue;
         }
@@ -2179,6 +2375,7 @@ async function main() {
           throw new Error(`FFmpeg failed for scene ${job.idx + 1}: ${ffErr.slice(-500)}`);
         }
         renameWhenFree(tmpMp4Path, job.mp4Path);
+        recordCompletedScene(job);
         tellScene('scene-prete', job);
         // Explicit GPU/WebGL/video/WASM cleanup between scenes to bound memory on 30-60 min docs
         await cdp('Runtime.evaluate', { expression: 'if (typeof window.__mdeDisposeScene === "function") window.__mdeDisposeScene();' }).catch(() => {});
@@ -2376,6 +2573,7 @@ async function main() {
       }
 
       renameWhenFree(tmpMp4Path, job.mp4Path);
+      recordCompletedScene(job);
 
       // Render a single preview PNG with ms-2d so previews stay complete with zero Chromium.
       const previewTime = Math.min(job.exactDurationSec - 0.35, job.exactDurationSec * 0.72);
@@ -2488,8 +2686,6 @@ async function main() {
     return;
   }
 
-  /** Scenes joined together are remembered with the way they are joined. */
-  const joinKey = (j) => `${j.sceneKey}:${JSON.stringify(j.scene.transition ?? spec.direction?.defaultTransition ?? null)}`;
   // 5. Merge scenes with Transitions v2 (surgical segment-only xfade when possible, fallback batch xfade)
   const XFADE_MAP = {
     // A soft cross-fade. The one FFmpeg calls « dissolve » scatters points at random: it looks like a fault.
@@ -2668,52 +2864,6 @@ async function main() {
   }
 
   const pinnedBatchStems = [];
-  const globalFadeOutSec = Number(spec.direction?.fadeOutSec ?? spec.music?.fadeOutSec ?? 0.3);
-  const targetLoudness = spec.direction?.loudness ?? genreOf(spec.direction?.genre)?.loudness ?? -16;
-  const credits = soundCredits(sceneJobs.flatMap((j) => [...(j.scene.cues || []), ...(j.scene.beats || [])])
-    .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
-    .filter(Boolean).map((file) => ({ credit: creditFor(file) })));
-  const fileSig = (p) => {
-    if (!p) return '';
-    try {
-      const st = fs.statSync(p);
-      return `${p}:${st.size}:${st.mtimeMs}`;
-    } catch {
-      return '';
-    }
-  };
-  const sfxSigs = sceneJobs.flatMap((j) =>
-    [...(j.scene.cues || []), ...(j.scene.beats || [])]
-      .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
-      .filter(Boolean)
-      .map(fileSig),
-  );
-  const soundbedsSigs = (spec.direction?.soundbeds || []).map((sb) => ({
-    sig: fileSig(sb.src),
-    start: sb.start ?? null,
-    end: sb.end ?? null,
-    fadeIn: sb.fadeIn ?? null,
-    fadeOut: sb.fadeOut ?? null,
-    volume: sb.volume ?? null,
-    loop: sb.loop ?? null,
-  }));
-  const filmKey = computeWholeFilmCacheKey({
-    profile: PROFILE_NAME,
-    encoder: VIDEO_ENCODER,
-    width,
-    height,
-    fps,
-    scenes: sceneJobs.map(joinKey),
-    hasMasterAudio: HAS_MASTER_AUDIO,
-    masterAudioSig: HAS_MASTER_AUDIO ? fileSig(AUDIO_TRACK) : '',
-    musicSig: fileSig(BEAT_PATH),
-    musicVol: BEAT_VOL,
-    soundbedsSigs,
-    sfxSigs,
-    loudness: targetLoudness,
-    fadeOutSec: globalFadeOutSec,
-    credits,
-  });
   const cachedFilmMp4 = path.join(CACHE_DIR, `film-${filmKey}.mp4`);
   const useWholeFilmCache =
     uncached.length === 0
@@ -2887,17 +3037,38 @@ async function main() {
       }
     }
   } else {
+    const defaultTr = spec.direction?.defaultTransition || { type: 'dissolve', duration: 0.4 };
+    const concatGroups = planConcatGroups(
+      sceneJobs,
+      sceneJobs.map((j, i) => (i === 0 ? null : (j.scene?.transition || defaultTr))),
+    );
     const batchPaths = [];
     const BATCH_SIZE = 4;
-    for (let i = 0; i < sceneJobs.length; i += BATCH_SIZE) {
-      const slice = sceneJobs.slice(i, i + BATCH_SIZE);
-      const batchHash = sha256(`v6|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map(joinKey).join('|')}`);
-      const batchOut = path.join(CACHE_DIR, `batch-${batchHash}.mp4`);
-      if (!fs.existsSync(batchOut) || fs.statSync(batchOut).size < 4096) {
-        mergeBatchWithXfade(slice, batchOut);
+    for (const group of concatGroups) {
+      if (group.mode === 'copy') {
+        if (group.jobs.length === 1) {
+          batchPaths.push(group.jobs[0].mp4Path);
+        } else {
+          const batchHash = sha256(`cutv1|${PROFILE_NAME}|${VIDEO_ENCODER}|${group.jobs.map(joinKey).join('|')}`);
+          const batchOut = path.join(CACHE_DIR, `batch-${batchHash}.mp4`);
+          if (!fs.existsSync(batchOut) || fs.statSync(batchOut).size < 4096) {
+            concatCopyBatch(group.jobs, batchOut, 'cut group concat');
+          }
+          batchPaths.push(batchOut);
+          pinnedBatchStems.push(`batch-${batchHash}`);
+        }
+        continue;
       }
-      batchPaths.push(batchOut);
-      pinnedBatchStems.push(`batch-${batchHash}`);
+      for (let i = 0; i < group.jobs.length; i += BATCH_SIZE) {
+        const slice = group.jobs.slice(i, i + BATCH_SIZE);
+        const batchHash = sha256(`v6|${PROFILE_NAME}|${VIDEO_ENCODER}|${slice.map(joinKey).join('|')}`);
+        const batchOut = path.join(CACHE_DIR, `batch-${batchHash}.mp4`);
+        if (!fs.existsSync(batchOut) || fs.statSync(batchOut).size < 4096) {
+          mergeBatchWithXfade(slice, batchOut);
+        }
+        batchPaths.push(batchOut);
+        pinnedBatchStems.push(`batch-${batchHash}`);
+      }
     }
 
     const concatListPath = path.join(CACHE_DIR, `concat-${sha256(OUT_MP4)}.txt`);
@@ -3019,6 +3190,9 @@ async function main() {
   for (const p of soundProblems) console.warn(`[son] ${p}`);
 
   // Prune only once the film exists: an interrupted render keeps every finished scene.
+  if (!PREVIEW_ONLY && fs.existsSync(OUT_MP4) && fs.statSync(OUT_MP4).size > 0) {
+    clearRenderCheckpoint(CACHE_DIR, filmKey);
+  }
   const pinnedStems = new Set([
     ...sceneJobs.flatMap((j) => [`scene-${j.sceneKey}`, `tts-${j.audio.audioHash}`]),
     ...pinnedBatchStems,

@@ -10,9 +10,13 @@ import {
   buildLoudnessFilter,
   buildXfadeBatchFilter,
   canRenderScenePureRust2D,
+  clearRenderCheckpoint,
   computeWholeFilmCacheKey,
   findMs2dBinary,
+  loadRenderCheckpoint,
+  planConcatGroups,
   pruneCacheLru,
+  saveRenderCheckpoint,
 } from './render-artistique.mjs';
 import { parseBlackDetect, parseEbur128 } from './audit-mp4.mjs';
 
@@ -390,6 +394,96 @@ test('findMs2dBinary discovers target/release/ms-2d(.exe) when present', () => {
   } finally {
     if (prevEnv === undefined) delete process.env.MDE_MS_2D;
     else process.env.MDE_MS_2D = prevEnv;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('planConcatGroups handles all-cut, all-xfade, mixed cut+dissolve, and edge cases', () => {
+  assert.deepEqual(planConcatGroups([]), []);
+
+  const single = [{ id: 's0', scene: { transition: { type: 'dissolve', duration: 0.4 } } }];
+  assert.deepEqual(planConcatGroups(single), [{ mode: 'copy', jobs: single, startIndex: 0 }]);
+
+  // All-cut -> single lossless -c copy batch
+  const allCutJobs = ['a', 'b', 'c', 'd'].map((id) => ({ id, scene: { transition: { type: 'cut', duration: 0 } } }));
+  const allCut = planConcatGroups(allCutJobs, [null, 'cut', { type: 'cut' }, { type: 'cut', duration: 0 }]);
+  assert.equal(allCut.length, 1);
+  assert.equal(allCut[0].mode, 'copy');
+  assert.deepEqual(allCut[0].jobs.map((j) => j.id), ['a', 'b', 'c', 'd']);
+
+  // All-xfade -> single xfade batch
+  const allXfadeJobs = ['a', 'b', 'c'].map((id) => ({ id, scene: { transition: { type: 'dissolve', duration: 0.4 } } }));
+  const allXfade = planConcatGroups(allXfadeJobs);
+  assert.equal(allXfade.length, 1);
+  assert.equal(allXfade[0].mode, 'xfade');
+  assert.deepEqual(allXfade[0].jobs.map((j) => j.id), ['a', 'b', 'c']);
+
+  // Mixed cut + dissolve -> preserves exact xfade boundary without duplicating scenes
+  const mixedJobs = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, scene: {} }));
+  const mixed = planConcatGroups(mixedJobs, [
+    null,
+    'cut',
+    { type: 'dissolve', duration: 0.4 },
+    'cut',
+    'cut',
+  ]);
+  assert.deepEqual(
+    mixed.map((g) => ({ mode: g.mode, startIndex: g.startIndex, ids: g.jobs.map((j) => j.id) })),
+    [
+      { mode: 'copy', startIndex: 0, ids: ['a'] },
+      { mode: 'xfade', startIndex: 1, ids: ['b', 'c'] },
+      { mode: 'copy', startIndex: 3, ids: ['d', 'e'] },
+    ],
+  );
+  // Every scene appears exactly once in original order.
+  assert.deepEqual(mixed.flatMap((g) => g.jobs.map((j) => j.id)), ['a', 'b', 'c', 'd', 'e']);
+});
+
+test('render checkpoints support save, load, resume, filmKey/missing-MP4 invalidation, and clear', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-checkpoint-'));
+  try {
+    const filmKey = 'abcd1234efgh5678';
+    const mp4A = path.join(dir, 'scene-a.mp4');
+    const mp4B = path.join(dir, 'scene-b.mp4');
+    const mp4Empty = path.join(dir, 'scene-empty.mp4');
+    fs.writeFileSync(mp4A, Buffer.alloc(8192, 1));
+    fs.writeFileSync(mp4B, Buffer.alloc(8192, 2));
+    fs.writeFileSync(mp4Empty, Buffer.alloc(0));
+
+    // Missing checkpoint returns empty state
+    assert.deepEqual(loadRenderCheckpoint(dir, filmKey).completedScenes, {});
+
+    // Save completed scenes and reload
+    saveRenderCheckpoint(dir, filmKey, {
+      keyA: { sceneId: 's1', mp4Path: mp4A, size: 8192 },
+      keyB: { sceneId: 's2', mp4Path: mp4B, size: 8192 },
+      keyEmpty: { sceneId: 's3', mp4Path: mp4Empty, size: 0 },
+    });
+    const loaded = loadRenderCheckpoint(dir, filmKey);
+    assert.equal(loaded.filmKey, filmKey);
+    assert.ok(loaded.completedScenes.keyA);
+    assert.ok(loaded.completedScenes.keyB);
+    assert.equal(loaded.completedScenes.keyEmpty, undefined);
+
+    // Mismatched filmKey invalidates checkpoint
+    assert.deepEqual(loadRenderCheckpoint(dir, 'different-key').completedScenes, {});
+
+    // Deleted scene MP4 is dropped on load while intact scenes stay resumable
+    fs.unlinkSync(mp4A);
+    const afterDelete = loadRenderCheckpoint(dir, filmKey);
+    assert.equal(afterDelete.completedScenes.keyA, undefined);
+    assert.ok(afterDelete.completedScenes.keyB);
+
+    // Corrupt JSON returns empty state cleanly
+    fs.writeFileSync(path.join(dir, `checkpoint-${filmKey}.json`), '{not-json', 'utf8');
+    assert.deepEqual(loadRenderCheckpoint(dir, filmKey).completedScenes, {});
+
+    // clearRenderCheckpoint removes the file and returns false when already absent
+    saveRenderCheckpoint(dir, filmKey, { keyB: { sceneId: 's2', mp4Path: mp4B, size: 8192 } });
+    assert.equal(clearRenderCheckpoint(dir, filmKey), true);
+    assert.equal(clearRenderCheckpoint(dir, filmKey), false);
+    assert.equal(fs.existsSync(path.join(dir, `checkpoint-${filmKey}.json`)), false);
+  } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

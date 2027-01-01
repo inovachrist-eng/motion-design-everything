@@ -17,6 +17,8 @@ Every optimisation follows the cycle: **Measured baseline → Change → New mea
 - **Adaptive concurrency**: `ms-worker-host` computes Remotion's `concurrency` from the free RAM and the CPU cores measured by `ms-metrics`.
 - **Asset & font cache**: pre-indexing by SHA-256 on the Rust side to avoid repeated reloads in Chromium.
 - **Resume & Cancel**: split into `frameRange` segments for long videos + immediate stop through Windows Job Objects.
+- **Cut-group `-c copy` planning (`planConcatGroups`)**: consecutive `cut` scenes are grouped into lossless FFmpeg `-c copy` concat batches while preserving exact `xfade` joins at dissolve/transition boundaries (no duplicated scenes).
+- **Per-scene resume checkpoints**: `loadRenderCheckpoint`, `saveRenderCheckpoint`, and `clearRenderCheckpoint` persist completed scene MP4s to `CACHE_DIR/checkpoint-<filmKey>.json`, guarding against mismatched `filmKey` or missing/empty MP4s, skipping completed scenes on resume, and clearing the checkpoint once the final output succeeds.
 
 ### Measuring memory
 `node --experimental-strip-types scripts/bench-mde.mjs --films sdk,<film.mdsl>` gives, for real films, the memory peak, who holds it (browser, FFmpeg, engine) and the time per second of film. `--chrome <path>` compares two browsers.
