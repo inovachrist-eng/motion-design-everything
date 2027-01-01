@@ -117,7 +117,15 @@ impl Nouveautes {
             .map(Path::to_path_buf);
         let etat = match dossier.as_deref().and_then(offre::prete) {
             Some(v) if !v.is_empty() => Etat::Prete(v),
-            _ => Etat::Rien,
+            _ => {
+                // Confirm the booted updated version is healthy and clear `.essai-demarrage` + `.ancien`.
+                if let Some(d) = dossier.as_deref() {
+                    if let Err(e) = ms_maj::place::valide_demarrage(d) {
+                        tracing::warn!(error = %e, "updates: could not finalize startup validation");
+                    }
+                }
+                Etat::Rien
+            }
         };
         Self {
             etat,
@@ -153,9 +161,18 @@ impl Nouveautes {
         self.etat = Etat::Cherche;
         (self.cache, self.manuel) = (false, manuel);
         let (envoi, recu) = channel();
-        let (ici, dossier, ctx) = (self.ici.clone(), self.dossier.clone(), ctx.clone());
+        let (ici, dossier, canal, ctx) = (
+            self.ici.clone(),
+            self.dossier.clone(),
+            self.reglage.canal,
+            ctx.clone(),
+        );
         std::thread::spawn(move || {
-            let _ = envoi.send(Message::Trouve(offre::cherche(&ici, dossier.as_deref())));
+            let _ = envoi.send(Message::Trouve(offre::cherche_pour_canal(
+                &ici,
+                dossier.as_deref(),
+                canal,
+            )));
             ctx.request_repaint();
         });
         self.recu = Some(recu);
@@ -541,6 +558,31 @@ impl Nouveautes {
                         self.cherche(&ctx, true);
                     }
                 });
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(phrase(l("Canal", "Channel"), 13.0, t.doux));
+                for (c, nom) in [
+                    (ms_maj::reglage::Canal::Stable, "Stable"),
+                    (ms_maj::reglage::Canal::Beta, "Beta"),
+                ] {
+                    if puce(ui, "", nom, self.reglage.canal == c, t).clicked()
+                        && self.reglage.canal != c
+                    {
+                        self.reglage.canal = c;
+                        let _ = self.reglage.ecris(&self.donnees);
+                    }
+                }
+                ui.add_space(10.0);
+                let mut mirror = self.reglage.source_url.clone().unwrap_or_default();
+                ui.label(phrase(l("Miroir HTTPS", "HTTPS mirror"), 12.5, t.doux));
+                let edit = egui::TextEdit::singleline(&mut mirror)
+                    .hint_text("https://…")
+                    .desired_width(220.0);
+                if ui.add(edit).changed() {
+                    let trimmed = mirror.trim();
+                    self.reglage.source_url = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+                    let _ = self.reglage.ecris(&self.donnees);
+                }
             });
             if let (Etat::Rien, Some(e)) = (&self.etat, &self.faute_auto) {
                 ui.label(phrase(

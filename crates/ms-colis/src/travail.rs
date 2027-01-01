@@ -101,7 +101,7 @@ pub fn applique(d: &Path, traces: &Traces) -> io::Result<usize> {
     if !systeme::en_marche(d).is_empty() {
         systeme::ferme(d)?;
     }
-    let gardes = place::echange(d).inspect_err(|_| place::abandonne(d))?;
+    let gardes = place::echange_avec_secours(d).inspect_err(|_| place::abandonne(d))?;
     let version = place::version_de(d).unwrap_or_default();
     let poids = colis::fichiers_de(d)?
         .iter()
@@ -215,7 +215,10 @@ mod tests {
             std::fs::read_to_string(d.join("note à moi.txt")).unwrap(),
             "précieux"
         );
-        assert!(!d.join(place::NEUF).exists() && !d.join(place::VIEUX).exists());
+        assert!(!d.join(place::NEUF).exists());
+        assert!(d.join(place::VIEUX).is_dir() && d.join(place::ESSAI).is_file());
+        assert_eq!(place::valide_demarrage(&d).unwrap(), 0);
+        assert!(!d.join(place::VIEUX).exists() && !d.join(place::ESSAI).exists());
         assert!(t.dossier().is_some_and(|i| i == d));
         t.oublie(&d);
         assert!(t.dossier().is_none());

@@ -39,7 +39,7 @@ MotionStudio-<os>.pack   ──►   3. fetches only the parts of the pack it la
   - Linux: the window exchanges the folders itself, starts a shell that waits for this process to end, then closes its window; the shell starts the new `MotionStudio` with the same options and `--open`.
 - **Settings**: `mise-a-jour.json` in the data folder (`auto`, `vu`, `ignoree`, `canal`: `stable`/`beta`, optional `source_url` HTTPS mirror overridable by `MDE_UPDATE_URL`).
 - **Release channels & mirror (`crates/ms-maj`)**: `Canal::Stable` uses `releases/latest` (+ page fallback); `Canal::Beta` selects the highest non-draft release including prereleases (`lis_release_pour_canal`). An independent HTTPS mirror (`release_de_miroir`) removes the GitHub dependency while keeping Ed25519 manifest signature + per-file SHA-256 verification mandatory.
-- **Startup rollback helpers (`place.rs`)**: `echange_avec_secours` keeps `.ancien` and writes `.essai-demarrage`; `valide_demarrage` cleans them once the new binary starts cleanly; `restaure_si_echec` restores `.ancien` if a previous boot crashed before validation.
+- **Startup rollback helpers (`place.rs`)**: `echange_avec_secours` keeps `.ancien` and writes `.essai-demarrage`; `valide_demarrage` cleans them once the new binary starts cleanly (`Nouveautes::new` calls it when packaged); `restaure_si_echec` restores `.ancien` if a previous boot crashed before validation. `Reglages > Mises à jour` now exposes the `Stable` / `Beta` channel toggle (`offre::cherche_pour_canal`) and optional HTTPS mirror (`source_url`).
 
 ## Release
 
