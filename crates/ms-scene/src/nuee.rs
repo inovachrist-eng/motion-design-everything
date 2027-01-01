@@ -11,7 +11,14 @@ pub const FORMES: &[&str] = &[
     "sphere", "anneau", "helice", "plan", "vague", "galaxie", "tunnel", "nuage", "cube", "meduse",
     "flux", "circuit", "ruban",
 ];
-const MAX_INCLUDE_DEPTH: usize = 4;
+pub const MAX_INCLUDE_DEPTH: usize = 4;
+pub const MAX_POINTS: u64 = 1_000_000;
+pub const MAX_TRAITS_SEGMENTS: u64 = 2_000_000;
+pub const MAX_FIL: u64 = 1000;
+pub const MAX_VOILE_COUNT: u64 = 1000;
+pub const MAX_PLAQUE_COUNT: u32 = 60;
+pub const MAX_PLAQUE_SLOTS: usize = 4;
+pub const MAX_PARAMS: usize = 16;
 
 fn parse_include_line(line: &str) -> Option<&str> {
     let trimmed = line.trim();
@@ -214,7 +221,10 @@ impl Nuee {
             for m in self.motifs() {
                 choix("motif", &m, MOTIFS)?;
             }
-            if self.motifs().len() > 4 || self.trous().len() > 4 || self.nombre() > 60 {
+            if self.motifs().len() > MAX_PLAQUE_SLOTS
+                || self.trous().len() > MAX_PLAQUE_SLOTS
+                || self.nombre() > MAX_PLAQUE_COUNT
+            {
                 return Err(
                     "une pile de plaques : 60 au plus, avec 4 motifs et 4 trous qui se répètent"
                         .into(),
@@ -224,9 +234,9 @@ impl Nuee {
         let (n, fil) = (self.nombre() as u64, self.fil() as u64);
         let trop = match self.genre() {
             "plaque" => false,
-            "points" => n > 1_000_000,
-            "traits" => n * fil > 2_000_000 || fil > 1000,
-            _ => n > 1000 || fil > 1000,
+            "points" => n > MAX_POINTS,
+            "traits" => n * fil > MAX_TRAITS_SEGMENTS || fil > MAX_FIL,
+            _ => n > MAX_VOILE_COUNT || fil > MAX_FIL,
         };
         if trop || (n < 2 && self.genre() != "plaque") || n < 1 || fil < 2 {
             return Err("« nombre » : un million de points au plus ; pour des traits, nombre × fil jusqu'à deux millions ; pour un voile, 1000 au plus".into());

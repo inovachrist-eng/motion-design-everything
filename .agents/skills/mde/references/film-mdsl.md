@@ -2,6 +2,8 @@
 
 `film.mdsl` is the film, and its only source: a short text that Motion Studio compiles for its engines. The words of the language are English (`scene`, `layer`, `object`, `let`, `for`…); so are the settings and their values (`ground`, `material`, `lacquer`…), listed in [settings.md](settings.md). **JSON is refused**: keys in quotes or colons are an error, with the line to correct. `film.json` is an internal file the program makes: never write it, never read it.
 
+The language dictionary of every keyword, block, and value enum is auto-generated in [ref-mdsl.md](ref-mdsl.md); custom shader signatures are in [ref-wgsl.md](ref-wgsl.md).
+
 ## Start here
 
 Copy this film, then change it. It compiles as it is.
@@ -77,16 +79,16 @@ swarm lines {
     fn shape(k: f32, s: f32, t: f32) -> vec3f {
       return vec3f(cos(s * TAU), (k - .5) * .4, sin(s * TAU));
     }
-    fn shade(k: f32, s: f32, t: f32) -> vec3f {
-      let h = hash3(vec3f(k, s, t));
-      return mix(vec3f(0.1, 0.4, 1.0), vec3f(1.0, 0.9, 0.7), h);
+    fn shade(k: f32, s: f32, t: f32) -> vec2f {
+      let h = hash3(u32(k * 65536.), u32(s * 65536.));
+      return vec2f(h.x, 0.4 + 0.6 * h.y);
     }
     ```
 }
 ````
 
 - The opening backquotes end their line, the closing ones stand alone on theirs. The indentation of the closing line is removed from every line, so the code follows the indentation of the film.
-- On one line: `` code `fn shape(…) { … }` ``. Prefer canonical English WGSL names: `fn shape`, `fn shade`, `TAU`, and `hash3`. A text that holds backquotes, such as JavaScript, opens and closes with more of them than it holds: ```` ``let s = `a`;`` ````.
+- On one line: `` code `fn shape(…) { … }` ``. Prefer canonical English WGSL names: `fn shape`, `fn shade` (returning `vec2f(color_mix, brightness)`), `TAU`, and `hash3(a: u32, b: u32)` (see [ref-wgsl.md](ref-wgsl.md)). A text that holds backquotes, such as JavaScript, opens and closes with more of them than it holds: ```` ``let s = `a`;`` ````.
 - The language never runs this code: it passes it to the engine as text. The engine checks WGSL before the render and gives the faulty line.
 
 ## 3D scenes

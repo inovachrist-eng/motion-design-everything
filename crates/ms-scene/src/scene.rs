@@ -162,6 +162,15 @@ pub const CAMERAS: &[&str] = &[
     "avance", "recule", "tourne", "monte", "longe", "orbite", "fixe",
 ];
 pub const ATMOSPHERES: &[&str] = &["neige", "poussiere", "braises", "pluie"];
+pub const FRAMINGS: &[&str] = &["large", "moyen", "proche"];
+pub const ANCHORS: &[&str] = &["bas", "centre"];
+pub const PLANES: &[&str] = &["xz", "xy"];
+pub const EASES: &[&str] = &["doux", "droit", "rebond", "lance", "ressort"];
+pub const MAX_LIGHTS: usize = 4;
+pub const MAX_MATERIALS: usize = 127;
+pub const MAX_REPEAT_CIRCLE: u32 = 2000;
+pub const MAX_REPEAT_OTHER: u32 = 20000;
+pub const MAX_SIZE_METERS: f32 = 5000.0;
 
 /// La lumière d'un instant, prête pour la carte graphique.
 #[derive(Clone, Debug)]
@@ -356,11 +365,7 @@ impl Prete {
             scene.camera.as_deref().unwrap_or("avance"),
             CAMERAS,
         )?;
-        choix(
-            "cadre",
-            scene.cadre.as_deref().unwrap_or("large"),
-            &["large", "moyen", "proche"],
-        )?;
+        choix("cadre", scene.cadre.as_deref().unwrap_or("large"), FRAMINGS)?;
         if let Some(a) = &scene.atmosphere {
             choix("atmosphere", a, ATMOSPHERES)?;
         }
@@ -734,7 +739,7 @@ pub fn parse_bezier(nom: &str) -> Option<[f32; 4]> {
 }
 
 pub fn elan_valide(nom: &str) -> bool {
-    matches!(nom, "doux" | "droit" | "rebond" | "lance" | "ressort") || parse_bezier(nom).is_some()
+    EASES.contains(&nom) || parse_bezier(nom).is_some()
 }
 
 fn cubic_bezier_eval(p1: f32, p2: f32, u: f32) -> f32 {
@@ -863,7 +868,7 @@ pub fn repartis(o: &Objet) -> Vec<(Vec3, f32, f32)> {
                 Some(UnOu::Plusieurs(v)) => v[0],
                 None => 8,
             }
-            .min(2000) as usize;
+            .min(MAX_REPEAT_CIRCLE) as usize;
             for k in 0..n {
                 let a = k as f32 / n as f32 * std::f32::consts::TAU;
                 mets(
@@ -895,7 +900,7 @@ pub fn repartis(o: &Objet) -> Vec<(Vec3, f32, f32)> {
                 Some(UnOu::Plusieurs(v)) => v.iter().product(),
                 None => 5,
             }
-            .min(20000) as usize;
+            .min(MAX_REPEAT_OTHER) as usize;
             match zone {
                 Some([l, p]) => (0..n).for_each(|k| {
                     mets(k, vec3((h(k, 7.) - 0.5) * l, 0., (h(k, 8.) - 0.5) * p), 0.)
@@ -934,10 +939,10 @@ fn verifie(o: &Objet) -> Result<(), String> {
         return Err("« contour » : au moins trois points [x, z]".into());
     }
     if let Some(ancre) = &o.ancre {
-        choix("ancre", ancre, &["bas", "centre"])?;
+        choix("ancre", ancre, ANCHORS)?;
     }
     if let Some(plan) = &o.plan {
-        choix("plan", plan, &["xz", "xy"])?;
+        choix("plan", plan, PLANES)?;
     }
     if let Some(trous) = &o.trous {
         if trous.iter().any(|t| t.len() < 3) {
@@ -974,7 +979,7 @@ fn verifie(o: &Objet) -> Result<(), String> {
         Some(UnOu::Plusieurs(v)) => v.to_vec(),
         None => vec![],
     };
-    if tailles.iter().any(|x| *x <= 0. || *x > 5000.) {
+    if tailles.iter().any(|x| *x <= 0. || *x > MAX_SIZE_METERS) {
         return Err("« taille » est en mètres, plus grande que 0".into());
     }
     for k in o.cles.iter().flatten() {

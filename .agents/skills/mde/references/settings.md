@@ -1,6 +1,6 @@
 # Every setting a film accepts
 
-The dictionary of the names used in `film.mdsl`, all in English: the language refuses the internal names of the engines (`matiere`, `fond`, `bas-gauche`…) and gives the English word. The page [film.md](film.md) is enough to start; this one serves when you look for a precise setting. How to write: [film-mdsl.md](film-mdsl.md). An unknown name in a layer is refused with the list of the right ones.
+The dictionary of the names used in `film.mdsl`, all in English: the language refuses the internal names of the engines (`matiere`, `fond`, `bas-gauche`…) and gives the English word. The complete auto-generated dictionary is in [ref-mdsl.md](ref-mdsl.md). The page [film.md](film.md) is enough to start; this one serves when you look for a precise setting. How to write: [film-mdsl.md](film-mdsl.md). An unknown name in a layer is refused with the list of the right ones.
 
 ## At the top
 
@@ -37,7 +37,7 @@ The simplest for a film with voice and music: mix the two beforehand, and give t
 
 - `narrationMode`: `silent` without a voice.
 - `cue 1.2s sub-seismic-impact { volume -6dB, pitch 0.9 }`: a strong moment with a built-in name, atelier sound id (English canonical or legacy French), or `./path`. Always plays.
-- `transition { type cut, duration 0 }`: `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin`.
+- `transition { type cut, duration 0 }`: `cut`, `dissolve`, `fadeblack`, `circleopen`, `zoomin`. Non-`cut` transition durations (such as `dissolve`) are clamped to `[0.2, 0.6]` s (default `0.4` s) by `transitionSec` in `packages/artistique/src/son.ts`.
 - **One** of the three: `layer`s, `use` and `props`, or `customHtmlRef ./scene.html` (a full page, [page.md](page.md)).
 
 A scene lasts a whole number of pictures: at 60 pictures per second, a duration set on the music is rounded to the sixtieth (1.875 s → 1.883333 s), and the next one makes up the gap.

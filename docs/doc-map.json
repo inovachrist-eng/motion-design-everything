@@ -59,9 +59,15 @@
     },
     {
       "name": "MDE Language",
-      "codePrefixes": ["crates/ms-mde-lang/", "editors/vscode-mdsl/"],
+      "codePrefixes": ["crates/ms-mde-lang/", "editors/vscode-mdsl/", "schemas/mdsl-words.txt"],
       "severity": "mandatory",
-      "docs": ["docs/architecture/mde-dsl.md", ".agents/skills/mde/references/film-mdsl.md"]
+      "docs": ["docs/architecture/mde-dsl.md", ".agents/skills/mde/references/film-mdsl.md", ".agents/skills/mde/references/ref-mdsl.md"]
+    },
+    {
+      "name": "3D Scene Engine",
+      "codePrefixes": ["crates/ms-scene/"],
+      "severity": "mandatory",
+      "docs": [".agents/skills/mde/references/ref-scene-3d.md", ".agents/skills/mde/references/ref-wgsl.md"]
     },
     {
       "name": "Artistique en Rust",

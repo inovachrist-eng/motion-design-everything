@@ -286,7 +286,7 @@ impl Atelier {
         let ombres = tableau(niveau.ombre, 3);
         let mut lampes_dites = vec![];
         for (k, l) in p.scene.lumieres.iter().flatten().enumerate() {
-            if k >= 4 {
+            if k >= crate::scene::MAX_LIGHTS {
                 return Err("lumieres : quatre au plus".into());
             }
             let f = l.force.unwrap_or(1.)
