@@ -232,6 +232,101 @@ pub fn refus_http(code: u16, reste: Option<&str>, reprise: Option<&str>) -> Stri
     }
 }
 
+/// Reads the answer of `releases/latest` or picks the highest release from `releases` for a channel.
+pub fn lis_release_pour_canal(json: &str, canal: crate::reglage::Canal) -> Result<Release, String> {
+    if canal == crate::reglage::Canal::Stable {
+        return lis_release(json);
+    }
+    let liste: Vec<Brute> =
+        serde_json::from_str(json).map_err(|e| format!("réponse de GitHub illisible : {e}"))?;
+    let meilleure = liste
+        .into_iter()
+        .filter(|b| !b.draft)
+        .filter_map(|b| {
+            let v = b.tag_name.trim_start_matches('v').to_owned();
+            let parsed = crate::version::lis(&v)?;
+            Some((parsed, b, v))
+        })
+        .max_by(|(a, _, _), (b, _, _)| a.cmp(b))
+        .ok_or("aucune release beta disponible")?;
+    let (_, b, version) = meilleure;
+    Ok(Release {
+        version,
+        notes: b
+            .body
+            .unwrap_or_default()
+            .replace("\r\n", "\n")
+            .trim()
+            .to_owned(),
+        page: b.html_url,
+        fichiers: b.assets,
+    })
+}
+
+/// Validates and builds a [`Release`] descriptor from an independent HTTPS mirror base URL
+/// serving `MotionStudio-<os>.json`, `.json.sig`, and `.pack` (no GitHub account or API required).
+/// Integrity remains strictly enforced by Ed25519 manifest signature + per-file SHA-256.
+pub fn release_de_miroir(
+    base_url: &str,
+    version: &str,
+    plateforme: &str,
+) -> Result<Release, String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if !base.starts_with("https://") {
+        return Err(format!(
+            "source de mise à jour refusée (https:// requis) : {base}"
+        ));
+    }
+    let host = base
+        .strip_prefix("https://")
+        .unwrap_or_default()
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default();
+    if host.is_empty() || base.contains(char::is_whitespace) {
+        return Err(format!("source de mise à jour invalide : {base}"));
+    }
+    let v = version.trim().trim_start_matches('v');
+    if crate::version::lis(v).is_none() {
+        return Err(format!("version de miroir invalide : {version}"));
+    }
+    let lien = |n: &str| format!("{base}/{n}");
+    Ok(Release {
+        version: v.to_owned(),
+        notes: String::new(),
+        page: base.to_owned(),
+        fichiers: noms_pour(plateforme)
+            .into_iter()
+            .map(|nom| Joint {
+                lien: lien(&nom),
+                nom,
+                taille: 0,
+            })
+            .collect(),
+    })
+}
+
+/// The last release for the selected channel: `Stable` uses `releases/latest` (+ page fallback);
+/// `Beta` queries `releases?per_page=10` and picks the highest non-draft release including prereleases.
+pub fn derniere_pour_canal(
+    agent: &ureq::Agent,
+    canal: crate::reglage::Canal,
+) -> Result<Release, String> {
+    if canal == crate::reglage::Canal::Stable {
+        return derniere(agent);
+    }
+    let lien = format!(
+        "https://api.github.com/repos/{}/releases?per_page=10",
+        crate::DEPOT
+    );
+    let rep = demande(agent, &lien, None)?;
+    let texte = rep
+        .into_body()
+        .read_to_string()
+        .map_err(|e| format!("réponse de GitHub coupée : {e}"))?;
+    lis_release_pour_canal(&texte, canal)
+}
+
 /// The last release: the API first, then, when the API refuses or cannot be reached, the page of the last release
 /// on github.com, which needs no API and counts apart from its limit of 60 questions an hour.
 pub fn derniere(agent: &ureq::Agent) -> Result<Release, String> {
@@ -486,5 +581,40 @@ mod tests {
         assert!(!de_github("https://github.com.example.org/a"));
         assert!(!de_github("https://example.org/?github.com"));
         assert!(!de_github("https://evilgithubusercontent.com/a"));
+    }
+
+    #[test]
+    fn beta_channel_picks_highest_non_draft_including_prerelease() {
+        let json = r#"[
+            {"tag_name":"v0.7.7","html_url":"https://github.com/a/b/releases/tag/v0.7.7","draft":false,"prerelease":false,"assets":[]},
+            {"tag_name":"v0.8.0-beta.2","html_url":"https://github.com/a/b/releases/tag/v0.8.0-beta.2","draft":false,"prerelease":true,"assets":[]},
+            {"tag_name":"v0.9.0-alpha.1","html_url":"https://github.com/a/b/releases/tag/v0.9.0-alpha.1","draft":true,"prerelease":true,"assets":[]}
+        ]"#;
+        let r = lis_release_pour_canal(json, crate::reglage::Canal::Beta).unwrap();
+        assert_eq!(r.version, "0.8.0-beta.2");
+    }
+
+    #[test]
+    fn non_github_mirror_requires_https_and_builds_signed_asset_urls() {
+        assert!(release_de_miroir("http://mirror.example.com/ms", "0.7.8", "windows-x64").is_err());
+        assert!(release_de_miroir("https://", "0.7.8", "windows-x64").is_err());
+        assert!(
+            release_de_miroir("https://mirror.example.com/ms", "not-a-ver", "windows-x64").is_err()
+        );
+        let r =
+            release_de_miroir("https://mirror.example.com/ms/", "v0.7.8", "windows-x64").unwrap();
+        assert_eq!(r.version, "0.7.8");
+        assert_eq!(
+            r.joint("MotionStudio-windows-x64.json").unwrap().lien,
+            "https://mirror.example.com/ms/MotionStudio-windows-x64.json"
+        );
+        assert_eq!(
+            r.joint("MotionStudio-windows-x64.json.sig").unwrap().lien,
+            "https://mirror.example.com/ms/MotionStudio-windows-x64.json.sig"
+        );
+        assert_eq!(
+            r.joint("MotionStudio-windows-x64.pack").unwrap().lien,
+            "https://mirror.example.com/ms/MotionStudio-windows-x64.pack"
+        );
     }
 }

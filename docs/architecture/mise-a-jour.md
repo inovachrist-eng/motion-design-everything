@@ -37,7 +37,9 @@ MotionStudio-<os>.pack   ──►   3. fetches only the parts of the pack it la
 - **The exchange** (`place.rs`, moved from `ms-colis` so that the installer and the update share it): the same swap as the installer, which an interruption heals at the next try.
   - Windows locks a running program. The window copies the `Desinstaller.exe` of the new version (it is in the list) to the temporary folder and starts it with `--appliquer --dossier <folder> --relancer`. It closes Motion Studio the way the installer does (`Local\MotionStudio.Quitte.<pid>`), exchanges the folders, updates the version in the Windows list of programs, starts `MotionStudio.exe --open`, and erases its own copy.
   - Linux: the window exchanges the folders itself, starts a shell that waits for this process to end, then closes its window; the shell starts the new `MotionStudio` with the same options and `--open`.
-- **Settings**: `mise-a-jour.json` in the data folder (`auto`, `vu`, `ignoree`).
+- **Settings**: `mise-a-jour.json` in the data folder (`auto`, `vu`, `ignoree`, `canal`: `stable`/`beta`, optional `source_url` HTTPS mirror overridable by `MDE_UPDATE_URL`).
+- **Release channels & mirror (`crates/ms-maj`)**: `Canal::Stable` uses `releases/latest` (+ page fallback); `Canal::Beta` selects the highest non-draft release including prereleases (`lis_release_pour_canal`). An independent HTTPS mirror (`release_de_miroir`) removes the GitHub dependency while keeping Ed25519 manifest signature + per-file SHA-256 verification mandatory.
+- **Startup rollback helpers (`place.rs`)**: `echange_avec_secours` keeps `.ancien` and writes `.essai-demarrage`; `valide_demarrage` cleans them once the new binary starts cleanly; `restaure_si_echec` restores `.ancien` if a previous boot crashed before validation.
 
 ## Release
 
