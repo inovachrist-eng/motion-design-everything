@@ -621,6 +621,267 @@ function findMsAudioBin() {
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 }
 
+const MS2D_HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const MS2D_LAYER_KINDS = new Set(['text', 'shape', 'mask', 'image']);
+const MS2D_SHAPES = new Set(['rect', 'circle', 'line', 'path']);
+const MS2D_MASK_SHAPES = new Set(['rect', 'circle']);
+const MS2D_UNSUPPORTED_SCENE_FIELDS = [
+  'customHtml', 'customHtmlRef', 'use', 'code', 'codeDiff', 'flowDiagram',
+  'cycleLoop', 'timelineRail', 'comparisonArena', 'chart', 'chartRef',
+  'collage', 'features', 'stats', 'cta', 'quote', 'browserUrl', 'mediaRef',
+  'composition', 'effects', 'shaders', 'shader', 'filter', 'filters',
+  'camera', 'cameraMove', 'motionBlur',
+];
+const MS2D_UNSUPPORTED_LAYOUTS = new Set([
+  'spatial-3d', 'spatial-world', 'isometric-voxel', 'video-overlay-card',
+]);
+const MS2D_UNSUPPORTED_LAYER_FIELDS = [
+  'use', 'tsx', 'html', 'component', 'shader', 'shaders',
+  'effect', 'effects', 'filter', 'filters', 'blur', 'shadow', 'blendMode',
+];
+
+function isFiniteNum(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function numOr(v, fallback) {
+  return isFiniteNum(v) ? v : fallback;
+}
+
+function hasUnsupportedField(obj, fields) {
+  return fields.some((k) => {
+    const v = obj[k];
+    if (v === undefined || v === null || v === false || v === '' || v === 'none' || v === 'off') return false;
+    if (Array.isArray(v)) return v.length > 0;
+    return true;
+  });
+}
+
+function extractMs2dBackground(bg) {
+  if (bg === undefined || bg === null) return { valid: true, value: null };
+  if (typeof bg === 'string') {
+    return MS2D_HEX_COLOR.test(bg.trim())
+      ? { valid: true, value: bg.trim() }
+      : { valid: false, value: null };
+  }
+  if (typeof bg === 'object' && !Array.isArray(bg)) {
+    const keys = Object.keys(bg);
+    if (bg.type === 'solid' && typeof bg.color === 'string' && MS2D_HEX_COLOR.test(bg.color.trim())
+      && keys.every((k) => k === 'type' || k === 'color')) {
+      return { valid: true, value: bg.color.trim() };
+    }
+  }
+  return { valid: false, value: null };
+}
+
+function isValidMs2dLayer(layer) {
+  if (!layer || typeof layer !== 'object' || Array.isArray(layer)) return false;
+  if (hasUnsupportedField(layer, MS2D_UNSUPPORTED_LAYER_FIELDS)) return false;
+  const kind = typeof layer.kind === 'string' ? layer.kind.trim().toLowerCase() : '';
+  if (!MS2D_LAYER_KINDS.has(kind)) return false;
+
+  const optNums = [
+    layer.x, layer.y, layer.width, layer.height, layer.radius,
+    layer.opacity, layer.scale, layer.rotate, layer.size, layer.weight,
+    layer.stroke_width, layer.strokeWidth, layer.max_width, layer.maxWidth,
+    layer.from, layer.to, layer.de, layer.a,
+  ];
+  if (optNums.some((v) => v !== undefined && v !== null && !isFiniteNum(v))) return false;
+
+  if (kind === 'text') {
+    if (typeof layer.content !== 'string') return false;
+    if (layer.color !== undefined && layer.color !== null
+      && (typeof layer.color !== 'string' || !MS2D_HEX_COLOR.test(layer.color.trim()))) {
+      return false;
+    }
+    return true;
+  }
+
+  if (kind === 'shape') {
+    const shape = typeof layer.shape === 'string' ? layer.shape.trim().toLowerCase() : '';
+    if (!MS2D_SHAPES.has(shape)) return false;
+    for (const c of [layer.fill, layer.stroke]) {
+      if (c !== undefined && c !== null && (typeof c !== 'string' || !MS2D_HEX_COLOR.test(c.trim()))) {
+        return false;
+      }
+    }
+    if (layer.points !== undefined && layer.points !== null) {
+      if (!Array.isArray(layer.points)) return false;
+      if (!layer.points.every((pt) => Array.isArray(pt) && pt.length === 2 && isFiniteNum(pt[0]) && isFiniteNum(pt[1]))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  if (kind === 'mask') {
+    const shape = typeof layer.shape === 'string' ? layer.shape.trim().toLowerCase() : '';
+    if (!MS2D_MASK_SHAPES.has(shape)) return false;
+    if (layer.children !== undefined && layer.children !== null) {
+      if (!Array.isArray(layer.children)) return false;
+      if (!layer.children.every(isValidMs2dLayer)) return false;
+    }
+    return true;
+  }
+
+  if (kind === 'image') {
+    const rawPath = layer.path ?? layer.src;
+    if (typeof rawPath !== 'string') return false;
+    const trimmed = rawPath.trim();
+    if (!trimmed || /^(https?:|data:|\$assets\.)/i.test(trimmed)) return false;
+    if (!trimmed.toLowerCase().endsWith('.png')) return false;
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Returns `true` ONLY when a scene uses strictly declarative `ms-2d` primitives
+ * (`text`, `shape`, `mask`, `image`) with no custom TSX/HTML/React components,
+ * no 3D/HDR, and no unsupported effects or shaders.
+ */
+export function canRenderScenePureRust2D(scene) {
+  if (!scene || typeof scene !== 'object' || Array.isArray(scene)) return false;
+  if (scene3dOf(scene)) return false;
+  if (scene.layout && MS2D_UNSUPPORTED_LAYOUTS.has(scene.layout)) return false;
+  if (hasUnsupportedField(scene, MS2D_UNSUPPORTED_SCENE_FIELDS)) return false;
+  if (!extractMs2dBackground(scene.background).valid) return false;
+  if (!Array.isArray(scene.layers) || scene.layers.length === 0) return false;
+  return scene.layers.every(isValidMs2dLayer);
+}
+
+function mapMs2dLayer(layer, t) {
+  const fromRaw = layer.from ?? layer.de;
+  const toRaw = layer.to ?? layer.a;
+  const from = isFiniteNum(fromRaw) ? fromRaw : null;
+  const to = isFiniteNum(toRaw) ? toRaw : null;
+  if (isFiniteNum(t)) {
+    if (from !== null && t < from) return null;
+    if (to !== null && t > to) return null;
+  }
+  const kind = String(layer.kind || '').trim().toLowerCase();
+  if (kind === 'text') {
+    return {
+      kind: 'text',
+      content: String(layer.content ?? ''),
+      x: numOr(layer.x, 0),
+      y: numOr(layer.y, 0),
+      size: numOr(layer.size, 48),
+      color: typeof layer.color === 'string' ? layer.color.trim() : '#ffffff',
+      weight: Math.round(numOr(layer.weight, 400)),
+      font: typeof layer.font === 'string' ? layer.font : null,
+      align: typeof layer.align === 'string' ? layer.align : null,
+      opacity: numOr(layer.opacity, 1),
+      from,
+      to,
+      scale: numOr(layer.scale, 1),
+      rotate: numOr(layer.rotate, 0),
+      max_width: isFiniteNum(layer.max_width ?? layer.maxWidth) ? (layer.max_width ?? layer.maxWidth) : null,
+    };
+  }
+  if (kind === 'shape') {
+    return {
+      kind: 'shape',
+      shape: String(layer.shape || 'rect').trim().toLowerCase(),
+      x: numOr(layer.x, 0),
+      y: numOr(layer.y, 0),
+      width: numOr(layer.width, 0),
+      height: numOr(layer.height, 0),
+      radius: numOr(layer.radius, 0),
+      fill: typeof layer.fill === 'string' ? layer.fill.trim() : null,
+      stroke: typeof layer.stroke === 'string' ? layer.stroke.trim() : null,
+      stroke_width: numOr(layer.stroke_width ?? layer.strokeWidth, 2),
+      opacity: numOr(layer.opacity, 1),
+      from,
+      to,
+      rotate: numOr(layer.rotate, 0),
+      scale: numOr(layer.scale, 1),
+      points: Array.isArray(layer.points) ? layer.points.map((pt) => [numOr(pt?.[0], 0), numOr(pt?.[1], 0)]) : [],
+    };
+  }
+  if (kind === 'mask') {
+    const children = Array.isArray(layer.children)
+      ? layer.children.map((child) => mapMs2dLayer(child, t)).filter(Boolean)
+      : [];
+    return {
+      kind: 'mask',
+      shape: String(layer.shape || 'rect').trim().toLowerCase(),
+      x: numOr(layer.x, 0),
+      y: numOr(layer.y, 0),
+      width: numOr(layer.width, 0),
+      height: numOr(layer.height, 0),
+      radius: numOr(layer.radius, 0),
+      from,
+      to,
+      children,
+    };
+  }
+  if (kind === 'image') {
+    return {
+      kind: 'image',
+      path: String(layer.path ?? layer.src ?? '').trim(),
+      x: numOr(layer.x, 0),
+      y: numOr(layer.y, 0),
+      width: numOr(layer.width, 0),
+      height: numOr(layer.height, 0),
+      opacity: numOr(layer.opacity, 1),
+      rotate: numOr(layer.rotate, 0),
+      scale: numOr(layer.scale, 1),
+      flip_x: Boolean(layer.flip_x ?? layer.flipX),
+      from,
+      to,
+    };
+  }
+  return null;
+}
+
+/**
+ * Produces a valid `Scene2D` JSON object matching `crates/ms-2d/src/spec.rs`
+ * with `[from, to]` time-window filtering applied when `t` is finite.
+ */
+export function buildMs2dFrameSpec(scene, t, dims = {}) {
+  const width = Math.max(1, Math.round(numOr(dims?.width ?? scene?.width, 1920)));
+  const height = Math.max(1, Math.round(numOr(dims?.height ?? scene?.height, 1080)));
+  const bg = extractMs2dBackground(scene?.background).value;
+  const rawLayers = Array.isArray(scene?.layers) ? scene.layers : [];
+  const layers = rawLayers.map((layer) => mapMs2dLayer(layer, t)).filter(Boolean);
+  return { width, height, background: bg, layers };
+}
+
+/** Locates the pure-Rust `ms-2d` binary when built or packaged. */
+export function findMs2dBinary(root = ROOT) {
+  const exe = process.platform === 'win32' ? 'ms-2d.exe' : 'ms-2d';
+  const envVal = String(process.env.MDE_MS_2D || '').trim();
+  const envCandidate = envVal && !['0', 'false', 'off', 'no'].includes(envVal.toLowerCase()) ? envVal : '';
+  const candidates = [
+    envCandidate,
+    path.join(root, '..', 'outils', 'ms-2d', exe),
+    path.join(root, '..', 'outils', '2d', exe),
+    path.join(root, 'target', 'release', exe),
+    path.join(root, 'target', 'debug', exe),
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p)) ?? null;
+}
+
+function isMs2dFastPathDisabled() {
+  const disableFlag = String(process.env.MDE_DISABLE_MS2D || '').trim().toLowerCase();
+  const binFlag = String(process.env.MDE_MS_2D || '').trim().toLowerCase();
+  return ['1', 'true', 'yes', 'on'].includes(disableFlag)
+    || ['0', 'false', 'off', 'no'].includes(binFlag);
+}
+
+function resolveMs2dImagePaths(frameSpec, baseDir) {
+  for (const layer of frameSpec.layers) {
+    if (layer.kind === 'image' && layer.path && !path.isAbsolute(layer.path)) {
+      layer.path = path.resolve(baseDir, layer.path);
+    } else if (layer.kind === 'mask' && Array.isArray(layer.children)) {
+      resolveMs2dImagePaths({ layers: layer.children }, baseDir);
+    }
+  }
+  return frameSpec;
+}
+
 /**
  * Whole-film final loudness mastering pass (target LUFS, true peak <= -1.0 dBTP after AAC).
  * Prefers pure-Rust `ms-audio master` (4x oversampled brickwall limiter + post-AAC true-peak check),
@@ -1217,6 +1478,17 @@ async function main() {
     if (!program) throw new Error(`This film has a "scene-3d" but the 3D engine is not here. ${HOW_TO_GET}`);
     return (mark ||= engine3dMark(program));
   };
+  const ms2dBin = !PREVIEW_ONLY && !captionsEnabled && !isMs2dFastPathDisabled() ? findMs2dBinary(ROOT) : null;
+  let ms2dMarkCache = '';
+  const getMs2dMark = () => {
+    if (!ms2dBin) return '';
+    if (!ms2dMarkCache) {
+      const st = fs.statSync(ms2dBin);
+      ms2dMarkCache = sha256(`${st.size}:${st.mtimeMs}`);
+    }
+    return ms2dMarkCache;
+  };
+  const usesMs2d = (scene) => Boolean(ms2dBin && canRenderScenePureRust2D(scene));
 
   // 3. Final scene HTML + SHA-256 cache key (advances rmsCursor by nominalFrames -> ZERO lip-sync drift!)
   let rmsCursor = 0;
@@ -1253,7 +1525,8 @@ async function main() {
     // A 3D scene depends on the program that draws it and on the files it opens.
     const scene3d = scene3dOf(scene);
     const mark3d = scene3d ? `|3d:${engineMark()}|${sha256(JSON.stringify(withCode(scene3d, specDir)))}${filesOf(scene3d).map((k) => { const s = fs.statSync(resolvedAssets[k]); return `|${k}:${s.size}:${s.mtimeMs}`; }).join('')}` : '';
-    const sceneKey = sha256(`v8|${PROFILE_NAME}|${VIDEO_ENCODER}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}${mark3d}`);
+    const mark2d = usesMs2d(scene) ? `|ms2d:${getMs2dMark()}` : '';
+    const sceneKey = sha256(`v8|${PROFILE_NAME}|${VIDEO_ENCODER}|${html}|${audio.audioHash}|${width}x${height}@${fps}${sfxTag}${mark3d}${mark2d}`);
     const htmlPath = path.join(CACHE_DIR, `scene-${sceneKey}.html`);
     const mp4Path = path.join(CACHE_DIR, `scene-${sceneKey}.mp4`);
     const previewPath = path.join(PREVIEW_DIR, `scene-${String(idx + 1).padStart(2, '0')}.png`);
@@ -2016,21 +2289,160 @@ async function main() {
     return localBaseUrl;
   }
 
-  let workerCount = 0;
-  if (uncached.length > 0) {
-    await startLocalMediaServer();
-    let browser;
+  async function renderSceneWithMs2d(job) {
+    const sceneStart = performance.now();
+    const tmpMp4Path = `${job.mp4Path}.tmp.mp4`;
+    const rawVideoPath = HAS_MASTER_AUDIO ? tmpMp4Path : `${job.mp4Path}.ms2d.mp4`;
+    const first = BENCH_PICTURES ? Math.max(0, Math.floor((Math.round(job.exactDurationSec * fps) - job.totalFrames) / 2)) : 0;
+    const durStr = job.exactDurationSec.toFixed(4);
+    tellScene('scene', job);
+
+    const ms2dArgs = [
+      '--stdin',
+      '--out', rawVideoPath,
+      '--fps', String(fps),
+      '--width', String(width),
+      '--height', String(height),
+    ];
+    const proc = spawn(ms2dBin, ms2dArgs, { stdio: ['pipe', 'pipe', 'pipe'] });
+    lowerPriority(proc.pid);
+    let errBuf = '';
+    proc.stderr.on('data', (d) => { errBuf += d.toString(); });
+    proc.stdout.resume();
+    proc.stdin.on('error', () => {});
+    const done = new Promise((resolve, reject) => {
+      proc.on('error', reject);
+      proc.on('close', resolve);
+    });
+
     try {
-      const queue = [...uncached];
-      // One scene of the 3D engine at a time, and scenes of the page beside it.
-      workerCount = Math.min(CONCURRENCY, uncached.filter((j) => !usesEngine(j)).length + (uncached.some(usesEngine) ? 1 : 0));
-      browser = await openBrowser();
-      await Promise.all(Array.from({ length: workerCount }, () => runWorker(browser, queue)));
+      for (let f = first; f < first + job.totalFrames; f++) {
+        const t = f / fps;
+        const frameSpec = resolveMs2dImagePaths(
+          buildMs2dFrameSpec(job.scene, t, { width, height }),
+          specDir,
+        );
+        const line = `${JSON.stringify(frameSpec)}\n`;
+        if (proc.exitCode === null && proc.stdin.writable && !proc.stdin.write(line)) {
+          await Promise.race([new Promise((r) => proc.stdin.once('drain', r)), done]);
+        }
+        if (proc.exitCode !== null || !proc.stdin.writable) {
+          throw new Error(`ms-2d stopped during scene ${job.idx + 1} (code ${await done}): ${errBuf.slice(-500)}`);
+        }
+        tellPicture();
+      }
+      proc.stdin.end();
+      const code = await done;
+      if (code !== 0 || !fs.existsSync(rawVideoPath) || fs.statSync(rawVideoPath).size === 0) {
+        throw new Error(`ms-2d failed for scene ${job.idx + 1} (code ${code}): ${errBuf.slice(-500)}`);
+      }
+
+      if (!HAS_MASTER_AUDIO) {
+        const sfxFile = job.scene.transition?.sfx || '';
+        const sfxPath = sfxFile ? resolveCueSound(sfxFile, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : '';
+        const clipSrc =
+          job.scene.clipAudio?.src && fs.existsSync(job.scene.clipAudio.src)
+            ? job.scene.clipAudio.src
+            : '';
+        const plan = buildSceneAudioPlan({
+          narrationMode: job.scene.narrationMode || 'voiceover',
+          voicePath: job.audio.audioPath,
+          clipAudioPath: clipSrc,
+          clipTrimStart: job.scene.clipAudio?.trimStart,
+          clipVolume: job.scene.clipAudio?.volume,
+          clipFadeIn: job.scene.clipAudio?.fadeIn,
+          clipFadeOut: job.scene.clipAudio?.fadeOut,
+          sfxPath: sfxPath || '',
+          leadInSec: job.scene.leadInSec ?? VOICE_LEAD_IN,
+          durationSec: job.exactDurationSec,
+        });
+        const muxArgs = [
+          '-y', '-threads', FF_THREADS,
+          '-i', rawVideoPath,
+          ...plan.inputs,
+          '-filter_complex', plan.filterComplex,
+          '-map', '0:v:0',
+          '-map', plan.outLabel,
+          '-c:v', 'copy',
+          '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+          '-t', durStr,
+          '-movflags', '+faststart',
+          tmpMp4Path,
+        ];
+        const muxRes = spawnSync('ffmpeg', muxArgs, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+        if (muxRes.status !== 0 || !fs.existsSync(tmpMp4Path) || fs.statSync(tmpMp4Path).size === 0) {
+          throw new Error(`FFmpeg audio mux failed for ms-2d scene ${job.idx + 1}: ${(muxRes.stderr || '').slice(-500)}`);
+        }
+      }
+
+      renameWhenFree(tmpMp4Path, job.mp4Path);
+
+      // Render a single preview PNG with ms-2d so previews stay complete with zero Chromium.
+      const previewTime = Math.min(job.exactDurationSec - 0.35, job.exactDurationSec * 0.72);
+      const previewSpecPath = path.join(CACHE_DIR, `ms2d-preview-${job.sceneKey}.json`);
+      try {
+        const previewSpec = resolveMs2dImagePaths(
+          buildMs2dFrameSpec(job.scene, Math.max(0, previewTime), { width, height }),
+          specDir,
+        );
+        fs.writeFileSync(previewSpecPath, JSON.stringify(previewSpec), 'utf8');
+        spawnSync(ms2dBin, [
+          '--scene', previewSpecPath,
+          '--out', job.previewPath,
+          '--t', String(Math.max(0, previewTime)),
+          '--width', String(width),
+          '--height', String(height),
+        ], { encoding: 'utf8' });
+      } finally {
+        fs.rmSync(previewSpecPath, { force: true });
+      }
+
+      clock.push({
+        scene: job.scene.id ?? job.scene.key ?? job.idx + 1,
+        engine: false,
+        fastPath: 'ms-2d',
+        pictures: job.totalFrames,
+        direct: true,
+        checkMs: 0,
+        moveMs: 0,
+        photoMs: 0,
+        encoderMs: 0,
+        photos: 0,
+        totalMs: performance.now() - sceneStart,
+      });
+      tellScene('scene-prete', job);
+    } catch (e) {
+      fs.rmSync(tmpMp4Path, { force: true });
+      throw e;
     } finally {
-      browser?.close();
-      if (localServer) {
-        await new Promise((resolve) => localServer.close(() => resolve()));
-        localServer = null;
+      if (!HAS_MASTER_AUDIO) fs.rmSync(rawVideoPath, { force: true });
+    }
+  }
+
+  let workerCount = 0;
+  let ms2dSceneCount = 0;
+  if (uncached.length > 0) {
+    const ms2dQueue = uncached.filter((j) => usesMs2d(j.scene));
+    const browserQueue = uncached.filter((j) => !usesMs2d(j.scene));
+    ms2dSceneCount = ms2dQueue.length;
+    for (const job of ms2dQueue) {
+      await renderSceneWithMs2d(job);
+    }
+    if (browserQueue.length > 0) {
+      await startLocalMediaServer();
+      let browser;
+      try {
+        const queue = [...browserQueue];
+        // One scene of the 3D engine at a time, and scenes of the page beside it.
+        workerCount = Math.min(CONCURRENCY, browserQueue.filter((j) => !usesEngine(j)).length + (browserQueue.some(usesEngine) ? 1 : 0));
+        browser = await openBrowser();
+        await Promise.all(Array.from({ length: workerCount }, () => runWorker(browser, queue)));
+      } finally {
+        browser?.close();
+        if (localServer) {
+          await new Promise((resolve) => localServer.close(() => resolve()));
+          localServer = null;
+        }
       }
     }
   }
@@ -2631,6 +3043,7 @@ async function main() {
       cacheHits,
       wholeFilmCacheHit,
       renderedScenes: uncached.length,
+      ms2dScenes: ms2dSceneCount,
       phases: { prepareSec: phaseSec(0), captureSec: phaseSec(1), chromeBootSec: Number(captureDetail.chromeBootSec.toFixed(2)), pageReadySec: Number(captureDetail.pageReadySec.toFixed(2)), assembleSec: phaseSec(2) },
       concurrency: CONCURRENCY,
       workers: workerCount,

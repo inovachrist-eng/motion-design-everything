@@ -4,11 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  buildMs2dFrameSpec,
   buildPreviewShotTimes,
   buildSoundbedsFilterComplex,
   buildLoudnessFilter,
   buildXfadeBatchFilter,
+  canRenderScenePureRust2D,
   computeWholeFilmCacheKey,
+  findMs2dBinary,
   pruneCacheLru,
 } from './render-artistique.mjs';
 import { parseBlackDetect, parseEbur128 } from './audit-mp4.mjs';
@@ -155,6 +158,238 @@ test('pruneCacheLru removes stale film-*.mp4 while preserving pinned film stem',
     assert.equal(fs.existsSync(oldFilm), false);
     assert.equal(fs.existsSync(pinFilm), true);
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('canRenderScenePureRust2D accepts strictly declarative text/shape/mask/image scenes', () => {
+  const pureScene = {
+    background: '#0b0f19',
+    layers: [
+      {
+        kind: 'shape',
+        shape: 'rect',
+        x: 40,
+        y: 40,
+        width: 400,
+        height: 200,
+        radius: 16,
+        fill: '#111827',
+        stroke: '#3b82f6',
+        strokeWidth: 2,
+        points: [],
+      },
+      {
+        kind: 'mask',
+        shape: 'circle',
+        x: 200,
+        y: 200,
+        radius: 120,
+        from: 0.5,
+        to: 4.0,
+        children: [
+          {
+            kind: 'image',
+            path: 'assets/logo.png',
+            x: 100,
+            y: 100,
+            width: 200,
+            height: 200,
+            flipX: true,
+          },
+          {
+            kind: 'text',
+            content: 'Hello Rust 2D',
+            x: 200,
+            y: 200,
+            size: 48,
+            color: '#fff',
+            weight: 700,
+            align: 'center',
+            from: 1.0,
+            to: 3.0,
+          },
+        ],
+      },
+      {
+        kind: 'shape',
+        shape: 'path',
+        x: 0,
+        y: 0,
+        stroke: '#10b981',
+        points: [[0, 0], [100, 50], [200, 10]],
+      },
+    ],
+  };
+  assert.equal(canRenderScenePureRust2D(pureScene), true);
+  assert.equal(canRenderScenePureRust2D({ background: { type: 'solid', color: '#000000' }, layers: [{ kind: 'text', content: 'Hi', x: 0, y: 0 }] }), true);
+});
+
+test('canRenderScenePureRust2D rejects TSX/HTML, 3D/HDR, unsupported kinds, shaders, and empty scenes', () => {
+  assert.equal(canRenderScenePureRust2D(null), false);
+  assert.equal(canRenderScenePureRust2D({}), false);
+  assert.equal(canRenderScenePureRust2D({ layers: [] }), false);
+  assert.equal(canRenderScenePureRust2D({ customHtml: '<div>hi</div>', layers: [{ kind: 'text', content: 'x' }] }), false);
+  assert.equal(canRenderScenePureRust2D({ customHtmlRef: './scene.tsx', layers: [{ kind: 'text', content: 'x' }] }), false);
+  assert.equal(canRenderScenePureRust2D({ use: './hero.tsx', layers: [{ kind: 'text', content: 'x' }] }), false);
+  assert.equal(canRenderScenePureRust2D({ layers: [{ use: 'scene-3d', props: { lieu: 'temple' } }] }), false);
+  assert.equal(canRenderScenePureRust2D({ layers: [{ use: 'scene-hdr', props: {} }] }), false);
+  assert.equal(canRenderScenePureRust2D({ layout: 'spatial-3d', layers: [{ kind: 'text', content: 'x' }] }), false);
+  assert.equal(canRenderScenePureRust2D({ layers: [{ kind: 'video', src: 'a.mp4' }] }), false);
+  assert.equal(canRenderScenePureRust2D({ layers: [{ kind: 'text', content: 'x', shader: 'glow' }] }), false);
+  assert.equal(canRenderScenePureRust2D({ layers: [{ kind: 'image', path: 'assets/photo.jpg', x: 0, y: 0, width: 10, height: 10 }] }), false);
+  assert.equal(canRenderScenePureRust2D({ layers: [{ kind: 'mask', shape: 'rect', children: [{ kind: 'html', content: '<p>no</p>' }] }] }), false);
+  assert.equal(canRenderScenePureRust2D({ background: 'linear-gradient(red, blue)', layers: [{ kind: 'text', content: 'x' }] }), false);
+});
+
+test('buildMs2dFrameSpec matches crates/ms-2d Scene2D schema and filters [from, to] windows', () => {
+  const scene = {
+    background: '#101820',
+    layers: [
+      {
+        kind: 'shape',
+        shape: 'rect',
+        x: 10,
+        y: 20,
+        width: 300,
+        height: 150,
+        radius: 8,
+        fill: '#ff5500',
+        stroke: '#ffffff',
+        strokeWidth: 3,
+        opacity: 0.85,
+        from: 0,
+        to: 5,
+      },
+      {
+        kind: 'text',
+        content: 'Early',
+        x: 40,
+        y: 60,
+        size: 32,
+        color: '#ffffff',
+        weight: 600,
+        maxWidth: 400,
+        from: 0,
+        to: 1,
+      },
+      {
+        kind: 'mask',
+        shape: 'rect',
+        x: 0,
+        y: 0,
+        width: 1280,
+        height: 720,
+        from: 1,
+        to: 4,
+        children: [
+          {
+            kind: 'text',
+            content: 'Visible at t=2',
+            x: 640,
+            y: 360,
+            align: 'center',
+            from: 1.5,
+            to: 2.5,
+          },
+          {
+            kind: 'image',
+            path: 'assets/card.png',
+            x: 50,
+            y: 50,
+            width: 200,
+            height: 100,
+            flipX: true,
+            from: 3.0,
+            to: 4.0,
+          },
+        ],
+      },
+    ],
+  };
+
+  const frameAt2 = buildMs2dFrameSpec(scene, 2.0, { width: 1280, height: 720 });
+  assert.equal(frameAt2.width, 1280);
+  assert.equal(frameAt2.height, 720);
+  assert.equal(frameAt2.background, '#101820');
+  assert.equal(frameAt2.layers.length, 2);
+
+  assert.deepEqual(frameAt2.layers[0], {
+    kind: 'shape',
+    shape: 'rect',
+    x: 10,
+    y: 20,
+    width: 300,
+    height: 150,
+    radius: 8,
+    fill: '#ff5500',
+    stroke: '#ffffff',
+    stroke_width: 3,
+    opacity: 0.85,
+    from: 0,
+    to: 5,
+    rotate: 0,
+    scale: 1,
+    points: [],
+  });
+
+  assert.equal(frameAt2.layers[1].kind, 'mask');
+  assert.equal(frameAt2.layers[1].children.length, 1);
+  assert.deepEqual(frameAt2.layers[1].children[0], {
+    kind: 'text',
+    content: 'Visible at t=2',
+    x: 640,
+    y: 360,
+    size: 48,
+    color: '#ffffff',
+    weight: 400,
+    font: null,
+    align: 'center',
+    opacity: 1,
+    from: 1.5,
+    to: 2.5,
+    scale: 1,
+    rotate: 0,
+    max_width: null,
+  });
+
+  const frameAt3_5 = buildMs2dFrameSpec(scene, 3.5, { width: 1280, height: 720 });
+  assert.equal(frameAt3_5.layers[1].children.length, 1);
+  assert.deepEqual(frameAt3_5.layers[1].children[0], {
+    kind: 'image',
+    path: 'assets/card.png',
+    x: 50,
+    y: 50,
+    width: 200,
+    height: 100,
+    opacity: 1,
+    rotate: 0,
+    scale: 1,
+    flip_x: true,
+    from: 3,
+    to: 4,
+  });
+
+  // Unfiltered when t is omitted
+  const all = buildMs2dFrameSpec(scene, undefined, { width: 640, height: 360 });
+  assert.equal(all.layers.length, 3);
+  assert.equal(all.layers[1].max_width, 400);
+});
+
+test('findMs2dBinary discovers target/release/ms-2d(.exe) when present', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-ms2d-bin-'));
+  const prevEnv = process.env.MDE_MS_2D;
+  try {
+    delete process.env.MDE_MS_2D;
+    assert.equal(findMs2dBinary(dir), null);
+    const exe = process.platform === 'win32' ? 'ms-2d.exe' : 'ms-2d';
+    const rel = path.join(dir, 'target', 'release', exe);
+    fs.mkdirSync(path.dirname(rel), { recursive: true });
+    fs.writeFileSync(rel, '');
+    assert.equal(findMs2dBinary(dir), rel);
+  } finally {
+    if (prevEnv === undefined) delete process.env.MDE_MS_2D;
+    else process.env.MDE_MS_2D = prevEnv;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
