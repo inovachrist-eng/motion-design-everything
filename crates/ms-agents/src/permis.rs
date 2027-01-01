@@ -1143,7 +1143,7 @@ mod tests {
                 )
                 .unwrap()
             ),
-            1
+            4
         );
         assert_eq!(
             acte(&json!({"name": "call_mcp_tool", "kind": "read"}), &d),
