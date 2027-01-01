@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   buildPreviewShotTimes,
   buildSoundbedsFilterComplex,
   buildLoudnessFilter,
   buildXfadeBatchFilter,
+  computeWholeFilmCacheKey,
+  pruneCacheLru,
 } from './render-artistique.mjs';
 import { parseBlackDetect, parseEbur128 } from './audit-mp4.mjs';
 
@@ -105,4 +110,51 @@ test('v0.7.6 audit-mp4 parses blackdetect segments and flags true peak > -1.0 dB
   assert.equal(ebu.loudnessLufs, -14.2);
   assert.equal(ebu.truePeakDb, -0.4);
   assert.equal(ebu.warnings[0]?.code, 'AUDIO_TRUE_PEAK_HIGH');
+});
+
+test('whole-film cache key is deterministic and sensitive to all render inputs', () => {
+  const base = {
+    profile: 'production',
+    encoder: 'libx264',
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    scenes: ['abc:dissolve', 'def:cut'],
+    hasMasterAudio: false,
+    masterAudioSig: '',
+    musicSig: 'm.wav:100:1',
+    musicVol: 0.2,
+    soundbedsSigs: [],
+    sfxSigs: ['hit.wav:50:1'],
+    loudness: -16,
+    fadeOutSec: 0.3,
+    credits: [],
+  };
+  const k1 = computeWholeFilmCacheKey(base);
+  const k2 = computeWholeFilmCacheKey({ ...base });
+  assert.equal(k1, k2);
+  assert.equal(k1.length, 16);
+  assert.notEqual(k1, computeWholeFilmCacheKey({ ...base, scenes: ['abc:dissolve', 'xyz:cut'] }));
+  assert.notEqual(k1, computeWholeFilmCacheKey({ ...base, loudness: -14 }));
+  assert.notEqual(k1, computeWholeFilmCacheKey({ ...base, fadeOutSec: 0.5 }));
+  assert.notEqual(k1, computeWholeFilmCacheKey({ ...base, musicVol: 0.3 }));
+  assert.notEqual(k1, computeWholeFilmCacheKey({ ...base, sfxSigs: ['other.wav:50:1'] }));
+});
+
+test('pruneCacheLru removes stale film-*.mp4 while preserving pinned film stem', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-film-cache-'));
+  try {
+    const oldFilm = path.join(dir, 'film-old.mp4');
+    const pinFilm = path.join(dir, 'film-keep.mp4');
+    fs.writeFileSync(oldFilm, Buffer.alloc(1024 * 600, 1));
+    fs.writeFileSync(pinFilm, Buffer.alloc(1024 * 600, 2));
+    const now = Date.now() / 1000;
+    fs.utimesSync(oldFilm, now - 100, now - 100);
+    fs.utimesSync(pinFilm, now, now);
+    pruneCacheLru(dir, 1, new Set(['film-keep']));
+    assert.equal(fs.existsSync(oldFilm), false);
+    assert.equal(fs.existsSync(pinFilm), true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

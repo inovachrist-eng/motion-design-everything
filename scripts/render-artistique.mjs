@@ -102,7 +102,7 @@ export function pruneCacheLru(cacheDir, maxMb, pinnedStems = new Set()) {
   const maxBytes = maxMb * 1024 * 1024;
   const entries = fs
     .readdirSync(cacheDir, { withFileTypes: true })
-    .filter((d) => d.isFile() && /^(scene-|batch-|vbatch-|tts-|concat-)/.test(d.name))
+    .filter((d) => d.isFile() && /^(scene-|batch-|vbatch-|tts-|concat-|film-)/.test(d.name))
     .map((d) => {
       const full = path.join(cacheDir, d.name);
       const st = fs.statSync(full);
@@ -121,6 +121,14 @@ export function pruneCacheLru(cacheDir, maxMb, pinnedStems = new Set()) {
       // ignore
     }
   }
+}
+
+/**
+ * Computes a deterministic 16-char SHA-256 key covering every input that affects the final MP4.
+ * Used to skip FFmpeg assembly and mastering completely when nothing in the film changed.
+ */
+export function computeWholeFilmCacheKey(input) {
+  return crypto.createHash('sha256').update(JSON.stringify({ version: 'wf1', ...input })).digest('hex').slice(0, 16);
 }
 
 /**
@@ -2184,6 +2192,65 @@ async function main() {
 
   const pinnedBatchStems = [];
   const globalFadeOutSec = Number(spec.direction?.fadeOutSec ?? spec.music?.fadeOutSec ?? 0.3);
+  const targetLoudness = spec.direction?.loudness ?? genreOf(spec.direction?.genre)?.loudness ?? -16;
+  const credits = soundCredits(sceneJobs.flatMap((j) => [...(j.scene.cues || []), ...(j.scene.beats || [])])
+    .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
+    .filter(Boolean).map((file) => ({ credit: creditFor(file) })));
+  const fileSig = (p) => {
+    if (!p) return '';
+    try {
+      const st = fs.statSync(p);
+      return `${p}:${st.size}:${st.mtimeMs}`;
+    } catch {
+      return '';
+    }
+  };
+  const sfxSigs = sceneJobs.flatMap((j) =>
+    [...(j.scene.cues || []), ...(j.scene.beats || [])]
+      .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
+      .filter(Boolean)
+      .map(fileSig),
+  );
+  const soundbedsSigs = (spec.direction?.soundbeds || []).map((sb) => ({
+    sig: fileSig(sb.src),
+    start: sb.start ?? null,
+    end: sb.end ?? null,
+    fadeIn: sb.fadeIn ?? null,
+    fadeOut: sb.fadeOut ?? null,
+    volume: sb.volume ?? null,
+    loop: sb.loop ?? null,
+  }));
+  const filmKey = computeWholeFilmCacheKey({
+    profile: PROFILE_NAME,
+    encoder: VIDEO_ENCODER,
+    width,
+    height,
+    fps,
+    scenes: sceneJobs.map(joinKey),
+    hasMasterAudio: HAS_MASTER_AUDIO,
+    masterAudioSig: HAS_MASTER_AUDIO ? fileSig(AUDIO_TRACK) : '',
+    musicSig: fileSig(BEAT_PATH),
+    musicVol: BEAT_VOL,
+    soundbedsSigs,
+    sfxSigs,
+    loudness: targetLoudness,
+    fadeOutSec: globalFadeOutSec,
+    credits,
+  });
+  const cachedFilmMp4 = path.join(CACHE_DIR, `film-${filmKey}.mp4`);
+  const useWholeFilmCache =
+    uncached.length === 0
+    && !process.argv.includes('--no-cache')
+    && fs.existsSync(cachedFilmMp4)
+    && fs.statSync(cachedFilmMp4).size > 0;
+  let wholeFilmCacheHit = false;
+  let creditsFile = null;
+
+  if (useWholeFilmCache) {
+    fs.copyFileSync(cachedFilmMp4, OUT_MP4);
+    creditsFile = writeCredits(OUT_MP4, credits);
+    wholeFilmCacheHit = true;
+  } else {
   if (HAS_MASTER_AUDIO) {
     // Master-audio-track mode: smooth spatial xfade transitions in batches + untouched master audio (+ subtle SFX)
     const CAM_TO_XFADE = {
@@ -2453,22 +2520,33 @@ async function main() {
   }
 
   // Whole-film loudness mastering pass (target direction.loudness, else the one of its genre, else -16 LUFS; true peak -1.5 dBTP + global fade-out)
-  const mastering = applyFinalLoudnessMastering(OUT_MP4, spec.direction?.loudness ?? genreOf(spec.direction?.genre)?.loudness ?? -16, FF_THREADS, globalFadeOutSec);
+  applyFinalLoudnessMastering(OUT_MP4, targetLoudness, FF_THREADS, globalFadeOutSec);
   // A CC BY sound, or one made by an AI, is credited: in the description of the video and in <video>.credits.txt.
-  const credits = soundCredits(sceneJobs.flatMap((j) => [...(j.scene.cues || []), ...(j.scene.beats || [])])
-    .map((c) => (c.sfx ? resolveCueSound(c.sfx, { specDir, repoRoot: ROOT, sfxDir: SFX_DIR }) : undefined))
-    .filter(Boolean).map((file) => ({ credit: creditFor(file) })));
-  const creditsFile = writeCredits(OUT_MP4, credits);
+  creditsFile = writeCredits(OUT_MP4, credits);
   if (credits.length) {
     const tagged = `${OUT_MP4}.credits.mp4`;
     const tag = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', OUT_MP4, '-map', '0', '-c', 'copy', '-metadata', `comment=Sons : ${credits.join(' ; ')}`, '-metadata', `description=Sons : ${credits.join(' ; ')}`, '-movflags', '+faststart', tagged], { encoding: 'utf8' });
     if (tag.status === 0) fs.renameSync(tagged, OUT_MP4);
     else fs.rmSync(tagged, { force: true });
   }
+  if (!process.argv.includes('--no-cache') && fs.existsSync(OUT_MP4) && fs.statSync(OUT_MP4).size > 0) {
+    try {
+      const tmpCache = `${cachedFilmMp4}.tmp`;
+      fs.copyFileSync(OUT_MP4, tmpCache);
+      renameWhenFree(tmpCache, cachedFilmMp4);
+    } catch {
+      // Cache write failure is non-fatal.
+    }
+  }
+  } // end !useWholeFilmCache
   for (const p of soundProblems) console.warn(`[son] ${p}`);
 
   // Prune only once the film exists: an interrupted render keeps every finished scene.
-  const pinnedStems = new Set([...sceneJobs.flatMap((j) => [`scene-${j.sceneKey}`, `tts-${j.audio.audioHash}`]), ...pinnedBatchStems]);
+  const pinnedStems = new Set([
+    ...sceneJobs.flatMap((j) => [`scene-${j.sceneKey}`, `tts-${j.audio.audioHash}`]),
+    ...pinnedBatchStems,
+    `film-${filmKey}`,
+  ]);
   pruneCacheLru(CACHE_DIR, EFFECTIVE_CACHE_MB, pinnedStems);
 
   phaseMarks.push(performance.now());
@@ -2486,6 +2564,7 @@ async function main() {
       totalDurationSec,
       sceneCount: sceneJobs.length,
       cacheHits,
+      wholeFilmCacheHit,
       renderedScenes: uncached.length,
       phases: { prepareSec: phaseSec(0), captureSec: phaseSec(1), chromeBootSec: Number(captureDetail.chromeBootSec.toFixed(2)), pageReadySec: Number(captureDetail.pageReadySec.toFixed(2)), assembleSec: phaseSec(2) },
       concurrency: CONCURRENCY,
