@@ -161,6 +161,7 @@ impl Ecran {
         }
 
         let mut va = None;
+        let mut choisi_calque: Option<(usize, usize)> = None;
         let mut montre = None;
         let mut vise = None;
         let (mut lache, mut poignee) = (None, None);
@@ -320,18 +321,24 @@ impl Ecran {
                 }
                 if calque.clicked() {
                     va = Some(i);
+                    choisi_calque = Some((i, k));
                 }
+                let selected = ici && self.couche_choisie == Some(k);
                 // The same layer lights up in the list beside, and the other way round.
                 let vif = eveil(
                     &ctx,
                     calque.id.with("vu"),
-                    calque.hovered() || (ici && self.vise == Some(k)),
+                    selected || calque.hovered() || (ici && self.vise == Some(k)),
                 );
                 let (fond, encre) = (
-                    fond.lerp_to_gamma(t.vif, vif * 0.35),
+                    fond.lerp_to_gamma(t.vif, vif * if selected { 0.45 } else { 0.35 }),
                     encre.lerp_to_gamma(t.encre, vif),
                 );
                 ui.painter().rect_filled(b, 4.0, fond);
+                if selected {
+                    ui.painter()
+                        .rect_stroke(b, 4.0, (1.2, t.vif), egui::StrokeKind::Inside);
+                }
                 if b.width() > 30.0 {
                     let g = etiquette(ui.painter(), &c.nom, 12.0, 520.0, encre, b.width() - 14.0);
                     ui.painter().with_clip_rect(b.intersect(vu)).galley(
@@ -414,8 +421,8 @@ impl Ecran {
         if let Some((b, vu)) = poignee {
             let c = pos2(b.center().x - 2.0, b.center().y);
             ui.painter().rect_filled(
-                Rect::from_center_size(c, vec2(4.0, 26.0 + 12.0 * vu)),
-                2.0,
+                Rect::from_center_size(c, vec2(3.0, 26.0 + 16.0 * vu)),
+                1.5,
                 t.vif,
             );
         }
@@ -459,6 +466,11 @@ impl Ecran {
         }
         if let Some(i) = va {
             self.va_au_plan(i);
+        }
+        if let Some((i, k)) = choisi_calque {
+            if self.choisi == i {
+                self.couche_choisie = Some(k);
+            }
         }
         self.carte(&ctx, montre, t);
 
