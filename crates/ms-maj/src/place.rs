@@ -84,7 +84,7 @@ pub fn plus_recente(a: &str, b: &str) -> Option<bool> {
 }
 
 /// An antivirus reads what was just written: Windows then refuses for a moment.
-fn patiente<T>(f: impl Fn() -> io::Result<T>) -> io::Result<T> {
+pub(crate) fn patiente<T>(f: impl Fn() -> io::Result<T>) -> io::Result<T> {
     for _ in 0..14 {
         match f() {
             // 5: refused. 32: used by another program.
@@ -220,6 +220,10 @@ pub fn retire(d: &Path, sauf: Option<&Path>, dit: &dyn Fn(f32)) -> io::Result<us
     let ours = liste(d).ok_or_else(|| {
         faute("ce dossier n'a pas été rempli par l'installeur : rien n'a été effacé")
     })?;
+    let reprise = d.join(REPRISE);
+    if reprise.is_dir() {
+        patiente(|| fs::remove_dir_all(&reprise))?;
+    }
     let tous = fichiers_de(d)?;
     let (mut reste, mut dossiers) = (0, HashSet::new());
     for (i, f) in tous.iter().enumerate() {

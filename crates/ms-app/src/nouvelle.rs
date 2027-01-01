@@ -196,7 +196,7 @@ impl Nouveautes {
                         let _ = self.reglage.ecris(&self.donnees);
                         self.faute_auto = match &r {
                             Err(e) => {
-                                let genre = e.split([' ', ':', '(']).next().unwrap_or_default();
+                                let genre = ms_maj::github::genre_erreur(e);
                                 tracing::warn!(
                                     etape = "verification",
                                     manuel = self.manuel,
@@ -579,21 +579,19 @@ impl Nouveautes {
             // A check that failed by itself: a quiet word, a click opens the settings where "Chercher maintenant"
             // says why in full. Until 0.7.6 this failure went to the log alone.
             Etat::Rien => self.faute_auto.as_ref().map(|e| {
-                let court = if e.starts_with("certificat refusé") {
-                    l(
+                let court = match ms_maj::github::genre_erreur(e) {
+                    "cert_refused" => l(
                         "Mises à jour : certificat refusé",
                         "Updates: certificate refused",
-                    )
-                } else if e.starts_with("limite de GitHub") {
-                    l(
+                    ),
+                    "rate_limited" => l(
                         "Mises à jour : GitHub limite, plus tard",
                         "Updates: GitHub limit, later",
-                    )
-                } else {
-                    l(
+                    ),
+                    _ => l(
                         "Mises à jour : vérification impossible",
                         "Updates: check failed",
-                    )
+                    ),
                 };
                 (court.to_owned(), false)
             }),

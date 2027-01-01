@@ -8,6 +8,7 @@
 use crate::prepare::Source;
 use serde::Deserialize;
 use std::io::{self, Read};
+use std::path::Path;
 use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,20 +79,30 @@ pub fn de_github(lien: &str) -> bool {
 /// The roots trusted: those of the system (the store of Windows, OpenSSL's on Linux), or, with
 /// `MDE_CERTIFICATS=<bundle.pem>`, only the certificates of that file (a test, or a network the system ignores).
 fn racines() -> ureq::tls::RootCerts {
-    let Some(f) = std::env::var_os("MDE_CERTIFICATS") else {
+    let Some(f) = std::env::var_os("MDE_CERTIFICATS").filter(|v| !v.is_empty()) else {
         return ureq::tls::RootCerts::PlatformVerifier;
     };
-    let certs: Vec<_> = std::fs::read(f)
-        .map(|pem| {
-            ureq::tls::parse_pem(&pem)
-                .filter_map(|p| match p {
-                    Ok(ureq::tls::PemItem::Certificate(c)) => Some(c),
-                    _ => None,
-                })
-                .collect()
+    let pem = match std::fs::read(&f) {
+        Ok(pem) => pem,
+        Err(e) => {
+            eprintln!(
+                "ms-maj: MDE_CERTIFICATS ({}) illisible ({e}), retour aux certificats du système",
+                Path::new(&f).display()
+            );
+            return ureq::tls::RootCerts::PlatformVerifier;
+        }
+    };
+    let certs: Vec<_> = ureq::tls::parse_pem(&pem)
+        .filter_map(|p| match p {
+            Ok(ureq::tls::PemItem::Certificate(c)) => Some(c),
+            _ => None,
         })
-        .unwrap_or_default();
+        .collect();
     if certs.is_empty() {
+        eprintln!(
+            "ms-maj: MDE_CERTIFICATS ({}) ne contient aucun certificat PEM, retour aux certificats du système",
+            Path::new(&f).display()
+        );
         return ureq::tls::RootCerts::PlatformVerifier;
     }
     ureq::tls::RootCerts::new_with_certs(&certs)
@@ -159,19 +170,50 @@ fn demande(
     Err("trop de renvois".into())
 }
 
-/// Words for the person, from what the network said. The first words name the kind of failure, for the log too.
+/// Words for the person, from what the network said. Classified for logs by [`genre_erreur`].
 pub fn en_clair(e: &str) -> String {
     let bas = e.to_ascii_lowercase();
-    if bas.contains("certificate") || bas.contains("certificat") || bas.contains("self-signed") {
+    if bas.contains("certificate")
+        || bas.contains("certificat")
+        || bas.contains("self-signed")
+        || bas.contains("untrusted")
+        || bas.contains("revoked")
+        || bas.contains("sec_e_")
+    {
         format!(
             "certificat refusé : un antivirus ou le réseau remplace le certificat de GitHub et le système ne le reconnaît pas ({e})"
         )
     } else if bas.contains("dns") || bas.contains("resolve") || bas.contains("lookup") {
         format!("pas de réseau : l'adresse de GitHub est introuvable ({e})")
+    } else if bas.contains("connection refused") {
+        format!("pas de réseau : la connexion à GitHub a été refusée ({e})")
     } else if bas.contains("timed out") || bas.contains("timeout") {
         format!("réseau trop lent : GitHub n'a pas répondu à temps ({e})")
     } else {
         format!("GitHub ne répond pas ({e})")
+    }
+}
+
+/// Short ASCII category of an error message from this module, for structured logs.
+pub fn genre_erreur(msg: &str) -> &'static str {
+    if msg.starts_with("certificat refusé") {
+        "cert_refused"
+    } else if msg.starts_with("limite de GitHub") {
+        "rate_limited"
+    } else if msg.starts_with("pas de réseau") && msg.contains("introuvable") {
+        "dns"
+    } else if msg.starts_with("réseau trop lent") {
+        "timeout"
+    } else if msg.starts_with("GitHub répond") {
+        "http"
+    } else if msg.starts_with("pas de réseau")
+        || msg.starts_with("GitHub ne répond pas")
+        || msg.starts_with("réponse de GitHub coupée")
+        || msg.starts_with("téléchargement coupé")
+    {
+        "network"
+    } else {
+        "other"
     }
 }
 
@@ -218,14 +260,17 @@ pub fn noms_pour(plateforme: &str) -> [String; 3] {
     ]
 }
 
-/// `https://github.com/<depot>/releases/tag/v1.2.3` → `1.2.3`. Any other address is refused.
+/// `https://github.com/<depot>/releases/tag/v1.2.3` → `1.2.3`. Any other address or prerelease is refused.
 pub fn version_de_page(lien: &str, depot: &str) -> Option<String> {
     let tag = lien
         .strip_prefix(&format!("https://github.com/{depot}/releases/tag/"))?
         .split(['?', '#'])
         .next()?;
     let v = tag.trim_start_matches('v');
-    crate::version::lis(v)?;
+    let parsed = crate::version::lis(v)?;
+    if !parsed.pre.is_empty() {
+        return None;
+    }
     Some(v.to_owned())
 }
 
@@ -352,6 +397,16 @@ mod tests {
         assert!(
             version_de_page(&format!("https://github.com/{d}/releases/tag/nightly"), d).is_none()
         );
+        assert!(version_de_page(
+            &format!("https://github.com/{d}/releases/tag/v0.7.8-rc.1"),
+            d
+        )
+        .is_none());
+        assert!(version_de_page(
+            &format!("https://github.com/{d}/releases/tag/v1.0.0-alpha.2"),
+            d
+        )
+        .is_none());
         let r = release_de_page("0.7.6", d, "windows-x64");
         assert_eq!(r.version, "0.7.6");
         let l = r.joint("MotionStudio-windows-x64.json.sig").unwrap();
@@ -387,6 +442,35 @@ mod tests {
         assert!(passe_par_la_page(&refus_http(403, Some("0"), None)));
         assert!(passe_par_la_page("GitHub répond 502"));
         assert!(!passe_par_la_page(&c));
+
+        // Windows SChannel certificate & connection errors.
+        let schannel = en_clair("schannel: SEC_E_UNTRUSTED_ROOT (0x80090325)");
+        assert!(schannel.starts_with("certificat refusé"), "{schannel}");
+        assert_eq!(genre_erreur(&schannel), "cert_refused");
+        assert_eq!(
+            genre_erreur(&en_clair("schannel: certificate chain untrusted")),
+            "cert_refused"
+        );
+        assert_eq!(
+            genre_erreur(&en_clair("schannel: credential revoked")),
+            "cert_refused"
+        );
+        let refused = en_clair("io: connection refused");
+        assert!(refused.starts_with("pas de réseau"), "{refused}");
+        assert_eq!(genre_erreur(&refused), "network");
+
+        // All structured error categories.
+        assert_eq!(genre_erreur(&c), "cert_refused");
+        assert_eq!(genre_erreur(&refus_http(429, None, None)), "rate_limited");
+        assert_eq!(genre_erreur(&en_clair("dns lookup failed")), "dns");
+        assert_eq!(genre_erreur(&en_clair("timeout: global")), "timeout");
+        assert_eq!(genre_erreur(&refus_http(404, None, None)), "http");
+        assert_eq!(genre_erreur(&en_clair("unexpected eof")), "network");
+        assert_eq!(genre_erreur("téléchargement coupé : eof"), "network");
+        assert_eq!(
+            genre_erreur("adresse refusée : https://example.org/a.pack"),
+            "other"
+        );
     }
 
     #[test]

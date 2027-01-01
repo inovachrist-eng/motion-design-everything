@@ -4,8 +4,8 @@ use ms_maj::github::{self, Paquet};
 use ms_maj::prepare::Source;
 use std::io::Read;
 
-/// The program trusts Mozilla's roots only. A machine whose network re-signs every site names its own with
-/// `MDE_CERTIFICATS=<bundle.pem>`, for this test alone.
+/// The program trusts the system's roots by default. A machine whose network re-signs every site with a
+/// certificate the system does not know names its own with `MDE_CERTIFICATS=<bundle.pem>`.
 fn agent() -> ureq::Agent {
     let Some(f) = std::env::var_os("MDE_CERTIFICATS") else {
         return github::agent();
