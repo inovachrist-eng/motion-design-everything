@@ -65,6 +65,8 @@ pub struct Nouveautes {
     manuel: bool,
     /// Dedicated waiting overlay shown during download/restart.
     plein_ecran: bool,
+    /// Why the last automatic check failed: said quietly in the status bar, never in a window.
+    faute_auto: Option<String>,
 }
 
 fn mo(o: u64) -> String {
@@ -129,6 +131,7 @@ impl Nouveautes {
             cache: false,
             manuel: false,
             plein_ecran: false,
+            faute_auto: None,
         }
     }
 
@@ -191,6 +194,20 @@ impl Nouveautes {
                     Message::Trouve(r) => {
                         self.reglage.vu = maintenant();
                         let _ = self.reglage.ecris(&self.donnees);
+                        self.faute_auto = match &r {
+                            Err(e) => {
+                                let genre = ms_maj::github::genre_erreur(e);
+                                tracing::warn!(
+                                    etape = "verification",
+                                    manuel = self.manuel,
+                                    genre,
+                                    erreur = %e,
+                                    "updates: check failed"
+                                );
+                                (!self.manuel).then(|| e.clone())
+                            }
+                            Ok(_) => None,
+                        };
                         self.etat = match r {
                             Ok(Offre::AJour) if self.manuel => Etat::AJour,
                             Ok(Offre::AJour) => Etat::Rien,
@@ -199,11 +216,8 @@ impl Nouveautes {
                                 "GitHub n’a pas pu être lu ({e}). Réessaie plus tard.",
                                 "GitHub could not be read ({e}). Try again later."
                             )),
-                            // Without the network nothing is said at the start: it is asked again later.
-                            Err(e) => {
-                                tracing::info!("updates: {e}");
-                                Etat::Rien
-                            }
+                            // Said quietly in the status bar (`faute_auto`), asked again later.
+                            Err(_) => Etat::Rien,
                         };
                     }
                     Message::Avance(f, t) => {
@@ -528,6 +542,16 @@ impl Nouveautes {
                     }
                 });
             });
+            if let (Etat::Rien, Some(e)) = (&self.etat, &self.faute_auto) {
+                ui.label(phrase(
+                    &dis!(
+                        "Dernière vérification automatique : {e}",
+                        "Last automatic check: {e}"
+                    ),
+                    12.5,
+                    t.doux,
+                ));
+            }
             self.contenu(ui, &ctx, occupe, false, t);
         });
     }
@@ -552,6 +576,25 @@ impl Nouveautes {
                 true,
             )),
             Etat::Repart => Some((l("Redémarrage…", "Restarting…").to_owned(), true)),
+            // A check that failed by itself: a quiet word, a click opens the settings where "Chercher maintenant"
+            // says why in full. Until 0.7.6 this failure went to the log alone.
+            Etat::Rien => self.faute_auto.as_ref().map(|e| {
+                let court = match ms_maj::github::genre_erreur(e) {
+                    "cert_refused" => l(
+                        "Mises à jour : certificat refusé",
+                        "Updates: certificate refused",
+                    ),
+                    "rate_limited" => l(
+                        "Mises à jour : GitHub limite, plus tard",
+                        "Updates: GitHub limit, later",
+                    ),
+                    _ => l(
+                        "Mises à jour : vérification impossible",
+                        "Updates: check failed",
+                    ),
+                };
+                (court.to_owned(), false)
+            }),
             _ => None,
         }
     }
@@ -870,6 +913,7 @@ mod tests {
             cache: false,
             manuel: false,
             plein_ecran: false,
+            faute_auto: None,
         };
         (n, donnees)
     }

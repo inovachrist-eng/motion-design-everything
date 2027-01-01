@@ -44,8 +44,14 @@ pub const LISTE: &str = "installation.txt";
 pub const NEUF: &str = ".nouveau";
 /// The former version, while the exchange lasts.
 pub const VIEUX: &str = ".ancien";
+/// What a download that stopped had already fetched and checked: the next try takes it back instead of
+/// downloading it again. Outside `.nouveau`, which each try empties; never moved by the exchange.
+pub const REPRISE: &str = ".reprise";
 /// Files that were in the way and are not ours.
 pub const GARDES: &str = "fichiers-gardes";
+/// Marker kept while an updated version starts for the first time. Removed by [`valide_demarrage`];
+/// if it is still present on the next startup, [`restaure_si_echec`] rolls back from `.ancien`.
+pub const ESSAI: &str = ".essai-demarrage";
 
 /// The version found in a folder, when Motion Studio is there.
 pub fn version_de(d: &Path) -> Option<String> {
@@ -81,7 +87,7 @@ pub fn plus_recente(a: &str, b: &str) -> Option<bool> {
 }
 
 /// An antivirus reads what was just written: Windows then refuses for a moment.
-fn patiente<T>(f: impl Fn() -> io::Result<T>) -> io::Result<T> {
+pub(crate) fn patiente<T>(f: impl Fn() -> io::Result<T>) -> io::Result<T> {
     for _ in 0..14 {
         match f() {
             // 5: refused. 32: used by another program.
@@ -190,6 +196,89 @@ pub fn echange(d: &Path) -> io::Result<usize> {
     garde_les_autres(d, avant.as_ref())
 }
 
+/// Exchanges `.nouveau` into `d`, keeping `.ancien` and writing [`.essai-demarrage`] until
+/// [`valide_demarrage`] confirms the new binary boots cleanly.
+pub fn echange_avec_secours(d: &Path) -> io::Result<usize> {
+    let (neuf, vieux) = (d.join(NEUF), d.join(VIEUX));
+    let avant = liste(d);
+    let mut noms = haut(&neuf)?;
+    for n in avant.iter().flatten() {
+        let n = n.split('/').next().unwrap_or_default();
+        if !noms.iter().any(|m| m == n) {
+            noms.insert(0, n.to_owned());
+        }
+    }
+    fs::create_dir_all(&vieux)?;
+    let mut faits: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut bouge = |de: PathBuf, vers: PathBuf| -> io::Result<()> {
+        if de.exists() {
+            deplace(&de, &vers)?;
+            faits.push((de, vers));
+        }
+        Ok(())
+    };
+    let fait = noms.iter().try_for_each(|n| {
+        bouge(d.join(n), vieux.join(n))?;
+        bouge(neuf.join(n), d.join(n))
+    });
+    if let Err(e) = fait {
+        for (de, vers) in faits.iter().rev() {
+            let _ = deplace(vers, de);
+        }
+        let _ = fs::remove_dir(&vieux);
+        return Err(e);
+    }
+    let _ = fs::remove_dir_all(&neuf);
+    let prev = version_de(&vieux).unwrap_or_default();
+    fs::write(d.join(ESSAI), format!("{prev}\n"))?;
+    Ok(0)
+}
+
+/// Marks the updated installation healthy: keeps foreign user files from `.ancien` and removes rollback backup.
+pub fn valide_demarrage(d: &Path) -> io::Result<usize> {
+    let marker = d.join(ESSAI);
+    let vieux = d.join(VIEUX);
+    let kept = if vieux.is_dir() {
+        let avant = liste(&vieux);
+        garde_les_autres(d, avant.as_ref())?
+    } else {
+        0
+    };
+    if marker.exists() {
+        let _ = fs::remove_file(&marker);
+    }
+    Ok(kept)
+}
+
+/// Rolls back to `.ancien` when `.essai-demarrage` is still present (previous startup crashed before validation).
+/// Returns `Ok(true)` when a rollback was performed.
+pub fn restaure_si_echec(d: &Path) -> io::Result<bool> {
+    let marker = d.join(ESSAI);
+    let vieux = d.join(VIEUX);
+    if !marker.exists() || !vieux.is_dir() {
+        return Ok(false);
+    }
+    // Move current (broken) entries aside before restoring `.ancien`.
+    let cassee = d.join(NEUF);
+    if cassee.exists() {
+        patiente(|| fs::remove_dir_all(&cassee))?;
+    }
+    fs::create_dir_all(&cassee)?;
+    for n in haut(d)? {
+        if matches!(n.as_str(), NEUF | VIEUX | REPRISE | GARDES | ESSAI) {
+            continue;
+        }
+        deplace(&d.join(&n), &cassee.join(&n))?;
+    }
+    for n in haut(&vieux)? {
+        deplace(&vieux.join(&n), &d.join(&n))?;
+    }
+    let _ = fs::remove_file(&marker);
+    let _ = patiente(|| fs::remove_dir_all(&vieux));
+    let _ = patiente(|| fs::remove_dir_all(&cassee));
+    Ok(true)
+}
+
 /// Before the former version goes, takes out of it what the installer did not put there.
 fn garde_les_autres(d: &Path, avant: Option<&HashSet<String>>) -> io::Result<usize> {
     let vieux = d.join(VIEUX);
@@ -217,6 +306,10 @@ pub fn retire(d: &Path, sauf: Option<&Path>, dit: &dyn Fn(f32)) -> io::Result<us
     let ours = liste(d).ok_or_else(|| {
         faute("ce dossier n'a pas été rempli par l'installeur : rien n'a été effacé")
     })?;
+    let reprise = d.join(REPRISE);
+    if reprise.is_dir() {
+        patiente(|| fs::remove_dir_all(&reprise))?;
+    }
     let tous = fichiers_de(d)?;
     let (mut reste, mut dossiers) = (0, HashSet::new());
     for (i, f) in tous.iter().enumerate() {
@@ -274,4 +367,57 @@ pub fn efface_donnees(d: &Path) -> io::Result<()> {
     }
     let _ = fs::remove_dir(d);
     Ok(())
+}
+
+#[cfg(test)]
+mod rollback_tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ms-maj-rb-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn rollback_restores_previous_version_on_unvalidated_startup() {
+        let d = temp_dir("fail");
+        fs::write(d.join(PROGRAMME), b"old-bin").unwrap();
+        complete(&d, "0.7.7").unwrap();
+        let neuf = prepare(&d).unwrap();
+        fs::write(neuf.join(PROGRAMME), b"broken-bin").unwrap();
+        complete(&neuf, "0.7.8").unwrap();
+
+        echange_avec_secours(&d).unwrap();
+        assert_eq!(version_de(&d).as_deref(), Some("0.7.8"));
+        assert!(d.join(ESSAI).is_file());
+        assert!(d.join(VIEUX).is_dir());
+
+        // Simulate crash before valide_demarrage() -> next boot rolls back.
+        assert!(restaure_si_echec(&d).unwrap());
+        assert_eq!(version_de(&d).as_deref(), Some("0.7.7"));
+        assert_eq!(fs::read(d.join(PROGRAMME)).unwrap(), b"old-bin");
+        assert!(!d.join(ESSAI).exists());
+        assert!(!d.join(VIEUX).exists());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn validated_startup_clears_rollback_marker_and_backup() {
+        let d = temp_dir("ok");
+        fs::write(d.join(PROGRAMME), b"old-bin").unwrap();
+        complete(&d, "0.7.7").unwrap();
+        let neuf = prepare(&d).unwrap();
+        fs::write(neuf.join(PROGRAMME), b"good-bin").unwrap();
+        complete(&neuf, "0.7.8").unwrap();
+
+        echange_avec_secours(&d).unwrap();
+        valide_demarrage(&d).unwrap();
+        assert_eq!(version_de(&d).as_deref(), Some("0.7.8"));
+        assert!(!d.join(ESSAI).exists());
+        assert!(!d.join(VIEUX).exists());
+        assert!(!restaure_si_echec(&d).unwrap());
+        let _ = fs::remove_dir_all(&d);
+    }
 }
