@@ -37,7 +37,7 @@ A place as it comes is everyone's setting. Change at least the time of day, the 
 | `sky` | `{ top #…, horizon #…, ambient 0.6 }` |
 | `lights` | up to 4 lamps: `{ "position", "color", "strength", "flicker" }`; the first one casts shadows |
 | `haze`, `clouds`, `shine` | haze, 1 is that of the place; clouds from 0 to 1; halo of the lights |
-| `grain`, `vignette` | the grain and the shadow of the edges, already there: 1 by default, 0 removes them. No `finition` layer on top: it would have the page photographed at every picture |
+| `grain`, `vignette` | the grain and the shadow of the edges, already there: 1 by default, 0 removes them. No `finish` layer on top: it would have the page photographed at every picture |
 | `atmosphere` | `snow`, `dust`, `embers`, `rain` |
 | `focus` | `{ point [x, y, z], blur 1 }`: blurred in front and behind |
 | `people` | how many people, in a place that has some |

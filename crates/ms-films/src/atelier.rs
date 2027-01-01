@@ -142,21 +142,6 @@ impl Item {
     }
 }
 
-/// English ↔ French ID aliases for built-in atelier components (the sounds carry their English id).
-fn alias_of(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "kinetic-word" => "mot-qui-agit",
-        "finish" => "finition",
-        "big-number" => "grand-chiffre",
-        "drawing" => "dessin",
-        "rhythm" => "rythme",
-        "point-matter" => "matiere-de-points",
-        "warm-night" => "nuit-chaude",
-        "morning-paper" => "papier-du-matin",
-        _ => return None,
-    })
-}
-
 fn dir_stamp(root: &Path) -> u64 {
     fn walk(dir: &Path, depth: u8, acc: &mut u64) {
         if depth == 0 {
@@ -901,15 +886,10 @@ impl Atelier {
 
     fn get(&self, id: &str) -> Result<Item, CoreError> {
         let mind = self.mind();
-        if let Some(item) = mind.items.get(id) {
-            return Ok(item.clone());
-        }
-        if let Some(canon) = alias_of(id) {
-            if let Some(item) = mind.items.get(canon) {
-                return Ok(item.clone());
-            }
-        }
-        Err(CoreError::NotFound(format!("atelier item {id}")))
+        mind.items
+            .get(id)
+            .cloned()
+            .ok_or_else(|| CoreError::NotFound(format!("atelier item {id}")))
     }
 
     pub fn view(&self) -> AtelierView {
@@ -1404,13 +1384,8 @@ impl Atelier {
         let (dir, title) = self.library.folder(project).await?;
         let _turn = self.writing.lock().unwrap();
         let mind = self.mind();
-        let resolved_id = if mind.items.contains_key(id) {
-            id
-        } else {
-            alias_of(id).unwrap_or(id)
-        };
         let mut order = Vec::new();
-        let mut todo = vec![resolved_id.to_owned()];
+        let mut todo = vec![id.to_owned()];
         while let Some(next) = todo.pop() {
             if order.contains(&next) {
                 continue;
@@ -1892,10 +1867,10 @@ mod tests {
                 _ => {}
             }
         }
-        assert!(a.file("rythme", "../polices/polices.ts").is_err());
+        assert!(a.file("rhythm", "../polices/polices.ts").is_err());
         assert_eq!(a.tidy().len(), 0, "{:?}", a.tidy());
         for words in ["montrer une quantité", "show a quantity"] {
-            assert_eq!(a.search(words, None, 3)[0].card.id, "matiere-de-points");
+            assert_eq!(a.search(words, None, 3)[0].card.id, "point-matter");
         }
         assert!(!a.root.join("composants").exists());
         // Its uses are written in the memory, never in the library.
@@ -1904,9 +1879,9 @@ mod tests {
             note: None,
             project: Some("Le pain".into()),
         };
-        let c = a.feedback("nuit-chaude", good).unwrap();
+        let c = a.feedback("warm-night", good).unwrap();
         assert_eq!((c.state, c.good), (AtelierState::Valide, 1));
-        assert!(!a.given.join("styles/nuit-chaude").join(JOURNAL).exists());
+        assert!(!a.given.join("styles/warm-night").join(JOURNAL).exists());
         std::fs::remove_dir_all(&root).unwrap();
     }
 
@@ -1928,33 +1903,33 @@ mod tests {
             );
             std::fs::write(to.join(JOURNAL), lines).unwrap();
         };
-        copy("nuit-chaude", "");
-        copy("papier-du-matin", "{\"ms\":3,\"act\":\"version\"}\n");
+        copy("warm-night", "");
+        copy("morning-paper", "{\"ms\":3,\"act\":\"version\"}\n");
         // An older version of the library, put there and never opened since.
-        let old = a.root.join("scripts/rythme");
+        let old = a.root.join("scripts/rhythm");
         std::fs::create_dir_all(&old).unwrap();
-        std::fs::write(old.join("rythme.md"), "---\nnom: Vieux rythme\n---\n").unwrap();
+        std::fs::write(old.join("rhythm.md"), "---\nnom: Vieux rythme\n---\n").unwrap();
         let line = format!("{{\"ms\":{},\"act\":\"cree\"}}\n", now_ms());
         std::fs::write(old.join(JOURNAL), line).unwrap();
         // The same, but written in by hand: its line is far older than its files.
-        let mine = a.root.join("scripts/dessin");
+        let mine = a.root.join("scripts/drawing");
         std::fs::create_dir_all(&mine).unwrap();
-        std::fs::write(mine.join("dessin.md"), "---\nnom: Mon dessin\n---\n").unwrap();
+        std::fs::write(mine.join("drawing.md"), "---\nnom: Mon dessin\n---\n").unwrap();
         std::fs::write(mine.join(JOURNAL), "{\"ms\":1,\"act\":\"cree\"}\n").unwrap();
         std::fs::write(
             a.root.join(".depart"),
-            "nuit-chaude\npapier-du-matin\ngrand-chiffre\nrythme\ndessin",
+            "warm-night\nmorning-paper\nbig-number\nrhythm\ndrawing",
         )
         .unwrap();
         assert_eq!(a.part_from_library().unwrap(), 2);
         let card = |id: &str| a.detail(id).unwrap().card;
-        assert!(card("nuit-chaude").given && card("nuit-chaude").uses == 1);
-        assert!(card("rythme").given && !card("dessin").given);
+        assert!(card("warm-night").given && card("warm-night").uses == 1);
+        assert!(card("rhythm").given && !card("drawing").given);
         // Made better by the AI: it belongs to the person.
-        assert!(!card("papier-du-matin").given);
+        assert!(!card("morning-paper").given);
         // Removed by the person: it does not come back.
-        assert_eq!(card("grand-chiffre").state, AtelierState::Archive);
-        assert!(a.root.join(FORMER).join("styles/nuit-chaude").is_dir());
+        assert_eq!(card("big-number").state, AtelierState::Archive);
+        assert!(a.root.join(FORMER).join("styles/warm-night").is_dir());
         assert_eq!(a.part_from_library().unwrap(), 0);
         std::fs::remove_dir_all(&root).unwrap();
     }
@@ -1971,11 +1946,11 @@ mod tests {
                     idea: Some("Un film de chrome liquide".into()),
                 })
                 .unwrap();
-            for id in ["rythme", "dessin"] {
+            for id in ["rhythm", "drawing"] {
                 a.take(id, &film.id).await.unwrap();
             }
             let dir = PathBuf::from(&film.path);
-            let scene = "import { arrive } from './atelier/rythme/rythme.ts';\nimport './atelier/dessin/dessin.ts';\nimport { eau } from './eau.ts';\n/** Une goutte de mercure qui tombe dans un bassin noir. */\nexport default function Goutte() { return null }\n";
+            let scene = "import { arrive } from './atelier/rhythm/rhythm.ts';\nimport './atelier/drawing/drawing.ts';\nimport { eau } from './eau.ts';\n/** Une goutte de mercure qui tombe dans un bassin noir. */\nexport default function Goutte() { return null }\n";
             std::fs::write(
                 dir.join("goutte.tsx"),
                 scene.to_owned() + &"// chute\n".repeat(80),
@@ -2000,11 +1975,11 @@ mod tests {
         );
         assert!(made.files.iter().any(|f| f == "eau.ts"));
         // Nobody said it was used: the films show it.
-        assert_eq!(a.detail("rythme").unwrap().card.uses, 2);
+        assert_eq!(a.detail("rhythm").unwrap().card.uses, 2);
         let tie = view
             .bonds
             .iter()
-            .find(|b| b.a == "dessin" && b.b == "rythme")
+            .find(|b| b.a == "drawing" && b.b == "rhythm")
             .unwrap();
         assert!((tie.force - 0.36).abs() < 1e-9);
         assert!(a.search("liquid mercury drop", None, 2)[0]

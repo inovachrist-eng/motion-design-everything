@@ -19,7 +19,7 @@ scene lieu "The place" 5s {
     src $assets.rue
     zoom 0.08
   }
-  layer mots-portes-par-la-voix {
+  layer voice-words {
     place bottom-left
     style { color #fff }
     phrase $data.faits.titre
@@ -50,7 +50,7 @@ Before choosing a music or an effect: `sound_find`, which answers with the ateli
 A ready-made component serves what many films share: depth, a sentence, a quantity. The picture people will remember, the one that only makes sense for this subject, is drawn by hand. Put it in a `.tsx` of the project, beside the ready components, or in a full page ([page.md](page.md)). Two films in a row with the same composition get noticed.
 
 ```tsx
-import { arrive } from './atelier/rythme/rythme.ts';
+import { arrive } from './atelier/rhythm/rhythm.ts';
 export default function Enseigne({ t, duree, couleur }: { t: number; duree: number; couleur: string }) {
   return <svg viewBox="0 0 1920 1080" style={{ position: 'absolute', inset: 0 }}>…</svg>;
 }

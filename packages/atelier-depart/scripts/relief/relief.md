@@ -11,6 +11,6 @@ besoin: []
 origine: Motion Studio
 ---
 
-`toile3d`, `programme`, `texture`, `camera`, `chemin`. A complete example: [[ruban-tisse]].
+`toile3d`, `programme`, `texture`, `camera`, `chemin`. A complete example: [[woven-ribbon]].
 
 A volume is beautiful when its normals are smooth and its shadows touch it. Thousands of small facets make noise, not relief.

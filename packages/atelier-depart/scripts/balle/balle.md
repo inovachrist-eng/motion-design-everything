@@ -7,7 +7,7 @@ resume-en: A smooth, lit ball, its shadow on the ground, its squash: a character
 mots: [balle, boule, sphere, rebond, personnage, ombre, ball, bounce, character, shadow]
 etat: essai
 version: 1
-besoin: [dessin]
+besoin: [drawing]
 origine: Motion Studio
 ---
 

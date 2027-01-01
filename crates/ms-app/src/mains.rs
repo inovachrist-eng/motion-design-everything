@@ -252,7 +252,7 @@ impl Outils for Mains {
         let is_3d = std::fs::read_to_string(self.film())
             .is_ok_and(|t| t.contains("scene-hdr") || t.contains("scene-3d"));
         if is_3d {
-            l.retain(|f| f.card.id != "finition");
+            l.retain(|f| f.card.id != "finish");
         }
         (!l.is_empty()).then(|| {
             format!(

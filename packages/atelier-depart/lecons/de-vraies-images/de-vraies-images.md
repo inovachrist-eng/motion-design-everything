@@ -12,4 +12,4 @@ origine: Motion Studio
 
 A film made of shapes and cards looks empty, even well animated. Before writing the scenes, list what the voice names (a place, a gesture, an object, a person) and look for a real image for each with `search_stock_media`.
 
-Keep the licence with the file. One strong image is better than four average ones. It comes alive with [[plans-en-profondeur]].
+Keep the licence with the file. One strong image is better than four average ones. It comes alive with [[depth-planes]].

@@ -35,4 +35,4 @@ The ready-made look is the sum: one colour per shape, even outline, no shadow, c
 - A pose involves the **whole** body: tilted by 5 to 10°, squashed or stretched, the shadow on the ground that follows. Moving an arm is not a pose.
 - A single model reused everywhere. Movement: [animation.md](animation.md); volume: [volume.md](volume.md).
 
-Drawn once, the object is animated in pieces and can serve thousands of times: `dessin` (atelier).
+Drawn once, the object is animated in pieces and can serve thousands of times: `drawing` (atelier).

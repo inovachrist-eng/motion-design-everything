@@ -20,4 +20,4 @@ origine: Motion Studio
 
 `cue 1.0s ./atelier/hydraulic-piston/hydraulic-piston.mp3 { volume -6dB }`
 
-Goes with: [[heavy-metal-clang]], [[ruban-tisse]], [[impulse-128]].
+Goes with: [[heavy-metal-clang]], [[woven-ribbon]], [[impulse-128]].

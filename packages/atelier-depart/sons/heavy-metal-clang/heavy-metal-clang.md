@@ -20,4 +20,4 @@ origine: Motion Studio
 
 `cue 1.0s ./atelier/heavy-metal-clang/heavy-metal-clang.mp3 { volume -6dB }`
 
-Goes with: [[sub-seismic-impact]], [[hydraulic-piston]], [[mot-qui-agit]].
+Goes with: [[sub-seismic-impact]], [[hydraulic-piston]], [[kinetic-word]].

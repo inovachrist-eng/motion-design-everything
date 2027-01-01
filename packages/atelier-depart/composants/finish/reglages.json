@@ -1,0 +1,8 @@
+{
+  "vignette": {"type": "nombre", "role": "Bords plus sombres", "defaut": 0.13, "min": 0, "max": 0.8},
+  "grain": {"type": "nombre", "role": "Grain d'image", "defaut": 0.05, "min": 0, "max": 0.4},
+  "cadence": {"type": "nombre", "role": "Changements de grain par seconde", "defaut": 24, "min": 1, "max": 60},
+  "bandes": {"type": "nombre", "role": "Bandes noires de cinéma, en part de la hauteur", "defaut": 0, "min": 0, "max": 0.2},
+  "repere": {"type": "texte", "role": "Un texte de repère en bas à gauche : chapitre, lieu"},
+  "color": {"type": "couleur", "role": "Couleur du repère", "defaut": "#ffffff"}
+}

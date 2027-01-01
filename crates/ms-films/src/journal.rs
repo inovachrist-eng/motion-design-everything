@@ -128,7 +128,7 @@ mod tests {
             tool: "atelier_search".into(),
             project: None,
             words: Some(words.into()),
-            items: Some(vec!["plans-en-profondeur".into()]),
+            items: Some(vec!["depth-planes".into()]),
             ok: None,
         };
         let a = Some("a".to_owned());

@@ -20,4 +20,4 @@ origine: Motion Studio
 
 `soundtrack ./atelier/urban-wind-ambience/urban-wind-ambience.mp3`
 
-Goes with: [[pulse-100]], [[sub-seismic-impact]], [[ruban-tisse]].
+Goes with: [[pulse-100]], [[sub-seismic-impact]], [[woven-ribbon]].

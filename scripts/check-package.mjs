@@ -77,7 +77,7 @@ try {
   need(Array.isArray(film.atelier) && film.atelier.length > 0, `l’atelier de départ propose : ${Array.isArray(film.atelier) ? film.atelier.map((a) => a.id).join(', ') : film.atelier}`);
   need((await call('atelier_search', { query: 'hippopotame' })).say, 'l’atelier dit quand il n’a rien de proche');
   need((await call('workspace', {})).program?.version, 'le programme dit sa version et son dossier');
-  const taken = await call('atelier_use', { id: 'mots-portes-par-la-voix', project_id: film.path });
+  const taken = await call('atelier_use', { id: 'voice-words', project_id: film.path });
   need(taken.items.length === 2 && taken.scene?.includes('phrase'), 'un composant de l’atelier entre dans le projet, avec une scène prête et ce dont il a besoin');
   const scene = (id, title, voiceover) => `scene ${id} "${title}" {\n  layout chapter-card\n  voiceover "${voiceover}"\n  content { title "${title}" }\n}`;
   const source = ['mde 5', 'title "Le pain lève"', 'direction { format 16:9, fps 30, theme light-editorial, syncMode voice }', scene('levure', 'La levure respire', 'La levure mange la farine, et elle respire.'), scene('four', 'Puis vient le four', 'Puis la chaleur du four fixe la mie.'),

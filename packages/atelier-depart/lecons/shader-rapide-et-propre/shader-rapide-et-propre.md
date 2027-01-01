@@ -29,4 +29,4 @@ origine: Motion Studio
 - A washed-out landscape: the haze. At 100 m, 0.003 lets things show, 0.007 erases.
 - A relief in the wrong place: the position turned inside the noise loop. Compute what depends on the place **before** the loop.
 
-The code that applies all this: [[monde-3d]]. Measure with `scripts/bench-3d.mjs` before keeping a change.
+The code that applies all this: [[world-3d]]. Measure with `scripts/bench-3d.mjs` before keeping a change.

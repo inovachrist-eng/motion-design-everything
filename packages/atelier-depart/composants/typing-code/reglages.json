@@ -1,0 +1,12 @@
+{
+  "code": {"type": "texte", "role": "Le vrai code, avec ses retours à la ligne (\\n). Douze lignes au plus se lisent bien", "requis": true, "exemple": "const film = prepare('moi.mp4');\nfilm.enleve('blancs');\nfilm.montre();"},
+  "start": {"type": "seconde", "role": "Seconde où l'écriture commence", "defaut": 0.3},
+  "speed": {"type": "nombre", "role": "Signes par seconde ; 0 : déjà écrit", "defaut": 34, "min": 0, "max": 400},
+  "regards": {"type": "liste", "role": "Les lignes à regarder, et quand : elles avancent, les autres reculent", "defaut": [], "de": {"type": "objet", "role": "Un regard", "champs": {"a": {"type": "seconde", "role": "Seconde, ou $voice.mot", "requis": true}, "lignes": {"type": "liste", "role": "Numéros des lignes, la première est 1", "requis": true, "min": 1, "de": {"type": "nombre", "role": "Ligne", "min": 1}}}}, "exemple": [{"a": 3, "lignes": [2]}]},
+  "size": {"type": "nombre", "role": "Hauteur des lettres en pixels ; d'office, la plus grande qui tient", "min": 18, "max": 160},
+  "x": {"type": "nombre", "role": "Bord gauche, de 0 à 1", "defaut": 0.08, "min": 0, "max": 0.9},
+  "y": {"type": "nombre", "role": "Milieu du code, de 0 à 1", "defaut": 0.46, "min": 0, "max": 1},
+  "width": {"type": "nombre", "role": "Largeur disponible, de 0 à 1 : 0,5 à côté d'une personne", "min": 0.1, "max": 1},
+  "inclinaison": {"type": "nombre", "role": "Combien le code se tient de biais ; 0 : à plat", "defaut": 1, "min": -3, "max": 3},
+  "colors": {"type": "objet", "role": "Couleurs à changer", "champs": {"mot": {"type": "couleur", "role": "Mots du langage et curseur"}, "texte": {"type": "couleur", "role": "Textes entre guillemets"}, "nombre": {"type": "couleur", "role": "Nombres"}, "remarque": {"type": "couleur", "role": "Remarques"}, "fonction": {"type": "couleur", "role": "Fonctions appelées"}, "constante": {"type": "couleur", "role": "true, null…"}, "signe": {"type": "couleur", "role": "Ponctuation"}, "reste": {"type": "couleur", "role": "Le reste"}}}
+}

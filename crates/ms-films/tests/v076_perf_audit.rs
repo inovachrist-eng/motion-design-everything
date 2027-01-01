@@ -1,4 +1,4 @@
-//! v0.7.6 audit tests for Atelier caching, feedback invalidation, and English ID aliases.
+//! v0.7.6 audit tests for Atelier caching, feedback invalidation, and English-only starter IDs.
 
 use ms_films::types::AtelierFeedback;
 use ms_films::{Atelier, Library, Places};
@@ -32,17 +32,27 @@ fn make_atelier(tag: &str) -> (PathBuf, Atelier) {
 }
 
 #[test]
-fn atelier_resolves_english_aliases_to_existing_items() {
-    let (data, atelier) = make_atelier("alias");
+fn atelier_indexes_english_ids_and_rejects_removed_french_ids() {
+    let (data, atelier) = make_atelier("english-only");
 
-    for (en, fr) in [("kinetic-word", "mot-qui-agit"), ("finish", "finition")] {
+    for (en, fr) in [
+        ("kinetic-word", "mot-qui-agit"),
+        ("finish", "finition"),
+        ("big-number", "grand-chiffre"),
+        ("drawing", "dessin"),
+        ("rhythm", "rythme"),
+        ("point-matter", "matiere-de-points"),
+        ("warm-night", "nuit-chaude"),
+        ("morning-paper", "papier-du-matin"),
+    ] {
         let got_en = atelier.detail(en).unwrap_or_else(|e| {
-            panic!("English alias '{en}' should resolve to '{fr}': {e}");
+            panic!("English id '{en}' should exist in atelier-depart: {e}");
         });
-        let got_fr = atelier.detail(fr).unwrap_or_else(|e| {
-            panic!("Legacy id '{fr}' should exist in atelier-depart: {e}");
-        });
-        assert_eq!(got_en.card.id, got_fr.card.id);
+        assert_eq!(got_en.card.id, en);
+        assert!(
+            atelier.detail(fr).is_err(),
+            "Removed French id '{fr}' must not resolve after English-only cleanup"
+        );
     }
 
     let _ = std::fs::remove_dir_all(&data);
@@ -57,7 +67,7 @@ fn atelier_search_cache_invalidates_after_feedback() {
     assert!(!first.is_empty());
 
     // Record feedback and confirm subsequent reads reflect updated counts immediately.
-    let before = atelier.detail("mot-qui-agit").expect("mot-qui-agit exists");
+    let before = atelier.detail("kinetic-word").expect("kinetic-word exists");
     let after = atelier
         .feedback(
             "kinetic-word",
@@ -67,14 +77,14 @@ fn atelier_search_cache_invalidates_after_feedback() {
                 project: Some("demo-project".into()),
             },
         )
-        .expect("feedback succeeds via English alias");
+        .expect("feedback succeeds via English id");
     assert_eq!(after.id, before.card.id);
     assert!(
         after.good >= before.card.good,
         "cached read after feedback must reflect updated state"
     );
 
-    let reread = atelier.detail("mot-qui-agit").expect("re-read exists");
+    let reread = atelier.detail("kinetic-word").expect("re-read exists");
     assert_eq!(reread.card.good, after.good);
 
     let _ = std::fs::remove_dir_all(&data);

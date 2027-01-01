@@ -16,7 +16,7 @@ scene foule "Foule comptée" 4s {
   cue 1.2s
   cue 2.6s
   transition { type cut, duration 0 }
-  layer foule-comptee {
+  layer counted-crowd {
     nombre $data.b.painsParJour
     formes [
       {
@@ -27,7 +27,7 @@ scene foule "Foule comptée" 4s {
     ]
     recul 0.8
   }
-  layer grand-chiffre {
+  layer big-number {
     place center
     valeur $data.b.painsParJour
     unite "pains par jour"
@@ -41,7 +41,7 @@ scene part "Part allumée" 4s {
   cue 1.2s
   cue 2.6s
   transition { type cut, duration 0 }
-  layer part-allumee {
+  layer lit-share {
     allumes $data.b.satisfaits
     formes [
       {
@@ -52,7 +52,7 @@ scene part "Part allumée" 4s {
     ]
     fond #10222e
   }
-  layer grand-chiffre {
+  layer big-number {
     place right
     style { color #f6f1e6 }
     valeur $data.b.satisfaits
@@ -71,7 +71,7 @@ scene rue "Rue qui s'ouvre" 4s {
   cue 1.2s
   cue 2.6s
   transition { type cut, duration 0 }
-  layer rue-qui-s-ouvre {
+  layer opening-street {
     nombre $data.b.boutiques
     vitrine [
       {
@@ -81,7 +81,7 @@ scene rue "Rue qui s'ouvre" 4s {
       { d "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", trait #f6dcae, epaisseur 5 }
     ]
   }
-  layer grand-chiffre {
+  layer big-number {
     place top-left
     style { color #f6f1e6 }
     valeur $data.b.boutiques
@@ -95,11 +95,11 @@ scene jours "Jours qui passent" 4s {
   cue 1.2s
   cue 2.6s
   transition { type cut, duration 0 }
-  layer jours-qui-passent {
+  layer passing-days {
     nombre $data.b.joursDeLevain
     parJour 1.1
   }
-  layer grand-chiffre {
+  layer big-number {
     place left
     style { color #f6f1e6 }
     valeur $data.b.joursDeLevain
@@ -116,7 +116,7 @@ scene points "Matière de points" 4s {
   layer background {
     color #10222e
   }
-  layer matiere-de-points {
+  layer point-matter {
     total 900
     grain 15
     regroupe 1.4
@@ -134,7 +134,7 @@ scene mots "Mots portés par la voix" 4s {
     toColor #274657
     angle 160
   }
-  layer mots-portes-par-la-voix {
+  layer voice-words {
     place center
     phrase "Le pain respire"
     fort respire
@@ -149,13 +149,13 @@ scene profondeur "Plans en profondeur" 4s {
   cue 1.2s
   cue 2.6s
   transition { type cut, duration 0 }
-  layer plans-en-profondeur {
+  layer depth-planes {
     avance 230
     plans [
       {
         z 800
         contenu {
-          use rue-qui-s-ouvre
+          use opening-street
           props {
             nombre $data.b.boutiques
             vitrine [
@@ -171,7 +171,7 @@ scene profondeur "Plans en profondeur" 4s {
       {
         z 180
         contenu {
-          use mots-portes-par-la-voix
+          use voice-words
           place gauche
           props { phrase "Six heures", taille 150, couleur #f6f1e6, largeur 520 }
           marge 225
@@ -190,12 +190,12 @@ scene orbite "Cartes en orbite" 4s {
     color #10222e
     toColor #274657
   }
-  layer cartes-en-orbite {
+  layer orbit-cards {
     etapes [{ a 0, devant 0 }, { a 1.4, devant 1 }, { a 2.8, devant 2 }]
     cartes [
-      { use jours-qui-passent, props { nombre 3 } }
+      { use passing-days, props { nombre 3 } }
       {
-        use foule-comptee
+        use counted-crowd
         props {
           nombre 240
           formes [
@@ -209,7 +209,7 @@ scene orbite "Cartes en orbite" 4s {
         }
       }
       {
-        use rue-qui-s-ouvre
+        use opening-street
         props {
           nombre $data.b.boutiques
           vitrine [

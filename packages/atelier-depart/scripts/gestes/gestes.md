@@ -7,7 +7,7 @@ resume-en: Real motion blur, shocks, squashes, randomness that is always the sam
 mots: [flou, mouvement, choc, hasard, graine, lettre, kinetic, blur, movement, shock, random, seed, letter]
 etat: essai
 version: 1
-besoin: [dessin]
+besoin: [drawing]
 origine: Motion Studio
 ---
 

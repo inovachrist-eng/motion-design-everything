@@ -91,8 +91,8 @@ it('gives the errors of the language with their line', async () => {
 });
 
 it('hands the scene of the atelier in the MDE language', () => {
-  const scene = readyScene('grand-chiffre', { valeur: { type: 'nombre', role: 'The number', requis: true, exemple: 92 }, taille: { type: 'nombre', role: 'Size' } } as never);
-  expect(scene).toBe('scene grand-chiffre "grand chiffre" 4s {\n  narrationMode silent\n  layer grand-chiffre {\n    valeur 92\n  }\n}');
+  const scene = readyScene('big-number', { valeur: { type: 'nombre', role: 'The number', requis: true, exemple: 92 }, size: { type: 'nombre', role: 'Size' } } as never);
+  expect(scene).toBe('scene big-number "big number" 4s {\n  narrationMode silent\n  layer big-number {\n    valeur 92\n  }\n}');
 });
 
 it('finds the twelve pictures around a second, at the pace of the film', () => {
@@ -105,10 +105,10 @@ it('finds the twelve pictures around a second, at the pace of the film', () => {
 });
 
 it('asks an opinion only on the items the film shows', () => {
-  for (const id of ['ruban-tisse', 'rythme', 'oublie']) fs.mkdirSync(path.join(root, 'atelier', id), { recursive: true });
-  fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify({ scenes: [{ layers: [{ use: 'ruban-tisse' }, { use: './moi.tsx' }] }] }));
-  fs.writeFileSync(path.join(root, 'moi.tsx'), "import { arrive } from './atelier/rythme/rythme.ts';");
-  expect(atelierItemsOf(root)).toEqual(['rythme', 'ruban-tisse'].sort());
+  for (const id of ['woven-ribbon', 'rhythm', 'oublie']) fs.mkdirSync(path.join(root, 'atelier', id), { recursive: true });
+  fs.writeFileSync(path.join(root, 'film.json'), JSON.stringify({ scenes: [{ layers: [{ use: 'woven-ribbon' }, { use: './moi.tsx' }] }] }));
+  fs.writeFileSync(path.join(root, 'moi.tsx'), "import { arrive } from './atelier/rhythm/rhythm.ts';");
+  expect(atelierItemsOf(root)).toEqual(['rhythm', 'woven-ribbon'].sort());
 });
 
 it('shares only a finished video of the project', async () => {

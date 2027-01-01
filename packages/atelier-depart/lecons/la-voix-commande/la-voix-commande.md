@@ -12,4 +12,4 @@ origine: Motion Studio
 
 Write and record the voice first, then place the pictures on the words with `MDE.at('mot')`. A picture a tenth of a second early looks right; late, it looks wrong.
 
-See [[mots-portes-par-la-voix]].
+See [[voice-words]].
