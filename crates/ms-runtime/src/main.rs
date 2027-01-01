@@ -293,6 +293,20 @@ fn main() {
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let exe = std::env::current_exe().unwrap_or_default();
     let places = Places::find(&exe, cli.data_dir.clone(), cli.workspace.clone());
+    if let Some(dossier) = places.tools.as_ref().and_then(|t| t.parent()) {
+        match ms_maj::place::marque_tentative_ou_restaure(dossier) {
+            Ok(true) => tracing::warn!(
+                folder = %dossier.display(),
+                "updates: previous version crashed on startup; rolled back to .ancien"
+            ),
+            Ok(false) => {}
+            Err(e) => tracing::warn!(
+                error = %e,
+                folder = %dossier.display(),
+                "updates: startup rollback check failed"
+            ),
+        }
+    }
     places.use_tools();
 
     if cli.headless {

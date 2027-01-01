@@ -3125,6 +3125,7 @@ dependencies = [
  "ms-core",
  "ms-db",
  "ms-films",
+ "ms-maj",
  "ms-metrics",
  "ms-worker-host",
  "tokio",

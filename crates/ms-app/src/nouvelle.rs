@@ -161,17 +161,19 @@ impl Nouveautes {
         self.etat = Etat::Cherche;
         (self.cache, self.manuel) = (false, manuel);
         let (envoi, recu) = channel();
-        let (ici, dossier, canal, ctx) = (
+        let (ici, dossier, canal, miroir, ctx) = (
             self.ici.clone(),
             self.dossier.clone(),
             self.reglage.canal,
+            self.reglage.miroir(),
             ctx.clone(),
         );
         std::thread::spawn(move || {
-            let _ = envoi.send(Message::Trouve(offre::cherche_pour_canal(
+            let _ = envoi.send(Message::Trouve(offre::cherche_avec_source(
                 &ici,
                 dossier.as_deref(),
                 canal,
+                miroir.as_deref(),
             )));
             ctx.request_repaint();
         });
@@ -965,6 +967,7 @@ mod tests {
             notes: "notes".into(),
             page: "https://example.invalid/release".into(),
             maniere: Maniere::Page(Pourquoi::SansListe),
+            source_miroir: None,
         }
     }
     /// Gives the messages to the window, as the drawing of a frame does. `pilote`: no check by itself.
