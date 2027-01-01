@@ -339,7 +339,7 @@ impl Nuee {
         let mut tour = suit(trois(&self.tourne), &|c| {
             c.tourne.as_ref().map(|_| trois(&c.tourne))
         });
-        tour.y += self.toupie.unwrap_or(0.) * t;
+        tour += trois(&self.toupie) * t;
         let place = suit(Vec3::from(self.position.unwrap_or_default()), &|c| {
             c.position.map(Vec3::from)
         });
