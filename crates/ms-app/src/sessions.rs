@@ -279,11 +279,11 @@ impl PageSessions {
                         return;
                     };
 
-                    // Live summary metric cards (4 cards)
+                    // Live summary metric cards (4 base cards + optional frame percentiles / VRAM peak)
                     if let Some(meta) = self.sessions.iter().find(|s| s.session_id == sel_id) {
                         ui.horizontal_wrapped(|ui| {
                             let gpu = meta.gpu_backend.as_deref().unwrap_or("N/A");
-                            let cards = [
+                            let mut cards = vec![
                                 (
                                     l("Durée", "Duration"),
                                     format!("{:.1} s", meta.duration_ms as f64 / 1000.0),
@@ -306,6 +306,15 @@ impl PageSessions {
                                     ),
                                 ),
                             ];
+                            if let Some(value) = format_frame_percentiles(meta) {
+                                cards.push((
+                                    l("Temps d'image (P50/95/99)", "Frame time (P50/95/99)"),
+                                    value,
+                                ));
+                            }
+                            if let Some(value) = format_vram_peak(meta) {
+                                cards.push((l("VRAM pic", "Peak VRAM"), value));
+                            }
                             for (title, val) in cards {
                                 Frame::new()
                                     .fill(t.surface)
@@ -625,5 +634,79 @@ impl PageSessions {
                     }
                 });
         });
+    }
+}
+
+fn format_frame_percentiles(meta: &SessionMeta) -> Option<String> {
+    let (p50, p95, p99) = (meta.frame_p50_ms?, meta.frame_p95_ms?, meta.frame_p99_ms?);
+    if meta.frames_measured > 0 {
+        Some(format!(
+            "P50 {p50:.1} · P95 {p95:.1} · P99 {p99:.1} ms ({})",
+            meta.frames_measured
+        ))
+    } else {
+        Some(format!("P50 {p50:.1} · P95 {p95:.1} · P99 {p99:.1} ms"))
+    }
+}
+
+fn format_vram_peak(meta: &SessionMeta) -> Option<String> {
+    let vram = meta.gpu_vram_peak_mb?;
+    Some(format!("{vram:.0} {}", l("Mo", "MB")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_meta() -> SessionMeta {
+        SessionMeta {
+            session_id: "2027-01-01_10-00-00__OK".into(),
+            app_version: "0.7.7".into(),
+            os: "windows".into(),
+            arch: "x86_64".into(),
+            started_at: "2027-01-01T10:00:00Z".into(),
+            ended_at: Some("2027-01-01T10:01:00Z".into()),
+            duration_ms: 60_000,
+            status: "OK".into(),
+            cpu_threads: 4,
+            ram_total_mb: 8192,
+            ram_available_start_mb: 4096,
+            gpu_backend: Some("Dx12".into()),
+            adapter_name: None,
+            device_type: None,
+            ram_peak_mb: 512,
+            ram_available_end_mb: 3584,
+            redraw_count: 10,
+            video_exports_count: 0,
+            slow_sql_count: 0,
+            frame_p50_ms: None,
+            frame_p95_ms: None,
+            frame_p99_ms: None,
+            frames_measured: 0,
+            gpu_vram_peak_mb: None,
+            warn_count: 0,
+            error_count: 0,
+            log_bytes: 0,
+            folded_bytes: 0,
+        }
+    }
+
+    #[test]
+    fn optional_telemetry_cards_omit_missing_values() {
+        let mut meta = sample_meta();
+        assert_eq!(format_frame_percentiles(&meta), None);
+        assert_eq!(format_vram_peak(&meta), None);
+
+        meta.frame_p50_ms = Some(8.2);
+        meta.frame_p95_ms = Some(15.4);
+        meta.frame_p99_ms = Some(22.1);
+        meta.frames_measured = 120;
+        meta.gpu_vram_peak_mb = Some(640.4);
+
+        assert_eq!(
+            format_frame_percentiles(&meta).as_deref(),
+            Some("P50 8.2 · P95 15.4 · P99 22.1 ms (120)")
+        );
+        assert!(format_vram_peak(&meta).unwrap().starts_with("640 "));
     }
 }

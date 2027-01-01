@@ -11,10 +11,10 @@ pub use profiling::{
 };
 pub use session::Session;
 pub use sessions::{
-    build_ai_pack, build_ai_pack_scoped, diff_sessions, format_folder_stamp, get_or_generate_svg,
-    list_sessions, read_session_folded, read_session_folded_scoped, read_session_log,
-    read_session_meta, recover_crashed_sessions, resolve_session_dir, validate_session_id,
-    ActiveSession, AiPack, SessionMeta,
+    build_ai_pack, build_ai_pack_scoped, compute_frame_percentiles, diff_sessions,
+    format_folder_stamp, get_or_generate_svg, list_sessions, read_session_folded,
+    read_session_folded_scoped, read_session_log, read_session_meta, recover_crashed_sessions,
+    resolve_session_dir, validate_session_id, ActiveSession, AiPack, SessionMeta,
 };
 
 use ms_core::{
