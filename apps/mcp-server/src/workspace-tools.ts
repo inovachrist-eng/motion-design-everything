@@ -257,6 +257,60 @@ export function registerWorkspaceTools(server: McpServer): void {
     } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
+  server.tool('remux_audio', 'Fast audio-only remux into an existing MP4 using FFmpeg stream copy (-c:v copy) so audio tweaks finish in ~1 second without re-rendering video frames.', {
+    project: z.string().min(1).describe('Id of the project, or full path of its folder'),
+    video: z.string().min(1).describe('Existing MP4 inside the project, e.g. sorties/v01.mp4'),
+    audio: z.string().min(1).describe('Mixed audio file (WAV/AAC/MP3) inside the project'),
+    out: z.string().min(1).describe('Output MP4 path inside the project, e.g. sorties/v01-remux.mp4'),
+  }, async ({ project, video, audio, out }) => {
+    try {
+      const root = await folderOf(project);
+      if (!/\.mp4$/i.test(out.trim())) throw new Error(`out must be an .mp4 file (not ${out}).`);
+      refuseWhatIsNotWritten([out]);
+      const videoAbs = fileIn(root, video);
+      const audioAbs = fileIn(root, audio);
+      const outAbs = fileIn(root, out);
+      if (path.resolve(videoAbs) === path.resolve(outAbs)) {
+        throw new Error('out must be a different file from video.');
+      }
+      fs.mkdirSync(path.dirname(outAbs), { recursive: true });
+      const started = Date.now();
+      await runExecFile('ffmpeg', [
+        '-y', '-hide_banner', '-loglevel', 'error',
+        '-i', videoAbs,
+        '-i', audioAbs,
+        '-map', '0:v:0',
+        '-map', '1:a:0',
+        '-c:v', 'copy',
+        '-c:a', 'aac',
+        '-b:a', '192k',
+        '-shortest',
+        '-movflags', '+faststart',
+        outAbs,
+      ], { timeout: 60_000 });
+      const elapsed_ms = Date.now() - started;
+      const bytes = fs.statSync(outAbs).size;
+      return reply({ ok: true, out, bytes, elapsed_ms, video_copied: true });
+    } catch (e) {
+      return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true);
+    }
+  });
+
+  server.tool('preview_audio', 'Extract and inspect the audio track (or standalone WAV/MP3) without rendering video frames: returns LUFS, true peak, silences, low/high hits, and 5 key timestamps.', {
+    project: z.string().min(1).describe('Id of the project, or full path of its folder'),
+    path: z.string().min(1).describe('Audio or video file inside the project, e.g. voix/mix.wav or sorties/v01.mp4'),
+  }, async ({ project, path: name }) => {
+    try {
+      const root = await folderOf(project);
+      const target = fileIn(root, name);
+      const started = Date.now();
+      const heard = await soundOf(target);
+      return reply({ ok: true, path: name, elapsed_ms: Date.now() - started, ...heard });
+    } catch (e) {
+      return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true);
+    }
+  });
+
   server.tool('analyze_rhythm', 'Hear the tempo of a piece of music: beats per minute, the second of each beat, and the strongest hits. Put bpm in direction.bpm of film.mdsl: every component then receives temps, the beat of the film. bpm is null when no steady beat is heard.', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav'),
   }, async ({ project, path: name }) => {

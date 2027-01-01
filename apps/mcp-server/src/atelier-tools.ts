@@ -41,11 +41,15 @@ export const readyScene = (id: string, rules: Rules) => sceneToMdsl({
 const NEAR = 0.25;
 export const NOTHING_NEAR = 'Nothing close in the atelier: draw it yourself, then keep it with atelier_save. Other possible words: the gesture (burst, weave, flow, spin) rather than the subject.';
 
-/** What the atelier already has for these words. */
-export async function known(words: string, limit = 6, of?: string) {
-  const query = new URLSearchParams({ q: words, limit: String(limit), ...(of ? { kind: of } : {}) });
+/** What the atelier already has for these words. By default hides project-specific `candidat` items. */
+export async function known(words: string, limit = 6, of?: string, includeCandidates = false) {
+  const query = new URLSearchParams({ q: words, limit: String(includeCandidates ? limit : Math.min(50, limit * 3)), ...(of ? { kind: of } : {}) });
   const found = await apiRequest<{ card: Card; score: number; why: string }[]>(`/api/atelier/search?${query}`);
-  return found.filter((f) => !words.trim() || f.score >= NEAR).map((f) => short(f.card, f.why));
+  return found
+    .filter((f) => !words.trim() || f.score >= NEAR)
+    .filter((f) => includeCandidates || f.card.state !== 'candidat')
+    .slice(0, limit)
+    .map((f) => short(f.card, f.why));
 }
 
 /** What a function takes and gives back: from its first parenthesis to the one that closes it, then its type. */
@@ -126,11 +130,12 @@ export function deduplicateTakenItems<T extends { id: string }>(
 }
 
 export function registerAtelierTools(server: McpServer): void {
-  server.tool('atelier_search', 'Search the long memory of the person, which fills by itself from their projects, and the library of the program, in French or in English: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Do it before making anything: what exists may be reused or improved. An item with from_json is set from film.mdsl: no code to read or write. State candidat: written by hand for the project in made_for, never made general; take it to start from its code, then atelier_save with the same id once it serves any subject. Returns the closest items and those linked to them; without words, the liveliest ones.', {
+  server.tool('atelier_search', 'Search the long memory of the person and the validated library, in French or in English: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Returns validated library items by default; pass include_candidates: true to also explore project-specific prototypes (state: candidat).', {
     query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
-  }, async ({ query, kind, limit }) => {
+    include_candidates: z.boolean().optional().describe('Include ungeneralized candidat prototypes (default false)'),
+  }, async ({ query, kind, limit, include_candidates }) => {
     try {
-      const found = await known(query ?? '', limit ?? 8, kind);
+      const found = await known(query ?? '', limit ?? 8, kind, include_candidates ?? false);
       return reply(found.length ? found : { found: [], say: NOTHING_NEAR });
     } catch (e) {
       return reply({ ok: false, error: String(e instanceof Error ? e.message : e) }, true);

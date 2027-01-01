@@ -54,6 +54,7 @@ list_templates free
 list_voices free
 list_workspaces free
 more_tools free
+preview_audio free
 preview_mde_scenes free
 produce_video_pipeline free
 project_create free
@@ -72,6 +73,7 @@ project_share free
 project_write free
 query_mde_capabilities free
 read_webpage note
+remux_audio free
 render_contact_sheet free
 render_html_video free
 render_mde_project free

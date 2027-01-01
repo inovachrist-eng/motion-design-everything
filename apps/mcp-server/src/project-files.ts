@@ -130,6 +130,44 @@ export function isProgramFile(name: string): boolean {
     || (base.endsWith('.json') && (base.startsWith('film.old-') || base.includes('.film.old-')));
 }
 
+/** Runs `tsc --noEmit` on written `.ts`/`.tsx` files when TypeScript is available (no network, fast local check). */
+export async function typecheckWrittenTs(root: string, written: string[]): Promise<string[]> {
+  const tsFiles = written
+    .filter((rel) => /\.(tsx?|mts|cts)$/i.test(rel) && !rel.endsWith('.d.ts'))
+    .map((rel) => path.join(root, rel))
+    .filter((abs) => fs.existsSync(abs));
+  if (!tsFiles.length) return [];
+  const tscCandidates = [
+    path.join(repo, 'node_modules', 'typescript', 'bin', 'tsc'),
+    path.join(process.cwd(), 'node_modules', 'typescript', 'bin', 'tsc'),
+  ];
+  const tscBin = tscCandidates.find((p) => fs.existsSync(p));
+  if (!tscBin) return [];
+  try {
+    await run(process.execPath, [
+      tscBin,
+      '--noEmit',
+      '--skipLibCheck',
+      '--jsx', 'react-jsx',
+      '--moduleResolution', 'bundler',
+      '--module', 'esnext',
+      '--target', 'es2022',
+      '--strict', 'false',
+      '--allowJs',
+      ...tsFiles,
+    ], { cwd: root, timeout: 30_000, maxBuffer: 4e6 });
+    return [];
+  } catch (err) {
+    const out = `${(err as { stdout?: string }).stdout ?? ''}\n${(err as { stderr?: string }).stderr ?? ''}`;
+    const lines = out
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && /error TS\d+/.test(l))
+      .slice(0, 12);
+    return lines.length ? lines : [];
+  }
+}
+
 /** What an AI never writes: film.json, which the program makes, and the promises, which are the person's. */
 export function refuseWhatIsNotWritten(names: string[]): void {
   // Windows forgets the dots and the spaces at the end of a name, and what follows `:` is an ADS stream.
@@ -427,7 +465,20 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     const root = await folderOf(project);
     refuseWhatIsNotWritten(files.map((f) => f.path));
     const written = writeFiles(root, files);
-    return [text({ written, film: await checkSource(root) })];
+    const tsErrors = await typecheckWrittenTs(root, written);
+    const film = await checkSource(root);
+    if (tsErrors.length) {
+      return [text({
+        written,
+        ts_errors: tsErrors,
+        film: {
+          ...film,
+          ok: false,
+          errors: [...tsErrors, ...((Array.isArray(film.errors) ? film.errors : []) as string[])],
+        },
+      })];
+    }
+    return [text({ written, film })];
   }));
 
   server.tool('project_read', 'Read a file of a project. A picture is returned as a picture, light enough to be looked at; full: true gives it whole, three times heavier, for a doubt on a detail.', { project, path: z.string().min(1), full: z.boolean().optional() }, ({ project, path: name, full }) => answer(async () => {
