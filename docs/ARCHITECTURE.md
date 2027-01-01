@@ -17,6 +17,7 @@ Motion Studio adopts an architecture with **two complementary planes**:
 2. **Render Plane (Node.js, started by the program for one task, then closed)**
    - `scripts/render-artistique.mjs` and `packages/artistique` draw a film; `packages/mde-*` hold the long-film engine, the browser it draws in and the check of a film.
    - The 3D engine is ours, in Rust (`crates/ms-scene`), kept open for a whole film. FFmpeg encodes and assembles.
+   - Pure declarative 2D scenes (`text`, `shape`, `mask`, `image` with no custom TSX/HTML/React, 3D/HDR, or unsupported effects) automatically take the optional zero-Chromium `ms-2d` fast-path (`crates/ms-2d`, `--stdin` JSONL protocol) inside `scripts/render-artistique.mjs` whenever the `ms-2d` binary is present (and not disabled via `MDE_DISABLE_MS2D=1` / `MDE_MS_2D=0`). Otherwise, rendering falls back cleanly to Chromium with no change in output contract.
    - `apps/mcp-server`: the tools an AI uses, over the API of the program.
 
 ## 2. Local Security
