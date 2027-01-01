@@ -147,3 +147,10 @@ A linked memory, shared by all the projects. The lists are short: the AI opens i
 - `project_render_status` and `project_export` cap `wait_sec` at `150 s` (recommended `110 s`) with compact progress fields.
 - `check_sound` removes the 16-hit cap (512 max), detects `t = 0.0 s` hits, checks true peak `> -1.0 dBTP`, and includes per-scene `cues`.
 - `GET /api/videos/{video_id}/compare` falls back to modern `film_renders` when no legacy `videos` row exists.
+
+### Brand Packs REST API (0.7.7)
+
+- `GET /api/brands`: lists the four built-in starter Brand Packs (`tech-dark`, `editorial-light`, `saas-clean`, `luxury-gold`) plus custom packs stored under `<data_dir>/brands/<id>.json`.
+- `GET /api/brands/{id}`: returns the Brand Pack along with its generated English MDSL `mdsl_direction` block (`direction { ... }`).
+- `POST /api/brands`: validates (strict slug ID, hex palette colors, safe typography names) and persists a custom Brand Pack; refuses overwriting built-in packs with HTTP `400`.
+- `DELETE /api/brands/{id}`: deletes a custom Brand Pack; refuses deleting built-in packs with HTTP `400` and rejects path-traversal IDs with HTTP `400`.

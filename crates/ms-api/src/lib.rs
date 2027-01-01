@@ -1,6 +1,7 @@
 //! Local HTTP/WebSocket/SSE API bound to 127.0.0.1.
 
 mod atelier;
+mod brands;
 mod films;
 mod langage;
 mod sessions;
@@ -93,6 +94,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/tts/synthesize", post(synthesize_tts_handler))
         .route("/audio/{filename}", get(serve_audio_file))
         .merge(films::routes())
+        .merge(brands::routes())
         .merge(atelier::routes())
         .merge(langage::routes())
         .merge(sessions::routes())
@@ -913,5 +915,143 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(evil_res.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn brands_api_lists_gets_saves_deletes_and_guards_builtins() {
+        let app = test_router().await;
+
+        let list_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(list_res.status(), StatusCode::OK);
+        let list_bytes = axum::body::to_bytes(list_res.into_body(), 100_000)
+            .await
+            .unwrap();
+        let list: Vec<serde_json::Value> = serde_json::from_slice(&list_bytes).unwrap();
+        assert_eq!(list.len(), 4);
+
+        let get_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands/tech-dark")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(get_res.status(), StatusCode::OK);
+        let get_bytes = axum::body::to_bytes(get_res.into_body(), 100_000)
+            .await
+            .unwrap();
+        let detail: serde_json::Value = serde_json::from_slice(&get_bytes).unwrap();
+        assert_eq!(detail["id"], "tech-dark");
+        assert!(detail["mdsl_direction"]
+            .as_str()
+            .unwrap()
+            .starts_with("direction {"));
+
+        let del_builtin = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::DELETE)
+                    .uri("/api/brands/tech-dark")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(del_builtin.status(), StatusCode::BAD_REQUEST);
+
+        let bad_slug = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands/..%2Fsecret")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_slug.status(), StatusCode::BAD_REQUEST);
+
+        let create_body = serde_json::json!({
+            "id": "studio-custom",
+            "name": "Studio Custom",
+            "description": "Custom test pack",
+            "theme": "dark",
+            "palette": {
+                "primary": "#10B981",
+                "secondary": "#34D399",
+                "accent": "#F59E0B",
+                "background": "#052E16",
+                "surface": "#064E3B",
+                "text": "#ECFDF5"
+            },
+            "typography": {
+                "heading": "Inter",
+                "body": "Inter",
+                "mono": "JetBrains Mono"
+            },
+            "motion": "editorial"
+        });
+        let create_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/brands")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(create_body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(create_res.status(), StatusCode::CREATED);
+
+        let get_custom = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands/studio-custom")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(get_custom.status(), StatusCode::OK);
+
+        let del_custom = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::DELETE)
+                    .uri("/api/brands/studio-custom")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(del_custom.status(), StatusCode::NO_CONTENT);
+
+        let missing_after_del = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands/studio-custom")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing_after_del.status(), StatusCode::NOT_FOUND);
     }
 }
