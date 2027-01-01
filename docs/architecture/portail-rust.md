@@ -27,7 +27,7 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | --- | --- |
 | Home, each film as a glass folder | Written |
 | Workspace: the film takes the space, the chat bar is at the bottom | Written |
-| Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end, auto-fold sidebar in Montage (restored on exit), clickable layer selection synced between timeline & scene panel with Layer Inspector | Written. The recorded voice does not follow the shots |
+| Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end, auto-fold sidebar in Montage (restored on exit), clickable layer selection synced between timeline & scene panel with Layer Inspector (keyframe/lock/mute indicators and actions), per-track M/S/L pills + global audio gain readout, isolated `MM:SS.d` timecode, active shot badge, quick zoom (`-` / `Fit` / `+`), audio mute toggle, atomic `edition.rs` command contract & undo/redo | Written. The recorded voice does not follow the shots |
 | Chat: thinking, steps, sub-agents, permission, connection | Written. Tried with Antigravity on 29 December 2026: a title from the atelier added in 33 s, one permission asked |
 | Models page: 29 AIs, keys, exact model, usage | Written. The real Antigravity gave its 8 models and accepted the change |
 | "Tools of the AI" page: skills, MCP servers, plugins, automatic steps | Written (`outils.rs`). Skills and servers not yet tried with a real AI at work on a film |
