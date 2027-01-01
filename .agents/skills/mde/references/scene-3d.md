@@ -11,7 +11,7 @@ scene salle 6s {
     camera forward
   }
   layer ./titre.tsx {
-    texte "The hall of a hundred columns"
+    text "The hall of a hundred columns"
   }
 }
 ```
@@ -65,7 +65,7 @@ object photo { image $assets.rue, size [3, 2, 0.05], position [-3, 1.5, 0], rota
 - **`size`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height. Use `anchor` (`bottom` or `center`) or `pivot [x, y, z]` to control the rotation/scaling origin.
 - **`material`**: `plaster`, `matte`, `plastic`, `black`, `sand`, `snow`, `sandstone`, `limestone`, `granite`, `marble`, `gold`, `copper`, `metal`, `rock`, `grey-stone`, `earth`, `water`, `facade`, `mountain`, `image`, `screen`, `linen`, `night`, `turquoise`, `red`, `wood`, `bark`, `leaf`, `grass`, `meadow`, `street`, `polished`, `flame`, `lamp`, `tile`, `paving`, `skin`. Your own: `{ name matte, color #c33, gloss 0.4, reflection 0.2, relief 0.1, glow 0 }`. `color` alone tints the object.
 - **Several**: `repeat` with `count` (or `[x, y, z]`), `step` in rows, `area` at random, `circle` in a circle, `corridor` to keep a passage, `seed` for another randomness.
-- **Move**: `keyframes` (`[{ at 1, position […], rotate 90, size 1.2 }, …]`, or one `keyframe 1s { … }` each), `spin`, `float`, `walk` (metres per second), `appear`, and `from`, `to` to show only for a while. `"$voice.mot"` aligns a moment on the voice. In a keyframe, `size` is a number or `[x, y, z]` to squash or stretch on one axis.
+- **Move**: `keyframes` (`[{ at 1, position […], rotate 90, size 1.2 }, …]`, or one `keyframe 1s { … }` each), `spin` (scalar deg/s around the **Y axis only**; use `rotate` or `keyframe` for X/Z), `float`, `walk` (metres per second), `appear`, and `from`, `to` to show only for a while. `"$voice.mot"` aligns a moment on the voice. In a keyframe, `size` is a number or `[x, y, z]` to squash or stretch on one axis.
 
 ## Making it beautiful
 
@@ -77,4 +77,4 @@ object photo { image $assets.rue, size [3, 2, 0.05], position [-3, 1.5, 0], rota
 - A whole film in 3D is tiring. It serves where filming is impossible: a vanished place, the inside of a thing, an impossible journey.
 - Text in volume: no. The title goes in a layer, it stays sharp. For pure-Rust 2D overlays without Chromium, `calques_2d` accepts `text`, `shape`, and `mask` layers rendered directly by `ms-2d`.
 
-The rest, light and focal lengths: [volume.md](volume.md). Movements: [camera.md](camera.md).
+The rest, light and focal lengths: [volume.md](volume.md). Movements: [camera.md](camera.md). Auto-generated enums and limits: [ref-scene-3d.md](ref-scene-3d.md).

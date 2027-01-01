@@ -48,6 +48,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { key: '${{ matrix.nom }}' }
       - run: cargo test ${{ matrix.quoi }}
+      - if: matrix.nom == 'programme'
+        run: cargo test --locked -p ms-scene --test reference
 
   outils:
     name: Outils de l'IA et documentation
