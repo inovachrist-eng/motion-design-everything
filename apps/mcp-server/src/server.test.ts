@@ -57,9 +57,11 @@ describe('Motion Studio MCP Server helpers', () => {
       const few = await names();
       // Each one is paid at every question. The three that list, read and open a project let an AI find the right film.
       // The two of the sound (find, keep) give every film real sounds, from the atelier or the free catalogues.
-      expect(few.length).toBeLessThanOrEqual(28);
+      // Five essential QA/audio tools (preview_audio, remux_audio, check_film_sound, audit_mp4_output, search_icons)
+      // are also exposed directly in light mode to eliminate extra more_tools round-trips.
+      expect(few.length).toBeLessThanOrEqual(33);
       expect(few).toEqual(expect.arrayContaining(['project_list', 'project_get', 'project_open', 'project_geo']));
-      expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'sound_find', 'sound_keep', 'more_tools']));
+      expect(few).toEqual(expect.arrayContaining(['project_create', 'atelier_use', 'check_sound', 'check_film_sound', 'preview_audio', 'remux_audio', 'audit_mp4_output', 'search_icons', 'sound_find', 'sound_keep', 'more_tools']));
       const say = async (args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name: 'more_tools', arguments: args })).content as { text: string }[])[0]!.text);
       const families = await say({}) as Record<string, string[]>;
       const firstFamily = Object.keys(families)[0]!;
@@ -86,14 +88,14 @@ describe('Motion Studio MCP Server helpers', () => {
       const file = path.join(data, 'mcp-families.json');
       const old = Date.now() - UNLOCK_KEEP_MS - 1000;
       fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.keys(families).map((f) => [f, old]))));
-      expect(await again()).toBeLessThanOrEqual(28);
+      expect(await again()).toBeLessThanOrEqual(33);
       // The list without times of 0.7.6 opens nothing.
       fs.writeFileSync(file, JSON.stringify(Object.keys(families)));
-      expect(await again()).toBeLessThanOrEqual(28);
+      expect(await again()).toBeLessThanOrEqual(33);
       // Future timestamps (clock skew) open nothing.
       const future = Date.now() + 60_000;
       fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.keys(families).map((f) => [f, future]))));
-      expect(await again()).toBeLessThanOrEqual(28);
+      expect(await again()).toBeLessThanOrEqual(33);
 
       // Unlocking a second family preserves the first family's original timestamp and prunes future/expired entries.
       const familyKeys = Object.keys(families);

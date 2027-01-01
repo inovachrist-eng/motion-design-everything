@@ -41,6 +41,10 @@
 - Structured logging of each MCP call (tool, duration, response size, success/error) in `agent_sessions`.
 - Every tool is listed with its class in `schemas/mcp-tools.txt` (`free`, `note`, `ask`): the window asks before a tool that is not there (`crates/ms-agents/src/permis.rs`), and `tools-list.test.ts` fails when a tool is added to the server without its line.
 - `analyze_fft` writes its spectrum only in a `.json` of data (`donnees/audio-fft.json` by default): never `film.json`, `film.mdsl`, the promises or what the program keeps (`refuseWhatIsNotWritten`).
+- `project_write` runs `tsc --noEmit` on written `.ts`/`.tsx` files when TypeScript is installed, returning line/column errors cleanly inside `ts_errors` and `film.errors`.
+- `atelier_search` returns validated library items by default; pass `include_candidates: true` to explore ungeneralized `candidat` prototypes.
+- `preview_audio` analyzes audio tracks without rendering video; `remux_audio` swaps audio into an existing MP4 via `-c:v copy` without re-rendering frames.
+- Essential film QA tools (`preview_audio`, `remux_audio`, `check_film_sound`, `audit_mp4_output`, `search_icons`) are exposed directly in light mode (`FOR_A_FILM`).
 - Light mode: a family opened with `more_tools` keeps its own 3-hour expiry timestamp across a restart of the server (`mcp-families.json` in the data folder; unlocking another family does not extend earlier ones, and expired or future clock-skew timestamps are pruned), then closes by itself. Kept for ever, it gave every later film all the tools at each question.
 
 
