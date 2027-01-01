@@ -165,7 +165,8 @@ Not done yet: one name for the program on screen and in the README ("Motion Stud
 ## 0.7.7: what the AI of the window may do
 
 - **An unknown tool of Motion Studio waits for a yes** (`permis::outil`). Each tool of the server has its class in `schemas/mcp-tools.txt` (`free`, `note`, `ask`), read by the window and checked against the server by `apps/mcp-server/src/tools-list.test.ts`: a new tool that is not written there asks before it runs.
-- **Plugins only over `https://`** (`catalogue::adresse_sure`): in plain `http://` anyone on the network could change the list, and with it the fingerprint the archive is checked against. A signature of the catalogue itself is in `docs/plan-apres-0.7.7.md`.
+- **Plugins only over `https://`** (`catalogue::adresse_sure`): in plain `http://` anyone on the network could change the list, and with it the fingerprint the archive is checked against.
+- **Ed25519 signature verification for the plugin catalog** (`catalogue::verifie_signature`, `catalogue::cle_depuis`, `catalogue::parse_catalogue_verifie`, `catalogue::cherche_catalogue_avec_cle`): mirrors `crates/ms-maj/src/cle.rs`. Whenever a public key is configured (`MDE_PLUGIN_CATALOGUE_PUBKEY`, `MDE_PLUGIN_CATALOGUE_PUBKEY_FILE`, or passed explicitly), fetching a remote catalog requires a valid detached `.sig` base64 signature over the exact raw JSON bytes; missing, malformed, wrong-key, or tampered catalogs (and invalid configured keys) are rejected.
 
 ## Ideas taken from "Aqui Studio"
 
