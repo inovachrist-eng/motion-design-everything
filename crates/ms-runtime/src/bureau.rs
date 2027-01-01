@@ -61,6 +61,7 @@ fn ecran() -> bool {
 
 /// Shows the window until it is closed. On a computer that cannot draw it, says why, and keeps serving the AIs.
 pub fn montre(b: &Bureau, moteur: &Moteur, url: &str) {
+    ms_app::set_session_observers(crate::diary::set_gpu_info, crate::diary::inc_redraw);
     let o = ms_app::Ouverture {
         moteur: moteur.clone(),
         poignee: b.poignee.clone(),

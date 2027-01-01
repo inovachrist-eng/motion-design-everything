@@ -49,6 +49,18 @@ pub fn close() {
         }
     }
 }
+/// Records the selected GPU backend/adapter in the active session's `session.json`.
+pub fn set_gpu_info(backend: &str, adapter_name: Option<String>, device_type: Option<String>) {
+    if let Some(a) = ACTIVE.get() {
+        a.set_gpu_info(backend, adapter_name, device_type);
+    }
+}
+/// Increments the frame redraw counter on the active session.
+pub fn inc_redraw() {
+    if let Some(a) = ACTIVE.get() {
+        a.inc_redraw();
+    }
+}
 /// The place in the code is enough: the words of a fall can hold a title or a folder.
 pub fn fell(at: Option<&std::panic::Location>) {
     if let Some(s) = SESSION.get() {
@@ -61,6 +73,18 @@ pub fn fell(at: Option<&std::panic::Location>) {
 }
 
 pub fn follow(mut news: Receiver<LiveMessage>, metrics: Arc<MetricsCollector>) {
+    if let Some(a) = ACTIVE.get().cloned() {
+        // Periodic live flush so `Sessions & Profiling` updates while status is `RUNNING`.
+        tokio::spawn(async move {
+            let mut live = tokio::time::interval(Duration::from_secs(2));
+            live.tick().await;
+            loop {
+                live.tick().await;
+                a.sample_ram();
+                a.flush();
+            }
+        });
+    }
     let Some(s) = SESSION.get().cloned() else {
         return;
     };
@@ -100,7 +124,10 @@ pub fn follow(mut news: Receiver<LiveMessage>, metrics: Arc<MetricsCollector>) {
 /// Copies warnings and errors in the journal. Their `error` field stays out: it repeats words from elsewhere.
 pub struct Faults;
 
-struct SpanStart(Instant);
+struct SpanTiming {
+    started: Instant,
+    child_us: u64,
+}
 
 #[derive(Default)]
 struct Said {
@@ -108,37 +135,92 @@ struct Said {
     code: String,
     programme: String,
     numbers: Vec<(&'static str, u64)>,
+    kvs: Vec<(String, String)>,
+}
+impl Said {
+    fn push_kv(&mut self, name: &str, value: String) {
+        if !matches!(name, "message" | "programme" | "code") {
+            let clean = value.replace(['\r', '\n'], " ");
+            self.kvs.push((name.to_owned(), clean));
+        }
+    }
+    fn format_for_log(&self) -> String {
+        let mut msg = if self.words.is_empty() {
+            self.programme.clone()
+        } else {
+            self.words.trim_matches('"').to_string()
+        };
+        if !self.code.is_empty() && !msg.contains(&self.code) {
+            msg.push_str(&format!(" code={}", self.code));
+        }
+        for (k, v) in &self.kvs {
+            msg.push(' ');
+            msg.push_str(k);
+            msg.push('=');
+            msg.push_str(v);
+        }
+        msg
+    }
 }
 impl Visit for Said {
     fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        let raw = format!("{value:?}");
         match field.name() {
-            "message" => self.words = format!("{value:?}"),
-            "programme" => self.programme = format!("{value:?}").trim_matches('"').to_owned(),
-            "code" => self.code = format!("{value:?}").trim_matches('"').to_owned(),
-            _ => {}
+            "message" => self.words = raw,
+            "programme" => self.programme = raw.trim_matches('"').to_owned(),
+            "code" => self.code = raw.trim_matches('"').to_owned(),
+            name => self.push_kv(name, raw),
         }
     }
     fn record_u64(&mut self, field: &Field, value: u64) {
         self.numbers.push((field.name(), value));
+        self.push_kv(field.name(), value.to_string());
+    }
+    fn record_i64(&mut self, field: &Field, value: i64) {
+        self.push_kv(field.name(), value.to_string());
+    }
+    fn record_f64(&mut self, field: &Field, value: f64) {
+        self.push_kv(field.name(), format!("{value:.3}"));
+    }
+    fn record_bool(&mut self, field: &Field, value: bool) {
+        self.push_kv(field.name(), value.to_string());
+    }
+    fn record_str(&mut self, field: &Field, value: &str) {
+        match field.name() {
+            "message" => self.words = value.to_owned(),
+            "programme" => self.programme = value.to_owned(),
+            "code" => self.code = value.to_owned(),
+            name => self.push_kv(name, value.to_owned()),
+        }
     }
 }
 impl<S: Subscriber + for<'a> LookupSpan<'a>> tracing_subscriber::Layer<S> for Faults {
     fn on_new_span(&self, _attrs: &span::Attributes<'_>, id: &Id, ctx: Context<'_, S>) {
         if let Some(span_ref) = ctx.span(id) {
-            span_ref.extensions_mut().insert(SpanStart(Instant::now()));
+            span_ref.extensions_mut().insert(SpanTiming {
+                started: Instant::now(),
+                child_us: 0,
+            });
         }
     }
 
     fn on_close(&self, id: Id, ctx: Context<'_, S>) {
-        let Some(a) = ACTIVE.get() else { return };
         let Some(span_ref) = ctx.span(&id) else {
             return;
         };
-        let micros = span_ref
-            .extensions()
-            .get::<SpanStart>()
-            .map_or(0, |s| s.0.elapsed().as_micros() as u64);
-        if micros == 0 {
+        let (total_us, child_us) = match span_ref.extensions().get::<SpanTiming>() {
+            Some(t) => (t.started.elapsed().as_micros() as u64, t.child_us),
+            None => return,
+        };
+        // Subtract child duration from parent so flamegraph weights are exclusive (no double counting).
+        if let Some(parent) = span_ref.parent() {
+            if let Some(pt) = parent.extensions_mut().get_mut::<SpanTiming>() {
+                pt.child_us = pt.child_us.saturating_add(total_us);
+            }
+        }
+        let Some(a) = ACTIVE.get() else { return };
+        let exclusive_us = total_us.saturating_sub(child_us);
+        if exclusive_us == 0 {
             return;
         }
         let mut names: Vec<String> = span_ref
@@ -149,7 +231,7 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> tracing_subscriber::Layer<S> for Fa
         if names.is_empty() {
             names.push(span_ref.name().to_string());
         }
-        a.record_span(&names.join(";"), micros);
+        a.record_span(&names.join(";"), exclusive_us);
     }
 
     fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
@@ -165,13 +247,16 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> tracing_subscriber::Layer<S> for Fa
                 Level::DEBUG => "DEBUG",
                 Level::TRACE => "TRACE",
             };
+            if target.starts_with("sqlx")
+                && (level <= Level::WARN || said.words.to_ascii_lowercase().contains("slow"))
+            {
+                a.inc_slow_sql();
+            }
+            if target == "mesure" && said.words.trim_matches('"') == "video" {
+                a.inc_video_export();
+            }
             if level <= Level::INFO || target == "mesure" || target == "recours" {
-                let msg = if said.words.is_empty() {
-                    said.programme.clone()
-                } else {
-                    said.words.trim_matches('"').to_string()
-                };
-                a.write_log(lvl, target, &msg);
+                a.write_log(lvl, target, &said.format_for_log());
             }
         }
         let Some(s) = SESSION.get() else { return };

@@ -170,7 +170,23 @@ impl Library {
             }
             std::fs::rename(&part, &dir).map_err(|e| fail("keep reel", e))?;
             let made_ms = start.elapsed().as_millis() as u64;
-            tracing::info!(target: "mesure", made_ms, seconds = sec as u64, "petites images");
+            let count = std::fs::read_dir(&dir)
+                .into_iter()
+                .flatten()
+                .filter_map(Result::ok)
+                .count() as u64;
+            let avg_ms_per_thumb = made_ms / count.max(1);
+            tracing::info!(
+                target: "mesure",
+                duration_ms = made_ms,
+                made_ms,
+                seconds = sec as u64,
+                count,
+                avg_ms_per_thumb,
+                cache_hit = 0u64,
+                cache_miss = count,
+                "petites images"
+            );
             self.leave_old_reels();
         }
         let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)

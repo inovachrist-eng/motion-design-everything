@@ -43,7 +43,7 @@ mod volets;
 
 use ms_style::{essai, mouvement, style, verre};
 
-pub use fenetre::{ouvre, Ouverture, Poignee};
+pub use fenetre::{ouvre, set_session_observers, Ouverture, Poignee};
 pub use moteur::Moteur;
 pub use ms_films::Places;
 pub use ms_style::essai::{Essai, Etape};

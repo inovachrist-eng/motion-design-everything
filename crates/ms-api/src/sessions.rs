@@ -7,8 +7,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use ms_metrics::{
-    build_ai_pack, diff_sessions, get_or_generate_svg, list_sessions, read_session_folded,
-    read_session_log, read_session_meta, resolve_session_dir, FoldedMode,
+    build_ai_pack_scoped, diff_sessions, get_or_generate_svg, list_sessions,
+    read_session_folded_scoped, read_session_log, read_session_meta, resolve_session_dir,
+    FoldedMode, FoldedScope,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -81,6 +82,8 @@ async fn api_get_log(
 struct FoldedQuery {
     #[serde(default)]
     mode: Option<String>,
+    #[serde(default)]
+    scope: Option<String>,
 }
 
 async fn api_get_folded(
@@ -89,10 +92,12 @@ async fn api_get_folded(
     Query(q): Query<FoldedQuery>,
 ) -> Response {
     let mode = FoldedMode::from_query(q.mode.as_deref());
-    match read_session_folded(&s.logs_dir, &id, mode) {
+    let scope = FoldedScope::from_query(q.scope.as_deref());
+    match read_session_folded_scoped(&s.logs_dir, &id, mode, scope) {
         Ok((text, total_us, count)) => Json(json!({
             "session_id": id,
             "mode": mode.as_str(),
+            "scope": scope.as_str(),
             "total_us": total_us,
             "stacks": count,
             "folded": text,
@@ -135,6 +140,8 @@ struct AiPackQuery {
     #[serde(default)]
     mode: Option<String>,
     #[serde(default)]
+    scope: Option<String>,
+    #[serde(default)]
     errors_only: Option<bool>,
     #[serde(default)]
     compare_with: Option<String>,
@@ -146,11 +153,13 @@ async fn api_get_ai_pack(
     Query(q): Query<AiPackQuery>,
 ) -> Response {
     let mode = FoldedMode::from_query(q.mode.as_deref());
+    let scope = FoldedScope::from_query(q.scope.as_deref());
     let errors_only = q.errors_only.unwrap_or(false);
-    match build_ai_pack(
+    match build_ai_pack_scoped(
         &s.logs_dir,
         &id,
         mode,
+        scope,
         errors_only,
         q.compare_with.as_deref(),
     ) {

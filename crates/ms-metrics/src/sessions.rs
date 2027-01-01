@@ -4,8 +4,8 @@
 //!   -> `logs/YYYY-MM-DD_HH-MM-SS__CRASHED/` on next startup if lock is missing or PID is dead.
 
 use crate::profiling::{
-    diff_folded, estimate_tokens, filter_folded, filter_log_lines, redact_secrets,
-    render_flamegraph_svg, FoldedDiffReport, FoldedMode,
+    diff_folded, estimate_tokens, filter_folded_scoped, filter_log_lines, redact_secrets,
+    render_flamegraph_svg, FoldedDiffReport, FoldedMode, FoldedScope,
 };
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,20 @@ pub struct SessionMeta {
     pub ram_total_mb: u64,
     pub ram_available_start_mb: u64,
     pub gpu_backend: Option<String>,
+    #[serde(default)]
+    pub adapter_name: Option<String>,
+    #[serde(default)]
+    pub device_type: Option<String>,
+    #[serde(default)]
+    pub ram_peak_mb: u64,
+    #[serde(default)]
+    pub ram_available_end_mb: u64,
+    #[serde(default)]
+    pub redraw_count: u64,
+    #[serde(default)]
+    pub video_exports_count: u64,
+    #[serde(default)]
+    pub slow_sql_count: u64,
     pub warn_count: u64,
     pub error_count: u64,
     pub log_bytes: u64,
@@ -243,6 +257,13 @@ impl ActiveSession {
             ram_total_mb,
             ram_available_start_mb,
             gpu_backend,
+            adapter_name: None,
+            device_type: None,
+            ram_peak_mb: ram_total_mb.saturating_sub(ram_available_start_mb),
+            ram_available_end_mb: ram_available_start_mb,
+            redraw_count: 0,
+            video_exports_count: 0,
+            slow_sql_count: 0,
             warn_count: 0,
             error_count: 0,
             log_bytes: 0,
@@ -285,7 +306,7 @@ impl ActiveSession {
         }
     }
 
-    /// Records one folded-stack sample duration in microseconds (aggregated in memory, flushed on close).
+    /// Records one folded-stack sample duration in microseconds (aggregated in memory, flushed on flush/close).
     pub fn record_span(&self, stack: &str, micros: u64) {
         if micros == 0 || stack.is_empty() {
             return;
@@ -297,6 +318,66 @@ impl ActiveSession {
             return;
         }
         *g.folded_totals.entry(stack.to_string()).or_insert(0) += micros;
+    }
+
+    /// Stores the active GPU backend, adapter name, and device type once the window selects an adapter.
+    pub fn set_gpu_info(
+        &self,
+        backend: impl Into<String>,
+        adapter_name: Option<String>,
+        device_type: Option<String>,
+    ) {
+        let Ok(mut g) = self.inner.lock() else {
+            return;
+        };
+        if g.closed {
+            return;
+        }
+        g.meta.gpu_backend = Some(backend.into());
+        g.meta.adapter_name = adapter_name;
+        g.meta.device_type = device_type;
+        write_meta(&g.dir, &g.meta);
+    }
+
+    /// Increments the frame redraw counter.
+    pub fn inc_redraw(&self) {
+        if let Ok(mut g) = self.inner.lock() {
+            if !g.closed {
+                g.meta.redraw_count += 1;
+            }
+        }
+    }
+
+    /// Increments the completed video export counter.
+    pub fn inc_video_export(&self) {
+        if let Ok(mut g) = self.inner.lock() {
+            if !g.closed {
+                g.meta.video_exports_count += 1;
+            }
+        }
+    }
+
+    /// Increments the slow SQL statement counter.
+    pub fn inc_slow_sql(&self) {
+        if let Ok(mut g) = self.inner.lock() {
+            if !g.closed {
+                g.meta.slow_sql_count += 1;
+            }
+        }
+    }
+
+    /// Refreshes host RAM peak and current free RAM metrics.
+    pub fn sample_ram(&self) {
+        let mut sys = System::new();
+        sys.refresh_memory();
+        let avail_mb = sys.available_memory() / (1024 * 1024);
+        let used_mb = sys.used_memory() / (1024 * 1024);
+        if let Ok(mut g) = self.inner.lock() {
+            if !g.closed {
+                g.meta.ram_peak_mb = g.meta.ram_peak_mb.max(used_mb);
+                g.meta.ram_available_end_mb = avail_mb;
+            }
+        }
     }
 
     /// Flushes `log.txt` and `flamegraph.folded` without closing the session.
@@ -318,6 +399,7 @@ impl ActiveSession {
     /// Explicitly flushes and DROPS all open writers before renaming `logs/<open>__RUNNING`
     /// to `logs/<open>__<close>` (required on Windows to release file locks).
     pub fn close(&self) -> io::Result<PathBuf> {
+        self.sample_ram();
         let (old_dir, final_name, mut meta) = {
             let mut g = self
                 .inner
@@ -429,16 +511,26 @@ pub fn read_session_log(
     Ok(filter_log_lines(&raw, errors_only, 5, max_bytes))
 }
 
+/// Reads, aggregates, and filters `flamegraph.folded` for one validated session and scope.
+pub fn read_session_folded_scoped(
+    logs_dir: &Path,
+    session_id: &str,
+    mode: FoldedMode,
+    scope: FoldedScope,
+) -> Result<(String, u64, usize), String> {
+    let dir = resolve_session_dir(logs_dir, session_id)?;
+    let raw = fs::read_to_string(dir.join(FLAMEGRAPH_FOLDED)).unwrap_or_default();
+    let (entries, total, text) = filter_folded_scoped(&raw, mode, scope);
+    Ok((text, total, entries.len()))
+}
+
 /// Reads, aggregates, and filters `flamegraph.folded` for one validated session.
 pub fn read_session_folded(
     logs_dir: &Path,
     session_id: &str,
     mode: FoldedMode,
 ) -> Result<(String, u64, usize), String> {
-    let dir = resolve_session_dir(logs_dir, session_id)?;
-    let raw = fs::read_to_string(dir.join(FLAMEGRAPH_FOLDED)).unwrap_or_default();
-    let (entries, total, text) = filter_folded(&raw, mode);
-    Ok((text, total, entries.len()))
+    read_session_folded_scoped(logs_dir, session_id, mode, FoldedScope::All)
 }
 
 /// Returns cached `flamegraph.svg` or generates and caches it lazily on demand.
@@ -472,27 +564,30 @@ pub fn diff_sessions(
 
 /// Builds a ready-to-paste, secret-redacted Markdown AI Pack combining `session.json`,
 /// filtered `log.txt`, filtered `flamegraph.folded`, and an optional diff section.
-pub fn build_ai_pack(
+pub fn build_ai_pack_scoped(
     logs_dir: &Path,
     session_id: &str,
     mode: FoldedMode,
+    scope: FoldedScope,
     errors_only: bool,
     compare_with: Option<&str>,
 ) -> Result<AiPack, String> {
     let meta = read_session_meta(logs_dir, session_id)?;
     let raw_log = read_session_log(logs_dir, session_id, errors_only, DEFAULT_MAX_LOG_BYTES)?;
     let safe_log = redact_secrets(&raw_log);
-    let (folded_txt, total_us, count) = read_session_folded(logs_dir, session_id, mode)?;
+    let (folded_txt, total_us, count) =
+        read_session_folded_scoped(logs_dir, session_id, mode, scope)?;
 
     let mut md = format!(
         "# MDE Session Pack — `{}`\n\n\
 - **Status:** {}\n\
 - **Version:** {} ({} / {})\n\
 - **Duration:** {} ms\n\
-- **CPU / RAM:** {} threads, {} MB total ({} MB free at start)\n\
-- **GPU backend:** {}\n\
+- **CPU / RAM:** {} threads, {} MB total ({} MB free at start, {} MB peak, {} MB free at end)\n\
+- **GPU:** {} (adapter: {}, type: {})\n\
+- **Activity:** redraws={}, video_exports={}, slow_sql={}\n\
 - **WARN / ERROR:** {} / {}\n\
-- **Sizes:** log={} bytes, folded={} bytes ({} total ms across {} filtered stacks)\n\n",
+- **Sizes:** log={} bytes, folded={} bytes ({} total ms across {} filtered stacks, scope=`{}`)\n\n",
         meta.session_id,
         meta.status,
         meta.app_version,
@@ -502,13 +597,21 @@ pub fn build_ai_pack(
         meta.cpu_threads,
         meta.ram_total_mb,
         meta.ram_available_start_mb,
+        meta.ram_peak_mb,
+        meta.ram_available_end_mb,
         meta.gpu_backend.as_deref().unwrap_or("N/A"),
+        meta.adapter_name.as_deref().unwrap_or("N/A"),
+        meta.device_type.as_deref().unwrap_or("N/A"),
+        meta.redraw_count,
+        meta.video_exports_count,
+        meta.slow_sql_count,
         meta.warn_count,
         meta.error_count,
         meta.log_bytes,
         meta.folded_bytes,
         total_us as f64 / 1000.0,
         count,
+        scope.as_str(),
     );
 
     md.push_str(&format!(
@@ -522,8 +625,9 @@ pub fn build_ai_pack(
     ));
 
     md.push_str(&format!(
-        "## Flame Graph Folded (`{}`)\n\n```text\n{}\n```\n",
+        "## Flame Graph Folded (`{}`, scope=`{}`)\n\n```text\n{}\n```\n",
         mode.as_str(),
+        scope.as_str(),
         folded_txt.trim_end()
     ));
 
@@ -549,9 +653,28 @@ pub fn build_ai_pack(
     })
 }
 
+/// Builds a Markdown AI Pack including all folded-stack scopes.
+pub fn build_ai_pack(
+    logs_dir: &Path,
+    session_id: &str,
+    mode: FoldedMode,
+    errors_only: bool,
+    compare_with: Option<&str>,
+) -> Result<AiPack, String> {
+    build_ai_pack_scoped(
+        logs_dir,
+        session_id,
+        mode,
+        FoldedScope::All,
+        errors_only,
+        compare_with,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::profiling::filter_folded;
 
     fn temp_logs_dir(name: &str) -> PathBuf {
         let dir =
@@ -592,6 +715,13 @@ mod tests {
                 ram_total_mb: 8192,
                 ram_available_start_mb: 2048,
                 gpu_backend: None,
+                adapter_name: None,
+                device_type: None,
+                ram_peak_mb: 0,
+                ram_available_end_mb: 0,
+                redraw_count: 0,
+                video_exports_count: 0,
+                slow_sql_count: 0,
                 warn_count: 0,
                 error_count: 0,
                 log_bytes: 0,
@@ -686,5 +816,55 @@ mod tests {
         assert!(!clean.contains("supersecret"));
         assert!(!clean.contains("sid=xyz"));
         assert!(clean.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn folded_scope_separates_app_and_system_stacks() {
+        let raw = "\
+winit::event_loop;winit::window::title 500
+egui::context;eframe::run 200
+ms_runtime::serve;ms_app::frame_ui;ms_films::render 300
+sqlx::query;slow_select 100
+";
+        let (app, app_total, _) = filter_folded_scoped(raw, FoldedMode::Full, FoldedScope::App);
+        assert_eq!(app_total, 400);
+        assert_eq!(app.len(), 2);
+        assert!(app.iter().all(|e| !e.stack.starts_with("winit::")));
+
+        let (sys, sys_total, _) = filter_folded_scoped(raw, FoldedMode::Full, FoldedScope::System);
+        assert_eq!(sys_total, 700);
+        assert_eq!(sys.len(), 2);
+
+        let (_, all_total, _) = filter_folded_scoped(raw, FoldedMode::Full, FoldedScope::All);
+        assert_eq!(all_total, 1100);
+    }
+
+    #[test]
+    fn session_meta_deserializes_legacy_json_without_new_fields() {
+        let legacy = r#"{
+            "session_id": "2026-12-31_14-47-07__2026-12-31_16-30-17",
+            "app_version": "0.7.6",
+            "os": "windows",
+            "arch": "x86_64",
+            "started_at": "2026-12-31T14:47:07Z",
+            "ended_at": "2026-12-31T16:30:17Z",
+            "duration_ms": 1000,
+            "status": "OK",
+            "cpu_threads": 4,
+            "ram_total_mb": 8118,
+            "ram_available_start_mb": 2831,
+            "gpu_backend": null,
+            "warn_count": 1,
+            "error_count": 0,
+            "log_bytes": 100,
+            "folded_bytes": 200
+        }"#;
+        let meta: SessionMeta = serde_json::from_str(legacy).unwrap();
+        assert_eq!(meta.app_version, "0.7.6");
+        assert!(meta.adapter_name.is_none());
+        assert_eq!(meta.ram_peak_mb, 0);
+        assert_eq!(meta.redraw_count, 0);
+        assert_eq!(meta.video_exports_count, 0);
+        assert_eq!(meta.slow_sql_count, 0);
     }
 }

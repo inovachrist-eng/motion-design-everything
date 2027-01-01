@@ -37,6 +37,16 @@ use ms_films::Places;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+type GpuObserver = fn(&str, Option<String>, Option<String>);
+static SESSION_GPU: std::sync::OnceLock<GpuObserver> = std::sync::OnceLock::new();
+static SESSION_REDRAW: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// Registers optional observability callbacks for GPU adapter reporting and frame redraw counting.
+pub fn set_session_observers(on_gpu: GpuObserver, on_redraw: fn()) {
+    let _ = SESSION_GPU.set(on_gpu);
+    let _ = SESSION_REDRAW.set(on_redraw);
+}
+
 /// Holds the window from the rest of the program, whether it is open or not.
 #[derive(Clone, Default)]
 pub struct Poignee(Arc<Mutex<Option<egui::Context>>>);
@@ -1252,6 +1262,10 @@ impl eframe::App for Fenetre {
         }
     }
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        let _span = tracing::info_span!(target: "ms_app", "frame_ui").entered();
+        if let Some(cb) = SESSION_REDRAW.get() {
+            cb();
+        }
         let ctx = ui.ctx().clone();
         let (anglais, finie, a_ouvrir) = {
             let mut e = self.suivi.etat();
@@ -1722,6 +1736,14 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
         "motion-studio",
         options,
         Box::new(move |cc| {
+            if let (Some(cb), Some(rs)) = (SESSION_GPU.get(), cc.wgpu_render_state.as_ref()) {
+                let info = rs.adapter.get_info();
+                cb(
+                    &format!("{:?}", info.backend),
+                    Some(info.name),
+                    Some(format!("{:?}", info.device_type)),
+                );
+            }
             let ctx = &cc.egui_ctx;
             style::prepare(ctx);
             *o.poignee.0.lock().unwrap() = Some(ctx.clone());

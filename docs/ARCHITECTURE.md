@@ -63,3 +63,5 @@ Motion Studio adopts an architecture with **two complementary planes**:
 - `packages/artistique/exemples`: one real scene for each layout, and its picture. The catalogue gives these scenes to the AI, and the page Atelier shows the pictures.
 
 At startup, an interrupted render takes back its place in the queue. The number of simultaneous renders follows the processor and the memory, or the person's setting. A render that fails gives the engine's own words, never a replacement video.
+
+- **Session profiling API**: `GET /api/sessions/{id}/folded` and `GET /api/sessions/{id}/ai-pack` accept `?scope=app|system|all` to separate application stacks from UI/windowing stacks (`docs/OBSERVABILITY.md`).
