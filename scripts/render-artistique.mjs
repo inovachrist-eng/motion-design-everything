@@ -601,12 +601,77 @@ export function buildWholeFilmAudioMixPlan({
   return { inputs, filterComplex: chains.join(';') };
 }
 
+/** Locates the pure-Rust `ms-audio` binary when built or packaged. */
+function findMsAudioBin() {
+  const exe = process.platform === 'win32' ? 'ms-audio.exe' : 'ms-audio';
+  const candidates = [
+    process.env.MDE_MS_AUDIO,
+    path.join(ROOT, '..', 'outils', 'audio', exe),
+    path.join(ROOT, 'target', 'release', exe),
+    path.join(ROOT, 'target', 'debug', exe),
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p)) ?? null;
+}
+
 /**
- * Whole-film final loudness mastering pass (target LUFS, true peak -1.0 dBTP via linear gain + alimiter).
- * Safe no-op on silent films.
+ * Whole-film final loudness mastering pass (target LUFS, true peak <= -1.0 dBTP after AAC).
+ * Prefers pure-Rust `ms-audio master` (4x oversampled brickwall limiter + post-AAC true-peak check),
+ * falling back cleanly to FFmpeg two-pass loudnorm + alimiter when `ms-audio` is unavailable.
  */
 function applyFinalLoudnessMastering(outMp4, targetLufs, ffThreads, fadeOutSec = 0.3) {
   const target = Math.max(-24, Math.min(-10, Number(targetLufs ?? -16)));
+  const fade = Math.max(0, Number(fadeOutSec ?? 0.3));
+  const msAudio = findMsAudioBin();
+  if (msAudio) {
+    const preWav = `${outMp4}.premaster.wav`;
+    const postWav = `${outMp4}.master.wav`;
+    const tmpOut = `${outMp4}.master.mp4`;
+    try {
+      const ext = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-threads', ffThreads, '-i', outMp4, '-vn', '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s24le', preWav], { encoding: 'utf8' });
+      if (ext.status === 0 && fs.existsSync(preWav) && fs.statSync(preWav).size > 44) {
+        const mst = spawnSync(msAudio, ['master', preWav, postWav, '--lufs', String(target), '--tp', '-1.5', '--fade-out', fade.toFixed(3)], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+        if (mst.status === 0 && fs.existsSync(postWav) && fs.statSync(postWav).size > 44) {
+          let meta = {};
+          try { meta = JSON.parse(String(mst.stdout || '{}').trim()); } catch { meta = {}; }
+          const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', outMp4], { encoding: 'utf8' });
+          const duration = Number(String(probe.stdout || '').trim()) || 0;
+          const mux = spawnSync('ffmpeg', [
+            '-y', '-loglevel', 'error', '-threads', ffThreads,
+            '-i', outMp4, '-i', postWav,
+            '-map', '0:v:0', '-map', '1:a:0',
+            '-c:v', 'copy',
+            ...(duration ? ['-t', duration.toFixed(3)] : []),
+            '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+            '-movflags', '+faststart',
+            tmpOut,
+          ], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+          if (mux.status === 0 && fs.existsSync(tmpOut) && fs.statSync(tmpOut).size > 0) {
+            renameWhenFree(tmpOut, outMp4);
+            let postAacTruePeakDb = null;
+            const check = spawnSync(msAudio, ['analyze', outMp4], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+            if (check.status === 0) {
+              try { postAacTruePeakDb = JSON.parse(String(check.stdout || '{}').trim()).true_peak_db ?? null; } catch { postAacTruePeakDb = null; }
+            }
+            return {
+              applied: true,
+              engine: 'ms-audio',
+              measuredLufs: meta.before_lufs ?? null,
+              afterLufs: meta.after_lufs ?? null,
+              targetLufs: target,
+              gainDb: meta.applied_gain_db ?? 0,
+              postAacTruePeakDb,
+            };
+          }
+        }
+      }
+    } catch {
+      // Fall through cleanly to FFmpeg loudnorm fallback.
+    } finally {
+      for (const f of [preWav, postWav, tmpOut]) {
+        try { fs.rmSync(f, { force: true }); } catch { /* ignore */ }
+      }
+    }
+  }
   // Two passes of loudnorm: the film is measured, then brought to the target in a straight line, true peaks
   // kept under −1.5 dBTP via both loudnorm and alimiter so AAC encoding stays safely below −1.0 dBTP.
   const norm = `loudnorm=I=${target}:TP=-1.5:LRA=11`;
