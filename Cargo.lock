@@ -2936,6 +2936,7 @@ name = "ms-agents"
 version = "0.7.7"
 dependencies = [
  "base64 0.22.1",
+ "ed25519-dalek",
  "flate2",
  "ms-core",
  "serde",

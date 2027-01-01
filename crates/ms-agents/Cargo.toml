@@ -6,6 +6,7 @@ description = "Talks with the AI the person chose: its own program, a key, or a 
 
 [dependencies]
 base64 = "0.22"
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 flate2 = "1"
 ms-core = { path = "../ms-core" }
 serde.workspace = true
