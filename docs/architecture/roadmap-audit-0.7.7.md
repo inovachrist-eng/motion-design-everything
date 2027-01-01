@@ -25,7 +25,7 @@ Tracks verified implementation status against the global Motion Studio audit. No
 
 ### P0 — Reliability & Foundations
 - **Real Windows 0.7.x → 0.7.8 self-update test**: **NOT TESTED** (requires two signed published releases on Windows, ideally behind AV/proxy TLS inspection).
-- **Wire `echange_avec_secours` / `valide_demarrage` / `restaure_si_echec` into `ms-colis` / `ms-runtime` startup** and expose `canal` / `source_url` controls in `Reglages > Mises à jour`: **PARTIAL** (library primitives + tests exist in `crates/ms-maj`; UI/startup wiring pending).
+- **Wire `echange_avec_secours` / `valide_demarrage` / `marque_tentative_ou_restaure` into `ms-colis` / `ms-runtime` startup** and expose `canal` / `source_url` controls end-to-end in `Reglages > Mises à jour`: **DONE** (PR #24 merged into `0.7.7` + `feat/p0-updater-rollback-mirror`).
 - **Finish English-only cleanup without aliases** (`ATELIER_COMPONENT_ALIASES`, `ATELIER_PROP_ALIASES`, `GESTURE_VALUE_ALIASES`, WGSL French symbols): **NOT STARTED** (see `docs/plan-apres-0.7.7.md`).
 - **Wire `ms-audio master` at end of render + post-AAC true-peak check**: **NOT STARTED**.
 

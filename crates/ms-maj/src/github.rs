@@ -76,6 +76,26 @@ pub fn de_github(lien: &str) -> bool {
     hote == "github.com" || hote == "api.github.com" || hote.ends_with(".githubusercontent.com")
 }
 
+fn hote_https(lien: &str) -> Option<&str> {
+    if lien.contains(char::is_whitespace) {
+        return None;
+    }
+    let reste = lien.strip_prefix("https://")?;
+    let hote = reste.split(['/', '?', '#']).next()?;
+    (!hote.is_empty()).then_some(hote)
+}
+
+/// Checks that a download or redirect URL stays on GitHub (default) or on the configured HTTPS mirror host.
+pub fn origine_autorisee(lien: &str, base_miroir: Option<&str>) -> bool {
+    let Some(base) = base_miroir.map(str::trim).filter(|s| !s.is_empty()) else {
+        return de_github(lien);
+    };
+    let (Some(hote_base), Some(hote_lien)) = (hote_https(base), hote_https(lien)) else {
+        return false;
+    };
+    hote_lien == hote_base
+}
+
 /// The roots trusted: those of the system (the store of Windows, OpenSSL's on Linux), or, with
 /// `MDE_CERTIFICATS=<bundle.pem>`, only the certificates of that file (a test, or a network the system ignores).
 fn racines() -> ureq::tls::RootCerts {
@@ -127,15 +147,16 @@ pub fn agent() -> ureq::Agent {
         .into()
 }
 
-/// Asks once, follows GitHub's own addresses only.
-fn demande(
+/// Asks once, follows GitHub's own addresses (or the configured HTTPS mirror host) only.
+fn demande_autorisee(
     agent: &ureq::Agent,
     lien: &str,
     plage: Option<(u64, u64)>,
+    base_miroir: Option<&str>,
 ) -> Result<ureq::http::Response<ureq::Body>, String> {
     let mut lien = lien.to_owned();
     for _ in 0..5 {
-        if !de_github(&lien) {
+        if !origine_autorisee(&lien, base_miroir) {
             return Err(format!("adresse refusée : {lien}"));
         }
         let mut r = agent.get(&lien);
@@ -168,6 +189,15 @@ fn demande(
         return Ok(rep);
     }
     Err("trop de renvois".into())
+}
+
+/// Asks once, follows GitHub's own addresses only.
+fn demande(
+    agent: &ureq::Agent,
+    lien: &str,
+    plage: Option<(u64, u64)>,
+) -> Result<ureq::http::Response<ureq::Body>, String> {
+    demande_autorisee(agent, lien, plage, None)
 }
 
 /// Words for the person, from what the network said. Classified for logs by [`genre_erreur`].
@@ -425,9 +455,40 @@ pub fn derniere_par_api(agent: &ureq::Agent) -> Result<Release, String> {
     lis_release(&texte)
 }
 
+/// Fetches the signed manifest and optional `.sig` from an independent HTTPS mirror.
+/// Integrity remains strictly enforced by Ed25519 signature + per-file SHA-256 in `examine`.
+pub fn derniere_de_miroir(
+    agent: &ureq::Agent,
+    base_url: &str,
+    plateforme: &str,
+) -> Result<(Release, Vec<u8>, Option<String>), String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if hote_https(base).is_none() {
+        return Err(format!(
+            "source de mise à jour refusée (https:// requis) : {base}"
+        ));
+    }
+    let [nom_json, nom_sig, _] = noms_pour(plateforme);
+    let url_json = format!("{base}/{nom_json}");
+    let octets = petit_depuis(agent, &url_json, Some(base))?;
+    let manifeste = crate::manifeste::Manifeste::lis(&octets)
+        .map_err(|e| format!("liste du miroir invalide : {e}"))?;
+    let url_sig = format!("{base}/{nom_sig}");
+    let signature = match petit_depuis(agent, &url_sig, Some(base)) {
+        Ok(sig) => Some(String::from_utf8_lossy(&sig).into_owned()),
+        Err(_) => None,
+    };
+    let release = release_de_miroir(base, &manifeste.version, plateforme)?;
+    Ok((release, octets, signature))
+}
+
 /// A small file of the release: the list, or its signature.
-pub fn petit(agent: &ureq::Agent, lien: &str) -> Result<Vec<u8>, String> {
-    let mut rep = demande(agent, lien, None)?;
+pub fn petit_depuis(
+    agent: &ureq::Agent,
+    lien: &str,
+    base_miroir: Option<&str>,
+) -> Result<Vec<u8>, String> {
+    let mut rep = demande_autorisee(agent, lien, None, base_miroir)?;
     rep.body_mut()
         .with_config()
         .limit(16 << 20)
@@ -435,14 +496,26 @@ pub fn petit(agent: &ureq::Agent, lien: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("téléchargement coupé : {e}"))
 }
 
+/// A small file of the release from GitHub.
+pub fn petit(agent: &ureq::Agent, lien: &str) -> Result<Vec<u8>, String> {
+    petit_depuis(agent, lien, None)
+}
+
 /// The pack of a release, read in parts.
 pub struct Paquet {
     pub agent: ureq::Agent,
     pub lien: String,
+    pub base_autorisee: Option<String>,
 }
 impl Source for Paquet {
     fn ouvre(&mut self, debut: u64, fin: u64) -> io::Result<Box<dyn Read + '_>> {
-        let rep = demande(&self.agent, &self.lien, Some((debut, fin))).map_err(io::Error::other)?;
+        let rep = demande_autorisee(
+            &self.agent,
+            &self.lien,
+            Some((debut, fin)),
+            self.base_autorisee.as_deref(),
+        )
+        .map_err(io::Error::other)?;
         let partiel = rep.status().as_u16() == 206;
         if partiel {
             let annonce = rep
@@ -616,5 +689,38 @@ mod tests {
             r.joint("MotionStudio-windows-x64.pack").unwrap().lien,
             "https://mirror.example.com/ms/MotionStudio-windows-x64.pack"
         );
+    }
+
+    #[test]
+    fn origine_autorisee_pins_mirror_to_same_https_host() {
+        let base = Some("https://mirror.example.com/ms/");
+        assert!(origine_autorisee(
+            "https://mirror.example.com/ms/MotionStudio-windows-x64.json",
+            base
+        ));
+        assert!(origine_autorisee(
+            "https://mirror.example.com/cdn/MotionStudio-windows-x64.pack",
+            base
+        ));
+        assert!(!origine_autorisee(
+            "http://mirror.example.com/ms/MotionStudio-windows-x64.json",
+            base
+        ));
+        assert!(!origine_autorisee(
+            "https://evil.example.com/ms/MotionStudio-windows-x64.json",
+            base
+        ));
+        assert!(!origine_autorisee(
+            "https://mirror.example.com/bad path",
+            base
+        ));
+        assert!(origine_autorisee(
+            "https://github.com/inovachrist-eng/motion-design-everything",
+            None
+        ));
+        assert!(!origine_autorisee(
+            "https://mirror.example.com/ms/MotionStudio-windows-x64.json",
+            None
+        ));
     }
 }

@@ -14,6 +14,7 @@ ms-api = { path = "../ms-api" }
 ms-core = { path = "../ms-core" }
 ms-db = { path = "../ms-db" }
 ms-films = { path = "../ms-films" }
+ms-maj = { path = "../ms-maj" }
 ms-metrics = { path = "../ms-metrics" }
 ms-worker-host = { path = "../ms-worker-host" }
 tokio.workspace = true

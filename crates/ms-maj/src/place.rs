@@ -230,8 +230,38 @@ pub fn echange_avec_secours(d: &Path) -> io::Result<usize> {
     }
     let _ = fs::remove_dir_all(&neuf);
     let prev = version_de(&vieux).unwrap_or_default();
-    fs::write(d.join(ESSAI), format!("{prev}\n"))?;
+    fs::write(d.join(ESSAI), format!("0\n{prev}\n"))?;
     Ok(0)
+}
+
+/// Checks `.essai-demarrage` before the window opens:
+/// - attempt `0` (first boot of a new version): bumps the marker to `1` and returns `Ok(false)` so the new binary gets a chance to reach [`valide_demarrage`].
+/// - attempt `>= 1` (previous boot crashed before [`valide_demarrage`]): calls [`restaure_si_echec`] and returns `Ok(true)`.
+pub fn marque_tentative_ou_restaure(d: &Path) -> io::Result<bool> {
+    let marker = d.join(ESSAI);
+    let vieux = d.join(VIEUX);
+    if !marker.exists() || !vieux.is_dir() {
+        return Ok(false);
+    }
+    let contenu = fs::read_to_string(&marker).unwrap_or_default();
+    let mut lignes = contenu.lines();
+    let premiere = lignes.next().unwrap_or_default().trim();
+    if let Ok(attempts) = premiere.parse::<u32>() {
+        if attempts == 0 {
+            let reste = lignes.collect::<Vec<_>>().join("\n");
+            let neuf = if reste.is_empty() {
+                "1\n".to_owned()
+            } else {
+                format!("1\n{reste}\n")
+            };
+            fs::write(&marker, neuf)?;
+            return Ok(false);
+        }
+        return restaure_si_echec(d);
+    }
+    // Legacy marker without a numeric attempt counter: give one boot attempt.
+    fs::write(&marker, format!("1\n{contenu}"))?;
+    Ok(false)
 }
 
 /// Marks the updated installation healthy: keeps foreign user files from `.ancien` and removes rollback backup.
@@ -418,6 +448,50 @@ mod rollback_tests {
         assert!(!d.join(ESSAI).exists());
         assert!(!d.join(VIEUX).exists());
         assert!(!restaure_si_echec(&d).unwrap());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn first_boot_marks_attempt_without_rollback_and_validate_clears_backup() {
+        let d = temp_dir("first-boot-ok");
+        fs::write(d.join(PROGRAMME), b"old-bin").unwrap();
+        complete(&d, "0.7.7").unwrap();
+        let neuf = prepare(&d).unwrap();
+        fs::write(neuf.join(PROGRAMME), b"good-bin").unwrap();
+        complete(&neuf, "0.7.8").unwrap();
+
+        echange_avec_secours(&d).unwrap();
+        assert!(!marque_tentative_ou_restaure(&d).unwrap());
+        assert_eq!(version_de(&d).as_deref(), Some("0.7.8"));
+        assert!(d.join(ESSAI).is_file());
+        assert!(d.join(VIEUX).is_dir());
+
+        valide_demarrage(&d).unwrap();
+        assert_eq!(version_de(&d).as_deref(), Some("0.7.8"));
+        assert!(!d.join(ESSAI).exists());
+        assert!(!d.join(VIEUX).exists());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn second_boot_after_crash_restores_previous_version() {
+        let d = temp_dir("second-boot-crash");
+        fs::write(d.join(PROGRAMME), b"old-bin").unwrap();
+        complete(&d, "0.7.7").unwrap();
+        let neuf = prepare(&d).unwrap();
+        fs::write(neuf.join(PROGRAMME), b"broken-bin").unwrap();
+        complete(&neuf, "0.7.8").unwrap();
+
+        echange_avec_secours(&d).unwrap();
+        assert!(!marque_tentative_ou_restaure(&d).unwrap());
+        assert_eq!(version_de(&d).as_deref(), Some("0.7.8"));
+
+        // Simulated crash before valide_demarrage() -> second boot rolls back to .ancien.
+        assert!(marque_tentative_ou_restaure(&d).unwrap());
+        assert_eq!(version_de(&d).as_deref(), Some("0.7.7"));
+        assert_eq!(fs::read(d.join(PROGRAMME)).unwrap(), b"old-bin");
+        assert!(!d.join(ESSAI).exists());
+        assert!(!d.join(VIEUX).exists());
         let _ = fs::remove_dir_all(&d);
     }
 }

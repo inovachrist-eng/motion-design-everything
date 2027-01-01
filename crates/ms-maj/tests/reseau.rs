@@ -40,6 +40,7 @@ fn the_last_release_is_read_and_a_part_of_its_file_comes_alone() {
     let mut p = Paquet {
         agent: agent(),
         lien: gros.lien.clone(),
+        base_autorisee: None,
     };
     let lis = |p: &mut Paquet, a: u64, b: u64| {
         let mut v = Vec::new();

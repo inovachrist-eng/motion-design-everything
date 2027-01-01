@@ -66,3 +66,4 @@ Motion Studio adopts an architecture with **two complementary planes**:
 At startup, an interrupted render takes back its place in the queue. The number of simultaneous renders follows the processor and the memory, or the person's setting. A render that fails gives the engine's own words, never a replacement video.
 
 - **Session profiling API**: `GET /api/sessions/{id}/folded` and `GET /api/sessions/{id}/ai-pack` accept `?scope=app|system|all` to separate application stacks from UI/windowing stacks (`docs/OBSERVABILITY.md`).
+- **Startup update rollback hook (`crates/ms-runtime`)**: before opening the window, `main.rs` calls `ms_maj::place::marque_tentative_ou_restaure` on the packaged install directory so a failed first boot after an update rolls back automatically to `.ancien` on the next launch (see [`docs/architecture/mise-a-jour.md`](architecture/mise-a-jour.md)).

@@ -46,7 +46,7 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Files dropped in the bar, effort in one click | Written (`jointes.rs`, `barre.rs`) |
 | Dictation | Written (`micro.rs`, `ms-films/src/ears.rs`). Real speech not tried yet |
 | An address of one's own, usage by AI, model and project | Written (`modeles.rs`) |
-| Window in `ms-runtime`, closing to the hidden icon | Written (`bureau.rs`, `tray.rs`) |
+| Window in `ms-runtime`, closing to the hidden icon, startup rollback check (`marque_tentative_ou_restaure`) | Written (`bureau.rs`, `tray.rs`, `main.rs`) |
 | Linux | Built and tested on GitHub's machines. The window opens there on Ubuntu 22.04 and 24.04, on a virtual screen. It needs `libxkbcommon-x11-0`, which GNOME and KDE already bring. Not seen on a real Linux desktop |
 
 The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
