@@ -102,11 +102,125 @@ pub fn parse_and_aggregate_folded(raw: &str) -> (Vec<FoldedEntry>, u64) {
     (entries, total)
 }
 
-/// Filters aggregated folded entries according to `mode` (or explicit `min_pct` / `top_n`).
-pub fn filter_folded(raw: &str, mode: FoldedMode) -> (Vec<FoldedEntry>, u64, String) {
-    let (all, total) = parse_and_aggregate_folded(raw);
+/// Scope filter separating application stacks from UI/windowing stacks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FoldedScope {
+    #[default]
+    All,
+    App,
+    System,
+}
+
+const SYSTEM_PREFIXES: &[&str] = &[
+    "winit",
+    "eframe",
+    "egui",
+    "egui_glow",
+    "egui_wgpu",
+    "wgpu_hal",
+    "glutin",
+    "accesskit",
+    "softbuffer",
+];
+
+impl FoldedScope {
+    pub fn from_query(raw: Option<&str>) -> Self {
+        match raw.unwrap_or("all").trim().to_ascii_lowercase().as_str() {
+            "app" | "application" => Self::App,
+            "system" | "système" | "systeme" | "ui" => Self::System,
+            _ => Self::All,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::App => "app",
+            Self::System => "system",
+        }
+    }
+
+    fn is_system_frame(frame: &str) -> bool {
+        let low = frame.trim().to_ascii_lowercase();
+        SYSTEM_PREFIXES.iter().any(|p| {
+            low == *p
+                || low.starts_with(&format!("{p}::"))
+                || low.starts_with(&format!("{p}-"))
+                || low.starts_with(&format!("{p}_"))
+        })
+    }
+
+    fn is_app_frame(frame: &str) -> bool {
+        let low = frame.trim().to_ascii_lowercase();
+        low.contains("ms_")
+            || low.contains("motion_studio")
+            || low.contains("motionstudio")
+            || low.contains("mde")
+            || low.contains("sqlx")
+            || low.contains("ffmpeg")
+            || low.contains("mesure")
+            || low.contains("render")
+            || low.contains("audio")
+    }
+
+    /// True if a folded stack (`parent;child;leaf`) belongs to this scope.
+    pub fn matches_stack(self, stack: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::App => {
+                let mut has_app = false;
+                let mut has_non_sys = false;
+                for frame in stack.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+                    if Self::is_app_frame(frame) {
+                        has_app = true;
+                        break;
+                    }
+                    if !Self::is_system_frame(frame) {
+                        has_non_sys = true;
+                    }
+                }
+                has_app || has_non_sys
+            }
+            Self::System => {
+                let frames: Vec<&str> = stack
+                    .split(';')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                !frames.is_empty()
+                    && frames.iter().all(|f| Self::is_system_frame(f))
+                    && !frames.iter().any(|f| Self::is_app_frame(f))
+            }
+        }
+    }
+}
+
+/// Filters aggregated folded entries according to `mode` and `scope`.
+pub fn filter_folded_scoped(
+    raw: &str,
+    mode: FoldedMode,
+    scope: FoldedScope,
+) -> (Vec<FoldedEntry>, u64, String) {
+    let (all, _) = parse_and_aggregate_folded(raw);
+    let scoped: Vec<FoldedEntry> = all
+        .into_iter()
+        .filter(|e| scope.matches_stack(&e.stack))
+        .collect();
+    let total: u64 = scoped.iter().map(|e| e.value).sum();
     let min_pct = mode.min_pct();
-    let mut filtered: Vec<FoldedEntry> = all.into_iter().filter(|e| e.pct >= min_pct).collect();
+    let mut filtered: Vec<FoldedEntry> = scoped
+        .into_iter()
+        .map(|mut e| {
+            e.pct = if total > 0 {
+                (e.value as f64 / total as f64) * 100.0
+            } else {
+                0.0
+            };
+            e
+        })
+        .filter(|e| e.pct >= min_pct)
+        .collect();
     if let Some(lim) = mode.limit() {
         filtered.truncate(lim);
     }
@@ -115,6 +229,11 @@ pub fn filter_folded(raw: &str, mode: FoldedMode) -> (Vec<FoldedEntry>, u64, Str
         let _ = writeln!(out, "{} {}", e.stack, e.value);
     }
     (filtered, total, out)
+}
+
+/// Filters aggregated folded entries according to `mode` (or explicit `min_pct` / `top_n`).
+pub fn filter_folded(raw: &str, mode: FoldedMode) -> (Vec<FoldedEntry>, u64, String) {
+    filter_folded_scoped(raw, mode, FoldedScope::All)
 }
 
 /// Diff between a target session (`B`) and a baseline session (`A`) for one call stack.

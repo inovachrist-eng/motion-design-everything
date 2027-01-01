@@ -5,15 +5,16 @@ pub mod session;
 pub mod sessions;
 
 pub use profiling::{
-    diff_folded, estimate_tokens, filter_folded, filter_log_lines, parse_and_aggregate_folded,
-    redact_secrets, render_flamegraph_svg, FoldedDiffEntry, FoldedDiffReport, FoldedEntry,
-    FoldedMode,
+    diff_folded, estimate_tokens, filter_folded, filter_folded_scoped, filter_log_lines,
+    parse_and_aggregate_folded, redact_secrets, render_flamegraph_svg, FoldedDiffEntry,
+    FoldedDiffReport, FoldedEntry, FoldedMode, FoldedScope,
 };
 pub use session::Session;
 pub use sessions::{
-    build_ai_pack, diff_sessions, format_folder_stamp, get_or_generate_svg, list_sessions,
-    read_session_folded, read_session_log, read_session_meta, recover_crashed_sessions,
-    resolve_session_dir, validate_session_id, ActiveSession, AiPack, SessionMeta,
+    build_ai_pack, build_ai_pack_scoped, diff_sessions, format_folder_stamp, get_or_generate_svg,
+    list_sessions, read_session_folded, read_session_folded_scoped, read_session_log,
+    read_session_meta, recover_crashed_sessions, resolve_session_dir, validate_session_id,
+    ActiveSession, AiPack, SessionMeta,
 };
 
 use ms_core::{

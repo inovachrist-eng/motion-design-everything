@@ -190,3 +190,8 @@ Video shown by the person: an editing application made by a creator, connected t
 ## Updates
 
 From the next release on: `nouvelle.rs` shows a band at the top of the first page when GitHub has a newer version, downloads only the changed files, and restarts into it. The settings have a row "Mises à jour". The work is in `crates/ms-maj`; see [mise-a-jour.md](mise-a-jour.md).
+
+## Observability & live profiling
+
+- `sessions.rs` adds `App` / `System` / `All` flamegraph scope toggles, 4 live summary cards (Duration, Peak RAM / GPU, Warnings / Errors, Redraws / Exports / SQL), 2-second auto-refresh while a session is `RUNNING`, and an explicit waiting state before the first flush.
+- `fenetre.rs` reports the selected `wgpu` adapter (`backend`, `name`, `device_type`) and frame redraw count via `ms_app::set_session_observers`, and wraps `Fenetre::ui` in an `ms_app::frame_ui` tracing span.

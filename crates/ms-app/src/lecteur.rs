@@ -257,7 +257,18 @@ impl Lecteur {
                 if let Some(d) = f.demande.take() {
                     let first_ms = d.elapsed().as_millis() as u64;
                     let playing = u64::from(f.joue);
-                    tracing::info!(target: "mesure", first_ms, playing, "première image");
+                    let width = self.taille[0];
+                    let height = self.taille[1];
+                    tracing::info!(
+                        target: "mesure",
+                        duration_ms = first_ms,
+                        first_ms,
+                        playing,
+                        width,
+                        height,
+                        backend = "wgpu",
+                        "première image"
+                    );
                 }
                 f.son = f
                     .joue

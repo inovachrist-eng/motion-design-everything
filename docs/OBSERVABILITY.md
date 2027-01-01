@@ -34,3 +34,12 @@ One text file per opening of the program, in `<data>/journaux/` (Windows: `%LOCA
 - **3D render telemetry (0.7.6)**: `ms-scene` records per-frame timings (`avg_ms`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`) and writes `<output>.metrics.json` alongside rendered video files.
 - **Never inside**: title or text of a film, name of a personal folder, account name, key, email address.
 - The last 200 are kept. Nothing leaves the computer.
+
+## 8. Session Folders, Hierarchical Flame Graphs & Live Profiling
+Each run also writes `<data>/logs/<stamp>__RUNNING/` (`session.json`, `log.txt`, `flamegraph.folded`, `.lock`), renamed to `<open>__<close>` on clean exit or `<open>__CRASHED` on next startup if the lock PID is gone.
+
+- **Exclusive hierarchical stacks (`crates/ms-runtime/src/diary.rs`)**: `SpanTiming` subtracts child span durations from parent spans on close, producing `inferno`-compatible `parent;child;leaf <exclusive_us>` stacks without double counting.
+- **App vs System scope (`FoldedScope`)**: `crates/ms-metrics/src/profiling.rs` filters stacks by `app`, `system` (`winit`, `eframe`, `egui`, `wgpu_hal`, etc.), or `all`. Exposed on `GET /api/sessions/{id}/folded?scope=app|system|all`, `GET /api/sessions/{id}/ai-pack?scope=...`, and the **Sessions & Profiling** window page.
+- **Structured `log.txt` fields**: `mesure:` events (`première image`, `petites images`, `video`) and other logs preserve `key=value` fields (`duration_ms`, `width`, `height`, `count`, `avg_ms_per_thumb`, `frames_rendered`, `output_bytes`, `backend`, etc.) instead of dropping numeric fields.
+- **Enriched `session.json` (backwards-compatible `#[serde(default)]`)**: adds `adapter_name`, `device_type`, `ram_peak_mb`, `ram_available_end_mb`, `redraw_count`, `video_exports_count`, and `slow_sql_count`; `ms-app` reports the selected `wgpu` adapter backend/name/type and redraw count through `ms_app::set_session_observers`.
+- **Live `RUNNING` view**: `diary::follow` samples RAM and flushes every 2 seconds while running, and the **Sessions & Profiling** page auto-refreshes every 2 seconds with 4 summary cards and an explicit waiting state when data is not yet available.
