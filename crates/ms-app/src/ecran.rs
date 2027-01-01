@@ -34,6 +34,8 @@ pub(crate) struct Ecran {
     /// The layer of the chosen scene under the pointer, in the timeline or beside: both show it.
     pub vise: Option<usize>,
     pub vise_ici: bool,
+    /// The layer selected for inspection in the Montage scene panel and timeline.
+    pub couche_choisie: Option<usize>,
     pub montage: bool,
     /// The scene whose end is being pulled, and the length it would have.
     pub tire: Option<(usize, f32)>,
@@ -148,6 +150,7 @@ impl Ecran {
             sombre: true,
             vise: None,
             vise_ici: false,
+            couche_choisie: None,
             montage: false,
             tire: None,
             avant: (0, 0),
@@ -194,7 +197,11 @@ impl Ecran {
     /// Goes to a moment; the scene that plays then is the one being worked on.
     pub fn va(&mut self, t: f32) {
         self.temps = t.clamp(0.0, (self.film.duree() - 0.01).max(0.0));
-        self.choisi = self.film.plan_a(self.temps);
+        let next = self.film.plan_a(self.temps);
+        if next != self.choisi {
+            self.couche_choisie = None;
+        }
+        self.choisi = next;
     }
     pub fn va_au_plan(&mut self, i: usize) {
         if let Some(p) = self.film.plans.get(i) {
@@ -204,7 +211,21 @@ impl Ecran {
     /// The film is no longer the same: the places on the clock have moved.
     fn change(&mut self, ctx: &egui::Context, plan: usize) {
         self.brouillon.0 = usize::MAX;
-        self.choisi = plan.min(self.film.plans.len().saturating_sub(1));
+        let next = plan.min(self.film.plans.len().saturating_sub(1));
+        if next != self.choisi {
+            self.couche_choisie = None;
+        }
+        self.choisi = next;
+        if let Some(k) = self.couche_choisie {
+            let len = self
+                .film
+                .plans
+                .get(self.choisi)
+                .map_or(0, |p| p.calques.len());
+            if k >= len {
+                self.couche_choisie = None;
+            }
+        }
         if self.film.plans.len() != self.vues.nombre() {
             let images = milieu(self.dossier(), self.film.plans.len());
             self.vues = Images::new(ctx, images.clone());

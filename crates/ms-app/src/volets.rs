@@ -150,23 +150,45 @@ impl Ecran {
                 ),
                 t,
             );
+            if self.couche_choisie.is_some_and(|k| k >= p.calques.len()) {
+                self.couche_choisie = None;
+            }
             for (k, c) in p.calques.iter().enumerate() {
                 let (r, rep) =
-                    ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 30.0), Sense::hover());
+                    ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 30.0), Sense::click());
                 if rep.hovered() {
                     self.vise = Some(k);
                     self.vise_ici = true;
                 }
-                let vif = eveil(ui.ctx(), rep.id.with("vise"), self.vise == Some(k));
-                ui.painter().rect_filled(
-                    r.expand2(vec2(10.0, -1.0)),
-                    6.0,
-                    t.vif.gamma_multiply(vif * 0.2),
+                let selected = self.couche_choisie == Some(k);
+                if rep.clicked() {
+                    self.couche_choisie = if selected { None } else { Some(k) };
+                }
+                let selected = self.couche_choisie == Some(k);
+                let vif = eveil(
+                    ui.ctx(),
+                    rep.id.with("vise"),
+                    selected || self.vise == Some(k),
                 );
+                let row = r.expand2(vec2(10.0, -1.0));
+                ui.painter().rect_filled(
+                    row,
+                    6.0,
+                    t.vif
+                        .gamma_multiply(vif * if selected { 0.28 } else { 0.18 }),
+                );
+                if selected {
+                    ui.painter().rect_stroke(
+                        row,
+                        6.0,
+                        (1.0, t.vif.gamma_multiply(0.85)),
+                        egui::StrokeKind::Inside,
+                    );
+                }
                 ecris(
                     ui.painter(),
                     pos2(r.left(), r.center().y),
-                    texte(&c.nom, 14.0, 550.0, t.encre),
+                    texte(&c.nom, 14.0, if selected { 650.0 } else { 550.0 }, t.encre),
                 );
                 let g = ui.painter().layout_job(texte(
                     if c.maison {
@@ -183,6 +205,58 @@ impl Ecran {
                     g,
                     t.doux,
                 );
+                touche(ui, &rep, &c.nom, selected, t);
+            }
+            if let Some((k, calque)) = self
+                .couche_choisie
+                .and_then(|k| p.calques.get(k).map(|c| (k, c)))
+            {
+                ui.add_space(12.0);
+                egui::Frame::new()
+                    .fill(t.creux)
+                    .stroke((1.0, t.filet))
+                    .corner_radius(8.0)
+                    .inner_margin(egui::Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width() - 8.0);
+                        ui.label(texte(
+                            dis!("Calque #{} · {}", "Layer #{} · {}", k + 1, calque.nom),
+                            13.5,
+                            650.0,
+                            t.encre,
+                        ));
+                        ui.add_space(4.0);
+                        ui.label(texte(
+                            if calque.maison {
+                                l("Origine : fait pour ce film", "Origin: made for this film")
+                            } else {
+                                l("Origine : bibliothèque", "Origin: library")
+                            },
+                            12.5,
+                            450.0,
+                            t.doux,
+                        ));
+                        ui.label(texte(
+                            dis!(
+                                "Plage : {} → {}",
+                                "Range: {} → {}",
+                                heure(p.debut),
+                                heure(p.debut + p.duree)
+                            ),
+                            12.5,
+                            450.0,
+                            t.doux,
+                        ));
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            if bouton(ui, l("Modifier le code", "Edit code"), true, t).clicked() {
+                                self.volet = Volet::Code;
+                            }
+                            if bouton(ui, l("Fermer", "Clear"), false, t).clicked() {
+                                self.couche_choisie = None;
+                            }
+                        });
+                    });
             }
         });
     }

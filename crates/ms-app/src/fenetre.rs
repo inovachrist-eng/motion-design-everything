@@ -143,7 +143,32 @@ struct Fenetre {
     nouveautes: Nouveautes,
     /// The side bar shows only its drawings (Ctrl B).
     replie: bool,
+    /// Saved sidebar state before entering Montage mode (restored when leaving Montage).
+    replie_avant_montage: Option<bool>,
+    /// Tracks Montage mode transitions so manual `Ctrl+B` toggles inside Montage are respected.
+    montage_actif: bool,
     palette: Palette,
+}
+
+/// Applies Montage-mode auto-fold only on transitions, preserving manual toggles inside Montage.
+fn sync_montage_sidebar_state(
+    en_montage: bool,
+    montage_actif: &mut bool,
+    replie: &mut bool,
+    replie_avant_montage: &mut Option<bool>,
+) {
+    if en_montage == *montage_actif {
+        return;
+    }
+    *montage_actif = en_montage;
+    if en_montage {
+        if replie_avant_montage.is_none() {
+            *replie_avant_montage = Some(*replie);
+        }
+        *replie = true;
+    } else if let Some(prev) = replie_avant_montage.take() {
+        *replie = prev;
+    }
 }
 
 /// What a line of the palette does.
@@ -167,6 +192,17 @@ struct Copie {
 }
 
 impl Fenetre {
+    fn sync_montage_sidebar(&mut self) {
+        let en_montage = self.page == Page::Creation
+            && self.espaces.get(self.ici).is_some_and(|e| e.ecran.montage);
+        sync_montage_sidebar_state(
+            en_montage,
+            &mut self.montage_actif,
+            &mut self.replie,
+            &mut self.replie_avant_montage,
+        );
+    }
+
     fn reglages(&self) -> PathBuf {
         self.donnees.join("fenetre.json")
     }
@@ -1386,6 +1422,7 @@ impl eframe::App for Fenetre {
                 }
                 None => {}
             }
+            self.sync_montage_sidebar();
             let large = 56.0
                 + 176.0
                     * glisse(
@@ -1798,6 +1835,8 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 plein: false,
                 copies: Vec::new(),
                 replie: garde["replie"].as_bool().unwrap_or(false),
+                replie_avant_montage: None,
+                montage_actif: false,
                 palette: Palette::default(),
             };
             // A trial driven by a test never asks GitHub.
@@ -1848,4 +1887,48 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
     // Closed: nothing may hold its memory any longer.
     *poignee.0.lock().unwrap() = None;
     fin
+}
+
+#[cfg(test)]
+mod montage_sidebar_tests {
+    use super::sync_montage_sidebar_state;
+
+    #[test]
+    fn entering_montage_folds_sidebar_and_leaving_restores_it() {
+        let mut montage_actif = false;
+        let mut replie = false;
+        let mut saved = None;
+
+        sync_montage_sidebar_state(true, &mut montage_actif, &mut replie, &mut saved);
+        assert!(montage_actif);
+        assert!(replie);
+        assert_eq!(saved, Some(false));
+
+        // Manual unfold inside Montage must survive subsequent frames.
+        replie = false;
+        sync_montage_sidebar_state(true, &mut montage_actif, &mut replie, &mut saved);
+        assert!(!replie);
+
+        // Leaving Montage restores the state saved before entering Montage.
+        sync_montage_sidebar_state(false, &mut montage_actif, &mut replie, &mut saved);
+        assert!(!montage_actif);
+        assert!(!replie);
+        assert_eq!(saved, None);
+    }
+
+    #[test]
+    fn already_folded_sidebar_stays_folded_after_montage() {
+        let mut montage_actif = false;
+        let mut replie = true;
+        let mut saved = None;
+
+        sync_montage_sidebar_state(true, &mut montage_actif, &mut replie, &mut saved);
+        assert!(replie);
+        assert_eq!(saved, Some(true));
+
+        replie = false;
+        sync_montage_sidebar_state(false, &mut montage_actif, &mut replie, &mut saved);
+        assert!(replie);
+        assert_eq!(saved, None);
+    }
 }
