@@ -274,6 +274,10 @@ fn block_to_engine(value: &mut Value, block: &str, at: &str, done: &mut Done) {
             continue;
         };
         let new = join_key(at, &s.engine);
+        if s.english == "color" || s.english == "toColor" {
+            let allow_array = matches!(block, "object" | "swarm") && s.english == "color";
+            validate_color_value(v, &old, &s.english, allow_array, done);
+        }
         match &s.holds {
             Holds::Anything => {}
             Holds::Block(b) => block_to_engine(v, b, &old, done),
@@ -337,6 +341,221 @@ fn place_of(block: &str) -> String {
         "keyframe" | "swarmKeyframe" => "keyframe".into(),
         "background" => "background".into(),
         other => other.into(),
+    }
+}
+
+/// Standard CSS named colors (lowercase), plus `transparent` and `currentcolor`.
+const CSS_COLORS: &[&str] = &[
+    "aliceblue",
+    "antiquewhite",
+    "aqua",
+    "aquamarine",
+    "azure",
+    "beige",
+    "bisque",
+    "black",
+    "blanchedalmond",
+    "blue",
+    "blueviolet",
+    "brown",
+    "burlywood",
+    "cadetblue",
+    "chartreuse",
+    "chocolate",
+    "coral",
+    "cornflowerblue",
+    "cornsilk",
+    "crimson",
+    "currentcolor",
+    "cyan",
+    "darkblue",
+    "darkcyan",
+    "darkgoldenrod",
+    "darkgray",
+    "darkgreen",
+    "darkgrey",
+    "darkkhaki",
+    "darkmagenta",
+    "darkolivegreen",
+    "darkorange",
+    "darkorchid",
+    "darkred",
+    "darksalmon",
+    "darkseagreen",
+    "darkslateblue",
+    "darkslategray",
+    "darkslategrey",
+    "darkturquoise",
+    "darkviolet",
+    "deeppink",
+    "deepskyblue",
+    "dimgray",
+    "dimgrey",
+    "dodgerblue",
+    "firebrick",
+    "floralwhite",
+    "forestgreen",
+    "fuchsia",
+    "gainsboro",
+    "ghostwhite",
+    "gold",
+    "goldenrod",
+    "gray",
+    "green",
+    "greenyellow",
+    "grey",
+    "honeydew",
+    "hotpink",
+    "indianred",
+    "indigo",
+    "ivory",
+    "khaki",
+    "lavender",
+    "lavenderblush",
+    "lawngreen",
+    "lemonchiffon",
+    "lightblue",
+    "lightcoral",
+    "lightcyan",
+    "lightgoldenrodyellow",
+    "lightgray",
+    "lightgreen",
+    "lightgrey",
+    "lightpink",
+    "lightsalmon",
+    "lightseagreen",
+    "lightskyblue",
+    "lightslategray",
+    "lightslategrey",
+    "lightsteelblue",
+    "lightyellow",
+    "lime",
+    "limegreen",
+    "linen",
+    "magenta",
+    "maroon",
+    "mediumaquamarine",
+    "mediumblue",
+    "mediumorchid",
+    "mediumpurple",
+    "mediumseagreen",
+    "mediumslateblue",
+    "mediumspringgreen",
+    "mediumturquoise",
+    "mediumvioletred",
+    "midnightblue",
+    "mintcream",
+    "mistyrose",
+    "moccasin",
+    "navajowhite",
+    "navy",
+    "oldlace",
+    "olive",
+    "olivedrab",
+    "orange",
+    "orangered",
+    "orchid",
+    "palegoldenrod",
+    "palegreen",
+    "paleturquoise",
+    "palevioletred",
+    "papayawhip",
+    "peachpuff",
+    "peru",
+    "pink",
+    "plum",
+    "powderblue",
+    "purple",
+    "rebeccapurple",
+    "red",
+    "rosybrown",
+    "royalblue",
+    "saddlebrown",
+    "salmon",
+    "sandybrown",
+    "seagreen",
+    "seashell",
+    "sienna",
+    "silver",
+    "skyblue",
+    "slateblue",
+    "slategray",
+    "slategrey",
+    "snow",
+    "springgreen",
+    "steelblue",
+    "tan",
+    "teal",
+    "thistle",
+    "tomato",
+    "transparent",
+    "turquoise",
+    "violet",
+    "wheat",
+    "white",
+    "whitesmoke",
+    "yellow",
+    "yellowgreen",
+];
+
+/// Whether `s` is a valid color value in `film.mdsl`.
+pub fn is_valid_color(s: &str) -> bool {
+    let s = s.trim();
+    if s.starts_with('$') {
+        return true;
+    }
+    if let Some(hex) = s.strip_prefix('#') {
+        return matches!(hex.len(), 3 | 4 | 6 | 8) && hex.bytes().all(|b| b.is_ascii_hexdigit());
+    }
+    let lower = s.to_ascii_lowercase();
+    for fn_name in ["rgb(", "rgba(", "hsl(", "hsla(", "var("] {
+        if let Some(inner) = lower
+            .strip_prefix(fn_name)
+            .and_then(|r| r.strip_suffix(')'))
+        {
+            return !inner.trim().is_empty();
+        }
+    }
+    CSS_COLORS.contains(&lower.as_str())
+}
+
+fn color_aide() -> Option<String> {
+    Some("utilisez #hex, rgb(...), hsl(...), var(...), un nom de couleur CSS ou $valeur".into())
+}
+
+fn validate_color_value(v: &Value, at: &str, key: &str, allow_array: bool, done: &mut Done) {
+    match v {
+        Value::Str(s) => {
+            if !is_valid_color(s) {
+                done.faults.push(Fault {
+                    path: at.into(),
+                    code: "invalid-color",
+                    message: format!("« {s} » n'est pas une couleur valide pour « {key} »"),
+                    aide: color_aide(),
+                });
+            }
+        }
+        Value::Arr(items) if allow_array => {
+            for (i, item) in items.iter().enumerate() {
+                validate_color_value(item, &format!("{at}[{i}]"), key, false, done);
+            }
+        }
+        Value::Arr(_) => {
+            done.faults.push(Fault {
+                path: at.into(),
+                code: "invalid-color",
+                message: format!("« {key} » attend une seule couleur, pas une liste"),
+                aide: color_aide(),
+            });
+        }
+        _ => {
+            done.faults.push(Fault {
+                path: at.into(),
+                code: "invalid-color",
+                message: format!("« {key} » attend une couleur"),
+                aide: color_aide(),
+            });
+        }
     }
 }
 
@@ -431,6 +650,31 @@ mod tests {
             for (en, _) in pairs {
                 assert!(seen.insert(en), "[values {name}] {en} twice");
             }
+        }
+    }
+
+    #[test]
+    fn color_validation_checks_formats_and_lists() {
+        for good in [
+            "#fff",
+            "#abcd",
+            "#0f172a",
+            "#0f172acc",
+            "rgb(15, 23, 42)",
+            "rgba(15, 23, 42, 0.5)",
+            "hsl(220, 40%, 12%)",
+            "hsla(220, 40%, 12%, 0.8)",
+            "var(--accent)",
+            "rebeccapurple",
+            "White",
+            "transparent",
+            "currentColor",
+            "$accent",
+        ] {
+            assert!(is_valid_color(good), "expected valid color: {good}");
+        }
+        for bad in ["dark", "foo", "#12", "#12345", "#zzzzzz", "rgb()", "var( )"] {
+            assert!(!is_valid_color(bad), "expected invalid color: {bad}");
         }
     }
 }

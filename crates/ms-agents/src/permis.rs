@@ -201,6 +201,21 @@ enum Garde {
     /// `film.json`, which Motion Studio makes from `film.mdsl` for its engine: nobody writes it by hand.
     Fabrique,
 }
+fn est_fichier_programme(nom: &str) -> bool {
+    if nom == "film.json" || nom.ends_with(".film.json") {
+        return true;
+    }
+    if nom == ".film.json.sha256" || (nom.starts_with('.') && nom.ends_with(".film.json.sha256")) {
+        return true;
+    }
+    if let Some(rest) = nom.strip_prefix("film.old-") {
+        return rest.ends_with(".json");
+    }
+    if let Some(idx) = nom.find(".film.old-") {
+        return idx > 0 && nom[idx + ".film.old-".len()..].ends_with(".json");
+    }
+    false
+}
 impl Garde {
     fn de(p: &Path) -> Option<Self> {
         // Windows forgets the dots and the spaces at the end of a name, and what follows « : » is the same file.
@@ -209,7 +224,7 @@ impl Garde {
         if nom.ends_with(".promises.mdsl") {
             return Some(Self::Promesses);
         }
-        (nom == "film.json" || nom.ends_with(".film.json")).then_some(Self::Fabrique)
+        est_fichier_programme(nom).then_some(Self::Fabrique)
     }
     fn avis(self, fichier: &str) -> Avis {
         let f = court(fichier);
@@ -220,8 +235,8 @@ impl Garde {
                 f
             )),
             Self::Fabrique => Refus(dis!(
-                "{} n’est pas à écrire : Motion Studio le fabrique depuis film.mdsl. Le film se change dans film.mdsl.",
-                "{} is not to be written: Motion Studio makes it from film.mdsl. The film is changed in film.mdsl.",
+                "{} n’est ni à lire ni à écrire : Motion Studio le fabrique depuis film.mdsl. Le film se change dans film.mdsl.",
+                "{} is not to be read or written: Motion Studio makes it from film.mdsl. The film is changed in film.mdsl.",
                 f
             )),
         }
@@ -348,6 +363,9 @@ fn touche(mots: &[&str], lieux: &[PathBuf]) -> Option<(Garde, String)> {
         // The second file of `uniq` is written.
         "uniq" => nus.get(1).and_then(un),
         "tree" | "ffprobe" => suit("-o").as_ref().and_then(un),
+        "cat" | "type" | "get-content" | "gc" | "head" | "tail" => {
+            tous.iter().filter_map(un).find(|g| g.0 == Garde::Fabrique)
+        }
         _ if LISENT.contains(&n) => None,
         "cp" | "copy" | "copy-item" | "cpi" => {
             const SEULS: [&str; 7] = [
@@ -470,7 +488,9 @@ fn garde_appel(appel: &Value, dossier: &Path) -> Option<(Garde, String)> {
             None => garde_nomme(&c, &lieux),
         };
     }
-    if !matches!(genre, "edit" | "delete" | "move") {
+    let est_lecture =
+        genre == "read" || matches!(appel["name"].as_str(), Some("Read" | "lire_fichier"));
+    if !est_lecture && !matches!(genre, "edit" | "delete" | "move") {
         return None;
     }
     let mut l = chemins_de(appel);
@@ -488,10 +508,14 @@ fn garde_appel(appel: &Value, dossier: &Path) -> Option<(Garde, String)> {
     l.iter()
         .filter_map(|c| garde(c, &lieux))
         // To delete is asked in all cases, and the program makes its film.json again.
-        .filter(|g| genre != "delete" || g.0 == Garde::Promesses)
+        // Promises stay readable; only program-made files are refused on read.
+        .filter(|g| {
+            (genre != "delete" || g.0 == Garde::Promesses)
+                && (!est_lecture || g.0 == Garde::Fabrique)
+        })
         .max()
         .or_else(|| {
-            let part = genre != "edit";
+            let part = !est_lecture && genre != "edit";
             part.then(|| l.iter().find_map(|c| garde_dedans(c, &lieux)))?
         })
 }
@@ -1029,7 +1053,7 @@ mod tests {
         let d = film();
         for (n, c) in [
             (1, "ls -la"),
-            (1, "cat film.json | head -20"),
+            (4, "cat film.json | head -20"),
             (1, "ffprobe -v error medias/a.mp4"),
             (1, "mkdir -p donnees && cp medias/a.png donnees/b.png"),
             (1, "echo salut > notes.md 2>&1"),
@@ -1119,7 +1143,7 @@ mod tests {
                 )
                 .unwrap()
             ),
-            1
+            4
         );
         assert_eq!(
             acte(&json!({"name": "call_mcp_tool", "kind": "read"}), &d),
@@ -1271,7 +1295,7 @@ mod tests {
         // Reading, copying elsewhere and keeping a version stay as they were.
         for (n, c) in [
             (1, "cat film.promises.mdsl"),
-            (1, "cat film.json | head -20"),
+            (4, "cat film.json | head -20"),
             (1, "cp film.json tmp/copie.json"),
             (1, "echo x > notes.md"),
             (1, "echo film.promises.mdsl"),
@@ -1340,5 +1364,43 @@ mod tests {
             "{p}"
         );
         assert!(f.contains("film.json") && f.contains("film.mdsl"), "{f}");
+    }
+
+    #[test]
+    fn program_files_are_refused_for_both_read_and_write() {
+        let d = film_a_part("programmes", true);
+        let variants = [
+            "film.json",
+            "film.json:stream",
+            "film.old-20261230-111900.json",
+            ".film.json.sha256",
+            "essai.film.json",
+            "essai.film.old-1.json",
+            ".essai.film.json.sha256",
+        ];
+        for f in variants {
+            assert_eq!(niveau(&agit("read", f, &d)), 4, "read {f}");
+            assert_eq!(niveau(&agit("edit", f, &d)), 4, "edit {f}");
+            assert_eq!(niveau(&ecriture(f, &d)), 4, "ecriture {f}");
+            for tool in ["Read", "lire_fichier"] {
+                let appel = json!({"name": tool, "kind": "read", "rawInput": {"file_path": f}});
+                assert_eq!(niveau(&acte(&appel, &d).unwrap()), 4, "{tool} {f}");
+            }
+            for cmd in ["cat", "type", "Get-Content", "gc", "head", "tail"] {
+                let line = format!("{cmd} {f}");
+                assert_eq!(niveau(&commande(&line, &d, &d)), 4, "{line}");
+            }
+        }
+        // Negative cases stay free.
+        for f in [
+            "donnees/ventes.json",
+            "film.mdsl",
+            "reglages.json",
+            "other.json",
+        ] {
+            assert_eq!(niveau(&agit("read", f, &d)), 1, "read {f}");
+            assert_eq!(niveau(&agit("edit", f, &d)), 1, "edit {f}");
+            assert_eq!(niveau(&commande(&format!("cat {f}"), &d, &d)), 1, "cat {f}");
+        }
     }
 }

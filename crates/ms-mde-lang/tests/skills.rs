@@ -77,3 +77,44 @@ fn every_mdsl_block_of_the_skills_compiles() {
     assert!(seen >= 20, "too few blocks found: {seen}");
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
 }
+
+fn json_blocks(text: &str) -> Vec<String> {
+    let text = text.replace("\r\n", "\n");
+    let mut out = vec![];
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("```json\n") {
+        let after = &rest[at + 8..];
+        let Some(end) = after.find("\n```") else {
+            break;
+        };
+        out.push(after[..end].to_string());
+        rest = &after[end..];
+    }
+    out
+}
+
+#[test]
+fn no_json_film_blocks_in_skills() {
+    let mut files = vec![];
+    pages(&repo().join(".agents/skills"), &mut files);
+    let markers = [
+        "\"scenes\"",
+        "\"$schema\"",
+        "\"direction\"",
+        "\"voiceover\"",
+    ];
+    let mut offending = vec![];
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap();
+        for block in json_blocks(&text) {
+            if markers.iter().any(|m| block.contains(m)) {
+                offending.push(format!("{}:\n{block}", f.display()));
+            }
+        }
+    }
+    assert!(
+        offending.is_empty(),
+        "JSON film blocks are forbidden in .agents/skills:\n\n{}",
+        offending.join("\n\n")
+    );
+}

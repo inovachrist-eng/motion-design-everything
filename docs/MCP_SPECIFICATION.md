@@ -41,6 +41,7 @@
 - Structured logging of each MCP call (tool, duration, response size, success/error) in `agent_sessions`.
 - Every tool is listed with its class in `schemas/mcp-tools.txt` (`free`, `note`, `ask`): the window asks before a tool that is not there (`crates/ms-agents/src/permis.rs`), and `tools-list.test.ts` fails when a tool is added to the server without its line.
 - `analyze_fft` writes its spectrum only in a `.json` of data (`donnees/audio-fft.json` by default): never `film.json`, `film.mdsl`, the promises or what the program keeps (`refuseWhatIsNotWritten`).
+- `project_read` and `project_write` refuse program-generated files (`film.json`, `film.old-*.json`, `.film.json.sha256`, and `<name>.` variants), including Windows `:stream` ADS suffixes and trailing dots/spaces (`isProgramFile`).
 - Light mode: a family opened with `more_tools` keeps its own 3-hour expiry timestamp across a restart of the server (`mcp-families.json` in the data folder; unlocking another family does not extend earlier ones, and expired or future clock-skew timestamps are pruned), then closes by itself. Kept for ever, it gave every later film all the tools at each question.
 
 

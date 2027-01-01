@@ -15,7 +15,8 @@ const [id, port] = process.argv.slice(2);
 if (!/^[A-C]-[A-Za-z0-9]+$/.test(id ?? '') || !/^\d{4,5}$/.test(port ?? '')) { console.error('Usage : preparer.mjs <essai> <port> [--depuis <essai>]'); process.exit(2); }
 const program = path.join(home, 'programme');
 const exe = path.join(program, process.platform === 'win32' ? 'MotionStudio.exe' : 'MotionStudio');
-const node = path.join(program, 'outils/node', process.platform === 'win32' ? 'node.exe' : 'node');
+// Windows keeps node.exe at the top of its folder, Linux and macOS in bin/.
+const node = path.join(program, 'outils/node', process.platform === 'win32' ? 'node.exe' : 'bin/node');
 for (const f of [exe, node]) if (!fs.existsSync(f)) throw new Error(`${f} manque : faire le paquet d'abord.`);
 const at = process.argv.indexOf('--depuis');
 const from = at > 0 ? path.join(home, path.basename(process.argv[at + 1])) : undefined;
