@@ -39,7 +39,7 @@ pub fn lance_aide(dossier: &Path) -> io::Result<()> {
 #[cfg(unix)]
 pub fn echange_et_relance(dossier: &Path, args: &[String]) -> io::Result<usize> {
     use std::os::unix::process::CommandExt;
-    let gardes = place::echange(dossier).inspect_err(|_| place::abandonne(dossier))?;
+    let gardes = place::echange_avec_secours(dossier).inspect_err(|_| place::abandonne(dossier))?;
     relance_apres(dossier, std::process::id(), args)
         .process_group(0)
         .spawn()?;

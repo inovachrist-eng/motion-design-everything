@@ -118,10 +118,14 @@ fn ecrivable(d: &Path) -> bool {
     ok
 }
 
-/// Asks GitHub. `ici`: the version that runs; `dossier`: the folder of the program, when it was downloaded.
-pub fn cherche(ici: &str, dossier: Option<&Path>) -> Result<Offre, String> {
+/// Asks GitHub for the selected channel (`Stable` or `Beta`).
+pub fn cherche_pour_canal(
+    ici: &str,
+    dossier: Option<&Path>,
+    canal: crate::reglage::Canal,
+) -> Result<Offre, String> {
     let agent = github::agent();
-    let r = github::derniere(&agent)?;
+    let r = github::derniere_pour_canal(&agent, canal)?;
     if plus_recente(&r.version, ici) == Some(false) {
         return Ok(Offre::AJour);
     }
@@ -148,6 +152,11 @@ pub fn cherche(ici: &str, dossier: Option<&Path>) -> Result<Offre, String> {
         page: r.page,
         maniere,
     }))
+}
+
+/// Asks GitHub on the stable channel. `ici`: the version that runs; `dossier`: the folder of the program.
+pub fn cherche(ici: &str, dossier: Option<&Path>) -> Result<Offre, String> {
+    cherche_pour_canal(ici, dossier, crate::reglage::Canal::Stable)
 }
 
 /// Fetches what changed and makes the new version ready in `.nouveau`. Nothing that runs is touched.
