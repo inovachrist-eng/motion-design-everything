@@ -1,12 +1,12 @@
 
 fn place(id: u32, k: f32, s: f32, q: u32) -> vec3f {
-  let e = U.e[q]; let t = e.b.w; let h = hasard3(id, u32(U.d.w) + 7u);
+  let e = U.e[q]; let t = e.b.w; let h = hash3(id, u32(U.d.w) + 7u);
   var p = choisie(i32(e.c.x), id, k, s, t);
   // D'une forme à l'autre : chacun part à son heure, et s'écarte un peu en chemin.
   let m = S(0., 1., clamp(e.c.z * 1.5 - h.x * .5, 0., 1.));
   if (m > 0.) { p = mix(p, choisie(i32(e.c.y), id, k, s, t), m) + (h.yzx - .5) * .5 * sin(m * 3.14159) ; }
-  if (e.b.x > 0.) { let g = hasard3(id, u32(U.d.w) + 31u) * 2. - 1.; let a = t * .25 * (h.y - .5); p += vec3f(g.x * cos(a) - g.z * sin(a), g.y, g.x * sin(a) + g.z * cos(a)) * e.b.x * (.25 + h.z); }
-  if (e.b.y > 0.) { p += vec3f(sin(t * .7 + p.y * 2.1 + h.x * TOUR), sin(t * .6 + p.z * 1.9 + h.y * TOUR), sin(t * .5 + p.x * 2.3 + h.z * TOUR)) * e.b.y; }
+  if (e.b.x > 0.) { let g = hash3(id, u32(U.d.w) + 31u) * 2. - 1.; let a = t * .25 * (h.y - .5); p += vec3f(g.x * cos(a) - g.z * sin(a), g.y, g.x * sin(a) + g.z * cos(a)) * e.b.x * (.25 + h.z); }
+  if (e.b.y > 0.) { p += vec3f(sin(t * .7 + p.y * 2.1 + h.x * TAU), sin(t * .6 + p.z * 1.9 + h.y * TAU), sin(t * .5 + p.x * 2.3 + h.z * TAU)) * e.b.y; }
   return (e.monde * vec4f(p, 1.)).xyz;
 }
 struct Vers {
@@ -25,8 +25,8 @@ struct Point { q: vec3f, r: f32, l: f32, demi: f32, dir: u32, reste: u32 };
 @group(1) @binding(3) var<storage, read> pret: array<Point>;
 @compute @workgroup_size(64) fn csPoint(@builtin(global_invocation_id) g: vec3u) {
   let id = g.x; if (id >= u32(U.a.x)) { return; }
-  var o: Point; let k = (f32(id) + .5) / U.a.x; let s = f32(id * 2654435769u) / 4294967296.; let h = hasard3(id, 3u);
-  let vu = S(h.x, h.x + .12, U.e[1].b.z * 1.12); let dit = eclaire(k, s, U.e[1].b.w); if (vu * dit.y <= 0.) { ecrit[id] = o; return; }
+  var o: Point; let k = (f32(id) + .5) / U.a.x; let s = f32(id * 2654435769u) / 4294967296.; let h = hash3(id, 3u);
+  let vu = S(h.x, h.x + .12, U.e[1].b.z * 1.12); let dit = shade(k, s, U.e[1].b.w); if (vu * dit.y <= 0.) { ecrit[id] = o; return; }
   let e = ecran(place(id, k, s, 1u), 1u); if (e.w < U.f.y) { ecrit[id] = o; return; }
   let r0 = U.a.z * (.45 + 1.1 * h.y * h.y) * U.n.x / e.w; let flou = objectif(e.w); var r = r0 + flou;
   var l = U.a.w * vu * dit.y * (r0 * r0) / (r * r) * air(e.w) * (.6 + .8 * h.z);
@@ -68,7 +68,7 @@ fn grain(p: vec2f, demi: f32, r: f32, flou: f32) -> f32 {
 }
 
 @vertex fn vsTrait(@builtin(vertex_index) i: u32, @builtin(instance_index) id: u32) -> Vers {
-  let k = (f32(id) + .5) / U.a.x; let pas = 1. / U.a.y; let s = f32(i >> 1u) * pas; let h = hasard3(id, 3u);
+  let k = (f32(id) + .5) / U.a.x; let pas = 1. / U.a.y; let s = f32(i >> 1u) * pas; let h = hash3(id, 3u);
   let e = ecran(place(id, k, s, 1u), 1u); let e0 = ecran(place(id, k, max(s - pas, 0.), 1u), 1u); let e1 = ecran(place(id, k, min(s + pas, 1.), 1u), 1u);
   if (min(e.w, min(e0.w, e1.w)) < U.f.y) { return cache(); }
   let da = e.xy - e0.xy; let db = e1.xy - e.xy; let ua = normalize(da + vec2f(1e-5, 0.)); let ub = normalize(db + vec2f(1e-5, 0.));
@@ -82,7 +82,7 @@ fn grain(p: vec2f, demi: f32, r: f32, flou: f32) -> f32 {
   // Il se trace : la tête est vive, ce qui reste est calme.
   if (trace < 1.) { l *= (1. - S(bout - .015, bout + .005, s)) * (1. + 5. * exp(-max(bout - s, 0.) * 28.)); }
   if (U.d.y != 0.) { let f = fract(s * sign(U.d.y) - t * abs(U.d.y) + h.x); l *= .45 + 7. * pow(f, 22.); }
-  let dit = eclaire(k, s, t); l *= dit.y;
+  let dit = shade(k, s, t); l *= dit.y;
   let c = f32(i & 1u) * 2. - 1.; let large = r + 1.; let j = i >> 1u; let der = u32(U.a.y);
   // Un trait finit en douceur sur un pixel : deux morceaux bout à bout n'en font plus qu'un, sans couture.
   let hors = select(select(0., 1., j == der), -1., j == 0u);
