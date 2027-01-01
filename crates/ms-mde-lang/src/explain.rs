@@ -54,6 +54,7 @@ pub const ALL: &[Explanation] = &[
     e("english-only", "film.mdsl s'écrit en anglais : les mots du langage, les réglages et leurs valeurs. Les noms internes de film.json sont refusés.", "objet sphere { matiere laque }", "object sphere { material lacquer }"),
     e("unknown-setting", "Un calque scene-3d, scene-hdr, background, image ou video n'accepte que ses réglages ; l'erreur donne la liste.", "layer scene-3d { colour #fff }", "layer scene-3d { color #fff }"),
     e("unknown-value", "Ce réglage prend un mot de sa liste ; l'erreur donne la liste.", "layer scene-3d { time noon }", "layer scene-3d { time day }"),
+    e("invalid-color", "Une couleur s'écrit en #hex (3, 4, 6 ou 8 chiffres), rgb(...), rgba(...), hsl(...), hsla(...), var(...), un nom de couleur CSS standard, ou $valeur.", "background { color dark blue }", "background { color #0f172a }"),
     e("unquoted-words", "Plusieurs mots à la suite font une liste. Un texte avec des espaces va entre guillemets.", "text Hello everyone", "text \"Hello everyone\""),
     e("unknown-name", "Une valeur nommée est déclarée avec let avant d'être lue avec $. Dans une boucle, la variable se lit aussi avec $.", "color $accent", "let accent = #ff4d12\ncolor $accent"),
     e("reserved-name", "$assets, $data et $voice sont lus par le moteur : on ne les déclare pas.", "let assets = 1", "asset street image ./medias/street.jpg"),
