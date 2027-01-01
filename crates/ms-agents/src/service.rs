@@ -133,9 +133,12 @@ fn propres(messages: &[Value]) -> Value {
     messages.iter().map(un).collect()
 }
 
+/// The certificates of the system, as a browser: an antivirus or a school network that re-signs HTTPS must not cut
+/// the AI off (Mozilla's roots alone refused them).
 fn agent() -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .build();
     let c = ureq::Agent::config_builder()
         .tls_config(tls)

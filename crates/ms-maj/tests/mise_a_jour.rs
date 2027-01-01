@@ -240,3 +240,153 @@ fn when_most_files_change_the_pack_is_read_whole_in_one_go() {
     place::echange(&d).unwrap();
     assert_eq!(l.lis("ici/moteur/y.js"), "y");
 }
+
+/// A pack whose reads break after `coupe` bytes, the first `pannes` times a part is opened.
+struct Coupee<'a> {
+    paquet: Locale<fs::File>,
+    coupe: u64,
+    pannes: std::cell::Cell<u32>,
+    parts: &'a std::cell::RefCell<Vec<(u64, u64)>>,
+}
+impl ms_maj::prepare::Source for Coupee<'_> {
+    fn ouvre(&mut self, a: u64, b: u64) -> std::io::Result<Box<dyn std::io::Read + '_>> {
+        self.parts.borrow_mut().push((a, b));
+        let panne = self.pannes.get() > 0;
+        if panne {
+            self.pannes.set(self.pannes.get() - 1);
+        }
+        let lu = self.paquet.ouvre(a, b)?;
+        if !panne {
+            return Ok(lu);
+        }
+        struct Casse<R>(R, u64);
+        impl<R: std::io::Read> std::io::Read for Casse<R> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                if self.1 == 0 {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::ConnectionReset,
+                        "connexion coupée",
+                    ));
+                }
+                let n = buf.len().min(self.1 as usize);
+                let n = self.0.read(&mut buf[..n])?;
+                self.1 -= n as u64;
+                Ok(n)
+            }
+        }
+        Ok(Box::new(Casse(lu, self.coupe)))
+    }
+}
+
+fn hasard(graine: u64, n: usize) -> String {
+    let mut x = graine.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    (0..n)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            char::from(b"0123456789abcdef"[(x & 15) as usize])
+        })
+        .collect()
+}
+
+/// Three changed files, each far from the others in the pack (a part of its own), and a big one that stays.
+fn trois_gros(l: &Lieu) -> (Manifeste, PathBuf, PathBuf) {
+    let reste = hasard(9, 4_000_000);
+    let (pa, pb) = (hasard(7, 700_000), hasard(8, 700_000));
+    l.ecris("ici/MotionStudio", "programme 0.7.0");
+    l.ecris("ici/version.txt", "0.7.0\n");
+    l.ecris("ici/outils/gros", &reste);
+    // Unchanged, between the changed ones in the pack: they keep the parts apart.
+    l.ecris("ici/moteur/a_pause.js", &pa);
+    l.ecris("ici/moteur/b_pause.js", &pb);
+    let d = l.0.join("ici");
+    let (a, b, c) = (hasard(1, 700_000), hasard(2, 700_000), hasard(3, 700_000));
+    let (m, paquet) = l.release(
+        "0.8.0",
+        &[
+            ("MotionStudio", "programme 0.7.0"),
+            ("moteur/a.js", &a),
+            ("moteur/a_pause.js", &pa),
+            ("moteur/b.js", &b),
+            ("moteur/b_pause.js", &pb),
+            ("moteur/c.js", &c),
+            ("outils/gros", &reste),
+        ],
+    );
+    (m, paquet, d)
+}
+
+#[test]
+fn a_part_cut_by_the_network_is_asked_again_from_the_first_file_not_whole() {
+    let l = Lieu::new("coupee");
+    let (m, paquet, d) = trois_gros(&l);
+    let p = plan(&m, &d);
+    let parts = std::cell::RefCell::new(Vec::new());
+    let mut source = Coupee {
+        paquet: Locale(fs::File::open(&paquet).unwrap()),
+        coupe: 1000,
+        pannes: std::cell::Cell::new(1),
+        parts: &parts,
+    };
+    prepare(&m, &p, &d, &mut source, &AtomicBool::new(false), &|_, _| ()).unwrap();
+    assert!(!p.tout);
+    // The first part broke once and was asked again, from where it broke to the same end.
+    let vues = parts.borrow();
+    assert!(vues[1].0 >= vues[0].0 && vues[1].1 == vues[0].1, "{vues:?}");
+    assert_eq!(vues.len(), 4, "{vues:?}");
+    place::echange(&d).unwrap();
+    assert_eq!(l.lis("ici/moteur/c.js").len(), 700_000);
+    assert!(!d.join(place::REPRISE).exists());
+}
+
+#[test]
+fn what_a_stopped_download_checked_is_not_downloaded_again() {
+    let l = Lieu::new("reprise");
+    let (m, paquet, d) = trois_gros(&l);
+    let p = plan(&m, &d);
+    assert!(!p.tout);
+    let b = m.fichier("moteur/b.js").unwrap().clone();
+    let a = m.fichier("moteur/a.js").unwrap().clone();
+    // Every read breaks shortly after the start of b: a comes whole, b never does.
+    let parts = std::cell::RefCell::new(Vec::new());
+    struct CasseSur<'a>(
+        Locale<fs::File>,
+        u64,
+        &'a std::cell::RefCell<Vec<(u64, u64)>>,
+    );
+    impl ms_maj::prepare::Source for CasseSur<'_> {
+        fn ouvre(&mut self, a: u64, b: u64) -> std::io::Result<Box<dyn std::io::Read + '_>> {
+            self.2.borrow_mut().push((a, b));
+            if a >= self.1 {
+                return Err(std::io::Error::other("réseau coupé"));
+            }
+            self.0.ouvre(a, b)
+        }
+    }
+    let mut source = CasseSur(Locale(fs::File::open(&paquet).unwrap()), b.debut, &parts);
+    let e = prepare(&m, &p, &d, &mut source, &AtomicBool::new(false), &|_, _| ());
+    assert!(e.is_err());
+    assert!(!d.join(NEUF).exists());
+    assert_eq!(ms_maj::offre::prete(&d), None);
+    assert!(d.join(place::REPRISE).join("moteur/a.js").is_file());
+    assert_eq!(l.lis("ici/MotionStudio"), "programme 0.7.0");
+
+    // The next try, with the network back, does not ask for a again.
+    parts.borrow_mut().clear();
+    let mut source = CasseSur(Locale(fs::File::open(&paquet).unwrap()), u64::MAX, &parts);
+    let p = plan(&m, &d);
+    prepare(&m, &p, &d, &mut source, &AtomicBool::new(false), &|_, _| ()).unwrap();
+    assert!(
+        parts
+            .borrow()
+            .iter()
+            .all(|(x, y)| *y <= a.debut || *x >= a.debut + a.serre),
+        "a was fetched again: {:?}",
+        parts.borrow()
+    );
+    assert!(!d.join(place::REPRISE).exists());
+    place::echange(&d).unwrap();
+    assert_eq!(l.lis("ici/moteur/a.js").len(), 700_000);
+    assert_eq!(l.lis("ici/version.txt"), "0.8.0\n");
+}

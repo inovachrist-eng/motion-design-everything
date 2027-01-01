@@ -2,6 +2,16 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **Updates behind an antivirus or a school network (`crates/ms-maj/src/github.rs`).** The update trusted Mozilla's roots alone, so an antivirus that inspects HTTPS (Kaspersky, ESET, Avast, Bitdefender…) or a re-signing proxy made every check fail, and an automatic check that failed went to the log alone. This is the most likely reason why 0.7.5 did not update to 0.7.6: the 0.7.6 release is valid (signed lists, good signature), and the published 0.7.5 updates to it in seconds once the certificate is accepted. The program now trusts the certificates of the system, like a browser; what it installs stays protected by the Ed25519 signature of the list and the SHA-256 of each file. `MDE_CERTIFICATS=<bundle.pem>` can replace the roots. The AI services client (`crates/ms-agents/src/service.rs`) gets the same roots.
+- **When GitHub's API refuses**, the program reads the page `github.com/<repo>/releases/latest` and builds the addresses of the list, its signature and the pack from it: the limit of 60 API questions an hour, shared by a whole school behind one address, no longer stops an update. No GitHub account is ever needed.
+- **Failures said in words (`crates/ms-app/src/nouvelle.rs`).** Refused certificate, no network, slow network, GitHub's limit with the time it lifts. An automatic check that fails is a warning in the log (`updates: check failed`, with `etape`, `genre`, `erreur`) and a quiet word in the status bar; the settings write the whole reason.
+
+### Added
+- **Resumed downloads (`crates/ms-maj/src/prepare.rs`).** A part of the pack cut by the network is asked again from the first file it did not give whole (3 tries). A stopped or failed download keeps what it checked in `.reprise`, and the next try fetches only the rest.
+
 ## [0.7.6]
 
 ### Added

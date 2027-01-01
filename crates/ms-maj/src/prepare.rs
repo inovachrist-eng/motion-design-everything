@@ -76,7 +76,45 @@ fn deballe(f: &Fichier, lu: &mut dyn Read, vers: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// How many times a part of the pack is asked again after the network cut it.
+pub const ESSAIS: u32 = 3;
+
+/// A file refused by its SHA-256 is not asked again: the pack is not the one of the list.
+fn refus_definitif(e: &io::Error) -> bool {
+    let m = e.to_string();
+    m == ARRETE || m.contains("liste signée")
+}
+
+/// Before `.nouveau` is emptied: what an unfinished try left there goes to `.reprise`.
+fn met_de_cote(dossier: &Path) {
+    let (neuf, reprise) = (dossier.join(place::NEUF), dossier.join(place::REPRISE));
+    if neuf.is_dir() && !neuf.join(place::LISTE).is_file() {
+        let _ = fs::remove_dir_all(&reprise);
+        let _ = fs::rename(&neuf, &reprise);
+    }
+}
+
+/// Takes back from `.reprise` the files of `a_prendre` that are already whole; gives those still to fetch.
+fn reprend<'a>(a_prendre: Vec<&'a Fichier>, reprise: &Path, neuf: &Path) -> Vec<&'a Fichier> {
+    if !reprise.is_dir() {
+        return a_prendre;
+    }
+    a_prendre
+        .into_iter()
+        .filter(|f| {
+            let de = reprise.join(&f.chemin);
+            let repris = crate::plan::pareil(f, &de) && {
+                let vers = neuf.join(&f.chemin);
+                vers.parent().is_some_and(|p| fs::create_dir_all(p).is_ok())
+                    && fs::rename(&de, &vers).is_ok()
+            };
+            !repris
+        })
+        .collect()
+}
+
 /// Makes `dossier/.nouveau` hold the whole version of `m`. `dit(fait, total)`: bytes of the pack read.
+/// A try that fails or is stopped keeps what it checked in `.reprise`, for the next one.
 pub fn prepare(
     m: &Manifeste,
     plan: &Plan,
@@ -85,7 +123,9 @@ pub fn prepare(
     stop: &AtomicBool,
     dit: &dyn Fn(u64, u64),
 ) -> io::Result<PathBuf> {
+    met_de_cote(dossier);
     let neuf = place::prepare(dossier)?;
+    let reprise = dossier.join(place::REPRISE);
     let fait = (|| {
         let arrete = || {
             if stop.load(Ordering::Relaxed) {
@@ -98,26 +138,50 @@ pub fn prepare(
             arrete()?;
             pose_pareil(&dossier.join(&f.chemin), &neuf.join(&f.chemin))?;
         }
-        let parts = if plan.tout {
+        let mut a_prendre = reprend(plan.prendre.clone(), &reprise, &neuf);
+        a_prendre.sort_by_key(|f| f.debut);
+        // Taken back whole, the pack is no longer worth fetching whole.
+        let tout = plan.tout && a_prendre.len() == plan.prendre.len();
+        let parts = if tout {
             vec![(0, m.taille_paquet)]
         } else {
-            plages(&plan.prendre, ECART)
+            plages(&a_prendre, ECART)
         };
         let total: u64 = parts.iter().map(|(a, b)| b - a).sum();
-        let mut a_prendre: Vec<&Fichier> = plan.prendre.clone();
-        a_prendre.sort_by_key(|f| f.debut);
         let (mut fait, mut suivants) = (0, a_prendre.into_iter().peekable());
         for (a, b) in parts {
-            arrete()?;
-            let mut lu = source.ouvre(a, b)?;
-            let mut ici = a;
-            while let Some(f) = suivants.next_if(|f| f.debut + f.serre <= b) {
+            let mut depuis = a;
+            let mut essai = 0;
+            // A part cut by the network is asked again from the first file it has not given whole.
+            loop {
                 arrete()?;
-                io::copy(&mut (&mut lu).take(f.debut - ici), &mut io::sink())?;
-                deballe(f, &mut lu, &neuf.join(&f.chemin))?;
-                fait += f.debut + f.serre - ici;
-                ici = f.debut + f.serre;
-                dit(fait, total);
+                let fin = (|| -> io::Result<()> {
+                    let mut lu = source.ouvre(depuis, b)?;
+                    let mut ici = depuis;
+                    while let Some(f) = suivants.peek().copied().filter(|f| f.debut + f.serre <= b)
+                    {
+                        arrete()?;
+                        io::copy(&mut (&mut lu).take(f.debut - ici), &mut io::sink())?;
+                        deballe(f, &mut lu, &neuf.join(&f.chemin))?;
+                        suivants.next();
+                        fait += f.debut + f.serre - ici;
+                        ici = f.debut + f.serre;
+                        depuis = ici;
+                        dit(fait, total);
+                    }
+                    Ok(())
+                })();
+                match fin {
+                    Ok(()) => break,
+                    Err(e) if refus_definitif(&e) || essai + 1 >= ESSAIS => return Err(e),
+                    Err(_) => {
+                        essai += 1;
+                        if let Some(f) = suivants.peek() {
+                            depuis = depuis.max(f.debut.min(b));
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(500 << essai));
+                    }
+                }
             }
         }
         if suivants.next().is_some() {
@@ -126,8 +190,11 @@ pub fn prepare(
         place::complete(&neuf, &m.version)
     })();
     if let Err(e) = fait {
+        // What was fetched and checked waits in `.reprise`; the program that runs stays as it was.
+        met_de_cote(dossier);
         place::abandonne(dossier);
         return Err(e);
     }
+    let _ = fs::remove_dir_all(&reprise);
     Ok(neuf)
 }

@@ -1,4 +1,9 @@
 //! What GitHub says about the last release, and its files. No key and no account: the repository is public.
+//!
+//! The content is protected by the owner's Ed25519 signature over the list and by the SHA-256 of each file, not by
+//! TLS. So the certificates of the system are trusted, as a browser does: an antivirus or the network of a school
+//! that re-signs HTTPS (Kaspersky, ESET, Avast, a proxy) must not stop the update. Until 0.7.6 only Mozilla's roots
+//! were accepted, and behind such a network every check failed in silence.
 
 use crate::prepare::Source;
 use serde::Deserialize;
@@ -70,9 +75,32 @@ pub fn de_github(lien: &str) -> bool {
     hote == "github.com" || hote == "api.github.com" || hote.ends_with(".githubusercontent.com")
 }
 
+/// The roots trusted: those of the system (the store of Windows, OpenSSL's on Linux), or, with
+/// `MDE_CERTIFICATS=<bundle.pem>`, only the certificates of that file (a test, or a network the system ignores).
+fn racines() -> ureq::tls::RootCerts {
+    let Some(f) = std::env::var_os("MDE_CERTIFICATS") else {
+        return ureq::tls::RootCerts::PlatformVerifier;
+    };
+    let certs: Vec<_> = std::fs::read(f)
+        .map(|pem| {
+            ureq::tls::parse_pem(&pem)
+                .filter_map(|p| match p {
+                    Ok(ureq::tls::PemItem::Certificate(c)) => Some(c),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if certs.is_empty() {
+        return ureq::tls::RootCerts::PlatformVerifier;
+    }
+    ureq::tls::RootCerts::new_with_certs(&certs)
+}
+
 pub fn agent() -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(racines())
         .build();
     ureq::Agent::config_builder()
         .tls_config(tls)
@@ -103,9 +131,7 @@ fn demande(
         if let Some((a, b)) = plage {
             r = r.header("Range", format!("bytes={a}-{}", b - 1));
         }
-        let rep = r
-            .call()
-            .map_err(|e| format!("GitHub ne répond pas : {e}"))?;
+        let rep = r.call().map_err(|e| en_clair(&e.to_string()))?;
         if rep.status().is_redirection() {
             lien = rep
                 .headers()
@@ -116,14 +142,135 @@ fn demande(
             continue;
         }
         if !rep.status().is_success() {
-            return Err(format!("GitHub répond {}", rep.status().as_u16()));
+            let entete = |n: &str| {
+                rep.headers()
+                    .get(n)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned)
+            };
+            return Err(refus_http(
+                rep.status().as_u16(),
+                entete("x-ratelimit-remaining").as_deref(),
+                entete("x-ratelimit-reset").as_deref(),
+            ));
         }
         return Ok(rep);
     }
     Err("trop de renvois".into())
 }
 
+/// Words for the person, from what the network said. The first words name the kind of failure, for the log too.
+pub fn en_clair(e: &str) -> String {
+    let bas = e.to_ascii_lowercase();
+    if bas.contains("certificate") || bas.contains("certificat") || bas.contains("self-signed") {
+        format!(
+            "certificat refusé : un antivirus ou le réseau remplace le certificat de GitHub et le système ne le reconnaît pas ({e})"
+        )
+    } else if bas.contains("dns") || bas.contains("resolve") || bas.contains("lookup") {
+        format!("pas de réseau : l'adresse de GitHub est introuvable ({e})")
+    } else if bas.contains("timed out") || bas.contains("timeout") {
+        format!("réseau trop lent : GitHub n'a pas répondu à temps ({e})")
+    } else {
+        format!("GitHub ne répond pas ({e})")
+    }
+}
+
+/// An answer that is not a success. `reste`, `reprise`: the `x-ratelimit-*` headers of the API.
+pub fn refus_http(code: u16, reste: Option<&str>, reprise: Option<&str>) -> String {
+    let limite = code == 429 || (code == 403 && reste.is_some_and(|r| r.trim() == "0"));
+    if !limite {
+        return format!("GitHub répond {code}");
+    }
+    match reprise.and_then(|r| r.trim().parse::<u64>().ok()) {
+        Some(t) => {
+            let (h, m) = ((t % 86_400) / 3600, (t % 3600) / 60);
+            format!("limite de GitHub atteinte ({code}) : reprise vers {h:02}:{m:02} UTC")
+        }
+        None => format!("limite de GitHub atteinte ({code})"),
+    }
+}
+
+/// The last release: the API first, then, when the API refuses or cannot be reached, the page of the last release
+/// on github.com, which needs no API and counts apart from its limit of 60 questions an hour.
 pub fn derniere(agent: &ureq::Agent) -> Result<Release, String> {
+    match derniere_par_api(agent) {
+        Ok(r) => Ok(r),
+        // A certificate or a network that fails for the API fails for the page too: said once.
+        Err(api) if !passe_par_la_page(&api) => Err(api),
+        Err(api) => derniere_par_page(agent).map_err(|page| format!("{api} ; page : {page}")),
+    }
+}
+
+/// The API refused or answered something unreadable: github.com itself may still answer.
+pub fn passe_par_la_page(faute: &str) -> bool {
+    !(faute.starts_with("certificat refusé")
+        || faute.starts_with("pas de réseau")
+        || faute.starts_with("réseau trop lent"))
+}
+
+/// The names of the files of a release that the update reads, for one system.
+pub fn noms_pour(plateforme: &str) -> [String; 3] {
+    let base = format!("MotionStudio-{plateforme}");
+    [
+        format!("{base}.json"),
+        format!("{base}.json.sig"),
+        format!("{base}.pack"),
+    ]
+}
+
+/// `https://github.com/<depot>/releases/tag/v1.2.3` → `1.2.3`. Any other address is refused.
+pub fn version_de_page(lien: &str, depot: &str) -> Option<String> {
+    let tag = lien
+        .strip_prefix(&format!("https://github.com/{depot}/releases/tag/"))?
+        .split(['?', '#'])
+        .next()?;
+    let v = tag.trim_start_matches('v');
+    crate::version::lis(v)?;
+    Some(v.to_owned())
+}
+
+/// What the page knows: the version, and the addresses of the files built from it. No notes, no sizes.
+pub fn release_de_page(version: &str, depot: &str, plateforme: &str) -> Release {
+    let lien = |n: &str| format!("https://github.com/{depot}/releases/download/v{version}/{n}");
+    Release {
+        version: version.to_owned(),
+        notes: String::new(),
+        page: format!("https://github.com/{depot}/releases/tag/v{version}"),
+        fichiers: noms_pour(plateforme)
+            .into_iter()
+            .map(|nom| Joint {
+                lien: lien(&nom),
+                nom,
+                taille: 0,
+            })
+            .collect(),
+    }
+}
+
+pub fn derniere_par_page(agent: &ureq::Agent) -> Result<Release, String> {
+    let lien = format!("https://github.com/{}/releases/latest", crate::DEPOT);
+    let rep = agent
+        .get(&lien)
+        .call()
+        .map_err(|e| en_clair(&e.to_string()))?;
+    if !rep.status().is_redirection() {
+        return Err(format!("GitHub répond {}", rep.status().as_u16()));
+    }
+    let vers = rep
+        .headers()
+        .get("location")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    let version = version_de_page(vers, crate::DEPOT)
+        .ok_or_else(|| format!("la page de la dernière release mène ailleurs : {vers}"))?;
+    Ok(release_de_page(
+        &version,
+        crate::DEPOT,
+        crate::manifeste::plateforme(),
+    ))
+}
+
+pub fn derniere_par_api(agent: &ureq::Agent) -> Result<Release, String> {
     let lien = format!(
         "https://api.github.com/repos/{}/releases/latest",
         crate::DEPOT
@@ -191,6 +338,55 @@ mod tests {
         let brouillon = include_str!("../tests/essai/release.json")
             .replace("\"draft\": false", "\"draft\": true");
         assert!(lis_release(&brouillon).is_err());
+    }
+
+    #[test]
+    fn the_page_of_the_last_release_gives_the_version_and_the_files() {
+        let d = "inovachrist-eng/motion-design-everything";
+        assert_eq!(
+            version_de_page(&format!("https://github.com/{d}/releases/tag/v0.7.6"), d).as_deref(),
+            Some("0.7.6")
+        );
+        assert!(version_de_page(&format!("https://github.com/{d}/releases"), d).is_none());
+        assert!(version_de_page("https://github.com/autre/depot/releases/tag/v9.0.0", d).is_none());
+        assert!(
+            version_de_page(&format!("https://github.com/{d}/releases/tag/nightly"), d).is_none()
+        );
+        let r = release_de_page("0.7.6", d, "windows-x64");
+        assert_eq!(r.version, "0.7.6");
+        let l = r.joint("MotionStudio-windows-x64.json.sig").unwrap();
+        assert_eq!(
+            l.lien,
+            format!(
+                "https://github.com/{d}/releases/download/v0.7.6/MotionStudio-windows-x64.json.sig"
+            )
+        );
+        assert!(r.fichiers.iter().all(|j| de_github(&j.lien)));
+        assert!(r.joint("MotionStudio-windows-x64.pack").is_some());
+    }
+
+    #[test]
+    fn failures_are_said_in_words_a_person_can_act_on() {
+        let c = en_clair("native-tls: error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed (self-signed certificate in certificate chain)");
+        assert!(c.starts_with("certificat refusé"), "{c}");
+        assert!(
+            en_clair("io: failed to lookup address information: dns error")
+                .starts_with("pas de réseau")
+        );
+        assert!(en_clair("timeout: global").starts_with("réseau trop lent"));
+        assert_eq!(refus_http(404, None, None), "GitHub répond 404");
+        assert_eq!(
+            refus_http(403, Some("12"), Some("1767225600")),
+            "GitHub répond 403"
+        );
+        assert_eq!(
+            refus_http(403, Some("0"), Some("1767229200")),
+            "limite de GitHub atteinte (403) : reprise vers 01:00 UTC"
+        );
+        assert!(refus_http(429, None, None).starts_with("limite de GitHub atteinte"));
+        assert!(passe_par_la_page(&refus_http(403, Some("0"), None)));
+        assert!(passe_par_la_page("GitHub répond 502"));
+        assert!(!passe_par_la_page(&c));
     }
 
     #[test]

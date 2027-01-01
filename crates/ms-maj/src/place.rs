@@ -44,6 +44,9 @@ pub const LISTE: &str = "installation.txt";
 pub const NEUF: &str = ".nouveau";
 /// The former version, while the exchange lasts.
 pub const VIEUX: &str = ".ancien";
+/// What a download that stopped had already fetched and checked: the next try takes it back instead of
+/// downloading it again. Outside `.nouveau`, which each try empties; never moved by the exchange.
+pub const REPRISE: &str = ".reprise";
 /// Files that were in the way and are not ours.
 pub const GARDES: &str = "fichiers-gardes";
 
