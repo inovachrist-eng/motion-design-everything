@@ -131,14 +131,14 @@ export function isProgramFile(name: string): boolean {
 }
 
 /** Runs `tsc --noEmit` on written `.ts`/`.tsx` files when TypeScript is available (no network, fast local check). */
-export async function typecheckWrittenTs(root: string, written: string[]): Promise<string[]> {
+export async function typecheckWrittenTs(root: string, written: string[], repoRoot?: string): Promise<string[]> {
   const tsFiles = written
     .filter((rel) => /\.(tsx?|mts|cts)$/i.test(rel) && !rel.endsWith('.d.ts'))
     .map((rel) => path.join(root, rel))
     .filter((abs) => fs.existsSync(abs));
   if (!tsFiles.length) return [];
   const tscCandidates = [
-    path.join(repo, 'node_modules', 'typescript', 'bin', 'tsc'),
+    ...(repoRoot ? [path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc')] : []),
     path.join(process.cwd(), 'node_modules', 'typescript', 'bin', 'tsc'),
   ];
   const tscBin = tscCandidates.find((p) => fs.existsSync(p));
@@ -465,7 +465,7 @@ export function registerProjectFiles(server: McpServer, repo: string): void {
     const root = await folderOf(project);
     refuseWhatIsNotWritten(files.map((f) => f.path));
     const written = writeFiles(root, files);
-    const tsErrors = await typecheckWrittenTs(root, written);
+    const tsErrors = await typecheckWrittenTs(root, written, repo);
     const film = await checkSource(root);
     if (tsErrors.length) {
       return [text({
