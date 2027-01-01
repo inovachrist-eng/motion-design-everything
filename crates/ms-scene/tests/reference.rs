@@ -99,28 +99,33 @@ fn generate_mdsl_ref() -> String {
     writeln!(out, "{}\n", format_code_list(&types::NAMES)).unwrap();
     out.push_str("Choices use `a|b|c`. `number`, `time`, `length`, and `angle` accept `min..max` ranges with units (`s`, `ms`, `min`, `m`, `cm`, `mm`, `deg`, `rad`).\n\n");
 
-    out.push_str("## Blocks and Settings\n\n");
+    out.push_str("## Blocks (`mdsl→engine`, `{block}`, `[list]`, `=enum`)\n\n");
     let mut block_names: Vec<&String> = w.blocks.keys().collect();
     block_names.sort();
     for block in block_names {
         let settings = &w.blocks[block];
-        writeln!(out, "### `[{block}]`\n").unwrap();
-        out.push_str("| MDSL key | Engine key | Holds |\n| --- | --- | --- |\n");
-        for s in settings {
-            let holds = match &s.holds {
-                Holds::Anything => "any".to_string(),
-                Holds::Block(b) => format!("`{{{b}}}`"),
-                Holds::List(b) => format!("`[{b}]`"),
-                Holds::Word(v) => format!("`={v}`"),
-                Holds::BlockOrWord(b, v) => format!("`{{{b}}}` or `={v}`"),
-            };
-            writeln!(out, "| `{}` | `{}` | {holds} |", s.english, s.engine).unwrap();
-        }
-        out.push('\n');
+        let items: Vec<String> = settings
+            .iter()
+            .map(|s| {
+                let holds = match &s.holds {
+                    Holds::Anything => String::new(),
+                    Holds::Block(b) => format!(" {{{b}}}"),
+                    Holds::List(b) => format!(" [{b}]"),
+                    Holds::Word(v) => format!(" ={v}"),
+                    Holds::BlockOrWord(b, v) => format!(" {{{b}}}|={v}"),
+                };
+                if s.english == s.engine {
+                    format!("`{}`{holds}", s.english)
+                } else {
+                    format!("`{}→{}`{holds}", s.english, s.engine)
+                }
+            })
+            .collect();
+        writeln!(out, "- **`[{block}]`**: {}", items.join(", ")).unwrap();
     }
+    out.push('\n');
 
-    out.push_str("## Value Enums\n\n");
-    out.push_str("| Enum | Values (`mdsl` / `engine` when different) |\n| --- | --- |\n");
+    out.push_str("## Value Enums (`mdsl` / `engine`)\n\n");
     let mut value_names: Vec<&String> = w.values.keys().collect();
     value_names.sort();
     for name in value_names {
@@ -131,12 +136,12 @@ fn generate_mdsl_ref() -> String {
                 if en == eng {
                     format!("`{en}`")
                 } else {
-                    format!("`{en}` (`{eng}`)")
+                    format!("`{en}/{eng}`")
                 }
             })
             .collect::<Vec<_>>()
             .join(", ");
-        writeln!(out, "| `{name}` | {vals} |").unwrap();
+        writeln!(out, "- **`{name}`**: {vals}").unwrap();
     }
     out.push_str("\n> Note: `ease` also accepts `bezier(x1,y1,x2,y2)` (four finite floats), passed through by `ms-mde-lang` and validated by `ms-scene`.\n");
 

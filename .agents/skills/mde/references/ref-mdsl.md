@@ -25,343 +25,50 @@ Auto-generated from `crates/ms-mde-lang` and `schemas/mdsl-words.txt`. See [film
 
 Choices use `a|b|c`. `number`, `time`, `length`, and `angle` accept `min..max` ranges with units (`s`, `ms`, `min`, `m`, `cm`, `mm`, `deg`, `rad`).
 
-## Blocks and Settings
+## Blocks (`mdsl→engine`, `{block}`, `[list]`, `=enum`)
 
-### `[background]`
+- **`[background]`**: `color→couleur`, `toColor→vers`, `angle`
+- **`[direction]`**: `genre` =genre
+- **`[focus]`**: `point→sur`, `blur→flou`
+- **`[image]`**: `src`, `focus→centre`, `zoom`
+- **`[keyframe]`**: `at→a`, `position`, `rotate→tourne`, `size→taille`, `ease→elan` =ease
+- **`[layer]`**: `place` =place, `margin→marge`, `style`, `from→de`, `to→a`
+- **`[light]`**: `position`, `color→couleur`, `strength→force`, `flicker→vacille`, `follow→suit`
+- **`[mask]`**: `shape`, `x`, `y`, `width`, `height`, `radius`, `from`, `to`, `children`
+- **`[material]`**: `name→nom` =material, `color→couleur`, `gloss→brillance`, `reflection→reflet`, `relief`, `glow→lueur`, `fineness→finesse`, `roughness→rugosite`
+- **`[object]`**: `name→nom`, `shape→forme` =shape, `file→fichier`, `position`, `size→taille`, `rotate→tourne`, `material→matiere` {material}|=material, `color→couleur`, `glow→lueur`, `image`, `repeat→repete` {repeat}, `keyframes→cles` [keyframe], `spin→toupie`, `float→flotte`, `walk→marche`, `appear→apparait`, `from→de`, `to→a`, `grounded→pose`, `follow→suit`, `profile→profil`, `contour`, `squareness→carre`, `rounding→arrondi`, `anchor→ancre` =anchor, `pivot`, `plane→plan` =plane, `holes→trous`
+- **`[repeat]`**: `count→nombre`, `step→pas`, `area→zone`, `circle→rond`, `position`, `size→taille`, `rotate→tourne`, `gap→vide`, `corridor→couloir`, `seed→graine`
+- **`[scene3d]`**: `location→lieu` =location, `time→moment` =time, `view→vue` {view}, `camera` =camera, `framing→cadre` =framing, `strength→force`, `route→trajet` [waypoint], `ground→sol` =ground, `water→eau`, `objects→objets` [object], `lights→lumieres` [light], `sun→soleil` {sun}, `sky→ciel` {sky}, `haze→brume`, `clouds→nuages`, `atmosphere` =atmosphere, `shine→eclat`, `focus→nettete` {focus}, `people→personnes`, `color→couleur`, `image`, `background→fond`, `swarms→nuees` [swarm], `shakes→secousses` [shake], `speed→vitesse`, `timeMap→temps`, `motionBlur→flou_mouvement`, `reflections→reflets`, `grain`, `vignette`
+- **`[shake]`**: `at→a`, `strength→force`, `duration→duree`
+- **`[shape]`**: `shape`, `x`, `y`, `width`, `height`, `radius`, `fill`, `stroke`, `strokeWidth→stroke_width`, `opacity`, `from`, `to`, `rotate`, `scale`, `points`
+- **`[sky]`**: `top→haut`, `horizon`, `ambient→ambiance`
+- **`[sun]`**: `side→cote`, `height→hauteur`, `color→couleur`, `strength→force`
+- **`[swarm]`**: `kind→genre` =kind, `shape→forme` =swarmShape, `code`, `image`, `count→nombre`, `segments→fil`, `params`, `data→donnees`, `size→taille`, `color→couleur`, `shine→eclat`, `opacity→opaque`, `gloss→brillance`, `position`, `rotate→tourne`, `spin→toupie`, `scale→grandeur`, `disorder→desordre`, `drift→souffle`, `pulse→coule`, `trail→trace`, `seed→graine`, `from→de`, `to→a`, `keyframes→cles` [swarmKeyframe], `follow→suit`, `even→egal`, `pattern→motif` =pattern, `hole→trou`, `corner→coin`, `spread→ecart`, `sweep→balai`
+- **`[swarmKeyframe]`**: `at→a`, `spread→ecart`, `sweep→balai`, `shape→forme` =swarmShape, `shine→eclat`, `size→taille`, `disorder→desordre`, `drift→souffle`, `trail→trace`, `scale→grandeur`, `position`, `rotate→tourne`, `ease→elan` =ease
+- **`[text]`**: `content`, `x`, `y`, `size`, `color`, `weight`, `font`, `align`, `opacity`, `from`, `to`, `scale`, `rotate`, `maxWidth→max_width`
+- **`[video]`**: `src`, `start→debut`, `focus→centre`, `zoom`
+- **`[view]`**: `position`, `lookAt→regard`, `focal→focale`
+- **`[waypoint]`**: `at→a`, `position`, `lookAt→regard`, `focal→focale`
 
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `color` | `couleur` | any |
-| `toColor` | `vers` | any |
-| `angle` | `angle` | any |
+## Value Enums (`mdsl` / `engine`)
 
-### `[direction]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `genre` | `genre` | `=genre` |
-
-### `[focus]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `point` | `sur` | any |
-| `blur` | `flou` | any |
-
-### `[image]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `src` | `src` | any |
-| `focus` | `centre` | any |
-| `zoom` | `zoom` | any |
-
-### `[keyframe]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `at` | `a` | any |
-| `position` | `position` | any |
-| `rotate` | `tourne` | any |
-| `size` | `taille` | any |
-| `ease` | `elan` | `=ease` |
-
-### `[layer]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `place` | `place` | `=place` |
-| `margin` | `marge` | any |
-| `style` | `style` | any |
-| `from` | `de` | any |
-| `to` | `a` | any |
-
-### `[light]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `position` | `position` | any |
-| `color` | `couleur` | any |
-| `strength` | `force` | any |
-| `flicker` | `vacille` | any |
-| `follow` | `suit` | any |
-
-### `[mask]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `shape` | `shape` | any |
-| `x` | `x` | any |
-| `y` | `y` | any |
-| `width` | `width` | any |
-| `height` | `height` | any |
-| `radius` | `radius` | any |
-| `from` | `from` | any |
-| `to` | `to` | any |
-| `children` | `children` | any |
-
-### `[material]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `name` | `nom` | `=material` |
-| `color` | `couleur` | any |
-| `gloss` | `brillance` | any |
-| `reflection` | `reflet` | any |
-| `relief` | `relief` | any |
-| `glow` | `lueur` | any |
-| `fineness` | `finesse` | any |
-| `roughness` | `rugosite` | any |
-
-### `[object]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `name` | `nom` | any |
-| `shape` | `forme` | `=shape` |
-| `file` | `fichier` | any |
-| `position` | `position` | any |
-| `size` | `taille` | any |
-| `rotate` | `tourne` | any |
-| `material` | `matiere` | `{material}` or `=material` |
-| `color` | `couleur` | any |
-| `glow` | `lueur` | any |
-| `image` | `image` | any |
-| `repeat` | `repete` | `{repeat}` |
-| `keyframes` | `cles` | `[keyframe]` |
-| `spin` | `toupie` | any |
-| `float` | `flotte` | any |
-| `walk` | `marche` | any |
-| `appear` | `apparait` | any |
-| `from` | `de` | any |
-| `to` | `a` | any |
-| `grounded` | `pose` | any |
-| `follow` | `suit` | any |
-| `profile` | `profil` | any |
-| `contour` | `contour` | any |
-| `squareness` | `carre` | any |
-| `rounding` | `arrondi` | any |
-| `anchor` | `ancre` | `=anchor` |
-| `pivot` | `pivot` | any |
-| `plane` | `plan` | `=plane` |
-| `holes` | `trous` | any |
-
-### `[repeat]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `count` | `nombre` | any |
-| `step` | `pas` | any |
-| `area` | `zone` | any |
-| `circle` | `rond` | any |
-| `position` | `position` | any |
-| `size` | `taille` | any |
-| `rotate` | `tourne` | any |
-| `gap` | `vide` | any |
-| `corridor` | `couloir` | any |
-| `seed` | `graine` | any |
-
-### `[scene3d]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `location` | `lieu` | `=location` |
-| `time` | `moment` | `=time` |
-| `view` | `vue` | `{view}` |
-| `camera` | `camera` | `=camera` |
-| `framing` | `cadre` | `=framing` |
-| `strength` | `force` | any |
-| `route` | `trajet` | `[waypoint]` |
-| `ground` | `sol` | `=ground` |
-| `water` | `eau` | any |
-| `objects` | `objets` | `[object]` |
-| `lights` | `lumieres` | `[light]` |
-| `sun` | `soleil` | `{sun}` |
-| `sky` | `ciel` | `{sky}` |
-| `haze` | `brume` | any |
-| `clouds` | `nuages` | any |
-| `atmosphere` | `atmosphere` | `=atmosphere` |
-| `shine` | `eclat` | any |
-| `focus` | `nettete` | `{focus}` |
-| `people` | `personnes` | any |
-| `color` | `couleur` | any |
-| `image` | `image` | any |
-| `background` | `fond` | any |
-| `swarms` | `nuees` | `[swarm]` |
-| `shakes` | `secousses` | `[shake]` |
-| `speed` | `vitesse` | any |
-| `timeMap` | `temps` | any |
-| `motionBlur` | `flou_mouvement` | any |
-| `reflections` | `reflets` | any |
-| `grain` | `grain` | any |
-| `vignette` | `vignette` | any |
-
-### `[shake]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `at` | `a` | any |
-| `strength` | `force` | any |
-| `duration` | `duree` | any |
-
-### `[shape]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `shape` | `shape` | any |
-| `x` | `x` | any |
-| `y` | `y` | any |
-| `width` | `width` | any |
-| `height` | `height` | any |
-| `radius` | `radius` | any |
-| `fill` | `fill` | any |
-| `stroke` | `stroke` | any |
-| `strokeWidth` | `stroke_width` | any |
-| `opacity` | `opacity` | any |
-| `from` | `from` | any |
-| `to` | `to` | any |
-| `rotate` | `rotate` | any |
-| `scale` | `scale` | any |
-| `points` | `points` | any |
-
-### `[sky]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `top` | `haut` | any |
-| `horizon` | `horizon` | any |
-| `ambient` | `ambiance` | any |
-
-### `[sun]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `side` | `cote` | any |
-| `height` | `hauteur` | any |
-| `color` | `couleur` | any |
-| `strength` | `force` | any |
-
-### `[swarm]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `kind` | `genre` | `=kind` |
-| `shape` | `forme` | `=swarmShape` |
-| `code` | `code` | any |
-| `image` | `image` | any |
-| `count` | `nombre` | any |
-| `segments` | `fil` | any |
-| `params` | `params` | any |
-| `data` | `donnees` | any |
-| `size` | `taille` | any |
-| `color` | `couleur` | any |
-| `shine` | `eclat` | any |
-| `opacity` | `opaque` | any |
-| `gloss` | `brillance` | any |
-| `position` | `position` | any |
-| `rotate` | `tourne` | any |
-| `spin` | `toupie` | any |
-| `scale` | `grandeur` | any |
-| `disorder` | `desordre` | any |
-| `drift` | `souffle` | any |
-| `pulse` | `coule` | any |
-| `trail` | `trace` | any |
-| `seed` | `graine` | any |
-| `from` | `de` | any |
-| `to` | `a` | any |
-| `keyframes` | `cles` | `[swarmKeyframe]` |
-| `follow` | `suit` | any |
-| `even` | `egal` | any |
-| `pattern` | `motif` | `=pattern` |
-| `hole` | `trou` | any |
-| `corner` | `coin` | any |
-| `spread` | `ecart` | any |
-| `sweep` | `balai` | any |
-
-### `[swarmKeyframe]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `at` | `a` | any |
-| `spread` | `ecart` | any |
-| `sweep` | `balai` | any |
-| `shape` | `forme` | `=swarmShape` |
-| `shine` | `eclat` | any |
-| `size` | `taille` | any |
-| `disorder` | `desordre` | any |
-| `drift` | `souffle` | any |
-| `trail` | `trace` | any |
-| `scale` | `grandeur` | any |
-| `position` | `position` | any |
-| `rotate` | `tourne` | any |
-| `ease` | `elan` | `=ease` |
-
-### `[text]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `content` | `content` | any |
-| `x` | `x` | any |
-| `y` | `y` | any |
-| `size` | `size` | any |
-| `color` | `color` | any |
-| `weight` | `weight` | any |
-| `font` | `font` | any |
-| `align` | `align` | any |
-| `opacity` | `opacity` | any |
-| `from` | `from` | any |
-| `to` | `to` | any |
-| `scale` | `scale` | any |
-| `rotate` | `rotate` | any |
-| `maxWidth` | `max_width` | any |
-
-### `[video]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `src` | `src` | any |
-| `start` | `debut` | any |
-| `focus` | `centre` | any |
-| `zoom` | `zoom` | any |
-
-### `[view]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `position` | `position` | any |
-| `lookAt` | `regard` | any |
-| `focal` | `focale` | any |
-
-### `[waypoint]`
-
-| MDSL key | Engine key | Holds |
-| --- | --- | --- |
-| `at` | `a` | any |
-| `position` | `position` | any |
-| `lookAt` | `regard` | any |
-| `focal` | `focale` | any |
-
-## Value Enums
-
-| Enum | Values (`mdsl` / `engine` when different) |
-| --- | --- |
-| `anchor` | `bottom` (`bas`), `center` (`centre`) |
-| `asset` | `image`, `video`, `audio`, `model` (`modele`) |
-| `atmosphere` | `snow` (`neige`), `dust` (`poussiere`), `embers` (`braises`), `rain` (`pluie`) |
-| `camera` | `forward` (`avance`), `back` (`recule`), `turn` (`tourne`), `rise` (`monte`), `track` (`longe`), `orbit` (`orbite`), `still` (`fixe`) |
-| `ease` | `smooth` (`doux`), `linear` (`droit`), `bounce` (`rebond`), `launch` (`lance`), `spring` (`ressort`) |
-| `framing` | `wide` (`large`), `medium` (`moyen`), `close` (`proche`) |
-| `genre` | `tutorial`, `product`, `ad`, `social`, `documentary`, `story`, `music-video`, `data`, `lesson`, `trailer`, `event`, `ambient` |
-| `ground` | `studio`, `polished` (`poli`), `sand` (`sable`), `dunes`, `hills` (`collines`), `mountains` (`montagnes`), `grass` (`herbe`), `snow` (`neige`), `paving` (`dalles`), `street` (`rue`), `earth` (`terre`), `none` (`aucun`) |
-| `kind` | `points`, `lines` (`traits`), `veil` (`voile`), `plate` (`plaque`) |
-| `location` | `desert`, `temple`, `pyramids` (`pyramides`), `statue`, `city` (`ville`), `mountains` (`montagnes`), `sea` (`mer`), `studio`, `village`, `forest` (`foret`), `empty` (`vide`) |
-| `material` | `plaster` (`platre`), `matte` (`mat`), `plastic` (`plastique`), `black` (`noir`), `sand` (`sable`), `snow` (`neige`), `sandstone` (`gres`), `limestone` (`calcaire`), `granite` (`granit`), `marble` (`marbre`), `gold` (`or`), `copper` (`cuivre`), `metal`, `rock` (`roche`), `grey-stone` (`pierre-grise`), `earth` (`terre`), `water` (`eau`), `facade`, `mountain` (`montagne`), `image`, `screen` (`ecran`), `linen` (`lin`), `night` (`nuit`), `turquoise`, `red` (`rouge`), `wood` (`bois`), `bark` (`ecorce`), `leaf` (`feuille`), `grass` (`herbe`), `meadow` (`prairie`), `street` (`rue`), `polished` (`poli`), `flame` (`flamme`), `lamp` (`lampe`), `tile` (`tuile`), `paving` (`dalles`), `skin` (`peau`), `graphite`, `chrome`, `brushed` (`brosse`), `lacquer` (`laque`), `glass` (`verre`) |
-| `pattern` | `grid` (`grille`), `circles` (`cercles`), `rays` (`rayons`), `points`, `plain` (`uni`) |
-| `place` | `center` (`centre`), `top` (`haut`), `bottom` (`bas`), `left` (`gauche`), `right` (`droite`), `top-left` (`haut-gauche`), `top-right` (`haut-droite`), `bottom-left` (`bas-gauche`), `bottom-right` (`bas-droite`) |
-| `plane` | `xz`, `xy` |
-| `shape` | `box` (`boite`), `sphere`, `cylinder` (`cylindre`), `cone`, `torus` (`tore`), `plinth` (`socle`), `photo`, `screen` (`ecran`), `pyramid` (`pyramide`), `smooth-pyramid` (`pyramide-lisse`), `obelisk` (`obelisque`), `column` (`colonne`), `portico` (`portique`), `wall` (`mur`), `stairs` (`escalier`), `statue`, `person` (`personne`), `woman` (`femme`), `palm` (`palmier`), `tree` (`arbre`), `fir` (`sapin`), `grass` (`herbe`), `rock` (`rocher`), `cliff` (`falaise`), `boat` (`bateau`), `house` (`maison`), `mud-house` (`maison-terre`), `building` (`batiment`), `tower` (`tour`), `streetlight` (`lampadaire`), `vase`, `fire` (`feu`), `profile` (`profil`), `polygon` (`polygone`) |
-| `swarmShape` | `sphere`, `ring` (`anneau`), `helix` (`helice`), `plane` (`plan`), `wave` (`vague`), `galaxy` (`galaxie`), `tunnel`, `cloud` (`nuage`), `cube`, `jellyfish` (`meduse`), `flow` (`flux`), `circuit`, `ribbon` (`ruban`), `image`, `code` |
-| `time` | `dawn` (`aube`), `day` (`jour`), `evening` (`soir`), `night` (`nuit`) |
-| `use` | `image`, `video`, `background` (`fond`), `scene-3d`, `scene-hdr`, `text`, `shape`, `mask` |
+- **`anchor`**: `bottom/bas`, `center/centre`
+- **`asset`**: `image`, `video`, `audio`, `model/modele`
+- **`atmosphere`**: `snow/neige`, `dust/poussiere`, `embers/braises`, `rain/pluie`
+- **`camera`**: `forward/avance`, `back/recule`, `turn/tourne`, `rise/monte`, `track/longe`, `orbit/orbite`, `still/fixe`
+- **`ease`**: `smooth/doux`, `linear/droit`, `bounce/rebond`, `launch/lance`, `spring/ressort`
+- **`framing`**: `wide/large`, `medium/moyen`, `close/proche`
+- **`genre`**: `tutorial`, `product`, `ad`, `social`, `documentary`, `story`, `music-video`, `data`, `lesson`, `trailer`, `event`, `ambient`
+- **`ground`**: `studio`, `polished/poli`, `sand/sable`, `dunes`, `hills/collines`, `mountains/montagnes`, `grass/herbe`, `snow/neige`, `paving/dalles`, `street/rue`, `earth/terre`, `none/aucun`
+- **`kind`**: `points`, `lines/traits`, `veil/voile`, `plate/plaque`
+- **`location`**: `desert`, `temple`, `pyramids/pyramides`, `statue`, `city/ville`, `mountains/montagnes`, `sea/mer`, `studio`, `village`, `forest/foret`, `empty/vide`
+- **`material`**: `plaster/platre`, `matte/mat`, `plastic/plastique`, `black/noir`, `sand/sable`, `snow/neige`, `sandstone/gres`, `limestone/calcaire`, `granite/granit`, `marble/marbre`, `gold/or`, `copper/cuivre`, `metal`, `rock/roche`, `grey-stone/pierre-grise`, `earth/terre`, `water/eau`, `facade`, `mountain/montagne`, `image`, `screen/ecran`, `linen/lin`, `night/nuit`, `turquoise`, `red/rouge`, `wood/bois`, `bark/ecorce`, `leaf/feuille`, `grass/herbe`, `meadow/prairie`, `street/rue`, `polished/poli`, `flame/flamme`, `lamp/lampe`, `tile/tuile`, `paving/dalles`, `skin/peau`, `graphite`, `chrome`, `brushed/brosse`, `lacquer/laque`, `glass/verre`
+- **`pattern`**: `grid/grille`, `circles/cercles`, `rays/rayons`, `points`, `plain/uni`
+- **`place`**: `center/centre`, `top/haut`, `bottom/bas`, `left/gauche`, `right/droite`, `top-left/haut-gauche`, `top-right/haut-droite`, `bottom-left/bas-gauche`, `bottom-right/bas-droite`
+- **`plane`**: `xz`, `xy`
+- **`shape`**: `box/boite`, `sphere`, `cylinder/cylindre`, `cone`, `torus/tore`, `plinth/socle`, `photo`, `screen/ecran`, `pyramid/pyramide`, `smooth-pyramid/pyramide-lisse`, `obelisk/obelisque`, `column/colonne`, `portico/portique`, `wall/mur`, `stairs/escalier`, `statue`, `person/personne`, `woman/femme`, `palm/palmier`, `tree/arbre`, `fir/sapin`, `grass/herbe`, `rock/rocher`, `cliff/falaise`, `boat/bateau`, `house/maison`, `mud-house/maison-terre`, `building/batiment`, `tower/tour`, `streetlight/lampadaire`, `vase`, `fire/feu`, `profile/profil`, `polygon/polygone`
+- **`swarmShape`**: `sphere`, `ring/anneau`, `helix/helice`, `plane/plan`, `wave/vague`, `galaxy/galaxie`, `tunnel`, `cloud/nuage`, `cube`, `jellyfish/meduse`, `flow/flux`, `circuit`, `ribbon/ruban`, `image`, `code`
+- **`time`**: `dawn/aube`, `day/jour`, `evening/soir`, `night/nuit`
+- **`use`**: `image`, `video`, `background/fond`, `scene-3d`, `scene-hdr`, `text`, `shape`, `mask`
 
 > Note: `ease` also accepts `bezier(x1,y1,x2,y2)` (four finite floats), passed through by `ms-mde-lang` and validated by `ms-scene`.

@@ -87,6 +87,7 @@ Because trust is lost only once:
 | Showreel, demo reel, film led by the music | [showreel.md](references/showreel.md) |
 | Every setting of a film | [settings.md](references/settings.md) |
 | How to write `film.mdsl`, the only source of a film | [film-mdsl.md](references/film-mdsl.md) |
+| Generated compiler reference (MDSL words, 3D enums/limits, WGSL signatures) | [ref-mdsl.md](references/ref-mdsl.md), [ref-scene-3d.md](references/ref-scene-3d.md), [ref-wgsl.md](references/ref-wgsl.md) |
 | Types, `extern` for components, and the promises of the person in `film.promises.mdsl` | [film-mdsl-safety.md](references/film-mdsl-safety.md) |
 | Reuse what worked, store for later | [atelier](references/atelier.md) |
 | Visual direction | [direction.md](references/direction.md) |
