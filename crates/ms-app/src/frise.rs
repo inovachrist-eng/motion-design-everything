@@ -1,18 +1,56 @@
 //! The timeline: the scenes with their picture, the layers of each, the voice, and the moments it calls.
 
 use crate::ecran::{heure, Ecran, MARQUE};
+use crate::edition::{EditCommand, TrackId};
 use crate::film::{COURT, ONDE};
 use crate::mouvement::{est_calme, eveil, glisse, insiste, TRAJET, VITE};
 use crate::style::{chiffres, ecris, etiquette, l, texte, titre, touche, Teintes};
 use eframe::egui::{self, epaint::RectShape, pos2, vec2, Color32, Rect, ScrollArea, Sense, Ui};
 use ms_core::dis;
 
-const NOMS: f32 = 76.0;
+const NOMS: f32 = 136.0;
 const REGLE: f32 = 26.0;
 const PLANS: f32 = 74.0;
 const CALQUE: f32 = 24.0;
 const VOIX: f32 = 46.0;
 const VIDE: f32 = 6.0;
+
+struct TrackPill<'a> {
+    id: egui::Id,
+    rect: Rect,
+    letter: &'a str,
+    active: bool,
+    accent: Color32,
+    tip: &'a str,
+}
+
+fn track_pill(ui: &mut Ui, pill: TrackPill<'_>, t: &Teintes) -> bool {
+    let rep = ui
+        .interact(pill.rect, pill.id, Sense::click())
+        .on_hover_text(pill.tip);
+    let fill = if pill.active {
+        pill.accent.gamma_multiply(0.28)
+    } else if rep.hovered() {
+        t.filet
+    } else {
+        t.creux
+    };
+    let stroke = if pill.active { pill.accent } else { t.filet };
+    let ink = if pill.active { pill.accent } else { t.doux };
+    ui.painter().rect(
+        pill.rect,
+        4.0,
+        fill,
+        (1.0, stroke),
+        egui::StrokeKind::Inside,
+    );
+    let g = ui
+        .painter()
+        .layout_job(texte(pill.letter, 10.0, 700.0, ink));
+    ui.painter()
+        .galley(pill.rect.center() - g.size() / 2.0, g, ink);
+    rep.clicked()
+}
 
 /// Seconds between two marks of the ruler, far enough apart to be read.
 fn pas(zoom: f32) -> f32 {
@@ -32,16 +70,90 @@ impl Ecran {
             VOIX + VIDE
         };
         let haut = [REGLE, REGLE + PLANS + VIDE + voix, REGLE + PLANS + VIDE];
-        for (nom, y) in [
-            (l("Plans", "Scenes"), haut[0] + PLANS / 2.0),
-            (l("Calques", "Layers"), haut[1] + CALQUE / 2.0 - 1.0),
-            (l("Voix", "Voice"), haut[2] + VOIX / 2.0),
-        ] {
-            if place.top() + y + 8.0 < place.bottom() && (nom != l("Voix", "Voice") || voix > 0.0) {
+        let rows = [
+            (TrackId::Scenes, l("Plans", "Scenes"), haut[0] + 18.0),
+            (TrackId::Layers, l("Calques", "Layers"), haut[1] + 10.0),
+            (TrackId::Voice, l("Voix", "Voice"), haut[2] + 12.0),
+        ];
+        for (track_id, nom, y) in rows {
+            if place.top() + y + 14.0 >= place.bottom()
+                || (track_id == TrackId::Voice && voix <= 0.0)
+            {
+                continue;
+            }
+            let flags = self.edition.flags(track_id);
+            let label_color = if self.edition.is_track_audible(track_id) {
+                t.doux
+            } else {
+                t.doux.gamma_multiply(0.5)
+            };
+            ecris(
+                ui.painter(),
+                pos2(place.left() + 12.0, place.top() + y),
+                texte(nom, 12.0, 600.0, label_color),
+            );
+            let pill_y = place.top() + y - 9.0;
+            let pill_x = place.left() + NOMS - 66.0;
+            let base_id = ui.scope_id().with(("track-flags", track_id));
+            if track_pill(
+                ui,
+                TrackPill {
+                    id: base_id.with("m"),
+                    rect: Rect::from_min_size(pos2(pill_x, pill_y), vec2(18.0, 18.0)),
+                    letter: "M",
+                    active: flags.mute,
+                    accent: t.mal,
+                    tip: l("Couper cette piste (Mute)", "Mute this track"),
+                },
+                t,
+            ) {
+                let _ = self
+                    .edition
+                    .apply(EditCommand::ToggleMute { track: track_id });
+            }
+            if track_pill(
+                ui,
+                TrackPill {
+                    id: base_id.with("s"),
+                    rect: Rect::from_min_size(pos2(pill_x + 20.0, pill_y), vec2(18.0, 18.0)),
+                    letter: "S",
+                    active: flags.solo,
+                    accent: t.avert,
+                    tip: l("Isoler cette piste (Solo)", "Solo this track"),
+                },
+                t,
+            ) {
+                let _ = self
+                    .edition
+                    .apply(EditCommand::ToggleSolo { track: track_id });
+            }
+            if track_pill(
+                ui,
+                TrackPill {
+                    id: base_id.with("l"),
+                    rect: Rect::from_min_size(pos2(pill_x + 40.0, pill_y), vec2(18.0, 18.0)),
+                    letter: "L",
+                    active: flags.lock,
+                    accent: t.vif,
+                    tip: l("Verrouiller cette piste (Lock)", "Lock this track"),
+                },
+                t,
+            ) {
+                let _ = self
+                    .edition
+                    .apply(EditCommand::ToggleLock { track: track_id });
+            }
+            if track_id == TrackId::Voice {
+                let audible = self.edition.is_track_audible(TrackId::Voice);
+                let gain_label = if audible {
+                    format!("{:+.1} dB", self.edition.audio_gain_db())
+                } else {
+                    l("MUET", "MUTE").to_owned()
+                };
                 ecris(
                     ui.painter(),
-                    pos2(place.left() + 16.0, place.top() + y),
-                    texte(nom, 12.5, 550.0, t.doux),
+                    pos2(place.left() + 12.0, place.top() + y + 18.0),
+                    chiffres(gain_label, 10.5, if audible { t.doux } else { t.mal }),
                 );
             }
         }
@@ -470,12 +582,17 @@ impl Ecran {
         if let Some((i, k)) = choisi_calque {
             if self.choisi == i {
                 self.couche_choisie = Some(k);
+                let _ = self.edition.apply(EditCommand::SelectLayer {
+                    scene: i,
+                    layer: Some(k),
+                });
             }
         }
         self.carte(&ctx, montre, t);
 
         let milieu = r.top() + haut[2] + VOIX / 2.0;
         if milieu < vu.bottom() && !self.film.onde.is_empty() {
+            let voice_audible = self.edition.is_track_audible(TrackId::Voice);
             // One stroke every three points, as tall as the loudest moment it covers.
             let mut a = vu.left().max(r.left());
             while a < vu.right() {
@@ -491,18 +608,15 @@ impl Ecran {
                 };
                 let h = (son.iter().copied().fold(0.0, f32::max).sqrt() * VOIX / 2.0).max(0.75);
                 let passe = a - r.left() <= self.temps * zoom;
-                ui.painter().vline(
-                    a + 1.0,
-                    milieu - h..=milieu + h,
-                    (
-                        2.0,
-                        if passe {
-                            t.encre
-                        } else {
-                            t.doux.gamma_multiply(0.55)
-                        },
-                    ),
-                );
+                let stroke_color = if !voice_audible {
+                    t.doux.gamma_multiply(0.22)
+                } else if passe {
+                    t.encre
+                } else {
+                    t.doux.gamma_multiply(0.55)
+                };
+                ui.painter()
+                    .vline(a + 1.0, milieu - h..=milieu + h, (2.0, stroke_color));
                 a += 3.0;
             }
         }

@@ -1,6 +1,7 @@
 //! Beside the timeline: the chosen scene, and its code.
 
 use crate::ecran::{alerte, heure, Ecran};
+use crate::edition::{EditCommand, TrackId};
 use crate::mouvement::{eveil, glisse, TRAJET};
 use crate::style::{bouton, code, dessin, ecris, icone, l, phrase, texte, titre, touche, Teintes};
 use eframe::egui::{self, pos2, vec2, Color32, Rect, ScrollArea, Sense, TextEdit, Ui};
@@ -163,6 +164,10 @@ impl Ecran {
                 let selected = self.couche_choisie == Some(k);
                 if rep.clicked() {
                     self.couche_choisie = if selected { None } else { Some(k) };
+                    let _ = self.edition.apply(EditCommand::SelectLayer {
+                        scene: self.choisi,
+                        layer: self.couche_choisie,
+                    });
                 }
                 let selected = self.couche_choisie == Some(k);
                 let vif = eveil(
@@ -211,6 +216,15 @@ impl Ecran {
                 .couche_choisie
                 .and_then(|k| p.calques.get(k).map(|c| (k, c)))
             {
+                let layer_id = TrackId::Layer {
+                    scene: self.choisi,
+                    layer: k,
+                };
+                let flags = self.edition.flags(layer_id);
+                let locked = self.edition.is_locked(layer_id);
+                let kf_count = self.edition.layer_keyframe_count(self.choisi, k);
+                let (debut, duree) = (p.debut, p.duree);
+                let (nom_calque, maison) = (calque.nom.clone(), calque.maison);
                 ui.add_space(12.0);
                 egui::Frame::new()
                     .fill(t.creux)
@@ -220,14 +234,39 @@ impl Ecran {
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width() - 8.0);
                         ui.label(texte(
-                            dis!("Calque #{} · {}", "Layer #{} · {}", k + 1, calque.nom),
+                            dis!("Calque #{} · {}", "Layer #{} · {}", k + 1, nom_calque),
                             13.5,
                             650.0,
                             t.encre,
                         ));
                         ui.add_space(4.0);
+                        ui.horizontal_wrapped(|ui| {
+                            let badge = |ui: &mut Ui, label: &str, color: Color32| {
+                                let g = ui.painter().layout_job(texte(label, 11.0, 620.0, color));
+                                let (br, _) = ui.allocate_exact_size(
+                                    vec2(g.size().x + 10.0, 18.0),
+                                    Sense::hover(),
+                                );
+                                ui.painter().rect(
+                                    br,
+                                    4.0,
+                                    color.gamma_multiply(0.14),
+                                    (1.0, color.gamma_multiply(0.4)),
+                                    egui::StrokeKind::Inside,
+                                );
+                                ui.painter().galley(br.center() - g.size() / 2.0, g, color);
+                            };
+                            badge(ui, &format!("KF: {kf_count}"), t.doux);
+                            if locked {
+                                badge(ui, l("Verrouillé", "Locked"), t.vif);
+                            }
+                            if flags.mute {
+                                badge(ui, l("Muet", "Muted"), t.mal);
+                            }
+                        });
+                        ui.add_space(4.0);
                         ui.label(texte(
-                            if calque.maison {
+                            if maison {
                                 l("Origine : fait pour ce film", "Origin: made for this film")
                             } else {
                                 l("Origine : bibliothèque", "Origin: library")
@@ -240,20 +279,64 @@ impl Ecran {
                             dis!(
                                 "Plage : {} → {}",
                                 "Range: {} → {}",
-                                heure(p.debut),
-                                heure(p.debut + p.duree)
+                                heure(debut),
+                                heure(debut + duree)
                             ),
                             12.5,
                             450.0,
                             t.doux,
                         ));
                         ui.add_space(8.0);
-                        ui.horizontal(|ui| {
-                            if bouton(ui, l("Modifier le code", "Edit code"), true, t).clicked() {
-                                self.volet = Volet::Code;
+                        ui.horizontal_wrapped(|ui| {
+                            if bouton(
+                                ui,
+                                if flags.lock {
+                                    l("Déverrouiller", "Unlock")
+                                } else {
+                                    l("Verrouiller", "Lock")
+                                },
+                                flags.lock,
+                                t,
+                            )
+                            .clicked()
+                            {
+                                let _ = self
+                                    .edition
+                                    .apply(EditCommand::ToggleLock { track: layer_id });
                             }
+                            ui.add_enabled_ui(!locked, |ui| {
+                                if bouton(
+                                    ui,
+                                    if flags.mute {
+                                        l("Réactiver", "Unmute")
+                                    } else {
+                                        l("Muet", "Mute")
+                                    },
+                                    flags.mute,
+                                    t,
+                                )
+                                .clicked()
+                                {
+                                    let _ = self
+                                        .edition
+                                        .apply(EditCommand::ToggleMute { track: layer_id });
+                                }
+                            });
+                        });
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(!locked, |ui| {
+                                if bouton(ui, l("Modifier le code", "Edit code"), true, t).clicked()
+                                {
+                                    self.volet = Volet::Code;
+                                }
+                            });
                             if bouton(ui, l("Fermer", "Clear"), false, t).clicked() {
                                 self.couche_choisie = None;
+                                let _ = self.edition.apply(EditCommand::SelectLayer {
+                                    scene: self.choisi,
+                                    layer: None,
+                                });
                             }
                         });
                     });

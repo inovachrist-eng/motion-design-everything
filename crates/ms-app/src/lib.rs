@@ -6,6 +6,7 @@ mod atelier;
 mod barre;
 mod discussion;
 mod ecran;
+mod edition;
 mod etude;
 mod fenetre;
 mod film;

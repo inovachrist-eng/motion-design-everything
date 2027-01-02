@@ -36,6 +36,8 @@ pub(crate) struct Ecran {
     pub vise_ici: bool,
     /// The layer selected for inspection in the Montage scene panel and timeline.
     pub couche_choisie: Option<usize>,
+    /// Atomic Montage editing state (track mute/solo/lock, gain, keyframes, undo/redo).
+    pub edition: crate::edition::EditionState,
     pub montage: bool,
     /// The scene whose end is being pulled, and the length it would have.
     pub tire: Option<(usize, f32)>,
@@ -87,6 +89,11 @@ pub(crate) const MARQUE: f64 = 3.0;
 pub(crate) fn heure(t: f32) -> String {
     let s = t.max(0.0);
     format!("{}:{:04.1}", (s / 60.0) as u32, s % 60.0)
+}
+/// Fixed-width monospace timecode (`MM:SS.d`) for the Montage transport bar.
+pub(crate) fn timecode_mm_ss_d(t: f32) -> String {
+    let s = t.max(0.0);
+    format!("{:02}:{:04.1}", (s / 60.0) as u32, s % 60.0)
 }
 fn entier() -> Rect {
     Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0))
@@ -151,6 +158,7 @@ impl Ecran {
             vise: None,
             vise_ici: false,
             couche_choisie: None,
+            edition: crate::edition::EditionState::default(),
             montage: false,
             tire: None,
             avant: (0, 0),
@@ -898,23 +906,66 @@ impl Ecran {
                 }
                 ui.add_space(4.0);
                 let r = ui.available_rect_before_wrap();
-                let fin = ecris(
-                    ui.painter(),
-                    pos2(r.left(), r.center().y),
-                    style::chiffres(heure(self.temps), 13.5, t.encre),
-                );
-                let nom = self.film.plans.get(self.choisi).map_or("", |p| &p.cle);
                 if self.montage {
-                    ecris(
-                        ui.painter(),
-                        pos2(fin.right() + 14.0, r.center().y),
-                        style::texte(nom, 13.5, 600.0, t.doux),
+                    let tc_g = ui.painter().layout_job(style::chiffres(
+                        timecode_mm_ss_d(self.temps),
+                        13.0,
+                        t.encre,
+                    ));
+                    let tc_rect = Rect::from_min_size(
+                        pos2(r.left(), r.center().y - 12.0),
+                        vec2(tc_g.size().x + 16.0, 24.0),
                     );
+                    ui.painter().rect(
+                        tc_rect,
+                        6.0,
+                        t.creux,
+                        (1.0, t.filet),
+                        egui::StrokeKind::Inside,
+                    );
+                    ui.painter()
+                        .galley(tc_rect.center() - tc_g.size() / 2.0, tc_g, t.encre);
+                    let mut next_x = tc_rect.right() + 10.0;
+                    let total_plans = self.film.plans.len();
+                    if total_plans > 0 {
+                        let badge = dis!("Plan {}/{}", "Scene {}/{}", self.choisi + 1, total_plans);
+                        let bg = ui
+                            .painter()
+                            .layout_job(style::texte(badge, 12.0, 620.0, t.encre));
+                        let br = Rect::from_min_size(
+                            pos2(next_x, r.center().y - 11.0),
+                            vec2(bg.size().x + 14.0, 22.0),
+                        );
+                        ui.painter().rect(
+                            br,
+                            6.0,
+                            t.vif.gamma_multiply(0.18),
+                            (1.0, t.vif.gamma_multiply(0.45)),
+                            egui::StrokeKind::Inside,
+                        );
+                        ui.painter()
+                            .galley(br.center() - bg.size() / 2.0, bg, t.encre);
+                        next_x = br.right() + 10.0;
+                    }
+                    let nom = self.film.plans.get(self.choisi).map_or("", |p| &p.cle);
+                    if !nom.is_empty() && next_x + 80.0 < r.right() - 280.0 {
+                        ecris(
+                            ui.painter(),
+                            pos2(next_x, r.center().y),
+                            style::texte(nom, 13.0, 550.0, t.doux),
+                        );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         self.outils(ui, t)
                     });
                     return;
                 }
+                ecris(
+                    ui.painter(),
+                    pos2(r.left(), r.center().y),
+                    style::chiffres(heure(self.temps), 13.5, t.encre),
+                );
+                let nom = self.film.plans.get(self.choisi).map_or("", |p| &p.cle);
                 let g = style::etiquette(ui.painter(), nom, 13.0, 560.0, t.doux, 130.0);
                 ui.painter().galley(
                     pos2(r.right() - g.size().x, r.center().y - g.size().y / 2.0),
@@ -1016,8 +1067,28 @@ impl Ecran {
 
     /// The gestures of montage on the chosen scene.
     fn outils(&mut self, ui: &mut Ui, t: &Teintes) {
+        use crate::edition::{EditCommand, TrackId};
         let ctx = ui.ctx().clone();
         ui.spacing_mut().item_spacing.x = 2.0;
+        let voice_muted = self.edition.flags(TrackId::Voice).mute;
+        if bouton_icone(
+            ui,
+            icone::SON,
+            if voice_muted {
+                l("Réactiver le son", "Unmute audio")
+            } else {
+                l("Couper le son", "Mute audio")
+            },
+            voice_muted,
+            t,
+        )
+        .clicked()
+        {
+            let _ = self.edition.apply(EditCommand::ToggleMute {
+                track: TrackId::Voice,
+            });
+        }
+        ui.add_space(8.0);
         if bouton_icone(
             ui,
             icone::PLUS_PRES,
@@ -1028,6 +1099,15 @@ impl Ecran {
         .clicked()
         {
             self.zoom = (self.zoom * 1.4).min(120.0);
+        }
+        if puce(ui, "", l("Ajuster", "Fit"), false, t)
+            .on_hover_text(l(
+                "Ajuster tout le film à la frise",
+                "Fit the whole film to the timeline",
+            ))
+            .clicked()
+        {
+            self.zoom = 0.0;
         }
         if bouton_icone(
             ui,
@@ -1040,7 +1120,7 @@ impl Ecran {
         {
             self.zoom = (self.zoom / 1.4).max(1.5);
         }
-        ui.add_space(14.0);
+        ui.add_space(12.0);
         let (i, n) = (self.choisi, self.film.plans.len());
         let Some((debut, duree)) = self.film.plans.get(i).map(|p| (p.debut, p.duree)) else {
             return;
