@@ -235,6 +235,343 @@ impl MixerTrack {
     }
 }
 
+/// Blending modes for 2D layer compositing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BlendMode {
+    #[default]
+    Normal,
+    Screen,
+    Multiply,
+    Overlay,
+}
+
+impl BlendMode {
+    pub const ALL: [Self; 4] = [Self::Normal, Self::Screen, Self::Multiply, Self::Overlay];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Screen => "screen",
+            Self::Multiply => "multiply",
+            Self::Overlay => "overlay",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Normal => "Normal",
+            Self::Screen => l("Écran", "Screen"),
+            Self::Multiply => l("Produit", "Multiply"),
+            Self::Overlay => l("Incrustation", "Overlay"),
+        }
+    }
+}
+
+/// Pure, testable 2D transform and effect controls for Montage.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Transform2D {
+    pub x: f32,
+    pub y: f32,
+    pub scale: f32,
+    pub rotate_deg: f32,
+    pub opacity: f32,
+    pub blur_px: f32,
+    pub blend_mode: BlendMode,
+}
+
+impl Default for Transform2D {
+    fn default() -> Self {
+        Self {
+            x: 0.0,
+            y: 0.0,
+            scale: 1.0,
+            rotate_deg: 0.0,
+            opacity: 1.0,
+            blur_px: 0.0,
+            blend_mode: BlendMode::Normal,
+        }
+    }
+}
+
+impl Transform2D {
+    pub const X_RANGE: std::ops::RangeInclusive<f32> = -1920.0..=1920.0;
+    pub const Y_RANGE: std::ops::RangeInclusive<f32> = -1080.0..=1080.0;
+    pub const SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.05..=4.0;
+    pub const ROTATE_RANGE: std::ops::RangeInclusive<f32> = -360.0..=360.0;
+    pub const OPACITY_RANGE: std::ops::RangeInclusive<f32> = 0.0..=1.0;
+    pub const BLUR_RANGE: std::ops::RangeInclusive<f32> = 0.0..=64.0;
+
+    /// Clamps every parameter to its documented safe range.
+    pub fn clamped(self) -> Self {
+        Self {
+            x: self.x.clamp(*Self::X_RANGE.start(), *Self::X_RANGE.end()),
+            y: self.y.clamp(*Self::Y_RANGE.start(), *Self::Y_RANGE.end()),
+            scale: self
+                .scale
+                .clamp(*Self::SCALE_RANGE.start(), *Self::SCALE_RANGE.end()),
+            rotate_deg: self
+                .rotate_deg
+                .clamp(*Self::ROTATE_RANGE.start(), *Self::ROTATE_RANGE.end()),
+            opacity: self
+                .opacity
+                .clamp(*Self::OPACITY_RANGE.start(), *Self::OPACITY_RANGE.end()),
+            blur_px: self
+                .blur_px
+                .clamp(*Self::BLUR_RANGE.start(), *Self::BLUR_RANGE.end()),
+            blend_mode: self.blend_mode,
+        }
+    }
+
+    /// Clamps parameters in place.
+    pub fn clamp(&mut self) {
+        *self = self.clamped();
+    }
+
+    /// Restores default transform and effect values.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    /// True if all values match `Transform2D::default()` within float epsilon.
+    pub fn is_default(&self) -> bool {
+        let d = Self::default();
+        (self.x - d.x).abs() < 1e-3
+            && (self.y - d.y).abs() < 1e-3
+            && (self.scale - d.scale).abs() < 1e-3
+            && (self.rotate_deg - d.rotate_deg).abs() < 1e-3
+            && (self.opacity - d.opacity).abs() < 1e-3
+            && (self.blur_px - d.blur_px).abs() < 1e-3
+            && self.blend_mode == d.blend_mode
+    }
+
+    /// Serializes the clamped transform and effects as inline MDSL properties.
+    pub fn to_mdsl_props(self) -> String {
+        let tr = self.clamped();
+        format!(
+            "x {:.1} y {:.1} scale {:.2} rotate {:.1} opacity {:.2} blur {:.1} blend {}",
+            tr.x,
+            tr.y,
+            tr.scale,
+            tr.rotate_deg,
+            tr.opacity,
+            tr.blur_px,
+            tr.blend_mode.as_str()
+        )
+    }
+}
+
+/// Shape primitives supported by the Montage layer mask panel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MaskShape {
+    #[default]
+    None,
+    Rect,
+    Circle,
+    Ellipse,
+}
+
+impl MaskShape {
+    pub const ALL: [Self; 4] = [Self::None, Self::Rect, Self::Circle, Self::Ellipse];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Rect => "rect",
+            Self::Circle => "circle",
+            Self::Ellipse => "ellipse",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => l("Aucun", "None"),
+            Self::Rect => l("Rectangle", "Rect"),
+            Self::Circle => l("Cercle", "Circle"),
+            Self::Ellipse => "Ellipse",
+        }
+    }
+}
+
+/// Pure, testable shape/mask specification for Montage.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MaskSpec {
+    pub shape: MaskShape,
+    pub invert: bool,
+    pub feather_px: f32,
+}
+
+impl Default for MaskSpec {
+    fn default() -> Self {
+        Self {
+            shape: MaskShape::None,
+            invert: false,
+            feather_px: 0.0,
+        }
+    }
+}
+
+impl MaskSpec {
+    pub const FEATHER_RANGE: std::ops::RangeInclusive<f32> = 0.0..=120.0;
+
+    /// Clamps mask feathering to its documented safe range.
+    pub fn clamped(self) -> Self {
+        Self {
+            shape: self.shape,
+            invert: self.invert,
+            feather_px: self
+                .feather_px
+                .clamp(*Self::FEATHER_RANGE.start(), *Self::FEATHER_RANGE.end()),
+        }
+    }
+
+    /// Clamps parameters in place.
+    pub fn clamp(&mut self) {
+        *self = self.clamped();
+    }
+
+    /// Restores default mask settings.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    /// True if all values match `MaskSpec::default()` within float epsilon.
+    pub fn is_default(&self) -> bool {
+        let d = Self::default();
+        self.shape == d.shape
+            && self.invert == d.invert
+            && (self.feather_px - d.feather_px).abs() < 1e-3
+    }
+
+    /// Serializes the clamped mask into an MDSL `mask { ... }` snippet.
+    pub fn to_mdsl_snippet(self) -> String {
+        let m = self.clamped();
+        format!(
+            "mask {{\n  shape {}\n  invert {}\n  feather {:.1}px\n}}",
+            m.shape.as_str(),
+            m.invert,
+            m.feather_px
+        )
+    }
+}
+
+/// Text splitting granularity for staggered text animations.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextSplit {
+    #[default]
+    None,
+    Word,
+    Char,
+}
+
+impl TextSplit {
+    pub const ALL: [Self; 3] = [Self::None, Self::Word, Self::Char];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Word => "word",
+            Self::Char => "char",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => l("Aucun", "None"),
+            Self::Word => l("Mot", "Word"),
+            Self::Char => l("Lettre", "Char"),
+        }
+    }
+}
+
+/// Built-in entrance presets for the Text Animator panel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextPreset {
+    #[default]
+    FadeUp,
+    Pop,
+    Typewriter,
+}
+
+impl TextPreset {
+    pub const ALL: [Self; 3] = [Self::FadeUp, Self::Pop, Self::Typewriter];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::FadeUp => "fade-up",
+            Self::Pop => "pop",
+            Self::Typewriter => "typewriter",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::FadeUp => l("Fondu haut", "FadeUp"),
+            Self::Pop => "Pop",
+            Self::Typewriter => l("Machine à écrire", "Typewriter"),
+        }
+    }
+}
+
+/// Pure, testable text animator specification for Montage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextAnimatorSpec {
+    pub split: TextSplit,
+    pub stagger_ms: u32,
+    pub preset: TextPreset,
+}
+
+impl Default for TextAnimatorSpec {
+    fn default() -> Self {
+        Self {
+            split: TextSplit::None,
+            stagger_ms: 40,
+            preset: TextPreset::FadeUp,
+        }
+    }
+}
+
+impl TextAnimatorSpec {
+    pub const STAGGER_MS_RANGE: std::ops::RangeInclusive<u32> = 0..=1000;
+
+    /// Clamps stagger timing to its documented safe range.
+    pub fn clamped(self) -> Self {
+        Self {
+            split: self.split,
+            stagger_ms: self.stagger_ms.clamp(
+                *Self::STAGGER_MS_RANGE.start(),
+                *Self::STAGGER_MS_RANGE.end(),
+            ),
+            preset: self.preset,
+        }
+    }
+
+    /// Clamps parameters in place.
+    pub fn clamp(&mut self) {
+        *self = self.clamped();
+    }
+
+    /// Restores default text animator settings.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    /// True if all values match `TextAnimatorSpec::default()`.
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Serializes the clamped animator into an MDSL `text_anim { ... }` snippet.
+    pub fn to_mdsl_snippet(self) -> String {
+        let a = self.clamped();
+        format!(
+            "text_anim {{\n  split {}\n  stagger {}ms\n  preset {}\n}}",
+            a.split.as_str(),
+            a.stagger_ms,
+            a.preset.as_str()
+        )
+    }
+}
+
 /// Single channel strip in the Montage Audio Mixer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MixerChannel {
@@ -403,6 +740,205 @@ fn card(ui: &mut Ui, t: &Teintes, add_contents: impl FnOnce(&mut Ui)) {
             ui.set_width((ui.available_width() - 4.0).max(120.0));
             add_contents(ui);
         });
+}
+
+fn collapsible_card(
+    ui: &mut Ui,
+    id_salt: &str,
+    title: &str,
+    default_open: bool,
+    t: &Teintes,
+    add_contents: impl FnOnce(&mut Ui),
+) {
+    ui.add_space(10.0);
+    egui::CollapsingHeader::new(texte(title, 13.0, 650.0, t.encre))
+        .id_salt(id_salt)
+        .default_open(default_open)
+        .show(ui, |ui| {
+            card(ui, t, add_contents);
+        });
+}
+
+/// Draws the collapsible Transform & Effect Controls panel.
+pub(crate) fn transform_panel(ui: &mut Ui, transform: &mut Transform2D, t: &Teintes) {
+    collapsible_card(
+        ui,
+        "montage_transform_panel",
+        l("Transformation & effets", "Transform & Effects"),
+        false,
+        t,
+        |ui| {
+            let slider_row =
+                |ui: &mut Ui, label: &str, val: &mut f32, range: std::ops::RangeInclusive<f32>| {
+                    ui.horizontal(|ui| {
+                        ui.label(texte(label, 12.0, 500.0, t.doux));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add(Slider::new(val, range).max_decimals(2));
+                        });
+                    });
+                };
+
+            slider_row(ui, "X", &mut transform.x, Transform2D::X_RANGE);
+            slider_row(ui, "Y", &mut transform.y, Transform2D::Y_RANGE);
+            slider_row(
+                ui,
+                l("Échelle", "Scale"),
+                &mut transform.scale,
+                Transform2D::SCALE_RANGE,
+            );
+            slider_row(
+                ui,
+                l("Rotation (°)", "Rotate (°)"),
+                &mut transform.rotate_deg,
+                Transform2D::ROTATE_RANGE,
+            );
+            slider_row(
+                ui,
+                l("Opacité", "Opacity"),
+                &mut transform.opacity,
+                Transform2D::OPACITY_RANGE,
+            );
+            slider_row(
+                ui,
+                l("Flou (px)", "Blur (px)"),
+                &mut transform.blur_px,
+                Transform2D::BLUR_RANGE,
+            );
+            transform.clamp();
+
+            ui.add_space(4.0);
+            ui.label(texte(l("Fusion", "Blend"), 12.0, 500.0, t.doux));
+            ui.horizontal_wrapped(|ui| {
+                for mode in BlendMode::ALL {
+                    if bouton(ui, mode.label(), transform.blend_mode == mode, t).clicked() {
+                        transform.blend_mode = mode;
+                    }
+                }
+            });
+
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if bouton(ui, l("Copier MDSL", "Copy MDSL"), false, t).clicked() {
+                    ui.ctx().copy_text(transform.to_mdsl_props());
+                }
+                if !transform.is_default()
+                    && bouton(ui, l("Réinitialiser", "Reset"), false, t).clicked()
+                {
+                    transform.reset();
+                }
+            });
+        },
+    );
+}
+
+/// Draws the collapsible Shape / Mask Controls panel.
+pub(crate) fn mask_panel(ui: &mut Ui, mask: &mut MaskSpec, t: &Teintes) {
+    collapsible_card(
+        ui,
+        "montage_mask_panel",
+        l("Forme & masque", "Shape & Mask"),
+        false,
+        t,
+        |ui| {
+            ui.label(texte(l("Forme", "Shape"), 12.0, 500.0, t.doux));
+            ui.horizontal_wrapped(|ui| {
+                for shape in MaskShape::ALL {
+                    if bouton(ui, shape.label(), mask.shape == shape, t).clicked() {
+                        mask.shape = shape;
+                    }
+                }
+            });
+
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut mask.invert, l("Inverser", "Invert"));
+            });
+            ui.horizontal(|ui| {
+                ui.label(texte(
+                    l("Contour progressif", "Feather (px)"),
+                    12.0,
+                    500.0,
+                    t.doux,
+                ));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add(
+                        Slider::new(&mut mask.feather_px, MaskSpec::FEATHER_RANGE).max_decimals(1),
+                    );
+                });
+            });
+            mask.clamp();
+
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if bouton(ui, l("Copier MDSL", "Copy MDSL"), false, t).clicked() {
+                    ui.ctx().copy_text(mask.to_mdsl_snippet());
+                }
+                if !mask.is_default() && bouton(ui, l("Réinitialiser", "Reset"), false, t).clicked()
+                {
+                    mask.reset();
+                }
+            });
+        },
+    );
+}
+
+/// Draws the collapsible Text Animator Controls panel.
+pub(crate) fn text_animator_panel(ui: &mut Ui, anim: &mut TextAnimatorSpec, t: &Teintes) {
+    collapsible_card(
+        ui,
+        "montage_text_animator_panel",
+        l("Animateur de texte", "Text Animator"),
+        false,
+        t,
+        |ui| {
+            ui.label(texte(l("Découpage", "Split"), 12.0, 500.0, t.doux));
+            ui.horizontal_wrapped(|ui| {
+                for split in TextSplit::ALL {
+                    if bouton(ui, split.label(), anim.split == split, t).clicked() {
+                        anim.split = split;
+                    }
+                }
+            });
+
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label(texte(
+                    l("Décalage (ms)", "Stagger (ms)"),
+                    12.0,
+                    500.0,
+                    t.doux,
+                ));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add(Slider::new(
+                        &mut anim.stagger_ms,
+                        TextAnimatorSpec::STAGGER_MS_RANGE,
+                    ));
+                });
+            });
+            anim.clamp();
+
+            ui.add_space(4.0);
+            ui.label(texte(l("Préréglage", "Preset"), 12.0, 500.0, t.doux));
+            ui.horizontal_wrapped(|ui| {
+                for preset in TextPreset::ALL {
+                    if bouton(ui, preset.label(), anim.preset == preset, t).clicked() {
+                        anim.preset = preset;
+                    }
+                }
+            });
+
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if bouton(ui, l("Copier MDSL", "Copy MDSL"), false, t).clicked() {
+                    ui.ctx().copy_text(anim.to_mdsl_snippet());
+                }
+                if !anim.is_default() && bouton(ui, l("Réinitialiser", "Reset"), false, t).clicked()
+                {
+                    anim.reset();
+                }
+            });
+        },
+    );
 }
 
 /// Draws the Keyframe / Graph Editor panel backed by `EditionState`.
@@ -894,5 +1430,112 @@ mod tests {
         for pair in eased.windows(2) {
             assert!(pair[1].1 >= pair[0].1);
         }
+    }
+
+    #[test]
+    fn transform_2d_clamping_reset_and_mdsl_props() {
+        let mut tr = Transform2D {
+            x: 5000.0,
+            y: -5000.0,
+            scale: 0.01,
+            rotate_deg: 720.0,
+            opacity: 2.5,
+            blur_px: -10.0,
+            blend_mode: BlendMode::Screen,
+        };
+        tr.clamp();
+        assert_eq!(tr.x, 1920.0);
+        assert_eq!(tr.y, -1080.0);
+        assert_eq!(tr.scale, 0.05);
+        assert_eq!(tr.rotate_deg, 360.0);
+        assert_eq!(tr.opacity, 1.0);
+        assert_eq!(tr.blur_px, 0.0);
+        assert!(!tr.is_default());
+
+        let props = Transform2D {
+            x: 120.5,
+            y: -40.0,
+            scale: 1.25,
+            rotate_deg: 15.0,
+            opacity: 0.85,
+            blur_px: 6.5,
+            blend_mode: BlendMode::Overlay,
+        }
+        .to_mdsl_props();
+        assert_eq!(
+            props,
+            "x 120.5 y -40.0 scale 1.25 rotate 15.0 opacity 0.85 blur 6.5 blend overlay"
+        );
+
+        tr.reset();
+        assert_eq!(tr, Transform2D::default());
+        assert!(tr.is_default());
+    }
+
+    #[test]
+    fn mask_spec_clamping_reset_and_mdsl_snippet() {
+        let mut mask = MaskSpec {
+            shape: MaskShape::Circle,
+            invert: true,
+            feather_px: 999.0,
+        };
+        mask.clamp();
+        assert_eq!(mask.feather_px, 120.0);
+        assert!(!mask.is_default());
+
+        let snippet = MaskSpec {
+            shape: MaskShape::Ellipse,
+            invert: true,
+            feather_px: 12.5,
+        }
+        .to_mdsl_snippet();
+        assert!(snippet.starts_with("mask {"));
+        assert!(snippet.ends_with('}'));
+        assert!(snippet.contains("shape ellipse"));
+        assert!(snippet.contains("invert true"));
+        assert!(snippet.contains("feather 12.5px"));
+
+        assert_eq!(
+            MaskSpec {
+                shape: MaskShape::Rect,
+                invert: false,
+                feather_px: -4.0,
+            }
+            .clamped()
+            .feather_px,
+            0.0
+        );
+
+        mask.reset();
+        assert_eq!(mask, MaskSpec::default());
+        assert!(mask.is_default());
+    }
+
+    #[test]
+    fn text_animator_clamping_reset_and_mdsl_snippet() {
+        let mut anim = TextAnimatorSpec {
+            split: TextSplit::Char,
+            stagger_ms: 5000,
+            preset: TextPreset::Typewriter,
+        };
+        anim.clamp();
+        assert_eq!(anim.stagger_ms, 1000);
+        assert!(!anim.is_default());
+
+        let snippet = TextAnimatorSpec {
+            split: TextSplit::Word,
+            stagger_ms: 75,
+            preset: TextPreset::Pop,
+        }
+        .to_mdsl_snippet();
+        assert!(snippet.starts_with("text_anim {"));
+        assert!(snippet.ends_with('}'));
+        assert!(snippet.contains("split word"));
+        assert!(snippet.contains("stagger 75ms"));
+        assert!(snippet.contains("preset pop"));
+
+        anim.reset();
+        assert_eq!(anim, TextAnimatorSpec::default());
+        assert!(anim.is_default());
     }
 }
