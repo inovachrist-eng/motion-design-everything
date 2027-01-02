@@ -38,6 +38,12 @@ pub(crate) struct Ecran {
     pub couche_choisie: Option<usize>,
     /// Atomic Montage editing state (track mute/solo/lock, gain, keyframes, undo/redo).
     pub edition: crate::edition::EditionState,
+    /// Color grading & look parameters for Montage.
+    pub grade: crate::panneaux::ColorGrade,
+    /// Four-bus audio mixer state (`Voice`, `Music`, `SFX`, `Master`).
+    pub mixer: crate::panneaux::AudioMixer,
+    /// Graph Editor curve selection & value state.
+    pub courbe: crate::panneaux::CurveEditorState,
     pub montage: bool,
     /// The scene whose end is being pulled, and the length it would have.
     pub tire: Option<(usize, f32)>,
@@ -159,6 +165,9 @@ impl Ecran {
             vise_ici: false,
             couche_choisie: None,
             edition: crate::edition::EditionState::default(),
+            grade: crate::panneaux::ColorGrade::default(),
+            mixer: crate::panneaux::AudioMixer::default(),
+            courbe: crate::panneaux::CurveEditorState::default(),
             montage: false,
             tire: None,
             avant: (0, 0),
@@ -1379,16 +1388,16 @@ impl Ecran {
         );
         if la > 0.005 {
             Panel::right("volets")
-                .exact_size(330.0 * la)
+                .exact_size(352.0 * la)
                 .resizable(false)
                 .show_separator_line(false)
                 .frame(plat(t.surface, Margin::same(0)))
                 .show(ui, |ui| {
                     let r = ui.max_rect();
-                    let entier = Rect::from_min_size(r.min, vec2(330.0, r.height()));
+                    let entier = Rect::from_min_size(r.min, vec2(352.0, r.height()));
                     ui.set_clip_rect(r.intersect(ui.clip_rect()));
                     ui.scope_builder(egui::UiBuilder::new().max_rect(entier), |ui| {
-                        self.volets(ui, t)
+                        self.volets(ui, s, t)
                     });
                 });
             Panel::bottom("frise")

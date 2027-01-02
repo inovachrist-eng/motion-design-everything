@@ -2,7 +2,9 @@
 
 use crate::ecran::{alerte, heure, Ecran};
 use crate::edition::{EditCommand, TrackId};
+use crate::moteur::Suivi;
 use crate::mouvement::{eveil, glisse, TRAJET};
+use crate::panneaux;
 use crate::style::{bouton, code, dessin, ecris, icone, l, phrase, texte, titre, touche, Teintes};
 use eframe::egui::{self, pos2, vec2, Color32, Rect, ScrollArea, Sense, TextEdit, Ui};
 use ms_core::dis;
@@ -10,11 +12,13 @@ use ms_core::dis;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Volet {
     Plan,
+    Courbes,
     Code,
 }
 impl Volet {
     pub fn nomme(nom: Option<&str>) -> Self {
         match nom {
+            Some("courbes") | Some("curves") | Some("graph") => Volet::Courbes,
             Some("code") => Volet::Code,
             _ => Volet::Plan,
         }
@@ -29,10 +33,10 @@ fn intertitre(ui: &mut Ui, mots: &str, t: &Teintes) {
 }
 
 impl Ecran {
-    pub(crate) fn volets(&mut self, ui: &mut Ui, t: &Teintes) {
+    pub(crate) fn volets(&mut self, ui: &mut Ui, s: &Suivi, t: &Teintes) {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
-        let large = (r.width() - 2.0 * BORD) / 2.0;
-        // The ground under the chosen name travels to it: the two are one place.
+        let large = (r.width() - 2.0 * BORD) / 3.0;
+        // The ground under the chosen name travels to it: the three are one place.
         let ici = glisse(
             ui.ctx(),
             ui.scope_id().with("volet"),
@@ -46,6 +50,7 @@ impl Ecran {
         ui.painter().rect_filled(sol, 7.0, t.creux);
         for (i, (v, d, nom)) in [
             (Volet::Plan, icone::REGLER, l("Plan", "Scene")),
+            (Volet::Courbes, icone::STYLE, l("Courbes", "Curves")),
             (Volet::Code, icone::CODE, "Code"),
         ]
         .into_iter()
@@ -94,13 +99,32 @@ impl Ecran {
                 let (proche, voulu) = (ici, self.volet as u8 as f32);
                 ui.multiply_opacity((1.0 - (proche - voulu).abs()).clamp(0.0, 1.0));
                 match self.volet {
-                    Volet::Plan => self.volet_plan(ui, t),
+                    Volet::Plan => self.volet_plan(ui, s, t),
+                    Volet::Courbes => self.volet_courbes(ui, s, t),
                     Volet::Code => self.volet_code(ui, t),
                 }
             });
     }
 
-    fn volet_plan(&mut self, ui: &mut Ui, t: &Teintes) {
+    fn volet_courbes(&mut self, ui: &mut Ui, s: &Suivi, t: &Teintes) {
+        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            panneaux::graph_editor_panel(
+                ui,
+                &mut self.courbe,
+                &mut self.edition,
+                self.choisi,
+                self.couche_choisie,
+                self.temps,
+                t,
+            );
+            panneaux::color_grading_panel(ui, &mut self.grade, t);
+            panneaux::audio_mixer_panel(ui, &mut self.mixer, t);
+            panneaux::queue_summary_panel(ui, s, t);
+            ui.add_space(12.0);
+        });
+    }
+
+    fn volet_plan(&mut self, ui: &mut Ui, s: &Suivi, t: &Teintes) {
         let Some(p) = self.film.plans.get(self.choisi) else {
             ui.label(texte(
                 l(
@@ -341,6 +365,7 @@ impl Ecran {
                         });
                     });
             }
+            panneaux::queue_summary_panel(ui, s, t);
         });
     }
 

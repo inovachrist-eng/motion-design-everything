@@ -28,6 +28,7 @@ mod nouvelle;
 mod onglets;
 mod outils;
 mod palette;
+mod panneaux;
 mod pied;
 mod raccourcis;
 mod reglages;
