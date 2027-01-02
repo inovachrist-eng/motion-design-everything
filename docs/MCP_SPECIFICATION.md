@@ -148,6 +148,7 @@ A linked memory, shared by all the projects. The lists are short: the AI opens i
 - `check_sound` removes the 16-hit cap (512 max), detects `t = 0.0 s` hits, checks true peak `> -1.0 dBTP`, and includes per-scene `cues`.
 - `GET /api/videos/{video_id}/compare` falls back to modern `film_renders` when no legacy `videos` row exists.
 - Starter atelier components, scripts, styles, prop keys, and gesture values use canonical English IDs only; legacy French aliases are rejected with the canonical English name.
+- `GET /api/catalog` serves the built-in curated studio assets catalog (16 font pairings, 15 physical PBR material presets, 12 HDRI lighting presets, and CC0 SFX/WAV stem metadata), supporting optional `?kind=fonts|pbr|hdri|audio&q=...` filtering.
 
 ### Brand Packs REST API (0.7.7)
 

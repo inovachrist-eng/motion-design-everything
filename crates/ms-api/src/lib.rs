@@ -2,6 +2,7 @@
 
 mod atelier;
 mod brands;
+mod catalog;
 mod films;
 mod langage;
 mod sessions;
@@ -96,6 +97,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(films::routes())
         .merge(brands::routes())
         .merge(atelier::routes())
+        .merge(catalog::routes())
         .merge(langage::routes())
         .merge(sessions::routes())
         .layer(middleware::from_fn_with_state(
@@ -1194,5 +1196,61 @@ mod tests {
         assert_eq!(env.kind, "render_completed");
         assert_eq!(env.data.render_id, "r-42");
         assert_eq!(env.data.status, "done");
+    }
+
+    #[tokio::test]
+    async fn catalog_endpoint_filters_by_kind_and_query() {
+        let app = test_router().await;
+
+        let all_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/catalog")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(all_res.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(all_res.into_body(), 200_000)
+            .await
+            .unwrap();
+        let all: ms_films::StudioCatalog = serde_json::from_slice(&bytes).unwrap();
+        assert!(all.fonts.len() >= 15);
+        assert!(all.pbr.len() >= 15);
+        assert!(all.hdri.len() >= 12);
+        assert!(all.audio.iter().all(|a| a.license == "CC0"));
+
+        let pbr_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/catalog?kind=pbr&q=gold")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(pbr_res.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(pbr_res.into_body(), 200_000)
+            .await
+            .unwrap();
+        let filtered: ms_films::StudioCatalog = serde_json::from_slice(&bytes).unwrap();
+        assert!(filtered.fonts.is_empty());
+        assert!(filtered.hdri.is_empty());
+        assert!(filtered.audio.is_empty());
+        assert!(filtered.pbr.iter().any(|p| p.id == "polished-gold"));
+
+        let bad_res = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/catalog?kind=invalid")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_res.status(), StatusCode::BAD_REQUEST);
     }
 }
