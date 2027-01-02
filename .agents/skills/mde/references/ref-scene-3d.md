@@ -61,7 +61,7 @@ Auto-generated from `crates/ms-scene`. See [scene-3d.md](scene-3d.md) and [scene
 
 `plaster` (`platre`), `matte` (`mat`), `plastic` (`plastique`), `black` (`noir`), `sand` (`sable`), `snow` (`neige`), `sandstone` (`gres`), `limestone` (`calcaire`), `granite` (`granit`), `marble` (`marbre`), `gold` (`or`), `copper` (`cuivre`), `metal`, `rock` (`roche`), `grey-stone` (`pierre-grise`), `earth` (`terre`), `water` (`eau`), `facade`, `mountain` (`montagne`), `image`, `screen` (`ecran`), `linen` (`lin`), `night` (`nuit`), `turquoise`, `red` (`rouge`), `wood` (`bois`), `bark` (`ecorce`), `leaf` (`feuille`), `grass` (`herbe`), `meadow` (`prairie`), `street` (`rue`), `polished` (`poli`), `flame` (`flamme`), `lamp` (`lampe`), `tile` (`tuile`), `paving` (`dalles`), `skin` (`peau`), `graphite`, `chrome`, `brushed` (`brosse`), `lacquer` (`laque`), `glass` (`verre`)
 
-Custom overrides in `{ name, ... }`: `gloss`, `relief`, `glow`, `reflection`, and `fineness` clamp to `[0, 50]`; `roughness` clamps to `[0.02, 1]`.
+Custom overrides in `{ name, ... }`: `gloss`, `relief`, `glow`, `reflection`, and `fineness` clamp to `[0, 50]`; `roughness` clamps to `[0.02, 1]`; `ior` (glass only, object or material) defaults to `1.5` and clamps to `[1.0, 2.5]`.
 
 ## Swarms (`swarm`)
 

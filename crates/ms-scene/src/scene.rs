@@ -1,7 +1,7 @@
 //! La scène commune : ce qu'une personne ou une IA écrit en JSON, et où chaque chose se trouve à un instant.
 use crate::formes::{self, hasard};
 use crate::matiere::{couleur, Matiere, MatiereDite};
-use glam::{vec2, vec3, Affine3A, EulerRot, Mat4, Quat, Vec3};
+use glam::{vec2, vec3, Affine3A, EulerRot, Mat4, Quat, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
 pub type Trois = [f32; 3];
@@ -94,7 +94,7 @@ dite!(Cle {
 });
 dite!(Objet {
     forme: UnOu<String, Vec<String>>, fichier: String, position: Trois, taille: Nombre, tourne: Nombre,
-    matiere: UnOu<MatiereDite, Vec<MatiereDite>>, couleur: UnOu<String, Vec<String>>, lueur: f32, image: String,
+    matiere: UnOu<MatiereDite, Vec<MatiereDite>>, couleur: UnOu<String, Vec<String>>, lueur: f32, ior: f32, image: String,
     repete: Repete, cles: Vec<Cle>, toupie: Nombre, flotte: f32, marche: [f32; 2], apparait: f32, de: f32, a: f32, pose: bool, role: String,
     nom: String, suit: String, profil: Vec<[f32; 2]>, contour: Vec<[f32; 2]>, carre: f32, arrondi: f32,
     ancre: String, pivot: Trois, plan: String, trous: Vec<Vec<[f32; 2]>>,
@@ -720,6 +720,31 @@ pub struct Place {
     pub no: usize,
 }
 
+/// Extracts the 6 normalized frustum planes (left, right, bottom, top, near, far)
+/// from a column-major view-projection matrix using WebGPU clip-space depth `[0, w]`.
+/// Each plane `(nx, ny, nz, d)` faces inward so points inside satisfy `n·p + d >= 0`.
+pub fn frustum_planes(vp: Mat4) -> [Vec4; 6] {
+    let l = [vp.row(0), vp.row(1), vp.row(2), vp.row(3)];
+    [
+        l[3] + l[0], // left
+        l[3] - l[0], // right
+        l[3] + l[1], // bottom
+        l[3] - l[1], // top
+        l[2],        // near (z >= 0)
+        l[3] - l[2], // far  (z <= w)
+    ]
+    .map(|p| p / p.truncate().length().max(1e-6))
+}
+
+/// Returns `true` if a bounding sphere `(center, radius)` lies inside or intersects the frustum.
+/// Never culls objects with zero, negative, or non-finite radius (or non-finite center).
+pub fn is_sphere_in_frustum(planes: &[Vec4; 6], center: Vec3, radius: f32) -> bool {
+    if !radius.is_finite() || radius <= 0.0 || !center.is_finite() {
+        return true;
+    }
+    planes.iter().all(|p| p.dot(center.extend(1.0)) >= -radius)
+}
+
 pub fn parse_bezier(nom: &str) -> Option<[f32; 4]> {
     let inner = nom.strip_prefix("bezier(")?.strip_suffix(')')?;
     let mut parts = inner.split(',').map(|s| s.trim().parse::<f32>().ok());
@@ -1315,5 +1340,59 @@ mod tests {
             2.
         )
         .is_err());
+    }
+
+    #[test]
+    fn frustum_culling_handles_all_six_planes_and_boundaries() {
+        // Camera at origin looking down -Z, vertical FOV 90 deg, aspect 1:1, near 1, far 10.
+        let view = Mat4::look_at_rh(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
+        let proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_2, 1.0, 1.0, 10.0);
+        let planes = frustum_planes(proj * view);
+
+        // Inside center
+        assert!(is_sphere_in_frustum(&planes, vec3(0., 0., -5.), 0.5));
+
+        // Completely outside each of the 6 planes (at z = -5, half-width = half-height = 5)
+        assert!(!is_sphere_in_frustum(&planes, vec3(-7., 0., -5.), 0.5)); // left
+        assert!(!is_sphere_in_frustum(&planes, vec3(7., 0., -5.), 0.5)); // right
+        assert!(!is_sphere_in_frustum(&planes, vec3(0., -7., -5.), 0.5)); // bottom
+        assert!(!is_sphere_in_frustum(&planes, vec3(0., 7., -5.), 0.5)); // top
+        assert!(!is_sphere_in_frustum(&planes, vec3(0., 0., 0.2), 0.5)); // near
+        assert!(!is_sphere_in_frustum(&planes, vec3(0., 0., -12.), 0.5)); // far
+
+        // Intersecting boundaries must NEVER be culled
+        assert!(is_sphere_in_frustum(&planes, vec3(-5.4, 0., -5.), 1.0)); // left
+        assert!(is_sphere_in_frustum(&planes, vec3(5.4, 0., -5.), 1.0)); // right
+        assert!(is_sphere_in_frustum(&planes, vec3(0., -5.4, -5.), 1.0)); // bottom
+        assert!(is_sphere_in_frustum(&planes, vec3(0., 5.4, -5.), 1.0)); // top
+        assert!(is_sphere_in_frustum(&planes, vec3(0., 0., -0.5), 1.0)); // near
+        assert!(is_sphere_in_frustum(&planes, vec3(0., 0., -10.5), 1.0)); // far
+
+        // Zero, negative, or non-finite radius (and non-finite center) must NEVER be culled
+        let far_out = vec3(1000., 1000., 1000.);
+        for r in [0.0, -1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(
+                is_sphere_in_frustum(&planes, far_out, r),
+                "radius {r} must never be culled"
+            );
+        }
+        assert!(is_sphere_in_frustum(&planes, vec3(f32::NAN, 0., -5.), 1.0));
+    }
+
+    #[test]
+    fn object_ior_parses_and_remains_backwards_compatible() {
+        let legacy = Prete::lire(
+            r#"{"sol":"aucun","objets":[{"forme":"sphere","matiere":"verre"}]}"#,
+            2.,
+        )
+        .unwrap();
+        assert_eq!(legacy.objets[0].ior, None);
+
+        let custom = Prete::lire(
+            r#"{"sol":"aucun","objets":[{"forme":"sphere","matiere":"verre","ior":1.75}]}"#,
+            2.,
+        )
+        .unwrap();
+        assert_eq!(custom.objets[0].ior, Some(1.75));
     }
 }

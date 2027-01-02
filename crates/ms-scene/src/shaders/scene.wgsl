@@ -159,11 +159,19 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
   let e2 = v.clip.xy / V.ecran.xy;
   if (V.miroir.y < .5) { ao *= textureSampleLevel(creux, bord, e2, 0.).r; }
   if (genre == 18.) {
-    // Le verre : presque rien de face, un miroir de côté. Ce qui est derrière reste visible.
-    if (!avant) { n = -n; } let f = miroitement(vec3f(.045), .04, max(dot(n, -rd), .02)); let r = reflect(rd, n);
+    // Glass: physical Fresnel from IOR (default 1.5, clamped 1.0..=2.5) with refraction tint cue.
+    if (!avant) { n = -n; }
+    let ior = clamp(select(1.5, m.d.z, m.d.z >= 1.0), 1.0, 2.5);
+    let r0 = (ior - 1.0) / (ior + 1.0);
+    let f0 = r0 * r0;
+    let rough = select(.04, clamp(m.d.w, .02, 1.), m.d.w > 0.);
+    let ndv = max(dot(n, -rd), .02);
+    let f = miroitement(vec3f(f0), rough, ndv);
+    let r = reflect(rd, n);
     var env = ciel(vec3f(r.x, abs(r.y), r.z));
-    if (STUDIO) { env = studio(r, .03, v.wp); }
+    if (STUDIO) { env = studio(r, rough, v.wp); }
     else if (V.fond[0].w > .5) { env = fond(clamp(vec2f(r.x * .35 + .5, .5 - r.y * .35), vec2f(0.), vec2f(1.))); }
+    let refr = refract(rd, n, 1.0 / ior);
     let bord2 = pow(1. - max(dot(n, -rd), 0.), 3.);
     var spec = vec3f(0.);
     let L = V.sun.xyz;
@@ -172,7 +180,13 @@ fn fenetres(w: vec2f, g0: f32) -> vec3f {
       let d = V.lampP[i].xyz - v.wp; let d2 = dot(d, d); let l = d / sqrt(max(d2, 1e-4));
       if (dot(n, l) > 0.) { spec += V.lampC[i].rgb / (1. + d2) * pow(max(dot(n, normalize(l - rd)), 0.), 120.) * .9; }
     }
-    let tint = mix(vec3f(1.), a * 1.4, .65);
+    var tint = mix(vec3f(1.), a * 1.4, .65);
+    if (length(refr) > 0.001) {
+      let refrDir = normalize(mix(rd, refr, clamp((ior - 1.0) * .65, 0., 1.)));
+      let disp = (ior - 1.0) * .25;
+      tint *= mix(vec3f(1.), vec3f(1. - disp * .12, 1. + disp * .04, 1. + disp * .18), .5 * (1. - max(dot(n, -rd), 0.)));
+      if (STUDIO) { tint += studio(refrDir, min(rough * 1.5, 1.), v.wp) * .06 * (ior - 1.0); }
+    }
     let glow = a * m.c.w;
     let alpha = clamp(f.g + .10 + .5 * bord2 + min(m.c.w * .15, .4), 0., .92);
     return vec4f(env * f * tint * (1. + m.d.x) + a * (.08 + .18 * bord2) + spec + glow, alpha);
