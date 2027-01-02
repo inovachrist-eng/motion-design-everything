@@ -22,11 +22,14 @@ Final verified P0–P4 status on `0.7.7`. Nothing is marked done without merged 
 | #37 | MERGED | P0 | `feat(atelier): rename starter components, props and gestures to canonical English` |
 | #38 | MERGED | P4 | `perf(render): add per-scene resume checkpoints and cut-group -c copy planning` |
 | #39 | MERGED | P2 | `feat(3d): add frustum bounding-sphere culling and physical glass IOR` |
-| #40 | OPEN *(pending final CI merge)* | P3 | `feat(catalog): add curated fonts, PBR, HDRI, CC0 audio presets and /api/catalog` |
+| #40 | MERGED | P3 | `feat(catalog): add curated fonts, PBR, HDRI, CC0 audio presets and /api/catalog` |
 | #41 | MERGED | P4 | `feat(telemetry): add best-effort VRAM probe and render completion WS push event` |
 | #42 | MERGED | P1 | `feat(ui): add Montage Graph Editor, Color Grading, Audio Mixer and Queue panels` |
 | #43 | MERGED | P2 | `feat(3d): add 2D/3D depth matte, draw-batch instancing helper and shutter motion-blur params` |
-| #44 | OPEN *(this PR)* | P1 | `feat(ui): add Montage Transform/Effects, Mask and Text Animator panels + final 0.7.7 roadmap` |
+| #44 | MERGED | P1 | `feat(ui): add Montage Transform/Effects, Mask and Text Animator panels + final 0.7.7 roadmap` |
+| #45 | MERGED | Skills/MCP | `perf(skills): tighten token budgets, add studio_presets MCP tool and CI guards` |
+| #46 | MERGED | MDSL | `feat(mdsl): expose all 0.7.7 2D/3D primitives natively in film.mdsl and ms-2d fast-path` |
+| #47 | MERGED | Harnais/Tokens | `perf(tokens): deduplicate harness faults, stop stuck retry loops, and elide duplicate read results` |
 
 ## 2. P0–P4 Verified Status Summary
 
@@ -48,7 +51,12 @@ Final verified P0–P4 status on `0.7.7`. Nothing is marked done without merged 
 ### P3 — Studio Ecosystem
 - **Ed25519-signed plugin catalog**: **DONE** (PR #31). Detached `.sig` verification mirroring `crates/ms-maj/src/cle.rs`.
 - **Brand Packs store & REST API**: **DONE** (PR #35). Brand Packs storage, HTTP endpoints, and MDSL direction generator.
-- **Curated asset catalog & `/api/catalog`**: **PENDING FINAL CI MERGE** (PR #40). Fonts, PBR, HDRI, and CC0 audio presets.
+- **Curated asset catalog & `/api/catalog`**: **DONE** (PR #40). Fonts, PBR, HDRI, and CC0 audio presets.
+
+### MDSL, Skills, MCP & Token Economy
+- **100 % native MDSL 0.7.7 wiring**: **DONE** (PR #46). `ior`, `maskBehind`, `shutterAngle`, `group`, `staggerSec`, `split`, `cornerRadius`, `d`, and `anim` compile natively from `film.mdsl` to `ms-2d` / `ms-scene` (`ref-mdsl.md`: 8,713 B).
+- **Skills & MCP token budgets + CI guards**: **DONE** (PR #45). `film-mdsl.md` compacted to 6,604 B (−26 %), `SKILL.md` 9,600 B, compact `studio_presets` tool, anti-regression guards forbidding removed French Atelier IDs and capping light-mode MCP metadata (`<= 8,200` chars).
+- **Harness fault deduplication & duplicate-read elision**: **DONE** (PR #47). `(xN)` fault grouping capped at 2,400 chars, early-stop on identical fault signature, and `dedupe_repeated_reads()` inside `allege()`.
 
 ### P4 — Advanced Optimization & Telemetry
 - **Whole-film SHA-256 render cache**: **DONE** (PR #26). Instant reuse for unchanged films.
