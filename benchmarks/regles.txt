@@ -1,0 +1,6 @@
+Fais ce film avec Motion Studio, par ses outils MCP (serveur motion-studio). Le film final est une vidéo MP4 en 1920x1080, 30 images par seconde.
+Personne ne répondra à une question : décide seul, et va jusqu'à la vidéo finie.
+Travaille seulement dans le projet que Motion Studio crée et dans ce dossier. N'ouvre aucun autre dossier de l'ordinateur, sauf ce que les outils te donnent.
+N'utilise pas d'autre skill que la méthode de Motion Studio, et ne lance aucun autre agent.
+L'ordinateur est lent et a 8 Go de mémoire : un seul rendu à la fois.
+Regarde ton résultat avant de finir. Termine par cinq lignes au plus : le chemin de la vidéo, ce qui est réussi, ce qui reste imparfait.

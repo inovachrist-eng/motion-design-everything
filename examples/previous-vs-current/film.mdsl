@@ -1,0 +1,117 @@
+// Previous Version vs Current Version: 1-minute English showcase of MDE 0.7.6 vs 0.7.5.
+mde 5
+title "Previous Version vs Current Version"
+
+direction {
+  format 16:9
+  theme dark-luxe
+  fps 30
+  bpm 128
+  loudness -16
+  genre product
+  syncMode fixed
+  voiceSource silent
+  captions false
+  sfx false
+  hideFooter true
+}
+
+let ember = #ff5a26
+let cobalt = #4f8dff
+let ink = #f4f4f5
+let dark = #0c0d11
+
+scene opening "Previous vs Current" 6s {
+  narrationMode silent
+  transition { type cut, duration 0 }
+  layer background { color $dark }
+  cue 0.0s sub-seismic-impact
+}
+
+scene architecture "Two Engines Side by Side" 8s {
+  narrationMode silent
+  transition { type dissolve, duration 0.4 }
+  layer background { color $dark }
+  cue 0.0s cinematic-whoosh
+}
+
+scene monoliths "Real 3D Studio" 8s {
+  narrationMode silent
+  transition { type fadeblack, duration 0.4 }
+  layer scene-3d {
+    ground studio
+    time night
+    background #0d1018
+    color $cobalt
+    reflections 1.0
+    view { position 0 2.0 7.2, lookAt 0 1.3 0 }
+    object box {
+      grounded false
+      anchor center
+      position -1.6 1.6 0
+      size 1.1 2.8 0.55
+      material metal
+      color $ink
+      keyframe 0s { rotate 0 -22 0 }
+      keyframe 8s { rotate 0 18 0 }
+    }
+    object box {
+      grounded false
+      anchor center
+      position 1.6 1.6 0
+      size 1.1 2.8 0.55
+      material lacquer
+      color $ember
+      keyframe 0s { rotate 0 22 0 }
+      keyframe 8s { rotate 0 -18 0 }
+    }
+  }
+  cue 0.0s hydraulic-piston
+}
+
+scene speed-2d "11.2x Faster 2D" 8s {
+  narrationMode silent
+  transition { type cut, duration 0 }
+  layer background { color #f5f3ef }
+  cue 0.0s sub-seismic-impact
+}
+
+scene audio-fft "Real 64-Band Rust Audio" 8s {
+  narrationMode silent
+  transition { type dissolve, duration 0.4 }
+  layer background { color $dark }
+  cue 0.0s cinematic-whoosh
+}
+
+scene swarm-hdr "ACES HDR Swarm" 8s {
+  narrationMode silent
+  transition { type fadeblack, duration 0.4 }
+  layer scene-hdr {
+    ground none
+    background #090b10
+    view { position 0 0.6 7.5, lookAt 0 0 0 }
+    swarm points {
+      shape sphere
+      count 28000
+      size 0.032
+      color $ember
+      shine 0.42
+      spin 18
+    }
+  }
+  cue 0.0s tension-riser
+}
+
+scene ide-workspace "Built for Real Work" 7s {
+  narrationMode silent
+  transition { type dissolve, duration 0.4 }
+  layer background { color $dark }
+  cue 0.0s cinematic-whoosh
+}
+
+scene closing "Motion Design Everything 0.7.6" 7s {
+  narrationMode silent
+  transition { type fadeblack, duration 0.5 }
+  layer background { color $dark }
+  cue 0.0s sub-seismic-impact
+}

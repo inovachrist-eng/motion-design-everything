@@ -1,0 +1,59 @@
+mde 7
+key scenario.03_vector
+title "Motion design vectoriel & acteurs découplés"
+direction { format 16:9, fps 24, theme light-editorial, voiceSource silent, hideFooter true }
+characters {
+  host {
+    key character.host
+    name Élise
+    appearance {
+      paletteRole secondary
+      accentRole accent
+      hairStyle wavy-bun
+      outfit blazer-checked
+      prop mic
+      backdrop studio-warm
+    }
+    backends { default editorial-svg }
+  }
+}
+scenes [
+  {
+    key scene.s3.actor
+    layout character-stage
+    durationSec 10
+    title "Acteur vectoriel avec attitude"
+    content {
+      characterRef host
+      backdrop studio-warm
+      dialogue [{ speaker host, text "Voici comment les courbes vectorielles réagissent.", pose wave }]
+    }
+    cues [
+      { key cue.s3.a0, atSec 0.4, target character:host, action trigger, trigger wave }
+      { key cue.s3.a1, atSec 3.2, target character:host, action attitude, attitude explain }
+      { key cue.s3.a2, atSec 6.8, target character:host, action attitude, attitude serious }
+    ]
+  }
+  {
+    key scene.s3.svg_path
+    durationSec 8
+    title "Tracé vectoriel libre"
+    composition {
+      width 1920
+      height 1080
+      elements [
+        {
+          key el.s3.curve
+          id curve-1
+          type svg-path
+          transform { x 160, y 240, width 1600, height 500 }
+          props { viewBox "0 0 800 250", d "M 20 200 C 220 20, 460 220, 780 60", strokeWidth 8 }
+        }
+      ]
+    }
+    cues [
+      { key cue.s3.p0, atSec 0.5, target el.s3.curve, action reveal }
+      { key cue.s3.p1, atSec 4.2, target el.s3.curve, action focus }
+    ]
+  }
+]

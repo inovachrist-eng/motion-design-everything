@@ -1,0 +1,501 @@
+{
+  "version": "reference",
+  "suiteVersion": "2.0.0",
+  "commit": "df7baae09b49008fd5fbd17d553f7c59cdfd30d6",
+  "summary": {
+    "tasks": 10,
+    "successRate": 1,
+    "validationErrors": 0,
+    "mcpCalls": 3.1,
+    "tokensUsed": 163468.4,
+    "durationSec": 295.1,
+    "visualScore": 77.2,
+    "oneOffScripts": 1
+  },
+  "tasks": {
+    "bench-09": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "projectDelivered": true,
+        "demandedValue": true,
+        "nothingElseChanged": true
+      },
+      "validationErrors": 0,
+      "validationErrorsAtStart": 12,
+      "mcpCalls": 0,
+      "mcpFailures": 0,
+      "mcpWithinLimit": true,
+      "tokensUsed": 55852,
+      "durationSec": 76,
+      "visualScore": null,
+      "film": null,
+      "format": "mde/v4",
+      "model": "claude-opus-5-6",
+      "commit": "c40094296ce992267792ddc1494b1b567f018031",
+      "unmeasured": {
+        "visualScore": "Tâche d'édition, sans film à regarder."
+      },
+      "judges": [],
+      "oneOffScripts": 0
+    },
+    "bench-01": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "hasAudio": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 11,
+      "mcpFailures": 1,
+      "mcpWithinLimit": false,
+      "tokensUsed": 205633,
+      "durationSec": 379,
+      "visualScore": 68.5,
+      "film": {
+        "seconds": 14.958458,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v9",
+      "model": "claude-opus-5-6",
+      "commit": "4010981de96ec79756d194563f82634ea506e42b",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 16,
+          "lisibilite": 11,
+          "composition": 13,
+          "sens": 14,
+          "mouvement": 13,
+          "total": 67,
+          "note": "Crédit illisible sur téléphone, première photo presque fixe."
+        },
+        {
+          "fidelite": 16,
+          "lisibilite": 12,
+          "composition": 14,
+          "sens": 15,
+          "mouvement": 13,
+          "total": 70,
+          "note": "Crédit illisible sur téléphone, première photo presque fixe."
+        }
+      ],
+      "oneOffScripts": 2
+    },
+    "bench-02": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 7,
+      "mcpFailures": 0,
+      "mcpWithinLimit": false,
+      "tokensUsed": 212252,
+      "durationSec": 362,
+      "visualScore": 79,
+      "film": {
+        "seconds": 24.5,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v9",
+      "model": "claude-opus-5-6",
+      "commit": "4010981de96ec79756d194563f82634ea506e42b",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 18,
+          "lisibilite": 15,
+          "composition": 15,
+          "sens": 16,
+          "mouvement": 15,
+          "total": 79,
+          "note": "La balance vide n'explique pas les 38 tonnes ; unités petites."
+        },
+        {
+          "fidelite": 18,
+          "lisibilite": 15,
+          "composition": 15,
+          "sens": 16,
+          "mouvement": 15,
+          "total": 79,
+          "note": "La balance vide n'explique pas les 38 tonnes ; unités petites."
+        }
+      ],
+      "oneOffScripts": 2
+    },
+    "bench-03": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "hasAudio": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 3,
+      "mcpFailures": 0,
+      "mcpWithinLimit": true,
+      "tokensUsed": 199155,
+      "durationSec": 563,
+      "visualScore": 88.5,
+      "film": {
+        "seconds": 20.544,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v5",
+      "model": "claude-opus-5-6",
+      "commit": "4010981de96ec79756d194563f82634ea506e42b",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 19,
+          "lisibilite": 17,
+          "composition": 16,
+          "sens": 19,
+          "mouvement": 18,
+          "total": 89,
+          "note": "Bas du cadre vide pendant les trois premières dates."
+        },
+        {
+          "fidelite": 19,
+          "lisibilite": 16,
+          "composition": 16,
+          "sens": 19,
+          "mouvement": 18,
+          "total": 88,
+          "note": "Bas du cadre vide pendant les trois premières dates."
+        }
+      ],
+      "oneOffScripts": 1
+    },
+    "bench-04": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 4,
+      "mcpFailures": 1,
+      "mcpWithinLimit": true,
+      "tokensUsed": 169954,
+      "durationSec": 324,
+      "visualScore": 87,
+      "film": {
+        "seconds": 17,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v5",
+      "model": "claude-opus-5-6",
+      "commit": "4010981de96ec79756d194563f82634ea506e42b",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 19,
+          "lisibilite": 15,
+          "composition": 16,
+          "sens": 19,
+          "mouvement": 18,
+          "total": 87,
+          "note": "Graduations petites et peu contrastées."
+        },
+        {
+          "fidelite": 19,
+          "lisibilite": 15,
+          "composition": 16,
+          "sens": 19,
+          "mouvement": 18,
+          "total": 87,
+          "note": "Graduations petites et peu contrastées."
+        }
+      ],
+      "oneOffScripts": 1
+    },
+    "bench-05": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 2,
+      "mcpFailures": 0,
+      "mcpWithinLimit": true,
+      "tokensUsed": 153481,
+      "durationSec": 270,
+      "visualScore": 78,
+      "film": {
+        "seconds": 17.021396,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v7",
+      "model": "claude-opus-5-6",
+      "commit": "4010981de96ec79756d194563f82634ea506e42b",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 19,
+          "lisibilite": 14,
+          "composition": 15,
+          "sens": 15,
+          "mouvement": 16,
+          "total": 79,
+          "note": "Descriptions et prix trop petits."
+        },
+        {
+          "fidelite": 18,
+          "lisibilite": 13,
+          "composition": 15,
+          "sens": 15,
+          "mouvement": 16,
+          "total": 77,
+          "note": "Descriptions et prix trop petits."
+        }
+      ],
+      "oneOffScripts": 1
+    },
+    "bench-06": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 0,
+      "mcpFailures": 0,
+      "mcpWithinLimit": true,
+      "tokensUsed": 151997,
+      "durationSec": 305,
+      "visualScore": 84.5,
+      "film": {
+        "seconds": 19.621396,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v5",
+      "model": "claude-opus-5-6",
+      "commit": "4010981de96ec79756d194563f82634ea506e42b",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 19,
+          "lisibilite": 15,
+          "composition": 14,
+          "sens": 19,
+          "mouvement": 17,
+          "total": 84,
+          "note": "Code petit à la fin, moitié basse vide avant."
+        },
+        {
+          "fidelite": 19,
+          "lisibilite": 15,
+          "composition": 14,
+          "sens": 19,
+          "mouvement": 18,
+          "total": 85,
+          "note": "Code petit à la fin, moitié basse vide avant."
+        }
+      ],
+      "oneOffScripts": 1
+    },
+    "bench-07": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "hasAudio": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 1,
+      "mcpFailures": 1,
+      "mcpWithinLimit": true,
+      "tokensUsed": 190279,
+      "durationSec": 236,
+      "visualScore": 58.5,
+      "film": {
+        "seconds": 8.958333,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v9",
+      "model": "claude-opus-5-6",
+      "commit": "4010981de96ec79756d194563f82634ea506e42b",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 15,
+          "lisibilite": 14,
+          "composition": 10,
+          "sens": 8,
+          "mouvement": 11,
+          "total": 58,
+          "note": "Titre tardif et petit, début sans sujet."
+        },
+        {
+          "fidelite": 15,
+          "lisibilite": 14,
+          "composition": 11,
+          "sens": 9,
+          "mouvement": 10,
+          "total": 59,
+          "note": "Titre tardif et petit, début sans sujet."
+        }
+      ],
+      "oneOffScripts": 1
+    },
+    "bench-08": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "hasAudio": true,
+        "subtitles": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 0,
+      "mcpFailures": 0,
+      "mcpWithinLimit": true,
+      "tokensUsed": 206084,
+      "durationSec": 336,
+      "visualScore": 85.5,
+      "film": {
+        "seconds": 14.4,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v7",
+      "model": "claude-opus-5-6",
+      "commit": "4010981de96ec79756d194563f82634ea506e42b",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 18,
+          "lisibilite": 15,
+          "composition": 16,
+          "sens": 19,
+          "mouvement": 17,
+          "total": 85,
+          "note": "Le texte rétrécit quand le schéma grandit."
+        },
+        {
+          "fidelite": 18,
+          "lisibilite": 15,
+          "composition": 16,
+          "sens": 19,
+          "mouvement": 18,
+          "total": 86,
+          "note": "Le texte rétrécit quand le schéma grandit."
+        }
+      ],
+      "oneOffScripts": 1
+    },
+    "bench-10": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "projectDelivered": true,
+        "otherScenesKept": true,
+        "wordsKept": true
+      },
+      "validationErrors": 0,
+      "mcpCalls": 3,
+      "mcpFailures": 0,
+      "mcpWithinLimit": true,
+      "tokensUsed": 89997,
+      "durationSec": 100,
+      "visualScore": 65,
+      "film": {
+        "seconds": 11.221396,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v5",
+      "model": "claude-opus-5-6",
+      "commit": "df7baae09b49008fd5fbd17d553f7c59cdfd30d6",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 19,
+          "lisibilite": 15,
+          "composition": 13,
+          "sens": 10,
+          "mouvement": 8,
+          "total": 65,
+          "note": "Scènes figées, petit texte dans un grand vide."
+        },
+        {
+          "fidelite": 19,
+          "lisibilite": 15,
+          "composition": 13,
+          "sens": 10,
+          "mouvement": 8,
+          "total": 65,
+          "note": "Scènes figées, petit texte dans un grand vide."
+        }
+      ],
+      "oneOffScripts": 0
+    }
+  }
+}

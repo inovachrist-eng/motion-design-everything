@@ -1,0 +1,24 @@
+mde 5
+title "Inscriptions à l'atelier"
+direction {
+  format 16:9
+  theme light-editorial
+  fps 30
+  syncMode fixed
+  voiceSource silent
+  captions false
+  hideFooter true
+  sfx false
+}
+data inscriptions ./inscriptions.json
+
+scene inscriptions "Inscriptions à l'atelier" 8s {
+  layout custom-tailwind
+  narrationMode silent
+  cue 0.2s
+  cue 0.5s
+  cue 1.4s
+  cue 2.3s
+  cue 4.6s
+  customHtmlRef ./scene.html
+}

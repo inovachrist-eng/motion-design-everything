@@ -1,0 +1,133 @@
+{
+ "audioSha256": "c0f0c2438030afab09ffd1d203be60182478fb04fa06d180c4ac20f946c0a637",
+ "sampleRate": 48000,
+ "durationSamples": 428544,
+ "words": [
+  {
+   "w": "La",
+   "start": 10752,
+   "end": 17280,
+   "confidence": 0.802
+  },
+  {
+   "w": "nuit",
+   "start": 17280,
+   "end": 24000,
+   "confidence": 0.996
+  },
+  {
+   "w": "tombe.",
+   "start": 24000,
+   "end": 44160,
+   "confidence": 0.989
+  },
+  {
+   "w": "Le",
+   "start": 92160,
+   "end": 97920,
+   "confidence": 0.992
+  },
+  {
+   "w": "ciel",
+   "start": 97920,
+   "end": 108480,
+   "confidence": 0.997
+  },
+  {
+   "w": "change",
+   "start": 108480,
+   "end": 122880,
+   "confidence": 0.995
+  },
+  {
+   "w": "de",
+   "start": 122880,
+   "end": 131520,
+   "confidence": 0.999
+  },
+  {
+   "w": "couleur,",
+   "start": 131520,
+   "end": 148800,
+   "confidence": 0.972
+  },
+  {
+   "w": "lentement.",
+   "start": 167040,
+   "end": 187200,
+   "confidence": 0.997
+  },
+  {
+   "w": "Une",
+   "start": 236544,
+   "end": 241920,
+   "confidence": 0.981
+  },
+  {
+   "w": "seule",
+   "start": 241920,
+   "end": 251520,
+   "confidence": 0.995
+  },
+  {
+   "w": "question",
+   "start": 251520,
+   "end": 267840,
+   "confidence": 0.999
+  },
+  {
+   "w": "reste",
+   "start": 267840,
+   "end": 282240,
+   "confidence": 0.996
+  },
+  {
+   "w": "au",
+   "start": 282240,
+   "end": 290880,
+   "confidence": 0.98
+  },
+  {
+   "w": "premier",
+   "start": 290880,
+   "end": 304320,
+   "confidence": 0.927
+  },
+  {
+   "w": "plan,",
+   "start": 304320,
+   "end": 318720,
+   "confidence": 0.986
+  },
+  {
+   "w": "que",
+   "start": 334080,
+   "end": 340800,
+   "confidence": 0.992
+  },
+  {
+   "w": "regardons",
+   "start": 340800,
+   "end": 361920,
+   "confidence": 0.993
+  },
+  {
+   "w": "-nous",
+   "start": 361920,
+   "end": 366720,
+   "confidence": 0.979
+  },
+  {
+   "w": "vraiment",
+   "start": 366720,
+   "end": 380160,
+   "confidence": 0.996
+  },
+  {
+   "w": "?",
+   "start": 380160,
+   "end": 406080,
+   "confidence": 0.533
+  }
+ ]
+}

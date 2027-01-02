@@ -1,0 +1,369 @@
+name: Pipeline
+
+# Pipeline unique : contrôles rapides sur toutes les branches, packaging complet sur main / PR / manuel.
+# La publication est séparée : release.yml (écoute "Pipeline" sur main).
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pipeline-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE: 24
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  depart:
+    name: Départ
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}' }
+      - run: node --test scripts/next-version.test.mjs scripts/signe-manifeste.test.mjs
+      - id: v
+        run: echo "version=$(node scripts/next-version.mjs)" >> "$GITHUB_OUTPUT"
+
+  changes:
+    name: Filtrer · changements
+    if: github.ref != 'refs/heads/main' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - id: filter
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$BASE" HEAD 2>/dev/null; then
+            if git rev-parse --verify -q HEAD~1 >/dev/null; then
+              BASE=HEAD~1
+            else
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          CHANGED=$(git diff --name-only "$BASE" HEAD || true)
+          if [ -z "$CHANGED" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if echo "$CHANGED" | grep -qvE '^(docs/|README(\.[a-z]+)?\.md$|CHANGELOG\.md$|CONTRIBUTING\.md$|CREDITS\.md$|VISION\.md$|CLAUDE\.md$|.*\.md$)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Modifications doc-only détectées : builds lourds ignorés hors main."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  rust:
+    name: Contrôler · programme Rust · Linux
+    needs: [changes]
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.result == 'success' && needs.changes.outputs.code == 'true')) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: 'rustfmt, clippy' }
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: 'rust-linux-workspace' }
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo test --locked -p ms-scene --test reference
+
+  rust-windows:
+    name: Contrôler · programme Rust · Windows · ${{ matrix.nom }}
+    needs: [changes]
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.result == 'success' && needs.changes.outputs.code == 'true')) }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: fenêtre, quoi: '-p ms-app -p ms-agents -p ms-style' }
+          - { nom: programme, quoi: '--workspace --exclude ms-app --exclude ms-agents --exclude ms-style' }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: 'clippy' }
+      - uses: Swatinem/rust-cache@v2
+        with: { key: 'rust-win-${{ matrix.nom }}' }
+      - run: cargo clippy ${{ matrix.quoi }} --all-targets -- -D warnings
+      - run: cargo test ${{ matrix.quoi }}
+      - if: matrix.nom == 'programme'
+        run: cargo test --locked -p ms-scene --test reference
+
+  mcp:
+    name: Contrôler · outils de l'IA
+    needs: [changes]
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.result == 'success' && needs.changes.outputs.code == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: 'ms-mde-lang-linux' }
+      - run: cargo build --locked -p ms-mde-lang
+      - run: npm run typecheck --workspace @motion-studio/mcp-server
+      - run: npm test --workspace @motion-studio/mcp-server
+
+  moteurs:
+    name: Contrôler · moteurs vidéo
+    needs: [changes]
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.result == 'success' && needs.changes.outputs.code == 'true')) }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - run: npm ci
+      - run: choco install ffmpeg --no-progress -y
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: 'ms-mde-lang-windows' }
+      - run: cargo build --locked -p ms-mde-lang
+      - run: npx vitest run packages
+      - run: node --test scripts/agent-bench.test.mjs scripts/bench-rendu.test.mjs scripts/render-artistique.test.mjs
+      - run: python -B scripts/test_align_narration.py
+      - run: npm run docs:check
+
+  moteur-3d:
+    name: Contrôler · moteur 3D
+    needs: [changes]
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.result == 'success' && needs.changes.outputs.code == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: 'ms-scene-release-linux' }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg
+      - run: cargo build --release --locked -p ms-scene
+      - run: node --experimental-strip-types --no-warnings --test scripts/bench-3d.test.mjs
+      - name: L'ancien dessin contre le moteur
+        run: |
+          node --experimental-strip-types --no-warnings scripts/bench-3d.mjs --a reference --b moteur --scenes temple,studio --images 2 --passes 1 --out banc
+          cat banc/rapport.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: banc-3d, path: banc, retention-days: 14, if-no-files-found: ignore }
+
+  documentation:
+    name: Contrôler · documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}' }
+      - run: node scripts/check-docs-drift.mjs --self-test
+      - name: Le code changé a sa documentation
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Commit initial orphelin (historique de 1 commit) : ne pas comparer contre un ancien SHA pré-reset.
+          if ! git rev-parse --verify -q HEAD~1 >/dev/null; then
+            echo "Commit initial (historique de 1 commit) : contrôle de dérive ignoré pour cette exécution."
+            exit 0
+          fi
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$BASE" HEAD 2>/dev/null; then
+            BASE=$(git merge-base origin/main HEAD 2>/dev/null || true)
+          fi
+          if [ -z "$BASE" ] || [ "$BASE" = "$(git rev-parse HEAD)" ]; then
+            BASE=HEAD~1
+          fi
+          node scripts/check-docs-drift.mjs --base "$BASE" --head HEAD
+
+  fabriquer:
+    name: Fabriquer · ${{ matrix.nom }}
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    needs: [depart, rust, rust-windows, mcp, moteurs, moteur-3d, documentation]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, nom: windows-x64, programme: MotionStudio.exe }
+          - { os: ubuntu-22.04, nom: linux-x64, programme: MotionStudio }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: 'fabriquer-${{ matrix.nom }}' }
+      - run: npm ci
+      - name: Programme
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then installeur="-p ms-colis"; fi
+          cargo build --release --locked -p ms-runtime -p ms-scene -p ms-mde-lang -p ms-audio -p ms-maj $installeur
+      - name: Paquet
+        run: node scripts/make-package.mjs --program target/release/${{ matrix.programme }} --out paquet/MotionStudio --version "essai-${{ github.run_number }}"
+      # The update from the window: the list of the files of the package, and each one compressed apart (crates/ms-maj).
+      - name: Liste et paquet des mises à jour
+        run: |
+          aide=()
+          # The removal tool is the installer without its parcel: an update brings it too, it exchanges the folders.
+          if [ "$RUNNER_OS" = Windows ]; then aide=(--en-plus "Desinstaller.exe=target/release/MotionStudio-Installer.exe"); fi
+          target/release/manifeste paquet/MotionStudio ${{ matrix.nom }} MotionStudio-${{ matrix.nom }} "${aide[@]}"
+      - name: Zip (un seul fichier à lancer sous Windows, droits d'exécution gardés sous Linux)
+        run: |
+          cd paquet
+          if [ "$RUNNER_OS" = Windows ]; then 7z a -tzip -mx=1 ../MotionStudio-${{ matrix.nom }}.zip MotionStudio-Installer.exe >/dev/null
+          else zip -qr9 ../MotionStudio-${{ matrix.nom }}.zip MotionStudio; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MotionStudio-${{ matrix.nom }}
+          path: |
+            MotionStudio-${{ matrix.nom }}.zip
+            MotionStudio-${{ matrix.nom }}.json
+            MotionStudio-${{ matrix.nom }}.pack
+          compression-level: 0
+          retention-days: 30
+
+  essayer:
+    # A new computer: no repository beside the package, only the script that uses it.
+    name: Essayer · ${{ matrix.nom }}
+    needs: fabriquer
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, nom: windows-x64 }
+          - { os: ubuntu-22.04, nom: linux-x64 }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: essai
+          sparse-checkout: scripts/check-package.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: 'MotionStudio-${{ matrix.nom }}' }
+      - name: Installer dans un dossier avec espace et accent
+        run: |
+          mkdir "Mon été"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x MotionStudio-${{ matrix.nom }}.zip >/dev/null
+            ./MotionStudio-Installer.exe --silencieux --dossier "Mon été/MotionStudio"
+            # The same file again: an update in place.
+            ./MotionStudio-Installer.exe --silencieux
+          else unzip -q MotionStudio-${{ matrix.nom }}.zip -d "Mon été"; fi
+      # The keyboard library comes with GNOME and KDE: this machine has no desktop.
+      - name: Une carte graphique imitée et le clavier d'un bureau, pour Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers libxkbcommon-x11-0
+      - name: S'en servir, de l'installation à la vidéo avec voix
+        run: node essai/scripts/check-package.mjs "Mon été/MotionStudio" --keep preuve
+      - name: Ouvrir la fenêtre, comme une personne
+        run: |
+          mkdir -p preuve vide
+          prog=("Mon été/MotionStudio/MotionStudio" --port 4801 --data-dir vide/données --workspace vide/films --open)
+          if [ "$RUNNER_OS" = Linux ]; then
+            Xvfb :7 -screen 0 1400x900x24 & export DISPLAY=:7; sleep 2
+          fi
+          "${prog[@]}" > preuve/fenetre.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4801/api/health >/dev/null && break; sleep 1; done
+          sleep 12
+          if [ "$RUNNER_OS" = Linux ]; then import -window root preuve/fenetre.png
+          else powershell -NoProfile -Command 'Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$b.Size); $i.Save("$PWD\preuve\fenetre.png")'; fi
+          cat preuve/fenetre.log
+          curl -sf -X POST http://127.0.0.1:4801/api/window | grep '"shown":true'
+          ! grep -E "could not be shown|panic" preuve/fenetre.log
+      - name: Mettre à jour pendant que la fenêtre est ouverte
+        if: runner.os == 'Windows'
+        run: |
+          ./MotionStudio-Installer.exe --silencieux
+          ! curl -sf -m 3 http://127.0.0.1:4801/api/health
+      - name: Désinstaller, et ne rien laisser
+        if: runner.os == 'Windows'
+        run: |
+          "Mon été/MotionStudio/Desinstaller.exe" --desinstaller --silencieux
+          # The removal tool erases itself just after it ends.
+          for i in $(seq 20); do test -e "Mon été/MotionStudio" || exit 0; sleep 1; done
+          ls -R "Mon été/MotionStudio"; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preuve-${{ matrix.nom }}
+          path: preuve
+          if-no-files-found: ignore
+
+  repetition:
+    # The same steps as the real release, without publishing: a mistake shows here, not on the day.
+    name: Répéter la release
+    needs: essayer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE }}' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'MotionStudio-*', merge-multiple: true }
+      - id: prepare
+        uses: ./.github/actions/preparer-release
+        # No secret here: the signature is required only by release.yml.
+        with: { repetition: 'true' }
+
+  bilan:
+    name: Bilan
+    if: always() && needs.depart.result != 'skipped'
+    needs: [depart, changes, rust, rust-windows, mcp, moteurs, moteur-3d, documentation, fabriquer, essayer, repetition]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+          VERSION: ${{ needs.depart.outputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "## Motion Studio"
+            echo
+            echo "| Étape | Résultat |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | \({success: "réussi", failure: "échoué", cancelled: "arrêté", skipped: "pas lancé"}[.value.result]) |"' <<< "$NEEDS"
+            echo
+            echo "Prochaine version : **${VERSION:-rien à publier}**. Les zips sont en bas de [cette page]($RUN#artifacts)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" >/dev/null

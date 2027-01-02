@@ -1,0 +1,229 @@
+mde 5
+title "Visite des effets"
+direction {
+  format 16:9
+  theme light-editorial
+  fps 30
+  syncMode fixed
+  voiceSource silent
+  captions false
+  sfx false
+}
+data b ./donnees/boulangerie.json
+
+scene foule "Foule comptée" 4s {
+  narrationMode silent
+  cue 1.2s
+  cue 2.6s
+  transition { type cut, duration 0 }
+  layer counted-crowd {
+    nombre $data.b.painsParJour
+    formes [
+      {
+        d "M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z"
+        couleur #c9803a
+      }
+      { d "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", trait #f6dcae, epaisseur 5 }
+    ]
+    recul 0.8
+  }
+  layer big-number {
+    place center
+    valeur $data.b.painsParJour
+    unite "pains par jour"
+    ombre #10222e
+    debut 2.1
+  }
+}
+
+scene part "Part allumée" 4s {
+  narrationMode silent
+  cue 1.2s
+  cue 2.6s
+  transition { type cut, duration 0 }
+  layer lit-share {
+    allumes $data.b.satisfaits
+    formes [
+      {
+        d "M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z"
+        couleur #c9803a
+      }
+      { d "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", trait #f6dcae, epaisseur 5 }
+    ]
+    fond #10222e
+  }
+  layer big-number {
+    place right
+    style { color #f6f1e6 }
+    valeur $data.b.satisfaits
+    signe %
+    taille 340
+    unite ```
+      de clients
+      satisfaits
+      ```
+    debut 1.6
+  }
+}
+
+scene rue "Rue qui s'ouvre" 4s {
+  narrationMode silent
+  cue 1.2s
+  cue 2.6s
+  transition { type cut, duration 0 }
+  layer opening-street {
+    nombre $data.b.boutiques
+    vitrine [
+      {
+        d "M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z"
+        couleur #c9803a
+      }
+      { d "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", trait #f6dcae, epaisseur 5 }
+    ]
+  }
+  layer big-number {
+    place top-left
+    style { color #f6f1e6 }
+    valeur $data.b.boutiques
+    unite boutiques
+    debut 1.4
+  }
+}
+
+scene jours "Jours qui passent" 4s {
+  narrationMode silent
+  cue 1.2s
+  cue 2.6s
+  transition { type cut, duration 0 }
+  layer passing-days {
+    nombre $data.b.joursDeLevain
+    parJour 1.1
+  }
+  layer big-number {
+    place left
+    style { color #f6f1e6 }
+    valeur $data.b.joursDeLevain
+    unite "jours de levain"
+    ombre #10222e
+  }
+}
+
+scene points "Matière de points" 4s {
+  narrationMode silent
+  cue 1.2s
+  cue 2.6s
+  transition { type cut, duration 0 }
+  layer background {
+    color #10222e
+  }
+  layer point-matter {
+    total 900
+    grain 15
+    regroupe 1.4
+    parts [{ part 0.7, couleur #e8904a }, { part 0.3, couleur #7fa3b5 }]
+  }
+}
+
+scene mots "Mots portés par la voix" 4s {
+  narrationMode silent
+  cue 1.2s
+  cue 2.6s
+  transition { type cut, duration 0 }
+  layer background {
+    color #10222e
+    toColor #274657
+    angle 160
+  }
+  layer voice-words {
+    place center
+    phrase "Le pain respire"
+    fort respire
+    taille 230
+    moments 0.3 0.9 1.7
+    couleur #f6f1e6
+  }
+}
+
+scene profondeur "Plans en profondeur" 4s {
+  narrationMode silent
+  cue 1.2s
+  cue 2.6s
+  transition { type cut, duration 0 }
+  layer depth-planes {
+    avance 230
+    plans [
+      {
+        z 800
+        contenu {
+          use opening-street
+          props {
+            nombre $data.b.boutiques
+            vitrine [
+              {
+                d "M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z"
+                couleur #c9803a
+              }
+              { d "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", trait #f6dcae, epaisseur 5 }
+            ]
+          }
+        }
+      }
+      {
+        z 180
+        contenu {
+          use voice-words
+          place gauche
+          props { phrase "Six heures", taille 150, couleur #f6f1e6, largeur 520 }
+          marge 225
+        }
+      }
+    ]
+  }
+}
+
+scene orbite "Cartes en orbite" 4s {
+  narrationMode silent
+  cue 1.2s
+  cue 2.6s
+  transition { type cut, duration 0 }
+  layer background {
+    color #10222e
+    toColor #274657
+  }
+  layer orbit-cards {
+    etapes [{ a 0, devant 0 }, { a 1.4, devant 1 }, { a 2.8, devant 2 }]
+    cartes [
+      { use passing-days, props { nombre 3 } }
+      {
+        use counted-crowd
+        props {
+          nombre 240
+          formes [
+            {
+              d "M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z"
+              couleur #c9803a
+            }
+            { d "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", trait #f6dcae, epaisseur 5 }
+          ]
+          recul 0.2
+        }
+      }
+      {
+        use opening-street
+        props {
+          nombre $data.b.boutiques
+          vitrine [
+            {
+              d "M8 58 C8 34 28 24 50 24 C72 24 92 34 92 58 C92 74 78 78 50 78 C22 78 8 74 8 58 Z"
+              couleur #c9803a
+            }
+            { d "M28 36 L38 62 M46 32 L54 60 M64 34 L72 58", trait #f6dcae, epaisseur 5 }
+          ]
+        }
+      }
+    ]
+    largeur 700
+    hauteur 640
+    rayon 900
+  }
+}

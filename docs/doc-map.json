@@ -1,0 +1,85 @@
+{
+  "version": "1.1.0",
+  "largeDiffLineThreshold": 150,
+  "ignorePatterns": ["\\.css$", "\\.test\\.[jt]sx?$", "\\.spec\\.[jt]sx?$", "\\.snap$"],
+  "mappings": [
+    {
+      "name": "Rust Runtime & Worker Host",
+      "codePrefixes": ["crates/ms-runtime/", "crates/ms-worker-host/"],
+      "severity": "mandatory",
+      "docs": ["README.md", "docs/en/ARCHITECTURE.md", "docs/en/OBSERVABILITY.md"]
+    },
+    {
+      "name": "Local API & Core Contracts",
+      "codePrefixes": ["crates/ms-api/", "crates/ms-core/"],
+      "severity": "mandatory",
+      "docs": ["README.md", "docs/en/ARCHITECTURE.md", "docs/en/MCP_SPECIFICATION.md"]
+    },
+    {
+      "name": "SQLite Schema & Migrations",
+      "codePrefixes": ["crates/ms-db/migrations/"],
+      "severity": "mandatory",
+      "docs": ["docs/en/DATA_MODEL.md"]
+    },
+    {
+      "name": "Windows Metrics & Observability",
+      "codePrefixes": ["crates/ms-metrics/"],
+      "severity": "recommended",
+      "docs": ["docs/en/OBSERVABILITY.md", "docs/en/PERFORMANCE_PLAN.md"]
+    },
+    {
+      "name": "Desktop Window & AI Agents",
+      "codePrefixes": ["crates/ms-app/", "crates/ms-agents/", "crates/ms-style/"],
+      "severity": "recommended",
+      "docs": ["docs/en/architecture/rust-portal.md"]
+    },
+    {
+      "name": "Windows Installer",
+      "codePrefixes": ["crates/ms-colis/"],
+      "severity": "recommended",
+      "docs": ["README.md", "docs/en/ARCHITECTURE.md", "docs/en/HOW_IT_WORKS.md"]
+    },
+    {
+      "name": "Updates from the window",
+      "codePrefixes": ["crates/ms-maj/", "scripts/signe-manifeste.mjs", "scripts/cle-mise-a-jour.mjs"],
+      "severity": "mandatory",
+      "docs": ["docs/en/architecture/updates.md"]
+    },
+    {
+      "name": "MCP Server & Shared Schemas",
+      "codePrefixes": ["apps/mcp-server/", "packages/shared-schemas/"],
+      "severity": "mandatory",
+      "docs": ["README.md", "docs/en/MCP_SPECIFICATION.md"]
+    },
+    {
+      "name": "AI Agent Skills",
+      "codePrefixes": [".agents/skills/"],
+      "severity": "mandatory",
+      "docs": ["docs/en/SKILLS_SPECIFICATION.md", "README.md"]
+    },
+    {
+      "name": "MDE Language",
+      "codePrefixes": ["crates/ms-mde-lang/", "editors/vscode-mdsl/", "schemas/mdsl-words.txt"],
+      "severity": "mandatory",
+      "docs": ["docs/fr/architecture/mde-dsl.md", ".agents/skills/mde/references/film-mdsl.md", ".agents/skills/mde/references/ref-mdsl.md"]
+    },
+    {
+      "name": "3D Scene Engine",
+      "codePrefixes": ["crates/ms-scene/"],
+      "severity": "mandatory",
+      "docs": [".agents/skills/mde/references/ref-scene-3d.md", ".agents/skills/mde/references/ref-wgsl.md"]
+    },
+    {
+      "name": "Artistique en Rust",
+      "codePrefixes": ["crates/ms-mde-lang/src/artistique/", "crates/ms-mde-lang/tests/artistique", "scripts/artistique-attendus.mjs", "packages/artistique/src/validate.ts"],
+      "severity": "mandatory",
+      "docs": ["docs/fr/architecture/artistique-rust.md"]
+    },
+    {
+      "name": "Pure-Rust Audio & 2D Engines",
+      "codePrefixes": ["crates/ms-audio/", "crates/ms-2d/"],
+      "severity": "recommended",
+      "docs": ["docs/en/ARCHITECTURE.md", "docs/en/MCP_SPECIFICATION.md"]
+    }
+  ]
+}

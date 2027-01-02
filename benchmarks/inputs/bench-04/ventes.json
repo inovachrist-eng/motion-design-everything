@@ -1,0 +1,3 @@
+{ "note": "Chiffres fictifs, écrits pour le benchmark.", "titre": "Vélos réparés chaque année", "unite": "vélos",
+  "parAnnee": [ { "annee": 2021, "valeur": 180 }, { "annee": 2022, "valeur": 310 }, { "annee": 2023, "valeur": 290 }, { "annee": 2024, "valeur": 640 }, { "annee": 2025, "valeur": 980 }, { "annee": 2026, "valeur": 1240 } ],
+  "parVille2026": [ { "ville": "Lyon", "valeur": 520 }, { "ville": "Nantes", "valeur": 410 }, { "ville": "Lille", "valeur": 310 } ] }

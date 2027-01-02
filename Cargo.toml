@@ -1,0 +1,52 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ms-core",
+    "crates/ms-mde-core",
+    "crates/ms-mde-lang",
+    "crates/ms-db",
+    "crates/ms-metrics",
+    "crates/ms-analyzer",
+    "crates/ms-worker-host",
+    "crates/ms-films",
+    "crates/ms-scene",
+    "crates/ms-api",
+    "crates/ms-runtime",
+    "crates/ms-agents",
+    "crates/ms-app",
+    "crates/ms-colis",
+    "crates/ms-maj",
+    "crates/ms-style",
+    "crates/ms-audio",
+    "crates/ms-2d",
+]
+
+[workspace.package]
+version = "0.7.7"
+edition = "2021"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+ulid = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "migrate"] }
+axum = { version = "0.8", features = ["ws"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs", "trace"] }
+sysinfo = "0.33"
+sha2 = "0.10"
+hex = "0.4"
+tray-icon = "0.19"
+dirs = "6"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

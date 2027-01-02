@@ -1,0 +1,68 @@
+{
+  "version": "precis-v3",
+  "suiteVersion": "1.0.0",
+  "commit": "d1a389d16a8af19c61f39fc912628d51ddd9767e",
+  "summary": {
+    "tasks": 1,
+    "successRate": 1,
+    "validationErrors": 0,
+    "mcpCalls": 45,
+    "tokensUsed": 165175,
+    "durationSec": 1608,
+    "visualScore": 81,
+    "corrections": null,
+    "oneOffScripts": 10
+  },
+  "tasks": {
+    "precis-03": {
+      "success": true,
+      "checks": {
+        "inputsKept": true,
+        "repoUntouched": true,
+        "filmDelivered": true,
+        "fullHd": true,
+        "durationInRange": true,
+        "projectDelivered": true
+      },
+      "validationErrors": 0,
+      "oneOffScripts": 10,
+      "mcpCalls": 45,
+      "mcpFailures": 3,
+      "mcpWithinLimit": false,
+      "tokensUsed": 165175,
+      "durationSec": 1608,
+      "visualScore": 81,
+      "film": {
+        "seconds": 20.021396,
+        "width": 1920,
+        "height": 1080,
+        "audio": true,
+        "auditExit": 0
+      },
+      "format": "mde/v5",
+      "model": "claude-opus-5-6",
+      "commit": "d1a389d16a8af19c61f39fc912628d51ddd9767e",
+      "unmeasured": {},
+      "judges": [
+        {
+          "fidelite": 16,
+          "lisibilite": 16,
+          "composition": 16,
+          "sens": 17,
+          "mouvement": 16,
+          "total": 81,
+          "note": "MCP seul, dossier hors du dépôt, aucun fichier du dépôt ouvert (journal relu). livres de la scène 1 trop petits ; Exemple fictif minuscule ; livre final absent de la planche"
+        },
+        {
+          "fidelite": 16,
+          "lisibilite": 16,
+          "composition": 16,
+          "sens": 17,
+          "mouvement": 16,
+          "total": 81,
+          "note": "MCP seul, dossier hors du dépôt, aucun fichier du dépôt ouvert (journal relu). livre final absent de la planche ; livres de la scène 1 en texture ; Exemple fictif minuscule"
+        }
+      ]
+    }
+  }
+}

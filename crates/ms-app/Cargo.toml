@@ -1,0 +1,28 @@
+[package]
+name = "ms-app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "accesskit", "clipboard"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+ms-agents = { path = "../ms-agents" }
+ms-core = { path = "../ms-core" }
+ms-db = { path = "../ms-db" }
+ms-films = { path = "../ms-films" }
+ms-maj = { path = "../ms-maj" }
+ms-metrics = { path = "../ms-metrics" }
+ms-style = { path = "../ms-style" }
+ms-worker-host = { path = "../ms-worker-host" }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Media_Audio"] }
+
+# A Linux desktop speaks one of these two languages, and the program does not know which before it starts.
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["x11", "wayland"] }

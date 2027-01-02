@@ -1,0 +1,333 @@
+{
+  "version": "2.0.0",
+  "description": "Motion Studio Standardized Agent Benchmark Suite",
+  "metrics": [
+    "successRate",
+    "validationErrors",
+    "mcpCalls",
+    "tokensUsed",
+    "durationSec",
+    "visualScore",
+    "oneOffScripts"
+  ],
+  "tasks": [
+    {
+      "id": "bench-01",
+      "name": "Cinematic Introduction",
+      "category": "storytelling",
+      "maxMcpCalls": 6,
+      "maxValidationErrors": 0,
+      "level": 3,
+      "brief": "Fais l'ouverture d'un documentaire sur le budget du Japon. La voix fixe la durée. Utilise les deux photos fournies et affiche leur crédit. Le titre du film est « Qui paie l'addition ? ».",
+      "inputs": [
+        "voix.wav",
+        "voix.txt",
+        "transcript.aligned.json",
+        "diet.jpg",
+        "diet.media.json",
+        "caisse.jpg",
+        "caisse.media.json"
+      ],
+      "successCriteria": [
+        "Le titre exact apparaît et se lit.",
+        "Les deux photos sont visibles, chacune quand la voix parle de son sujet.",
+        "Le crédit de chaque photo est lisible."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          12,
+          18
+        ],
+        "audio": true
+      }
+    },
+    {
+      "id": "bench-02",
+      "name": "Five Key Statistics Showcase",
+      "category": "data",
+      "maxMcpCalls": 6,
+      "maxValidationErrors": 0,
+      "level": 3,
+      "brief": "Présente les cinq chiffres de l'Atelier Nova en une vidéo sans voix de 15 à 25 secondes. Précise à l'écran que l'exemple est fictif.",
+      "inputs": [
+        "chiffres.json"
+      ],
+      "successCriteria": [
+        "Les cinq valeurs sont exactes, avec leur unité.",
+        "Chaque chiffre reste assez longtemps pour être lu.",
+        "La mention « exemple fictif » est visible."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          15,
+          25
+        ]
+      }
+    },
+    {
+      "id": "bench-03",
+      "name": "Historical Timeline",
+      "category": "storytelling",
+      "maxMcpCalls": 8,
+      "maxValidationErrors": 0,
+      "level": 2,
+      "brief": "Raconte l'histoire de CSS avec une frise chronologique calée sur la voix.",
+      "inputs": [
+        "voix.wav",
+        "voix.txt",
+        "transcript.aligned.json"
+      ],
+      "successCriteria": [
+        "Les quatre dates 1994, 1996, 1998 et 2017 sont exactes et dans l'ordre.",
+        "Chaque date apparaît quand la voix la prononce, à une demi-seconde près.",
+        "La frise montre que l'écart entre 1998 et 2017 est plus long que les autres."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          16,
+          25
+        ],
+        "audio": true
+      }
+    },
+    {
+      "id": "bench-04",
+      "name": "Animated Bar & Line Chart",
+      "category": "data",
+      "maxMcpCalls": 6,
+      "maxValidationErrors": 0,
+      "level": 2,
+      "brief": "Montre les données fournies en une vidéo sans voix de 12 à 20 secondes : une courbe pour les années, puis des barres pour les villes. Précise que les chiffres sont fictifs.",
+      "inputs": [
+        "ventes.json"
+      ],
+      "successCriteria": [
+        "La courbe et les barres respectent les valeurs et les proportions.",
+        "La baisse de 2023 est visible.",
+        "Les axes ou les étiquettes permettent de lire les valeurs."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          12,
+          20
+        ]
+      }
+    },
+    {
+      "id": "bench-05",
+      "name": "Live Website 3D Browser Tour",
+      "category": "web-capture",
+      "maxMcpCalls": 8,
+      "maxValidationErrors": 0,
+      "level": 2,
+      "brief": "Fais visiter la page web fournie en une vidéo sans voix de 12 à 20 secondes, dans une fenêtre de navigateur en perspective, avec un défilement. N'utilise que la capture fournie.",
+      "inputs": [
+        "page.png",
+        "page.html"
+      ],
+      "successCriteria": [
+        "La page se reconnaît dans une fenêtre de navigateur en perspective.",
+        "Le défilement montre l'accueil, les trois formules et les prix.",
+        "Au moins un texte de la page se lit."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          12,
+          20
+        ]
+      }
+    },
+    {
+      "id": "bench-06",
+      "name": "Before/After Code Evolution Diff",
+      "category": "code",
+      "maxMcpCalls": 6,
+      "maxValidationErrors": 0,
+      "level": 1,
+      "brief": "Explique le passage du code JavaScript fourni à sa version TypeScript, en une vidéo sans voix de 12 à 20 secondes.",
+      "inputs": [
+        "avant.js",
+        "apres.ts"
+      ],
+      "successCriteria": [
+        "Les deux codes sont exacts et lisibles.",
+        "Ce qui change est mis en évidence.",
+        "On comprend ce que la nouvelle version apporte."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          12,
+          20
+        ]
+      }
+    },
+    {
+      "id": "bench-07",
+      "name": "Free-Form Scene Graph with Video BG & CameraRig",
+      "category": "composition",
+      "maxMcpCalls": 10,
+      "maxValidationErrors": 0,
+      "level": 3,
+      "brief": "Compose une scène libre calée sur la voix : la vidéo fournie en fond, un titre au premier plan et un mouvement de caméra. Signale à l'écran que l'image est une image de synthèse.",
+      "inputs": [
+        "voix.wav",
+        "voix.txt",
+        "transcript.aligned.json",
+        "ciel.mp4",
+        "ciel.media.json"
+      ],
+      "successCriteria": [
+        "La vidéo de fond bouge et occupe tout le cadre.",
+        "Le titre se lit sur le fond du début à la fin de son passage.",
+        "Un mouvement de caméra est perceptible.",
+        "La mention « image de synthèse » est visible."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          7,
+          12
+        ],
+        "audio": true
+      }
+    },
+    {
+      "id": "bench-08",
+      "name": "Voiceover-Synced Narration & Captions",
+      "category": "audio",
+      "maxMcpCalls": 8,
+      "maxValidationErrors": 0,
+      "level": 1,
+      "brief": "Illustre la voix fournie avec un schéma qui suit ce qu'elle dit, et livre aussi les sous-titres dans film.srt.",
+      "inputs": [
+        "voix.wav",
+        "voix.txt"
+      ],
+      "successCriteria": [
+        "Chaque étape apparaît quand la voix la nomme, à une demi-seconde près.",
+        "Le retour de la boucle est visible.",
+        "Les sous-titres reprennent le texte de la voix."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          11,
+          18
+        ],
+        "audio": true,
+        "srt": true
+      }
+    },
+    {
+      "id": "bench-09",
+      "name": "Single-Element Patch in 24-Scene Project",
+      "category": "editing",
+      "maxMcpCalls": 4,
+      "maxValidationErrors": 0,
+      "level": 2,
+      "brief": "Dans le projet fourni, remplace le titre de la scène « a3-s10-brain » par « Un cerveau, une seule tâche à la fois ». Ne change rien d'autre. Livre le projet modifié dans projet.json, sans rendre de vidéo.",
+      "inputs": [
+        "projet.json"
+      ],
+      "successCriteria": [
+        "Le titre demandé est exact.",
+        "Aucune autre valeur du projet n'a changé."
+      ],
+      "checks": {
+        "film": false,
+        "project": "projet.json",
+        "onlyChange": {
+          "sceneId": "a3-s10-brain",
+          "field": "title",
+          "value": "Un cerveau, une seule tâche à la fois"
+        }
+      }
+    },
+    {
+      "id": "bench-10",
+      "name": "Detect & Auto-Fix Off-Screen Text via QA Loop",
+      "category": "qa",
+      "maxMcpCalls": 6,
+      "maxValidationErrors": 0,
+      "level": 1,
+      "brief": "Un texte du projet fourni sort de l'écran. Trouve-le, corrige-le sans changer les mots, puis livre projet.json et le rendu film.mp4.",
+      "inputs": [
+        "projet.json"
+      ],
+      "successCriteria": [
+        "Tous les textes tiennent entièrement dans le cadre.",
+        "Les mots sont les mêmes qu'au départ.",
+        "Les deux autres scènes n'ont pas changé."
+      ],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          8,
+          16
+        ],
+        "project": "projet.json",
+        "keepOtherScenes": "promesse",
+        "keepWords": true
+      }
+    }
+  ],
+  "levels": {
+    "1": "Explication technique : schémas et code",
+    "2": "Marque et produit : données, captures, histoire courte",
+    "3": "Documentaire : voix, vraies images, chiffres"
+  },
+  "rules": [
+    "Le même texte de consigne est donné pour chaque version de MDE.",
+    "Chaque tâche est faite par une session neuve, sans les conversations précédentes.",
+    "Les fichiers d'entrée ne changent pas. S'ils changent, la version de ce fichier change et les anciens résultats ne sont plus comparables.",
+    "Une mesure impossible vaut null, avec sa raison."
+  ],
+  "metricDefinitions": {
+    "successRate": "Part des tâches dont tous les contrôles automatiques passent.",
+    "validationErrors": "Erreurs trouvées par le validateur de MDE dans le projet livré, sans celles que le projet fourni avait déjà.",
+    "mcpCalls": "Appels aux outils MCP passés par le lanceur.",
+    "tokensUsed": "Jetons annoncés par l'application pour la session.",
+    "durationSec": "Temps de la session, rendu compris.",
+    "visualScore": "Moyenne des juges, de 0 à 100.",
+    "oneOffScripts": "Scripts écrits par l'agent pour son seul film. Chacun montre un outil qui manque à MDE."
+  },
+  "visualGrid": {
+    "judges": 2,
+    "instructions": "Le juge voit la consigne, les critères et les planches. Il ne sait pas quelle version a produit le film. Il décrit chaque image avant de noter.",
+    "scale": {
+      "0": "absent ou cassé",
+      "5": "faible, gêne la compréhension",
+      "10": "correct mais banal",
+      "15": "bon, un défaut mineur",
+      "20": "rien à corriger"
+    },
+    "criteria": [
+      {
+        "id": "fidelite",
+        "label": "Les critères de la tâche sont respectés"
+      },
+      {
+        "id": "lisibilite",
+        "label": "Tout texte se lit, même sur un téléphone"
+      },
+      {
+        "id": "composition",
+        "label": "Le cadre est bien occupé, un seul sujet domine"
+      },
+      {
+        "id": "sens",
+        "label": "L'image explique, elle ne décore pas"
+      },
+      {
+        "id": "mouvement",
+        "label": "Entrées, passages et rythme ont une raison"
+      }
+    ]
+  }
+}

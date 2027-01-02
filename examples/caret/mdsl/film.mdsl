@@ -1,0 +1,161 @@
+// CARET: one text cursor, one minute. What it types becomes the scene.
+mde 5
+title "Caret"
+direction { format 16:9, fps 30, bpm 120, syncMode fixed, voiceSource silent, captions false, sfx false, soundtrack ./voix/musique.m4a }
+asset fond image ./medias/fifre/fond.png
+asset sujet image ./medias/fifre/sujet.png
+asset traits image ./medias/fifre/traits.png
+data source ./donnees/source.json
+data mesure ./donnees/mesure.json
+
+let accent = #1f3dff
+let encre = #14151a
+let papier = #e4e4e2
+// The studio, said once, for every scene that needs it.
+let plateau = { ground studio, time day, haze 0.004, sun { strength 0.8 }, lights [{ position [-2.6, 3.6, 3.2], color #fff3e4, strength 0.9 }] }
+
+extern ./ouverture.tsx { texte: text, bleu: color, encre: color, papier: color }
+extern ./legende.tsx { titre: text, source: any = 0, couleur: color = #14151a, debut: time = 0.5s, taille: number 40..320 = 168, code: number 30..90 = 40, ecrit: time = 1.6s }
+extern ./tableau.tsx { fond: any, sujet: any, traits: any, titre: text, credit: text, bleu: color, encre: color }
+extern ./faute.tsx { titre: text, avant: text, juste: text, ou: any, conseil: any, bleu: color, encre: color, papier: color }
+extern ./moins.tsx { mesure: any, bleu: color, encre: color, papier: color }
+extern ./fin.tsx { nom: text, phrase: text, pied: text, bleu: color, encre: color, papier: color }
+
+default scene {
+  narrationMode silent
+  transition { type cut, duration 0 }
+}
+
+// The cursor as an object, always with the same proportions. At night it gives its own light.
+template curseur(haut: number = 1.5, lueur: number = 0, ou: any = [0, 0, 0]) {
+  object box { size [(0.2 * $haut), $haut, (0.08 * $haut)], position $ou, rotate -16, material { name lacquer, color $accent, glow $lueur } }
+}
+
+scene write "Write one line" 6s {
+  layer ./ouverture.tsx { texte "Write one line.", bleu $accent, encre $encre, papier $papier }
+}
+
+scene fall "It becomes a thing" 6s {
+  layer scene-3d {
+    ..$plateau
+    waypoint 0s { position 0 0.95 4.6, lookAt 0 0.85 0 }
+    waypoint 0.9s { position 0 0.95 4.6, lookAt 0 0.85 0 }
+    waypoint 2.4s { position -0.5 0.8 4.3, lookAt -0.75 0.85 0 }
+    waypoint 6s { position -1.4 0.62 3.7, lookAt -0.62 0.86 0 }
+//: fall
+    object box {
+      size 0.3 1.5 0.12
+      material { name lacquer, color $accent }
+      keyframe 0s   { position 0 4 0 }
+      keyframe 0.5s { position 0 0 0, ease launch }
+//:
+      keyframe 0.72s { position 0 0.34 0, rotate [0, 40, 5], ease smooth }
+      keyframe 0.94s { position 0 0 0, rotate [0, 62, 0], ease launch }
+      keyframe 1.05s { position 0 0.06 0, rotate [0, 70, -1], ease smooth }
+      keyframe 1.16s { position 0 0 0, rotate [0, 76, 0], ease launch }
+      keyframe 6s { position 0 0 0, rotate [0, 130, 0], ease smooth }
+    }
+  }
+  layer ./legende.tsx { titre "It becomes|a thing.", source $data.source.fall, debut 1s, couleur $encre }
+}
+
+// One domino: where it stands on the spiral, and when it falls.
+template domino(i: number) {
+  let angle = ($i * 9.2)
+  let rayon = (1.9 + $i * 0.0215)
+  object box {
+    size 0.3 1.5 0.12
+    material { name lacquer, color match $i { 0 $accent, _ $encre } }
+    position [($rayon * cos($angle)), 0.03, ($rayon * sin($angle))]
+    keyframe 0s { position [($rayon * cos($angle)), 0.03, ($rayon * sin($angle))], rotate [0, (0 - $angle), 0] }
+    keyframe (2.5s + $i * 0.05s) { position [($rayon * cos($angle)), 0.03, ($rayon * sin($angle))], rotate [0, (0 - $angle), 0] }
+    keyframe (2.82s + $i * 0.05s) { position [($rayon * cos($angle)), 0.03, ($rayon * sin($angle))], rotate [72, (0 - $angle), 0], ease launch }
+  }
+}
+
+// The eye turns around the spiral and keeps it on the right of the frame, clear of the words.
+template oeil(quand: time, tour: angle, haut: number, loin: number) {
+  let cote = 2.7
+  waypoint $quand {
+    position [($loin * sin($tour) - $cote * cos($tour)), $haut, ($loin * cos($tour) + $cote * sin($tour))]
+    lookAt [(0 - $cote * cos($tour)), 0.4, ($cote * sin($tour))]
+  }
+}
+
+scene loop "Say it once, get eighty" 8s {
+  cue 2.5s
+  cue 6.5s
+  layer scene-3d {
+    ..$plateau
+    include oeil { quand 0s, tour 40, haut 2.3, loin 11.4 }
+    include oeil { quand 2.6s, tour 24, haut 5, loin 11.9 }
+    include oeil { quand 8s, tour -40, haut 9.8, loin 9.8 }
+//: loop
+    for i in 0..80 {
+      include domino { i $i }
+    }
+//:
+  }
+  layer ./legende.tsx { titre "Say it once.|Get eighty.", source $data.source.loop, couleur $encre, debut 0.4s, taille 140 }
+}
+
+scene light "Or two hundred thousand" 6s {
+  layer scene-hdr {
+    background [#0a1030, #020308]
+    waypoint 0s { position -1.3 0 4.6, lookAt -1.3 0 0 }
+    waypoint 3.2s { position -0.9 1.7 3.8, lookAt -1.1 0.05 0 }
+    waypoint 6s { position -1.3 0 4.6, lookAt -1.3 0 0 }
+    focus { point 0 0 0, blur 0.35 }
+    swarm points {
+      shape [code, galaxy], count 200000, size 0.006, color [#1f3dff, #7f97ff], shine 0.55, drift 0.004
+//: light
+      code ```
+        fn forme(k: f32, s: f32, t: f32) -> vec3f {
+          let h = vec3f(hasard3(u32(k * 199999.), 7u));
+          return (h - .5) * vec3f(.4, 2., .16);
+        }
+        ```
+//:
+      keyframe 0s { shape code, disorder 0 }
+      keyframe 0.9s { shape code, disorder 0 }
+      keyframe 2.4s { shape galaxy, disorder 0.02, ease smooth }
+      keyframe 4.4s { shape galaxy, disorder 0.02, rotate 60 }
+      keyframe 5.6s { shape code, disorder 0, rotate 0, ease smooth }
+    }
+  }
+  layer ./legende.tsx { titre "Or two hundred|thousand.", source $data.source.light, couleur #f2f4ff, debut 0.9s, ecrit 1.4s }
+}
+
+scene picture "Wake a still picture" 7s {
+  cue 0.7s
+  cue 3s
+  layer ./tableau.tsx { fond $assets.fond, sujet $assets.sujet, traits $assets.traits, titre "Wake|a still|picture.", credit "Édouard Manet, The Fifer, 1866. Public domain.", bleu $accent, encre $encre }
+}
+
+scene mistake "It says where" 6s {
+  layer ./faute.tsx { titre "Miss a letter?|It says where.", avant "couleur $acent", juste "couleur $accent", ou $data.mesure.faute, conseil $data.mesure.conseil, bleu $accent, encre $encre, papier $papier }
+}
+
+scene less "Less to write" 7s {
+  cue 2s
+  cue 3s
+  layer ./moins.tsx { mesure $data.mesure, bleu $accent, encre $encre, papier $papier }
+}
+
+//: places
+for place in [desert, city, sea, forest, temple, statue, village, pyramids] {
+  scene ("in-" + $place) ("Take it anywhere: " + $place) 1s {
+//:
+    layer scene-3d {
+      location $place
+      time match $place { sea|temple evening, forest|city night, statue dawn, _ day }
+      view match $place { pyramids { position [-7.7, 3.1, 20], lookAt [-7.7, 3.15, 12] }, _ { position [-1.7, 1.5, 8], lookAt [-1.7, 1.55, 0] } }
+      include curseur { haut 2.9, lueur match $place { city|forest 0.9, sea|temple 0.35, _ 0.1 }, ou match $place { statue [1.35, 0, 0], pyramids [-6, 0, 12], _ [0, 0, 0] } }
+    }
+    layer ./legende.tsx { titre "Take it|anywhere.", source ("lieu " + $place), couleur #ffffff, debut 0s, ecrit 0.3s, code 64 }
+  }
+}
+
+scene name "Write it. See it." 6s {
+  layer ./fin.tsx { nom "Motion Studio", phrase "Your AI writes it. The engine draws it.", pied "film.mdsl", bleu $accent, encre $encre, papier $papier }
+}

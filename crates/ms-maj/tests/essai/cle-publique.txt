@@ -1,0 +1,2 @@
+# Test key of ms-maj only: its private half was thrown away once the files of this folder were signed.
+7bbUhxdnZ/MQ/LWR1VHCplRoIMkgx6VaBe/60C8T+/Q=

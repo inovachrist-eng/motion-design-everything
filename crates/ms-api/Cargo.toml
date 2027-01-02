@@ -1,0 +1,22 @@
+[package]
+name = "ms-api"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+axum.workspace = true
+ms-analyzer = { path = "../ms-analyzer" }
+ms-core = { path = "../ms-core" }
+ms-db = { path = "../ms-db" }
+ms-films = { path = "../ms-films" }
+ms-mde-lang = { path = "../ms-mde-lang" }
+ms-metrics = { path = "../ms-metrics" }
+ms-worker-host = { path = "../ms-worker-host" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tower.workspace = true

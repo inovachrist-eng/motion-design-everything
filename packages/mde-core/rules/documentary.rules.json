@@ -1,0 +1,22 @@
+{
+  "$comment": "Source unique des seuils documentaires MDE v8. Les skills en affichent une copie générée.",
+  "version": 1,
+  "beatSec": { "min": 1.5, "max": 8 },
+  "minTextPx": 22,
+  "minAnchorConfidence": 0.6,
+  "resourcePeak": { "video": 2, "rive": 3, "scene3d": 1 },
+  "threeD": { "maxShotSec": 8, "purposes": ["relief", "emblem", "data-to-world"] },
+  "maxSameCompositionInARow": 2,
+  "maxDominantKindShare": 0.25,
+  "dominantKindMinBeats": 8,
+  "maxStaticSec": 3,
+  "breath": { "maxSec": 5, "perSec": 60, "functions": ["statement", "rupture"] },
+  "cameraReversals": { "max": 1, "windowSec": 10 },
+  "minFreeSpace": 0.25,
+  "minLinkedScenes": 0.4,
+  "minMediaShare": 0.1,
+  "profiles": {
+    "documentary": { "editorial": [0.35, 0.45], "media": [0.2, 0.3], "actor": [0.15, 0.25], "max3d": 0.15 },
+    "documentary.no-actor": { "editorial": [0.45, 0.65], "media": [0.25, 0.4], "actor": null, "max3d": 0.1 }
+  }
+}

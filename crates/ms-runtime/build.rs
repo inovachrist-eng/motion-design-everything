@@ -1,0 +1,25 @@
+//! Gives the program its icon and its name, and says it needs no administrator rights.
+
+fn main() {
+    println!("cargo:rerun-if-changed=../ms-style/images/icone.ico");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    let mut r = winresource::WindowsResource::new();
+    r.set_icon("../ms-style/images/icone.ico")
+        .set("ProductName", "Motion Studio")
+        .set("FileDescription", "Motion Studio")
+        .set_manifest(FICHE);
+    r.compile().expect("the icon of the program");
+}
+const FICHE: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+<trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges>
+<requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+</requestedPrivileges></security></trustInfo>
+<compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1"><application>
+<supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+</application></compatibility>
+<application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>
+<longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
+</windowsSettings></application>
+</assembly>"#;

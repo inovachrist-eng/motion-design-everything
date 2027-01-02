@@ -1,0 +1,6 @@
+{ "vue": { "position": [-4, 2.4, 12], "regard": [3, 2.6, -30], "focale": 1.4 }, "brume": 0.006, "nuages": 0.55, "sol": "aucun", "eau": 0,
+  "objets": [
+    { "forme": "bateau", "taille": 6.4, "position": [2.5, 0.35, -12], "tourne": -28, "flotte": 0.08, "marche": [0.28, 0] },
+    { "forme": "falaise", "taille": 13, "position": [-22, -1, -56] },
+    { "forme": "falaise", "taille": 7, "position": [30, -1, -90], "tourne": 120 }
+  ] }

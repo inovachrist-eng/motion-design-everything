@@ -1,0 +1,11 @@
+[package]
+name = "ms-analyzer"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+hex.workspace = true
+ms-core = { path = "../ms-core" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

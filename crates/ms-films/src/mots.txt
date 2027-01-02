@@ -1,0 +1,104 @@
+# Une ligne par idée. Sans accent, au singulier. Le premier mot est celui des fiches.
+mot word
+texte text
+titre title headline heading
+typographie typography type lettering kinetic
+lettre letter
+police font typeface
+phrase sentence
+voix voice narration narrator voiceover speech
+synchroniser sync synchronize synced
+image picture still photo photograph photography
+video footage clip
+ville city town urban
+rue street
+batiment building
+fenetre window
+maison house home
+foule crowd people gens audience
+personne person human
+main hand
+visage face
+nombre number figure
+chiffre digit statistic stat
+quantite quantity amount
+pourcentage percentage percent
+part share proportion ratio
+graphique chart graph
+donnee data
+temps time
+jour day
+nuit night
+calendrier calendar date
+heure hour clock
+lumiere light lighting
+allume allumee lit glowing
+ombre shadow
+reflet reflection reflective
+halo glow bloom
+chaud chaude chaleureux chaleureuse warm
+froid froide cold cool
+sombre dark
+noir noire black
+clair claire bright
+couleur color colour
+profondeur depth
+parallaxe parallax
+plan layer
+avant foreground front
+arriere background back
+relief volume
+camera
+paysage landscape scenery
+desert
+montagne mountain
+mer sea ocean
+eau water
+goutte drop drip droplet
+liquide liquid fluid
+verre glass
+metal metallic
+chrome mercure mercury
+gonfle gonflee inflated bubble blob
+irise irisee iridescent iridescence
+caustique caustic
+tissu cloth fabric textile
+ruban ribbon band
+balle ball sphere
+point dot particle particule grain
+forme shape
+abstrait abstraite abstract
+tunnel corridor couloir
+traverser fly travel cross
+tourner rotate spin turn
+eclater explode burst explosion
+former forming build assemble
+tisser weave woven wrap wrapping entourer entoure
+couler flow pour
+bouger move moving motion mouvement
+anime animee animated animation
+rythme rhythm beat rhythmic rythmee upbeat
+musique music track song
+electronique electronic
+son sound audio
+bol bowl
+souffle breath breathing
+organique organic natural naturel
+ambiance mood atmosphere
+papier paper
+encre ink
+style look
+lent lente slow
+rapide fast quick speed vitesse
+rendu render rendering
+calculer compute
+propre clean
+finition finish finishing polish
+vignette vignetting
+cinema film cinematic
+hdr
+export output
+vivant alive life lively
+fixe static
+trois three
+dimension dimensional

@@ -1,0 +1,92 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Rust build artifacts
+target/
+**/*.rs.bk
+
+# Frontend & package build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Local databases & runtime data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+data/
+
+# Video & media renders (never commit heavy outputs)
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.wav
+*.flac
+renders/
+tmp/
+.artistique-cache/
+.media-cache/
+productions/**/*.mp4
+productions/**/*.wav
+productions/**/*.mp3
+productions/**/preview/
+
+# Logs
+*.log
+npm-debug.log*
+logs/
+
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Local tool state
+.impeccable/config.local.json
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Ephemeral v2 visual previews
+productions/*/preview-v2/
+productions/*/preview-v3/
+productions/*/*-v3.mp4
+
+# Local AI training & self-improvement lab
+entrainement/*
+!entrainement/HISTORIQUE.md
+
+# Fixed inputs of the agent benchmark (small, free media)
+!benchmarks/inputs/**/*.mp4
+!benchmarks/inputs/**/*.wav
+
+# The videos of the README
+!docs/assets/visual-guide/caret.mp4
+!docs/assets/visual-guide/le-point-sur-les-i.mp4
+!docs/assets/visual-guide/previous-vs-current.mp4
+
+# Projects made with this copy: private to the person
+/films/
+
+/paquet/
+/MotionStudio-*.zip
+
+# Python caches
+__pycache__/
+
+# Multi-IDE agent junctions (source of truth: .agents/)
+/.claude
+/.codex
+/.worktrees/
+
+# Personal local docs and secrets (never committed)
+perso/

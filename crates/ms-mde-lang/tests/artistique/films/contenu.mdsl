@@ -1,0 +1,67 @@
+$schema mde/v5
+title "Contenu des mises en page"
+tokensRef ./tokens.mde.json
+direction { palette { accent #3B82F6 } }
+
+scene flux "Flux" 4s {
+  layout flow-diagram
+  voiceover "Les données circulent."
+  flowDiagram { sources [], target { label Sortie, subtitle x } }
+}
+
+scene meta "Métaphore" 4s {
+  layout metaphor-diagram
+  voiceover "Comme une balance."
+  archetypeData { kind seesaw }
+}
+
+scene code "Code" 4s {
+  layout code
+  voiceover "Voici le code."
+  code { lines [] }
+}
+
+scene bleu "Bleu" 4s {
+  layout hero-stat
+  voiceover "Un fond bleu."
+  background { type gradient, from #2563EB, to #3B82F6 }
+}
+
+scene pal "Palette" 4s {
+  layout hero-stat
+  voiceover "La couleur de la palette."
+  background { type solid, color #3b82f6 }
+}
+
+scene signe "Signe" 4s {
+  layout bar-chart
+  voiceover "Les chiffres baissent."
+  chart { points [{ label "2024", value 12, note "-12 %" }, { label "2025", value -3, note "-3 %" }] }
+}
+
+scene clip "Clip" 4s {
+  layout hero-stat
+  narrationMode clip-audio
+}
+
+scene avant "Avant après" 4s {
+  layout before-after
+  voiceover "Avant, après."
+  archetypeData { before x }
+}
+
+scene long "Longue" 8s {
+  layout hero-stat
+  voiceover "Une scène qui dure sans bouger."
+  cue 1s { action reveal }
+}
+
+scene longue-titre "Chapitre" 8s {
+  layout chapter-card
+  voiceover "Un titre de chapitre peut durer."
+}
+
+scene donut "Donut" 4s {
+  layout donut-breakdown
+  voiceover "Les parts."
+}

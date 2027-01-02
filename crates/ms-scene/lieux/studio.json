@@ -1,0 +1,10 @@
+{ "vue": { "position": [-2.3, 1.9, 6.6], "regard": [0, 1.25, 0], "focale": 1.7 }, "brume": 0.004, "soleil": { "force": 0.8 }, "moment": "jour", "sol": "studio",
+  "lumieres": [{ "position": [-2.6, 3.6, 3.2], "couleur": "#fff3e4", "force": 0.9 }],
+  "objets": [
+    { "forme": "socle", "taille": [3.1, 0.32, 3.1] },
+    { "forme": "socle", "taille": [1.3, 0.62, 1.3], "position": [-2.35, 0, -0.9] },
+    { "forme": "socle", "taille": [1.16, 1.08, 1.16], "position": [2.25, 0, -1.1] },
+    { "role": "teinte", "forme": "sphere", "taille": 0.84, "position": [-2.35, 0.62, -0.9], "matiere": { "nom": "plastique", "couleur": "#c9502e" } },
+    { "forme": "tore", "taille": 0.95, "position": [2.25, 1.09, -1.1], "toupie": 14 },
+    { "role": "image", "forme": "ecran", "taille": 1.72, "position": [0, 0.36, 0], "tourne": -8 }
+  ] }

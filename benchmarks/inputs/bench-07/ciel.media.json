@@ -1,0 +1,14 @@
+{
+ "sha256": "19ade737cc93d5ac9eb2e8ee50d3252e2f4d93d0e5649d36fc487f40b975ccaf",
+ "origin": "Image de synthèse faite avec le filtre gradients de FFmpeg pour ce benchmark",
+ "license": "CC0-1.0",
+ "attribution": "Image de synthèse",
+ "subjects": [
+  "ciel"
+ ],
+ "burnedInText": false,
+ "logo": false,
+ "identifiablePeople": false,
+ "checkedBy": "vision-model",
+ "generated": true
+}

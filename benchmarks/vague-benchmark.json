@@ -1,0 +1,118 @@
+{
+  "version": "1.0.0",
+  "description": "Demandes courtes et floues : mesure ce qu'un agent produit quand on ne lui dit presque rien, sans puis avec le skill mde.",
+  "levels": {
+    "film": "Un film court",
+    "page": "Une page web"
+  },
+  "visualGrid": {
+    "judges": 1,
+    "instructions": "Tu es la personne qui a écrit la demande : tu voulais être surprise et ne rien avoir à corriger. Décris ce que tu vois avant de noter. Sois exigeant : 10 est un travail correct mais banal.",
+    "scale": {
+      "0": "absent ou cassé",
+      "5": "faible",
+      "10": "correct mais banal",
+      "15": "bon, un défaut mineur",
+      "20": "rien à corriger"
+    },
+    "criteria": [
+      {
+        "id": "vision",
+        "label": "L'intention de la personne est comprise et poussée, même si elle est inhabituelle"
+      },
+      {
+        "id": "visuel",
+        "label": "Une direction artistique propre à ce sujet, belle et tenue"
+      },
+      {
+        "id": "narration",
+        "label": "Un fil clair, une raison pour chaque scène ou section"
+      },
+      {
+        "id": "logique",
+        "label": "Les évidences sont traitées, rien de faux ni de cassé"
+      },
+      {
+        "id": "vie",
+        "label": "C'est vivant : matière, gens, gestes, mouvement utile"
+      }
+    ],
+    "corrections": "le nombre de corrections que tu devrais demander avant de t'en servir"
+  },
+  "tasks": [
+    {
+      "id": "vague-01",
+      "level": "film",
+      "maxMcpCalls": 40,
+      "brief": "Fais-moi une vidéo sur les trains.",
+      "inputs": [],
+      "successCriteria": [],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          10,
+          32
+        ]
+      }
+    },
+    {
+      "id": "vague-02",
+      "level": "film",
+      "maxMcpCalls": 40,
+      "brief": "Une vidéo pour ma boulangerie, La Mie Dorée. Moche exprès, comme un vieux site de 1998, avec tout qui clignote. Me la rends pas propre.",
+      "inputs": [],
+      "successCriteria": [],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          10,
+          32
+        ]
+      }
+    },
+    {
+      "id": "vague-03",
+      "level": "film",
+      "maxMcpCalls": 40,
+      "brief": "Explique à mon petit frère pourquoi un avion vole.",
+      "inputs": [],
+      "successCriteria": [],
+      "checks": {
+        "film": true,
+        "durationSec": [
+          10,
+          45
+        ]
+      }
+    },
+    {
+      "id": "vague-04",
+      "level": "page",
+      "maxMcpCalls": 40,
+      "brief": "Une page pour mon resto, Chez Awa.",
+      "inputs": [],
+      "successCriteria": [],
+      "checks": {
+        "page": true
+      }
+    },
+    {
+      "id": "vague-05",
+      "level": "page",
+      "maxMcpCalls": 40,
+      "brief": "Rends ça mieux.",
+      "inputs": [
+        "index.html"
+      ],
+      "successCriteria": [],
+      "checks": {
+        "page": true
+      }
+    }
+  ],
+  "library": [
+    "entrainement/2/v8/sources",
+    "entrainement/3/v9-film/sources",
+    "entrainement/3/v9-film/media"
+  ]
+}

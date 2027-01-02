@@ -1,0 +1,6 @@
+{ "vue": { "position": [-2.4, 2.2, 18], "regard": [1.4, 9.5, -40], "focale": 1.05 }, "brume": 0.0095, "nuages": 0.5, "moment": "nuit", "sol": "rue",
+  "objets": [
+    { "forme": ["batiment", "batiment", "tour"], "taille": 26, "position": [0, 0, -75], "repete": { "nombre": [16, 1, 19], "pas": [11, 0, 11], "taille": [0.42, 2.3], "couloir": 11 } },
+    { "forme": "lampadaire", "taille": 6, "position": [-7.4, 0, -70], "repete": { "nombre": [1, 1, 13], "pas": [0, 0, 14] } },
+    { "forme": "lampadaire", "taille": 6, "position": [7.4, 0, -77], "tourne": 180, "repete": { "nombre": [1, 1, 13], "pas": [0, 0, 14] } }
+  ] }

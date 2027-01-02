@@ -1,0 +1,30 @@
+mde 5
+title "Le losange devient un cube"
+direction {
+  format 16:9
+  theme dark-luxe
+  fps 30
+  syncMode fixed
+  voiceSource silent
+  captions false
+  sfx false
+}
+
+scene losange "Le losange devient un cube" 2s {
+  narrationMode silent
+  layer scene-3d {
+    ground studio
+    color #f4eee2
+    shine 0.12
+    motionBlur 0.5
+    view { position 0 2.8 9, lookAt 0 1.5 0 }
+    swarm veil {
+      code ./losange.wgsl
+      count 97
+      segments 96
+      color #ff4d12
+      opacity 1
+      gloss 0.3
+    }
+  }
+}

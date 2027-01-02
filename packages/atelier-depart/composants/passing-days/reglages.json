@@ -1,0 +1,12 @@
+{
+  "nombre": {"type": "nombre", "role": "Combien de jours", "requis": true, "min": 1, "max": 14, "exemple": 3},
+  "depart": {"type": "seconde", "role": "Premier lever", "defaut": 0.3},
+  "parJour": {"type": "nombre", "role": "Durée d’un jour, en secondes", "defaut": 0.7, "min": 0.2, "max": 8},
+  "finit": {"type": "choix", "role": "Où s’arrête le dernier jour", "choix": ["matin", "nuit"], "defaut": "matin"},
+  "horizon": {"type": "nombre", "role": "Hauteur du sol, de 0 à 1", "defaut": 0.78, "min": 0.4, "max": 0.95},
+  "nuit": {"type": "couleur", "role": "Ciel de nuit (#rrggbb)", "defaut": "#14263a"},
+  "aube": {"type": "couleur", "role": "Ciel de l’aube (#rrggbb)", "defaut": "#f0a05a"},
+  "jour": {"type": "couleur", "role": "Ciel de jour (#rrggbb)", "defaut": "#f3e6cb"},
+  "soleil": {"type": "couleur", "role": "Soleil (#rrggbb)", "defaut": "#fffaf0"},
+  "sol": {"type": "couleur", "role": "Sol (#rrggbb)", "defaut": "#22303a"}
+}

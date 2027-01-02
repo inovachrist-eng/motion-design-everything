@@ -1,0 +1,11 @@
+{
+  "phrase": {"type": "texte", "role": "La phrase, sept mots au plus", "requis": true, "exemple": "Le pain respire"},
+  "fort": {"type": "texte", "role": "Le mot mis en couleur"},
+  "moments": {"type": "liste", "role": "Seconde de chaque mot, dans l'ordre. Sans elle, ils se suivent", "de": {"type": "seconde", "role": "Seconde du mot"}, "exemple": ["$voice.Le", "$voice.pain", "$voice.respire"]},
+  "start": {"type": "seconde", "role": "Arrivée du premier mot, sans moments", "defaut": 0.2},
+  "size": {"type": "nombre", "role": "Taille en pixels", "defaut": 132, "min": 40, "max": 420},
+  "color": {"type": "couleur", "role": "Couleur du texte", "defaut": "currentColor"},
+  "accent": {"type": "couleur", "role": "Couleur du mot fort", "defaut": "#ff6a3d"},
+  "font": {"type": "texte", "role": "Police, avec ses remplaçantes", "defaut": "inherit"},
+  "width": {"type": "nombre", "role": "Largeur au plus, en pixels", "defaut": 1400, "min": 200, "max": 1920}
+}

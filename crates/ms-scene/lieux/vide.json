@@ -1,0 +1,3 @@
+{ "vue": { "position": [0, 0, 4], "regard": [0, 0, 0], "focale": 1.6 }, "sol": "aucun", "fond": ["#05080f", "#010204"], "moment": "nuit",
+  "soleil": { "cote": -35, "hauteur": 45, "couleur": "#ffffff", "force": 0.2 }, "ciel": { "haut": "#3a4048", "horizon": "#15181c" },
+  "brume": 0, "eclat": 1, "flou_mouvement": 0.5, "reflets": 1 }

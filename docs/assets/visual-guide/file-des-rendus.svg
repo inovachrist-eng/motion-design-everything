@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 330" width="1420" height="330" role="img" aria-labelledby="t d" font-family="'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif">
+<title id="t">La file des rendus</title><desc id="d">Un film est demandé, attend, est dessiné, puis il est fini ou échoué avec la raison.</desc>
+<style>.m{font-family:Consolas,'SF Mono',Menlo,monospace;white-space:pre}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8 5 L1 9" fill="none" stroke="#17181c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="1420" height="330" rx="18" fill="#f5f3ee" />
+<rect x="40" y="110" width="230" height="96" rx="16" fill="#fff" /><text x="155.0" y="152" font-size="22" fill="#17181c" font-weight="700" text-anchor="middle" >Demandé</text><text x="155.0" y="180" font-size="20" fill="#666a73" font-weight="400" text-anchor="middle" >« rends ce film »</text>
+<rect x="340" y="110" width="230" height="96" rx="16" fill="#fff" /><text x="455.0" y="152" font-size="22" fill="#17181c" font-weight="700" text-anchor="middle" >En attente</text><text x="455.0" y="180" font-size="20" fill="#666a73" font-weight="400" text-anchor="middle" >chacun son tour</text>
+<rect x="640" y="110" width="230" height="96" rx="16" fill="#17181c" /><text x="755.0" y="152" font-size="22" fill="#fff" font-weight="700" text-anchor="middle" >En cours</text><text x="755.0" y="180" font-size="20" fill="#c9ccd3" font-weight="400" text-anchor="middle" >images, son, montage</text>
+<rect x="1080" y="40" width="300" height="96" rx="16" fill="#fff" /><text x="1230.0" y="82" font-size="22" fill="#17181c" font-weight="700" text-anchor="middle" >Fini</text><text x="1230.0" y="110" font-size="20" fill="#666a73" font-weight="400" text-anchor="middle" >vidéo dans sorties/</text>
+<rect x="1080" y="190" width="300" height="96" rx="16" fill="#fff" /><text x="1230.0" y="232" font-size="22" fill="#17181c" font-weight="700" text-anchor="middle" >Échoué</text><text x="1230.0" y="260" font-size="20" fill="#666a73" font-weight="400" text-anchor="middle" >avec la raison écrite</text>
+<path d="M278 158 H328" stroke="#17181c" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M578 158 H628" stroke="#17181c" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M878 140 C960 130 980 92 1068 88" stroke="#17181c" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M878 176 C960 190 980 236 1068 238" stroke="#17181c" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M755 214 C755 290 455 290 455 218" stroke="#666a73" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 8" marker-end="url(#a)"/><text x="605" y="302" font-size="21" fill="#666a73" font-weight="400" text-anchor="middle" >programme fermé en plein travail : le film reprend sa place</text>
+<circle class="anim" r="9" fill="#e8501f"><animateMotion dur="5s" begin="0s" repeatCount="indefinite" path="M155 158 H755 C960 130 980 92 1080 88"/></circle>
+</svg>

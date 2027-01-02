@@ -1,0 +1,11 @@
+[package]
+name = "ms-metrics"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+chrono.workspace = true
+ms-core = { path = "../ms-core" }
+serde.workspace = true
+serde_json.workspace = true
+sysinfo.workspace = true

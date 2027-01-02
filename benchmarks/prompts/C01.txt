@@ -1,0 +1,19 @@
+Create a cinematic 15-second motion design film for a fictional ocean observatory called ABYSSE.
+
+The objective is to make the viewer feel the descent from the surface light to the unknown life of the deep.
+
+This is not a showreel, a product advertisement or a historical narrative.
+
+### Art direction
+
+- Deep blue-green water, pale surface light, warm orange for the only human presence.
+- Soft, organic movement. Nothing metallic, no grid, no interface.
+- Suspended particles and real depth between the planes.
+- Quiet, generous typography.
+
+### Scenes
+
+- 0-4s: light breaks at the surface, fine particles drift down.
+- 4-8s: the descent. The planes slide past each other and the light fades.
+- 8-12s: thousands of points gather into one immense living creature.
+- 12-15s: the creature dissolves. Display: ABYSSE, then: Listen to the deep.

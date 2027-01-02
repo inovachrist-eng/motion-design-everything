@@ -1,0 +1,285 @@
+// NEXORA, réécrit en langage MDE.
+// Il se compile exactement en benchmarks/analysis/nexora-scene-hdr/film.json (test : nexora_reecrit).
+// Ce qui change : l'appareil photo est décrit une fois (modele), les quatre lampes par une boucle,
+// et ce que toutes les scènes partagent est dit une fois (defaut).
+
+mde 5
+title NEXORA
+direction {
+  format 16:9
+  theme dark-luxe
+  fps 30
+  syncMode fixed
+  voiceSource silent
+  captions false
+  sfx false
+  soundtrack ./voix/nexora.wav
+}
+asset mot image ./medias/mot.png
+asset logo image ./medias/logo.png
+
+let cyan = #19c8ee
+let nuit = [#07090c, #020304, #141a20]
+
+default scene {
+  narrationMode silent
+  transition { type cut, duration 0 }
+}
+default layer scene-hdr {
+  background $nuit
+  light { position 3.4 1.2 2.2, color #4fd0ff, strength 1.1 }
+  shine 1
+}
+
+// Une pièce qui arrive d'en haut ou d'en bas, puis se pose.
+template piece(nom, suit, depuis) {
+  object {
+    name $nom
+    follow $suit
+    keyframe 0.25s { position 0 $depuis 0 }
+    keyframe 1.35s { position 0 0 0, ease smooth }
+  }
+}
+
+// L'appareil photo : les mêmes pièces dans deux scènes ; « eclate » les fait arriver une à une.
+template pieces(eclate = false) {
+  object {
+    name objectif
+    position 0 0.075 0
+    follow appareil
+    if $eclate {
+      keyframe 0.25s { position 0 0.825 0 }
+      keyframe 1.35s { position 0 0.075 0, ease smooth }
+    }
+  }
+  if $eclate {
+    include piece { nom dos, suit appareil, depuis -1.1 }
+    include piece { nom joint, suit appareil, depuis -0.5 }
+    include piece { nom lentille, suit objectif, depuis 0.62 }
+  } else {
+    object { name dos, follow appareil }
+    object { name joint, follow appareil }
+    object { name lentille, follow objectif }
+  }
+  object profile {
+    profile [[0, -0.36], [0.9, -0.36], [0.99, -0.27], [0.99, -0.1], [0.95, -0.1]]
+    material graphite
+    follow dos
+    squareness 0.78
+    rounding 0.03
+  }
+  object profile {
+    profile [[0.9, -0.1], [0.985, -0.1], [0.985, -0.045], [0.9, -0.045]]
+    material { name lamp, color $cyan }
+    follow joint
+    squareness 0.78
+    rounding 0.01
+    glow 1.1
+  }
+  object profile {
+    profile [[0.95, -0.045], [1, -0.045], [1, 0.1], [0.94, 0.17], [0, 0.17]]
+    material graphite
+    follow appareil
+    squareness 0.78
+    rounding 0.035
+  }
+  object profile { profile [[0.68, 0.16], [0.68, 0.2], [0.66, 0.215], [0.635, 0.215]], material lacquer, follow appareil, rounding 0.004 }
+  object profile {
+    profile [[0.635, 0.08], [0.635, 0.245], [0.61, 0.262], [0.475, 0.235], [0.46, 0.2], [0.46, 0.1]]
+    material brushed
+    follow objectif
+    rounding 0.008
+  }
+  object profile {
+    profile [[0.46, 0.222], [0.44, 0.222], [0.435, 0.17], [0.41, 0.17], [0.405, 0.15],
+            [0.38, 0.15], [0.375, 0.13], [0.35, 0.13], [0.345, 0.11], [0, 0.11]]
+    material lacquer
+    follow objectif
+    rounding 0.004
+  }
+  object profile {
+    profile [[0.345, 0.1], [0.345, 0.185], [0.33, 0.195], [0.3, 0.185], [0.295, 0.12]]
+    material chrome
+    follow objectif
+    rounding 0.008
+  }
+  object profile {
+    profile [[0.3, 0.15], [0.27, 0.185], [0.21, 0.222], [0.13, 0.247], [0.06, 0.257], [0, 0.26]]
+    material glass
+    follow lentille
+    rounding 0.05
+  }
+  // Quatre lampes autour de l'objectif, tous les 90 degrés, à 0,93 m du centre.
+  for angle in [45, 135, 225, 315] {
+    object box {
+      size 0.012 0.006 0.42
+      position (0.93 * sin($angle)) 0.169 (0.93 * cos($angle))
+      rotate 0 $angle 0
+      material { name lamp, color $cyan }
+      glow 1.6
+      follow appareil
+    }
+  }
+  object photo {
+    image $assets.logo
+    size 0.42 0.084 1
+    position 0 0.1725 0.8
+    rotate -90 0 0
+    follow appareil
+    material { name image, color #7d858d }
+  }
+  swarm lines {
+    code `fn forme(k: f32, s: f32, t: f32) -> vec3f { let a = (floor(k * 96.) + .5) / 96. * TOUR; let r = mix(.352, .372, s); return vec3f(cos(a) * r, .134, sin(a) * r); }`
+    count 96
+    segments 2
+    size 0.0035
+    color #bfe9f5
+    shine 0.5
+    follow objectif
+  }
+  swarm lines {
+    code `fn forme(k: f32, s: f32, t: f32) -> vec3f { let n = floor(k * 7.); let a = s * TOUR; let r = .05 + n * .034; return vec3f(cos(a) * r, .115, sin(a) * r); }`
+    count 7
+    segments 160
+    size 0.004
+    color #0790c4 #7be6ff
+    shine 0.8
+    follow objectif
+  }
+  swarm points { shape cloud, count 400, size 0.012, scale 0.035, position 0 0.13 0, color #8feaff, shine 0.7, follow objectif }
+}
+
+scene signal 3s {
+  layer scene-hdr {
+    focus { point 0 0 0, blur 0.8 }
+    waypoint 0s { position 0 -0.5 1.5, lookAt 0 0 0 }
+    waypoint 3s { position 0.5 -1.9 2.5, lookAt 0 0.1 0 }
+    swarm points {
+      shape cloud
+      count 400
+      size 0.012
+      scale 0.02
+      color #8feaff
+      shine 0
+      keyframe 0.45s { shine 1.6 }
+      keyframe 3s { shine 0.9 }
+    }
+    swarm lines {
+      shape circuit
+      count 300
+      segments 40
+      size 0.0045
+      color #0790c4 #7be6ff
+      shine 0.8
+      pulse 0.6
+      trail 0
+      scale 1.5
+      keyframe 0.55s { trail 0 }
+      keyframe 2.8s { trail 1 }
+    }
+    swarm points { shape cloud, count 500, size 0.006, scale 2.2, color #5a8fa8, shine 0.25 }
+  }
+}
+
+scene architecture 3s {
+  layer scene-hdr {
+    background #05070a #020304 #11161d
+    focus { point 0 0 0, blur 0.35 }
+    waypoint 0s { position 0.5 -1.9 2.5, lookAt 0 0.1 0, focal 1.6 }
+    // Le plan reste tenu de 0,85 s à 1,2 s.
+    for a in [0.85, 1, 1.2] {
+      waypoint $a { position 0 0 8.6, lookAt 0 0 0, focal 2.35 }
+    }
+    waypoint 2.2s { position 8.007 5.821 7.467, lookAt 0 0 0, focal 2.35 }
+    waypoint 3s { position 8.36 2.519 7.015, lookAt 0 0 0, focal 2.35 }
+    swarm lines { code ./trame.wgsl, count 68, segments 24, size 0.0035, color #7f9bb4, shine 0.1, even 1 }
+    swarm plate {
+      count 7
+      pattern [grid, circles, rays, points]
+      hole 0.64 0 0.64 0
+      corner 0.34
+      opacity 0.8
+      color #93b4cc $cyan
+      shine 1
+      trail 0
+      spread 0.42
+      sweep -2.4
+      keyframe 0.7s { trail 0 }
+      keyframe 1.15s { spread 0.42, sweep -2.4 }
+      keyframe 1.7s { trail 1 }
+      keyframe 2.15s { spread 0.6804 }
+      keyframe 2.75s { sweep 3.6, ease linear }
+    }
+    swarm lines { code ./architecture.wgsl, count 520, segments 6, size 0.0036, color #a9c4d6 $cyan, shine 0.95, even 1 }
+    swarm points {
+      shape cloud
+      count 400
+      size 0.012
+      scale 0.02
+      color #8feaff
+      shine 0.9
+      keyframe 0s { shine 0.9, scale 0.02 }
+      keyframe 0.9s { shine 0.22, scale 0.005 }
+    }
+  }
+}
+
+scene appareil 3s {
+  layer scene-hdr {
+    focus { point 0 0 0.25, blur 0.55 }
+    waypoint 0s { position 8.36 2.519 7.015, lookAt 0 0 0, focal 2.35 }
+    waypoint 1.3s { position 1.5 0.75 3.6, lookAt 0 0 0 }
+    waypoint 2.2s { position -0.55 0.4 1.9, lookAt 0 0 0.1 }
+    waypoint 3s { position -1.2 0.5 2.7, lookAt 0 0 0.1 }
+    object { name appareil, rotate 90 0 0, grounded false }
+    include pieces { eclate true }
+  }
+}
+
+scene intelligence 3s {
+  layer scene-hdr {
+    focus { point 0 1.15 0.25, blur 0.35 }
+    waypoint 0s { position 3.838 1.869 6.387, lookAt 0 1.02 0, focal 2.35 }
+    waypoint 0.3s { position 4.481 2.134 6.262, lookAt 0 1.053 0, focal 2.35 }
+    waypoint 0.6s { position 5.364 2.553 5.955, lookAt 0 1.114 0, focal 2.35 }
+    waypoint 0.9s { position 6.165 2.954 5.517, lookAt 0 1.173 0, focal 2.35 }
+    waypoint 1.2s { position 6.603 3.135 5.159, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 1.5s { position 6.715 3.122 4.922, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 1.8s { position 6.69 3.089 4.711, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 1.95s { position 6.625 3.067 4.639, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 2.1s { position 6.108 2.877 4.975, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 2.25s { position 4.864 2.463 5.702, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 2.4s { position 3.187 1.985 6.244, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 2.55s { position 1.545 1.569 6.333, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 2.7s { position 0.391 1.293 6.127, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 2.84s { position 0 1.2 6, lookAt 0 1.2 0, focal 2.35 }
+    waypoint 3s { position 0 1.2 6, lookAt 0 1.2 0, focal 2.35 }
+    object { name appareil, rotate 90 0 0, grounded false, position 0 1.2 0 }
+    include pieces
+    object { name monde, position 0 1.2 0 }
+    swarm lines { code ./liens.wgsl, count 2940, segments 2, size 0.0022, color #aebfcc #0f9db4, shine 6, even 1, follow monde }
+    swarm points { code ./etincelles.wgsl, count 980, size 0.0068, color #ffffff #17b6cc, shine 3, follow monde }
+    swarm points { shape cloud, count 90, size 0.006, scale 2.6, color #aebfcc, shine 0.12, follow monde }
+  }
+}
+
+scene signature 3s {
+  layer scene-hdr {
+    view { position 0 0 4, lookAt 0 0 0, focal 1.6 }
+    camera still
+    swarm points {
+      shape [code, image]
+      code ./rainures.wgsl
+      image $assets.mot
+      count 60000
+      size 0.0055
+      color #7fe6ff #ffffff
+      shine 0.3
+      scale 0.9
+      keyframe 0.35s { shape code, shine 0.3 }
+      keyframe 1.35s { shape image, scale 1.25, shine 0.3 }
+      keyframe 1.9s { shine 0.07 }
+    }
+  }
+  layer ./signature.tsx
+}

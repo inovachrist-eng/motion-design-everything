@@ -1,0 +1,17 @@
+{
+  "word": {"type": "texte", "role": "Le mot, court", "requis": true, "exemple": "WEIGHT"},
+  "gesture": {"type": "choix", "role": "What the word does: slam (hits with a shockwave), drop (letter by letter), slice (blades that snap together), stretch, spin (pivoting blocks), rise (emerges from the ground), snap", "choix": ["slam", "drop", "slice", "stretch", "spin", "rise", "snap"], "defaut": "slam"},
+  "start": {"type": "seconde", "role": "L'impact, à caler sur un temps fort", "defaut": 0},
+  "end": {"type": "seconde", "role": "Départ vers nous ; sans elle, il reste"},
+  "size": {"type": "nombre", "role": "Hauteur de lettre demandée, en pixels", "defaut": 640, "min": 60, "max": 1400},
+  "frame": {"type": "nombre", "role": "Part de la largeur à ne pas dépasser", "defaut": 0.86, "min": 0.1, "max": 1.2},
+  "width": {"type": "nombre", "role": "Chasse des lettres : 75 étroit, 100 normal", "defaut": 86, "min": 75, "max": 100},
+  "x": {"type": "nombre", "role": "Centre, de 0 à 1", "defaut": 0.5, "min": -0.5, "max": 1.5},
+  "y": {"type": "nombre", "role": "Centre, de 0 à 1", "defaut": 0.5, "min": -0.5, "max": 1.5},
+  "color": {"type": "couleur", "role": "Couleur du mot", "defaut": "#17130f"},
+  "accent": {"type": "couleur", "role": "Onde, lames et tranche des lettres", "defaut": "#ff4a1c"},
+  "background": {"type": "couleur", "role": "Fond ; sans elle, transparent"},
+  "font": {"type": "texte", "role": "Police : « MDE Affiche », « MDE Texte », « MDE Livre » ou une police du projet", "defaut": "MDE Affiche"},
+  "weight": {"type": "nombre", "role": "Graisse", "defaut": 800, "min": 200, "max": 800},
+  "shutter": {"type": "nombre", "role": "Temps de pose du flou de mouvement, en secondes ; 0 pour aucun flou", "defaut": 0.0167, "min": 0, "max": 0.1}
+}

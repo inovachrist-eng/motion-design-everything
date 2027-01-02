@@ -1,0 +1,84 @@
+name: Release
+
+# Publishes the package the pipeline has just tried on main. Nothing is built again.
+#   alone   : after each green pipeline on main, when a commit "feat:" or "fix:" is new
+#   by hand : Actions > Release > Run workflow, to choose the level
+on:
+  workflow_run:
+    workflows: [Pipeline]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      niveau:
+        description: Quelle version publier ?
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publier:
+    name: Publier
+    # Only what was pushed on main here: a contribution named "main" elsewhere does not count.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Choisir le dernier paquet réussi de main
+        id: paquet
+        env:
+          ID: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -z "$ID" ]; then
+            read -r ID SHA < <(gh run list --workflow pipeline.yml --branch main --event push --status success --limit 1 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')  || true
+          fi
+          [ -n "$ID" ] || { echo "::error::Aucun pipeline réussi sur main."; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.paquet.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: MotionStudio-*
+          merge-multiple: true
+          run-id: ${{ steps.paquet.outputs.id }}
+          github-token: ${{ github.token }}
+      - id: prepare
+        uses: ./.github/actions/preparer-release
+        with:
+          niveau: ${{ inputs.niveau || 'auto' }}
+          cle: ${{ secrets.MDE_CLE_MISE_A_JOUR }}
+      - name: Publier la version
+        if: steps.prepare.outputs.version != ''
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+          SHA: ${{ steps.paquet.outputs.sha }}
+          MAJ: ${{ steps.prepare.outputs.mises-a-jour }}
+        run: |
+          fichiers=(MotionStudio-*.zip SHA256SUMS)
+          # The update from the window: only signed lists are worth publishing, the program refuses the others.
+          if [ "$MAJ" = signe ]; then fichiers+=(MotionStudio-*.json MotionStudio-*.json.sig MotionStudio-*.pack); fi
+          gh release create "v$VERSION" "${fichiers[@]}" --target "$SHA" --title "Motion Studio $VERSION" --notes-file NOTES.md
+          if [ "$MAJ" != signe ]; then echo "Mises à jour depuis la fenêtre : listes non signées ($MAJ), seule la page de la release sera proposée." >> "$GITHUB_STEP_SUMMARY"; fi
+          echo "[Motion Studio $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION) est publiée." >> "$GITHUB_STEP_SUMMARY"
+      - name: Rien à publier
+        if: steps.prepare.outputs.version == ''
+        run: echo "Aucun commit feat ou fix depuis la dernière version." >> "$GITHUB_STEP_SUMMARY"

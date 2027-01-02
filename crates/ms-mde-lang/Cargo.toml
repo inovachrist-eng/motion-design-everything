@@ -1,0 +1,12 @@
+[package]
+name = "ms-mde-lang"
+version.workspace = true
+edition.workspace = true
+description = "Le langage MDE, dans lequel les films sont écrits : un texte court, compilé pour le moteur."
+
+# Aucune dépendance : le langage se compile en quelques secondes, même sur un petit PC.
+[dependencies]
+
+[[bin]]
+name = "mde-lang"
+path = "src/bin/mde-lang.rs"

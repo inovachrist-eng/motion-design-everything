@@ -1,0 +1,1723 @@
+"" mde/v7
+schemaVersion 7.0.0
+key scenario.04_doc30
+title "Documentaire 30 minutes (MDE v7)"
+direction { format 16:9, fps 24, voiceSource silent, hideFooter true }
+chapters [
+  {
+    key ch.1
+    title "Chapitre 1"
+    sequences [
+      {
+        key seq.c1.s1
+        title "Séquence 1"
+        scenes [
+          {
+            key scene.c1.s1.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 1 — Chapitre 1"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 1" }
+            cues [{ key cue.0.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s1.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 2 — Chapitre 1"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.1.0, atSec 0.3, target content.left, action reveal }
+              { key cue.1.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c1.s1.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 3 — Chapitre 1"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 3" }
+            cues [{ key cue.2.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s1.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 4 — Chapitre 1"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 4" }
+            cues [{ key cue.3.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s1.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 5 — Chapitre 1"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.4.0, atSec 0.3, target content.left, action reveal }
+              { key cue.4.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c1.s2
+        title "Séquence 2"
+        scenes [
+          {
+            key scene.c1.s2.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 6 — Chapitre 1"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 6" }
+            cues [{ key cue.5.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s2.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 7 — Chapitre 1"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.6.0, atSec 0.3, target content.left, action reveal }
+              { key cue.6.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c1.s2.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 8 — Chapitre 1"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 8" }
+            cues [{ key cue.7.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s2.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 9 — Chapitre 1"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 9" }
+            cues [{ key cue.8.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s2.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 10 — Chapitre 1"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.9.0, atSec 0.3, target content.left, action reveal }
+              { key cue.9.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c1.s3
+        title "Séquence 3"
+        scenes [
+          {
+            key scene.c1.s3.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 11 — Chapitre 1"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 11" }
+            cues [{ key cue.10.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s3.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 12 — Chapitre 1"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.11.0, atSec 0.3, target content.left, action reveal }
+              { key cue.11.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c1.s3.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 13 — Chapitre 1"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 13" }
+            cues [{ key cue.12.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s3.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 14 — Chapitre 1"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 14" }
+            cues [{ key cue.13.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s3.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 15 — Chapitre 1"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.14.0, atSec 0.3, target content.left, action reveal }
+              { key cue.14.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c1.s4
+        title "Séquence 4"
+        scenes [
+          {
+            key scene.c1.s4.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 16 — Chapitre 1"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 16" }
+            cues [{ key cue.15.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s4.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 17 — Chapitre 1"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.16.0, atSec 0.3, target content.left, action reveal }
+              { key cue.16.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c1.s4.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 18 — Chapitre 1"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 18" }
+            cues [{ key cue.17.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s4.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 19 — Chapitre 1"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 1", operator "=", right "PLAN 19" }
+            cues [{ key cue.18.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c1.s4.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 20 — Chapitre 1"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.19.0, atSec 0.3, target content.left, action reveal }
+              { key cue.19.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+  {
+    key ch.2
+    title "Chapitre 2"
+    sequences [
+      {
+        key seq.c2.s1
+        title "Séquence 1"
+        scenes [
+          {
+            key scene.c2.s1.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 21 — Chapitre 2"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 21" }
+            cues [{ key cue.20.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s1.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 22 — Chapitre 2"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.21.0, atSec 0.3, target content.left, action reveal }
+              { key cue.21.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c2.s1.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 23 — Chapitre 2"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 23" }
+            cues [{ key cue.22.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s1.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 24 — Chapitre 2"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 24" }
+            cues [{ key cue.23.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s1.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 25 — Chapitre 2"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.24.0, atSec 0.3, target content.left, action reveal }
+              { key cue.24.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c2.s2
+        title "Séquence 2"
+        scenes [
+          {
+            key scene.c2.s2.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 26 — Chapitre 2"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 26" }
+            cues [{ key cue.25.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s2.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 27 — Chapitre 2"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.26.0, atSec 0.3, target content.left, action reveal }
+              { key cue.26.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c2.s2.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 28 — Chapitre 2"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 28" }
+            cues [{ key cue.27.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s2.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 29 — Chapitre 2"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 29" }
+            cues [{ key cue.28.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s2.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 30 — Chapitre 2"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.29.0, atSec 0.3, target content.left, action reveal }
+              { key cue.29.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c2.s3
+        title "Séquence 3"
+        scenes [
+          {
+            key scene.c2.s3.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 31 — Chapitre 2"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 31" }
+            cues [{ key cue.30.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s3.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 32 — Chapitre 2"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.31.0, atSec 0.3, target content.left, action reveal }
+              { key cue.31.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c2.s3.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 33 — Chapitre 2"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 33" }
+            cues [{ key cue.32.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s3.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 34 — Chapitre 2"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 34" }
+            cues [{ key cue.33.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s3.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 35 — Chapitre 2"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.34.0, atSec 0.3, target content.left, action reveal }
+              { key cue.34.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c2.s4
+        title "Séquence 4"
+        scenes [
+          {
+            key scene.c2.s4.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 36 — Chapitre 2"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 36" }
+            cues [{ key cue.35.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s4.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 37 — Chapitre 2"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.36.0, atSec 0.3, target content.left, action reveal }
+              { key cue.36.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c2.s4.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 38 — Chapitre 2"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 38" }
+            cues [{ key cue.37.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s4.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 39 — Chapitre 2"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 2", operator "=", right "PLAN 39" }
+            cues [{ key cue.38.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c2.s4.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 40 — Chapitre 2"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.39.0, atSec 0.3, target content.left, action reveal }
+              { key cue.39.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+  {
+    key ch.3
+    title "Chapitre 3"
+    sequences [
+      {
+        key seq.c3.s1
+        title "Séquence 1"
+        scenes [
+          {
+            key scene.c3.s1.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 41 — Chapitre 3"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 41" }
+            cues [{ key cue.40.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s1.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 42 — Chapitre 3"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.41.0, atSec 0.3, target content.left, action reveal }
+              { key cue.41.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c3.s1.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 43 — Chapitre 3"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 43" }
+            cues [{ key cue.42.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s1.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 44 — Chapitre 3"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 44" }
+            cues [{ key cue.43.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s1.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 45 — Chapitre 3"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.44.0, atSec 0.3, target content.left, action reveal }
+              { key cue.44.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c3.s2
+        title "Séquence 2"
+        scenes [
+          {
+            key scene.c3.s2.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 46 — Chapitre 3"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 46" }
+            cues [{ key cue.45.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s2.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 47 — Chapitre 3"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.46.0, atSec 0.3, target content.left, action reveal }
+              { key cue.46.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c3.s2.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 48 — Chapitre 3"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 48" }
+            cues [{ key cue.47.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s2.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 49 — Chapitre 3"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 49" }
+            cues [{ key cue.48.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s2.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 50 — Chapitre 3"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.49.0, atSec 0.3, target content.left, action reveal }
+              { key cue.49.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c3.s3
+        title "Séquence 3"
+        scenes [
+          {
+            key scene.c3.s3.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 51 — Chapitre 3"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 51" }
+            cues [{ key cue.50.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s3.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 52 — Chapitre 3"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.51.0, atSec 0.3, target content.left, action reveal }
+              { key cue.51.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c3.s3.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 53 — Chapitre 3"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 53" }
+            cues [{ key cue.52.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s3.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 54 — Chapitre 3"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 54" }
+            cues [{ key cue.53.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s3.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 55 — Chapitre 3"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.54.0, atSec 0.3, target content.left, action reveal }
+              { key cue.54.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c3.s4
+        title "Séquence 4"
+        scenes [
+          {
+            key scene.c3.s4.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 56 — Chapitre 3"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 56" }
+            cues [{ key cue.55.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s4.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 57 — Chapitre 3"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.56.0, atSec 0.3, target content.left, action reveal }
+              { key cue.56.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c3.s4.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 58 — Chapitre 3"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 58" }
+            cues [{ key cue.57.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s4.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 59 — Chapitre 3"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 3", operator "=", right "PLAN 59" }
+            cues [{ key cue.58.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c3.s4.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 60 — Chapitre 3"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.59.0, atSec 0.3, target content.left, action reveal }
+              { key cue.59.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+  {
+    key ch.4
+    title "Chapitre 4"
+    sequences [
+      {
+        key seq.c4.s1
+        title "Séquence 1"
+        scenes [
+          {
+            key scene.c4.s1.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 61 — Chapitre 4"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 61" }
+            cues [{ key cue.60.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s1.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 62 — Chapitre 4"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.61.0, atSec 0.3, target content.left, action reveal }
+              { key cue.61.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c4.s1.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 63 — Chapitre 4"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 63" }
+            cues [{ key cue.62.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s1.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 64 — Chapitre 4"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 64" }
+            cues [{ key cue.63.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s1.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 65 — Chapitre 4"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.64.0, atSec 0.3, target content.left, action reveal }
+              { key cue.64.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c4.s2
+        title "Séquence 2"
+        scenes [
+          {
+            key scene.c4.s2.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 66 — Chapitre 4"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 66" }
+            cues [{ key cue.65.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s2.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 67 — Chapitre 4"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.66.0, atSec 0.3, target content.left, action reveal }
+              { key cue.66.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c4.s2.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 68 — Chapitre 4"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 68" }
+            cues [{ key cue.67.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s2.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 69 — Chapitre 4"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 69" }
+            cues [{ key cue.68.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s2.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 70 — Chapitre 4"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.69.0, atSec 0.3, target content.left, action reveal }
+              { key cue.69.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c4.s3
+        title "Séquence 3"
+        scenes [
+          {
+            key scene.c4.s3.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 71 — Chapitre 4"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 71" }
+            cues [{ key cue.70.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s3.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 72 — Chapitre 4"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.71.0, atSec 0.3, target content.left, action reveal }
+              { key cue.71.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c4.s3.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 73 — Chapitre 4"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 73" }
+            cues [{ key cue.72.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s3.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 74 — Chapitre 4"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 74" }
+            cues [{ key cue.73.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s3.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 75 — Chapitre 4"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.74.0, atSec 0.3, target content.left, action reveal }
+              { key cue.74.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c4.s4
+        title "Séquence 4"
+        scenes [
+          {
+            key scene.c4.s4.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 76 — Chapitre 4"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 76" }
+            cues [{ key cue.75.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s4.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 77 — Chapitre 4"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.76.0, atSec 0.3, target content.left, action reveal }
+              { key cue.76.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c4.s4.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 78 — Chapitre 4"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 78" }
+            cues [{ key cue.77.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s4.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 79 — Chapitre 4"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 4", operator "=", right "PLAN 79" }
+            cues [{ key cue.78.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c4.s4.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 80 — Chapitre 4"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.79.0, atSec 0.3, target content.left, action reveal }
+              { key cue.79.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+  {
+    key ch.5
+    title "Chapitre 5"
+    sequences [
+      {
+        key seq.c5.s1
+        title "Séquence 1"
+        scenes [
+          {
+            key scene.c5.s1.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 81 — Chapitre 5"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 81" }
+            cues [{ key cue.80.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s1.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 82 — Chapitre 5"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.81.0, atSec 0.3, target content.left, action reveal }
+              { key cue.81.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c5.s1.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 83 — Chapitre 5"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 83" }
+            cues [{ key cue.82.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s1.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 84 — Chapitre 5"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 84" }
+            cues [{ key cue.83.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s1.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 85 — Chapitre 5"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.84.0, atSec 0.3, target content.left, action reveal }
+              { key cue.84.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c5.s2
+        title "Séquence 2"
+        scenes [
+          {
+            key scene.c5.s2.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 86 — Chapitre 5"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 86" }
+            cues [{ key cue.85.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s2.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 87 — Chapitre 5"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.86.0, atSec 0.3, target content.left, action reveal }
+              { key cue.86.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c5.s2.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 88 — Chapitre 5"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 88" }
+            cues [{ key cue.87.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s2.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 89 — Chapitre 5"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 89" }
+            cues [{ key cue.88.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s2.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 90 — Chapitre 5"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.89.0, atSec 0.3, target content.left, action reveal }
+              { key cue.89.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c5.s3
+        title "Séquence 3"
+        scenes [
+          {
+            key scene.c5.s3.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 91 — Chapitre 5"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 91" }
+            cues [{ key cue.90.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s3.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 92 — Chapitre 5"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.91.0, atSec 0.3, target content.left, action reveal }
+              { key cue.91.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c5.s3.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 93 — Chapitre 5"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 93" }
+            cues [{ key cue.92.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s3.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 94 — Chapitre 5"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 94" }
+            cues [{ key cue.93.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s3.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 95 — Chapitre 5"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.94.0, atSec 0.3, target content.left, action reveal }
+              { key cue.94.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c5.s4
+        title "Séquence 4"
+        scenes [
+          {
+            key scene.c5.s4.sc1
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 96 — Chapitre 5"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 96" }
+            cues [{ key cue.95.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s4.sc2
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 97 — Chapitre 5"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.96.0, atSec 0.3, target content.left, action reveal }
+              { key cue.96.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c5.s4.sc3
+            layout punchline
+            mood light-editorial
+            durationSec 15
+            title "Plan 98 — Chapitre 5"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 98" }
+            cues [{ key cue.97.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s4.sc4
+            layout chapter-card
+            mood light-editorial
+            durationSec 15
+            title "Plan 99 — Chapitre 5"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 5", operator "=", right "PLAN 99" }
+            cues [{ key cue.98.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c5.s4.sc5
+            layout metaphor-diagram
+            mood light-editorial
+            durationSec 15
+            title "Plan 100 — Chapitre 5"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.99.0, atSec 0.3, target content.left, action reveal }
+              { key cue.99.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+  {
+    key ch.6
+    title "Chapitre 6"
+    sequences [
+      {
+        key seq.c6.s1
+        title "Séquence 1"
+        scenes [
+          {
+            key scene.c6.s1.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 101 — Chapitre 6"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 101" }
+            cues [{ key cue.100.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s1.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 102 — Chapitre 6"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.101.0, atSec 0.3, target content.left, action reveal }
+              { key cue.101.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c6.s1.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 103 — Chapitre 6"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 103" }
+            cues [{ key cue.102.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s1.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 104 — Chapitre 6"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 104" }
+            cues [{ key cue.103.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s1.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 105 — Chapitre 6"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.104.0, atSec 0.3, target content.left, action reveal }
+              { key cue.104.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c6.s2
+        title "Séquence 2"
+        scenes [
+          {
+            key scene.c6.s2.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 106 — Chapitre 6"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 106" }
+            cues [{ key cue.105.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s2.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 107 — Chapitre 6"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.106.0, atSec 0.3, target content.left, action reveal }
+              { key cue.106.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c6.s2.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 108 — Chapitre 6"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 108" }
+            cues [{ key cue.107.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s2.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 109 — Chapitre 6"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 109" }
+            cues [{ key cue.108.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s2.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 110 — Chapitre 6"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.109.0, atSec 0.3, target content.left, action reveal }
+              { key cue.109.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c6.s3
+        title "Séquence 3"
+        scenes [
+          {
+            key scene.c6.s3.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 111 — Chapitre 6"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 111" }
+            cues [{ key cue.110.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s3.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 112 — Chapitre 6"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.111.0, atSec 0.3, target content.left, action reveal }
+              { key cue.111.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c6.s3.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 113 — Chapitre 6"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 113" }
+            cues [{ key cue.112.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s3.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 114 — Chapitre 6"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 114" }
+            cues [{ key cue.113.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s3.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 115 — Chapitre 6"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.114.0, atSec 0.3, target content.left, action reveal }
+              { key cue.114.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+      {
+        key seq.c6.s4
+        title "Séquence 4"
+        scenes [
+          {
+            key scene.c6.s4.sc1
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 116 — Chapitre 6"
+            transition { type fadeblack, duration 0.36 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 116" }
+            cues [{ key cue.115.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s4.sc2
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 117 — Chapitre 6"
+            transition { type dissolve, duration 0.36 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.116.0, atSec 0.3, target content.left, action reveal }
+              { key cue.116.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+          {
+            key scene.c6.s4.sc3
+            layout punchline
+            mood dark-editorial
+            durationSec 15
+            title "Plan 118 — Chapitre 6"
+            transition { type cut, duration 0 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 118" }
+            cues [{ key cue.117.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s4.sc4
+            layout chapter-card
+            mood dark-editorial
+            durationSec 15
+            title "Plan 119 — Chapitre 6"
+            transition { type dissolve, duration 0.36 }
+            content { kicker DOC, left "ACTE 6", operator "=", right "PLAN 119" }
+            cues [{ key cue.118.0, atSec 0.4, target title, action reveal }]
+          }
+          {
+            key scene.c6.s4.sc5
+            layout metaphor-diagram
+            mood dark-editorial
+            durationSec 15
+            title "Plan 120 — Chapitre 6"
+            transition { type cut, duration 0 }
+            content {
+              kind balance-scale
+              left { label A, value "100", weight 1, tone accent }
+              right { label B, value "60", weight 0.6, tone secondary }
+            }
+            cues [
+              { key cue.119.0, atSec 0.3, target content.left, action reveal }
+              { key cue.119.1, atSec 4.1, target content.right, action highlight }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

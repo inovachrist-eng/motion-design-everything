@@ -1,0 +1,7 @@
+{ "vue": { "position": [-9, 4.2, 21], "regard": [2, 2.2, -8], "focale": 1.45 }, "brume": 0.010, "nuages": 0.4, "sol": "collines", "atmosphere": "poussiere",
+  "objets": [
+    { "forme": "maison-terre", "taille": 3.1, "position": [0, -0.35, -13], "repete": { "nombre": [7, 1, 5], "pas": [9.5, 0, 9], "position": 1.7, "taille": [0.82, 1.35], "tourne": 40, "vide": 0.15, "graine": 2 } },
+    { "forme": "palmier", "taille": 7, "position": [0, -0.2, -10], "repete": { "nombre": 26, "zone": [62, 48], "taille": [0.65, 1.35], "tourne": 180, "graine": 5 } },
+    { "role": "personnes", "forme": ["personne", "femme"], "taille": 1.75, "position": [0, -0.04, 6], "repete": { "nombre": 5, "zone": [13, 5], "tourne": 120, "taille": [0.92, 1.05], "graine": 7 } },
+    { "forme": "vase", "taille": 0.8, "position": [-3, -0.05, 9], "repete": { "nombre": 4, "zone": [3, 2], "taille": [0.6, 1.1] } }
+  ] }

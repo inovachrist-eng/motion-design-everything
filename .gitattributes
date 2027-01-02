@@ -1,0 +1,2 @@
+# Signed bytes: Git must not change their line endings on Windows.
+crates/ms-maj/tests/essai/** -text

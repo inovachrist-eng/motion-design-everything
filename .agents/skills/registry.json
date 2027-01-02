@@ -1,0 +1,8 @@
+{
+  "version": "0.4.0",
+  "skills": [
+    { "name": "mde", "status": "active", "version": "2.1.0", "path": ".agents/skills/mde/SKILL.md" },
+    { "name": "logiciel-motion-studio", "status": "active", "version": "1.0.0", "path": ".agents/skills/logiciel-motion-studio/SKILL.md" },
+    { "name": "artistique-sdk", "status": "active", "version": "0.2.1", "path": ".agents/skills/artistique-sdk/SKILL.md" }
+  ]
+}
