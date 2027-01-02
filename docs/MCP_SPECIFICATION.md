@@ -156,3 +156,9 @@ A linked memory, shared by all the projects. The lists are short: the AI opens i
 - `GET /api/brands/{id}`: returns the Brand Pack along with its generated English MDSL `mdsl_direction` block (`direction { ... }`).
 - `POST /api/brands`: validates (strict slug ID, hex palette colors, safe typography names) and persists a custom Brand Pack; refuses overwriting built-in packs with HTTP `400`.
 - `DELETE /api/brands/{id}`: deletes a custom Brand Pack; refuses deleting built-in packs with HTTP `400` and rejects path-traversal IDs with HTTP `400`.
+
+### Token Economy & `studio_presets` (0.7.7)
+
+- `studio_presets` (`FOR_A_FILM` light mode, `free` in `schemas/mcp-tools.txt`): compact tool querying `/api/brands` (`kind: 'brands'`) or `/api/catalog` (`kind: 'fonts' | 'pbr' | 'hdri' | 'audio'`) with optional `query` and `limit` (default `8`, max `20`).
+- Light-mode descriptions (`MDE_OUTILS=film`) are tightened to cut per-turn prompt overhead while preserving required semantics.
+- Permanent CI guard in `apps/mcp-server/src/server.test.ts` enforces `MDE_OUTILS=film` tool count `<= 34` and caps total serialized tool names, descriptions, and parameter names.

@@ -43,6 +43,7 @@ A place as it comes is everyone's setting. Change at least the time of day, the 
 | `people` | how many people, in a place that has some |
 | `color`, `image` | for the `studio` |
 | `background`, `swarms`, `motionBlur`, `reflections` | a plain background, points and lines of light, the blur of what moves, studio lighting: [scene-hdr.md](scene-hdr.md) |
+| `maskBehind`, `shutterAngle` | 2D-over-3D depth-matte threshold (`mask_behind`); motion-blur shutter `0..=360` deg (`0` off, overrides legacy `motionBlur`) |
 
 Metres: x to the right, y up, z towards the person watching. A person is 1.75 tall.
 
@@ -63,7 +64,7 @@ object photo { image $assets.rue, size [3, 2, 0.05], position [-3, 1.5, 0], rota
 - **An object up close**, in metal or glass: `profile`, `name` and `follow`, in [scene-hdr.md](scene-hdr.md).
 - **A model made elsewhere**: `file`, a `.glb` declared at the top of `film.mdsl` with `asset vase model ./medias/vase.glb`. Check its licence.
 - **`size`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height. Use `anchor` (`bottom` or `center`) or `pivot [x, y, z]` to control the rotation/scaling origin.
-- **`material`**: `plaster`, `matte`, `plastic`, `black`, `sand`, `snow`, `sandstone`, `limestone`, `granite`, `marble`, `gold`, `copper`, `metal`, `rock`, `grey-stone`, `earth`, `water`, `facade`, `mountain`, `image`, `screen`, `linen`, `night`, `turquoise`, `red`, `wood`, `bark`, `leaf`, `grass`, `meadow`, `street`, `polished`, `flame`, `lamp`, `tile`, `paving`, `skin`. Your own: `{ name matte, color #c33, gloss 0.4, reflection 0.2, relief 0.1, glow 0 }`. `color` alone tints the object.
+- **`material`**: `plaster`, `matte`, `plastic`, `black`, `sand`, `snow`, `sandstone`, `limestone`, `granite`, `marble`, `gold`, `copper`, `metal`, `rock`, `grey-stone`, `earth`, `water`, `facade`, `mountain`, `image`, `screen`, `linen`, `night`, `turquoise`, `red`, `wood`, `bark`, `leaf`, `grass`, `meadow`, `street`, `polished`, `flame`, `lamp`, `tile`, `paving`, `skin`. Your own: `{ name matte, color #c33, gloss 0.4, reflection 0.2, relief 0.1, glow 0, ior 1.5 }` (`ior` for glass: default `1.5`, clamped `1.0..=2.5`). `color` alone tints the object.
 - **Several**: `repeat` with `count` (or `[x, y, z]`), `step` in rows, `area` at random, `circle` in a circle, `corridor` to keep a passage, `seed` for another randomness.
 - **Move**: `keyframes` (`[{ at 1, position […], rotate 90, size 1.2 }, …]`, or one `keyframe 1s { … }` each), `spin` (scalar deg/s around Y, or `[rx, ry, rz]` deg/s around all 3 axes), `float`, `walk` (metres per second), `appear`, and `from`, `to` to show only for a while. `"$voice.mot"` aligns a moment on the voice. In a keyframe, `size` is a number or `[x, y, z]` to squash or stretch on one axis.
 

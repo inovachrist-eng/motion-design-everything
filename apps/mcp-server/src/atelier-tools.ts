@@ -130,7 +130,7 @@ export function deduplicateTakenItems<T extends { id: string }>(
 }
 
 export function registerAtelierTools(server: McpServer): void {
-  server.tool('atelier_search', 'Search the long memory of the person and the validated library, in French or in English: React components, scripts, skills, sounds, pictures, styles, lessons, project models. Returns validated library items by default; pass include_candidates: true to also explore project-specific prototypes (state: candidat).', {
+  server.tool('atelier_search', 'Search validated Atelier items (components, scripts, skills, sounds, images, styles, lessons, templates). Pass include_candidates: true for prototypes.', {
     query: z.string().max(300).optional(), kind: kind.optional(), limit: z.number().int().min(1).max(50).optional(),
     include_candidates: z.boolean().optional().describe('Include ungeneralized candidat prototypes (default false)'),
   }, async ({ query, kind, limit, include_candidates }) => {
@@ -144,7 +144,7 @@ export function registerAtelierTools(server: McpServer): void {
 
   server.tool('atelier_read', 'Read one item: its note, files, links and what it gave in former films.', { id }, ({ id }) => ask(at(id)));
 
-  server.tool('atelier_save', 'Keep something worth reusing, made general (texts, colours and durations as props). Without id: a new item. With id: a better version of it; the former stays in versions/. Write [[id]] in the note to link related items. A component is <id>.tsx, whose default export takes { t } (seconds in the scene) and its settings, with reglages.json, which documents each one: { "titre": { "type": "texte", "role": "what it changes", "requis": true, "exemple": "…" }, "taille": { "type": "nombre", "role": "…", "defaut": 120, "min": 40 } }. Types: texte, nombre, seconde, couleur, oui-non, image, video, choix (choix: []), liste (de: {}), objet (champs: {}), element, libre. A sound or a picture needs its licence and origin: only keep what may be reused.', {
+  server.tool('atelier_save', 'Save or version a reusable Atelier item (pass id to update). Link related items with [[id]]. Components need <id>.tsx (default export taking { t } + props) and reglages.json ({ "prop": { "type": "texte|nombre|seconde|couleur|oui-non|image|video|choix|liste|objet|element|libre", "role": "…", "requis": true, "exemple": "…" } }). Audio/images need licence and origin.', {
     kind, name: z.string().min(1).max(60), summary: z.string().min(10).max(300).describe('What it does and when to use it'),
     id: id.optional().describe('Item to improve'), words: z.array(z.string()).max(20).optional().describe('Words someone would search'),
     needs: z.array(z.string()).max(20).optional().describe('Ids of items copied with it'),
@@ -155,7 +155,7 @@ export function registerAtelierTools(server: McpServer): void {
     licence: z.string().optional(), origin: z.string().optional().describe('Page it comes from'), project: z.string().optional(),
   }, ({ note, ...rest }) => ask('/api/atelier', 'POST', { ...rest, body: note ?? '' }));
 
-  server.tool('atelier_use', 'Copy items and all they need into a project, under atelier/<id>/. Returns all it takes to use them: `scene`, written in the MDE language and ready to put in film.mdsl (silent: to make it speak, write `voiceover "…"` in place of `narrationMode silent`), and `settings` for a component; `note`, `import` and `offers` (each function with what it takes) for a script. Never open the code to use it. The copy belongs to the project: change it freely.', {
+  server.tool('atelier_use', 'Copy items and dependencies into atelier/<id>/. Returns ready MDSL `scene`, component `settings`, or script `import`/`offers`. Do not read the copied code just to use it.', {
     id: id.optional(), ids: z.array(id).max(12).optional().describe('Several items at once'),
     project_id: z.string().min(1).describe('Id of the project, or full path of its folder'),
   }, async ({ id: one, ids, project_id }) => {
@@ -177,7 +177,7 @@ export function registerAtelierTools(server: McpServer): void {
     project: z.string().optional(),
   });
 
-  server.tool('atelier_feedback', 'After watching the render: did item(s) serve the film well? Pass either a single { id, good, note, project } or a batch { items: [{ id, good, note, project }, ...] }.', {
+  server.tool('atelier_feedback', 'Rate Atelier item(s) after watching a render: { id, good, note?, project? } or batch { items: [...] }.', {
     id: id.optional(),
     good: z.boolean().optional(),
     note: z.string().max(1000).optional(),

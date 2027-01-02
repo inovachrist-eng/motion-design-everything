@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 /** Read from top to bottom: the first that fits names the tool. */
 const FAMILIES: [string, RegExp][] = [
-  ['Film', /^(workspace|project_\w+)$/],
+  ['Film', /^(workspace|project_\w+|studio_presets)$/],
   ['Atelier', /^atelier_/],
   ['Method', /^(get_skill|list_skills|more_tools)$/],
   ['Long narrated film', /^film_/],
@@ -21,7 +21,7 @@ const OLDER = 'Direct work on a .mdsl file, from the source code';
 export const familyOf = (tool: string): string => FAMILIES.find(([, is]) => is.test(tool))?.[0] ?? OLDER;
 
 /** What a film needs. The rest waits behind `more_tools` when the person chose the light mode. */
-const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|export|prepare_video|geo)|atelier_(search|use|save|feedback)|get_skill|check_sound|check_film_sound|preview_audio|remux_audio|audit_mp4_output|search_icons|sound_find|sound_keep|analyze_rhythm|study_video|study_picture|search_stock_media|download_media|more_tools)$/;
+const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|export|prepare_video|geo)|studio_presets|atelier_(search|use|save|feedback)|get_skill|check_sound|check_film_sound|preview_audio|remux_audio|audit_mp4_output|search_icons|sound_find|sound_keep|analyze_rhythm|study_video|study_picture|search_stock_media|download_media|more_tools)$/;
 export const isLight = (): boolean => process.env.MDE_OUTILS === 'film';
 
 type Kept = { enable(): void; disable(): void };
@@ -131,7 +131,7 @@ export function nameFamilies(server: McpServer): () => void {
       }
     }
     const list = () => Object.fromEntries(waiting);
-    server.tool('more_tools', `Only the tools of a film are shown; all the others are one call away. Without family: their names. With family (${[...waiting.keys()].join(' | ')}): they are added to your tools.`, { family: z.string().optional() }, ({ family }) => {
+    server.tool('more_tools', `List or unlock other tool families: ${[...waiting.keys()].join(' | ')}.`, { family: z.string().optional() }, ({ family }) => {
       const names = family === undefined ? undefined : waiting.get(family);
       names?.forEach((n) => made.get(n)!.enable());
       if (family && names?.length) {

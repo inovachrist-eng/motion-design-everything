@@ -85,6 +85,7 @@ search_stock_media free
 sound_find note
 sound_keep note
 sound_make ask
+studio_presets free
 study_picture free
 study_video free
 validate_mde free

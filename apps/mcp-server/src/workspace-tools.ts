@@ -42,6 +42,64 @@ const sameFolder = (a: string, b: string) => path.relative(path.resolve(a), path
 /** Every tool of a project takes the same thing: an AI that knows only the folder is not sent back. */
 const ID = z.string().min(1).describe('Id of the project, or full path of its folder');
 
+export type PresetKind = 'brands' | 'fonts' | 'pbr' | 'hdri' | 'audio';
+export interface StudioPresetsResult {
+  kind: PresetKind;
+  count: number;
+  total: number;
+  items: Record<string, unknown>[];
+}
+
+/** Queries Brand Packs (`/api/brands`) or curated assets (`/api/catalog`) as compact JSON. */
+export async function fetchStudioPresets(
+  opts: { kind: PresetKind; query?: string; limit?: number },
+  request: typeof apiRequest = apiRequest,
+): Promise<StudioPresetsResult> {
+  const safeLimit = Math.min(Math.max(1, opts.limit ?? 8), 20);
+  const q = opts.query?.trim().toLowerCase() ?? '';
+  if (opts.kind === 'brands') {
+    const all = await request<Array<Record<string, unknown>>>('/api/brands');
+    const filtered = q
+      ? all.filter((b) =>
+          [b.id, b.name, b.theme, b.description, b.motion]
+            .some((v) => typeof v === 'string' && v.toLowerCase().includes(q)),
+        )
+      : all;
+    const items = filtered.slice(0, safeLimit).map((b) => ({
+      id: b.id,
+      name: b.name,
+      theme: b.theme,
+      palette: b.palette,
+      typography: b.typography,
+      motion: b.motion,
+    }));
+    return { kind: 'brands', count: items.length, total: filtered.length, items };
+  }
+  const qs = new URLSearchParams({
+    kind: opts.kind,
+    ...(q ? { q } : {}),
+    limit: String(safeLimit),
+  });
+  const raw = await request<unknown>(`/api/catalog?${qs.toString()}`);
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown[] }).items)
+      ? (raw as { items: unknown[] }).items
+      : [];
+  const filtered = q
+    ? list.filter((it) => JSON.stringify(it).toLowerCase().includes(q))
+    : list;
+  const items = filtered.slice(0, safeLimit).map((it) => {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) return { value: it };
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(it as Record<string, unknown>)) {
+      if (v !== null && v !== undefined && v !== '') out[k] = v;
+    }
+    return out;
+  });
+  return { kind: opts.kind, count: items.length, total: filtered.length, items };
+}
+
 export function registerWorkspaceTools(server: McpServer): void {
   server.tool('workspace', 'Read the folder where projects live, the version and the folder of the program that answers; or change that folder by giving a full path. The folder is created when missing; existing projects are never moved.', {
     path: z.string().min(1).optional().describe('Full path of the new workspace. Leave out to read the current one.'),
@@ -54,7 +112,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     return reply({ ...JSON.parse(got.content[0]!.text) as object, program, this_server: SERVER_FOLDER, ...(program && !sameFolder(program.engine, SERVER_FOLDER) ? { warning: 'This server and the program that answers are two copies of Motion Studio. Connect again from the Settings page of its window.' } : {}) });
   });
 
-  server.tool('project_create', 'Create a project folder in the workspace. Returns its id, the essential, the tastes of the person and what the atelier already has for this idea. Then get_skill "mde/methode" once, and write with project_write: film.mdsl (made with the project, still without a scene), media in medias/, narration in voix/voix.wav.', {
+  server.tool('project_create', 'Create a project folder with empty film.mdsl. Returns id, tastes, and matching atelier items. Then call get_skill "mde/methode" once and write files via project_write.', {
     title: z.string().min(1).max(120),
     idea: z.string().max(4000).optional().describe('What the user asked for, in their words. Kept in VISION.md.'),
   }, async ({ title, idea }) => {
@@ -69,7 +127,7 @@ export function registerWorkspaceTools(server: McpServer): void {
 
   server.tool('project_list', 'List the projects of the person, newest first, with their id, folder and finished videos.', {}, () => ask('/api/films'));
 
-  server.tool('project_remarks', 'What the person thinks of the video, left on the picture itself: second, place (x and y from 0 to 1), scene, words. Without remark_id: those still to do (all with every true). With remark_id: write in answer, in their language and in one sentence, what you changed; done true closes it.', {
+  server.tool('project_remarks', 'Read or resolve pinned viewer remarks (second, x/y, scene, text). Without remark_id: open remarks (every: true for all). With remark_id: set answer and done.', {
     id: ID, every: z.boolean().optional(), remark_id: z.string().min(1).optional(), answer: z.string().max(1000).optional(), done: z.boolean().optional(),
   }, async ({ id, every, remark_id, answer, done }) => {
     const at = `/api/films/${encodeURIComponent(id)}/remarks`;
@@ -107,13 +165,13 @@ export function registerWorkspaceTools(server: McpServer): void {
     }
   });
 
-  server.tool('project_open', 'Put a project on the screen of the person, in its own tab of Motion Studio. Use it when they name another film than the one you work on. What is open stays open.', { id: ID }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}/show`, 'POST'));
+  server.tool('project_open', 'Open a project in its own tab in the Motion Studio window.', { id: ID }, ({ id }) => ask(`/api/films/${encodeURIComponent(id)}/show`, 'POST'));
 
-  server.tool('project_render', 'Put a project in the render queue of Motion Studio. Returns at once: follow it with project_render_status. draft and preview are drawn at 24 images per second whatever film.mdsl says: judge a fast movement on production, or with project_preview around.', {
+  server.tool('project_render', 'Queue a render; follow with project_render_status. draft/preview run at 24 fps (use production or preview around to judge fast motion).', {
     id: ID, profile: z.enum(['draft', 'preview', 'production']).optional(),
   }, ({ id, profile }) => ask(`/api/films/${encodeURIComponent(id)}/renders`, 'POST', { profile: profile ?? null, priority: null }));
 
-  server.tool('project_render_status', 'Follow a queued render, or cancel it. With wait_sec, answers only when it ends or when that time is over (wait_sec: 110 is recommended, capped at 150s to stay below MCP client timeouts). A finished one comes with twelve moments of the video in one picture.', {
+  server.tool('project_render_status', 'Check or cancel a queued render. wait_sec (recommended 110, max 150) blocks until completion; done returns a 12-frame contact sheet.', {
     render_id: z.string().min(1), cancel: z.boolean().optional(), wait_sec: z.number().int().min(0).max(150).optional().describe('Up to 150s; wait_sec: 110 is recommended'),
   }, async ({ render_id, cancel, wait_sec }) => {
     const at = `/api/renders/${encodeURIComponent(render_id)}`;
@@ -179,14 +237,14 @@ export function registerWorkspaceTools(server: McpServer): void {
     }
   });
 
-  server.tool('project_share', 'Make a light copy of a finished video, to send by message or post: about the size asked, beside the original, which stays whole.', {
+  server.tool('project_share', 'Create a compressed sharing copy beside the original MP4 in partage/.', {
     id: ID, video: z.string().optional().describe('Name in sorties/, for instance v02.mp4. The latest by default'),
     megabytes: z.number().min(2).max(200).optional().describe('10 by default'),
   }, async ({ id, video, megabytes }) => {
     try { return reply(await shareCopy(await folderOf(id), video, megabytes ?? 10)); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
-  server.tool('project_export', 'Take a finished film out of Motion Studio, into partage/ of the project: gif (loops, colours chosen from the whole film), mp4 (as it is, or under a size), projet (a zip of the whole project). Waits up to wait_sec and tells how far it is; call it again with export_id to go on waiting, or with cancel to stop. Never convert with a command of your own: this one is followed by the window, and stops cleanly.', {
+  server.tool('project_export', 'Export a finished film into partage/: gif, mp4 (optional target MB), or projet (zip). Polls up to wait_sec; resume with export_id or stop with cancel.', {
     id: ID, kind: z.enum(['gif', 'mp4', 'projet']).optional().describe('gif by default'),
     video: z.string().optional().describe('Name in sorties/, for instance v02.mp4. The latest by default'),
     width: z.number().int().min(120).max(3840).optional().describe('Of a GIF, in points: 800 by default, never wider than the video'),
@@ -213,7 +271,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     }
   });
 
-  server.tool('check_sound', 'Check a sound without hearing it: loudness, peak, sub-bass level, low/high impact hits, silences, sync against film.json cues/cuts, an end cut short, and its shape as a row of digits (0 silent, 9 full), with what to correct and 5 key timestamps. For the music before the render, or for the finished video. Do not write a script for that.', {
+  server.tool('check_sound', 'Inspect audio without listening: LUFS, peak, sub-bass, low/high hits, silences, cue/cut sync, clipping end, amplitude strip, and 5 key timestamps.', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav or sorties/v01.mp4'),
   }, async ({ project, path: name }) => {
     try {
@@ -257,7 +315,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
-  server.tool('remux_audio', 'Fast audio-only remux into an existing MP4 using FFmpeg stream copy (-c:v copy) so audio tweaks finish in ~1 second without re-rendering video frames.', {
+  server.tool('remux_audio', 'Swap audio into an existing MP4 via FFmpeg -c:v copy (~1s, no video re-render).', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'),
     video: z.string().min(1).describe('Existing MP4 inside the project, e.g. sorties/v01.mp4'),
     audio: z.string().min(1).describe('Mixed audio file (WAV/AAC/MP3) inside the project'),
@@ -296,7 +354,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     }
   });
 
-  server.tool('preview_audio', 'Extract and inspect the audio track (or standalone WAV/MP3) without rendering video frames: returns LUFS, true peak, silences, low/high hits, and 5 key timestamps.', {
+  server.tool('preview_audio', 'Inspect audio/video track without rendering frames: LUFS, true peak, silences, hits, 5 timestamps.', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'),
     path: z.string().min(1).describe('Audio or video file inside the project, e.g. voix/mix.wav or sorties/v01.mp4'),
   }, async ({ project, path: name }) => {
@@ -311,7 +369,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     }
   });
 
-  server.tool('analyze_rhythm', 'Hear the tempo of a piece of music: beats per minute, the second of each beat, and the strongest hits. Put bpm in direction.bpm of film.mdsl: every component then receives temps, the beat of the film. bpm is null when no steady beat is heard.', {
+  server.tool('analyze_rhythm', 'Detect BPM, beats, and strong hits of a music track for direction.bpm in film.mdsl (null if no steady beat).', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'), path: z.string().min(1).describe('In the project: voix/musique.wav'),
   }, async ({ project, path: name }) => {
     try { return reply(await analyseRhythm(fileIn(await folderOf(project), name))); } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
@@ -349,6 +407,20 @@ export function registerWorkspaceTools(server: McpServer): void {
       });
     } catch (e) {
       return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true);
+    }
+  });
+
+  server.tool('studio_presets', 'Query Brand Packs (/api/brands) or curated assets (/api/catalog) as compact JSON.', {
+    kind: z.enum(['brands', 'fonts', 'pbr', 'hdri', 'audio']),
+    query: z.string().max(120).optional(),
+    limit: z.number().int().min(1).max(20).optional().describe('Default 8, max 20'),
+  }, async ({ kind, query, limit }) => {
+    try {
+      return reply(await fetchStudioPresets({ kind, query, limit }));
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      const closed = /fetch failed|aborted/i.test(message);
+      return reply({ ok: false, kind, error: closed ? 'Motion Studio is not running. Start it, then try again.' : message }, true);
     }
   });
 }
