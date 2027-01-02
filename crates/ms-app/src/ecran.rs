@@ -44,6 +44,12 @@ pub(crate) struct Ecran {
     pub mixer: crate::panneaux::AudioMixer,
     /// Graph Editor curve selection & value state.
     pub courbe: crate::panneaux::CurveEditorState,
+    /// Transform & effect controls for Montage.
+    pub transform: crate::panneaux::Transform2D,
+    /// Shape / mask controls for Montage.
+    pub mask: crate::panneaux::MaskSpec,
+    /// Text animator controls for Montage.
+    pub text_anim: crate::panneaux::TextAnimatorSpec,
     pub montage: bool,
     /// The scene whose end is being pulled, and the length it would have.
     pub tire: Option<(usize, f32)>,
@@ -168,6 +174,9 @@ impl Ecran {
             grade: crate::panneaux::ColorGrade::default(),
             mixer: crate::panneaux::AudioMixer::default(),
             courbe: crate::panneaux::CurveEditorState::default(),
+            transform: crate::panneaux::Transform2D::default(),
+            mask: crate::panneaux::MaskSpec::default(),
+            text_anim: crate::panneaux::TextAnimatorSpec::default(),
             montage: false,
             tire: None,
             avant: (0, 0),

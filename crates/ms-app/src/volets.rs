@@ -118,6 +118,9 @@ impl Ecran {
                 t,
             );
             panneaux::color_grading_panel(ui, &mut self.grade, t);
+            panneaux::transform_panel(ui, &mut self.transform, t);
+            panneaux::mask_panel(ui, &mut self.mask, t);
+            panneaux::text_animator_panel(ui, &mut self.text_anim, t);
             panneaux::audio_mixer_panel(ui, &mut self.mixer, t);
             panneaux::queue_summary_panel(ui, s, t);
             ui.add_space(12.0);
