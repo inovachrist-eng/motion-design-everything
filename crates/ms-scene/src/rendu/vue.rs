@@ -101,7 +101,7 @@ impl Atelier {
     /// Dessine l'instant `t`. L'image est lue plus tard, pendant que la suivante se dessine.
     /// Avec `flou_mouvement`, ce qui bouge est la moyenne de plusieurs instants ; ce qui ne bouge pas n'en coûte qu'un.
     pub fn dessine(&mut self, c: &Carte, t: f32) {
-        let pose = self.p.scene.flou_mouvement.unwrap_or(0.).clamp(0., 1.) / self.ips.max(1.);
+        let pose = self.p.scene.motion_blur_factor() / self.ips.max(1.);
         let compte = |d: f32| ((d / PAS_FLOU).ceil() as u32).clamp(1, PARTS);
         let [n, tous] = if self.somme.is_some() {
             self.bouge(t - pose / 2., t + pose / 2.).map(compte)

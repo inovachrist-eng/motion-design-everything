@@ -262,6 +262,7 @@ fn generate_scene3d_ref() -> String {
     )
     .unwrap();
     out.push_str("| `spin` (`toupie`) | Scalar `f32` (Y deg/s) or `[rx, ry, rz]` (3-axis deg/s: `tour += trois(&toupie) * t`). |\n");
+    out.push_str("| `mask_behind` / `shutter_angle` | Optional `f32`: `mask_behind` depth-matte threshold (2D visible when `depth <= mask_behind`); `shutter_angle` (`0..=360` deg, `0` disabled) maps to `motion_blur_shutter_factor` in `[0, 1]`. |\n");
     writeln!(
         out,
         "| `size` (`taille`) | Scalar or `[x, y, z]` in metres, `> 0` and `<= {}`. |",

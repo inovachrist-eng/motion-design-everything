@@ -467,7 +467,7 @@ impl Atelier {
             etape(&fin[0], &halo[1], b, b, pv),
             etape(&fin[1], &couleur_v, halo_vu, &calque_v, &prof),
         ];
-        let somme = (p.scene.flou_mouvement.unwrap_or(0.) > 0.).then(|| {
+        let somme = (p.scene.motion_blur_factor() > 0.).then(|| {
             let s = v(&texture(dev, l, h, SOMME, 1, CIBLE));
             let g = [
                 etape(&fin[0], &s, b, b, pv),
