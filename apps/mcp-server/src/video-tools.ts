@@ -53,7 +53,7 @@ const SPOT = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 const AREA = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1)]);
 
 export function registerVideoTools(server: McpServer): void {
-  server.tool('project_prepare_video', 'The person gives a video of themselves speaking and wants motion design around it: START HERE. Takes the silences out, keeps their real voice, cuts the picture in scenes, finds the second of each word, and writes a first film.mdsl that already plays (the person, live subtitles). The source file is never changed; run again with keep or remove to correct a cut. Answers with the passages (what is said, and when) and a picture ruled ten by ten, to read where the face is. Then get_skill mde/video-filmee, and draw what the person says.', {
+  server.tool('project_prepare_video', 'Prepare a talking-head video: strip silences, align words, split scenes, return 10x10 face-grid sheet, and draft film.mdsl (source untouched). Then call get_skill "mde/video-filmee".', {
     project, video: z.string().min(1).describe('Full path of the video on this computer, or its path in the project'),
     name: z.string().regex(/^[a-z0-9-]{1,40}$/).optional().describe('Short name of the files made; "moi" by default'),
     text: z.string().max(60_000).optional().describe('What is said, word for word, if the person has it: used for the spelling, and for the seconds when no listening program is there'),
@@ -84,7 +84,7 @@ export function registerVideoTools(server: McpServer): void {
     return [picture(planche), say({ ...rest, words, check: await checkSource(root), next: 'get_skill mde/video-filmee. Read the face on the picture (each square is a tenth), then draw what is said.' })];
   }));
 
-  server.tool('study_picture', 'Take a still picture apart WITHOUT drawing it again: the subject cut out, its silhouette, its outline, the lines inside, a triangle mesh, a pose skeleton with its angles, the dominant colours with their share and where each one is seen, enlarged details, and the emptiest places for a panel. First call with path alone, or with a rough subject box: the answer is a picture ruled ten by ten, the subject alone, and the mesh. Read the places on it, then call again with joints, features, face, and points in keep or leave if a part is wrong. All places go from 0 to 1 from the top left; an area is [x, y, width, height]. Writes medias/<name>/: sujet.png (the real pixels, clear around), silhouette.png and traits.png (white, to be tinted), fond.png (what is behind, the hole filled), detail-*.png, etude.json. Never use a script or another program for that.', {
+  server.tool('study_picture', 'Analyze a still image into medias/<name>/ (cutout, silhouette, outlines, mesh, pose skeleton, palette, details, etude.json) and return a 10x10 grid sheet to refine with keep/leave/joints/features (0..1 coords, [x,y,w,h]).', {
     project, path: z.string().min(1).describe('In the project: medias/portrait.jpg'),
     name: z.string().regex(/^[a-z0-9-]{1,40}$/).optional().describe('Of the folder made in medias/; that of the picture by default'),
     subject: AREA.optional().describe('Holds the whole subject, close to it. What is outside is taken as the background'),
@@ -102,7 +102,7 @@ export function registerVideoTools(server: McpServer): void {
       next: `Left: the picture, a line every tenth. Middle: the subject alone; a part missing or too much is corrected with keep and leave. Right: mesh, bones, details. In film.mdsl: data study ./${s.folder}/etude.json, then a component receives $data.study (outlines, mesh, skeleton, palette, features, quiet) and draws over ${s.folder}/sujet.png. The method: get_skill mde/image-etudiee.` })];
   }));
 
-  server.tool('study_video', 'Read how a video is made, to work in the same spirit: its cuts, its pace, its colours, its movement, and one picture of its shots. Nothing is copied from it. Writes donnees/style.json in the project (colors, rhythm, texts). In film.mdsl, declare it once with data style ./donnees/style.json, then read $data.style.colors.accent and the like: the whole look changes in one file. To keep what it teaches for other films: atelier_save, kind skill, one method for each idea. A local file only: the person downloads or records it themselves.', {
+  server.tool('study_video', 'Analyze a local reference video (cuts, pace, palette, text layout) into donnees/style.json for film.mdsl (`data style ./donnees/style.json`). Captures look, never content.', {
     project, video: z.string().min(1).describe('Full path of the video on this computer, or its path in the project'),
     from: z.number().min(0).optional(), to: z.number().positive().optional(),
   }, (a) => answer(async () => {

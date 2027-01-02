@@ -5,6 +5,7 @@
 | Situation | Engine | Commands |
 | --- | --- | --- |
 | Filmed story, brand film, silent film, custom visual, anything that needs its own staging | **Custom page**: components set in film.mdsl ([atelier.md](atelier.md)) and drawings made for this film ([page.md](page.md)) | `render-artistique.mjs` |
+| Pure declarative 2D scenes (`text`, `shape`, `mask`, `image`, `group`) | **`ms-2d` fast-path**: renders directly in Rust with zero Chromium (disabled when captions are on) | `render-artistique.mjs` |
 | Long documentary, many numbers and scenes | **Voiced film** `mde/v9` ([format.md](format.md)): places the objects and follows the words by itself | `mde8.mjs` |
 
 Limits of the voiced film: it needs a real narration (no fake silent track), its timeline spaces dates evenly, its charts have no tick marks, its diagrams stay small and its image credit is fixed at 22 px.
@@ -49,6 +50,7 @@ The preview is fast, the render is long: fix on the preview, render when it is g
 - Voiced film: `film_elements`, `film_check`, `film_preview`, `film_render`, `film_status`
 - Page: `validate_mde_strict`, `preview_mde_scenes`, `render_mde_project`, `audit_mp4_output`
 - Material: `web_search`, `read_webpage`, `search_stock_media`, `download_media`, `capture_webpage`, `search_icons`
+- Fast audio QA/iteration (no frame re-render): `preview_audio` (LUFS, peak, silences, hits), `remux_audio` (`-c:v copy` audio swap in ~1 s)
 
 On the command line, a job started by `film_render` does not survive the call: add `--follow`, or use `mde8 render`.
 

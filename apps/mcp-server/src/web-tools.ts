@@ -21,7 +21,7 @@ export function registerWebTools(server: McpServer, repo: string): void {
     url: z.string().url(), start: z.number().int().min(0).optional(), max_chars: z.number().int().min(200).max(40_000).optional(), links: z.boolean().optional().describe('Also list the links to other sites, such as the sources of an article'),
   }, ({ url, start, max_chars, links }) => answer(async () => [text({ ok: true, ...(await readPage(url, { ...(start ? { start } : {}), ...(max_chars ? { maxChars: max_chars } : {}), ...(links ? { links } : {}) })) })]));
 
-  server.tool('search_stock_media', 'Find free pictures, videos or sounds (Wikimedia Commons, Openverse, and Pexels when PEXELS_API_KEY is set). Shows small pictures to choose from. Saves nothing: use download_media.', {
+  server.tool('search_stock_media', 'Search free stock images/video/audio (Commons, Openverse, Pexels if keyed) with thumbnails; save with download_media.', {
     query: z.string().min(2).max(200), kind: z.enum(['image', 'video', 'audio']).optional(), source: z.enum(['commons', 'openverse', 'pexels']).optional(), limit: z.number().int().min(1).max(24).optional(), min_width: z.number().int().min(0).max(8000).optional(), pictures: z.boolean().optional().describe('false: text only'),
   }, ({ query, kind, source, limit, min_width, pictures }) => answer(async () => {
     const r = await searchMedia(query, { ...(kind ? { kind } : {}), ...(source ? { source } : {}), ...(limit ? { limit } : {}), ...(min_width !== undefined ? { minWidth: min_width } : {}) });
@@ -33,7 +33,7 @@ export function registerWebTools(server: McpServer, repo: string): void {
     ];
   }));
 
-  server.tool('download_media', 'Download one result of search_stock_media, with its licence card (.media.json). Ask the user first: name, source, size, licence. Never replaces a file. Then look at it and fill the fields listed in toFill.', {
+  server.tool('download_media', 'Download a search_stock_media item with its .media.json licence card (ask user first; never overwrites).', {
     id: z.string().min(5).max(400), out_dir: z.string().min(1), name: z.string().max(80).optional().describe('File name, without extension'), max_mb: z.number().positive().max(300).optional(),
   }, ({ id, out_dir, name, max_mb }) => answer(async () => {
     const d = await downloadMedia(id, { outDir: path.resolve(repo, out_dir), ...(name ? { name } : {}), ...(max_mb ? { maxMB: max_mb } : {}) });
