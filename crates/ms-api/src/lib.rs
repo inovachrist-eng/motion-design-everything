@@ -415,6 +415,46 @@ async fn compare_video_renders(
     }
 }
 
+/// Structured WebSocket payload emitted when a render reaches a terminal state.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RenderCompletedEvent {
+    pub film_id: String,
+    pub render_id: String,
+    pub status: String,
+    pub output_name: String,
+    pub error: Option<String>,
+}
+
+/// Wire envelope matching `LiveMessage`'s `{"type": ..., "data": ...}` format.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RenderCompletedEnvelope {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub data: RenderCompletedEvent,
+}
+
+/// Builds a `render_completed` push envelope when `render` is in a terminal state.
+pub fn build_render_completed_event(render: &ms_films::Render) -> Option<RenderCompletedEnvelope> {
+    let status = match render.status {
+        ms_films::types::RenderStatus::Done => "done",
+        ms_films::types::RenderStatus::Failed => "failed",
+        ms_films::types::RenderStatus::Cancelled => "cancelled",
+        ms_films::types::RenderStatus::Queued | ms_films::types::RenderStatus::Running => {
+            return None;
+        }
+    };
+    Some(RenderCompletedEnvelope {
+        kind: "render_completed".to_string(),
+        data: RenderCompletedEvent {
+            film_id: render.film_id.clone(),
+            render_id: render.id.clone(),
+            status: status.to_string(),
+            output_name: render.output_name.clone(),
+            error: render.error.clone(),
+        },
+    })
+}
+
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_ws(socket, state))
 }
@@ -422,6 +462,7 @@ async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl
 async fn handle_ws(mut socket: WebSocket, state: AppState) {
     let mut interval = tokio::time::interval(Duration::from_secs(2));
     let mut news = state.queue.watch();
+    let mut notified_renders = std::collections::HashSet::<String>::new();
     loop {
         let message = tokio::select! {
             _ = interval.tick() => {
@@ -452,6 +493,17 @@ async fn handle_ws(mut socket: WebSocket, state: AppState) {
         };
         if socket.send(Message::Text(text.into())).await.is_err() {
             break;
+        }
+        if let LiveMessage::Render(ref render) = message {
+            if let Some(done_evt) = build_render_completed_event(render) {
+                if notified_renders.insert(render.id.clone()) {
+                    if let Ok(done_text) = serde_json::to_string(&done_evt) {
+                        if socket.send(Message::Text(done_text.into())).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1053,5 +1105,94 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(missing_after_del.status(), StatusCode::NOT_FOUND);
+    }
+
+    fn sample_render(
+        status: ms_films::types::RenderStatus,
+        error: Option<&str>,
+    ) -> ms_films::Render {
+        ms_films::Render {
+            id: "r-42".into(),
+            film_id: "f-7".into(),
+            film_title: "Demo".into(),
+            profile: "draft".into(),
+            status,
+            priority: 0,
+            progress: 100,
+            step: "termine".into(),
+            scene: String::new(),
+            frame_index: None,
+            avg_ms_per_frame: None,
+            eta_sec: None,
+            output_name: "demo.mp4".into(),
+            error: error.map(str::to_owned),
+            created_at: "2027-01-01T00:00:00Z".into(),
+            started_at: Some("2027-01-01T00:00:01Z".into()),
+            finished_at: Some("2027-01-01T00:00:10Z".into()),
+        }
+    }
+
+    #[test]
+    fn render_completed_event_skips_non_terminal_statuses() {
+        assert!(build_render_completed_event(&sample_render(
+            ms_films::types::RenderStatus::Queued,
+            None
+        ))
+        .is_none());
+        assert!(build_render_completed_event(&sample_render(
+            ms_films::types::RenderStatus::Running,
+            None
+        ))
+        .is_none());
+    }
+
+    #[test]
+    fn render_completed_event_serializes_terminal_statuses() {
+        let done =
+            build_render_completed_event(&sample_render(ms_films::types::RenderStatus::Done, None))
+                .unwrap();
+        let json: serde_json::Value = serde_json::to_value(&done).unwrap();
+        assert_eq!(json["type"], "render_completed");
+        assert_eq!(json["data"]["film_id"], "f-7");
+        assert_eq!(json["data"]["render_id"], "r-42");
+        assert_eq!(json["data"]["status"], "done");
+        assert_eq!(json["data"]["output_name"], "demo.mp4");
+        assert!(json["data"]["error"].is_null());
+
+        let failed = build_render_completed_event(&sample_render(
+            ms_films::types::RenderStatus::Failed,
+            Some("encoder exited"),
+        ))
+        .unwrap();
+        let fjson: serde_json::Value = serde_json::to_value(&failed).unwrap();
+        assert_eq!(fjson["type"], "render_completed");
+        assert_eq!(fjson["data"]["status"], "failed");
+        assert_eq!(fjson["data"]["error"], "encoder exited");
+
+        let cancelled = build_render_completed_event(&sample_render(
+            ms_films::types::RenderStatus::Cancelled,
+            None,
+        ))
+        .unwrap();
+        let cjson: serde_json::Value = serde_json::to_value(&cancelled).unwrap();
+        assert_eq!(cjson["data"]["status"], "cancelled");
+    }
+
+    #[tokio::test]
+    async fn render_completed_event_from_broadcast_message() {
+        let (tx, mut rx) = tokio::sync::broadcast::channel::<LiveMessage>(4);
+        tx.send(LiveMessage::Render(sample_render(
+            ms_films::types::RenderStatus::Done,
+            None,
+        )))
+        .unwrap();
+        let msg = rx.recv().await.unwrap();
+        let LiveMessage::Render(render) = msg else {
+            panic!("expected LiveMessage::Render");
+        };
+        let env = build_render_completed_event(&render).unwrap();
+        assert_eq!(env.kind, "render_completed");
+        assert_eq!(env.data.render_id, "r-42");
+        assert_eq!(env.data.status, "done");
     }
 }

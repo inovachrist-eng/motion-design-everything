@@ -81,6 +81,11 @@ pub fn follow(mut news: Receiver<LiveMessage>, metrics: Arc<MetricsCollector>) {
             loop {
                 live.tick().await;
                 a.sample_ram();
+                if let Ok(Some(vram_mb)) =
+                    tokio::task::spawn_blocking(ms_metrics::vram::probe_used_vram_mb).await
+                {
+                    a.record_gpu_vram_mb(vram_mb);
+                }
                 a.flush();
             }
         });
