@@ -1,6 +1,7 @@
 //! Film folders, their pictures, and the single queue that renders them.
 
 pub mod atelier;
+pub mod brand;
 mod cut;
 pub mod ears;
 mod export;
