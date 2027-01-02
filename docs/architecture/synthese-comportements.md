@@ -49,7 +49,7 @@ A real, enormous typeface, a word that acts out its meaning, real blur, smooth v
 | 19 | Said in the description of `project_render` |
 | 20 | `project_share` |
 | 21, 22, 23 | `music` and `soundbeds` explained, `soundtrack` for a piece of music kept as is |
-| 24 | `impulsion-128`, with the map of its beats |
+| 24 | `impulse-128`, with the map of its beats |
 | 25 | `direction.bpm`; the components receive `film` and `temps` |
 | 26 | `trame-vivante` accepts a real photo. The wall has disappeared from the showreel |
 | 27, 28, 29 | Scenes replaced |

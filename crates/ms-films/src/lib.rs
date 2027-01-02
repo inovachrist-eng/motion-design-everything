@@ -1,6 +1,8 @@
 //! Film folders, their pictures, and the single queue that renders them.
 
 pub mod atelier;
+pub mod brand;
+pub mod catalog;
 mod cut;
 pub mod ears;
 mod export;
@@ -17,6 +19,9 @@ pub mod study;
 pub mod types;
 
 pub use atelier::Atelier;
+pub use catalog::{
+    thumbnail_timestamps, AudioPreset, FontPreset, HdriPreset, PbrPreset, StudioCatalog,
+};
 pub use journal::Journal;
 pub use library::Library;
 pub use places::Places;

@@ -8,15 +8,28 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const ENTRE_DEUX: u64 = 10 * 60;
 const FICHIER: &str = "mise-a-jour.json";
 
+/// Release channel chosen by the user.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Canal {
+    #[default]
+    Stable,
+    Beta,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(default)]
 pub struct Reglage {
-    /// Look for a new version when the window opens.
+    /// Look for a new version by itself, every `ENTRE_DEUX` seconds while the window is open.
     pub auto: bool,
     /// When it was last asked, in seconds since 1970.
     pub vu: u64,
     /// A version the person said "not now" to: it is not offered again by itself.
     pub ignoree: String,
+    /// Release channel (`stable` or `beta`).
+    pub canal: Canal,
+    /// Optional non-GitHub HTTPS base URL serving signed manifest, `.sig`, and `.pack`.
+    pub source_url: Option<String>,
 }
 impl Default for Reglage {
     fn default() -> Self {
@@ -24,6 +37,8 @@ impl Default for Reglage {
             auto: true,
             vu: 0,
             ignoree: String::new(),
+            canal: Canal::Stable,
+            source_url: None,
         }
     }
 }
@@ -56,6 +71,14 @@ impl Reglage {
             && std::env::var_os("MDE_SANS_MISE_A_JOUR").is_none()
             && maintenant.saturating_sub(self.vu) >= ENTRE_DEUX
     }
+    /// Effective custom mirror URL: `MDE_UPDATE_URL` env var takes precedence over `source_url`.
+    pub fn miroir(&self) -> Option<String> {
+        std::env::var("MDE_UPDATE_URL")
+            .ok()
+            .or_else(|| self.source_url.clone())
+            .map(|s| s.trim().trim_end_matches('/').to_owned())
+            .filter(|s| !s.is_empty())
+    }
 }
 
 #[cfg(test)]
@@ -81,9 +104,17 @@ mod tests {
             auto: false,
             vu: 7,
             ignoree: "0.8.0".into(),
+            canal: Canal::Beta,
+            source_url: Some("https://updates.example.com/motion-studio".into()),
         };
         r.ecris(&d).unwrap();
         assert_eq!(Reglage::lis(&d), r);
+        // Backwards compatibility with legacy 0.7.5/0.7.6 settings files without canal/source_url.
+        std::fs::write(d.join(FICHIER), r#"{"auto":true,"vu":42,"ignoree":""}"#).unwrap();
+        let legacy = Reglage::lis(&d);
+        assert_eq!(legacy.canal, Canal::Stable);
+        assert!(legacy.source_url.is_none());
+        assert_eq!(legacy.vu, 42);
         std::fs::write(d.join(FICHIER), "{pas du json").unwrap();
         assert_eq!(Reglage::lis(&d), Reglage::default());
         let _ = std::fs::remove_dir_all(&d);

@@ -38,7 +38,7 @@ const PARTS: u32 = 10;
 const POINTS_ENVOI: u32 = PARTS * 1920 * 1080;
 const PAS_FLOU: f32 = 7.;
 const PROCHE: f32 = 0.08;
-const NB_MATIERES: usize = 128;
+const NB_MATIERES: usize = crate::scene::MAX_MATERIALS + 1;
 
 /// Ce que la machine peut faire. L'image garde la même composition à chaque niveau.
 #[derive(Clone, Copy, Debug)]

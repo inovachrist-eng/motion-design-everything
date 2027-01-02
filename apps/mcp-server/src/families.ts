@@ -7,12 +7,12 @@ import { z } from 'zod';
 
 /** Read from top to bottom: the first that fits names the tool. */
 const FAMILIES: [string, RegExp][] = [
-  ['Film', /^(workspace|project_\w+)$/],
+  ['Film', /^(workspace|project_\w+|studio_presets)$/],
   ['Atelier', /^atelier_/],
   ['Method', /^(get_skill|list_skills|more_tools)$/],
   ['Long narrated film', /^film_/],
   ['Media', /^(web_search|read_webpage|capture_webpage|search_stock_media|download_media|search_icons|extract_video_audio|study_video|study_picture)$/],
-  ['Sound', /^(list_voices|generate_voiceover|analyze_rhythm|check_sound|check_film_sound|sound_find|sound_keep|sound_make)$/],
+  ['Sound', /^(list_voices|generate_voiceover|analyze_rhythm|check_sound|check_film_sound|preview_audio|remux_audio|sound_find|sound_keep|sound_make)$/],
   ['Check', /^(audit_mp4_output|get_system_metrics|compare_performance|generate_optimization_report)$/],
   ['Old database, not needed for a film', /^(list_workspaces|create_workspace|list_projects|create_project|scan_external_project|create_video|create_scene|render_video|get_render_status|cancel_render|list_renders|search_components)$/],
 ];
@@ -21,7 +21,7 @@ const OLDER = 'Direct work on a .mdsl file, from the source code';
 export const familyOf = (tool: string): string => FAMILIES.find(([, is]) => is.test(tool))?.[0] ?? OLDER;
 
 /** What a film needs. The rest waits behind `more_tools` when the person chose the light mode. */
-const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|export|prepare_video|geo)|atelier_(search|use|save|feedback)|get_skill|check_sound|sound_find|sound_keep|analyze_rhythm|study_video|study_picture|search_stock_media|download_media|more_tools)$/;
+const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|export|prepare_video|geo)|studio_presets|atelier_(search|use|save|feedback)|get_skill|check_sound|check_film_sound|preview_audio|remux_audio|audit_mp4_output|search_icons|sound_find|sound_keep|analyze_rhythm|study_video|study_picture|search_stock_media|download_media|more_tools)$/;
 export const isLight = (): boolean => process.env.MDE_OUTILS === 'film';
 
 type Kept = { enable(): void; disable(): void };
@@ -61,20 +61,48 @@ function familiesStateFile(): string {
   return path.join(dir, 'mcp-families.json');
 }
 
-function loadUnlockedFamilies(): Set<string> {
+/**
+ * A family unlocked by `more_tools` stays open across a restart of the server during the same work, then closes
+ * again: kept for ever, one curious AI would have opened every family for every film after it, and the light mode
+ * would cost all the tools at each question again.
+ */
+export const UNLOCK_KEEP_MS = 3 * 60 * 60 * 1000;
+
+const isFreshTimestamp = (at: unknown, now: number): at is number =>
+  typeof at === 'number' && Number.isFinite(at) && now - at >= 0 && now - at < UNLOCK_KEEP_MS;
+
+function loadUnlockedFamilies(now = Date.now()): Map<string, number> {
   try {
-    const raw = fs.readFileSync(familiesStateFile(), 'utf8');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return new Set(parsed.filter((x): x is string => typeof x === 'string'));
+    const parsed = JSON.parse(fs.readFileSync(familiesStateFile(), 'utf8')) as unknown;
+    // { "Sound": 1767196800000, … }: when each was opened. The list of 0.7.6 had no time: it has expired.
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const entries: [string, number][] = [];
+      for (const [name, at] of Object.entries(parsed as Record<string, unknown>)) {
+        if (isFreshTimestamp(at, now)) entries.push([name, at]);
+      }
+      return new Map(entries);
+    }
   } catch { /* missing or unreadable state file is non-fatal */ }
-  return new Set();
+  return new Map();
 }
 
-function saveUnlockedFamilies(unlocked: Set<string>): void {
+function saveUnlockedFamilies(unlocked: Map<string, number>, now = Date.now()): void {
   try {
     const file = familiesStateFile();
+    let kept: Record<string, unknown> = {};
+    try {
+      const old = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown;
+      if (old && typeof old === 'object' && !Array.isArray(old)) kept = old as Record<string, unknown>;
+    } catch { /* first save */ }
+    const fresh: Record<string, number> = {};
+    for (const [name, at] of Object.entries(kept)) {
+      if (isFreshTimestamp(at, now)) fresh[name] = at;
+    }
+    for (const [name, at] of unlocked) {
+      if (isFreshTimestamp(at, now) && !(name in fresh)) fresh[name] = at;
+    }
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify([...unlocked].sort()), 'utf8');
+    fs.writeFileSync(file, JSON.stringify(fresh), 'utf8');
   } catch { /* best-effort persistence */ }
 }
 
@@ -103,12 +131,13 @@ export function nameFamilies(server: McpServer): () => void {
       }
     }
     const list = () => Object.fromEntries(waiting);
-    server.tool('more_tools', `Only the tools of a film are shown; all the others are one call away. Without family: their names. With family (${[...waiting.keys()].join(' | ')}): they are added to your tools.`, { family: z.string().optional() }, ({ family }) => {
+    server.tool('more_tools', `List or unlock other tool families: ${[...waiting.keys()].join(' | ')}.`, { family: z.string().optional() }, ({ family }) => {
       const names = family === undefined ? undefined : waiting.get(family);
       names?.forEach((n) => made.get(n)!.enable());
       if (family && names?.length) {
-        unlocked.add(family);
-        saveUnlockedFamilies(unlocked);
+        const now = Date.now();
+        if (!unlocked.has(family)) unlocked.set(family, now);
+        saveUnlockedFamilies(unlocked, now);
         (server as { server?: { sendToolListChanged?: () => void } }).server?.sendToolListChanged?.();
         const schemas = Object.fromEntries(names.map((n) => [n, info.get(n) ?? { description: '', params: {} }]));
         return { content: [{ type: 'text' as const, text: JSON.stringify({ added: names, schemas }) }] };

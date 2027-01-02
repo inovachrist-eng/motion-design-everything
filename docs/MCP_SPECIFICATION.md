@@ -39,6 +39,14 @@
 - Strict path control through the `ms-core` allowlist.
 - Configurable timeouts per tool + cancellation support (`AbortSignal` → `cancel_render`).
 - Structured logging of each MCP call (tool, duration, response size, success/error) in `agent_sessions`.
+- Every tool is listed with its class in `schemas/mcp-tools.txt` (`free`, `note`, `ask`): the window asks before a tool that is not there (`crates/ms-agents/src/permis.rs`), and `tools-list.test.ts` fails when a tool is added to the server without its line.
+- `analyze_fft` writes its spectrum only in a `.json` of data (`donnees/audio-fft.json` by default): never `film.json`, `film.mdsl`, the promises or what the program keeps (`refuseWhatIsNotWritten`).
+- `project_read` and `project_write` refuse program-generated files (`film.json`, `film.old-*.json`, `.film.json.sha256`, and `<name>.` variants), including Windows `:stream` ADS suffixes and trailing dots/spaces (`isProgramFile`).
+- `project_write` runs `tsc --noEmit` on written `.ts`/`.tsx` files when TypeScript is installed, returning line/column errors cleanly inside `ts_errors` and `film.errors`.
+- `atelier_search` returns validated library items by default; pass `include_candidates: true` to explore ungeneralized `candidat` prototypes.
+- `preview_audio` analyzes audio tracks without rendering video; `remux_audio` swaps audio into an existing MP4 via `-c:v copy` without re-rendering frames.
+- Essential film QA tools (`preview_audio`, `remux_audio`, `check_film_sound`, `audit_mp4_output`, `search_icons`) are exposed directly in light mode (`FOR_A_FILM`).
+- Light mode: a family opened with `more_tools` keeps its own 3-hour expiry timestamp across a restart of the server (`mcp-families.json` in the data folder; unlocking another family does not extend earlier ones, and expired or future clock-skew timestamps are pruned), then closes by itself. Kept for ever, it gave every later film all the tools at each question.
 
 
 ## MDE v5 Agent-First Extensions
@@ -139,3 +147,18 @@ A linked memory, shared by all the projects. The lists are short: the AI opens i
 - `project_render_status` and `project_export` cap `wait_sec` at `150 s` (recommended `110 s`) with compact progress fields.
 - `check_sound` removes the 16-hit cap (512 max), detects `t = 0.0 s` hits, checks true peak `> -1.0 dBTP`, and includes per-scene `cues`.
 - `GET /api/videos/{video_id}/compare` falls back to modern `film_renders` when no legacy `videos` row exists.
+- Starter atelier components, scripts, styles, prop keys, and gesture values use canonical English IDs only; legacy French aliases are rejected with the canonical English name.
+- `GET /api/catalog` serves the built-in curated studio assets catalog (16 font pairings, 15 physical PBR material presets, 12 HDRI lighting presets, and CC0 SFX/WAV stem metadata), supporting optional `?kind=fonts|pbr|hdri|audio&q=...` filtering.
+
+### Brand Packs REST API (0.7.7)
+
+- `GET /api/brands`: lists the four built-in starter Brand Packs (`tech-dark`, `editorial-light`, `saas-clean`, `luxury-gold`) plus custom packs stored under `<data_dir>/brands/<id>.json`.
+- `GET /api/brands/{id}`: returns the Brand Pack along with its generated English MDSL `mdsl_direction` block (`direction { ... }`).
+- `POST /api/brands`: validates (strict slug ID, hex palette colors, safe typography names) and persists a custom Brand Pack; refuses overwriting built-in packs with HTTP `400`.
+- `DELETE /api/brands/{id}`: deletes a custom Brand Pack; refuses deleting built-in packs with HTTP `400` and rejects path-traversal IDs with HTTP `400`.
+
+### Token Economy & `studio_presets` (0.7.7)
+
+- `studio_presets` (`FOR_A_FILM` light mode, `free` in `schemas/mcp-tools.txt`): compact tool querying `/api/brands` (`kind: 'brands'`) or `/api/catalog` (`kind: 'fonts' | 'pbr' | 'hdri' | 'audio'`) with optional `query` and `limit` (default `8`, max `20`).
+- Light-mode descriptions (`MDE_OUTILS=film`) are tightened to cut per-turn prompt overhead while preserving required semantics.
+- Permanent CI guard in `apps/mcp-server/src/server.test.ts` enforces `MDE_OUTILS=film` tool count `<= 34` and caps total serialized tool names, descriptions, and parameter names.

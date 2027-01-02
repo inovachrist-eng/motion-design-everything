@@ -65,6 +65,8 @@ pub struct Nouveautes {
     manuel: bool,
     /// Dedicated waiting overlay shown during download/restart.
     plein_ecran: bool,
+    /// Why the last automatic check failed: said quietly in the status bar, never in a window.
+    faute_auto: Option<String>,
 }
 
 fn mo(o: u64) -> String {
@@ -115,7 +117,15 @@ impl Nouveautes {
             .map(Path::to_path_buf);
         let etat = match dossier.as_deref().and_then(offre::prete) {
             Some(v) if !v.is_empty() => Etat::Prete(v),
-            _ => Etat::Rien,
+            _ => {
+                // Confirm the booted updated version is healthy and clear `.essai-demarrage` + `.ancien`.
+                if let Some(d) = dossier.as_deref() {
+                    if let Err(e) = ms_maj::place::valide_demarrage(d) {
+                        tracing::warn!(error = %e, "updates: could not finalize startup validation");
+                    }
+                }
+                Etat::Rien
+            }
         };
         Self {
             etat,
@@ -129,6 +139,7 @@ impl Nouveautes {
             cache: false,
             manuel: false,
             plein_ecran: false,
+            faute_auto: None,
         }
     }
 
@@ -150,9 +161,20 @@ impl Nouveautes {
         self.etat = Etat::Cherche;
         (self.cache, self.manuel) = (false, manuel);
         let (envoi, recu) = channel();
-        let (ici, dossier, ctx) = (self.ici.clone(), self.dossier.clone(), ctx.clone());
+        let (ici, dossier, canal, miroir, ctx) = (
+            self.ici.clone(),
+            self.dossier.clone(),
+            self.reglage.canal,
+            self.reglage.miroir(),
+            ctx.clone(),
+        );
         std::thread::spawn(move || {
-            let _ = envoi.send(Message::Trouve(offre::cherche(&ici, dossier.as_deref())));
+            let _ = envoi.send(Message::Trouve(offre::cherche_avec_source(
+                &ici,
+                dossier.as_deref(),
+                canal,
+                miroir.as_deref(),
+            )));
             ctx.request_repaint();
         });
         self.recu = Some(recu);
@@ -191,6 +213,20 @@ impl Nouveautes {
                     Message::Trouve(r) => {
                         self.reglage.vu = maintenant();
                         let _ = self.reglage.ecris(&self.donnees);
+                        self.faute_auto = match &r {
+                            Err(e) => {
+                                let genre = ms_maj::github::genre_erreur(e);
+                                tracing::warn!(
+                                    etape = "verification",
+                                    manuel = self.manuel,
+                                    genre,
+                                    erreur = %e,
+                                    "updates: check failed"
+                                );
+                                (!self.manuel).then(|| e.clone())
+                            }
+                            Ok(_) => None,
+                        };
                         self.etat = match r {
                             Ok(Offre::AJour) if self.manuel => Etat::AJour,
                             Ok(Offre::AJour) => Etat::Rien,
@@ -199,11 +235,8 @@ impl Nouveautes {
                                 "GitHub n’a pas pu être lu ({e}). Réessaie plus tard.",
                                 "GitHub could not be read ({e}). Try again later."
                             )),
-                            // Without the network nothing is said at the start: it is asked again later.
-                            Err(e) => {
-                                tracing::info!("updates: {e}");
-                                Etat::Rien
-                            }
+                            // Said quietly in the status bar (`faute_auto`), asked again later.
+                            Err(_) => Etat::Rien,
                         };
                     }
                     Message::Avance(f, t) => {
@@ -528,6 +561,41 @@ impl Nouveautes {
                     }
                 });
             });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(phrase(l("Canal", "Channel"), 13.0, t.doux));
+                for (c, nom) in [
+                    (ms_maj::reglage::Canal::Stable, "Stable"),
+                    (ms_maj::reglage::Canal::Beta, "Beta"),
+                ] {
+                    if puce(ui, "", nom, self.reglage.canal == c, t).clicked()
+                        && self.reglage.canal != c
+                    {
+                        self.reglage.canal = c;
+                        let _ = self.reglage.ecris(&self.donnees);
+                    }
+                }
+                ui.add_space(10.0);
+                let mut mirror = self.reglage.source_url.clone().unwrap_or_default();
+                ui.label(phrase(l("Miroir HTTPS", "HTTPS mirror"), 12.5, t.doux));
+                let edit = egui::TextEdit::singleline(&mut mirror)
+                    .hint_text("https://…")
+                    .desired_width(220.0);
+                if ui.add(edit).changed() {
+                    let trimmed = mirror.trim();
+                    self.reglage.source_url = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+                    let _ = self.reglage.ecris(&self.donnees);
+                }
+            });
+            if let (Etat::Rien, Some(e)) = (&self.etat, &self.faute_auto) {
+                ui.label(phrase(
+                    &dis!(
+                        "Dernière vérification automatique : {e}",
+                        "Last automatic check: {e}"
+                    ),
+                    12.5,
+                    t.doux,
+                ));
+            }
             self.contenu(ui, &ctx, occupe, false, t);
         });
     }
@@ -552,6 +620,25 @@ impl Nouveautes {
                 true,
             )),
             Etat::Repart => Some((l("Redémarrage…", "Restarting…").to_owned(), true)),
+            // A check that failed by itself: a quiet word, a click opens the settings where "Chercher maintenant"
+            // says why in full. Until 0.7.6 this failure went to the log alone.
+            Etat::Rien => self.faute_auto.as_ref().map(|e| {
+                let court = match ms_maj::github::genre_erreur(e) {
+                    "cert_refused" => l(
+                        "Mises à jour : certificat refusé",
+                        "Updates: certificate refused",
+                    ),
+                    "rate_limited" => l(
+                        "Mises à jour : GitHub limite, plus tard",
+                        "Updates: GitHub limit, later",
+                    ),
+                    _ => l(
+                        "Mises à jour : vérification impossible",
+                        "Updates: check failed",
+                    ),
+                };
+                (court.to_owned(), false)
+            }),
             _ => None,
         }
     }
@@ -844,5 +931,153 @@ impl Nouveautes {
 
     pub fn version(&self) -> &str {
         &self.ici
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A window that runs version 0.7.5, with its settings in a folder of its own, and a hand on the messages
+    /// the thread at work would send.
+    fn fenetre(nom: &str) -> (Nouveautes, PathBuf) {
+        let donnees =
+            std::env::temp_dir().join(format!("ms-nouvelle-{nom}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&donnees);
+        let (_envoi, recu) = channel::<Message>();
+        let n = Nouveautes {
+            etat: Etat::Rien,
+            reglage: Reglage::default(),
+            donnees: donnees.clone(),
+            dossier: Some(donnees.join("programme")),
+            ici: "0.7.5".into(),
+            recu: Some(recu),
+            stop: Arc::new(AtomicBool::new(false)),
+            notes: false,
+            cache: false,
+            manuel: false,
+            plein_ecran: false,
+            faute_auto: None,
+        };
+        (n, donnees)
+    }
+    fn nouvelle(v: &str) -> Nouvelle {
+        Nouvelle {
+            version: v.into(),
+            notes: "notes".into(),
+            page: "https://example.invalid/release".into(),
+            maniere: Maniere::Page(Pourquoi::SansListe),
+            source_miroir: None,
+        }
+    }
+    /// Gives the messages to the window, as the drawing of a frame does. `pilote`: no check by itself.
+    fn recois(n: &mut Nouveautes, m: Message) {
+        let (e, r) = channel();
+        e.send(m).unwrap();
+        n.recu = Some(r);
+        n.recois(&egui::Context::default(), true);
+    }
+
+    #[test]
+    fn up_to_date_is_said_only_when_the_person_asked_and_the_time_is_kept() {
+        let (mut n, d) = fenetre("a-jour");
+        recois(&mut n, Message::Trouve(Ok(Offre::AJour)));
+        assert!(matches!(n.etat, Etat::Rien));
+        assert!(
+            Reglage::lis(&d).vu > 0,
+            "the time of the question is written"
+        );
+        n.manuel = true;
+        recois(&mut n, Message::Trouve(Ok(Offre::AJour)));
+        assert!(matches!(n.etat, Etat::AJour));
+        assert!(!n.a_montrer());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn without_the_network_nothing_is_said_unless_asked() {
+        let (mut n, d) = fenetre("reseau");
+        recois(&mut n, Message::Trouve(Err("pas de réseau".into())));
+        assert!(matches!(n.etat, Etat::Rien));
+        n.manuel = true;
+        recois(&mut n, Message::Trouve(Err("pas de réseau".into())));
+        assert!(matches!(&n.etat, Etat::Faute(m) if m.contains("pas de réseau")));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_new_version_is_shown_unless_the_person_said_not_now_to_it() {
+        let (mut n, d) = fenetre("ignoree");
+        recois(
+            &mut n,
+            Message::Trouve(Ok(Offre::Nouvelle(nouvelle("0.7.6")))),
+        );
+        assert!(matches!(&n.etat, Etat::Dispo(v) if v.version == "0.7.6"));
+        assert!(n.a_montrer());
+        assert!(n.resume_pied().is_some_and(|(m, _)| m.contains("0.7.6")));
+        n.reglage.ignoree = "0.7.6".into();
+        assert!(!n.a_montrer());
+        assert!(n.resume_pied().is_none());
+        // A newer one than the ignored one is shown again.
+        recois(
+            &mut n,
+            Message::Trouve(Ok(Offre::Nouvelle(nouvelle("0.7.7")))),
+        );
+        assert!(n.a_montrer());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_download_moves_forward_then_waits_for_the_restart() {
+        let (mut n, d) = fenetre("telecharge");
+        n.etat = Etat::Telecharge {
+            n: Box::new(nouvelle("0.7.6")),
+            fait: 0,
+            total: 0,
+        };
+        n.plein_ecran = true;
+        recois(&mut n, Message::Avance(25, 100));
+        assert!(n.resume_pied().is_some_and(|(m, _)| m.contains("25")));
+        // A search asked in the middle changes nothing: no second thread.
+        n.cherche(&egui::Context::default(), true);
+        assert!(matches!(
+            n.etat,
+            Etat::Telecharge {
+                fait: 25,
+                total: 100,
+                ..
+            }
+        ));
+        recois(&mut n, Message::Fini(Ok("0.7.6".into())));
+        assert!(matches!(&n.etat, Etat::Prete(v) if v == "0.7.6"));
+        assert!(n.ouvre_attente() && n.a_montrer());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_stopped_download_offers_the_version_again_and_a_failed_one_says_why() {
+        let (mut n, d) = fenetre("echec");
+        n.etat = Etat::Telecharge {
+            n: Box::new(nouvelle("0.7.6")),
+            fait: 10,
+            total: 100,
+        };
+        n.plein_ecran = true;
+        recois(&mut n, Message::Fini(Err(ms_maj::prepare::ARRETE.into())));
+        assert!(matches!(&n.etat, Etat::Dispo(v) if v.version == "0.7.6"));
+        assert!(!n.plein_ecran);
+
+        n.etat = Etat::Telecharge {
+            n: Box::new(nouvelle("0.7.6")),
+            fait: 10,
+            total: 100,
+        };
+        n.plein_ecran = true;
+        recois(&mut n, Message::Fini(Err("empreinte fausse".into())));
+        assert!(
+            matches!(&n.etat, Etat::Faute(m) if m.contains("empreinte fausse") && m.contains("0.7.5"))
+        );
+        assert!(!n.plein_ecran && !n.ouvre_attente());
+        let _ = std::fs::remove_dir_all(d);
     }
 }

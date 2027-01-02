@@ -97,7 +97,7 @@ The long specifications pasted into those messages are not repeated line by line
 
 | Request | State | Proof, or what is missing |
 | --- | --- | --- |
-| Audit first, then the 22 points | **Done**, three partly | The table, point by point: [AUDIT_0.5.1.md](../../AUDIT_0.5.1.md), section 7 |
+| Audit first, then the 22 points | **Done**, three partly | The table, point by point: [AUDIT_0.5.1.md](../archives/AUDIT_0.5.1.md), section 7 |
 | A page where your AI analyses a video and creates skills in the atelier | **Done** | Page Inspiration. A link to a site is not taken yet: a file only |
 | The portal removed, on the PC and in the repository | **Done** | Its three last pages are in the window |
 | The test: a painting analysed by a surveillance camera, as a GIF and an MP4 | **Done** | Made by Claude Code with the tools of Motion Studio, not by an AI in the window |

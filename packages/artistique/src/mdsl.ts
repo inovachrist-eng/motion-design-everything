@@ -142,7 +142,7 @@ function item(name: string, first: string, o: Obj, depth: number): string {
   return inside.length && !short.includes('\n') && short.length <= 80 && !timed ? `${pad(depth)}${head} { ${short} }` : block(head, inside, depth);
 }
 
-/** One layer: `layer sous-titres { … }`, its props written straight in it. */
+/** One layer: `layer subtitles { … }`, its props written straight in it. */
 export function layerToMdsl(layer: Obj, depth = 0): string {
   return layerOut(englishLayer(layer), depth);
 }

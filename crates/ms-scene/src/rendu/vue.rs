@@ -101,7 +101,7 @@ impl Atelier {
     /// Dessine l'instant `t`. L'image est lue plus tard, pendant que la suivante se dessine.
     /// Avec `flou_mouvement`, ce qui bouge est la moyenne de plusieurs instants ; ce qui ne bouge pas n'en coûte qu'un.
     pub fn dessine(&mut self, c: &Carte, t: f32) {
-        let pose = self.p.scene.flou_mouvement.unwrap_or(0.).clamp(0., 1.) / self.ips.max(1.);
+        let pose = self.p.scene.motion_blur_factor() / self.ips.max(1.);
         let compte = |d: f32| ((d / PAS_FLOU).ceil() as u32).clamp(1, PARTS);
         let [n, tous] = if self.somme.is_some() {
             self.bouge(t - pose / 2., t + pose / 2.).map(compte)
@@ -162,7 +162,7 @@ impl Atelier {
         let voit = |vp: Mat4, o: Oeil| {
             let (plans, petit) = (plans_de(vp), pixel(self.h, &o));
             move |c: Vec3, r: f32| {
-                plans.iter().all(|f| f.dot(c.extend(1.)) > -r) && r > petit * (c - o.ro).length()
+                crate::scene::is_sphere_in_frustum(&plans, c, r) && r > petit * (c - o.ro).length()
             }
         };
         let (vu_a, vu_b) = (voit(va, oa), voit(vb, ob));
@@ -279,8 +279,6 @@ pub(super) fn cascade(
         -q.z + r + 20.,
     ) * v
 }
-pub(super) fn plans_de(m: Mat4) -> [Vec4; 5] {
-    let l = [m.row(0), m.row(1), m.row(2), m.row(3)];
-    [l[3] + l[0], l[3] - l[0], l[3] + l[1], l[3] - l[1], l[2]]
-        .map(|p| p / p.truncate().length().max(1e-6))
+pub(super) fn plans_de(m: Mat4) -> [Vec4; 6] {
+    crate::scene::frustum_planes(m)
 }

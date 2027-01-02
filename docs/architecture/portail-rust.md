@@ -27,7 +27,7 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | --- | --- |
 | Home, each film as a glass folder | Written |
 | Workspace: the film takes the space, the chat bar is at the bottom | Written |
-| Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end | Written. The recorded voice does not follow the shots |
+| Editing on request: timeline, move, duplicate, shorten, remove a shot, pull its end, auto-fold sidebar in Montage (restored on exit), clickable layer selection synced between timeline & scene panel with Layer Inspector (keyframe/lock/mute indicators and actions), per-track M/S/L pills + global audio gain readout, isolated `MM:SS.d` timecode, active shot badge, quick zoom (`-` / `Fit` / `+`), audio mute toggle, atomic `edition.rs` command contract & undo/redo, P1 `panneaux.rs` panels under `Volet::Courbes` (Keyframe/Graph Editor with `Linear`/`EaseInOut` curve preview backed by `EditionState`, Color Grading & Look with `Neutral`/`Cinematic`/`Warm`/`Noir` presets & `to_mdsl_snippet()`, collapsible Transform & Effects (`Transform2D`, `BlendMode`), Shape & Mask (`MaskSpec`, `MaskShape`), and Text Animator (`TextAnimatorSpec`, `TextSplit`, `TextPreset`) sections with MDSL copy/reset, 4-bus Audio Mixer `Voice`/`Music`/`SFX`/`Master` in `-48..+6 dB` with mute/solo, and compact live Render Queue summary from `Suivi`) | Written. The recorded voice does not follow the shots |
 | Chat: thinking, steps, sub-agents, permission, connection | Written. Tried with Antigravity on 29 December 2026: a title from the atelier added in 33 s, one permission asked |
 | Models page: 29 AIs, keys, exact model, usage | Written. The real Antigravity gave its 8 models and accepted the change |
 | "Tools of the AI" page: skills, MCP servers, plugins, automatic steps | Written (`outils.rs`). Skills and servers not yet tried with a real AI at work on a film |
@@ -46,7 +46,7 @@ The tool is **egui** (`eframe` 0.38.1). Slint was not measured: the comparison p
 | Files dropped in the bar, effort in one click | Written (`jointes.rs`, `barre.rs`) |
 | Dictation | Written (`micro.rs`, `ms-films/src/ears.rs`). Real speech not tried yet |
 | An address of one's own, usage by AI, model and project | Written (`modeles.rs`) |
-| Window in `ms-runtime`, closing to the hidden icon | Written (`bureau.rs`, `tray.rs`) |
+| Window in `ms-runtime`, closing to the hidden icon, startup rollback check (`marque_tentative_ou_restaure`) | Written (`bureau.rs`, `tray.rs`, `main.rs`) |
 | Linux | Built and tested on GitHub's machines. The window opens there on Ubuntu 22.04 and 24.04, on a virtual screen. It needs `libxkbcommon-x11-0`, which GNOME and KDE already bring. Not seen on a real Linux desktop |
 
 The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.rs`, `service.rs`), a single language of events. Antigravity speaks ACP with `agy acp`, checked on the PC up to its connection request.
@@ -61,14 +61,15 @@ The AIs are in `crates/ms-agents`, without a window: two ways of speaking (`acp.
 
 The question names the file and the reason. `..`, capitals, links and shell commands (`echo >`, `Set-Content`, `cp`, `mv`…) lead to the same question, and "always allow" of the AI's program is not offered for these files. A script whose code is not visible in the command is asked as before, without naming the file. What an AI's program does without announcing it to the window cannot be stopped here.
 
-**The automatic steps** (`harnais.rs`). After a change of `film.mdsl`, or of a drawing beside it, the film is compiled, then `validate-mde.mjs` reads it in about a second (measured). A refusal goes back to the AI, two times at most. Repairing a failed video and reading the film again cost tokens: they are off until the person switches them on.
+**The automatic steps** (`harnais.rs`). After a change of `film.mdsl`, or of a drawing beside it, the film is compiled, then `validate-mde.mjs` reads it in about a second (measured). A refusal goes back to the AI, two times at most. Identical `error` message+suggestion pairs are deduplicated into one compact `(xN)` line listing affected locations (up to 8 distinct locations inline) and capped at 2,400 characters. `Harnais` also tracks the normalized fault signature (`derniere_faute`, reset by `demande()` or a passing check) and stops auto-retrying immediately if a subsequent round reproduces the exact same fault. Repairing a failed video and reading the film again cost tokens: they are off until the person switches them on.
 
 **Fewer tokens** (`service.rs`, `mains.rs`). At each step, an AI reads the whole conversation again.
+- Before hard truncation, `dedupe_repeated_reads` elides older duplicate results (> 300 characters) for identical read-only tool calls (`project_read`, `get_skill`, `Read`, `lire_fichier`, `voir_film`, canonicalized by JSON arguments) with a 1-line compact stub, keeping the newest copy intact.
 - What was read or written long ago is replaced by its first words once the conversation passes 120,000 characters, or 55% of a smaller memory. It is done by half and in one go, so the start stays the same in between and the services that keep it charge less for it.
 - One result never takes more than half of the room left.
 - `voir_outils` gives names and one sentence, and the shape of a tool only when asked: 2,140 characters instead of 44,421 for the tools of Motion Studio (measured).
 - Its own server starts in its light mode, `MDE_OUTILS=film`: 20 tools shown, the others one call away.
-- The atelier is searched with the words of each request. What fits well is named, three things at most, and `prendre_atelier` copies it into the film. In `0.7.1`, `finition` is excluded automatically on films using `scene-3d` / `scene-hdr`, ungeneralized single-project `candidat` items are down-ranked, and the assistant prompt explicitly allows `.tsx`, `.wgsl`, and `donnees/*.json` alongside `film.mdsl`.
+- The atelier is searched with the words of each request. What fits well is named, three things at most, and `prendre_atelier` copies it into the film. In `0.7.1`, `finish` (formerly `finition`) is excluded automatically on films using `scene-3d` / `scene-hdr`, ungeneralized single-project `candidat` items are down-ranked, and the assistant prompt explicitly allows `.tsx`, `.wgsl`, and `donnees/*.json` alongside `film.mdsl`.
 - Under 12,000 tokens of memory, the gauge says how to enlarge it.
 
 **"Se connecter"** (Connect) (`porte.rs`, `pose.rs`). If the brand's program is missing, the application takes the official package on npm, at the version named by the main package, checks its SHA-512 fingerprint, then stores it in `ia/` in the data folder. Without a correct fingerprint, nothing is kept. The program then opens the browser; only "connected" comes back to the application. It stops with the window. There is no update of these programs yet.
@@ -162,6 +163,12 @@ Not done yet: one name for the program on screen and in the README ("Motion Stud
 - **Adaptive Smart Preview** (`lecteur.rs`, `images.rs`, `ecran.rs`): `Auto / Proxy / HD` mode toggle with `<= 640 px` proxy frames during playback/scrubbing and HD frames on pause/settle.
 - **Atelier redesign & remote plugin catalog** (`atelier.rs`, `outils.rs`, `ms-agents/src/catalogue.rs`): elevated card grid, structured inspector, and SHA-256-verified `.tar.gz` catalog installation (`MDE_PLUGIN_CATALOGUE_URL`, cached in `catalogue.json`).
 
+## 0.7.7: what the AI of the window may do
+
+- **An unknown tool of Motion Studio waits for a yes** (`permis::outil`). Each tool of the server has its class in `schemas/mcp-tools.txt` (`free`, `note`, `ask`), read by the window and checked against the server by `apps/mcp-server/src/tools-list.test.ts`: a new tool that is not written there asks before it runs.
+- **Plugins only over `https://`** (`catalogue::adresse_sure`): in plain `http://` anyone on the network could change the list, and with it the fingerprint the archive is checked against.
+- **Ed25519 signature verification for the plugin catalog** (`catalogue::verifie_signature`, `catalogue::cle_depuis`, `catalogue::parse_catalogue_verifie`, `catalogue::cherche_catalogue_avec_cle`): mirrors `crates/ms-maj/src/cle.rs`. Whenever a public key is configured (`MDE_PLUGIN_CATALOGUE_PUBKEY`, `MDE_PLUGIN_CATALOGUE_PUBKEY_FILE`, or passed explicitly), fetching a remote catalog requires a valid detached `.sig` base64 signature over the exact raw JSON bytes; missing, malformed, wrong-key, or tampered catalogs (and invalid configured keys) are rejected.
+
 ## Ideas taken from "Aqui Studio"
 
 Video shown by the person: an editing application made by a creator, connected to his AI subscription.
@@ -185,3 +192,8 @@ Video shown by the person: an editing application made by a creator, connected t
 ## Updates
 
 From the next release on: `nouvelle.rs` shows a band at the top of the first page when GitHub has a newer version, downloads only the changed files, and restarts into it. The settings have a row "Mises à jour". The work is in `crates/ms-maj`; see [mise-a-jour.md](mise-a-jour.md).
+
+## Observability & live profiling
+
+- `sessions.rs` adds `App` / `System` / `All` flamegraph scope toggles, 4 base live summary cards (Duration, Peak RAM / GPU, Warnings / Errors, Redraws / Exports / SQL) plus optional bilingual P50/P95/P99 frame-time and peak VRAM cards rendered only when present, 2-second auto-refresh while a session is `RUNNING`, and an explicit waiting state before the first flush.
+- `fenetre.rs` reports the selected `wgpu` adapter (`backend`, `name`, `device_type`) and frame redraw count via `ms_app::set_session_observers`, and wraps `Fenetre::ui` in an `ms_app::frame_ui` tracing span (whose duration feeds `ActiveSession::record_frame_ms` in `crates/ms-runtime/src/diary.rs`).

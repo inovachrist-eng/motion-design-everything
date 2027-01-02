@@ -98,6 +98,16 @@ export function xfadeStarts(scenes: { durationSec: number; transition?: { type?:
   return starts;
 }
 
+/**
+ * The length of the video the render makes from these scenes (`xfadeStarts`): the sum of the scenes minus the
+ * overlap of each dissolve inside a group of four. Six scenes of 10 s with dissolves of 0.4 s last 58.4 s, not 60.
+ */
+export function filmLengthSec(scenes: { durationSec: number; transition?: { type?: string; duration?: number } }[], fallback?: { type?: string; duration?: number }, batch = 4): number {
+  if (!scenes.length) return 0;
+  const starts = xfadeStarts(scenes.map((s) => ({ ...s, transition: s.transition ?? fallback ?? { type: 'dissolve', duration: 0.4 } })), batch);
+  return Number((starts[starts.length - 1]! + scenes[scenes.length - 1]!.durationSec).toFixed(4));
+}
+
 export interface Word { w: string; start: number }
 export interface TimeContext { sceneStart: number; words: Word[]; bpm?: number | null }
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');

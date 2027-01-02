@@ -50,7 +50,7 @@ Alone in the first layer. The words are laid in the next layers. All the setting
 | `count`, `segments` | points (20,000, one million at most), lines (400) and segments per line (64), rows of the veil (97) |
 | `size` | in metres: 0.004 to 0.02 |
 | `color` | one, or two: from the start to the end of the line |
-| `shine` | 1 reads well whatever the number; above 1.5 the halo rises |
+| `shine` | 1 reads well whatever the number (auto-normalized by `masse()` for particle/line density; above 50,000 points it also scales by `sqrt(count / 50000)`); above 1.5 the halo rises |
 | `opacity` | 0: light. 1: matter, for a veil lit by `lights` or ink on a light `background` |
 | `gloss` | for an opaque veil: 0 matt, 1 metal, which reflects each lamp like a large light box |
 | `position`, `rotate`, `spin`, `scale` | a shape fits in a radius of about 1 metre |
@@ -71,19 +71,19 @@ Alone in the first layer. The words are laid in the next layers. All the setting
 `code ./creature.wgsl`, a file of the project, or the text directly. A single function gives the place of each point, line or surface:
 
 ```wgsl
-fn forme(k: f32, s: f32, t: f32) -> vec3f { // k: which one, from 0 to 1; s: where on it, from 0 to 1; t: second of the scene
-  let a = s * TOUR; let r = 1. + .2 * sin(a * 5. + t);
+fn shape(k: f32, s: f32, t: f32) -> vec3f { // k: which one, from 0 to 1; s: where on it, from 0 to 1; t: second of the scene
+  let a = s * TAU; let r = 1. + .2 * sin(a * 5. + t);
   return vec3f(cos(a) * r, (k - .5) * .4, sin(a) * r);
 }
 ```
 
-Ready to use inside: `TOUR`, `S(a, b, x)` (smooth passage), `n3(p)` (noise), `hasard3(u32(k * 65536.), 1u)`. The same function serves the three kinds: points on an almost transparent `veil` give a body. A mistake is reported before the render, with its line.
+Ready to use inside: `TAU`, `S(a, b, x)` (smooth passage), `n3(p)` (noise), `hash3(u32(k * 65536.), 1u)`. Full generated signatures: [ref-wgsl.md](ref-wgsl.md). The same function serves the three kinds: points on an almost transparent `veil` give a body. A mistake is reported before the render, with its line.
 
 ## A technical plan, a wireframe
 
 - **Plates**: `{ kind plate, count 7, pattern [grid, circles, rays, points], hole [0.64, 0, 0.64, 0], corner 0.34, spread 0.42, opacity 0.8, color [#93b4cc, #19c8ee] }`. Patterns: `grid`, `circles`, `rays`, `points`, `plain`; `pattern` and `hole` repeat from one plate to the next, four at most. They stack on the z axis, half-side of one metre. In `keyframes`: `spread` opens them, `trail` makes them grow from the centre, `sweep` (from -2.4 to 3.6) sweeps a band of light over them.
 - **Lines that join**: a shape in pieces with `code` and `even 1`. Each piece can come from elsewhere, then take its place.
-- **The light of each line, or of each point**: beside `shape`, a second function, `fn eclaire(k: f32, s: f32, t: f32) -> vec2f`. The first number goes from the first to the second colour, the second multiplies the brightness. This is how a wave of light runs through an architecture. A brightness of 0 hides the point: a cloud in disorder can go out in a lens and come out again as a grid.
+- **The light of each line, or of each point**: beside `shape`, a second function, `fn shade(k: f32, s: f32, t: f32) -> vec2f` (alias: `fn light`; legacy French symbols `fn forme`, `fn eclaire`, `TOUR`, and `hasard3` are rejected). The first number goes from the first to the second colour (`< 0` keeps default), the second multiplies the brightness. This is how a wave of light runs through an architecture. A brightness of 0 hides the point: a cloud in disorder can go out in a lens and come out again as a grid.
 - A long focal length (`focal` of 2.3, camera at 9 or 12 metres) renders a technical drawing; 1.6 up close distorts it. Lines of 0.0035, background almost black, a very pale grid behind.
 
 ## A real object: metal, glass, studio light
@@ -143,7 +143,7 @@ scene produit 4s {
 - **`profile`**: `[radius, height]` bottom-to-top around Y (`squareness` 0..1 extends corners, `rounding` softens edges). On a `follow` chain, `+y`/`-y` rotate opposite on `rx`.
 - **Object origin & extrusion**: `anchor` (`bottom` or `center`), `pivot [x, y, z]`, `plane` (`xz` or `xy`), and `holes` for extruded `polygon` contours.
 - **Object materials**: `graphite`, `chrome`, `brushed`, `lacquer`, `glass`. `roughness` 0..1 in `{ name chrome, roughness 0.3 }`. `lamp` with `glow` draws a luminous outline.
-- **`name` and `follow`**: what follows moves and turns with its parent (swarms and lights too). Without a `shape`, a named object is an invisible axis.
+- **`name` and `follow`**: what follows moves and turns with its parent (swarms and lights too; max **4 lights** per scene, dimmed by `0.25 + 0.75 * night` when `location` is set and not `studio`). Without a `shape`, a named object is an invisible axis.
 - A third colour in `background` adds a central glow.
 - Small details (groove, ring, graduation in `lines`, logo via `photo`) sell the object.
 

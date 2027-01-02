@@ -37,6 +37,16 @@ use ms_films::Places;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+type GpuObserver = fn(&str, Option<String>, Option<String>);
+static SESSION_GPU: std::sync::OnceLock<GpuObserver> = std::sync::OnceLock::new();
+static SESSION_REDRAW: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// Registers optional observability callbacks for GPU adapter reporting and frame redraw counting.
+pub fn set_session_observers(on_gpu: GpuObserver, on_redraw: fn()) {
+    let _ = SESSION_GPU.set(on_gpu);
+    let _ = SESSION_REDRAW.set(on_redraw);
+}
+
 /// Holds the window from the rest of the program, whether it is open or not.
 #[derive(Clone, Default)]
 pub struct Poignee(Arc<Mutex<Option<egui::Context>>>);
@@ -133,7 +143,32 @@ struct Fenetre {
     nouveautes: Nouveautes,
     /// The side bar shows only its drawings (Ctrl B).
     replie: bool,
+    /// Saved sidebar state before entering Montage mode (restored when leaving Montage).
+    replie_avant_montage: Option<bool>,
+    /// Tracks Montage mode transitions so manual `Ctrl+B` toggles inside Montage are respected.
+    montage_actif: bool,
     palette: Palette,
+}
+
+/// Applies Montage-mode auto-fold only on transitions, preserving manual toggles inside Montage.
+fn sync_montage_sidebar_state(
+    en_montage: bool,
+    montage_actif: &mut bool,
+    replie: &mut bool,
+    replie_avant_montage: &mut Option<bool>,
+) {
+    if en_montage == *montage_actif {
+        return;
+    }
+    *montage_actif = en_montage;
+    if en_montage {
+        if replie_avant_montage.is_none() {
+            *replie_avant_montage = Some(*replie);
+        }
+        *replie = true;
+    } else if let Some(prev) = replie_avant_montage.take() {
+        *replie = prev;
+    }
 }
 
 /// What a line of the palette does.
@@ -157,6 +192,17 @@ struct Copie {
 }
 
 impl Fenetre {
+    fn sync_montage_sidebar(&mut self) {
+        let en_montage = self.page == Page::Creation
+            && self.espaces.get(self.ici).is_some_and(|e| e.ecran.montage);
+        sync_montage_sidebar_state(
+            en_montage,
+            &mut self.montage_actif,
+            &mut self.replie,
+            &mut self.replie_avant_montage,
+        );
+    }
+
     fn reglages(&self) -> PathBuf {
         self.donnees.join("fenetre.json")
     }
@@ -1252,6 +1298,10 @@ impl eframe::App for Fenetre {
         }
     }
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        let _span = tracing::info_span!(target: "ms_app", "frame_ui").entered();
+        if let Some(cb) = SESSION_REDRAW.get() {
+            cb();
+        }
         let ctx = ui.ctx().clone();
         let (anglais, finie, a_ouvrir) = {
             let mut e = self.suivi.etat();
@@ -1372,6 +1422,7 @@ impl eframe::App for Fenetre {
                 }
                 None => {}
             }
+            self.sync_montage_sidebar();
             let large = 56.0
                 + 176.0
                     * glisse(
@@ -1722,6 +1773,14 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
         "motion-studio",
         options,
         Box::new(move |cc| {
+            if let (Some(cb), Some(rs)) = (SESSION_GPU.get(), cc.wgpu_render_state.as_ref()) {
+                let info = rs.adapter.get_info();
+                cb(
+                    &format!("{:?}", info.backend),
+                    Some(info.name),
+                    Some(format!("{:?}", info.device_type)),
+                );
+            }
             let ctx = &cc.egui_ctx;
             style::prepare(ctx);
             *o.poignee.0.lock().unwrap() = Some(ctx.clone());
@@ -1776,6 +1835,8 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
                 plein: false,
                 copies: Vec::new(),
                 replie: garde["replie"].as_bool().unwrap_or(false),
+                replie_avant_montage: None,
+                montage_actif: false,
                 palette: Palette::default(),
             };
             // A trial driven by a test never asks GitHub.
@@ -1826,4 +1887,48 @@ pub fn ouvre(o: Ouverture) -> Result<(), String> {
     // Closed: nothing may hold its memory any longer.
     *poignee.0.lock().unwrap() = None;
     fin
+}
+
+#[cfg(test)]
+mod montage_sidebar_tests {
+    use super::sync_montage_sidebar_state;
+
+    #[test]
+    fn entering_montage_folds_sidebar_and_leaving_restores_it() {
+        let mut montage_actif = false;
+        let mut replie = false;
+        let mut saved = None;
+
+        sync_montage_sidebar_state(true, &mut montage_actif, &mut replie, &mut saved);
+        assert!(montage_actif);
+        assert!(replie);
+        assert_eq!(saved, Some(false));
+
+        // Manual unfold inside Montage must survive subsequent frames.
+        replie = false;
+        sync_montage_sidebar_state(true, &mut montage_actif, &mut replie, &mut saved);
+        assert!(!replie);
+
+        // Leaving Montage restores the state saved before entering Montage.
+        sync_montage_sidebar_state(false, &mut montage_actif, &mut replie, &mut saved);
+        assert!(!montage_actif);
+        assert!(!replie);
+        assert_eq!(saved, None);
+    }
+
+    #[test]
+    fn already_folded_sidebar_stays_folded_after_montage() {
+        let mut montage_actif = false;
+        let mut replie = true;
+        let mut saved = None;
+
+        sync_montage_sidebar_state(true, &mut montage_actif, &mut replie, &mut saved);
+        assert!(replie);
+        assert_eq!(saved, Some(true));
+
+        replie = false;
+        sync_montage_sidebar_state(false, &mut montage_actif, &mut replie, &mut saved);
+        assert!(replie);
+        assert_eq!(saved, None);
+    }
 }

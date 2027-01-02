@@ -155,7 +155,7 @@ direction {
 }
 scene s1 "Intro" 5s {
     narrationMode silent
-    cue 2.4s impact-sub-sismique {
+    cue 2.4s sub-seismic-impact {
         volume -6dB
         pitch 0.85
     }
@@ -183,7 +183,7 @@ scene s1 "Intro" 5s {
     assert_eq!(cues[0].get("atSec").unwrap().as_num(), Some(2.4));
     assert_eq!(
         cues[0].get("sfx").unwrap().as_str(),
-        Some("impact-sub-sismique")
+        Some("sub-seismic-impact")
     );
     assert_eq!(cues[0].get("volume").unwrap().as_num(), Some(-6.0));
     assert_eq!(cues[0].get("pitch").unwrap().as_num(), Some(0.85));

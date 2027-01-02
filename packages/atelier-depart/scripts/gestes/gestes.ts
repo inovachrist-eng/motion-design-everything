@@ -1,4 +1,4 @@
-import type { Ctx } from '../dessin/dessin.ts';
+import type { Ctx } from '../drawing/drawing.ts';
 
 export const borne = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const mix = (a: number, b: number, k: number) => a + (b - a) * k;

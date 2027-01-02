@@ -25,6 +25,8 @@ pub struct Nouvelle {
     pub notes: String,
     pub page: String,
     pub maniere: Maniere,
+    /// When fetched from an independent HTTPS mirror, restricts pack downloads to that host.
+    pub source_miroir: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -118,26 +120,44 @@ fn ecrivable(d: &Path) -> bool {
     ok
 }
 
-/// Asks GitHub. `ici`: the version that runs; `dossier`: the folder of the program, when it was downloaded.
-pub fn cherche(ici: &str, dossier: Option<&Path>) -> Result<Offre, String> {
+/// Asks an independent HTTPS mirror (if configured) or GitHub for the selected channel.
+pub fn cherche_avec_source(
+    ici: &str,
+    dossier: Option<&Path>,
+    canal: crate::reglage::Canal,
+    source_url: Option<&str>,
+) -> Result<Offre, String> {
     let agent = github::agent();
-    let r = github::derniere(&agent)?;
-    if plus_recente(&r.version, ici) == Some(false) {
-        return Ok(Offre::AJour);
-    }
-    let nom = format!("MotionStudio-{}.json", plateforme());
-    let liste = match (r.joint(&nom), r.joint(&format!("{nom}.sig"))) {
-        (Some(l), s) => {
-            let octets = github::petit(&agent, &l.lien)?;
-            let signature = match s {
-                Some(s) => {
-                    Some(String::from_utf8_lossy(&github::petit(&agent, &s.lien)?).into_owned())
-                }
-                None => None,
-            };
-            Some((octets, signature))
+    let miroir = source_url
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.trim_end_matches('/').to_owned());
+    let (r, liste) = if let Some(base) = miroir.as_deref() {
+        let (r, octets, signature) = github::derniere_de_miroir(&agent, base, plateforme())?;
+        if plus_recente(&r.version, ici) == Some(false) {
+            return Ok(Offre::AJour);
         }
-        (None, _) => None,
+        (r, Some((octets, signature)))
+    } else {
+        let r = github::derniere_pour_canal(&agent, canal)?;
+        if plus_recente(&r.version, ici) == Some(false) {
+            return Ok(Offre::AJour);
+        }
+        let nom = format!("MotionStudio-{}.json", plateforme());
+        let liste = match (r.joint(&nom), r.joint(&format!("{nom}.sig"))) {
+            (Some(l), s) => {
+                let octets = github::petit(&agent, &l.lien)?;
+                let signature = match s {
+                    Some(s) => {
+                        Some(String::from_utf8_lossy(&github::petit(&agent, &s.lien)?).into_owned())
+                    }
+                    None => None,
+                };
+                Some((octets, signature))
+            }
+            (None, _) => None,
+        };
+        (r, liste)
     };
     let cle = cle::publique();
     let liste = liste.as_ref().map(|(o, s)| (o.as_slice(), s.as_deref()));
@@ -147,7 +167,22 @@ pub fn cherche(ici: &str, dossier: Option<&Path>) -> Result<Offre, String> {
         notes: r.notes,
         page: r.page,
         maniere,
+        source_miroir: miroir,
     }))
+}
+
+/// Asks GitHub for the selected channel (`Stable` or `Beta`).
+pub fn cherche_pour_canal(
+    ici: &str,
+    dossier: Option<&Path>,
+    canal: crate::reglage::Canal,
+) -> Result<Offre, String> {
+    cherche_avec_source(ici, dossier, canal, None)
+}
+
+/// Asks GitHub on the stable channel. `ici`: the version that runs; `dossier`: the folder of the program.
+pub fn cherche(ici: &str, dossier: Option<&Path>) -> Result<Offre, String> {
+    cherche_pour_canal(ici, dossier, crate::reglage::Canal::Stable)
 }
 
 /// Fetches what changed and makes the new version ready in `.nouveau`. Nothing that runs is touched.
@@ -170,6 +205,7 @@ pub fn telecharge(
     let mut source = Paquet {
         agent: github::agent(),
         lien: lien_paquet.clone(),
+        base_autorisee: n.source_miroir.clone(),
     };
     crate::prepare::prepare(manifeste, &p, dossier, &mut source, stop, dit)
         .map_err(|e| e.to_string())

@@ -11,7 +11,14 @@ pub const FORMES: &[&str] = &[
     "sphere", "anneau", "helice", "plan", "vague", "galaxie", "tunnel", "nuage", "cube", "meduse",
     "flux", "circuit", "ruban",
 ];
-const MAX_INCLUDE_DEPTH: usize = 4;
+pub const MAX_INCLUDE_DEPTH: usize = 4;
+pub const MAX_POINTS: u64 = 1_000_000;
+pub const MAX_TRAITS_SEGMENTS: u64 = 2_000_000;
+pub const MAX_FIL: u64 = 1000;
+pub const MAX_VOILE_COUNT: u64 = 1000;
+pub const MAX_PLAQUE_COUNT: u32 = 60;
+pub const MAX_PLAQUE_SLOTS: usize = 4;
+pub const MAX_PARAMS: usize = 16;
 
 fn parse_include_line(line: &str) -> Option<&str> {
     let trimmed = line.trim();
@@ -84,6 +91,120 @@ fn resoudre_includes_rec(
     Ok(out)
 }
 
+/// Strips `//` line comments and nested `/* ... */` block comments from WGSL source.
+fn strip_wgsl_comments(code: &str) -> String {
+    let bytes = code.as_bytes();
+    let mut out = String::with_capacity(code.len());
+    let mut i = 0;
+    let mut block_depth = 0usize;
+    while i < bytes.len() {
+        if block_depth > 0 {
+            if bytes[i] == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+                block_depth += 1;
+                i += 2;
+            } else if bytes[i] == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                block_depth -= 1;
+                out.push(' ');
+                i += 2;
+            } else {
+                if bytes[i] == b'\n' {
+                    out.push('\n');
+                }
+                i += 1;
+            }
+            continue;
+        }
+        if bytes[i] == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if bytes[i] == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+            block_depth = 1;
+            out.push(' ');
+            i += 2;
+        } else {
+            let ch = code[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+fn is_wgsl_ident_char(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn has_wgsl_ident(src: &str, name: &str) -> bool {
+    let bytes = src.as_bytes();
+    let mut start = 0;
+    while let Some(rel) = src[start..].find(name) {
+        let pos = start + rel;
+        let end = pos + name.len();
+        let left_ok = pos == 0 || !is_wgsl_ident_char(bytes[pos - 1]);
+        let right_ok = end == bytes.len() || !is_wgsl_ident_char(bytes[end]);
+        if left_ok && right_ok {
+            return true;
+        }
+        start = pos + name.len();
+    }
+    false
+}
+
+fn has_wgsl_fn(src: &str, name: &str) -> bool {
+    let bytes = src.as_bytes();
+    let mut start = 0;
+    while let Some(rel) = src[start..].find("fn") {
+        let pos = start + rel;
+        let after_fn = pos + 2;
+        let left_ok = pos == 0 || !is_wgsl_ident_char(bytes[pos - 1]);
+        let ws_ok = after_fn < bytes.len() && bytes[after_fn].is_ascii_whitespace();
+        if left_ok && ws_ok {
+            let mut cursor = after_fn;
+            while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                cursor += 1;
+            }
+            if src[cursor..].starts_with(name) {
+                let mut after_name = cursor + name.len();
+                while after_name < bytes.len() && bytes[after_name].is_ascii_whitespace() {
+                    after_name += 1;
+                }
+                if after_name < bytes.len() && bytes[after_name] == b'(' {
+                    return true;
+                }
+            }
+        }
+        start = after_fn;
+    }
+    false
+}
+
+fn check_legacy_wgsl_symbols(code: &str) -> Result<(), String> {
+    let stripped = strip_wgsl_comments(code);
+    let mut found = Vec::new();
+    if has_wgsl_fn(&stripped, "forme") {
+        found.push("`fn forme` -> use `fn shape`");
+    }
+    if has_wgsl_fn(&stripped, "eclaire") {
+        found.push("`fn eclaire` -> use `fn shade`");
+    }
+    if has_wgsl_ident(&stripped, "TOUR") {
+        found.push("`TOUR` -> use `TAU`");
+    }
+    if has_wgsl_ident(&stripped, "hasard3") {
+        found.push("`hasard3` -> use `hash3`");
+    }
+    if found.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "« code » : removed French WGSL symbol(s): {}. Use canonical English WGSL symbols.",
+            found.join(", ")
+        ))
+    }
+}
+
 impl Nuee {
     pub fn genre(&self) -> &str {
         self.genre.as_deref().unwrap_or("points")
@@ -146,35 +267,30 @@ impl Nuee {
     /// Le programme de la carte pour cette nuée. Le même texte donne le même programme.
     pub fn programme(&self) -> String {
         let code = self.code.as_deref().unwrap_or("");
-        let has_shape = code.contains("fn shape(");
-        let has_forme = code.contains("fn forme(");
-        let code_fn = if has_shape { "shape" } else { "forme" };
+        let stripped = strip_wgsl_comments(code);
         let cas: String = self
             .formes()
             .iter()
             .enumerate()
             .map(|(i, f)| {
                 let appel = match f.as_str() {
-                    "code" => format!("{code_fn}(k, s, t)"),
+                    "code" => "shape(k, s, t)".into(),
                     "image" => "f_image(id)".into(),
                     f => format!("f_{f}(k, s, t)"),
                 };
                 format!("case {i}: {{ return {appel}; }} ")
             })
             .collect();
-        // Sans « eclaire » / « shade » / « light », chaque trait garde la couleur et l'éclat de la nuée.
-        let eclaire = if code.contains("fn eclaire(") {
+        // Without `shade` (or `light` alias), each element keeps the swarm's default color and brightness.
+        let shade = if has_wgsl_fn(&stripped, "shade") {
             ""
-        } else if code.contains("fn shade(") {
-            "fn eclaire(k: f32, s: f32, t: f32) -> vec2f { return shade(k, s, t); }"
-        } else if code.contains("fn light(") {
-            "fn eclaire(k: f32, s: f32, t: f32) -> vec2f { return light(k, s, t); }"
+        } else if has_wgsl_fn(&stripped, "light") {
+            "fn shade(k: f32, s: f32, t: f32) -> vec2f { return light(k, s, t); }"
         } else {
-            "fn eclaire(k: f32, s: f32, t: f32) -> vec2f { return vec2f(-1., 1.); }"
+            "fn shade(k: f32, s: f32, t: f32) -> vec2f { return vec2f(-1., 1.); }"
         };
-        let _ = has_forme;
         format!(
-            "{}{}\n{}\n{eclaire}\nfn choisie(i: i32, id: u32, k: f32, s: f32, t: f32) -> vec3f {{ switch i {{ {cas}default: {{ return vec3f(0.); }} }} }}\n{}",
+            "{}{}\n{}\n{shade}\nfn choisie(i: i32, id: u32, k: f32, s: f32, t: f32) -> vec3f {{ switch i {{ {cas}default: {{ return vec3f(0.); }} }} }}\n{}",
             include_str!("shaders/commun.wgsl"),
             include_str!("shaders/nuee.wgsl"),
             code,
@@ -214,7 +330,10 @@ impl Nuee {
             for m in self.motifs() {
                 choix("motif", &m, MOTIFS)?;
             }
-            if self.motifs().len() > 4 || self.trous().len() > 4 || self.nombre() > 60 {
+            if self.motifs().len() > MAX_PLAQUE_SLOTS
+                || self.trous().len() > MAX_PLAQUE_SLOTS
+                || self.nombre() > MAX_PLAQUE_COUNT
+            {
                 return Err(
                     "une pile de plaques : 60 au plus, avec 4 motifs et 4 trous qui se répètent"
                         .into(),
@@ -224,9 +343,9 @@ impl Nuee {
         let (n, fil) = (self.nombre() as u64, self.fil() as u64);
         let trop = match self.genre() {
             "plaque" => false,
-            "points" => n > 1_000_000,
-            "traits" => n * fil > 2_000_000 || fil > 1000,
-            _ => n > 1000 || fil > 1000,
+            "points" => n > MAX_POINTS,
+            "traits" => n * fil > MAX_TRAITS_SEGMENTS || fil > MAX_FIL,
+            _ => n > MAX_VOILE_COUNT || fil > MAX_FIL,
         };
         if trop || (n < 2 && self.genre() != "plaque") || n < 1 || fil < 2 {
             return Err("« nombre » : un million de points au plus ; pour des traits, nombre × fil jusqu'à deux millions ; pour un voile, 1000 au plus".into());
@@ -257,10 +376,12 @@ impl Nuee {
             }
         }
         if let Some(code) = &self.code {
+            check_legacy_wgsl_symbols(code)?;
+            let stripped = strip_wgsl_comments(code);
             // Le programme tout prêt est juste : une faute ne peut venir que de la main.
-            if !code.contains("fn shape(") && !code.contains("fn forme(") {
+            if !has_wgsl_fn(&stripped, "shape") {
                 return Err(
-                    "« code » : il faut une fonction « fn shape(k: f32, s: f32, t: f32) -> vec3f » (ou « fn forme »)"
+                    "« code » : missing required function « fn shape(k: f32, s: f32, t: f32) -> vec3f »"
                         .into(),
                 );
             }
@@ -329,7 +450,7 @@ impl Nuee {
         let mut tour = suit(trois(&self.tourne), &|c| {
             c.tourne.as_ref().map(|_| trois(&c.tourne))
         });
-        tour.y += self.toupie.unwrap_or(0.) * t;
+        tour += trois(&self.toupie) * t;
         let place = suit(Vec3::from(self.position.unwrap_or_default()), &|c| {
             c.position.map(Vec3::from)
         });
@@ -429,7 +550,7 @@ mod tests {
             // « code » présent : le programme entier est relu, formes toutes prêtes comprises.
             let r = Prete::lire(
                 &format!(
-                    r#"{{"lieu":"vide","nuees":[{{"genre":"{genre}","nombre":60,"forme":["{liste}","code"],"code":"fn forme(k: f32, s: f32, t: f32) -> vec3f {{ return vec3f(k, s, sin(t)); }}"}}]}}"#
+                    r#"{{"lieu":"vide","nuees":[{{"genre":"{genre}","nombre":60,"forme":["{liste}","code"],"code":"fn shape(k: f32, s: f32, t: f32) -> vec3f {{ return vec3f(k, s, sin(t)); }}"}}]}}"#
                 ),
                 3.,
             );
@@ -450,10 +571,88 @@ mod tests {
         assert!(faux(r#"{"forme":"sphere","cles":[{"a":1,"forme":"cube"}]}"#).contains("sphere"));
         assert!(faux(r#"{"genre":"traits","image":"a.png"}"#).contains("points"));
         assert!(
-            faux(r#"{"code":"fn forme(k: f32, s: f32, t: f32) -> vec3f { return k; }"}"#)
+            faux(r#"{"code":"fn shape(k: f32, s: f32, t: f32) -> vec3f { return k; }"}"#)
                 .contains("code")
         );
-        assert!(faux(r#"{"code":"fn autre() {}"}"#).contains("fn forme"));
+        assert!(faux(r#"{"code":"fn autre() {}"}"#).contains("fn shape"));
+    }
+
+    #[test]
+    fn french_wgsl_aliases_are_rejected_with_english_suggestions() {
+        let check_err = |code: &str| {
+            Prete::lire(
+                &format!(r#"{{"lieu":"vide","nuees":[{{"code":{code}}}]}}"#),
+                3.,
+            )
+            .err()
+            .unwrap_or_else(|| panic!("should reject legacy WGSL: {code}"))
+        };
+
+        let e_forme =
+            check_err(r#""fn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, t); }""#);
+        assert!(
+            e_forme.contains("fn forme") && e_forme.contains("fn shape"),
+            "{e_forme}"
+        );
+
+        let e_forme_ws =
+            check_err(r#""fn forme (k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, t); }""#);
+        assert!(
+            e_forme_ws.contains("fn forme") && e_forme_ws.contains("fn shape"),
+            "{e_forme_ws}"
+        );
+
+        let e_eclaire = check_err(
+            r#""fn shape(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, t); }\nfn eclaire(k: f32, s: f32, t: f32) -> vec2f { return vec2f(k, 1.); }""#,
+        );
+        assert!(
+            e_eclaire.contains("fn eclaire") && e_eclaire.contains("fn shade"),
+            "{e_eclaire}"
+        );
+
+        let e_tour = check_err(
+            r#""fn shape(k: f32, s: f32, t: f32) -> vec3f { return vec3f(cos(s * TOUR), k, sin(s * TOUR)); }""#,
+        );
+        assert!(
+            e_tour.contains("TOUR") && e_tour.contains("TAU"),
+            "{e_tour}"
+        );
+
+        let e_hasard = check_err(
+            r#""fn shape(k: f32, s: f32, t: f32) -> vec3f { return hasard3(u32(k), u32(s)); }""#,
+        );
+        assert!(
+            e_hasard.contains("hasard3") && e_hasard.contains("hash3"),
+            "{e_hasard}"
+        );
+
+        let e_all = check_err(
+            r#""fn forme(k: f32, s: f32, t: f32) -> vec3f { return hasard3(u32(k * TOUR), u32(s)); }\nfn eclaire(k: f32, s: f32, t: f32) -> vec2f { return vec2f(k, 1.); }""#,
+        );
+        assert!(
+            e_all.contains("fn shape")
+                && e_all.contains("fn shade")
+                && e_all.contains("TAU")
+                && e_all.contains("hash3"),
+            "{e_all}"
+        );
+    }
+
+    #[test]
+    fn canonical_english_wgsl_symbols_are_accepted() {
+        // Canonical shape + shade + TAU + hash3
+        Prete::lire(
+            r#"{"lieu":"vide","nuees":[{"genre":"traits","egal":1,"code":"// formerly fn forme, fn eclaire, TOUR, hasard3\n/* nested /* fn forme() TOUR */ hasard3 */\nfn my_hasard3(x: u32) -> vec3f { return hash3(x, 1u); }\nfn shape(k: f32, s: f32, t: f32) -> vec3f { let CONTOUR = TAU; let a = s * CONTOUR + t; return my_hasard3(u32(k * 64.)) + vec3f(cos(a), 0., sin(a)); }\nfn shade(k: f32, s: f32, t: f32) -> vec2f { return vec2f(k, s); }"}]}"#,
+            3.,
+        )
+        .unwrap();
+
+        // English `fn light` alias continues to work
+        Prete::lire(
+            r#"{"lieu":"vide","nuees":[{"genre":"points","code":"fn shape(k: f32, s: f32, t: f32) -> vec3f { return hash3(u32(k * 64.), u32(s * TAU)); }\nfn light(k: f32, s: f32, t: f32) -> vec2f { return vec2f(k, 1.); }"}]}"#,
+            3.,
+        )
+        .unwrap();
     }
     #[test]
     fn une_nuee_suit_ses_cles() {
@@ -479,13 +678,13 @@ mod tests {
         let faute = lu(r#"{"genre":"plaque","motif":"losange"}"#).err().unwrap();
         assert!(faute.contains("losange") && faute.contains("cercles"));
         // La couleur et l'éclat de chaque trait, écrits à la main.
-        lu(r#"{"genre":"traits","egal":1,"code":"fn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, 0.); }\nfn eclaire(k: f32, s: f32, t: f32) -> vec2f { return vec2f(k, s); }"}"#).unwrap();
+        lu(r#"{"genre":"traits","egal":1,"code":"fn shape(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, 0.); }\nfn shade(k: f32, s: f32, t: f32) -> vec2f { return vec2f(k, s); }"}"#).unwrap();
     }
 
     #[test]
     fn params_et_donnees_valident_en_wgsl() {
         Prete::lire(
-            r#"{"lieu":"vide","nuees":[{"genre":"traits","nombre":16,"params":[1.0,2.5,0.3,4.0],"donnees":[0,0,0,1,1,0,0,1],"code":"fn forme(k: f32, s: f32, t: f32) -> vec3f { let p = lus[u32(s) % max(u32(U.d.x), 1u)].xyz; return p * param(0u) + vec3f(param(1u), param(2u), sin(t * param(3u))); }"}]}"#,
+            r#"{"lieu":"vide","nuees":[{"genre":"traits","nombre":16,"params":[1.0,2.5,0.3,4.0],"donnees":[0,0,0,1,1,0,0,1],"code":"fn shape(k: f32, s: f32, t: f32) -> vec3f { let p = lus[u32(s) % max(u32(U.d.x), 1u)].xyz; return p * param(0u) + vec3f(param(1u), param(2u), sin(t * param(3u))); }"}]}"#,
             3.,
         )
         .unwrap();
@@ -524,7 +723,7 @@ mod tests {
         std::fs::write(dir.join("d5.wgsl"), "fn f5() -> f32 { return 5.; }").unwrap();
 
         let expanded = super::resoudre_includes(
-            "// @include \"./common.wgsl\"\nfn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(helper(k), s, t); }",
+            "// @include \"./common.wgsl\"\nfn shape(k: f32, s: f32, t: f32) -> vec3f { return vec3f(helper(k), s, t); }",
             &dir,
         )
         .unwrap();

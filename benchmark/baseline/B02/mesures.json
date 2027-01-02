@@ -1,0 +1,28 @@
+{
+  "source": "benchmark/baseline/B02/rapport.md, première vidéo complète et son contrôle (11:14:26 à 11:39:05)",
+  "date": "2026-12-28",
+  "version": "c76963b (film.json)",
+  "modele": "claude-opus-5-6",
+  "machine": "Windows, i5-7300U 2 cœurs / 4 fils, 7,93 Go, Intel HD 620",
+  "facturation": "abonnement (pas de coût au token)",
+  "intervention": "La personne a posé deux questions à 11:35 : temps et tokens un peu gonflés.",
+  "mesures": {
+    "minutes": 24.6,
+    "entree": null,
+    "cache_ecrit": 252169,
+    "cache_lu": 4364979,
+    "sortie": 86257,
+    "contexte_depart": 73856,
+    "pic_contexte": 292595,
+    "compactions": 0,
+    "appels_outils": 84,
+    "appels_rates": 3,
+    "apercus": 20,
+    "apercus_rates": 2,
+    "ram_moyenne_mo": 6088,
+    "ram_pic_mo": 7064,
+    "rendu_secondes": 150,
+    "video_secondes": 15.0,
+    "video_mo": 50
+  }
+}

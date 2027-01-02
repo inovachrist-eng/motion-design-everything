@@ -21,7 +21,7 @@ Read only the one that serves. Each says what carries the film, its numbers, and
 - Real data only, source on screen. A single value drives the curve, the counter and the axis together.
 - The best moment: the value **leaves the frame** and the scale adjusts. Hold just before.
 - 2 to 4 named markers. Fixed-width digits, otherwise the counter shakes.
-- A quantity is seen better as objects of the subject than as bars: `matiere-de-points`, `foule-comptee` (atelier).
+- A quantity is seen better as objects of the subject than as bars: `point-matter`, `counted-crowd` (atelier).
 - *Mistake:* an animated dashboard.
 
 ## Hand drawing

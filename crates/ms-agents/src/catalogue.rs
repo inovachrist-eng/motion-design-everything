@@ -1,7 +1,10 @@
-//! Remote plugin catalog: fetch, cache, verify SHA-256, and safely extract `.tar.gz` plugin archives.
+//! Remote plugin catalog: fetch, cache, verify Ed25519 signature and SHA-256, and safely extract `.tar.gz` plugin archives.
 //!
 //! Extracted plugins are registered with MCP servers disabled by default (same trust model as local folders).
 
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine;
+use ed25519_dalek::{Signature, VerifyingKey};
 use ms_core::langue::l;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -14,6 +17,151 @@ pub const MAX_FICHIERS: usize = 5_000;
 pub const MAX_OCTETS: u64 = 100 * 1024 * 1024;
 /// Max downloaded archive bytes (50 MB).
 pub const MAX_ARCHIVE: u64 = 50 * 1024 * 1024;
+/// Max downloaded catalog JSON bytes (4 MB).
+pub const MAX_CATALOGUE: u64 = 4 * 1024 * 1024;
+/// Max downloaded detached `.sig` bytes (4 KB).
+pub const MAX_SIGNATURE: u64 = 4 * 1024;
+
+/// Env var holding the Ed25519 public key (32 bytes, standard base64) used to verify remote plugin catalogs.
+pub const ENV_CLE_PUBLIQUE: &str = "MDE_PLUGIN_CATALOGUE_PUBKEY";
+/// Env var holding a path to a file containing the Ed25519 public key (comments starting with `#` ignored).
+pub const ENV_CLE_PUBLIQUE_FICHIER: &str = "MDE_PLUGIN_CATALOGUE_PUBKEY_FILE";
+
+/// Reason a detached Ed25519 signature check was refused (mirrors `ms_maj::cle::Refus`).
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum RefusSignature {
+    /// No public key is configured.
+    SansCle,
+    /// The catalog carries no detached `.sig` signature.
+    SansSignature,
+    /// The signature is not 64 bytes in valid base64.
+    Illisible,
+    /// Signed by another key, or the catalog bytes changed after signing.
+    Fausse,
+}
+
+impl RefusSignature {
+    /// User-facing localized error message.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::SansCle => l(
+                "Aucune clé publique n’est configurée pour vérifier le catalogue.",
+                "No public key is configured to verify the catalog.",
+            ),
+            Self::SansSignature => l(
+                "Catalogue refusé : signature Ed25519 (.sig) manquante.",
+                "Catalog rejected: missing Ed25519 (.sig) signature.",
+            ),
+            Self::Illisible => l(
+                "Catalogue refusé : signature Ed25519 illisible.",
+                "Catalog rejected: malformed Ed25519 signature.",
+            ),
+            Self::Fausse => l(
+                "Catalogue refusé : signature Ed25519 invalide (fichier modifié ou mauvaise clé).",
+                "Catalog rejected: invalid Ed25519 signature (tampered file or wrong key).",
+            ),
+        }
+    }
+}
+
+/// Parses the first non-empty, non-comment (`#`) line as a 32-byte Ed25519 public key in standard base64
+/// (same convention as `ms_maj::cle::depuis`).
+pub fn cle_depuis(texte: &str) -> Option<VerifyingKey> {
+    let ligne = texte
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))?;
+    let b: [u8; 32] = B64.decode(ligne).ok()?.try_into().ok()?;
+    VerifyingKey::from_bytes(&b).ok()
+}
+
+/// Resolves an optional configured Ed25519 public key from `MDE_PLUGIN_CATALOGUE_PUBKEY`
+/// or `MDE_PLUGIN_CATALOGUE_PUBKEY_FILE`. Returns `Err` if configured but unreadable or invalid.
+pub fn cle_publique_configuree() -> Result<Option<VerifyingKey>, String> {
+    if let Ok(val) = std::env::var(ENV_CLE_PUBLIQUE) {
+        let val = val.trim();
+        if !val.is_empty() {
+            return cle_depuis(val).map(Some).ok_or_else(|| {
+                l(
+                    "Clé publique de catalogue invalide (MDE_PLUGIN_CATALOGUE_PUBKEY).",
+                    "Invalid catalog public key (MDE_PLUGIN_CATALOGUE_PUBKEY).",
+                )
+                .into()
+            });
+        }
+    }
+    if let Ok(path) = std::env::var(ENV_CLE_PUBLIQUE_FICHIER) {
+        let path = path.trim();
+        if !path.is_empty() {
+            let content = std::fs::read_to_string(path).map_err(|e| {
+                format!(
+                    "{}: {e}",
+                    l(
+                        "Impossible de lire la clé publique du catalogue",
+                        "Could not read catalog public key file",
+                    )
+                )
+            })?;
+            return cle_depuis(&content).map(Some).ok_or_else(|| {
+                l(
+                    "Clé publique de catalogue invalide (MDE_PLUGIN_CATALOGUE_PUBKEY_FILE).",
+                    "Invalid catalog public key (MDE_PLUGIN_CATALOGUE_PUBKEY_FILE).",
+                )
+                .into()
+            });
+        }
+    }
+    Ok(None)
+}
+
+/// Verifies a detached base64 Ed25519 signature over the exact raw catalog bytes (mirrors `ms_maj::cle::verifie`).
+pub fn verifie_signature(
+    cle: Option<&VerifyingKey>,
+    octets: &[u8],
+    signature: Option<&str>,
+) -> Result<(), RefusSignature> {
+    let cle = cle.ok_or(RefusSignature::SansCle)?;
+    let signature = signature
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or(RefusSignature::SansSignature)?;
+    let b: [u8; 64] = B64
+        .decode(signature)
+        .ok()
+        .and_then(|b| b.try_into().ok())
+        .ok_or(RefusSignature::Illisible)?;
+    cle.verify_strict(octets, &Signature::from_bytes(&b))
+        .map_err(|_| RefusSignature::Fausse)
+}
+
+/// Builds the detached `.sig` URL next to a catalog URL, preserving any query string or fragment.
+pub fn url_signature(catalog_url: &str) -> String {
+    let url = catalog_url.trim();
+    if let Some(pos) = url.find(['?', '#']) {
+        let (base, suffix) = url.split_at(pos);
+        format!("{base}.sig{suffix}")
+    } else {
+        format!("{url}.sig")
+    }
+}
+
+/// Parses catalog JSON bytes, requiring a valid detached Ed25519 signature whenever `cle` is `Some`.
+pub fn parse_catalogue_verifie(
+    octets: &[u8],
+    signature: Option<&str>,
+    cle: Option<&VerifyingKey>,
+) -> Result<Catalogue, String> {
+    if let Some(cle) = cle {
+        verifie_signature(Some(cle), octets, signature).map_err(|r| r.message().to_owned())?;
+    }
+    let json = std::str::from_utf8(octets).map_err(|e| {
+        format!(
+            "{}: {e}",
+            l("Catalogue illisible", "Catalog could not be read")
+        )
+    })?;
+    parse_catalogue(json)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalogueEntree {
@@ -92,12 +240,31 @@ pub fn sauve_cache(data_dir: &Path, cat: &Catalogue) -> Result<(), String> {
     std::fs::rename(tmp, path).map_err(|e| e.to_string())
 }
 
-pub fn cherche_catalogue(url: &str) -> Result<Catalogue, String> {
+/// Only `https://`: in plain `http://` anyone on the network could change the list, and with it the
+/// fingerprint that the archive is checked against.
+pub fn adresse_sure(url: &str) -> bool {
     let url = url.trim();
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
+    url.len() > "https://".len()
+        && url[..8].eq_ignore_ascii_case("https://")
+        && !url.contains(char::is_whitespace)
+}
+
+pub fn cherche_catalogue(url: &str) -> Result<Catalogue, String> {
+    let cle = cle_publique_configuree()?;
+    cherche_catalogue_avec_cle(url, cle.as_ref())
+}
+
+/// Fetches a remote HTTPS catalog and, when `cle` is `Some`, fetches `<url>.sig` and requires a valid
+/// detached Ed25519 signature over the exact catalog bytes.
+pub fn cherche_catalogue_avec_cle(
+    url: &str,
+    cle: Option<&VerifyingKey>,
+) -> Result<Catalogue, String> {
+    let url = url.trim();
+    if !adresse_sure(url) {
         return Err(l(
-            "L’adresse du catalogue doit commencer par https:// ou http://.",
-            "The catalog URL must start with https:// or http://.",
+            "L’adresse du catalogue doit commencer par https://.",
+            "The catalog URL must start with https://.",
         )
         .into());
     }
@@ -107,21 +274,55 @@ pub fn cherche_catalogue(url: &str) -> Result<Catalogue, String> {
             l("Catalogue inaccessible", "Catalog unreachable")
         )
     })?;
-    let mut body = String::new();
+    let mut body = Vec::new();
     resp.into_body()
         .into_reader()
-        .take(4 * 1024 * 1024)
-        .read_to_string(&mut body)
+        .take(MAX_CATALOGUE + 1)
+        .read_to_end(&mut body)
         .map_err(|e| e.to_string())?;
-    parse_catalogue(&body)
+    if body.len() as u64 > MAX_CATALOGUE {
+        return Err(l(
+            "Catalogue trop lourd (4 Mo maximum).",
+            "Catalog too large (4 MB maximum).",
+        )
+        .into());
+    }
+    let signature = if cle.is_some() {
+        let sig_url = url_signature(url);
+        if !adresse_sure(&sig_url) {
+            return Err(l(
+                "L’adresse de la signature doit commencer par https://.",
+                "The signature URL must start with https://.",
+            )
+            .into());
+        }
+        let resp = ureq::get(&sig_url)
+            .call()
+            .map_err(|e| format!("{} ({e})", RefusSignature::SansSignature.message()))?;
+        let mut sig_bytes = Vec::new();
+        resp.into_body()
+            .into_reader()
+            .take(MAX_SIGNATURE + 1)
+            .read_to_end(&mut sig_bytes)
+            .map_err(|e| e.to_string())?;
+        if sig_bytes.len() as u64 > MAX_SIGNATURE {
+            return Err(RefusSignature::Illisible.message().into());
+        }
+        let sig = std::str::from_utf8(&sig_bytes)
+            .map_err(|_| RefusSignature::Illisible.message().to_owned())?;
+        Some(sig.to_owned())
+    } else {
+        None
+    };
+    parse_catalogue_verifie(&body, signature.as_deref(), cle)
 }
 
 pub fn telecharge_octets(url: &str) -> Result<Vec<u8>, String> {
     let url = url.trim();
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
+    if !adresse_sure(url) {
         return Err(l(
-            "L’adresse de l’archive doit commencer par https:// ou http://.",
-            "The archive URL must start with https:// or http://.",
+            "L’adresse de l’archive doit commencer par https://.",
+            "The archive URL must start with https://.",
         )
         .into());
     }
@@ -336,6 +537,29 @@ mod tests {
     }
 
     #[test]
+    fn only_https_addresses_are_followed() {
+        for bon in [
+            "https://exemple.org/catalogue.json",
+            "HTTPS://exemple.org/a.tar.gz",
+            "  https://a.b/c  ",
+        ] {
+            assert!(adresse_sure(bon), "{bon:?}");
+        }
+        for mal in [
+            "http://exemple.org/catalogue.json",
+            "ftp://a/b",
+            "https://",
+            "https://a b",
+            "file:///etc/passwd",
+            "",
+        ] {
+            assert!(!adresse_sure(mal), "{mal:?}");
+        }
+        assert!(cherche_catalogue("http://exemple.org/c.json").is_err());
+        assert!(telecharge_octets("http://exemple.org/a.tar.gz").is_err());
+    }
+
+    #[test]
     fn parses_catalog_json() {
         let json = r#"{
             "version": 1,
@@ -402,5 +626,132 @@ mod tests {
         assert!(installe_archive_tar_gz(&bad, &hash, "demo", &dir).is_err());
         assert!(installe_archive_tar_gz(&bad, &hash, "../demo", &dir).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    const SAMPLE_CATALOG: &[u8] = br#"{
+        "version": 1,
+        "entries": [{
+            "id": "signed-pack",
+            "name": "Signed Pack",
+            "archive_url": "https://example.com/signed.tar.gz",
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }]
+    }"#;
+
+    fn test_keypair(seed: u8) -> (ed25519_dalek::SigningKey, VerifyingKey) {
+        let signing = ed25519_dalek::SigningKey::from_bytes(&[seed; 32]);
+        let verifying = signing.verifying_key();
+        (signing, verifying)
+    }
+
+    fn sign_b64(signing: &ed25519_dalek::SigningKey, bytes: &[u8]) -> String {
+        use ed25519_dalek::Signer;
+        let sig: Signature = signing.sign(bytes);
+        B64.encode(sig.to_bytes())
+    }
+
+    #[test]
+    fn key_parser_ignores_comments_and_whitespace() {
+        let (_, vk) = test_keypair(7);
+        let b64 = B64.encode(vk.to_bytes());
+        let with_comments = format!("# Plugin catalog key\n\n  {b64}  \n");
+        assert_eq!(cle_depuis(&with_comments), Some(vk));
+        assert!(cle_depuis("# only a comment\n\n").is_none());
+        assert!(cle_depuis("not-base64!!!").is_none());
+        assert!(cle_depuis(&B64.encode([0u8; 16])).is_none());
+    }
+
+    #[test]
+    fn url_signature_preserves_query_and_fragment() {
+        assert_eq!(
+            url_signature("https://example.com/catalog.json"),
+            "https://example.com/catalog.json.sig"
+        );
+        assert_eq!(
+            url_signature("https://example.com/catalog.json?v=2"),
+            "https://example.com/catalog.json.sig?v=2"
+        );
+        assert_eq!(
+            url_signature("https://example.com/catalog.json#latest"),
+            "https://example.com/catalog.json.sig#latest"
+        );
+    }
+
+    #[test]
+    fn valid_signed_catalog_is_accepted() {
+        let (sk, vk) = test_keypair(1);
+        let sig = format!("  {}\n", sign_b64(&sk, SAMPLE_CATALOG));
+        assert_eq!(
+            verifie_signature(Some(&vk), SAMPLE_CATALOG, Some(&sig)),
+            Ok(())
+        );
+        let cat = parse_catalogue_verifie(SAMPLE_CATALOG, Some(&sig), Some(&vk)).unwrap();
+        assert_eq!(cat.version, 1);
+        assert_eq!(cat.entries.len(), 1);
+        assert_eq!(cat.entries[0].id, "signed-pack");
+    }
+
+    #[test]
+    fn tampered_catalog_is_rejected() {
+        let (sk, vk) = test_keypair(2);
+        let sig = sign_b64(&sk, SAMPLE_CATALOG);
+        let mut tampered = SAMPLE_CATALOG.to_vec();
+        let pos = tampered.iter().position(|b| *b == b'b').unwrap();
+        tampered[pos] = b'c';
+        assert_eq!(
+            verifie_signature(Some(&vk), &tampered, Some(&sig)),
+            Err(RefusSignature::Fausse)
+        );
+        assert!(parse_catalogue_verifie(&tampered, Some(&sig), Some(&vk)).is_err());
+    }
+
+    #[test]
+    fn missing_signature_is_rejected() {
+        let (_, vk) = test_keypair(3);
+        assert_eq!(
+            verifie_signature(Some(&vk), SAMPLE_CATALOG, None),
+            Err(RefusSignature::SansSignature)
+        );
+        assert_eq!(
+            verifie_signature(Some(&vk), SAMPLE_CATALOG, Some("   \n")),
+            Err(RefusSignature::SansSignature)
+        );
+        assert!(parse_catalogue_verifie(SAMPLE_CATALOG, None, Some(&vk)).is_err());
+    }
+
+    #[test]
+    fn wrong_key_is_rejected() {
+        let (sk, _) = test_keypair(4);
+        let (_, other_vk) = test_keypair(5);
+        let sig = sign_b64(&sk, SAMPLE_CATALOG);
+        assert_eq!(
+            verifie_signature(Some(&other_vk), SAMPLE_CATALOG, Some(&sig)),
+            Err(RefusSignature::Fausse)
+        );
+        assert!(parse_catalogue_verifie(SAMPLE_CATALOG, Some(&sig), Some(&other_vk)).is_err());
+    }
+
+    #[test]
+    fn malformed_base64_signature_is_rejected() {
+        let (_, vk) = test_keypair(6);
+        assert_eq!(
+            verifie_signature(Some(&vk), SAMPLE_CATALOG, Some("pas-du-base64!!!")),
+            Err(RefusSignature::Illisible)
+        );
+        assert_eq!(
+            verifie_signature(Some(&vk), SAMPLE_CATALOG, Some(&B64.encode([0u8; 32]))),
+            Err(RefusSignature::Illisible)
+        );
+        assert_eq!(
+            verifie_signature(None, SAMPLE_CATALOG, Some("AAAA")),
+            Err(RefusSignature::SansCle)
+        );
+        assert!(parse_catalogue_verifie(SAMPLE_CATALOG, Some("invalid!"), Some(&vk)).is_err());
+    }
+
+    #[test]
+    fn unkeyed_parse_keeps_local_mode_working() {
+        let cat = parse_catalogue_verifie(SAMPLE_CATALOG, None, None).unwrap();
+        assert_eq!(cat.entries[0].id, "signed-pack");
     }
 }

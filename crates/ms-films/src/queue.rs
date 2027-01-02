@@ -726,7 +726,16 @@ impl RenderQueue {
         put_away(&draft, &out).map_err(|e| format!("ranger la vidéo : {e}"))?;
         let bytes = std::fs::metadata(&out).map_or(0, |m| m.len());
         // For the journal of the use: measures, never the film.
-        tracing::info!(target: "mesure", images, drawing_ms = drawing, bytes, "video");
+        tracing::info!(
+            target: "mesure",
+            duration_ms = drawing,
+            drawing_ms = drawing,
+            images,
+            frames_rendered = images,
+            bytes,
+            output_bytes = bytes,
+            "video"
+        );
         let subtitles = draft.with_extension("srt");
         if subtitles.is_file() {
             put_away(&subtitles, &out.with_extension("srt"))

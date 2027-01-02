@@ -25,9 +25,18 @@ describe('the MDE skill', () => {
   });
   it('has short pages, each one announced in the guide', () => {
     const guide = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
+    expect(fs.statSync(path.join(root, 'SKILL.md')).size, 'SKILL.md').toBeLessThan(10200);
     for (const page of pages) {
       expect(guide, page).toContain(`references/${page}`);
       expect(fs.statSync(path.join(root, 'references', page)).size, page).toBeLessThan(9000);
+    }
+  });
+  it('never references removed legacy French Atelier IDs as use IDs', () => {
+    const legacy = ['mot-qui-agit', 'grand-chiffre', 'tunnel-de-formes', 'sous-titres', 'mots-portes-par-la-voix'];
+    const useRx = new RegExp(`(?:\\buse\\b\\s*[:=]?\\s*["'\`]?|\\blayer\\b\\s+(?:\\.\\/)?)(${legacy.join('|')})(?![a-z0-9-])`, 'i');
+    for (const page of pages) {
+      const content = fs.readFileSync(path.join(root, 'references', page), 'utf8');
+      expect(content, `legacy Atelier use ID in references/${page}`).not.toMatch(useRx);
     }
   });
   it('is found by Claude Code through a short pointer that says the same thing', () => {

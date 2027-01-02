@@ -4,7 +4,7 @@
  *   node scripts/make-package.mjs --program <MotionStudio[.exe]> --out <new folder> [--version <text>] [--tools-here]
  *   Windows also gets <out>-Installer.exe, the one file a person downloads: the folder, packed in the installer built beside the program.
  *   --tools-here: copies Node and FFmpeg of this computer instead of fetching them. To try a package, never to publish it.
- * Before: cargo build --release -p ms-runtime -p ms-scene -p ms-mde-lang (the second draws in 3D, the third reads the films), and -p ms-colis on Windows (the installer).
+ * Before: cargo build --release -p ms-runtime -p ms-scene -p ms-mde-lang -p ms-audio (the second draws in 3D, the third reads the films, the fourth measures the sound), and -p ms-colis on Windows (the installer).
  */
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -97,6 +97,9 @@ put(`outils/moteur-3d/${engine3d}`, fs.readFileSync(path.join(path.dirname(progr
 // The compiler of the MDE language: every film goes through it.
 const language = win ? 'mde-lang.exe' : 'mde-lang';
 put(`outils/langage/${language}`, fs.readFileSync(path.join(path.dirname(program), language)), 0o755);
+// The sound engine (crates/ms-audio): measures, spectrum and mastering of check_sound, analyze_fft and the render.
+const audio = win ? 'ms-audio.exe' : 'ms-audio';
+put(`outils/audio/${audio}`, fs.readFileSync(path.join(path.dirname(program), audio)), 0o755);
 put('licences/Bibliotheques.txt', notices().text);
 put('licences/LISEZMOI.txt', `Motion Studio lance ces programmes à part, sans les modifier :
 

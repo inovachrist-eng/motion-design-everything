@@ -5,9 +5,9 @@
 use crate::style::{l, Teintes};
 use eframe::egui::{self, Color32, CornerRadius, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use ms_metrics::{
-    build_ai_pack, diff_sessions, get_or_generate_svg, list_sessions, parse_and_aggregate_folded,
-    read_session_folded, read_session_log, resolve_session_dir, AiPack, FoldedEntry, FoldedMode,
-    SessionMeta,
+    build_ai_pack_scoped, diff_sessions, get_or_generate_svg, list_sessions,
+    parse_and_aggregate_folded, read_session_folded_scoped, read_session_log, resolve_session_dir,
+    AiPack, FoldedEntry, FoldedMode, FoldedScope, SessionMeta,
 };
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -20,6 +20,7 @@ pub struct PageSessions {
     search: String,
     flame_search: String,
     budget: FoldedMode,
+    scope: FoldedScope,
     errors_only: bool,
     show_pack_preview: bool,
     copied_msg: Option<(String, Instant)>,
@@ -27,6 +28,7 @@ pub struct PageSessions {
     cached_pack: Option<(String, AiPack)>,
     cached_folded: Option<(String, Vec<FoldedEntry>, u64)>,
     loaded: bool,
+    last_live_refresh: Option<Instant>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -48,6 +50,7 @@ impl Default for PageSessions {
             search: String::new(),
             flame_search: String::new(),
             budget: FoldedMode::Top401Pct,
+            scope: FoldedScope::App,
             errors_only: true,
             show_pack_preview: false,
             copied_msg: None,
@@ -55,6 +58,7 @@ impl Default for PageSessions {
             cached_pack: None,
             cached_folded: None,
             loaded: false,
+            last_live_refresh: None,
         }
     }
 }
@@ -72,6 +76,7 @@ impl PageSessions {
         self.cached_pack = None;
         self.cached_folded = None;
         self.loaded = true;
+        self.last_live_refresh = Some(Instant::now());
     }
 
     fn set_copied(&mut self, label: impl Into<String>) {
@@ -81,9 +86,10 @@ impl PageSessions {
 
     fn pack_key(&self, id: &str) -> String {
         format!(
-            "{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}",
             id,
             self.budget.as_str(),
+            self.scope.as_str(),
             self.errors_only,
             self.compare_id.as_deref().unwrap_or("")
         )
@@ -108,6 +114,16 @@ impl PageSessions {
         let logs_dir = data_dir.join("logs");
         if !self.loaded {
             self.refresh(&logs_dir);
+        }
+        // Auto-refresh every 2 seconds while a session is actively RUNNING.
+        if self.sessions.iter().any(|s| s.status == "RUNNING") {
+            let due = self
+                .last_live_refresh
+                .is_none_or(|t| t.elapsed() >= Duration::from_secs(2));
+            if due {
+                self.refresh(&logs_dir);
+            }
+            ui.ctx().request_repaint_after(Duration::from_secs(2));
         }
         if let Some((_, at)) = &self.copied_msg {
             if at.elapsed() > Duration::from_secs(3) {
@@ -263,8 +279,83 @@ impl PageSessions {
                         return;
                     };
 
-                    // Controls: budget, errors-only, compare with
+                    // Live summary metric cards (4 base cards + optional frame percentiles / VRAM peak)
+                    if let Some(meta) = self.sessions.iter().find(|s| s.session_id == sel_id) {
+                        ui.horizontal_wrapped(|ui| {
+                            let gpu = meta.gpu_backend.as_deref().unwrap_or("N/A");
+                            let mut cards = vec![
+                                (
+                                    l("Durée", "Duration"),
+                                    format!("{:.1} s", meta.duration_ms as f64 / 1000.0),
+                                ),
+                                (
+                                    l("RAM pic / GPU", "Peak RAM / GPU"),
+                                    format!("{} Mo · {gpu}", meta.ram_peak_mb),
+                                ),
+                                (
+                                    l("Warnings / Erreurs", "Warnings / Errors"),
+                                    format!("{} / {}", meta.warn_count, meta.error_count),
+                                ),
+                                (
+                                    l("Redraws / Exports", "Redraws / Exports"),
+                                    format!(
+                                        "{} / {} (SQL:{})",
+                                        meta.redraw_count,
+                                        meta.video_exports_count,
+                                        meta.slow_sql_count
+                                    ),
+                                ),
+                            ];
+                            if let Some(value) = format_frame_percentiles(meta) {
+                                cards.push((
+                                    l("Temps d'image (P50/95/99)", "Frame time (P50/95/99)"),
+                                    value,
+                                ));
+                            }
+                            if let Some(value) = format_vram_peak(meta) {
+                                cards.push((l("VRAM pic", "Peak VRAM"), value));
+                            }
+                            for (title, val) in cards {
+                                Frame::new()
+                                    .fill(t.surface)
+                                    .corner_radius(CornerRadius::same(6))
+                                    .stroke(Stroke::new(1.0, t.filet))
+                                    .inner_margin(Margin::symmetric(10, 6))
+                                    .show(ui, |ui| {
+                                        ui.label(RichText::new(title).small().color(t.doux));
+                                        ui.label(RichText::new(val).strong().color(t.encre));
+                                    });
+                            }
+                        });
+                        if meta.status == "RUNNING" && meta.folded_bytes == 0 {
+                            ui.add_space(4.0);
+                            ui.label(
+                                RichText::new(l(
+                                    "En attente de données (rafraîchissement automatique)…",
+                                    "Waiting for data (auto-refresh)…",
+                                ))
+                                .small()
+                                .color(Color32::from_rgb(96, 165, 250)),
+                            );
+                        }
+                        ui.add_space(6.0);
+                    }
+
+                    // Controls: scope (App/System/All), budget, errors-only, compare with
                     ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(l("Vue:", "Scope:")).small().color(t.doux));
+                        for (sc, label) in [
+                            (FoldedScope::App, "App"),
+                            (FoldedScope::System, l("Système", "System")),
+                            (FoldedScope::All, l("Tout", "All")),
+                        ] {
+                            if ui.selectable_label(self.scope == sc, label).clicked() {
+                                self.scope = sc;
+                                self.cached_pack = None;
+                                self.cached_folded = None;
+                            }
+                        }
+                        ui.add_space(10.0);
                         ui.label(RichText::new(l("Budget:", "Budget:")).small().color(t.doux));
                         for (m, label) in [
                             (FoldedMode::Full, l("Complet", "Full")),
@@ -346,8 +437,13 @@ impl PageSessions {
                             let res = if let Some(base_id) = self.compare_id.as_deref() {
                                 diff_sessions(&logs_dir, base_id, &sel_id, 40).map(|r| r.text)
                             } else {
-                                read_session_folded(&logs_dir, &sel_id, self.budget)
-                                    .map(|(s, _, _)| s)
+                                read_session_folded_scoped(
+                                    &logs_dir,
+                                    &sel_id,
+                                    self.budget,
+                                    self.scope,
+                                )
+                                .map(|(s, _, _)| s)
                             };
                             match res {
                                 Ok(txt) => {
@@ -358,10 +454,11 @@ impl PageSessions {
                             }
                         }
                         if ui.button(l("Copier le Pack IA", "Copy AI Pack")).clicked() {
-                            match build_ai_pack(
+                            match build_ai_pack_scoped(
                                 &logs_dir,
                                 &sel_id,
                                 self.budget,
+                                self.scope,
                                 self.errors_only,
                                 self.compare_id.as_deref(),
                             ) {
@@ -424,15 +521,21 @@ impl PageSessions {
                     });
                     ui.add_space(4.0);
 
-                    let fkey = format!("{}|{}", sel_id, self.budget.as_str());
+                    let fkey = format!(
+                        "{}|{}|{}",
+                        sel_id,
+                        self.budget.as_str(),
+                        self.scope.as_str()
+                    );
                     if self
                         .cached_folded
                         .as_ref()
                         .is_none_or(|(k, _, _)| k != &fkey)
                     {
-                        let loaded = read_session_folded(&logs_dir, &sel_id, self.budget)
-                            .map(|(txt, _, _)| parse_and_aggregate_folded(&txt))
-                            .unwrap_or_else(|_| (Vec::new(), 0));
+                        let loaded =
+                            read_session_folded_scoped(&logs_dir, &sel_id, self.budget, self.scope)
+                                .map(|(txt, _, _)| parse_and_aggregate_folded(&txt))
+                                .unwrap_or_else(|_| (Vec::new(), 0));
                         self.cached_folded = Some((fkey, loaded.0, loaded.1));
                     }
                     if let Some((_, entries, total)) = &self.cached_folded {
@@ -498,10 +601,11 @@ impl PageSessions {
                     if self.show_pack_preview {
                         let pk = self.pack_key(&sel_id);
                         if self.cached_pack.as_ref().is_none_or(|(k, _)| k != &pk) {
-                            if let Ok(pack) = build_ai_pack(
+                            if let Ok(pack) = build_ai_pack_scoped(
                                 &logs_dir,
                                 &sel_id,
                                 self.budget,
+                                self.scope,
                                 self.errors_only,
                                 self.compare_id.as_deref(),
                             ) {
@@ -530,5 +634,79 @@ impl PageSessions {
                     }
                 });
         });
+    }
+}
+
+fn format_frame_percentiles(meta: &SessionMeta) -> Option<String> {
+    let (p50, p95, p99) = (meta.frame_p50_ms?, meta.frame_p95_ms?, meta.frame_p99_ms?);
+    if meta.frames_measured > 0 {
+        Some(format!(
+            "P50 {p50:.1} · P95 {p95:.1} · P99 {p99:.1} ms ({})",
+            meta.frames_measured
+        ))
+    } else {
+        Some(format!("P50 {p50:.1} · P95 {p95:.1} · P99 {p99:.1} ms"))
+    }
+}
+
+fn format_vram_peak(meta: &SessionMeta) -> Option<String> {
+    let vram = meta.gpu_vram_peak_mb?;
+    Some(format!("{vram:.0} {}", l("Mo", "MB")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_meta() -> SessionMeta {
+        SessionMeta {
+            session_id: "2027-01-01_10-00-00__OK".into(),
+            app_version: "0.7.7".into(),
+            os: "windows".into(),
+            arch: "x86_64".into(),
+            started_at: "2027-01-01T10:00:00Z".into(),
+            ended_at: Some("2027-01-01T10:01:00Z".into()),
+            duration_ms: 60_000,
+            status: "OK".into(),
+            cpu_threads: 4,
+            ram_total_mb: 8192,
+            ram_available_start_mb: 4096,
+            gpu_backend: Some("Dx12".into()),
+            adapter_name: None,
+            device_type: None,
+            ram_peak_mb: 512,
+            ram_available_end_mb: 3584,
+            redraw_count: 10,
+            video_exports_count: 0,
+            slow_sql_count: 0,
+            frame_p50_ms: None,
+            frame_p95_ms: None,
+            frame_p99_ms: None,
+            frames_measured: 0,
+            gpu_vram_peak_mb: None,
+            warn_count: 0,
+            error_count: 0,
+            log_bytes: 0,
+            folded_bytes: 0,
+        }
+    }
+
+    #[test]
+    fn optional_telemetry_cards_omit_missing_values() {
+        let mut meta = sample_meta();
+        assert_eq!(format_frame_percentiles(&meta), None);
+        assert_eq!(format_vram_peak(&meta), None);
+
+        meta.frame_p50_ms = Some(8.2);
+        meta.frame_p95_ms = Some(15.4);
+        meta.frame_p99_ms = Some(22.1);
+        meta.frames_measured = 120;
+        meta.gpu_vram_peak_mb = Some(640.4);
+
+        assert_eq!(
+            format_frame_percentiles(&meta).as_deref(),
+            Some("P50 8.2 · P95 15.4 · P99 22.1 ms (120)")
+        );
+        assert!(format_vram_peak(&meta).unwrap().starts_with("640 "));
     }
 }

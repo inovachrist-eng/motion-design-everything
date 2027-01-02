@@ -252,7 +252,7 @@ impl Outils for Mains {
         let is_3d = std::fs::read_to_string(self.film())
             .is_ok_and(|t| t.contains("scene-hdr") || t.contains("scene-3d"));
         if is_3d {
-            l.retain(|f| f.card.id != "finition");
+            l.retain(|f| f.card.id != "finish");
         }
         (!l.is_empty()).then(|| {
             format!(
@@ -331,6 +331,12 @@ impl Mains {
             }
             "lire_fichier" => {
                 let nom = avec["fichier"].as_str().unwrap_or_default();
+                if is_made(nom) {
+                    return Err(
+                        "Ce fichier est fabriqué par Motion Studio. Le film se lit dans film.mdsl."
+                            .into(),
+                    );
+                }
                 let p = Self::dedans(&self.dossier, nom)?;
                 if p.file_name().is_some_and(|n| is_made(&n.to_string_lossy())) {
                     return Err(
@@ -488,10 +494,21 @@ mod tests {
             "C:/Windows/win.ini",
             "/etc/passwd",
             "film.json",
+            "film.json.",
+            "film.json:stream",
             "film.old-20261230-111900.json",
             ".film.json.sha256",
+            "essai.film.json",
+            "essai.film.old-1.json",
+            ".essai.film.json.sha256",
         ] {
-            assert!(fais("lire_fichier", json!({"fichier": f})).is_err(), "{f}");
+            if !f.contains("..") && !f.contains(':') && !f.starts_with('/') && !f.ends_with('.') {
+                std::fs::write(d.join(f), "{}").unwrap();
+            }
+            let e = fais("lire_fichier", json!({"fichier": f})).unwrap_err();
+            if f.contains("film") {
+                assert!(e.contains("fabriqué"), "{f}: {e}");
+            }
         }
         assert!(fais("lire_fichier", json!({"fichier": "film.mdsl"})).is_ok());
         std::fs::remove_dir_all(d).unwrap();
@@ -502,13 +519,14 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ms-app-aide-{}", std::process::id()));
         let rt = tokio::runtime::Runtime::new().unwrap();
         let exe = std::env::current_exe().unwrap();
-        let places = ms_films::Places::find(&exe, Some(d.join("data")), Some(d.join("films")));
+        let mut places = ms_films::Places::find(&exe, Some(d.join("data")), Some(d.join("films")));
+        places.engine = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let m = rt.block_on(Moteur::seul(places)).unwrap();
         let mains = Mains::new(d.clone(), vec![], vec![]).avec(m);
         assert!(mains
             .aide("(ici)\n\najoute des sous-titres")
             .unwrap()
-            .contains("sous-titres"));
+            .contains("subtitles"));
         assert_eq!(mains.aide("bonjour"), None);
         let _ = std::fs::remove_dir_all(d);
     }

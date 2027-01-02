@@ -2,6 +2,32 @@
 
 All notable changes to **Motion Studio** are documented in this file.
 
+## [0.7.7]
+
+### Fixed
+- **Light mode of the MCP server comes back by itself (`apps/mcp-server/src/families.ts`).** 0.7.6 kept every family opened by `more_tools` for ever, in `mcp-families.json`: once an AI had opened them all, every later film paid the 85 tools at each question. A family now stays open for 3 hours (across a restart of the server), then closes, keeping its own expiry timestamp rather than resetting earlier ones. The list without times written by 0.7.6 opens nothing. The test no longer writes in the person's data folder.
+- **The window asks before an unknown tool of Motion Studio (`crates/ms-agents/src/permis.rs`).** `_ => Oui` is gone: each tool has its class in the new `schemas/mcp-tools.txt` (`free`, `note`, `ask`), and `apps/mcp-server/src/tools-list.test.ts` fails when a tool of the server is missing from it (it caught `analyze_fft`). `generate_voiceover`, `web_search`, `read_webpage` and `capture_webpage` are noted.
+- **A release with a key is signed or not published (`.github/actions/preparer-release`, `scripts/signe-manifeste.mjs --cle-publique`).** When `crates/ms-maj/cle-publique.txt` holds a key, a missing `MDE_CLE_MISE_A_JOUR`, a missing/non-existent `--cle-publique` path, or a secret that is not its pair stops the release instead of publishing lists the programs would refuse.
+- **Windows device names refused in update lists (`crates/ms-maj/src/manifeste.rs`).** `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, with or without extension, in any case.
+- **Updates behind an antivirus or a school network (`crates/ms-maj/src/github.rs`).** The program now trusts the certificates of the system, like a browser; what it installs stays protected by the Ed25519 signature of the list and the SHA-256 of each file. `MDE_CERTIFICATS=<bundle.pem>` can replace the roots. The AI services client (`crates/ms-agents/src/service.rs`) gets the same roots.
+- **When GitHub's API refuses**, the program reads the page `github.com/<repo>/releases/latest` (rejecting prereleases) and builds the addresses of the list, its signature and the pack from it: the limit of 60 API questions an hour no longer stops an update. No GitHub account is ever needed.
+- **Failures said in words (`crates/ms-app/src/nouvelle.rs`).** Refused certificate (incl. Windows SChannel), no network, slow network, GitHub's limit with the time it lifts. An automatic check that fails logs a structured warning (`updates: check failed`, with `etape`, `genre`, `erreur`) and shows a quiet word in the status bar; the settings write the whole reason.
+- **`analyze_fft` writes only a `.json` of data.** Its `out` goes through `refuseWhatIsNotWritten`: never `film.json`, `film.mdsl`, the promises, `film.old-*.json` or `.film.json.sha256`.
+- **`refuseWhatIsNotWritten` matches `is_made`.** `project_write` refuses `film.old-*.json`, `*.film.old-*.json`, `.film.json.sha256` and `.*.film.json.sha256`, as the program does.
+- **Plugins only over `https://` (`crates/ms-agents/src/catalogue.rs`).** In plain `http://` the catalogue, and the fingerprint the archive is checked against, could be changed on the way.
+- **`ms-audio` is in the package.** Built by the pipeline, put in `outils/audio/`, found there by `apps/mcp-server/src/sound.ts`, and checked by `scripts/check-package.mjs`: `check_sound` and `analyze_fft` no longer depend on a `target/` folder that a package does not have.
+- **`direction` refuses a setting no engine reads.** `images 30` is an `unknown-setting` error at its line, with the nearest setting (`fps`).
+- **The length of a film is the length of its video.** `project_write` gave `seconds` as the sum of the scenes (61.6 s for a 60 s video); it now subtracts the dissolves as the render joins the scenes (`filmLengthSec` in `packages/artistique/src/son.ts`).
+
+### Changed
+- **The sounds of the starting atelier have one name, in English.** `sub-seismic-impact`, `heavy-metal-clang`, `hydraulic-piston`, `cinematic-whoosh`, `tension-riser`, `urban-wind-ambience`, `pulse-100`, `impulse-128`: folders and files renamed, `SOUND_ALIASES` and the sound entries of `alias_of` removed. A French name is an unknown sound.
+- **`ms-colis` compiles nothing outside Windows.** Its dependencies moved under `[target.'cfg(windows)'.dependencies]`, as the crate is `#![cfg(windows)]`.
+
+### Added
+- **Resumed downloads, channels, mirror and rollback helpers (`crates/ms-maj`).** Retries cut range transfers from the first unfinished file (3 tries, skipping permanent errors), preserves `.reprise` across early failures with Windows `patiente` locking resilience, adds `Canal::Stable` / `Canal::Beta`, supports independent HTTPS mirrors (`source_url` / `MDE_UPDATE_URL`), and adds startup rollback helpers (`echange_avec_secours`, `valide_demarrage`, `restaure_si_echec`).
+- Tests for what had none: `applique` (Windows) and `bascule` (Linux) exchange a ready `.nouveau` and keep the person's files, a missing or unfinished one leaves the program as it was; the states of the update screen (`nouvelle.rs`).
+- `docs/plan-apres-0.7.7.md`: the order proposed for the large works.
+
 ## [0.7.6]
 
 ### Added

@@ -22,6 +22,11 @@ impl Atelier {
             if let Some(l) = o.lueur {
                 m.c[3] = l.clamp(0., 50.);
             }
+            if let Some(ior) = o.ior {
+                if m.verre() {
+                    m.d[2] = crate::matiere::clamp_ior(ior);
+                }
+            }
             Ok(m)
         };
         if let Some(f) = &o.fichier {

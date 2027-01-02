@@ -2,14 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getDimensions } from '../compiler.ts';
-import { resolveCueSound, SOUND_ALIASES } from '../sfx.ts';
-import {
-  ATELIER_COMPONENT_ALIASES,
-  ATELIER_PROP_ALIASES,
-  GESTURE_VALUE_ALIASES,
-  normalizeAtelierUse,
-} from '../scene-use.ts';
-import { melange } from '../../../atelier-depart/scripts/dessin/dessin.ts';
+import { resolveCueSound } from '../sfx.ts';
+import { checkUses } from '../scene-use.ts';
+import { melange } from '../../../atelier-depart/scripts/drawing/drawing.ts';
 import { composer } from '../../../atelier-depart/scripts/gestes/gestes.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -104,8 +99,12 @@ describe('v0.7.6 English standardization & Canvas2D fixes', () => {
     expect(r45).toEqual({ width: 864, height: 1080 });
   });
 
-  it('resolveCueSound resolves all canonical English sound IDs', () => {
-    expect(Object.keys(SOUND_ALIASES).length).toBeGreaterThanOrEqual(8);
+  it('resolveCueSound resolves the English sound IDs, and only them', () => {
+    // English only, without a French name kept in reserve (0.7.7): the former names are unknown sounds.
+    for (const frId of ['impact-sub-sismique', 'verin-hydraulique', 'montee-tension', 'choc-metal-lourd', 'whoosh-cinematique', 'impulsion-128', 'pulsation-100', 'ambiance-ville-vent']) {
+      const resolved = resolveCueSound(frId, { specDir: REPO_ROOT, repoRoot: REPO_ROOT });
+      expect(resolved === undefined || !resolved.includes('atelier-depart'), frId).toBe(true);
+    }
     for (const enId of [
       'sub-seismic-impact',
       'hydraulic-piston',
@@ -122,24 +121,57 @@ describe('v0.7.6 English standardization & Canvas2D fixes', () => {
     }
   });
 
-  it('normalizeAtelierUse maps English component IDs, props, and gesture values', () => {
-    expect(ATELIER_COMPONENT_ALIASES['kinetic-word']).toBe('mot-qui-agit');
-    expect(ATELIER_COMPONENT_ALIASES['finish']).toBe('finition');
-    expect(ATELIER_PROP_ALIASES['gesture']).toBe('geste');
-    expect(GESTURE_VALUE_ALIASES['slam']).toBe('claque');
+  it('checkUses rejects removed French component IDs, props, and gesture values with canonical English hints', () => {
+    const compProblems = checkUses(
+      { use: 'mot-qui-agit', props: { word: 'SNAP' } },
+      undefined,
+      REPO_ROOT,
+    );
+    expect(compProblems.length).toBe(1);
+    expect(compProblems[0]!.message).toContain('mot-qui-agit');
+    expect(compProblems[0]!.fix).toContain('kinetic-word');
 
-    const norm = normalizeAtelierUse('kinetic-word', {
-      word: 'SNAP',
-      gesture: 'slam',
-      start: 0.2,
-      background: '#111111',
-      color: '#ffffff',
-    });
-    expect(norm.id).toBe('mot-qui-agit');
-    expect(norm.props.mot).toBe('SNAP');
-    expect(norm.props.geste).toBe('claque');
-    expect(norm.props.debut).toBe(0.2);
-    expect(norm.props.fond).toBe('#111111');
-    expect(norm.props.couleur).toBe('#ffffff');
+    // Stage kinetic-word in a temp dir to test prop and gesture rejections.
+    const tmp = fs.mkdtempSync(path.join(path.resolve(REPO_ROOT, 'target'), 'atelier-en-test-'));
+    try {
+      const dst = path.join(tmp, 'atelier', 'kinetic-word');
+      fs.mkdirSync(dst, { recursive: true });
+      fs.copyFileSync(
+        path.join(REPO_ROOT, 'packages', 'atelier-depart', 'composants', 'kinetic-word', 'kinetic-word.tsx'),
+        path.join(dst, 'kinetic-word.tsx'),
+      );
+      fs.copyFileSync(
+        path.join(REPO_ROOT, 'packages', 'atelier-depart', 'composants', 'kinetic-word', 'reglages.json'),
+        path.join(dst, 'reglages.json'),
+      );
+
+      // Canonical English passes cleanly.
+      const ok = checkUses(
+        {
+          use: 'kinetic-word',
+          props: { word: 'SNAP', gesture: 'slam', start: 0.2, background: '#111111', color: '#ffffff' },
+        },
+        undefined,
+        tmp,
+      );
+      expect(ok).toEqual([]);
+
+      // Removed French props and gesture values fail with clear English suggestions.
+      const bad = checkUses(
+        {
+          use: 'kinetic-word',
+          props: { mot: 'SNAP', gesture: 'claque', debut: 0.2, fond: '#111111', couleur: '#ffffff' },
+        },
+        undefined,
+        tmp,
+      );
+      expect(bad.some((p) => p.message.includes('"mot"') && p.fix.includes('"word"'))).toBe(true);
+      expect(bad.some((p) => p.message.includes('"claque"') && p.fix.includes('"slam"'))).toBe(true);
+      expect(bad.some((p) => p.message.includes('"debut"') && p.fix.includes('"start"'))).toBe(true);
+      expect(bad.some((p) => p.message.includes('"fond"') && p.fix.includes('"background"'))).toBe(true);
+      expect(bad.some((p) => p.message.includes('"couleur"') && p.fix.includes('"color"'))).toBe(true);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

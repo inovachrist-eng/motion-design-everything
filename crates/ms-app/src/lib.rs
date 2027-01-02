@@ -6,6 +6,7 @@ mod atelier;
 mod barre;
 mod discussion;
 mod ecran;
+mod edition;
 mod etude;
 mod fenetre;
 mod film;
@@ -27,6 +28,7 @@ mod nouvelle;
 mod onglets;
 mod outils;
 mod palette;
+mod panneaux;
 mod pied;
 mod raccourcis;
 mod reglages;
@@ -43,7 +45,7 @@ mod volets;
 
 use ms_style::{essai, mouvement, style, verre};
 
-pub use fenetre::{ouvre, Ouverture, Poignee};
+pub use fenetre::{ouvre, set_session_observers, Ouverture, Poignee};
 pub use moteur::Moteur;
 pub use ms_films::Places;
 pub use ms_style::essai::{Essai, Etape};

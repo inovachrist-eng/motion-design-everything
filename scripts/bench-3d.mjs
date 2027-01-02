@@ -28,7 +28,7 @@ import { ssim } from '../packages/mde-stage/src/node/compare.ts';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOME = 'benchmarks/moteur-3d';
 /** What a side is made of: taken together from an older commit. */
-const PARTS = [HOME, 'packages/atelier-depart/composants/monde-3d'];
+const PARTS = [HOME, 'packages/atelier-depart/composants/world-3d'];
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
 const IMAGES = Math.max(1, Number(arg('images', '4')));
 const PASSES = Math.max(1, Number(arg('passes', '2')));

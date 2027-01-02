@@ -9,14 +9,9 @@
 //!   moteur-3d --liste                                              formes, matières, lieux
 //!   moteur-3d --carte                                              ce que la machine sait faire
 //!   moteur-3d --sert                                               ordres JSON sur l'entrée, une ligne chacun
+use ms_scene::{formes, maille, matiere, modele, nuee, scene};
 mod encodeur;
-mod formes;
-mod maille;
-mod matiere;
-mod modele;
-mod nuee;
 mod rendu;
-mod scene;
 mod service;
 #[cfg(test)]
 mod v076_tests;

@@ -101,7 +101,7 @@ pub fn applique(d: &Path, traces: &Traces) -> io::Result<usize> {
     if !systeme::en_marche(d).is_empty() {
         systeme::ferme(d)?;
     }
-    let gardes = place::echange(d).inspect_err(|_| place::abandonne(d))?;
+    let gardes = place::echange_avec_secours(d).inspect_err(|_| place::abandonne(d))?;
     let version = place::version_de(d).unwrap_or_default();
     let poids = colis::fichiers_de(d)?
         .iter()
@@ -168,5 +168,83 @@ mod tests {
         assert!(deja_la(&t).is_none());
         assert!(dossier_usuel(&t).starts_with(&d));
         assert!(donnees(&t).is_some_and(|p| p.starts_with(&d)));
+    }
+
+    /// A folder with version 0.7.5 put there, and a file of the person beside it.
+    fn installe(nom: &str) -> std::path::PathBuf {
+        let d =
+            std::env::temp_dir().join(format!("ms-colis applique é {nom} {}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        version(
+            &d,
+            "0.7.5",
+            &[(place::PROGRAMME, "ancien"), ("moteur/a.js", "a")],
+        );
+        place::echange(&d).unwrap();
+        std::fs::write(d.join("note à moi.txt"), "précieux").unwrap();
+        d
+    }
+    /// Makes `v` ready in `.nouveau`, as `ms_maj::prepare` does.
+    fn version(d: &Path, v: &str, fichiers: &[(&str, &str)]) {
+        let neuf = place::prepare(d).unwrap();
+        for (n, m) in fichiers {
+            let p = neuf.join(n);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, m).unwrap();
+        }
+        place::complete(&neuf, v).unwrap();
+    }
+
+    #[test]
+    fn a_ready_version_is_put_in_place_and_written_in_the_list_of_windows() {
+        let d = installe("prete");
+        let t = Traces::essai(&d.join("traces"));
+        version(
+            &d,
+            "0.7.6",
+            &[(place::PROGRAMME, "neuf"), ("moteur/b.js", "b")],
+        );
+        assert_eq!(applique(&d, &t).unwrap(), 0);
+        assert_eq!(place::version_de(&d).as_deref(), Some("0.7.6"));
+        assert_eq!(
+            std::fs::read_to_string(d.join(place::PROGRAMME)).unwrap(),
+            "neuf"
+        );
+        assert!(!d.join("moteur/a.js").exists() && d.join("moteur/b.js").exists());
+        assert_eq!(
+            std::fs::read_to_string(d.join("note à moi.txt")).unwrap(),
+            "précieux"
+        );
+        assert!(!d.join(place::NEUF).exists());
+        assert!(d.join(place::VIEUX).is_dir() && d.join(place::ESSAI).is_file());
+        assert_eq!(place::valide_demarrage(&d).unwrap(), 0);
+        assert!(!d.join(place::VIEUX).exists() && !d.join(place::ESSAI).exists());
+        assert!(t.dossier().is_some_and(|i| i == d));
+        t.oublie(&d);
+        assert!(t.dossier().is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_missing_or_unfinished_new_version_leaves_the_one_that_runs() {
+        let d = installe("abime");
+        let t = Traces::essai(&d.join("traces"));
+        assert!(applique(&d, &t).is_err());
+        // Unfinished: files in `.nouveau`, but no list, as when a download stops in the middle.
+        std::fs::create_dir_all(d.join(place::NEUF).join("moteur")).unwrap();
+        std::fs::write(d.join(place::NEUF).join(place::PROGRAMME), "moitié").unwrap();
+        assert!(applique(&d, &t).is_err());
+        assert_eq!(place::version_de(&d).as_deref(), Some("0.7.5"));
+        assert_eq!(
+            std::fs::read_to_string(d.join(place::PROGRAMME)).unwrap(),
+            "ancien"
+        );
+        assert_eq!(std::fs::read_to_string(d.join("moteur/a.js")).unwrap(), "a");
+        assert!(!d.join(place::VIEUX).exists());
+        assert!(
+            t.dossier().is_none(),
+            "nothing is written in the list of Windows"
+        );
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

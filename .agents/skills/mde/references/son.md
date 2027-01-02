@@ -59,7 +59,7 @@ Measure it on the MP4, do not assume it. Louder than −13 is turned down by the
 - `cue $voice.budget sub-seismic-impact` on a word (`#2` the second time), `cue $beat.9 …` on the 9th beat (needs `bpm`).
 - **Place a sound by its hit**, not by its start: `sound_keep` gives `hits_at_sec`, `check_film_sound` gives `hits`. A whoosh that hits 0.13 s after its start, for a cut at 2.8 s: `cue 2.67s`.
 - No sound is ever added by itself, at a cut, a layout or a camera move: `sfx false` only silences explicit transition SFX; declared `cue` events always play.
-- CC0 atelier sounds have canonical English IDs (with legacy French folder IDs still accepted): `sub-seismic-impact` (`impact-sub-sismique`), `heavy-metal-clang` (`choc-metal-lourd`), `hydraulic-piston` (`verin-hydraulique`), `cinematic-whoosh` (`whoosh-cinematique`), `tension-riser` (`montee-tension`), `urban-wind-ambience` (`ambiance-ville-vent`), `pulse-100` (`pulsation-100`), `impulse-128` (`impulsion-128`).
+- CC0 atelier sounds, by their English id (the only one): `sub-seismic-impact`, `heavy-metal-clang`, `hydraulic-piston`, `cinematic-whoosh`, `tension-riser`, `urban-wind-ambience`, `pulse-100`, `impulse-128`.
 
 ## Check
 

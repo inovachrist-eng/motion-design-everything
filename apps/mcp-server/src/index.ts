@@ -716,7 +716,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'get_skill',
-    'Load one guide: "mde/methode" is what a film needs, asked once before writing it (how to decide, the honesty rules, how to write film.mdsl); "mde" is the whole method, and names its other pages (mde/recit, mde/medias, mde/direction…).',
+    'Load a guide: "mde/methode" (once before writing a film), "mde" (full index), or "mde/<page>" (e.g. mde/recit, mde/scene-3d).',
     { name: z.string().min(1) },
     async ({ name }) => {
       // The method with the tastes of the person: asked once, when a film begins.
@@ -797,7 +797,7 @@ export function createMotionStudioMcpServer(): McpServer {
 
   server.tool(
     'audit_mp4_output',
-    'Quality Engine Level 4: audit a final MP4 file via ffprobe (codecs, resolution, FPS, audio presence, A/V drift). Set deep=true for FFmpeg silencedetect, ebur128 LUFS, and freezedetect.',
+    'Audit an MP4 via ffprobe (codecs, size, FPS, audio, A/V drift); deep=true adds silencedetect, ebur128 LUFS, freezedetect.',
     { mp4_path: z.string().min(1), deep: z.boolean().optional() },
     async ({ mp4_path, deep }) => {
       const args = [path.join(SCRIPTS_DIR, 'audit-mp4.mjs'), '--mp4', mp4_path];

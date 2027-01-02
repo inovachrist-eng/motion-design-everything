@@ -15,6 +15,8 @@ export function findMsAudioBin(): string | null {
   const exe = process.platform === 'win32' ? 'ms-audio.exe' : 'ms-audio';
   const candidates = [
     process.env.MDE_MS_AUDIO,
+    // In the downloaded package the engine is moteur/, and the programs beside it in outils/ (scripts/make-package.mjs).
+    path.join(REPO_ROOT, '..', 'outils', 'audio', exe),
     path.join(REPO_ROOT, 'target', 'release', exe),
     path.join(REPO_ROOT, 'target', 'debug', exe),
   ].filter((p): p is string => Boolean(p));

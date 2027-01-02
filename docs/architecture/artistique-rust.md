@@ -24,6 +24,8 @@ Rien ne remplace le TypeScript tant que Rust ne trouve pas exactement la même c
 3. compare Rust et TypeScript film par film, dans un test ;
 4. ne change le comportement d'aucun film existant.
 
+Note 0.7.7 : `validate.ts` donne maintenant `totalDurationSec` comme la longueur réelle de la vidéo (`filmLengthSec` de `son.ts` : les fondus se chevauchent dans chaque groupe de quatre scènes). La règle Rust qui portera ce total devra faire de même.
+
 ## État
 
 | Étape | Contenu | État |

@@ -4,8 +4,8 @@ use ms_maj::github::{self, Paquet};
 use ms_maj::prepare::Source;
 use std::io::Read;
 
-/// The program trusts Mozilla's roots only. A machine whose network re-signs every site names its own with
-/// `MDE_CERTIFICATS=<bundle.pem>`, for this test alone.
+/// The program trusts the system's roots by default. A machine whose network re-signs every site with a
+/// certificate the system does not know names its own with `MDE_CERTIFICATS=<bundle.pem>`.
 fn agent() -> ureq::Agent {
     let Some(f) = std::env::var_os("MDE_CERTIFICATS") else {
         return github::agent();
@@ -40,6 +40,7 @@ fn the_last_release_is_read_and_a_part_of_its_file_comes_alone() {
     let mut p = Paquet {
         agent: agent(),
         lien: gros.lien.clone(),
+        base_autorisee: None,
     };
     let lis = |p: &mut Paquet, a: u64, b: u64| {
         let mut v = Vec::new();
@@ -51,4 +52,22 @@ fn the_last_release_is_read_and_a_part_of_its_file_comes_alone() {
     assert_eq!(court.len(), 100);
     assert_eq!(long.len(), 400);
     assert_eq!(&long[100..200], &court[..]);
+}
+
+#[test]
+#[ignore = "needs the network"]
+fn the_page_of_the_last_release_gives_the_same_version_as_the_api() {
+    let a = agent();
+    let api = github::derniere_par_api(&a).unwrap();
+    let page = github::derniere_par_page(&a).unwrap();
+    assert_eq!(api.version, page.version);
+    // The addresses built from the page lead to the files the API lists.
+    let nom = format!("MotionStudio-{}.json", ms_maj::manifeste::plateforme());
+    let liste = github::petit(&a, &page.joint(&nom).unwrap().lien).unwrap();
+    assert_eq!(
+        liste.len() as u64,
+        api.joint(&nom).unwrap().taille,
+        "{}",
+        page.joint(&nom).unwrap().lien
+    );
 }

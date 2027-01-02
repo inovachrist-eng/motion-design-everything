@@ -55,6 +55,7 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - run: cargo test --locked -p ms-scene --test reference
 
   mcp:
     name: Contrôler · outils de l'IA
@@ -158,7 +159,7 @@ jobs:
       - name: Programme
         run: |
           if [ "$RUNNER_OS" = Windows ]; then installeur="-p ms-colis"; fi
-          cargo build --release --locked -p ms-runtime -p ms-scene -p ms-mde-lang -p ms-maj $installeur
+          cargo build --release --locked -p ms-runtime -p ms-scene -p ms-mde-lang -p ms-audio -p ms-maj $installeur
       - name: Paquet
         run: node scripts/make-package.mjs --program target/release/${{ matrix.programme }} --out paquet/MotionStudio --version "essai-${{ github.run_number }}"
       # The update from the window: the list of the files of the package, and each one compressed apart (crates/ms-maj).
@@ -272,6 +273,8 @@ jobs:
         with: { pattern: 'MotionStudio-*', merge-multiple: true }
       - id: prepare
         uses: ./.github/actions/preparer-release
+        # No secret here: the signature is required only by release.yml.
+        with: { repetition: 'true' }
 
   bilan:
     name: Bilan

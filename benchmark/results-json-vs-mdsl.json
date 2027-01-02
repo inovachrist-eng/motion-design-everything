@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-30",
+  "version": "0.7.4",
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v24.13.0",
+    "mdeLangProfile": "debug"
+  },
+  "pairs": [
+    {
+      "id": "caret",
+      "label": "Caret (16 scenes, 60s)",
+      "json": {
+        "path": "examples/caret/json/film.json",
+        "bytes": 103425,
+        "chars": 103424,
+        "lines": 2989,
+        "estimatedTokens": 25856,
+        "tokensStatus": "estimated",
+        "sizeStatus": "measured",
+        "parseTime": {
+          "runs": 10,
+          "medianMs": 0.405,
+          "minMs": 0.396,
+          "maxMs": 1.137,
+          "status": "measured",
+          "note": "In-process JSON.parse()"
+        }
+      },
+      "mdsl": {
+        "path": "examples/caret/mdsl/film.mdsl",
+        "bytes": 7303,
+        "chars": 7302,
+        "lines": 161,
+        "estimatedTokens": 1826,
+        "tokensStatus": "estimated",
+        "sizeStatus": "measured",
+        "compileTime": {
+          "runs": 10,
+          "medianMs": 92.968,
+          "minMs": 83.791,
+          "maxMs": 102.166,
+          "profile": "debug",
+          "status": "measured",
+          "note": "Subprocess spawn + mde-lang (debug) compile to file"
+        }
+      },
+      "comparison": {
+        "byteReductionPct": 92.9,
+        "estimatedTokenReductionPct": 92.9,
+        "ratioJsonOverMdsl": 14.16
+      }
+    },
+    {
+      "id": "nexora",
+      "label": "NEXORA (scene-hdr)",
+      "json": {
+        "path": "benchmark/analysis/nexora-scene-hdr/film.json",
+        "bytes": 12613,
+        "chars": 12613,
+        "lines": 1,
+        "estimatedTokens": 3154,
+        "tokensStatus": "estimated",
+        "sizeStatus": "measured",
+        "parseTime": {
+          "runs": 10,
+          "medianMs": 0.145,
+          "minMs": 0.127,
+          "maxMs": 0.25,
+          "status": "measured",
+          "note": "In-process JSON.parse()"
+        }
+      },
+      "mdsl": {
+        "path": "crates/ms-mde-lang/tests/films/nexora.mdsl",
+        "bytes": 9468,
+        "chars": 9454,
+        "lines": 285,
+        "estimatedTokens": 2364,
+        "tokensStatus": "estimated",
+        "sizeStatus": "measured",
+        "compileTime": {
+          "runs": 10,
+          "medianMs": 32.691,
+          "minMs": 30.036,
+          "maxMs": 990.807,
+          "profile": "debug",
+          "status": "measured",
+          "note": "Subprocess spawn + mde-lang (debug) compile to file"
+        }
+      },
+      "comparison": {
+        "byteReductionPct": 24.9,
+        "estimatedTokenReductionPct": 25,
+        "ratioJsonOverMdsl": 1.33
+      }
+    }
+  ],
+  "preRenderErrors": {
+    "totalCases": 6,
+    "jsonParseCaught": 1,
+    "mdslCheckCaught": 6,
+    "mdslErrorsOnlyCaught": 5,
+    "status": "measured",
+    "cases": [
+      {
+        "id": "french-key-in-english-mdsl",
+        "label": "French keyword in English MDSL (calque)",
+        "jsonParse": {
+          "caught": false,
+          "detail": "Accepted by JSON.parse (no error)"
+        },
+        "mdslCheck": {
+          "caught": true,
+          "exitCode": 1,
+          "errorCount": 1,
+          "warningCount": 0,
+          "severity": "error",
+          "code": "english-only",
+          "message": "« calque » n'est pas un mot du langage : ce bloc devient une simple clé"
+        }
+      },
+      {
+        "id": "unknown-3d-setting",
+        "label": "Unknown 3D setting (foggy)",
+        "jsonParse": {
+          "caught": false,
+          "detail": "Accepted by JSON.parse (no error)"
+        },
+        "mdslCheck": {
+          "caught": true,
+          "exitCode": 1,
+          "errorCount": 1,
+          "warningCount": 0,
+          "severity": "error",
+          "code": "unknown-setting",
+          "message": "« foggy » n'est pas un réglage de scene-3d ni de scene-hdr"
+        }
+      },
+      {
+        "id": "invalid-color-list",
+        "label": "Invalid color list in background (color dark blue)",
+        "jsonParse": {
+          "caught": false,
+          "detail": "Accepted by JSON.parse (no error)"
+        },
+        "mdslCheck": {
+          "caught": true,
+          "exitCode": 1,
+          "errorCount": 1,
+          "warningCount": 1,
+          "severity": "error",
+          "code": "invalid-color",
+          "message": "« color » attend une seule couleur, pas une liste"
+        }
+      },
+      {
+        "id": "wrong-unit",
+        "label": "Wrong duration unit (4m)",
+        "jsonParse": {
+          "caught": false,
+          "detail": "Accepted by JSON.parse (no error)"
+        },
+        "mdslCheck": {
+          "caught": true,
+          "exitCode": 0,
+          "errorCount": 0,
+          "warningCount": 1,
+          "severity": "warning",
+          "code": "unit",
+          "message": "« durationSec » attend une durée (s, ms, min), pas une longueur (m, cm, mm)"
+        }
+      },
+      {
+        "id": "duplicate-key",
+        "label": "Duplicate key (title)",
+        "jsonParse": {
+          "caught": false,
+          "detail": "Accepted by JSON.parse (no error)"
+        },
+        "mdslCheck": {
+          "caught": true,
+          "exitCode": 1,
+          "errorCount": 1,
+          "warningCount": 0,
+          "severity": "error",
+          "code": "duplicate",
+          "message": "« title » est déjà donné dans ce bloc"
+        }
+      },
+      {
+        "id": "broken-syntax",
+        "label": "Broken syntax (unclosed block)",
+        "jsonParse": {
+          "caught": true,
+          "detail": "Expected ',' or ']' after array element in JSON at position 73 (line 1 column 74)"
+        },
+        "mdslCheck": {
+          "caught": true,
+          "exitCode": 1,
+          "errorCount": 2,
+          "warningCount": 0,
+          "severity": "error",
+          "code": "brace",
+          "message": "ce bloc n'est jamais fermé"
+        }
+      }
+    ]
+  },
+  "aiSession": {
+    "jsonBaseline": {
+      "status": "measured",
+      "source": "benchmark/baseline/B02/mesures.json",
+      "date": "2026-12-28",
+      "version": "c76963b (film.json)",
+      "modele": "claude-opus-5-6",
+      "machine": "Windows, i5-7300U 2 cœurs / 4 fils, 7,93 Go, Intel HD 620",
+      "intervention": "La personne a posé deux questions à 11:35 : temps et tokens un peu gonflés.",
+      "mesures": {
+        "minutes": 24.6,
+        "entree": null,
+        "cache_ecrit": 252169,
+        "cache_lu": 4364979,
+        "sortie": 86257,
+        "contexte_depart": 73856,
+        "pic_contexte": 292595,
+        "compactions": 0,
+        "appels_outils": 84,
+        "appels_rates": 3,
+        "apercus": 20,
+        "apercus_rates": 2,
+        "ram_moyenne_mo": 6088,
+        "ram_pic_mo": 7064,
+        "rendu_secondes": 150,
+        "video_secondes": 15,
+        "video_mo": 50
+      }
+    },
+    "mdslLiveSession": {
+      "status": "not_run",
+      "note": "prepared in .github/workflows/benchmark.yml (not run)"
+    }
+  }
+}

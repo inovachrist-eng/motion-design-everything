@@ -1,4 +1,5 @@
 import { importsReadByPages } from './scene-page.ts';
+import { filmLengthSec } from './son.ts';
 import { checkUses, placeUses, usesOf } from './scene-use.ts';
 import { contrastRatio, isDarkSurface } from './contrast-guard.ts';
 import { hydrateV6ToRuntime } from './mde-v6.ts';
@@ -170,7 +171,7 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
   const seenIds = new Set<string | undefined>();
   const seenTitles = new Map<string, string | undefined>();
   const seenVoiceovers = new Map<string, string | undefined>();
-  let totalDurationSec = 0;
+  const lengths: { durationSec: number; transition?: { type?: string; duration?: number } }[] = [];
   const short: string[] = [];
 
   const theme = spec.direction?.theme || spec.theme || 'light-editorial';
@@ -183,7 +184,7 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
 
   for (const scene of spec.scenes || []) {
     const dur = Number(scene.durationSec ?? scene.minDuration ?? 4);
-    totalDurationSec += dur;
+    lengths.push({ durationSec: dur, transition: (scene as { transition?: { type?: string; duration?: number } }).transition });
 
     // 0. Settings of the components it is made of
     if (opts.baseDir && usesOf(scene)) {
@@ -593,7 +594,8 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
     sceneCount: (spec.scenes || []).length,
     errorCount,
     warnCount,
-    totalDurationSec: Number(totalDurationSec.toFixed(2)),
+    // The length of the video, as the render joins the scenes: each dissolve overlaps two of them.
+    totalDurationSec: Number(filmLengthSec(lengths, spec.direction?.defaultTransition as { type?: string; duration?: number } | undefined).toFixed(2)),
     issues,
   };
 }

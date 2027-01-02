@@ -12,4 +12,4 @@ origine: Motion Studio
 
 The same effect seen five times becomes a tic. Choose the most important moment of the film and give it the strongest movement. Everywhere else, a clean cut on a word or an object that passes from one scene to the next.
 
-The spring (`ressort`) of [[rythme]] follows the same rule.
+The spring (`ressort`) of [[rhythm]] follows the same rule.

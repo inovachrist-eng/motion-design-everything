@@ -256,6 +256,10 @@ const PAIRS: &[(&str, &str)] = &[
     ("les réglages : {0}", "the settings: {0}"),
     ("scene-3d ni de scene-hdr", "scene-3d or scene-hdr"),
     ("« {0} » n'est pas une valeur de « {1} »", "\"{0}\" is not a value of \"{1}\""),
+    ("« {0} » n'est pas une couleur valide pour « {1} »", "\"{0}\" is not a valid color for \"{1}\""),
+    ("« {0} » attend une seule couleur, pas une liste", "\"{0}\" expects a single color, not a list"),
+    ("« {0} » attend une couleur", "\"{0}\" expects a color"),
+    ("utilisez #hex, rgb(...), hsl(...), var(...), un nom de couleur CSS ou $valeur", "use #hex, rgb(...), hsl(...), var(...), a CSS color name or $value"),
     // Calculations
     ("fin du calcul attendue", "end of the calculation expected"),
     ("vérifiez les opérateurs et les parenthèses", "check the operators and the parentheses"),
@@ -347,6 +351,7 @@ const RULES: &[(&str, &str)] = &[
     ("english-only", "film.mdsl is written in English: the words of the language, the settings and their values. The internal names of film.json are refused."),
     ("unknown-setting", "A layer scene-3d, scene-hdr, background, image or video only accepts its own settings; the error gives the list."),
     ("unknown-value", "This setting takes a word of its list; the error gives the list."),
+    ("invalid-color", "A color is written as #hex (3, 4, 6 or 8 digits), rgb(...), rgba(...), hsl(...), hsla(...), var(...), a standard CSS color name, or $value."),
     ("unquoted-words", "Several words in a row make a list. A text with spaces goes in quotes."),
     ("unknown-name", "A named value is declared with let before it is read with $. In a loop, the variable is read with $ too."),
     ("reserved-name", "$assets, $data and $voice are read by the engine: they are not declared."),

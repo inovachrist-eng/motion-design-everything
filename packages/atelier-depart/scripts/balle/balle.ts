@@ -1,4 +1,4 @@
-import { type Ctx, melange, vide } from '../dessin/dessin.ts';
+import { type Ctx, melange, vide } from '../drawing/drawing.ts';
 
 /** Une boule lisse, éclairée d'en haut à gauche : reflet doux, ombre propre, lumière qui remonte du sol. `ecrase` : 0 au repos, 0,4 au choc. */
 export function balle(c: Ctx, x: number, y: number, r: number, couleur: string, sol = '#f4ede0', ecrase = 0, plat = 0) {

@@ -11,7 +11,7 @@ scene salle 6s {
     camera forward
   }
   layer ./titre.tsx {
-    texte "The hall of a hundred columns"
+    text "The hall of a hundred columns"
   }
 }
 ```
@@ -37,12 +37,13 @@ A place as it comes is everyone's setting. Change at least the time of day, the 
 | `sky` | `{ top #…, horizon #…, ambient 0.6 }` |
 | `lights` | up to 4 lamps: `{ "position", "color", "strength", "flicker" }`; the first one casts shadows |
 | `haze`, `clouds`, `shine` | haze, 1 is that of the place; clouds from 0 to 1; halo of the lights |
-| `grain`, `vignette` | the grain and the shadow of the edges, already there: 1 by default, 0 removes them. No `finition` layer on top: it would have the page photographed at every picture |
+| `grain`, `vignette` | the grain and the shadow of the edges, already there: 1 by default, 0 removes them. No `finish` layer on top: it would have the page photographed at every picture |
 | `atmosphere` | `snow`, `dust`, `embers`, `rain` |
 | `focus` | `{ point [x, y, z], blur 1 }`: blurred in front and behind |
 | `people` | how many people, in a place that has some |
 | `color`, `image` | for the `studio` |
 | `background`, `swarms`, `motionBlur`, `reflections` | a plain background, points and lines of light, the blur of what moves, studio lighting: [scene-hdr.md](scene-hdr.md) |
+| `maskBehind`, `shutterAngle` | 2D-over-3D depth-matte threshold (`mask_behind`); motion-blur shutter `0..=360` deg (`0` off, overrides legacy `motionBlur`) |
 
 Metres: x to the right, y up, z towards the person watching. A person is 1.75 tall.
 
@@ -61,11 +62,11 @@ object photo { image $assets.rue, size [3, 2, 0.05], position [-3, 1.5, 0], rota
 
 - **Shapes**: `box`, `sphere`, `cylinder`, `cone`, `torus`, `plinth`, `photo`, `screen`, `pyramid`, `smooth-pyramid`, `obelisk`, `column`, `portico`, `wall`, `stairs`, `statue`, `person`, `woman`, `palm`, `tree`, `fir`, `grass`, `rock`, `cliff`, `boat`, `house`, `mud-house`, `building`, `tower`, `streetlight`, `vase`, `fire`, `polygon` (extruded 2D `contour`, optional `holes` and `plane`: `xz` or `xy`).
 - **An object up close**, in metal or glass: `profile`, `name` and `follow`, in [scene-hdr.md](scene-hdr.md).
-- **A model made elsewhere**: `file`, a `.glb` declared in `imports.assets` with the type `model`. Check its licence.
+- **A model made elsewhere**: `file`, a `.glb` declared at the top of `film.mdsl` with `asset vase model ./medias/vase.glb`. Check its licence.
 - **`size`**: a number is the height; `[width, height, depth]` stretches. `position` is the middle of the bottom of the object, even for a sphere or a `.glb`: to place its centre, subtract half the height. Use `anchor` (`bottom` or `center`) or `pivot [x, y, z]` to control the rotation/scaling origin.
-- **`material`**: `plaster`, `matte`, `plastic`, `black`, `sand`, `snow`, `sandstone`, `limestone`, `granite`, `marble`, `gold`, `copper`, `metal`, `rock`, `grey-stone`, `earth`, `water`, `facade`, `mountain`, `image`, `screen`, `linen`, `night`, `turquoise`, `red`, `wood`, `bark`, `leaf`, `grass`, `meadow`, `street`, `polished`, `flame`, `lamp`, `tile`, `paving`, `skin`. Your own: `{ name matte, color #c33, gloss 0.4, reflection 0.2, relief 0.1, glow 0 }`. `color` alone tints the object.
+- **`material`**: `plaster`, `matte`, `plastic`, `black`, `sand`, `snow`, `sandstone`, `limestone`, `granite`, `marble`, `gold`, `copper`, `metal`, `rock`, `grey-stone`, `earth`, `water`, `facade`, `mountain`, `image`, `screen`, `linen`, `night`, `turquoise`, `red`, `wood`, `bark`, `leaf`, `grass`, `meadow`, `street`, `polished`, `flame`, `lamp`, `tile`, `paving`, `skin`. Your own: `{ name matte, color #c33, gloss 0.4, reflection 0.2, relief 0.1, glow 0, ior 1.5 }` (`ior` for glass: default `1.5`, clamped `1.0..=2.5`). `color` alone tints the object.
 - **Several**: `repeat` with `count` (or `[x, y, z]`), `step` in rows, `area` at random, `circle` in a circle, `corridor` to keep a passage, `seed` for another randomness.
-- **Move**: `keyframes` (`[{ at 1, position […], rotate 90, size 1.2 }, …]`, or one `keyframe 1s { … }` each), `spin`, `float`, `walk` (metres per second), `appear`, and `from`, `to` to show only for a while. `"$voice.mot"` aligns a moment on the voice. In a keyframe, `size` is a number or `[x, y, z]` to squash or stretch on one axis.
+- **Move**: `keyframes` (`[{ at 1, position […], rotate 90, size 1.2 }, …]`, or one `keyframe 1s { … }` each), `spin` (scalar deg/s around Y, or `[rx, ry, rz]` deg/s around all 3 axes), `float`, `walk` (metres per second), `appear`, and `from`, `to` to show only for a while. `"$voice.mot"` aligns a moment on the voice. In a keyframe, `size` is a number or `[x, y, z]` to squash or stretch on one axis.
 
 ## Making it beautiful
 
@@ -77,4 +78,4 @@ object photo { image $assets.rue, size [3, 2, 0.05], position [-3, 1.5, 0], rota
 - A whole film in 3D is tiring. It serves where filming is impossible: a vanished place, the inside of a thing, an impossible journey.
 - Text in volume: no. The title goes in a layer, it stays sharp. For pure-Rust 2D overlays without Chromium, `calques_2d` accepts `text`, `shape`, and `mask` layers rendered directly by `ms-2d`.
 
-The rest, light and focal lengths: [volume.md](volume.md). Movements: [camera.md](camera.md).
+The rest, light and focal lengths: [volume.md](volume.md). Movements: [camera.md](camera.md). Auto-generated enums and limits: [ref-scene-3d.md](ref-scene-3d.md).

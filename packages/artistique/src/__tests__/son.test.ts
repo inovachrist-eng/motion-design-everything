@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectSceneSfxEvents, resolveCueSound } from '../sfx.ts';
-import { attackOf, creditFor, cueSecond, genreOf, GENRES, needsCredit, soundCredits, soundNotes, transcriptWords, writeCredits, xfadeStarts } from '../son.ts';
+import { attackOf, creditFor, cueSecond, genreOf, GENRES, needsCredit, soundCredits, soundNotes, transcriptWords, writeCredits, xfadeStarts, filmLengthSec } from '../son.ts';
+import { validateMdeStrict } from '../validate.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mde-son-'));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -99,5 +100,22 @@ describe('the notes before the render', () => {
     // The page of the guide says the same numbers as the check.
     const page = fs.readFileSync(path.resolve(import.meta.dirname, '../../../../.agents/skills/mde/references/son-genres.md'), 'utf8');
     for (const [name, g] of Object.entries(GENRES)) expect(page, name).toMatch(new RegExp(`\\| \`${name}\` \\| −${Math.abs(g.loudness)}( LUFS)? \\| ${g.strongPer30s} \\| ${g.musicUnderVoiceDb} dB \\|`));
+  });
+});
+
+describe('the length of a film', () => {
+  it('is the length of the video: dissolves overlap inside a group of four, groups follow each other', () => {
+    const six = Array.from({ length: 6 }, () => ({ durationSec: 10 }));
+    expect(filmLengthSec(six)).toBeCloseTo(60 - 4 * 0.4, 4);
+    expect(filmLengthSec(six.map((s, i) => (i ? { ...s, transition: { type: 'cut' } } : s)))).toBe(60);
+    expect(filmLengthSec(six, { type: 'cut' })).toBe(60);
+    expect(filmLengthSec([{ durationSec: 3 }])).toBe(3);
+    expect(filmLengthSec([])).toBe(0);
+  });
+
+  it('is what validate says, as the render will make it', () => {
+    const scenes = [0, 1, 2].map((i) => ({ id: `s${i}`, durationSec: 4, narrationMode: 'silent', layers: [] }));
+    const r = validateMdeStrict({ $schema: 'mde/v5', schemaVersion: '5.0.0', title: 'T', direction: { format: '16:9', fps: 30, syncMode: 'fixed', voiceSource: 'silent', defaultTransition: { type: 'dissolve', duration: 0.5 } }, scenes } as never);
+    expect(r.totalDurationSec).toBe(11);
   });
 });

@@ -1,7 +1,10 @@
 //! Beside the timeline: the chosen scene, and its code.
 
 use crate::ecran::{alerte, heure, Ecran};
+use crate::edition::{EditCommand, TrackId};
+use crate::moteur::Suivi;
 use crate::mouvement::{eveil, glisse, TRAJET};
+use crate::panneaux;
 use crate::style::{bouton, code, dessin, ecris, icone, l, phrase, texte, titre, touche, Teintes};
 use eframe::egui::{self, pos2, vec2, Color32, Rect, ScrollArea, Sense, TextEdit, Ui};
 use ms_core::dis;
@@ -9,11 +12,13 @@ use ms_core::dis;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Volet {
     Plan,
+    Courbes,
     Code,
 }
 impl Volet {
     pub fn nomme(nom: Option<&str>) -> Self {
         match nom {
+            Some("courbes") | Some("curves") | Some("graph") => Volet::Courbes,
             Some("code") => Volet::Code,
             _ => Volet::Plan,
         }
@@ -28,10 +33,10 @@ fn intertitre(ui: &mut Ui, mots: &str, t: &Teintes) {
 }
 
 impl Ecran {
-    pub(crate) fn volets(&mut self, ui: &mut Ui, t: &Teintes) {
+    pub(crate) fn volets(&mut self, ui: &mut Ui, s: &Suivi, t: &Teintes) {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
-        let large = (r.width() - 2.0 * BORD) / 2.0;
-        // The ground under the chosen name travels to it: the two are one place.
+        let large = (r.width() - 2.0 * BORD) / 3.0;
+        // The ground under the chosen name travels to it: the three are one place.
         let ici = glisse(
             ui.ctx(),
             ui.scope_id().with("volet"),
@@ -45,6 +50,7 @@ impl Ecran {
         ui.painter().rect_filled(sol, 7.0, t.creux);
         for (i, (v, d, nom)) in [
             (Volet::Plan, icone::REGLER, l("Plan", "Scene")),
+            (Volet::Courbes, icone::STYLE, l("Courbes", "Curves")),
             (Volet::Code, icone::CODE, "Code"),
         ]
         .into_iter()
@@ -93,13 +99,35 @@ impl Ecran {
                 let (proche, voulu) = (ici, self.volet as u8 as f32);
                 ui.multiply_opacity((1.0 - (proche - voulu).abs()).clamp(0.0, 1.0));
                 match self.volet {
-                    Volet::Plan => self.volet_plan(ui, t),
+                    Volet::Plan => self.volet_plan(ui, s, t),
+                    Volet::Courbes => self.volet_courbes(ui, s, t),
                     Volet::Code => self.volet_code(ui, t),
                 }
             });
     }
 
-    fn volet_plan(&mut self, ui: &mut Ui, t: &Teintes) {
+    fn volet_courbes(&mut self, ui: &mut Ui, s: &Suivi, t: &Teintes) {
+        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            panneaux::graph_editor_panel(
+                ui,
+                &mut self.courbe,
+                &mut self.edition,
+                self.choisi,
+                self.couche_choisie,
+                self.temps,
+                t,
+            );
+            panneaux::color_grading_panel(ui, &mut self.grade, t);
+            panneaux::transform_panel(ui, &mut self.transform, t);
+            panneaux::mask_panel(ui, &mut self.mask, t);
+            panneaux::text_animator_panel(ui, &mut self.text_anim, t);
+            panneaux::audio_mixer_panel(ui, &mut self.mixer, t);
+            panneaux::queue_summary_panel(ui, s, t);
+            ui.add_space(12.0);
+        });
+    }
+
+    fn volet_plan(&mut self, ui: &mut Ui, s: &Suivi, t: &Teintes) {
         let Some(p) = self.film.plans.get(self.choisi) else {
             ui.label(texte(
                 l(
@@ -150,23 +178,49 @@ impl Ecran {
                 ),
                 t,
             );
+            if self.couche_choisie.is_some_and(|k| k >= p.calques.len()) {
+                self.couche_choisie = None;
+            }
             for (k, c) in p.calques.iter().enumerate() {
                 let (r, rep) =
-                    ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 30.0), Sense::hover());
+                    ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 30.0), Sense::click());
                 if rep.hovered() {
                     self.vise = Some(k);
                     self.vise_ici = true;
                 }
-                let vif = eveil(ui.ctx(), rep.id.with("vise"), self.vise == Some(k));
-                ui.painter().rect_filled(
-                    r.expand2(vec2(10.0, -1.0)),
-                    6.0,
-                    t.vif.gamma_multiply(vif * 0.2),
+                let selected = self.couche_choisie == Some(k);
+                if rep.clicked() {
+                    self.couche_choisie = if selected { None } else { Some(k) };
+                    let _ = self.edition.apply(EditCommand::SelectLayer {
+                        scene: self.choisi,
+                        layer: self.couche_choisie,
+                    });
+                }
+                let selected = self.couche_choisie == Some(k);
+                let vif = eveil(
+                    ui.ctx(),
+                    rep.id.with("vise"),
+                    selected || self.vise == Some(k),
                 );
+                let row = r.expand2(vec2(10.0, -1.0));
+                ui.painter().rect_filled(
+                    row,
+                    6.0,
+                    t.vif
+                        .gamma_multiply(vif * if selected { 0.28 } else { 0.18 }),
+                );
+                if selected {
+                    ui.painter().rect_stroke(
+                        row,
+                        6.0,
+                        (1.0, t.vif.gamma_multiply(0.85)),
+                        egui::StrokeKind::Inside,
+                    );
+                }
                 ecris(
                     ui.painter(),
                     pos2(r.left(), r.center().y),
-                    texte(&c.nom, 14.0, 550.0, t.encre),
+                    texte(&c.nom, 14.0, if selected { 650.0 } else { 550.0 }, t.encre),
                 );
                 let g = ui.painter().layout_job(texte(
                     if c.maison {
@@ -183,7 +237,138 @@ impl Ecran {
                     g,
                     t.doux,
                 );
+                touche(ui, &rep, &c.nom, selected, t);
             }
+            if let Some((k, calque)) = self
+                .couche_choisie
+                .and_then(|k| p.calques.get(k).map(|c| (k, c)))
+            {
+                let layer_id = TrackId::Layer {
+                    scene: self.choisi,
+                    layer: k,
+                };
+                let flags = self.edition.flags(layer_id);
+                let locked = self.edition.is_locked(layer_id);
+                let kf_count = self.edition.layer_keyframe_count(self.choisi, k);
+                let (debut, duree) = (p.debut, p.duree);
+                let (nom_calque, maison) = (calque.nom.clone(), calque.maison);
+                ui.add_space(12.0);
+                egui::Frame::new()
+                    .fill(t.creux)
+                    .stroke((1.0, t.filet))
+                    .corner_radius(8.0)
+                    .inner_margin(egui::Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width() - 8.0);
+                        ui.label(texte(
+                            dis!("Calque #{} · {}", "Layer #{} · {}", k + 1, nom_calque),
+                            13.5,
+                            650.0,
+                            t.encre,
+                        ));
+                        ui.add_space(4.0);
+                        ui.horizontal_wrapped(|ui| {
+                            let badge = |ui: &mut Ui, label: &str, color: Color32| {
+                                let g = ui.painter().layout_job(texte(label, 11.0, 620.0, color));
+                                let (br, _) = ui.allocate_exact_size(
+                                    vec2(g.size().x + 10.0, 18.0),
+                                    Sense::hover(),
+                                );
+                                ui.painter().rect(
+                                    br,
+                                    4.0,
+                                    color.gamma_multiply(0.14),
+                                    (1.0, color.gamma_multiply(0.4)),
+                                    egui::StrokeKind::Inside,
+                                );
+                                ui.painter().galley(br.center() - g.size() / 2.0, g, color);
+                            };
+                            badge(ui, &format!("KF: {kf_count}"), t.doux);
+                            if locked {
+                                badge(ui, l("Verrouillé", "Locked"), t.vif);
+                            }
+                            if flags.mute {
+                                badge(ui, l("Muet", "Muted"), t.mal);
+                            }
+                        });
+                        ui.add_space(4.0);
+                        ui.label(texte(
+                            if maison {
+                                l("Origine : fait pour ce film", "Origin: made for this film")
+                            } else {
+                                l("Origine : bibliothèque", "Origin: library")
+                            },
+                            12.5,
+                            450.0,
+                            t.doux,
+                        ));
+                        ui.label(texte(
+                            dis!(
+                                "Plage : {} → {}",
+                                "Range: {} → {}",
+                                heure(debut),
+                                heure(debut + duree)
+                            ),
+                            12.5,
+                            450.0,
+                            t.doux,
+                        ));
+                        ui.add_space(8.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if bouton(
+                                ui,
+                                if flags.lock {
+                                    l("Déverrouiller", "Unlock")
+                                } else {
+                                    l("Verrouiller", "Lock")
+                                },
+                                flags.lock,
+                                t,
+                            )
+                            .clicked()
+                            {
+                                let _ = self
+                                    .edition
+                                    .apply(EditCommand::ToggleLock { track: layer_id });
+                            }
+                            ui.add_enabled_ui(!locked, |ui| {
+                                if bouton(
+                                    ui,
+                                    if flags.mute {
+                                        l("Réactiver", "Unmute")
+                                    } else {
+                                        l("Muet", "Mute")
+                                    },
+                                    flags.mute,
+                                    t,
+                                )
+                                .clicked()
+                                {
+                                    let _ = self
+                                        .edition
+                                        .apply(EditCommand::ToggleMute { track: layer_id });
+                                }
+                            });
+                        });
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(!locked, |ui| {
+                                if bouton(ui, l("Modifier le code", "Edit code"), true, t).clicked()
+                                {
+                                    self.volet = Volet::Code;
+                                }
+                            });
+                            if bouton(ui, l("Fermer", "Clear"), false, t).clicked() {
+                                self.couche_choisie = None;
+                                let _ = self.edition.apply(EditCommand::SelectLayer {
+                                    scene: self.choisi,
+                                    layer: None,
+                                });
+                            }
+                        });
+                    });
+            }
+            panneaux::queue_summary_panel(ui, s, t);
         });
     }
 

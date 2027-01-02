@@ -73,10 +73,10 @@ describe('a scene set from the JSON', () => {
     const scene = { id: 'a', use: 'scene-hdr', props };
     expect(scene3dOf(scene)).toMatchObject({ lieu: 'vide' });
     expect(checkUses(scene, imports, dir)[0]?.message).toMatch(/forme\.wgsl is not in this project/);
-    fs.writeFileSync(path.join(dir, 'forme.wgsl'), 'fn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, t); }');
+    fs.writeFileSync(path.join(dir, 'forme.wgsl'), 'fn shape(k: f32, s: f32, t: f32) -> vec3f { return vec3f(k, s, t); }');
     expect(checkUses(scene, imports, dir)).toEqual([]);
     expect(pageOfUses(scene, imports, dir)).toContain('of: SceneHdr');
-    fs.writeFileSync(path.join(dir, 'forme.wgsl'), 'fn forme(k: f32, s: f32, t: f32) -> vec3f { return k; }');
+    fs.writeFileSync(path.join(dir, 'forme.wgsl'), 'fn shape(k: f32, s: f32, t: f32) -> vec3f { return k; }');
     if (findEngine3d()) expect(checkUses(scene, imports, dir)[0]?.message).toMatch(/« code » ne se lit pas/);
     expect(() => withCode({ code: './../ailleurs.wgsl' }, dir)).toThrow(/not in this project/);
   }, 40_000);
@@ -209,7 +209,7 @@ describe('3D to 2D project() and anchors bridge', () => {
 describe('WGSL @include and cue sound resolution', () => {
   it('expands // @include inside withCode and blocks traversal or deep nesting', () => {
     put('wgsl/math.wgsl', 'fn helper(x: f32) -> f32 { return x * 2.0; }');
-    put('wgsl/main.wgsl', '// @include "./math.wgsl"\nfn forme(k: f32, s: f32, t: f32) -> vec3f { return vec3f(helper(k), s, t); }');
+    put('wgsl/main.wgsl', '// @include "./math.wgsl"\nfn shape(k: f32, s: f32, t: f32) -> vec3f { return vec3f(helper(k), s, t); }');
     const expanded = withCode({ code: './wgsl/main.wgsl' }, dir) as { code: string };
     expect(expanded.code).toContain('fn helper(x: f32)');
     put('wgsl/escape.wgsl', '// @include "../../outside.wgsl"');

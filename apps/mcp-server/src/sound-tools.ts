@@ -89,7 +89,7 @@ export function registerSoundTools(server: McpServer, deps: SoundToolDeps = {}):
   const resolveFolder = deps.folderOf ?? folderOf;
   const atelierSounds = async (q: string) => (await known(q, 8, 'son')).map((c) => ({ id: c.id, name: c.name }));
 
-  server.tool('sound_find', 'Find real sounds for one moment. The atelier is a memory, never a limit: it answers first with what the person already has, and the free catalogues are searched every time beside it: Openverse (most of Freesound) and Wikimedia Commons, CC0, public domain or CC BY only. Name it concretely ("glass shatter", "keyboard typing", "soft whoosh"), never "dramatic sound". A sound of the atelier: atelier_use, then `cue <second> <id>`. A sound of a catalogue: sound_keep. Nothing fits: sound_make.', {
+  server.tool('sound_find', 'Search Atelier and free CC0/PD/CC-BY catalogues (Openverse, Commons) with concrete terms ("glass shatter", "soft whoosh"). Use atelier_use, sound_keep, or sound_make.', {
     query: z.string().min(2).max(120), limit: z.number().int().min(1).max(12).optional(),
   }, async ({ query, limit }) => {
     try {
@@ -111,7 +111,7 @@ export function registerSoundTools(server: McpServer, deps: SoundToolDeps = {}):
     } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
-  server.tool('sound_keep', 'Bring one sound found by sound_find (Openverse or Wikimedia Commons) into the project and the atelier: downloaded with its licence read again at the source, turned into 48 kHz WAV, measured (length, loudness, the second it hits), kept in the atelier with its author and source, and copied into the project. Returns the cue line for film.mdsl. A CC BY sound is credited by the render, by itself.', {
+  server.tool('sound_keep', 'Download a sound_find result (Openverse/Commons), convert to 48 kHz WAV, measure loudness/hit, save to Atelier + project, and return its cue line.', {
     id: z.string().min(10).max(400).describe('An openverse:audio:… or commons:File:… id given by sound_find'), project: z.string().min(1).describe('Id of the project, or full path of its folder'),
     name: z.string().min(2).max(60).describe('Short name in the language of the person: "porte en bois", "whoosh doux"'),
     words: z.array(z.string()).max(12).optional(), when: z.string().max(300).optional().describe('When to use it: the kind of moment'),
@@ -152,7 +152,7 @@ export function registerSoundTools(server: McpServer, deps: SoundToolDeps = {}):
     } catch (e) { return reply({ ok: false, error: e instanceof Error ? e.message : String(e) }, true); }
   });
 
-  server.tool('check_film_sound', 'Before the render, what a sound director would say of the film: each sound with its second and where it comes from, the cuts, sounds that do not exist, sounds a few frames off a cut, too many sounds or none, a music that will cover the voice, and the sounds of the atelier the film leaves aside. Compiles and reads film.mdsl; changes nothing.', {
+  server.tool('check_film_sound', 'Compile film.mdsl and audit cues, cuts, missing IDs, near-cut overlaps, music vs voice balance, and unused Atelier sounds (read-only).', {
     project: z.string().min(1).describe('Id of the project, or full path of its folder'),
   }, async ({ project }) => {
     try {

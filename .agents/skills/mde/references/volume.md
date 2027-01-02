@@ -4,7 +4,7 @@ Why a 3D picture looks ugly: a single white light, everything of the same matter
 
 ## First, is 3D needed?
 
-A place, an object, a crowd: [scene-3d](scene-3d.md), set in `film.mdsl`, without code and three times faster than `monde-3d` of the atelier. A photo exists: cut it out in layers, it is truer and much faster ([camera.md](camera.md)). The rest of this page serves when you draw yourself.
+A place, an object, a crowd: [scene-3d](scene-3d.md), set in `film.mdsl`, without code and three times faster than `world-3d` of the atelier. A photo exists: cut it out in layers, it is truer and much faster ([camera.md](camera.md)). The rest of this page serves when you draw yourself.
 
 ## Light
 

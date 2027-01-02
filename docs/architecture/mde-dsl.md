@@ -1,6 +1,6 @@
 # Du JSON au langage MDE
 
-> **Mis à jour le 29 décembre 2026 : `film.mdsl` est le seul format de film.** Le JSON est refusé, `film.json` est un fichier interne que le programme fabrique, et `mde-lang decompile` est retiré : tous les films du dépôt ont été convertis une dernière fois, et vérifiés identiques. En `0.7.1`, les calques 3D (`scene-3d` / `scene-hdr`) acceptent aussi des alias anglais (`ground`, `material`, `rotate`, `follow`, `profile`, `shape`, `size`, `color`, `count`, `ease`, `polygon`, `speed`, `data`, `lookAt`, `fov`, `strength`), le bloc `shake`, l'unité `dB`, `direction.loudness`, et `cue` accepte un son d'atelier ou un chemin `./...` avec `volume` et `pitch`. Ce qui suit raconte comment le langage est né ; les passages qui disent « le JSON reste accepté » ne sont plus vrais.
+> **Mis à jour le 29 décembre 2026 : `film.mdsl` est le seul format de film.** Le JSON est refusé, `film.json` est un fichier interne que le programme fabrique, et `mde-lang decompile` est retiré : tous les films du dépôt ont été convertis une dernière fois, et vérifiés identiques. `words.rs` valide aussi les couleurs (`color` / `toColor` : `#hex`, `rgb(...)`/`hsl(...)`/`var(...)`, noms CSS ou `$référence`, code `invalid-color`) et les tests de skills refusent tout bloc `json` de film. En `0.7.1`/`0.7.3`, les calques 3D (`scene-3d` / `scene-hdr`) utilisent `schemas/mdsl-words.txt` (100 % anglais), le bloc `shake`, l'unité `dB`, `direction.loudness`, et `cue` accepte un son d'atelier ou un chemin `./...` avec `volume` et `pitch`. Ce qui suit raconte comment le langage est né ; les passages qui disent « le JSON reste accepté » ne sont plus vrais.
 
 Écrit le 29 décembre 2026, sur la branche `dsl-mde`. Analyse de `mde.json`, puis le langage qui le remplace à l'écriture sans rien changer pour les moteurs. Tout ce qui est marqué **fait** est codé et testé ; le reste est proposé.
 
@@ -134,8 +134,8 @@ Un bloc s'ouvre par des accents graves en fin de ligne et se ferme par les même
 ````mde
 swarm traits {
   code ```
-    fn forme(k: f32, s: f32, t: f32) -> vec3f {
-      return vec3f(cos(s * TOUR), (k - .5) * .4, sin(s * TOUR));
+    fn shape(k: f32, s: f32, t: f32) -> vec3f {
+      return vec3f(cos(s * TAU), (k - .5) * .4, sin(s * TAU));
     }
     ```
 }
@@ -222,7 +222,7 @@ Depuis la 0.7.2, `film.mdsl` s'écrit entièrement en anglais : les mots du lang
 - Un nom français est une erreur (`english-only`) qui donne le mot anglais. Un réglage ou une valeur inconnus sont refusés avec la liste (`unknown-setting`, `unknown-value`). Pas d'alias gardé : c'est la règle de la personne, adopter la nouvelle technologie entièrement.
 - Les codes d'erreur sont anglais (`duplicate`, `unknown-name`, `promise-broken`…). Les messages suivent toujours `--lang`.
 - Vérifié : chaque film du dépôt réécrit en anglais donne exactement le même `film.json` qu'avant ; un test compile chaque bloc `mdsl` des skills ; un test TypeScript écrit un film en anglais et le recompile à l'identique.
-- Reste en français, hors du langage : les noms et réglages des composants de l'atelier (`grand-chiffre`, `presentateur`, `couleur`…), les fonctions WGSL du moteur 3D (`fn forme`, `TOUR`), les dossiers d'un projet (`medias/`, `donnees/`, `voix/`) et les props reçues par un composant (`duree`, `temps`). Les changer touche le code des composants et le rendu : c'est une étape à part.
+- Reste en français, hors du langage : les noms et réglages des composants de l'atelier (`grand-chiffre`, `presentateur`, `couleur`…), les dossiers d'un projet (`medias/`, `donnees/`, `voix/`) et les props reçues par un composant (`duree`, `temps`). Les changer touche le code des composants et le rendu : c'est une étape à part. (Les symboles WGSL du moteur 3D sont désormais uniquement en anglais : `fn shape`, `fn shade`/`fn light`, `TAU`, `hash3` ; les anciens noms français `fn forme`, `fn eclaire`, `TOUR`, `hasard3` sont refusés.)
 
 ## 12. Genres sonores en anglais (0.7.4)
 
@@ -236,3 +236,15 @@ Depuis la 0.7.2, `film.mdsl` s'écrit entièrement en anglais : les mots du lang
 - Raccourci `swarm { shape ./path.wgsl }` compilé vers `shape: "code"` + `code: "./path.wgsl"`.
 - Unités musicales `b` / `beat` converties en secondes à partir du `bpm` de la scène ou de `direction.bpm`.
 - `soundbeds` accepte `start`, `end`, `fadeIn`, `fadeOut` et `loop`.
+
+## 14. Un réglage de direction inconnu est refusé (0.7.7)
+
+- `direction` n'accepte que les réglages que les moteurs lisent (`words::DIRECTION`) : `images 30` est une erreur `unknown-setting` à sa ligne, avec le réglage le plus proche (`fps`).
+- Les sons de l'atelier de départ n'ont plus qu'un nom, anglais (`sub-seismic-impact`, `tension-riser`…) : l'ancien nom français est un son inconnu.
+
+## 15. Primitives 2D et 3D de la 0.7.7 exposées dans MDSL
+
+- `schemas/mdsl-words.txt` câble toutes les primitives 2D et 3D de `0.7.7` vers les clés exactes des moteurs :
+  - 3D (`ms-scene`) : `ior` sur `[object]` et `[material]`, `maskBehind` → `mask_behind` et `shutterAngle` → `shutter_angle` sur `[scene3d]`, `shutterAngle` → `shutter_angle` sur `[view]`.
+  - 2D (`ms-2d`) : `group` ajouté à `[values use]` avec son bloc `[group]` (`x`, `y`, `scale`, `rotate`, `opacity`, `from`, `to`, `staggerSec` → `stagger_sec`, `anim`, `children`), `split` / `staggerSec` / `anim` sur `[text]`, `cornerRadius` → `corner_radius` / `d` / `anim` sur `[shape]`, `anim` sur `[image]`.
+- `scripts/render-artistique.mjs` (`canRenderScenePureRust2D`, `buildMs2dFrameSpec`, `resolveMs2dImagePaths`) accepte et mappe `group`, `anim`, `split`, `stagger_sec`, `corner_radius` et `d` sur le chemin rapide Rust `ms-2d` (zéro Chromium), en conservant les indices exacts des enfants lors d'un `stagger_sec` non nul.

@@ -1,6 +1,8 @@
 //! Local HTTP/WebSocket/SSE API bound to 127.0.0.1.
 
 mod atelier;
+mod brands;
+mod catalog;
 mod films;
 mod langage;
 mod sessions;
@@ -93,7 +95,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/tts/synthesize", post(synthesize_tts_handler))
         .route("/audio/{filename}", get(serve_audio_file))
         .merge(films::routes())
+        .merge(brands::routes())
         .merge(atelier::routes())
+        .merge(catalog::routes())
         .merge(langage::routes())
         .merge(sessions::routes())
         .layer(middleware::from_fn_with_state(
@@ -413,6 +417,46 @@ async fn compare_video_renders(
     }
 }
 
+/// Structured WebSocket payload emitted when a render reaches a terminal state.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RenderCompletedEvent {
+    pub film_id: String,
+    pub render_id: String,
+    pub status: String,
+    pub output_name: String,
+    pub error: Option<String>,
+}
+
+/// Wire envelope matching `LiveMessage`'s `{"type": ..., "data": ...}` format.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RenderCompletedEnvelope {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub data: RenderCompletedEvent,
+}
+
+/// Builds a `render_completed` push envelope when `render` is in a terminal state.
+pub fn build_render_completed_event(render: &ms_films::Render) -> Option<RenderCompletedEnvelope> {
+    let status = match render.status {
+        ms_films::types::RenderStatus::Done => "done",
+        ms_films::types::RenderStatus::Failed => "failed",
+        ms_films::types::RenderStatus::Cancelled => "cancelled",
+        ms_films::types::RenderStatus::Queued | ms_films::types::RenderStatus::Running => {
+            return None;
+        }
+    };
+    Some(RenderCompletedEnvelope {
+        kind: "render_completed".to_string(),
+        data: RenderCompletedEvent {
+            film_id: render.film_id.clone(),
+            render_id: render.id.clone(),
+            status: status.to_string(),
+            output_name: render.output_name.clone(),
+            error: render.error.clone(),
+        },
+    })
+}
+
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_ws(socket, state))
 }
@@ -420,6 +464,7 @@ async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl
 async fn handle_ws(mut socket: WebSocket, state: AppState) {
     let mut interval = tokio::time::interval(Duration::from_secs(2));
     let mut news = state.queue.watch();
+    let mut notified_renders = std::collections::HashSet::<String>::new();
     loop {
         let message = tokio::select! {
             _ = interval.tick() => {
@@ -450,6 +495,17 @@ async fn handle_ws(mut socket: WebSocket, state: AppState) {
         };
         if socket.send(Message::Text(text.into())).await.is_err() {
             break;
+        }
+        if let LiveMessage::Render(ref render) = message {
+            if let Some(done_evt) = build_render_completed_event(render) {
+                if notified_renders.insert(render.id.clone()) {
+                    if let Ok(done_text) = serde_json::to_string(&done_evt) {
+                        if socket.send(Message::Text(done_text.into())).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -913,5 +969,288 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(evil_res.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn brands_api_lists_gets_saves_deletes_and_guards_builtins() {
+        let app = test_router().await;
+
+        let list_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(list_res.status(), StatusCode::OK);
+        let list_bytes = axum::body::to_bytes(list_res.into_body(), 100_000)
+            .await
+            .unwrap();
+        let list: Vec<serde_json::Value> = serde_json::from_slice(&list_bytes).unwrap();
+        assert_eq!(list.len(), 4);
+
+        let get_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands/tech-dark")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(get_res.status(), StatusCode::OK);
+        let get_bytes = axum::body::to_bytes(get_res.into_body(), 100_000)
+            .await
+            .unwrap();
+        let detail: serde_json::Value = serde_json::from_slice(&get_bytes).unwrap();
+        assert_eq!(detail["id"], "tech-dark");
+        assert!(detail["mdsl_direction"]
+            .as_str()
+            .unwrap()
+            .starts_with("direction {"));
+
+        let del_builtin = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::DELETE)
+                    .uri("/api/brands/tech-dark")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(del_builtin.status(), StatusCode::BAD_REQUEST);
+
+        let bad_slug = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands/..%2Fsecret")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_slug.status(), StatusCode::BAD_REQUEST);
+
+        let create_body = serde_json::json!({
+            "id": "studio-custom",
+            "name": "Studio Custom",
+            "description": "Custom test pack",
+            "theme": "dark",
+            "palette": {
+                "primary": "#10B981",
+                "secondary": "#34D399",
+                "accent": "#F59E0B",
+                "background": "#052E16",
+                "surface": "#064E3B",
+                "text": "#ECFDF5"
+            },
+            "typography": {
+                "heading": "Inter",
+                "body": "Inter",
+                "mono": "JetBrains Mono"
+            },
+            "motion": "editorial"
+        });
+        let create_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/brands")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(create_body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(create_res.status(), StatusCode::CREATED);
+
+        let get_custom = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands/studio-custom")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(get_custom.status(), StatusCode::OK);
+
+        let del_custom = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::DELETE)
+                    .uri("/api/brands/studio-custom")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(del_custom.status(), StatusCode::NO_CONTENT);
+
+        let missing_after_del = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/brands/studio-custom")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing_after_del.status(), StatusCode::NOT_FOUND);
+    }
+
+    fn sample_render(
+        status: ms_films::types::RenderStatus,
+        error: Option<&str>,
+    ) -> ms_films::Render {
+        ms_films::Render {
+            id: "r-42".into(),
+            film_id: "f-7".into(),
+            film_title: "Demo".into(),
+            profile: "draft".into(),
+            status,
+            priority: 0,
+            progress: 100,
+            step: "termine".into(),
+            scene: String::new(),
+            frame_index: None,
+            avg_ms_per_frame: None,
+            eta_sec: None,
+            output_name: "demo.mp4".into(),
+            error: error.map(str::to_owned),
+            created_at: "2027-01-01T00:00:00Z".into(),
+            started_at: Some("2027-01-01T00:00:01Z".into()),
+            finished_at: Some("2027-01-01T00:00:10Z".into()),
+        }
+    }
+
+    #[test]
+    fn render_completed_event_skips_non_terminal_statuses() {
+        assert!(build_render_completed_event(&sample_render(
+            ms_films::types::RenderStatus::Queued,
+            None
+        ))
+        .is_none());
+        assert!(build_render_completed_event(&sample_render(
+            ms_films::types::RenderStatus::Running,
+            None
+        ))
+        .is_none());
+    }
+
+    #[test]
+    fn render_completed_event_serializes_terminal_statuses() {
+        let done =
+            build_render_completed_event(&sample_render(ms_films::types::RenderStatus::Done, None))
+                .unwrap();
+        let json: serde_json::Value = serde_json::to_value(&done).unwrap();
+        assert_eq!(json["type"], "render_completed");
+        assert_eq!(json["data"]["film_id"], "f-7");
+        assert_eq!(json["data"]["render_id"], "r-42");
+        assert_eq!(json["data"]["status"], "done");
+        assert_eq!(json["data"]["output_name"], "demo.mp4");
+        assert!(json["data"]["error"].is_null());
+
+        let failed = build_render_completed_event(&sample_render(
+            ms_films::types::RenderStatus::Failed,
+            Some("encoder exited"),
+        ))
+        .unwrap();
+        let fjson: serde_json::Value = serde_json::to_value(&failed).unwrap();
+        assert_eq!(fjson["type"], "render_completed");
+        assert_eq!(fjson["data"]["status"], "failed");
+        assert_eq!(fjson["data"]["error"], "encoder exited");
+
+        let cancelled = build_render_completed_event(&sample_render(
+            ms_films::types::RenderStatus::Cancelled,
+            None,
+        ))
+        .unwrap();
+        let cjson: serde_json::Value = serde_json::to_value(&cancelled).unwrap();
+        assert_eq!(cjson["data"]["status"], "cancelled");
+    }
+
+    #[tokio::test]
+    async fn render_completed_event_from_broadcast_message() {
+        let (tx, mut rx) = tokio::sync::broadcast::channel::<LiveMessage>(4);
+        tx.send(LiveMessage::Render(sample_render(
+            ms_films::types::RenderStatus::Done,
+            None,
+        )))
+        .unwrap();
+        let msg = rx.recv().await.unwrap();
+        let LiveMessage::Render(render) = msg else {
+            panic!("expected LiveMessage::Render");
+        };
+        let env = build_render_completed_event(&render).unwrap();
+        assert_eq!(env.kind, "render_completed");
+        assert_eq!(env.data.render_id, "r-42");
+        assert_eq!(env.data.status, "done");
+    }
+
+    #[tokio::test]
+    async fn catalog_endpoint_filters_by_kind_and_query() {
+        let app = test_router().await;
+
+        let all_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/catalog")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(all_res.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(all_res.into_body(), 200_000)
+            .await
+            .unwrap();
+        let all: ms_films::StudioCatalog = serde_json::from_slice(&bytes).unwrap();
+        assert!(all.fonts.len() >= 15);
+        assert!(all.pbr.len() >= 15);
+        assert!(all.hdri.len() >= 12);
+        assert!(all.audio.iter().all(|a| a.license == "CC0"));
+
+        let pbr_res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/catalog?kind=pbr&q=gold")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(pbr_res.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(pbr_res.into_body(), 200_000)
+            .await
+            .unwrap();
+        let filtered: ms_films::StudioCatalog = serde_json::from_slice(&bytes).unwrap();
+        assert!(filtered.fonts.is_empty());
+        assert!(filtered.hdri.is_empty());
+        assert!(filtered.audio.is_empty());
+        assert!(filtered.pbr.iter().any(|p| p.id == "polished-gold"));
+
+        let bad_res = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/catalog?kind=invalid")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_res.status(), StatusCode::BAD_REQUEST);
     }
 }

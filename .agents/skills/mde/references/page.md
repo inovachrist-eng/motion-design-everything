@@ -30,7 +30,7 @@ scene ventes "Sales 2026" 12s {
 }
 ```
 
-- **With a voice:** `syncMode audioTrack, voiceSource audioTrack, audioTrack ./voix.wav`, the duration of the scene equal to that of the voice, the spoken text in `voiceover`, and the transcription in `imports.data`.
+- **With a voice:** `syncMode audioTrack, voiceSource audioTrack, audioTrack ./voix.wav`, the duration of the scene equal to that of the voice, the spoken text in `voiceover`, and the transcription in a `data` line: `data transcript ./voix/transcript.json` (then `$voice.word` gives the second a word is said).
 - `cues`: the seconds when something changes. The validator uses them to spot a frozen film.
 - 20 s per scene at most. Beyond that, cut into two scenes with `transition { type cut, duration 0 }`.
 - Two scenes can use the same page: `MDE.startSec` says where the scene starts in the film. Drawing with `t + MDE.startSec` makes the cut invisible.

@@ -8,7 +8,7 @@ Before the first scene, one line in `VISION.md`: how things arrive, travel and l
 
 ## Curves
 
-`rythme` (atelier) gives them all: `arrive`, `voyage`, `ressort`, `souffle`.
+`rhythm` (atelier) gives them all: `arrive`, `voyage`, `ressort`, `souffle`.
 
 | What happens | Curve | Duration |
 | --- | --- | --- |

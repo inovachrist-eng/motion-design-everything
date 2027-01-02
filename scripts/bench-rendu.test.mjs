@@ -9,9 +9,9 @@ test('the cases take turns, and the middle value is kept', () => {
 });
 
 test('a layer is taken away only where it is asked', () => {
-  const film = { scenes: [{ id: 'a', layers: [{ use: 'scene-hdr' }, { use: 'finition' }] }, { id: 'b', layers: [{ use: './b.tsx' }, { use: 'finition' }] }] };
+  const film = { scenes: [{ id: 'a', layers: [{ use: 'scene-hdr' }, { use: 'finish' }] }, { id: 'b', layers: [{ use: './b.tsx' }, { use: 'finish' }] }] };
   const uses = (f) => f.scenes.map((s) => s.layers.map((l) => l.use));
-  assert.deepEqual(uses(without(film, { calque: 'finition', moteur: true })), [['scene-hdr'], ['./b.tsx', 'finition']]);
-  assert.deepEqual(uses(without(film, { calque: 'finition' })), [['scene-hdr'], ['./b.tsx']]);
+  assert.deepEqual(uses(without(film, { calque: 'finish', moteur: true })), [['scene-hdr'], ['./b.tsx', 'finish']]);
+  assert.deepEqual(uses(without(film, { calque: 'finish' })), [['scene-hdr'], ['./b.tsx']]);
   assert.equal(film.scenes[0].layers.length, 2);
 });
