@@ -487,3 +487,121 @@ test('render checkpoints support save, load, resume, filmKey/missing-MP4 invalid
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('0.7.7 ms-2d fast-path accepts and maps group, anim, split, stagger_sec, corner_radius, and d', () => {
+  const scene = {
+    background: '#0b0f19',
+    layers: [
+      {
+        kind: 'group',
+        x: 100,
+        y: 80,
+        scale: 1.1,
+        rotate: 3,
+        opacity: 0.9,
+        from: 0,
+        to: 5,
+        staggerSec: 0.1,
+        anim: {
+          x: { from: -40, to: 0, startSec: 0, durationSec: 0.6, easing: 'ease-out' },
+        },
+        children: [
+          {
+            kind: 'text',
+            content: 'Hello Rust',
+            x: 10,
+            y: 20,
+            color: '#ffffff',
+            split: 'word',
+            staggerSec: 0.05,
+            from: 0,
+            to: 0.2,
+            anim: {
+              opacity: { from: 0, to: 1, start_sec: 0, duration_sec: 0.4, easing: 'linear' },
+            },
+          },
+          {
+            kind: 'shape',
+            shape: 'rect',
+            x: 0,
+            y: 40,
+            width: 240,
+            height: 80,
+            cornerRadius: 16,
+            fill: '#3b82f6',
+            anim: {
+              scale: { from: 0.9, to: 1, durationSec: 0.5, easing: 'spring' },
+            },
+          },
+          {
+            kind: 'shape',
+            shape: 'path',
+            x: 0,
+            y: 140,
+            d: 'M 0 0 L 100 0 L 50 80 Z',
+            stroke: '#10b981',
+          },
+          {
+            kind: 'image',
+            path: 'assets/icon.png',
+            x: 20,
+            y: 20,
+            width: 64,
+            height: 64,
+            anim: {
+              rotate: { from: -10, to: 0, startSec: 0.1, durationSec: 0.3 },
+            },
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.equal(canRenderScenePureRust2D(scene), true);
+
+  // Reject invalid split mode, invalid anim track, non-string SVG path data, and invalid nested child
+  assert.equal(
+    canRenderScenePureRust2D({ layers: [{ kind: 'text', content: 'x', split: 'paragraph' }] }),
+    false,
+  );
+  assert.equal(
+    canRenderScenePureRust2D({ layers: [{ kind: 'shape', shape: 'path', d: 123 }] }),
+    false,
+  );
+  assert.equal(
+    canRenderScenePureRust2D({ layers: [{ kind: 'group', anim: { bogus: { from: 0, to: 1 } } }] }),
+    false,
+  );
+  assert.equal(
+    canRenderScenePureRust2D({ layers: [{ kind: 'group', anim: { x: { from: 'bad', to: 1 } } }] }),
+    false,
+  );
+  assert.equal(
+    canRenderScenePureRust2D({ layers: [{ kind: 'group', children: [{ kind: 'video', src: 'a.mp4' }] }] }),
+    false,
+  );
+
+  // At t=0.5, the staggered group keeps ALL children so ms-2d preserves exact stagger indices.
+  const spec = buildMs2dFrameSpec(scene, 0.5, { width: 1280, height: 720 });
+  assert.equal(spec.layers.length, 1);
+  const group = spec.layers[0];
+  assert.equal(group.kind, 'group');
+  assert.equal(group.stagger_sec, 0.1);
+  assert.deepEqual(group.anim, {
+    x: { from: -40, to: 0, start_sec: 0, duration_sec: 0.6, easing: 'ease-out' },
+  });
+  assert.equal(group.children.length, 4);
+  assert.equal(group.children[0].split, 'word');
+  assert.equal(group.children[0].stagger_sec, 0.05);
+  assert.deepEqual(group.children[0].anim, {
+    opacity: { from: 0, to: 1, start_sec: 0, duration_sec: 0.4, easing: 'linear' },
+  });
+  assert.equal(group.children[1].corner_radius, 16);
+  assert.deepEqual(group.children[1].anim, {
+    scale: { from: 0.9, to: 1, start_sec: 0, duration_sec: 0.5, easing: 'spring' },
+  });
+  assert.equal(group.children[2].d, 'M 0 0 L 100 0 L 50 80 Z');
+  assert.deepEqual(group.children[3].anim, {
+    rotate: { from: -10, to: 0, start_sec: 0.1, duration_sec: 0.3, easing: 'linear' },
+  });
+});

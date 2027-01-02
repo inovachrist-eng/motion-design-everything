@@ -740,9 +740,11 @@ function findMsAudioBin() {
 }
 
 const MS2D_HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-const MS2D_LAYER_KINDS = new Set(['text', 'shape', 'mask', 'image']);
+const MS2D_LAYER_KINDS = new Set(['text', 'shape', 'mask', 'image', 'group']);
 const MS2D_SHAPES = new Set(['rect', 'circle', 'line', 'path']);
 const MS2D_MASK_SHAPES = new Set(['rect', 'circle']);
+const MS2D_SPLIT_MODES = new Set(['word', 'char']);
+const MS2D_ANIM_PROPS = new Set(['x', 'y', 'scale', 'rotate', 'opacity']);
 const MS2D_UNSUPPORTED_SCENE_FIELDS = [
   'customHtml', 'customHtmlRef', 'use', 'code', 'codeDiff', 'flowDiagram',
   'cycleLoop', 'timelineRail', 'comparisonArena', 'chart', 'chartRef',
@@ -792,6 +794,53 @@ function extractMs2dBackground(bg) {
   return { valid: false, value: null };
 }
 
+function isValidMs2dAnimTrack(track) {
+  if (!track || typeof track !== 'object' || Array.isArray(track)) return false;
+  if (!isFiniteNum(track.from) || !isFiniteNum(track.to)) return false;
+  const start = track.start_sec ?? track.startSec;
+  const dur = track.duration_sec ?? track.durationSec;
+  if (start !== undefined && start !== null && !isFiniteNum(start)) return false;
+  if (dur !== undefined && dur !== null && !isFiniteNum(dur)) return false;
+  if (track.easing !== undefined && track.easing !== null && typeof track.easing !== 'string') return false;
+  return true;
+}
+
+function isValidMs2dAnim(anim) {
+  if (anim === undefined || anim === null) return true;
+  if (typeof anim !== 'object' || Array.isArray(anim)) return false;
+  for (const [k, v] of Object.entries(anim)) {
+    if (!MS2D_ANIM_PROPS.has(k)) return false;
+    if (v !== undefined && v !== null && !isValidMs2dAnimTrack(v)) return false;
+  }
+  return true;
+}
+
+function mapMs2dAnimTrack(track) {
+  if (!track || typeof track !== 'object' || Array.isArray(track)) return null;
+  const out = {
+    from: numOr(track.from, 0),
+    to: numOr(track.to, 0),
+    start_sec: numOr(track.start_sec ?? track.startSec, 0),
+    duration_sec: numOr(track.duration_sec ?? track.durationSec, 1),
+    easing: typeof track.easing === 'string' && track.easing.trim() ? track.easing.trim() : 'linear',
+  };
+  return out;
+}
+
+function mapMs2dAnim(anim) {
+  if (!anim || typeof anim !== 'object' || Array.isArray(anim)) return null;
+  const out = {};
+  let hasAny = false;
+  for (const prop of MS2D_ANIM_PROPS) {
+    const mapped = mapMs2dAnimTrack(anim[prop]);
+    if (mapped) {
+      out[prop] = mapped;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : null;
+}
+
 function isValidMs2dLayer(layer) {
   if (!layer || typeof layer !== 'object' || Array.isArray(layer)) return false;
   if (hasUnsupportedField(layer, MS2D_UNSUPPORTED_LAYER_FIELDS)) return false;
@@ -800,17 +849,32 @@ function isValidMs2dLayer(layer) {
 
   const optNums = [
     layer.x, layer.y, layer.width, layer.height, layer.radius,
+    layer.corner_radius, layer.cornerRadius, layer.stagger_sec, layer.staggerSec,
     layer.opacity, layer.scale, layer.rotate, layer.size, layer.weight,
     layer.stroke_width, layer.strokeWidth, layer.max_width, layer.maxWidth,
     layer.from, layer.to, layer.de, layer.a,
   ];
   if (optNums.some((v) => v !== undefined && v !== null && !isFiniteNum(v))) return false;
+  if (!isValidMs2dAnim(layer.anim)) return false;
+
+  if (kind === 'group') {
+    if (layer.children !== undefined && layer.children !== null) {
+      if (!Array.isArray(layer.children)) return false;
+      if (!layer.children.every(isValidMs2dLayer)) return false;
+    }
+    return true;
+  }
 
   if (kind === 'text') {
     if (typeof layer.content !== 'string') return false;
     if (layer.color !== undefined && layer.color !== null
       && (typeof layer.color !== 'string' || !MS2D_HEX_COLOR.test(layer.color.trim()))) {
       return false;
+    }
+    if (layer.split !== undefined && layer.split !== null) {
+      if (typeof layer.split !== 'string' || !MS2D_SPLIT_MODES.has(layer.split.trim().toLowerCase())) {
+        return false;
+      }
     }
     return true;
   }
@@ -823,6 +887,7 @@ function isValidMs2dLayer(layer) {
         return false;
       }
     }
+    if (layer.d !== undefined && layer.d !== null && typeof layer.d !== 'string') return false;
     if (layer.points !== undefined && layer.points !== null) {
       if (!Array.isArray(layer.points)) return false;
       if (!layer.points.every((pt) => Array.isArray(pt) && pt.length === 2 && isFiniteNum(pt[0]) && isFiniteNum(pt[1]))) {
@@ -879,8 +944,31 @@ function mapMs2dLayer(layer, t) {
     if (to !== null && t > to) return null;
   }
   const kind = String(layer.kind || '').trim().toLowerCase();
+  if (kind === 'group') {
+    const staggerSec = numOr(layer.stagger_sec ?? layer.staggerSec, 0);
+    // Preserve exact sibling indices when staggered so `ms-2d` applies `idx * stagger_sec` faithfully.
+    const childTime = staggerSec !== 0 ? undefined : t;
+    const children = Array.isArray(layer.children)
+      ? layer.children.map((child) => mapMs2dLayer(child, childTime)).filter(Boolean)
+      : [];
+    const out = {
+      kind: 'group',
+      x: numOr(layer.x, 0),
+      y: numOr(layer.y, 0),
+      scale: numOr(layer.scale, 1),
+      rotate: numOr(layer.rotate, 0),
+      opacity: numOr(layer.opacity, 1),
+      from,
+      to,
+      stagger_sec: staggerSec,
+      children,
+    };
+    const anim = mapMs2dAnim(layer.anim);
+    if (anim) out.anim = anim;
+    return out;
+  }
   if (kind === 'text') {
-    return {
+    const out = {
       kind: 'text',
       content: String(layer.content ?? ''),
       x: numOr(layer.x, 0),
@@ -897,9 +985,17 @@ function mapMs2dLayer(layer, t) {
       rotate: numOr(layer.rotate, 0),
       max_width: isFiniteNum(layer.max_width ?? layer.maxWidth) ? (layer.max_width ?? layer.maxWidth) : null,
     };
+    if (typeof layer.split === 'string' && layer.split.trim()) {
+      out.split = layer.split.trim().toLowerCase();
+    }
+    const staggerRaw = layer.stagger_sec ?? layer.staggerSec;
+    if (isFiniteNum(staggerRaw)) out.stagger_sec = staggerRaw;
+    const anim = mapMs2dAnim(layer.anim);
+    if (anim) out.anim = anim;
+    return out;
   }
   if (kind === 'shape') {
-    return {
+    const out = {
       kind: 'shape',
       shape: String(layer.shape || 'rect').trim().toLowerCase(),
       x: numOr(layer.x, 0),
@@ -917,6 +1013,12 @@ function mapMs2dLayer(layer, t) {
       scale: numOr(layer.scale, 1),
       points: Array.isArray(layer.points) ? layer.points.map((pt) => [numOr(pt?.[0], 0), numOr(pt?.[1], 0)]) : [],
     };
+    const cornerRaw = layer.corner_radius ?? layer.cornerRadius;
+    if (isFiniteNum(cornerRaw)) out.corner_radius = cornerRaw;
+    if (typeof layer.d === 'string' && layer.d.trim()) out.d = layer.d.trim();
+    const anim = mapMs2dAnim(layer.anim);
+    if (anim) out.anim = anim;
+    return out;
   }
   if (kind === 'mask') {
     const children = Array.isArray(layer.children)
@@ -936,7 +1038,7 @@ function mapMs2dLayer(layer, t) {
     };
   }
   if (kind === 'image') {
-    return {
+    const out = {
       kind: 'image',
       path: String(layer.path ?? layer.src ?? '').trim(),
       x: numOr(layer.x, 0),
@@ -950,6 +1052,9 @@ function mapMs2dLayer(layer, t) {
       from,
       to,
     };
+    const anim = mapMs2dAnim(layer.anim);
+    if (anim) out.anim = anim;
+    return out;
   }
   return null;
 }
@@ -993,7 +1098,7 @@ function resolveMs2dImagePaths(frameSpec, baseDir) {
   for (const layer of frameSpec.layers) {
     if (layer.kind === 'image' && layer.path && !path.isAbsolute(layer.path)) {
       layer.path = path.resolve(baseDir, layer.path);
-    } else if (layer.kind === 'mask' && Array.isArray(layer.children)) {
+    } else if ((layer.kind === 'mask' || layer.kind === 'group') && Array.isArray(layer.children)) {
       resolveMs2dImagePaths({ layers: layer.children }, baseDir);
     }
   }
