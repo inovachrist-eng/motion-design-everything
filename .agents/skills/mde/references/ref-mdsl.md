@@ -30,24 +30,25 @@ Choices use `a|b|c`. `number`, `time`, `length`, and `angle` accept `min..max` r
 - **`[background]`**: `color→couleur`, `toColor→vers`, `angle`
 - **`[direction]`**: `genre` =genre
 - **`[focus]`**: `point→sur`, `blur→flou`
-- **`[image]`**: `src`, `focus→centre`, `zoom`
+- **`[group]`**: `x`, `y`, `scale`, `rotate`, `opacity`, `from`, `to`, `staggerSec→stagger_sec`, `anim`, `children`
+- **`[image]`**: `src`, `focus→centre`, `zoom`, `anim`
 - **`[keyframe]`**: `at→a`, `position`, `rotate→tourne`, `size→taille`, `ease→elan` =ease
 - **`[layer]`**: `place` =place, `margin→marge`, `style`, `from→de`, `to→a`
 - **`[light]`**: `position`, `color→couleur`, `strength→force`, `flicker→vacille`, `follow→suit`
 - **`[mask]`**: `shape`, `x`, `y`, `width`, `height`, `radius`, `from`, `to`, `children`
-- **`[material]`**: `name→nom` =material, `color→couleur`, `gloss→brillance`, `reflection→reflet`, `relief`, `glow→lueur`, `fineness→finesse`, `roughness→rugosite`
-- **`[object]`**: `name→nom`, `shape→forme` =shape, `file→fichier`, `position`, `size→taille`, `rotate→tourne`, `material→matiere` {material}|=material, `color→couleur`, `glow→lueur`, `image`, `repeat→repete` {repeat}, `keyframes→cles` [keyframe], `spin→toupie`, `float→flotte`, `walk→marche`, `appear→apparait`, `from→de`, `to→a`, `grounded→pose`, `follow→suit`, `profile→profil`, `contour`, `squareness→carre`, `rounding→arrondi`, `anchor→ancre` =anchor, `pivot`, `plane→plan` =plane, `holes→trous`
+- **`[material]`**: `name→nom` =material, `color→couleur`, `gloss→brillance`, `reflection→reflet`, `relief`, `glow→lueur`, `fineness→finesse`, `roughness→rugosite`, `ior`
+- **`[object]`**: `name→nom`, `shape→forme` =shape, `file→fichier`, `position`, `size→taille`, `rotate→tourne`, `material→matiere` {material}|=material, `color→couleur`, `glow→lueur`, `ior`, `image`, `repeat→repete` {repeat}, `keyframes→cles` [keyframe], `spin→toupie`, `float→flotte`, `walk→marche`, `appear→apparait`, `from→de`, `to→a`, `grounded→pose`, `follow→suit`, `profile→profil`, `contour`, `squareness→carre`, `rounding→arrondi`, `anchor→ancre` =anchor, `pivot`, `plane→plan` =plane, `holes→trous`
 - **`[repeat]`**: `count→nombre`, `step→pas`, `area→zone`, `circle→rond`, `position`, `size→taille`, `rotate→tourne`, `gap→vide`, `corridor→couloir`, `seed→graine`
-- **`[scene3d]`**: `location→lieu` =location, `time→moment` =time, `view→vue` {view}, `camera` =camera, `framing→cadre` =framing, `strength→force`, `route→trajet` [waypoint], `ground→sol` =ground, `water→eau`, `objects→objets` [object], `lights→lumieres` [light], `sun→soleil` {sun}, `sky→ciel` {sky}, `haze→brume`, `clouds→nuages`, `atmosphere` =atmosphere, `shine→eclat`, `focus→nettete` {focus}, `people→personnes`, `color→couleur`, `image`, `background→fond`, `swarms→nuees` [swarm], `shakes→secousses` [shake], `speed→vitesse`, `timeMap→temps`, `motionBlur→flou_mouvement`, `reflections→reflets`, `grain`, `vignette`
+- **`[scene3d]`**: `location→lieu` =location, `time→moment` =time, `view→vue` {view}, `camera` =camera, `framing→cadre` =framing, `strength→force`, `route→trajet` [waypoint], `ground→sol` =ground, `water→eau`, `objects→objets` [object], `lights→lumieres` [light], `sun→soleil` {sun}, `sky→ciel` {sky}, `haze→brume`, `clouds→nuages`, `atmosphere` =atmosphere, `shine→eclat`, `focus→nettete` {focus}, `people→personnes`, `color→couleur`, `image`, `background→fond`, `swarms→nuees` [swarm], `shakes→secousses` [shake], `speed→vitesse`, `timeMap→temps`, `motionBlur→flou_mouvement`, `reflections→reflets`, `grain`, `vignette`, `maskBehind→mask_behind`, `shutterAngle→shutter_angle`
 - **`[shake]`**: `at→a`, `strength→force`, `duration→duree`
-- **`[shape]`**: `shape`, `x`, `y`, `width`, `height`, `radius`, `fill`, `stroke`, `strokeWidth→stroke_width`, `opacity`, `from`, `to`, `rotate`, `scale`, `points`
+- **`[shape]`**: `shape`, `x`, `y`, `width`, `height`, `radius`, `cornerRadius→corner_radius`, `d`, `fill`, `stroke`, `strokeWidth→stroke_width`, `opacity`, `from`, `to`, `rotate`, `scale`, `points`, `anim`
 - **`[sky]`**: `top→haut`, `horizon`, `ambient→ambiance`
 - **`[sun]`**: `side→cote`, `height→hauteur`, `color→couleur`, `strength→force`
 - **`[swarm]`**: `kind→genre` =kind, `shape→forme` =swarmShape, `code`, `image`, `count→nombre`, `segments→fil`, `params`, `data→donnees`, `size→taille`, `color→couleur`, `shine→eclat`, `opacity→opaque`, `gloss→brillance`, `position`, `rotate→tourne`, `spin→toupie`, `scale→grandeur`, `disorder→desordre`, `drift→souffle`, `pulse→coule`, `trail→trace`, `seed→graine`, `from→de`, `to→a`, `keyframes→cles` [swarmKeyframe], `follow→suit`, `even→egal`, `pattern→motif` =pattern, `hole→trou`, `corner→coin`, `spread→ecart`, `sweep→balai`
 - **`[swarmKeyframe]`**: `at→a`, `spread→ecart`, `sweep→balai`, `shape→forme` =swarmShape, `shine→eclat`, `size→taille`, `disorder→desordre`, `drift→souffle`, `trail→trace`, `scale→grandeur`, `position`, `rotate→tourne`, `ease→elan` =ease
-- **`[text]`**: `content`, `x`, `y`, `size`, `color`, `weight`, `font`, `align`, `opacity`, `from`, `to`, `scale`, `rotate`, `maxWidth→max_width`
+- **`[text]`**: `content`, `x`, `y`, `size`, `color`, `weight`, `font`, `align`, `opacity`, `from`, `to`, `scale`, `rotate`, `maxWidth→max_width`, `split`, `staggerSec→stagger_sec`, `anim`
 - **`[video]`**: `src`, `start→debut`, `focus→centre`, `zoom`
-- **`[view]`**: `position`, `lookAt→regard`, `focal→focale`
+- **`[view]`**: `position`, `lookAt→regard`, `focal→focale`, `shutterAngle→shutter_angle`
 - **`[waypoint]`**: `at→a`, `position`, `lookAt→regard`, `focal→focale`
 
 ## Value Enums (`mdsl` / `engine`)
@@ -69,6 +70,6 @@ Choices use `a|b|c`. `number`, `time`, `length`, and `angle` accept `min..max` r
 - **`shape`**: `box/boite`, `sphere`, `cylinder/cylindre`, `cone`, `torus/tore`, `plinth/socle`, `photo`, `screen/ecran`, `pyramid/pyramide`, `smooth-pyramid/pyramide-lisse`, `obelisk/obelisque`, `column/colonne`, `portico/portique`, `wall/mur`, `stairs/escalier`, `statue`, `person/personne`, `woman/femme`, `palm/palmier`, `tree/arbre`, `fir/sapin`, `grass/herbe`, `rock/rocher`, `cliff/falaise`, `boat/bateau`, `house/maison`, `mud-house/maison-terre`, `building/batiment`, `tower/tour`, `streetlight/lampadaire`, `vase`, `fire/feu`, `profile/profil`, `polygon/polygone`
 - **`swarmShape`**: `sphere`, `ring/anneau`, `helix/helice`, `plane/plan`, `wave/vague`, `galaxy/galaxie`, `tunnel`, `cloud/nuage`, `cube`, `jellyfish/meduse`, `flow/flux`, `circuit`, `ribbon/ruban`, `image`, `code`
 - **`time`**: `dawn/aube`, `day/jour`, `evening/soir`, `night/nuit`
-- **`use`**: `image`, `video`, `background/fond`, `scene-3d`, `scene-hdr`, `text`, `shape`, `mask`
+- **`use`**: `image`, `video`, `background/fond`, `scene-3d`, `scene-hdr`, `text`, `shape`, `mask`, `group`
 
 > Note: `ease` also accepts `bezier(x1,y1,x2,y2)` (four finite floats), passed through by `ms-mde-lang` and validated by `ms-scene`.

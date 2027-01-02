@@ -56,6 +56,19 @@ scene-hdr scene-hdr
 text text
 shape shape
 mask mask
+group group
+
+[group]
+x x
+y y
+scale scale
+rotate rotate
+opacity opacity
+from from
+to to
+staggerSec stagger_sec
+anim anim
+children children
 
 [text]
 content content
@@ -72,6 +85,9 @@ to to
 scale scale
 rotate rotate
 maxWidth max_width
+split split
+staggerSec stagger_sec
+anim anim
 
 [shape]
 shape shape
@@ -80,6 +96,8 @@ y y
 width width
 height height
 radius radius
+cornerRadius corner_radius
+d d
 fill fill
 stroke stroke
 strokeWidth stroke_width
@@ -89,6 +107,7 @@ to to
 rotate rotate
 scale scale
 points points
+anim anim
 
 [mask]
 shape shape
@@ -110,6 +129,7 @@ angle angle
 src src
 focus centre
 zoom zoom
+anim anim
 
 [video]
 src src
@@ -155,11 +175,14 @@ motionBlur flou_mouvement
 reflections reflets
 grain grain
 vignette vignette
+maskBehind mask_behind
+shutterAngle shutter_angle
 
 [view]
 position position
 lookAt regard
 focal focale
+shutterAngle shutter_angle
 
 [waypoint]
 at a
@@ -204,6 +227,7 @@ rotate tourne
 material matiere {material}=material
 color couleur
 glow lueur
+ior ior
 image image
 repeat repete {repeat}
 keyframes cles [keyframe]
@@ -252,6 +276,7 @@ relief relief
 glow lueur
 fineness finesse
 roughness rugosite
+ior ior
 
 [swarm]
 kind genre =kind

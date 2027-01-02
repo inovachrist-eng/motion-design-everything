@@ -241,3 +241,10 @@ Depuis la 0.7.2, `film.mdsl` s'écrit entièrement en anglais : les mots du lang
 
 - `direction` n'accepte que les réglages que les moteurs lisent (`words::DIRECTION`) : `images 30` est une erreur `unknown-setting` à sa ligne, avec le réglage le plus proche (`fps`).
 - Les sons de l'atelier de départ n'ont plus qu'un nom, anglais (`sub-seismic-impact`, `tension-riser`…) : l'ancien nom français est un son inconnu.
+
+## 15. Primitives 2D et 3D de la 0.7.7 exposées dans MDSL
+
+- `schemas/mdsl-words.txt` câble toutes les primitives 2D et 3D de `0.7.7` vers les clés exactes des moteurs :
+  - 3D (`ms-scene`) : `ior` sur `[object]` et `[material]`, `maskBehind` → `mask_behind` et `shutterAngle` → `shutter_angle` sur `[scene3d]`, `shutterAngle` → `shutter_angle` sur `[view]`.
+  - 2D (`ms-2d`) : `group` ajouté à `[values use]` avec son bloc `[group]` (`x`, `y`, `scale`, `rotate`, `opacity`, `from`, `to`, `staggerSec` → `stagger_sec`, `anim`, `children`), `split` / `staggerSec` / `anim` sur `[text]`, `cornerRadius` → `corner_radius` / `d` / `anim` sur `[shape]`, `anim` sur `[image]`.
+- `scripts/render-artistique.mjs` (`canRenderScenePureRust2D`, `buildMs2dFrameSpec`, `resolveMs2dImagePaths`) accepte et mappe `group`, `anim`, `split`, `stagger_sec`, `corner_radius` et `d` sur le chemin rapide Rust `ms-2d` (zéro Chromium), en conservant les indices exacts des enfants lors d'un `stagger_sec` non nul.
