@@ -127,7 +127,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { shared-key: 'ms-mde-lang-linux' }
-      - run: cargo build --locked -p ms-mde-lang
+      - run: cargo build --locked -p ms-mde-lang -p ms-uv-atlas -p ms-scene-proof -p ms-procedural-world -p ms-physics
       - run: npm run typecheck --workspace @motion-studio/mcp-server
       - run: npm test --workspace @motion-studio/mcp-server
 
