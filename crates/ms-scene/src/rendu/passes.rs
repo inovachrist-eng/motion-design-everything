@@ -447,17 +447,16 @@ impl Atelier {
                     .filter(|g| garde(&self.lots[g[0]]))
                     .filter_map(|g| {
                         let a = copies.len() as u32;
-                        let mut vus: Vec<_> = g
-                            .iter()
-                            .flat_map(|k| &tous[*k])
-                            .filter(|(_, q, r)| {
-                                plans
-                                    .as_ref()
-                                    .is_none_or(|p| p.iter().all(|f| f.dot(q.extend(1.)) > -*r))
-                                    && *r > petit * (*q - oeil.ro).length()
-                            })
-                            .map(|e| (e.1.distance_squared(oeil.ro), e.0))
-                            .collect();
+                        let mut vus: Vec<_> =
+                            g.iter()
+                                .flat_map(|k| &tous[*k])
+                                .filter(|(_, q, r)| {
+                                    plans.as_ref().is_none_or(|p| {
+                                        crate::scene::is_sphere_in_frustum(p, *q, *r)
+                                    }) && *r > petit * (*q - oeil.ro).length()
+                                })
+                                .map(|e| (e.1.distance_squared(oeil.ro), e.0))
+                                .collect();
                         // Le plus proche d'abord : ce qui est caché derrière n'est pas calculé.
                         vus.sort_by(|a, b| a.0.total_cmp(&b.0));
                         copies.extend(vus.into_iter().map(|e| e.1));

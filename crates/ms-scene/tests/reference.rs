@@ -228,7 +228,7 @@ fn generate_scene3d_ref() -> String {
     out.push_str("\n## Materials\n\n");
     let mat_names = matiere::noms();
     writeln!(out, "{}\n", format_enum_list("material", &mat_names)).unwrap();
-    out.push_str("Custom overrides in `{ name, ... }`: `gloss`, `relief`, `glow`, `reflection`, and `fineness` clamp to `[0, 50]`; `roughness` clamps to `[0.02, 1]`.\n\n");
+    out.push_str("Custom overrides in `{ name, ... }`: `gloss`, `relief`, `glow`, `reflection`, and `fineness` clamp to `[0, 50]`; `roughness` clamps to `[0.02, 1]`; `ior` (glass only, object or material) defaults to `1.5` and clamps to `[1.0, 2.5]`.\n\n");
 
     out.push_str("## Swarms (`swarm`)\n\n");
     out.push_str("| Setting | Values (`mdsl` / `engine` when different) |\n| --- | --- |\n");

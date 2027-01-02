@@ -22,6 +22,29 @@ pub enum MatiereDite {
     Nom(String),
     Reglee(Reglee),
 }
+/// Default physical index of refraction for glass materials.
+pub const DEFAULT_GLASS_IOR: f32 = 1.5;
+/// Minimum allowed index of refraction (air / vacuum).
+pub const MIN_IOR: f32 = 1.0;
+/// Maximum allowed index of refraction (diamond-like high-dispersion dielectric).
+pub const MAX_IOR: f32 = 2.5;
+
+/// Clamps an index of refraction into `1.0..=2.5`, falling back to `1.5` for non-finite values.
+pub fn clamp_ior(ior: f32) -> f32 {
+    if ior.is_finite() {
+        ior.clamp(MIN_IOR, MAX_IOR)
+    } else {
+        DEFAULT_GLASS_IOR
+    }
+}
+
+/// Normal-incidence dielectric Fresnel reflectance `F0 = ((n - 1) / (n + 1))²`.
+pub fn fresnel_f0_from_ior(ior: f32) -> f32 {
+    let n = clamp_ior(ior);
+    let r = (n - 1.0) / (n + 1.0);
+    r * r
+}
+
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Reglee {
@@ -33,6 +56,7 @@ pub struct Reglee {
     pub lueur: Option<f32>,
     pub finesse: Option<f32>,
     pub rugosite: Option<f32>,
+    pub ior: Option<f32>,
 }
 
 type Ligne = (
@@ -421,7 +445,7 @@ const MATIERES: &[Ligne] = &[
         [0.7, 0.85, 0.95],
         [0.75, 0.9, 1.0],
         [1.0, 300.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0, 0.03],
+        [0.0, 0.0, DEFAULT_GLASS_IOR, 0.03],
         1.,
     ),
 ];
@@ -451,6 +475,14 @@ pub fn couleur(hex: &str) -> Result<Vec3, String> {
 impl Matiere {
     pub fn verre(&self) -> bool {
         self.a[3] == 18.
+    }
+    /// Effective index of refraction for glass materials (default `1.5`, clamped `1.0..=2.5`).
+    pub fn ior(&self) -> f32 {
+        if self.verre() && self.d[2].is_finite() && self.d[2] > 0.0 {
+            clamp_ior(self.d[2])
+        } else {
+            DEFAULT_GLASS_IOR
+        }
     }
     pub fn nommee(nom: &str) -> Option<Matiere> {
         MATIERES
@@ -492,6 +524,13 @@ impl Matiere {
         met(r.reflet, &mut m.d[0]);
         met(r.finesse, &mut m.b[3]);
         met(r.rugosite.map(|r| r.clamp(0.02, 1.)), &mut m.d[3]);
+        if let Some(ior) = r.ior {
+            if m.verre() {
+                m.d[2] = clamp_ior(ior);
+            }
+        } else if m.verre() && !(m.d[2].is_finite() && m.d[2] >= MIN_IOR) {
+            m.d[2] = DEFAULT_GLASS_IOR;
+        }
         Ok(m)
     }
     /// Garde le grain, change la couleur : la nuance entre sombre et clair reste.
@@ -504,5 +543,53 @@ impl Matiere {
         };
         self.a[..3].copy_from_slice(&(c * k).to_array());
         self.b[..3].copy_from_slice(&c.to_array());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glass_ior_defaults_to_1_5_and_clamps() {
+        let g = Matiere::nommee("verre").expect("glass exists");
+        assert!(g.verre());
+        assert_eq!(g.ior(), DEFAULT_GLASS_IOR);
+        assert_eq!(g.d[2], 1.5);
+
+        let by_name = Matiere::dite(&MatiereDite::Nom("verre".into())).unwrap();
+        assert_eq!(by_name.ior(), 1.5);
+
+        let low: MatiereDite = serde_json::from_str(r#"{"nom":"verre","ior":0.5}"#).unwrap();
+        assert_eq!(Matiere::dite(&low).unwrap().ior(), MIN_IOR);
+
+        let high: MatiereDite = serde_json::from_str(r#"{"nom":"verre","ior":3.5}"#).unwrap();
+        assert_eq!(Matiere::dite(&high).unwrap().ior(), MAX_IOR);
+
+        let water: MatiereDite = serde_json::from_str(r#"{"nom":"verre","ior":1.33}"#).unwrap();
+        assert!((Matiere::dite(&water).unwrap().ior() - 1.33).abs() < 1e-6);
+
+        assert_eq!(clamp_ior(f32::NAN), DEFAULT_GLASS_IOR);
+        assert_eq!(clamp_ior(f32::INFINITY), DEFAULT_GLASS_IOR);
+        assert_eq!(clamp_ior(f32::NEG_INFINITY), DEFAULT_GLASS_IOR);
+        assert_eq!(clamp_ior(0.2), MIN_IOR);
+        assert_eq!(clamp_ior(4.0), MAX_IOR);
+    }
+
+    #[test]
+    fn fresnel_f0_matches_dielectric_formula() {
+        assert!((fresnel_f0_from_ior(1.0) - 0.0).abs() < 1e-6);
+        assert!((fresnel_f0_from_ior(1.5) - 0.04).abs() < 1e-6);
+        assert!((fresnel_f0_from_ior(2.5) - (1.5_f32 / 3.5).powi(2)).abs() < 1e-6);
+        assert!((fresnel_f0_from_ior(0.1) - 0.0).abs() < 1e-6);
+        assert!((fresnel_f0_from_ior(9.9) - (1.5_f32 / 3.5).powi(2)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn non_glass_translucency_is_preserved_for_backwards_compatibility() {
+        let leaf: MatiereDite = serde_json::from_str(r#"{"nom":"feuille","ior":2.0}"#).unwrap();
+        let m = Matiere::dite(&leaf).unwrap();
+        assert!(!m.verre());
+        assert!((m.d[2] - 0.7).abs() < 1e-6);
     }
 }
