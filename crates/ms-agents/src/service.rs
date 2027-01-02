@@ -10,7 +10,7 @@ use crate::{
 };
 use ms_core::{dis, langue::l};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
@@ -31,6 +31,19 @@ const IMAGE: usize = 4_000;
 const REGARDEES: &str = "(Images déjà regardées, retirées pour alléger.)";
 /// The last results stay whole: the AI is working on them.
 const RECENTS: usize = 3;
+/// Read-only tools whose older duplicate results can safely be elided once re-read.
+const OUTILS_LECTURE: &[&str] = &[
+    "project_read",
+    "get_skill",
+    "Read",
+    "lire_fichier",
+    "voir_film",
+];
+/// Minimum character count of an older duplicate read result before replacing it with a stub.
+const DOUBLON_MIN: usize = 300;
+/// Compact stub replacing older duplicate read-only tool results.
+const RELU: &str =
+    "[Contenu relu plus bas dans la conversation — version précédente retirée pour économiser des tokens]";
 
 fn compte(s: &Value) -> usize {
     s.as_str().map_or(0, |s| s.chars().count())
@@ -67,9 +80,61 @@ fn retire_images(messages: &mut [Value], garde: usize) -> bool {
     }
     trop > 0
 }
+/// Elide older duplicate results for identical read-only tool calls, keeping the newest copy intact.
+/// Returns the total number of characters saved.
+fn dedupe_repeated_reads(messages: &mut [Value]) -> usize {
+    let mut appels: HashMap<String, (String, String)> = HashMap::new();
+    let mut par_cle: HashMap<(String, String), Vec<usize>> = HashMap::new();
+    for (idx, m) in messages.iter().enumerate() {
+        if let Some(tcs) = m["tool_calls"].as_array() {
+            for a in tcs {
+                let Some(id) = a["id"].as_str().filter(|s| !s.is_empty()) else {
+                    continue;
+                };
+                let nom = a["function"]["name"].as_str().unwrap_or_default();
+                if !OUTILS_LECTURE.contains(&nom) {
+                    appels.remove(id);
+                    continue;
+                }
+                let raw_args = a["function"]["arguments"].as_str().unwrap_or_default();
+                let canon = serde_json::from_str::<Value>(raw_args)
+                    .map(|v| v.to_string())
+                    .unwrap_or_else(|_| raw_args.trim().to_owned());
+                appels.insert(id.to_owned(), (nom.to_owned(), canon));
+            }
+        } else if m["role"] == "tool" {
+            let Some(id) = m["tool_call_id"].as_str().filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            if let Some(cle) = appels.get(id) {
+                par_cle.entry(cle.clone()).or_default().push(idx);
+            }
+        }
+    }
+    let stub_len = RELU.chars().count();
+    let mut economise = 0usize;
+    for indices in par_cle.values() {
+        if indices.len() < 2 {
+            continue;
+        }
+        for &idx in &indices[..indices.len() - 1] {
+            let avant = compte(&messages[idx]["content"]);
+            if avant > DOUBLON_MIN {
+                messages[idx]["content"] = json!(RELU);
+                economise += avant.saturating_sub(stub_len);
+            }
+        }
+    }
+    economise
+}
+
 /// All is sent again at each step, so what was read long ago is paid each time, and fills a small memory.
 /// Done in one go and by half: between two times the start does not change, and a service that keeps it asks less for it.
 fn allege(messages: &mut Vec<Value>, max: usize) {
+    if poids(messages) <= max {
+        return;
+    }
+    dedupe_repeated_reads(messages);
     if poids(messages) <= max {
         return;
     }
@@ -803,6 +868,77 @@ mod tests {
     }
     use std::io::{Read, Write};
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn dedupe_repeated_reads_elides_older_duplicates_and_keeps_newest() {
+        let big_v1 = "a".repeat(1_200);
+        let big_v2 = "b".repeat(1_500);
+        let big_v3 = "c".repeat(1_100);
+        let short_dup = "s".repeat(250);
+        let mut messages = vec![
+            json!({"role": "system", "content": "consigne"}),
+            // 1st read of film.mdsl (key order reversed) -> should be elided
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "function": {"name": "project_read", "arguments": "{\"path\":\"film.mdsl\",\"offset\":0}"}}]}),
+            json!({"role": "tool", "tool_call_id": "c1", "content": big_v1}),
+            // Non-read tool repeated -> must NOT be elided
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "w1", "function": {"name": "ecrire_plan", "arguments": "{\"plan\":1}"}}]}),
+            json!({"role": "tool", "tool_call_id": "w1", "content": "w".repeat(600)}),
+            // Short read-only duplicate (<= 300 chars) -> must NOT be elided
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "s1", "function": {"name": "get_skill", "arguments": "{\"name\":\"mde\"}"}}]}),
+            json!({"role": "tool", "tool_call_id": "s1", "content": short_dup}),
+            // 2nd read of film.mdsl (different whitespace/key order) -> should be elided
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "c2", "function": {"name": "project_read", "arguments": "{ \"offset\": 0, \"path\": \"film.mdsl\" }"}}]}),
+            json!({"role": "tool", "tool_call_id": "c2", "content": big_v2}),
+            // Different args for project_read -> must NOT be elided
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "d1", "function": {"name": "project_read", "arguments": "{\"path\":\"other.mdsl\"}"}}]}),
+            json!({"role": "tool", "tool_call_id": "d1", "content": "d".repeat(800)}),
+            // 2nd short read-only duplicate -> newest kept, older still <= 300 so untouched
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "s2", "function": {"name": "get_skill", "arguments": "{\"name\":\"mde\"}"}}]}),
+            json!({"role": "tool", "tool_call_id": "s2", "content": "t".repeat(500)}),
+            // 2nd non-read tool -> neither elided
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "w2", "function": {"name": "ecrire_plan", "arguments": "{\"plan\":1}"}}]}),
+            json!({"role": "tool", "tool_call_id": "w2", "content": "x".repeat(600)}),
+            // 3rd (newest) read of film.mdsl -> MUST stay intact
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "c3", "function": {"name": "project_read", "arguments": "{\"path\":\"film.mdsl\",\"offset\":0}"}}]}),
+            json!({"role": "tool", "tool_call_id": "c3", "content": big_v3}),
+        ];
+        let stub_len = RELU.chars().count();
+        let expected_saved = (1_200 - stub_len) + (1_500 - stub_len);
+        let saved = dedupe_repeated_reads(&mut messages);
+        assert_eq!(saved, expected_saved);
+        assert_eq!(messages[2]["content"], RELU);
+        assert_eq!(messages[8]["content"], RELU);
+        assert_eq!(messages[16]["content"], big_v3);
+        assert_eq!(messages[4]["content"].as_str().unwrap().len(), 600);
+        assert_eq!(messages[6]["content"], short_dup);
+        assert_eq!(messages[10]["content"].as_str().unwrap().len(), 800);
+        assert_eq!(messages[12]["content"].as_str().unwrap().len(), 500);
+        assert_eq!(messages[14]["content"].as_str().unwrap().len(), 600);
+        // Idempotent: running again saves 0 chars.
+        assert_eq!(dedupe_repeated_reads(&mut messages), 0);
+    }
+
+    #[test]
+    fn allege_deduplicates_reads_before_hard_truncation() {
+        let big = "r".repeat(2_000);
+        let mut m = vec![
+            json!({"role": "system", "content": "consigne"}),
+            json!({"role": "user", "content": "question"}),
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "a", "function": {"name": "lire_fichier", "arguments": "{\"path\":\"a.mdsl\"}"}}]}),
+            json!({"role": "tool", "tool_call_id": "a", "content": "u".repeat(900)}),
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "b", "function": {"name": "voir_film", "arguments": "{}"}}]}),
+            json!({"role": "tool", "tool_call_id": "b", "content": big}),
+            json!({"role": "assistant", "content": "", "tool_calls": [{"id": "c", "function": {"name": "voir_film", "arguments": "{}"}}]}),
+            json!({"role": "tool", "tool_call_id": "c", "content": "newest_film"}),
+        ];
+        let before = poids(&m);
+        // Limit just below current weight: dedupe alone drops it below max,
+        // so the unrelated tool result ("u".repeat(900)) is NOT truncated!
+        allege(&mut m, before - 10);
+        assert_eq!(m[5]["content"], RELU);
+        assert_eq!(m[7]["content"], "newest_film");
+        assert_eq!(m[3]["content"].as_str().unwrap().len(), 900);
+    }
 
     #[test]
     fn a_long_conversation_is_made_lighter_and_keeps_what_serves() {

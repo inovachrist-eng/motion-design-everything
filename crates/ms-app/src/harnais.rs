@@ -6,6 +6,7 @@ use ms_agents::capacites::Auto;
 use ms_films::library::written;
 use ms_films::source::Script;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{channel, Receiver};
@@ -15,6 +16,10 @@ use std::time::SystemTime;
 const RONDES: u8 = 2;
 /// Looks at the film, then at the video, for one request: the second one judges the correction.
 const REGARDS: u8 = 2;
+/// Maximum characters returned by `fautes()` to avoid flooding the AI context.
+const FAUTES_MAX: usize = 2_400;
+/// Maximum distinct locations printed per deduplicated fault group.
+const LIEUX_MAX: usize = 8;
 
 /// What the AI is made to look at.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,6 +49,8 @@ pub struct Harnais {
     /// The person stopped the AI: nothing starts again by itself.
     tenu: bool,
     controle: Option<Receiver<Result<(), String>>>,
+    /// Normalized signature of the last fault sent back for auto-correction, to break stuck loops.
+    derniere_faute: Option<String>,
     /// The video being made for the open film.
     rendu: Option<String>,
 }
@@ -59,23 +66,116 @@ pub struct Vu<'a> {
     pub faite: Option<&'a str>,
 }
 
-/// The faults of a film, out of the report of the engine, each at its line of film.mdsl. Warnings are left to the person.
+/// Normalized signature of a fault report so repeated identical faults stop auto-retries early.
+fn signature_faute(faute: &str) -> String {
+    faute
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Truncate formatted fault lines cleanly to at most `max` characters, appending a concise note.
+fn borne_fautes(lignes: &[String], max: usize) -> String {
+    let tout = lignes.join("\n");
+    if tout.chars().count() <= max {
+        return tout;
+    }
+    let mut out = String::new();
+    let mut pris = 0usize;
+    for (idx, ligne) in lignes.iter().enumerate() {
+        let reste = lignes.len() - idx;
+        let note = if pris == 0 && reste == 1 {
+            "\n… [tronqué]".to_owned()
+        } else {
+            format!("\n… [+{reste} erreur(s) tronquée(s)]")
+        };
+        let sep = if out.is_empty() { "" } else { "\n" };
+        let avec_ligne = out.chars().count() + sep.chars().count() + ligne.chars().count();
+        let note_apres = lignes.len().saturating_sub(idx + 1);
+        let note_suiv = if note_apres > 0 {
+            format!("\n… [+{note_apres} erreur(s) tronquée(s)]")
+                .chars()
+                .count()
+        } else {
+            0
+        };
+        if avec_ligne + note_suiv <= max {
+            out.push_str(sep);
+            out.push_str(ligne);
+            pris += 1;
+        } else {
+            if pris == 0 {
+                let budget = max.saturating_sub(note.chars().count());
+                out = ligne.chars().take(budget).collect();
+            }
+            out.push_str(&note);
+            return out;
+        }
+    }
+    out
+}
+
+/// The faults of a film, out of the report of the engine, each at its line of film.mdsl.
+/// Identical error+suggestion pairs are deduplicated with `(xN)` and capped to `FAUTES_MAX` chars.
+/// Warnings are left to the person.
 fn fautes(rapport: &str, film: &Script) -> Option<String> {
     let v: Value =
         serde_json::from_str(rapport.get(rapport.find('{')?..=rapport.rfind('}')?)?).ok()?;
-    let l: Vec<String> = v["issues"]
-        .as_array()?
-        .iter()
-        .filter(|i| i["severity"] == "error")
-        .take(12)
-        .map(|i| {
-            let mot = |c: &str| i[c].as_str().unwrap_or_default();
-            let ou = mot("jsonPath");
-            let ou = film.line_of(ou).unwrap_or(ou);
-            format!("- {ou} : {} {}", mot("message"), mot("suggestion"))
+    let mut groupes: Vec<(String, String, usize, Vec<String>)> = Vec::new();
+    let mut index: HashMap<(String, String), usize> = HashMap::new();
+    for i in v["issues"].as_array()?.iter() {
+        if i["severity"] != "error" {
+            continue;
+        }
+        let mot = |c: &str| i[c].as_str().unwrap_or_default().trim();
+        let msg = mot("message").to_owned();
+        let sug = mot("suggestion").to_owned();
+        let ou = i["jsonPath"].as_str().unwrap_or_default();
+        let ou = film.line_of(ou).unwrap_or(ou).trim().to_owned();
+        let cle = (msg.clone(), sug.clone());
+        if let Some(&pos) = index.get(&cle) {
+            let g = &mut groupes[pos];
+            g.2 += 1;
+            if !ou.is_empty() && !g.3.contains(&ou) {
+                g.3.push(ou);
+            }
+        } else {
+            let pos = groupes.len();
+            let lieux = if ou.is_empty() { vec![] } else { vec![ou] };
+            groupes.push((msg, sug, 1, lieux));
+            index.insert(cle, pos);
+        }
+    }
+    if groupes.is_empty() {
+        return None;
+    }
+    let lignes: Vec<String> = groupes
+        .into_iter()
+        .map(|(msg, sug, n, lieux)| {
+            let detail = if sug.is_empty() {
+                msg
+            } else {
+                format!("{msg} {sug}")
+            };
+            let ou = if lieux.len() > LIEUX_MAX {
+                format!(
+                    "{} (+{} autres)",
+                    lieux[..LIEUX_MAX].join(", "),
+                    lieux.len() - LIEUX_MAX
+                )
+            } else {
+                lieux.join(", ")
+            };
+            match (ou.is_empty(), n > 1) {
+                (true, true) => format!("- (x{n}) : {detail}"),
+                (true, false) => format!("- : {detail}"),
+                (false, true) => format!("- {ou} (x{n}) : {detail}"),
+                (false, false) => format!("- {ou} : {detail}"),
+            }
         })
         .collect();
-    (!l.is_empty()).then(|| l.join("\n"))
+    Some(borne_fautes(&lignes, FAUTES_MAX))
 }
 
 /// The same check as before a render: about a second.
@@ -117,6 +217,7 @@ impl Harnais {
     pub fn demande(&mut self) {
         (self.rondes, self.regards, self.tenu) = (0, [0; 2], false);
         (self.controle, self.regard, self.demandee) = (None, None, true);
+        self.derniere_faute = None;
     }
     pub fn arrete(&mut self) {
         self.tenu = true;
@@ -183,6 +284,11 @@ impl Harnais {
             self.controle = None;
             match r {
                 Err(f) if auto.controle && self.rondes < RONDES => {
+                    let sig = signature_faute(&f);
+                    if self.derniere_faute.as_deref() == Some(sig.as_str()) {
+                        return None;
+                    }
+                    self.derniere_faute = Some(sig);
                     self.rondes += 1;
                     return suite(
                         l(
@@ -196,9 +302,12 @@ impl Harnais {
                     );
                 }
                 // While a video is being made, the computer is busy: the finished video will be looked at instead.
-                Ok(()) if auto.relit && self.regards[0] < REGARDS && v.rendu.is_none() => {
-                    self.regards[0] += 1;
-                    self.regard = Some((Cible::Film, montre(Cible::Film)));
+                Ok(()) => {
+                    self.derniere_faute = None;
+                    if auto.relit && self.regards[0] < REGARDS && v.rendu.is_none() {
+                        self.regards[0] += 1;
+                        self.regard = Some((Cible::Film, montre(Cible::Film)));
+                    }
                 }
                 _ => {}
             }
@@ -226,6 +335,11 @@ impl Harnais {
                     vec![planche],
                 ),
                 (Err(e), Cible::Film) if auto.controle && self.rondes < RONDES => {
+                    let sig = signature_faute(&e);
+                    if self.derniere_faute.as_deref() == Some(sig.as_str()) {
+                        return None;
+                    }
+                    self.derniere_faute = Some(sig);
                     self.rondes += 1;
                     suite(
                         l("Les images du film ne se dessinent pas", "The pictures of the film cannot be drawn"),
@@ -310,6 +424,118 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_faults_are_deduplicated_with_count_and_locations() {
+        let issues: Vec<Value> = (0..6)
+            .map(|n| {
+                serde_json::json!({
+                    "severity": "error",
+                    "message": "Durée trop courte.",
+                    "suggestion": "Augmente la durée.",
+                    "jsonPath": format!("$.scenes[{n}]")
+                })
+            })
+            .chain(std::iter::once(serde_json::json!({
+                "severity": "error",
+                "message": "Police introuvable.",
+                "suggestion": "Choisis Inter.",
+                "jsonPath": "$.scenes[2]"
+            })))
+            .chain(std::iter::once(serde_json::json!({
+                "severity": "warn",
+                "message": "Avertissement ignoré.",
+                "suggestion": "Rien.",
+                "jsonPath": "$.scenes[0]"
+            })))
+            .collect();
+        let rapport = serde_json::json!({"issues": issues}).to_string();
+        let film = Script::of(
+            "mde 5\nscene a 1s\nscene b 1s\nscene c 1s\nscene d 1s\nscene e 1s\nscene f 1s".into(),
+            Path::new("film.mdsl"),
+        );
+        let dit = fautes(&rapport, &film).unwrap();
+        let lignes: Vec<&str> = dit.lines().collect();
+        assert_eq!(lignes.len(), 2, "{dit}");
+        assert!(
+            lignes[0].contains("(x6)")
+                && lignes[0].contains("film.mdsl:2")
+                && lignes[0].contains("film.mdsl:7")
+                && lignes[0].ends_with("Durée trop courte. Augmente la durée."),
+            "{}",
+            lignes[0]
+        );
+        assert_eq!(
+            lignes[1],
+            "- film.mdsl:4:1 : Police introuvable. Choisis Inter."
+        );
+    }
+
+    #[test]
+    fn faults_output_is_capped_at_2400_chars() {
+        let msg = "x".repeat(260);
+        let issues: Vec<Value> = (0..20)
+            .map(|n| {
+                serde_json::json!({
+                    "severity": "error",
+                    "message": format!("Erreur {n}: {msg}"),
+                    "suggestion": "Corrige.",
+                    "jsonPath": format!("$.scenes[{n}]")
+                })
+            })
+            .collect();
+        let rapport = serde_json::json!({"issues": issues}).to_string();
+        let film = Script::of("mde 5".into(), Path::new("film.mdsl"));
+        let dit = fautes(&rapport, &film).unwrap();
+        assert!(
+            dit.chars().count() <= FAUTES_MAX,
+            "got {} chars > {FAUTES_MAX}",
+            dit.chars().count()
+        );
+        assert!(dit.contains("tronqué"), "{dit}");
+
+        // Single huge issue must also respect the cap cleanly.
+        let huge = serde_json::json!({
+            "issues": [{
+                "severity": "error",
+                "message": "z".repeat(4_000),
+                "suggestion": "Raccourcis.",
+                "jsonPath": "$.scenes[0]"
+            }]
+        })
+        .to_string();
+        let dit_huge = fautes(&huge, &film).unwrap();
+        assert!(
+            dit_huge.chars().count() <= FAUTES_MAX,
+            "got {} chars > {FAUTES_MAX}",
+            dit_huge.chars().count()
+        );
+        assert!(dit_huge.contains("tronqué"), "{dit_huge}");
+    }
+
+    #[test]
+    fn identical_fault_stops_retry_loop_early() {
+        let (ctx, mut h) = (eframe::egui::Context::default(), Harnais::default());
+        let dit = |h: &mut Harnais, r: Result<(), String>| {
+            let (e, c) = channel();
+            e.send(r).unwrap();
+            h.controle = Some(c);
+            h.suit(TOUT, &calme(), None, &ctx, &planche)
+        };
+        assert!(dit(&mut h, Err("  Durée  invalide\n".into())).is_some());
+        // Exact same fault (ignoring whitespace/case) stops auto-retry immediately without a vision sheet.
+        assert!(dit(&mut h, Err("durée invalide".into())).is_none());
+        assert!(h.regard.is_none());
+        // A different fault is still allowed for the second round.
+        assert!(dit(&mut h, Err("autre erreur".into())).is_some());
+        // demande() resets derniere_faute and rondes.
+        h.demande();
+        assert!(dit(&mut h, Err("autre erreur".into())).is_some());
+        // Passing validation starts the film review and clears derniere_faute.
+        let revue = dit(&mut h, Ok(())).expect("passing check should show the film");
+        assert_eq!(revue.images, [PathBuf::from("p.jpg")]);
+        assert!(dit(&mut h, Err("autre erreur".into())).is_some());
+    }
+
+    #[test]
     fn it_corrects_twice_at_most_then_leaves_the_person() {
         let (ctx, mut h) = (eframe::egui::Context::default(), Harnais::default());
         let dit = |h: &mut Harnais, r: Result<(), String>| {
@@ -318,16 +544,15 @@ mod tests {
             h.controle = Some(c);
             h.suit(TOUT, &calme(), None, &ctx, &planche)
         };
-        let mal = || Err("x".to_owned());
         assert_eq!(
-            [(); 3].map(|()| dit(&mut h, mal()).is_some()),
+            ["x", "y", "z"].map(|e| dit(&mut h, Err(e.to_owned())).is_some()),
             [true, true, false]
         );
         // The film, then its correction, are looked at as pictures; then the AI is left alone.
         let vues = [(); 3].map(|()| dit(&mut h, Ok(())).map_or(0, |s| s.images.len()));
         assert_eq!(vues, [1, 1, 0]);
         h.demande();
-        assert!(dit(&mut h, mal()).is_some());
+        assert!(dit(&mut h, Err("x".to_owned())).is_some());
     }
 
     #[test]
