@@ -8,7 +8,7 @@ They are the subject. The drawing serves their sentence; it does not cover it.
 
 `project_prepare_video` with the path of their video. It removes the silences, keeps their voice, cuts into passages of one scene each, writes a film.mdsl that already plays, and returns a ruled contact sheet.
 
-- **Read the sheet:** each square is a tenth. The middle of the face gives `visage { x 0.5, y 0.4 }`, to put in each `presentateur`.
+- **Read the sheet:** each square is a tenth. The middle of the face gives `visage { x 0.5, y 0.4 }`, to put in each `presenter`.
 - **Read again what is said** (`passages[].dit`). A sentence that failed or is repeated: run again with `remove`. A useful breath cut off: `keep`. The original video is never touched.
 - **The words.** `mots.par` says where they come from. `entendus` (heard) or `donnes` (given): `$voice.mot` is exact. `repartis` (spread): within a tenth of a second, sometimes half a second; look before aligning a hit. `none` (none): ask the person for their text, or whether the listening program may be installed (`install_hearing`, 199 MB, once, the voice stays on the computer). Never without their yes.
 - `pause: 0.45` gives a lively rhythm. For a calm story, 0.8.
@@ -22,12 +22,12 @@ One line per sentence, before touching film.mdsl:
 | They say | Show | They stand |
 | --- | --- | --- |
 | something to someone, an emotion, a confession | nothing: them, and their words | `plein`, or `serre` for the sentence that counts |
-| a number | `grand-chiffre`, or `courbe` if it evolves | `left` |
-| a screen, a gesture in a program | `ecran-montre`, their real capture | `bulle` |
-| code, a command | `code-qui-s-ecrit`, three to six real lines | `left` |
-| a before and an after | `avant-apres` | `parti` |
-| a sound, their voice, music | `onde-sonore` | `bulle` |
-| the sentence to remember | `carton`, one to five words | underneath, still speaking |
+| a number | `big-number`, or `curve` if it evolves | `left` |
+| a screen, a gesture in a program | `device-frame`, their real capture | `bulle` |
+| code, a command | `typing-code`, three to six real lines | `left` |
+| a before and an after | `before-after` | `parti` |
+| a sound, their voice, music | `sound-wave` | `bulle` |
+| the sentence to remember | `title-card`, one to five words | underneath, still speaking |
 | a place, a period, a crowd | `scene-3d`, a real photo | `parti`, then they come back |
 | an object, an idea of their own | draw it, custom | `left` or `right` |
 
@@ -40,21 +40,21 @@ layer background {
   color $data.style.colors.surface
   toColor $data.style.colors.background
 }
-layer presentateur {
+layer presenter {
   video $assets.moi-2
   visage { x 0.5, y 0.42 }
   coupes [3.23, 5.57]
   cadres [{ a 0, cadre plein }, { a 3.1, cadre gauche }, { a 7.9, cadre serre }]
 }
-layer code-qui-s-ecrit {
+layer typing-code {
   from 3.3
   to 7.8
   code "…"
   x 0.45
-  largeur 0.52
+  width 0.52
   regards [{ a $voice.blancs, lignes [2] }]
 }
-layer sous-titres {
+layer subtitles {
   forts [blancs]
   x 0.5
 }
@@ -62,7 +62,7 @@ layer sous-titres {
 
 - **Keep `coupes`.** At each silence removed, the frame tightens or widens a little: the jump becomes a choice.
 - **The drawing arrives 0.1 to 0.2 s before the word**, never after. The person moves aside first, the drawing enters next, it leaves before they come back.
-- One drawing at a time. During a `carton`, or when the screen already writes the sentence, `sous-titres` keeps quiet (`cacher`).
+- One drawing at a time. During a `title-card`, or when the screen already writes the sentence, `subtitles` keeps quiet (`cacher`).
 - A `background` under the person: it appears as soon as they make room.
 - The first shot is the person, saying the strongest sentence. No animated title before.
 - Vertical (9:16): `top` and `bottom` in place of `left` and `right`. Keep the bottom fifth and the right edge free: the phone puts its buttons there.

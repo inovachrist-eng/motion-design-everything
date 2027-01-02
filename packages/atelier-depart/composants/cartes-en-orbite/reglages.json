@@ -1,7 +1,0 @@
-{
-  "cartes": {"type": "liste", "role": "De trois à sept images ou composants", "requis": true, "min": 2, "max": 9, "de": {"type": "element", "role": "Une carte"}, "exemple": [{"use": "image", "props": {"src": "$assets.a"}}, {"use": "image", "props": {"src": "$assets.b"}}, {"use": "image", "props": {"src": "$assets.c"}}]},
-  "etapes": {"type": "liste", "role": "Quelle carte vient devant, et quand", "de": {"type": "objet", "role": "Une étape", "champs": {"a": {"type": "seconde", "role": "Seconde", "requis": true}, "devant": {"type": "nombre", "role": "Rang de la carte, à partir de 0", "requis": true, "min": 0, "max": 8}}}, "exemple": [{"a": 0, "devant": 0}, {"a": 3.2, "devant": 2}]},
-  "rayon": {"type": "nombre", "role": "Rayon de l'orbite", "defaut": 720, "min": 200, "max": 1600},
-  "largeur": {"type": "nombre", "role": "Largeur d'une carte", "defaut": 460, "min": 120, "max": 1400},
-  "hauteur": {"type": "nombre", "role": "Hauteur d'une carte", "defaut": 600, "min": 120, "max": 1000}
-}

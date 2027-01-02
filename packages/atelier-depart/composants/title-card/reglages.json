@@ -1,0 +1,10 @@
+{
+  "words": {"type": "texte", "role": "Un à cinq mots ; \\n va à la ligne", "requis": true, "exemple": "Deux heures\ngagnées"},
+  "start": {"type": "seconde", "role": "Seconde où la couleur part", "defaut": 0},
+  "end": {"type": "seconde", "role": "Seconde où l'image est revenue ; sans elle, le carton reste"},
+  "color": {"type": "couleur", "role": "La couleur qui remplit l'image", "defaut": "#ff4d1f"},
+  "ink": {"type": "couleur", "role": "Couleur des lettres", "defaut": "#120a06"},
+  "depart": {"type": "objet", "role": "D'où part le rond, de 0 à 1 : de la bouche, de l'objet montré", "defaut": {"x": 0.5, "y": 0.45}, "champs": {"x": {"type": "nombre", "role": "De gauche à droite", "min": 0, "max": 1}, "y": {"type": "nombre", "role": "De haut en bas", "min": 0, "max": 1}}},
+  "forme": {"type": "choix", "role": "rond : grandit depuis un point ; volet : descend ; coupe : d'un coup", "defaut": "rond", "choix": ["rond", "volet", "coupe"]},
+  "font": {"type": "texte", "role": "Police", "defaut": "MDE Affiche"}
+}

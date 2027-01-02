@@ -20,4 +20,4 @@ origine: Motion Studio
 
 `cue 1.0s ./atelier/sub-seismic-impact/sub-seismic-impact.mp3 { volume -4dB }`
 
-Goes with: [[mot-qui-agit]], [[impulse-128]], [[tension-riser]].
+Goes with: [[kinetic-word]], [[impulse-128]], [[tension-riser]].

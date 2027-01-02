@@ -11,8 +11,8 @@ origine: Motion Studio
 ---
 
 1. **0 to 6 s.** A real, strange picture, without a title. The voice says a fact that surprises.
-2. **6 to 15 s.** The question, in large: [[mots-portes-par-la-voix]].
-3. **15 to 70 s.** Three proofs, each with its composition: a place ([[plans-en-profondeur]]), a quantity ([[matiere-de-points]]), objects or people ([[cartes-en-orbite]]).
+2. **6 to 15 s.** The question, in large: [[voice-words]].
+3. **15 to 70 s.** Three proofs, each with its composition: a place ([[depth-planes]]), a quantity ([[point-matter]]), objects or people ([[orbit-cards]]).
 4. **End.** The picture of the beginning comes back, and it no longer says the same thing.
 
-Read [[de-vraies-images]] and [[la-voix-commande]] first. Colours: [[nuit-chaude]] or [[papier-du-matin]].
+Read [[de-vraies-images]] and [[la-voix-commande]] first. Colours: [[warm-night]] or [[morning-paper]].

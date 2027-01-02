@@ -375,8 +375,8 @@ export function filmOf(done, { titre = 'Ma vidéo', visage } = {}) {
       // Moments where the picture must change: a breath of the voice, else every three seconds.
       cues: (p.coupes.length > 1 ? p.coupes : Array.from({ length: Math.max(1, Math.floor(p.sec / 3)) }, (_, k) => 0.3 + k * 3)).map((atSec) => ({ atSec: round(atSec) })),
       layers: [
-        { use: 'presentateur', props: { video: `$assets.${p.id}`, ...(visage ? { visage } : {}), ...(p.coupes.length ? { coupes: p.coupes } : {}) } },
-        ...(words ? [{ use: 'sous-titres', props: {} }] : []),
+        { use: 'presenter', props: { video: `$assets.${p.id}`, ...(visage ? { visage } : {}), ...(p.coupes.length ? { coupes: p.coupes } : {}) } },
+        ...(words ? [{ use: 'subtitles', props: {} }] : []),
       ],
     })),
   };

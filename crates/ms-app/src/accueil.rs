@@ -265,7 +265,7 @@ fn prepare(m: &Moteur, video: &Path) -> Result<Fiche, String> {
             idea: Some(idee.into()),
         })
         .map_err(dit)?;
-    for id in ["presentateur", "sous-titres"] {
+    for id in ["presenter", "subtitles"] {
         m.rt.block_on(m.atelier.take(id, &cree.id)).map_err(dit)?;
     }
     let (places, dossier) = (m.places(), Path::new(&cree.path));

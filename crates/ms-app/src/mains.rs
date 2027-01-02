@@ -252,7 +252,7 @@ impl Outils for Mains {
         let is_3d = std::fs::read_to_string(self.film())
             .is_ok_and(|t| t.contains("scene-hdr") || t.contains("scene-3d"));
         if is_3d {
-            l.retain(|f| f.card.id != "finition");
+            l.retain(|f| f.card.id != "finish");
         }
         (!l.is_empty()).then(|| {
             format!(
@@ -519,13 +519,14 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ms-app-aide-{}", std::process::id()));
         let rt = tokio::runtime::Runtime::new().unwrap();
         let exe = std::env::current_exe().unwrap();
-        let places = ms_films::Places::find(&exe, Some(d.join("data")), Some(d.join("films")));
+        let mut places = ms_films::Places::find(&exe, Some(d.join("data")), Some(d.join("films")));
+        places.engine = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let m = rt.block_on(Moteur::seul(places)).unwrap();
         let mains = Mains::new(d.clone(), vec![], vec![]).avec(m);
         assert!(mains
             .aide("(ici)\n\najoute des sous-titres")
             .unwrap()
-            .contains("sous-titres"));
+            .contains("subtitles"));
         assert_eq!(mains.aide("bonjour"), None);
         let _ = std::fs::remove_dir_all(d);
     }

@@ -30,6 +30,6 @@ A beat lasts 0.46875 s. `soundtrack ./atelier/impulse-128/impulse-128.mp3` and `
 | 27.5 | 12.89 | silence |
 | 28 | 13.13 | final hit, then three notes: 29, 30, 31 |
 
-Goes with: [[mot-qui-agit]] on the three shocks, [[ruban-tisse]] or [[nuee-en-mot]] on the burst, [[tunnel-de-formes]] on the cascade. Why: [[le-mot-est-l-acteur]].
+Goes with: [[kinetic-word]] on the three shocks, [[woven-ribbon]] or [[word-swarm]] on the burst, [[shape-tunnel]] on the cascade. Why: [[le-mot-est-l-acteur]].
 
 The construction picture by picture is in the page `mde/showreel` of the method.

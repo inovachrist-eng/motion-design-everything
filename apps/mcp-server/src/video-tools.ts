@@ -77,7 +77,7 @@ export function registerVideoTools(server: McpServer): void {
       video, project: root, nom: a.name, texte: text, mots: a.subtitles && fileIn(root, a.subtitles), langue: a.language, de: a.from, a: a.to, pause: a.pause,
       garder: range(a.keep), enlever: range(a.remove), visage: a.face && `${a.face.x},${a.face.y}`, format: a.format, parole: fs.existsSync(path.join(hearing, 'chemin.json')) ? hearing : undefined,
     }))) as { planche: string; mots: { par: string; nombre: number }; passages: { mots?: unknown }[] };
-    for (const id of ['presentateur', ...(said.mots.nombre ? ['sous-titres'] : [])]) await take(id, a.project);
+    for (const id of ['presenter', ...(said.mots.nombre ? ['subtitles'] : [])]) await take(id, a.project);
     if (said.mots.nombre > WORDS_SHOWN) for (const p of said.passages) delete p.mots;
     const { planche, ...rest } = said;
     const words = { aucun: 'No word is known: no subtitles, no $voice. Give text or subtitles, or ask the person if install_hearing may fetch the listening program (199 MB, once).', repartis: 'The words are spread over the moments of voice, near by a tenth of a second, sometimes half: fine for subtitles, look before an exact hit.', entendus: '$voice.word gives the second of any word.', donnes: '$voice.word gives the second of any word.' }[said.mots.par];

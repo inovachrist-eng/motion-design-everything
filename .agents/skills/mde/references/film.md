@@ -34,7 +34,7 @@ scene rue "The street" 5s {
     src $assets.rue
     zoom 0.08
   }
-  layer grand-chiffre {
+  layer big-number {
     place bottom-left
     valeur $data.ventes.total
     unite sales
@@ -56,7 +56,7 @@ scene rue "The street" 5s {
 ## 3. Draw to measure
 
 ```tsx
-import { arrive, voyage } from './atelier/rythme/rythme.ts';
+import { arrive, voyage } from './atelier/rhythm/rhythm.ts';
 export default function Enseigne({ t, duree, couleur }: { t: number; duree: number; couleur: string }) {
   return <svg viewBox="0 0 1920 1080" style={{ position: 'absolute', inset: 0 }}>…</svg>;
 }

@@ -112,104 +112,77 @@ export function placeUses(scenes: SceneWithUse[] | undefined): void {
   for (const scene of scenes ?? []) if (usesOf(scene)) scene.layout ??= 'custom-tailwind';
 }
 
-export const ATELIER_COMPONENT_ALIASES: Record<string, string> = {
-  'kinetic-word': 'mot-qui-agit',
-  'finish': 'finition',
-  'shape-tunnel': 'tunnel-de-formes',
-  'woven-ribbon': 'ruban-tisse',
-  'word-swarm': 'nuee-en-mot',
-  'living-grid': 'trame-vivante',
-  'big-number': 'grand-chiffre',
-  'subtitles': 'sous-titres',
-  'presenter': 'presentateur',
-  'before-after': 'avant-apres',
-  'orbit-cards': 'cartes-en-orbite',
-  'title-card': 'carton',
-  'typing-code': 'code-qui-s-ecrit',
-  'curve': 'courbe',
-  'device-frame': 'ecran-montre',
-  'counted-crowd': 'foule-comptee',
-  'passing-days': 'jours-qui-passent',
-  'point-matter': 'matiere-de-points',
-  'world-3d': 'monde-3d',
-  'voice-words': 'mots-portes-par-la-voix',
-  'sound-wave': 'onde-sonore',
-  'lit-share': 'part-allumee',
-  'lit-photo': 'photo-eclairee',
-  'depth-planes': 'plans-en-profondeur',
-  'opening-street': 'rue-qui-s-ouvre',
-  'carved-signs': 'signes-graves',
+const REMOVED_FRENCH_COMPONENTS: Record<string, string> = {
+  'mot-qui-agit': 'kinetic-word',
+  'finition': 'finish',
+  'tunnel-de-formes': 'shape-tunnel',
+  'ruban-tisse': 'woven-ribbon',
+  'nuee-en-mot': 'word-swarm',
+  'trame-vivante': 'living-grid',
+  'grand-chiffre': 'big-number',
+  'sous-titres': 'subtitles',
+  'presentateur': 'presenter',
+  'avant-apres': 'before-after',
+  'cartes-en-orbite': 'orbit-cards',
+  'carton': 'title-card',
+  'code-qui-s-ecrit': 'typing-code',
+  'courbe': 'curve',
+  'ecran-montre': 'device-frame',
+  'foule-comptee': 'counted-crowd',
+  'jours-qui-passent': 'passing-days',
+  'matiere-de-points': 'point-matter',
+  'monde-3d': 'world-3d',
+  'mots-portes-par-la-voix': 'voice-words',
+  'onde-sonore': 'sound-wave',
+  'part-allumee': 'lit-share',
+  'photo-eclairee': 'lit-photo',
+  'plans-en-profondeur': 'depth-planes',
+  'rue-qui-s-ouvre': 'opening-street',
+  'signes-graves': 'carved-signs',
 };
 
-export const ATELIER_PROP_ALIASES: Record<string, string> = {
-  'word': 'mot',
-  'words': 'mots',
-  'gesture': 'geste',
-  'start': 'debut',
-  'end': 'fin',
-  'background': 'fond',
-  'color': 'couleur',
-  'colors': 'couleurs',
-  'endColor': 'couleurFin',
-  'size': 'taille',
-  'speed': 'vitesse',
-  'open': 'ouvre',
-  'close': 'ferme',
-  'shutter': 'obturateur',
-  'ink': 'encre',
-  'edge': 'tranche',
-  'duration': 'duree',
-  'font': 'police',
-  'weight': 'poids',
-  'width': 'largeur',
-  'height': 'hauteur',
-  'frame': 'cadre',
+const REMOVED_FRENCH_PROPS: Record<string, string> = {
+  'mot': 'word',
+  'mots': 'words',
+  'geste': 'gesture',
+  'debut': 'start',
+  'fin': 'end',
+  'fond': 'background',
+  'couleur': 'color',
+  'couleurs': 'colors',
+  'couleurFin': 'endColor',
+  'taille': 'size',
+  'vitesse': 'speed',
+  'ouvre': 'open',
+  'ferme': 'close',
+  'obturateur': 'shutter',
+  'encre': 'ink',
+  'tranche': 'edge',
+  'duree': 'duration',
+  'police': 'font',
+  'poids': 'weight',
+  'largeur': 'width',
+  'hauteur': 'height',
+  'cadre': 'frame',
 };
 
-export const GESTURE_VALUE_ALIASES: Record<string, string> = {
-  'slam': 'claque',
-  'slice': 'coupe',
-  'stretch': 'etire',
-  'snap': 'resserre',
-  'spin': 'tourne',
-  'drop': 'tombe',
-  'rise': 'leve',
+const REMOVED_FRENCH_GESTURES: Record<string, string> = {
+  'claque': 'slam',
+  'coupe': 'slice',
+  'etire': 'stretch',
+  'resserre': 'snap',
+  'tourne': 'spin',
+  'tombe': 'drop',
+  'leve': 'rise',
 };
-
-/** Maps English atelier component IDs, prop keys, and gesture values to their canonical French folder/reglages names. */
-export function normalizeAtelierUse(
-  id: string,
-  props?: Record<string, unknown>,
-): { id: string; props?: Record<string, unknown> } {
-  const canonicalId = Object.hasOwn(ATELIER_COMPONENT_ALIASES, id)
-    ? ATELIER_COMPONENT_ALIASES[id]!
-    : id;
-  if (!props) return { id: canonicalId, props };
-  if (Object.hasOwn(BUILT_IN, canonicalId) || canonicalId.startsWith('./')) {
-    return { id: canonicalId, props };
-  }
-  const normalized: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(props)) {
-    const mappedKey = Object.hasOwn(ATELIER_PROP_ALIASES, k) ? ATELIER_PROP_ALIASES[k]! : k;
-    const isAlias = mappedKey !== k;
-    if (isAlias && Object.hasOwn(props, mappedKey)) continue;
-    if (mappedKey === 'geste' && typeof v === 'string' && Object.hasOwn(GESTURE_VALUE_ALIASES, v)) {
-      normalized[mappedKey] = GESTURE_VALUE_ALIASES[v];
-    } else {
-      normalized[mappedKey] = v;
-    }
-  }
-  return { id: canonicalId, props: normalized };
-}
 
 function fileOf(use: string, baseDir: string): string | undefined {
   if (/^\.\/.+\.(tsx|jsx)$/i.test(use)) return fs.existsSync(path.resolve(baseDir, use)) ? use : undefined;
-  const id = normalizeAtelierUse(use).id;
-  if (!ID.test(id)) return undefined;
-  const dir = path.resolve(baseDir, 'atelier', id);
+  if (!ID.test(use)) return undefined;
+  const dir = path.resolve(baseDir, 'atelier', use);
   const scenes = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(tsx|jsx)$/i.test(f)) : [];
-  const file = scenes.find((f) => f.replace(/\.\w+$/, '') === id) ?? (scenes.length === 1 ? scenes[0] : undefined);
-  return file && `./atelier/${id}/${file}`;
+  const file = scenes.find((f) => f.replace(/\.\w+$/, '') === use) ?? (scenes.length === 1 ? scenes[0] : undefined);
+  return file && `./atelier/${use}/${file}`;
 }
 function settingsOf(use: string, file: string, baseDir: string): Record<string, Setting> | undefined {
   const from = use.startsWith('./') ? file.replace(/\.\w+$/, '.reglages.json') : path.posix.join(path.posix.dirname(file), 'reglages.json');
@@ -267,7 +240,15 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
         else if (value < (rule.min ?? (rule.type === 'seconde' ? 0 : -Infinity)) || value > (rule.max ?? Infinity)) wrong(`a number from ${rule.min ?? 0} to ${rule.max ?? '…'}`);
         break;
       case 'image': case 'video': wrong(`an import, written "$assets.name" (declared: ${list(imports?.assets)})`); break;
-      case 'choix': if (!rule.choix?.includes(value)) wrong(`one of ${JSON.stringify(rule.choix)}`); break;
+      case 'choix':
+        if (!rule.choix?.includes(value)) {
+          if (where.endsWith('.gesture') && typeof value === 'string' && Object.hasOwn(REMOVED_FRENCH_GESTURES, value)) {
+            say(where, `Removed French gesture value "${value}"`, `Use the canonical English gesture "${REMOVED_FRENCH_GESTURES[value]}" instead. Available: ${JSON.stringify(rule.choix)}`);
+          } else {
+            wrong(`one of ${JSON.stringify(rule.choix)}`);
+          }
+        }
+        break;
       case 'liste':
         if (!Array.isArray(value)) { wrong('a list'); break; }
         if (value.length < (rule.min ?? 0) || value.length > (rule.max ?? Infinity)) wrong(`${rule.min ?? 0} to ${rule.max ?? '…'} elements`);
@@ -292,7 +273,9 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
     for (const [k, v] of Object.entries(given)) {
       const rule = Object.hasOwn(rules, k) ? rules[k] : undefined;
       if (rule) check(v, rule, `${where}.${k}`);
-      else say(`${where}.${k}`, `"${k}" is not a setting of this component`, `Settings: ${list(rules)}`);
+      else if (Object.hasOwn(REMOVED_FRENCH_PROPS, k) && Object.hasOwn(rules, REMOVED_FRENCH_PROPS[k]!)) {
+        say(`${where}.${k}`, `Removed French prop name "${k}"`, `Use the canonical English prop "${REMOVED_FRENCH_PROPS[k]}" instead. Settings: ${list(rules)}`);
+      } else say(`${where}.${k}`, `"${k}" is not a setting of this component`, `Settings: ${list(rules)}`);
     }
     for (const [k, rule] of Object.entries(rules)) {
       if (rule.requis && given[k] === undefined) say(`${where}.${k}`, `"${k}" is missing`, `${rule.role}${rule.exemple !== undefined ? `. Example: ${JSON.stringify(rule.exemple)}` : ''}`);
@@ -310,27 +293,30 @@ export function checkUses(scene: SceneWithUse, imports: Imports, baseDir: string
   };
   let first3d = false;
   const node = (n: SceneUse, where: string): void => {
-    const norm = normalizeAtelierUse(n.use, n.props);
-    if (drawnIn3d(norm.id)) {
+    if (Object.hasOwn(REMOVED_FRENCH_COMPONENTS, n.use)) {
+      say(`${where}.use`, `Removed French component ID "${n.use}"`, `Use the canonical English component ID "${REMOVED_FRENCH_COMPONENTS[n.use]}" instead.`);
+      return;
+    }
+    if (drawnIn3d(n.use)) {
       if (!first3d || n.place || n.style || n.de !== undefined || n.a !== undefined) say(`${where}.use`, `"${n.use}" fills the picture, behind everything else`, 'Put it alone in the first layer, without place, style, from or to. One per scene: write the rest of the 3D inside it, with object, swarm and light.');
       first3d = false;
       const before = out.length;
-      fields(norm.props ?? {}, BUILT_IN[SCENE_3D]!.settings, `${where}.props`);
+      fields(n.props ?? {}, BUILT_IN[SCENE_3D]!.settings, `${where}.props`);
       let wrong: string | undefined;
-      if (out.length === before) try { wrong = checkScene3d(plain(withCode(scene3dOf({ layers: [{ ...n, use: norm.id, props: norm.props }] }), baseDir))); } catch (e) { wrong = (e as Error).message; }
-      if (wrong) say(`${where}.props`, wrong, `The page "mde/${norm.id}" of the method lists every name and setting.`);
+      if (out.length === before) try { wrong = checkScene3d(plain(withCode(scene3dOf({ layers: [n] }), baseDir))); } catch (e) { wrong = (e as Error).message; }
+      if (wrong) say(`${where}.props`, wrong, `The page "mde/${n.use}" of the method lists every name and setting.`);
       return;
     }
     if (n.place && !PLACES.includes(n.place)) say(`${where}.place`, `"${n.place}" is not a place`, PLACES.join(', '));
-    const built = Object.hasOwn(BUILT_IN, norm.id) ? BUILT_IN[norm.id] : undefined;
+    const built = Object.hasOwn(BUILT_IN, n.use) ? BUILT_IN[n.use] : undefined;
     let rules = built?.settings;
     if (!built) {
-      const file = fileOf(norm.id, baseDir);
+      const file = fileOf(n.use, baseDir);
       if (!file) { say(`${where}.use`, `Component "${n.use}" is not in this project`, n.use.startsWith('./') ? 'Create this .tsx file next to film.mdsl.' : `Bring it with atelier_use, or use image, video, background, scene-3d or scene-hdr, or a component of the project ("./name.tsx").`); return; }
-      try { rules = settingsOf(norm.id, file, baseDir); } catch (e) { say(`${where}.use`, `The settings of "${n.use}" cannot be read: ${(e as Error).message}`, 'Correct its reglages.json.'); return; }
+      try { rules = settingsOf(n.use, file, baseDir); } catch (e) { say(`${where}.use`, `The settings of "${n.use}" cannot be read: ${(e as Error).message}`, 'Correct its reglages.json.'); return; }
     }
-    if (rules) fields(norm.props ?? {}, rules, `${where}.props`);
-    else walk(norm.props ?? {}, `${where}.props`);
+    if (rules) fields(n.props ?? {}, rules, `${where}.props`);
+    else walk(n.props ?? {}, `${where}.props`);
   };
 
   const uses = usesOf(scene) ?? [];
@@ -371,18 +357,17 @@ export function pageOfUses(scene: SceneWithUse, imports: Imports, baseDir: strin
     return text(value) ?? 'undefined';
   };
   const writeNode = (n: SceneUse): string => {
-    const norm = normalizeAtelierUse(n.use, n.props);
     let of: string;
-    let rules: Record<string, Setting> | undefined = BUILT_IN[norm.id]?.settings;
-    if (Object.hasOwn(BUILT_IN, norm.id)) of = `Parts.${BUILT_IN[norm.id]!.name}`;
+    let rules: Record<string, Setting> | undefined = BUILT_IN[n.use]?.settings;
+    if (Object.hasOwn(BUILT_IN, n.use)) of = `Parts.${BUILT_IN[n.use]!.name}`;
     else {
-      const file = fileOf(norm.id, baseDir)!;
+      const file = fileOf(n.use, baseDir)!;
       if (!files.includes(file)) files.push(file);
       of = `C${files.indexOf(file)}`;
-      rules = settingsOf(norm.id, file, baseDir);
+      rules = settingsOf(n.use, file, baseDir);
     }
-    files3d = drawnIn3d(norm.id);
-    return `createElement(Part, { key: ${count++}, of: ${of}, props: ${write(norm.props ?? {}, rules && { type: 'objet', role: '', champs: rules })}, ${(['place', 'marge', 'style', 'de', 'a'] as const).filter((k) => n[k] !== undefined).map((k) => `${k}: ${write(n[k])}`).join(', ')} })`;
+    files3d = drawnIn3d(n.use);
+    return `createElement(Part, { key: ${count++}, of: ${of}, props: ${write(n.props ?? {}, rules && { type: 'objet', role: '', champs: rules })}, ${(['place', 'marge', 'style', 'de', 'a'] as const).filter((k) => n[k] !== undefined).map((k) => `${k}: ${write(n[k])}`).join(', ')} })`;
   };
   const drawn = (usesOf(scene) ?? []).map(writeNode);
   // Written once: what does not change keeps its identity from one picture to the next.

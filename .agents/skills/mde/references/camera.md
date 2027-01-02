@@ -6,9 +6,9 @@ Move the camera when "it moves because…" has an answer: discover, get closer, 
 
 | What must be shown | Take |
 | --- | --- |
-| A place, a photo, a mood | `plans-en-profondeur` (atelier): three layers, the background is a real image. The first choice |
-| A desert, a temple, a city, the sea, a product studio | `monde-3d` (atelier): place, time of day and movement in one line |
-| Several things to present | `cartes-en-orbite` (atelier) |
+| A place, a photo, a mood | `depth-planes` (atelier): three layers, the background is a real image. The first choice |
+| A desert, a temple, a city, the sea, a product studio | `world-3d` (atelier): place, time of day and movement in one line |
+| Several things to present | `orbit-cards` (atelier) |
 | An object that illustrates a word, in a long voiced documentary | The solid objects: [format.md](format.md) |
 | A volume, a scale, a journey without a cut between ideas | `spatial-world`, below |
 

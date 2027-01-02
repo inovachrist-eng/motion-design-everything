@@ -20,4 +20,4 @@ origine: Motion Studio
 
 `cue 1.0s ./atelier/cinematic-whoosh/cinematic-whoosh.mp3 { volume -8dB }`
 
-Goes with: [[mot-qui-agit]], [[ruban-tisse]], [[sub-seismic-impact]].
+Goes with: [[kinetic-word]], [[woven-ribbon]], [[sub-seismic-impact]].
