@@ -23,6 +23,40 @@ pub const LOG_TXT: &str = "log.txt";
 pub const FLAMEGRAPH_FOLDED: &str = "flamegraph.folded";
 pub const FLAMEGRAPH_SVG: &str = "flamegraph.svg";
 pub const DEFAULT_MAX_LOG_BYTES: usize = 512 * 1024;
+const MAX_FRAME_SAMPLES: usize = 4096;
+
+/// Computes `(p50, p95, p99)` frame-time percentiles in milliseconds.
+///
+/// Non-finite (`NaN`, `inf`, `-inf`) and negative values are filtered out before sorting.
+/// Returns `None` when no valid samples remain.
+///
+/// Uses linear interpolation (equivalent to Excel `PERCENTILE.INC` / numpy default):
+/// for a sorted slice `s` of length `n`, rank `r = p * (n - 1)`, interpolating linearly
+/// between `s[floor(r)]` and `s[ceil(r)]`.
+pub fn compute_frame_percentiles(samples_ms: &[f64]) -> Option<(f64, f64, f64)> {
+    let mut valid: Vec<f64> = samples_ms
+        .iter()
+        .copied()
+        .filter(|v| v.is_finite() && *v >= 0.0)
+        .collect();
+    if valid.is_empty() {
+        return None;
+    }
+    valid.sort_by(|a, b| a.total_cmp(b));
+    let pct = |p: f64| -> f64 {
+        let max_idx = (valid.len() - 1) as f64;
+        let rank = (p * max_idx).clamp(0.0, max_idx);
+        let lo = rank.floor() as usize;
+        let hi = rank.ceil() as usize;
+        if lo == hi {
+            valid[lo]
+        } else {
+            let frac = rank - lo as f64;
+            valid[lo] + (valid[hi] - valid[lo]) * frac
+        }
+    };
+    Some((pct(0.50), pct(0.95), pct(0.99)))
+}
 
 /// Formats a local timestamp safely for Windows/Linux/macOS folder names (no `:` or spaces).
 pub fn format_folder_stamp(t: &DateTime<Local>) -> String {
@@ -99,6 +133,16 @@ pub struct SessionMeta {
     pub video_exports_count: u64,
     #[serde(default)]
     pub slow_sql_count: u64,
+    #[serde(default)]
+    pub frame_p50_ms: Option<f64>,
+    #[serde(default)]
+    pub frame_p95_ms: Option<f64>,
+    #[serde(default)]
+    pub frame_p99_ms: Option<f64>,
+    #[serde(default)]
+    pub frames_measured: u64,
+    #[serde(default)]
+    pub gpu_vram_peak_mb: Option<f64>,
     pub warn_count: u64,
     pub error_count: u64,
     pub log_bytes: u64,
@@ -119,8 +163,18 @@ struct InnerWriters {
     log: Option<BufWriter<File>>,
     meta: SessionMeta,
     folded_totals: BTreeMap<String, u64>,
+    frame_samples_ms: Vec<f64>,
+    frame_next_idx: usize,
     closed: bool,
     dir: PathBuf,
+}
+
+fn update_frame_percentiles(g: &mut InnerWriters) {
+    if let Some((p50, p95, p99)) = compute_frame_percentiles(&g.frame_samples_ms) {
+        g.meta.frame_p50_ms = Some(p50);
+        g.meta.frame_p95_ms = Some(p95);
+        g.meta.frame_p99_ms = Some(p99);
+    }
 }
 
 /// Thread-safe handle to the currently active session folder in `logs/`.
@@ -264,6 +318,11 @@ impl ActiveSession {
             redraw_count: 0,
             video_exports_count: 0,
             slow_sql_count: 0,
+            frame_p50_ms: None,
+            frame_p95_ms: None,
+            frame_p99_ms: None,
+            frames_measured: 0,
+            gpu_vram_peak_mb: None,
             warn_count: 0,
             error_count: 0,
             log_bytes: 0,
@@ -279,6 +338,8 @@ impl ActiveSession {
                 log: Some(BufWriter::new(log_file)),
                 meta,
                 folded_totals: BTreeMap::new(),
+                frame_samples_ms: Vec::new(),
+                frame_next_idx: 0,
                 closed: false,
                 dir,
             }),
@@ -366,6 +427,46 @@ impl ActiveSession {
         }
     }
 
+    /// Records one measured frame duration in milliseconds into a bounded ring buffer
+    /// and increments `frames_measured`. Non-finite and negative values are ignored.
+    pub fn record_frame_ms(&self, duration_ms: f64) {
+        if !duration_ms.is_finite() || duration_ms < 0.0 {
+            return;
+        }
+        let Ok(mut g) = self.inner.lock() else {
+            return;
+        };
+        if g.closed {
+            return;
+        }
+        g.meta.frames_measured += 1;
+        if g.frame_samples_ms.len() < MAX_FRAME_SAMPLES {
+            g.frame_samples_ms.push(duration_ms);
+        } else {
+            let idx = g.frame_next_idx;
+            g.frame_samples_ms[idx] = duration_ms;
+            g.frame_next_idx = (idx + 1) % MAX_FRAME_SAMPLES;
+        }
+    }
+
+    /// Updates peak GPU VRAM usage in megabytes when finite, non-negative, and greater than the previous peak.
+    pub fn record_gpu_vram_mb(&self, vram_mb: f64) {
+        if !vram_mb.is_finite() || vram_mb < 0.0 {
+            return;
+        }
+        let Ok(mut g) = self.inner.lock() else {
+            return;
+        };
+        if g.closed {
+            return;
+        }
+        g.meta.gpu_vram_peak_mb = Some(
+            g.meta
+                .gpu_vram_peak_mb
+                .map_or(vram_mb, |prev| prev.max(vram_mb)),
+        );
+    }
+
     /// Refreshes host RAM peak and current free RAM metrics.
     pub fn sample_ram(&self) {
         let mut sys = System::new();
@@ -391,6 +492,7 @@ impl ActiveSession {
         if let Some(ref mut w) = g.log {
             let _ = w.flush();
         }
+        update_frame_percentiles(&mut g);
         g.meta.duration_ms = self.started.elapsed().as_millis() as u64;
         g.meta.folded_bytes = flush_folded_file(&g.dir, &g.folded_totals);
         write_meta(&g.dir, &g.meta);
@@ -420,6 +522,7 @@ impl ActiveSession {
                 &self.logs_dir,
                 &format!("{}__{close_stamp}", self.open_stamp),
             );
+            update_frame_percentiles(&mut g);
             g.meta.ended_at = Some(now.to_rfc3339());
             g.meta.duration_ms = self.started.elapsed().as_millis() as u64;
             g.meta.status = "OK".into();
@@ -587,7 +690,7 @@ pub fn build_ai_pack_scoped(
 - **GPU:** {} (adapter: {}, type: {})\n\
 - **Activity:** redraws={}, video_exports={}, slow_sql={}\n\
 - **WARN / ERROR:** {} / {}\n\
-- **Sizes:** log={} bytes, folded={} bytes ({} total ms across {} filtered stacks, scope=`{}`)\n\n",
+- **Sizes:** log={} bytes, folded={} bytes ({} total ms across {} filtered stacks, scope=`{}`)\n",
         meta.session_id,
         meta.status,
         meta.app_version,
@@ -613,6 +716,18 @@ pub fn build_ai_pack_scoped(
         count,
         scope.as_str(),
     );
+    if let (Some(p50), Some(p95), Some(p99)) =
+        (meta.frame_p50_ms, meta.frame_p95_ms, meta.frame_p99_ms)
+    {
+        md.push_str(&format!(
+            "- **Frame times ({} measured):** P50={p50:.1} ms, P95={p95:.1} ms, P99={p99:.1} ms\n",
+            meta.frames_measured
+        ));
+    }
+    if let Some(vram) = meta.gpu_vram_peak_mb {
+        md.push_str(&format!("- **GPU VRAM peak:** {vram:.0} MB\n"));
+    }
+    md.push('\n');
 
     md.push_str(&format!(
         "## Logs ({})\n\n```text\n{}\n```\n\n",
@@ -722,6 +837,11 @@ mod tests {
                 redraw_count: 0,
                 video_exports_count: 0,
                 slow_sql_count: 0,
+                frame_p50_ms: None,
+                frame_p95_ms: None,
+                frame_p99_ms: None,
+                frames_measured: 0,
+                gpu_vram_peak_mb: None,
                 warn_count: 0,
                 error_count: 0,
                 log_bytes: 0,
@@ -866,5 +986,92 @@ sqlx::query;slow_select 100
         assert_eq!(meta.redraw_count, 0);
         assert_eq!(meta.video_exports_count, 0);
         assert_eq!(meta.slow_sql_count, 0);
+        assert!(meta.frame_p50_ms.is_none());
+        assert!(meta.frame_p95_ms.is_none());
+        assert!(meta.frame_p99_ms.is_none());
+        assert_eq!(meta.frames_measured, 0);
+        assert!(meta.gpu_vram_peak_mb.is_none());
+    }
+
+    #[test]
+    fn compute_frame_percentiles_handles_edge_cases_and_distributions() {
+        assert_eq!(compute_frame_percentiles(&[]), None);
+        assert_eq!(
+            compute_frame_percentiles(&[f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -1.5]),
+            None
+        );
+        assert_eq!(compute_frame_percentiles(&[16.6]), Some((16.6, 16.6, 16.6)));
+
+        let unsorted = [40.0, f64::NAN, 10.0, -3.0, 30.0, f64::INFINITY, 20.0];
+        let (p50, p95, p99) = compute_frame_percentiles(&unsorted).unwrap();
+        assert!((p50 - 25.0).abs() < 1e-9);
+        assert!((p95 - 38.5).abs() < 1e-9);
+        assert!((p99 - 39.7).abs() < 1e-9);
+
+        let dist: Vec<f64> = (1..=100).map(|i| i as f64).collect();
+        let (p50, p95, p99) = compute_frame_percentiles(&dist).unwrap();
+        assert!((p50 - 50.5).abs() < 1e-9);
+        assert!((p95 - 95.05).abs() < 1e-9);
+        assert!((p99 - 99.01).abs() < 1e-9);
+        assert!(p50 <= p95 && p95 <= p99);
+    }
+
+    #[test]
+    fn active_session_records_frame_percentiles_and_vram_peak() {
+        let root = temp_logs_dir("percentiles");
+        let s = ActiveSession::open(&root, "0.7.7", Some("Dx12".into())).unwrap();
+        s.record_frame_ms(f64::NAN);
+        s.record_frame_ms(-2.0);
+        for v in [10.0, 20.0, 30.0, 40.0] {
+            s.record_frame_ms(v);
+        }
+        s.record_gpu_vram_mb(f64::INFINITY);
+        s.record_gpu_vram_mb(-10.0);
+        s.record_gpu_vram_mb(512.0);
+        s.record_gpu_vram_mb(256.0);
+        s.flush();
+
+        let running_id = s.dir().file_name().unwrap().to_string_lossy().into_owned();
+        let live_meta = read_session_meta(&root, &running_id).unwrap();
+        assert_eq!(live_meta.frames_measured, 4);
+        assert!((live_meta.frame_p50_ms.unwrap() - 25.0).abs() < 1e-9);
+        assert_eq!(live_meta.gpu_vram_peak_mb, Some(512.0));
+
+        let closed_dir = s.close().unwrap();
+        let closed_id = closed_dir
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let meta = read_session_meta(&root, &closed_id).unwrap();
+        assert_eq!(meta.frames_measured, 4);
+        assert!((meta.frame_p95_ms.unwrap() - 38.5).abs() < 1e-9);
+        assert!((meta.frame_p99_ms.unwrap() - 39.7).abs() < 1e-9);
+        assert_eq!(meta.gpu_vram_peak_mb, Some(512.0));
+
+        let pack = build_ai_pack(&root, &closed_id, FoldedMode::Top401Pct, true, None).unwrap();
+        assert!(pack.markdown.contains("Frame times (4 measured)"));
+        assert!(pack.markdown.contains("P50=25.0 ms"));
+        assert!(pack.markdown.contains("GPU VRAM peak:** 512 MB"));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn active_session_frame_ring_buffer_caps_samples() {
+        let root = temp_logs_dir("ring_cap");
+        let s = ActiveSession::open(&root, "0.7.7", None).unwrap();
+        let total = MAX_FRAME_SAMPLES + 12;
+        for i in 0..total {
+            s.record_frame_ms(i as f64);
+        }
+        s.flush();
+        let len = s.inner.lock().unwrap().frame_samples_ms.len();
+        assert_eq!(len, MAX_FRAME_SAMPLES);
+        let id = s.dir().file_name().unwrap().to_string_lossy().into_owned();
+        let meta = read_session_meta(&root, &id).unwrap();
+        assert_eq!(meta.frames_measured, total as u64);
+        let _ = s.close();
+        let _ = fs::remove_dir_all(&root);
     }
 }

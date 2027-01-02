@@ -194,5 +194,5 @@ From the next release on: `nouvelle.rs` shows a band at the top of the first pag
 
 ## Observability & live profiling
 
-- `sessions.rs` adds `App` / `System` / `All` flamegraph scope toggles, 4 live summary cards (Duration, Peak RAM / GPU, Warnings / Errors, Redraws / Exports / SQL), 2-second auto-refresh while a session is `RUNNING`, and an explicit waiting state before the first flush.
-- `fenetre.rs` reports the selected `wgpu` adapter (`backend`, `name`, `device_type`) and frame redraw count via `ms_app::set_session_observers`, and wraps `Fenetre::ui` in an `ms_app::frame_ui` tracing span.
+- `sessions.rs` adds `App` / `System` / `All` flamegraph scope toggles, 4 base live summary cards (Duration, Peak RAM / GPU, Warnings / Errors, Redraws / Exports / SQL) plus optional bilingual P50/P95/P99 frame-time and peak VRAM cards rendered only when present, 2-second auto-refresh while a session is `RUNNING`, and an explicit waiting state before the first flush.
+- `fenetre.rs` reports the selected `wgpu` adapter (`backend`, `name`, `device_type`) and frame redraw count via `ms_app::set_session_observers`, and wraps `Fenetre::ui` in an `ms_app::frame_ui` tracing span (whose duration feeds `ActiveSession::record_frame_ms` in `crates/ms-runtime/src/diary.rs`).

@@ -219,6 +219,9 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> tracing_subscriber::Layer<S> for Fa
             }
         }
         let Some(a) = ACTIVE.get() else { return };
+        if span_ref.metadata().target() == "ms_app" && span_ref.name() == "frame_ui" {
+            a.record_frame_ms(total_us as f64 / 1000.0);
+        }
         let exclusive_us = total_us.saturating_sub(child_us);
         if exclusive_us == 0 {
             return;
