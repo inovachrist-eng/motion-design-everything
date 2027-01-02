@@ -97,7 +97,7 @@ impl Renderer2D {
         }
 
         for layer in &scene.layers {
-            self.draw_layer(layer, t);
+            self.draw_layer(layer, t, Affine::IDENTITY, 1.0);
         }
 
         self.ctx.flush();
@@ -121,8 +121,46 @@ impl Renderer2D {
         out
     }
 
-    fn draw_layer(&mut self, layer: &Layer2D, t: f32) {
+    fn draw_layer(&mut self, layer: &Layer2D, t: f32, parent_xform: Affine, parent_opacity: f32) {
         match layer {
+            Layer2D::Group {
+                x,
+                y,
+                scale,
+                rotate,
+                opacity,
+                from,
+                to,
+                stagger_sec,
+                anim,
+                children,
+            } => {
+                if !is_active(*from, *to, t) {
+                    return;
+                }
+                let tr = match anim {
+                    Some(a) => a.eval(*x, *y, *scale, *rotate, *opacity, t),
+                    None => crate::spec::EvaluatedTransform {
+                        x: *x,
+                        y: *y,
+                        scale: *scale,
+                        rotate: *rotate,
+                        opacity: *opacity,
+                    },
+                };
+                let eff_opacity = (parent_opacity * tr.opacity).clamp(0.0, 1.0);
+                if eff_opacity <= 0.0 {
+                    return;
+                }
+                let local_xform = Affine::translate((tr.x as f64, tr.y as f64))
+                    * Affine::rotate((tr.rotate as f64).to_radians())
+                    * Affine::scale(tr.scale as f64);
+                let composed_xform = parent_xform * local_xform;
+                for (idx, child) in children.iter().enumerate() {
+                    let child_t = t - idx as f32 * *stagger_sec;
+                    self.draw_layer(child, child_t, composed_xform, eff_opacity);
+                }
+            }
             Layer2D::Mask {
                 shape,
                 x,
@@ -138,10 +176,10 @@ impl Renderer2D {
                     return;
                 }
                 let clip_path = build_mask_path(shape, *x, *y, *width, *height, *radius);
-                self.ctx.set_transform(Affine::IDENTITY);
+                self.ctx.set_transform(parent_xform);
                 self.ctx.push_clip_layer(&clip_path);
                 for child in children {
-                    self.draw_layer(child, t);
+                    self.draw_layer(child, t, parent_xform, parent_opacity);
                 }
                 self.ctx.pop_layer();
             }
@@ -152,6 +190,8 @@ impl Renderer2D {
                 width,
                 height,
                 radius,
+                corner_radius,
+                d,
                 fill,
                 stroke,
                 stroke_width,
@@ -161,20 +201,44 @@ impl Renderer2D {
                 rotate,
                 scale,
                 points,
+                anim,
             } => {
                 if !is_active(*from, *to, t) {
                     return;
                 }
-                let alpha = opacity.clamp(0.0, 1.0);
+                let tr = match anim {
+                    Some(a) => a.eval(*x, *y, *scale, *rotate, *opacity, t),
+                    None => crate::spec::EvaluatedTransform {
+                        x: *x,
+                        y: *y,
+                        scale: *scale,
+                        rotate: *rotate,
+                        opacity: *opacity,
+                    },
+                };
+                let alpha = (parent_opacity * tr.opacity).clamp(0.0, 1.0);
                 if alpha <= 0.0 {
                     return;
                 }
-                let xform = Affine::translate((*x as f64, *y as f64))
-                    * Affine::rotate((*rotate as f64).to_radians())
-                    * Affine::scale(*scale as f64);
+                let xform = parent_xform
+                    * Affine::translate((tr.x as f64, tr.y as f64))
+                    * Affine::rotate((tr.rotate as f64).to_radians())
+                    * Affine::scale(tr.scale as f64);
                 self.ctx.set_transform(xform);
 
-                let path = build_shape_path(shape, *width, *height, *radius, points);
+                let effective_radius = if *corner_radius > 0.0 {
+                    *corner_radius
+                } else {
+                    *radius
+                };
+                let path = build_shape_path(
+                    shape,
+                    *width,
+                    *height,
+                    effective_radius,
+                    points,
+                    d.as_deref(),
+                );
                 if let Some(fill_hex) = fill.as_deref() {
                     let [r, g, b, a] = parse_hex_color(fill_hex);
                     let a_eff = (a as f32 * alpha).round().clamp(0.0, 255.0) as u8;
@@ -205,12 +269,15 @@ impl Renderer2D {
                 scale,
                 rotate,
                 max_width,
+                split,
+                stagger_sec,
+                anim,
             } => {
                 if !is_active(*from, *to, t) || content.is_empty() {
                     return;
                 }
-                let alpha = opacity.clamp(0.0, 1.0);
-                if alpha <= 0.0 || *size <= 0.0 {
+                let base_alpha = (parent_opacity * *opacity).clamp(0.0, 1.0);
+                if base_alpha <= 0.0 || *size <= 0.0 {
                     return;
                 }
                 let norm_weight = fonts::normalize_weight(*weight);
@@ -244,32 +311,119 @@ impl Renderer2D {
                 let lines = wrap_lines(loaded, content, px_scale, *max_width);
 
                 let [r, g, b, a] = parse_hex_color(color);
-                let a_eff = (a as f32 * alpha).round().clamp(0.0, 255.0) as u8;
 
-                let base_xform = Affine::translate((*x as f64, *y as f64))
+                let split_mode = split.as_deref().map(|s| s.trim().to_ascii_lowercase());
+                let is_split = matches!(split_mode.as_deref(), Some("word") | Some("char"));
+
+                let base_xform = parent_xform
+                    * Affine::translate((*x as f64, *y as f64))
                     * Affine::rotate((*rotate as f64).to_radians())
                     * Affine::scale(*scale as f64);
 
                 let shaper = ShaperFont::new(&loaded.shaper_source);
-                self.ctx.set_paint(AlphaColor::from_rgba8(r, g, b, a_eff));
 
-                for (line_idx, line) in lines.iter().enumerate() {
-                    let shaped = shape_line(&shaper, line, px_scale);
-                    let align_dx = match align.as_deref().unwrap_or("left") {
-                        "center" | "centre" => -shaped.width * 0.5,
-                        "right" => -shaped.width,
-                        _ => 0.0,
+                if !is_split {
+                    let tr = match anim {
+                        Some(an) => an.eval(*x, *y, *scale, *rotate, base_alpha, t),
+                        None => crate::spec::EvaluatedTransform {
+                            x: *x,
+                            y: *y,
+                            scale: *scale,
+                            rotate: *rotate,
+                            opacity: base_alpha,
+                        },
                     };
-                    let baseline_y = *size + line_idx as f32 * line_height;
-                    let line_xform =
-                        base_xform * Affine::translate((align_dx as f64, baseline_y as f64));
-                    self.ctx.set_transform(line_xform);
+                    let eff_alpha = tr.opacity.clamp(0.0, 1.0);
+                    if eff_alpha <= 0.0 {
+                        return;
+                    }
+                    let a_eff = (a as f32 * eff_alpha).round().clamp(0.0, 255.0) as u8;
+                    let text_xform = parent_xform
+                        * Affine::translate((tr.x as f64, tr.y as f64))
+                        * Affine::rotate((tr.rotate as f64).to_radians())
+                        * Affine::scale(tr.scale as f64);
 
-                    let _ = self
-                        .ctx
-                        .glyph_run(&mut self.resources, &loaded.font_data)
-                        .font_size(*size)
-                        .fill_glyphs(shaped.glyphs.into_iter());
+                    self.ctx.set_paint(AlphaColor::from_rgba8(r, g, b, a_eff));
+                    for (line_idx, line) in lines.iter().enumerate() {
+                        let shaped = shape_line(&shaper, line, px_scale);
+                        let align_dx = match align.as_deref().unwrap_or("left") {
+                            "center" | "centre" => -shaped.width * 0.5,
+                            "right" => -shaped.width,
+                            _ => 0.0,
+                        };
+                        let baseline_y = *size + line_idx as f32 * line_height;
+                        let line_xform =
+                            text_xform * Affine::translate((align_dx as f64, baseline_y as f64));
+                        self.ctx.set_transform(line_xform);
+
+                        let _ = self
+                            .ctx
+                            .glyph_run(&mut self.resources, &loaded.font_data)
+                            .font_size(*size)
+                            .fill_glyphs(shaped.glyphs.into_iter());
+                    }
+                } else {
+                    let by_char = matches!(split_mode.as_deref(), Some("char"));
+                    let mut token_idx = 0usize;
+                    for (line_idx, line) in lines.iter().enumerate() {
+                        let full_width = measure_width(&shaper, line, px_scale);
+                        let align_dx = match align.as_deref().unwrap_or("left") {
+                            "center" | "centre" => -full_width * 0.5,
+                            "right" => -full_width,
+                            _ => 0.0,
+                        };
+                        let baseline_y = *size + line_idx as f32 * line_height;
+                        let tokens = split_tokens(line, by_char);
+                        let mut pen_x = 0.0f32;
+                        for (tok_text, is_whitespace) in tokens {
+                            let shaped = shape_line(&shaper, &tok_text, px_scale);
+                            if !is_whitespace {
+                                let local_t = t - token_idx as f32 * *stagger_sec;
+                                let tok_tr = match anim {
+                                    Some(an) => an.eval(0.0, 0.0, 1.0, 0.0, base_alpha, local_t),
+                                    None => {
+                                        let fade = if *stagger_sec > 0.0 {
+                                            if local_t < 0.0 {
+                                                0.0
+                                            } else {
+                                                (local_t / 0.15).min(1.0)
+                                            }
+                                        } else {
+                                            1.0
+                                        };
+                                        crate::spec::EvaluatedTransform {
+                                            x: 0.0,
+                                            y: 0.0,
+                                            scale: 1.0,
+                                            rotate: 0.0,
+                                            opacity: base_alpha * fade,
+                                        }
+                                    }
+                                };
+                                let eff_alpha = tok_tr.opacity.clamp(0.0, 1.0);
+                                if eff_alpha > 0.0 {
+                                    let a_eff =
+                                        (a as f32 * eff_alpha).round().clamp(0.0, 255.0) as u8;
+                                    self.ctx.set_paint(AlphaColor::from_rgba8(r, g, b, a_eff));
+                                    let tok_xform = base_xform
+                                        * Affine::translate((
+                                            (align_dx + pen_x + tok_tr.x) as f64,
+                                            (baseline_y + tok_tr.y) as f64,
+                                        ))
+                                        * Affine::rotate((tok_tr.rotate as f64).to_radians())
+                                        * Affine::scale(tok_tr.scale as f64);
+                                    self.ctx.set_transform(tok_xform);
+                                    let _ = self
+                                        .ctx
+                                        .glyph_run(&mut self.resources, &loaded.font_data)
+                                        .font_size(*size)
+                                        .fill_glyphs(shaped.glyphs.into_iter());
+                                }
+                                token_idx += 1;
+                            }
+                            pen_x += shaped.width;
+                        }
+                    }
                 }
             }
             Layer2D::Image {
@@ -284,11 +438,22 @@ impl Renderer2D {
                 flip_x,
                 from,
                 to,
+                anim,
             } => {
                 if !is_active(*from, *to, t) {
                     return;
                 }
-                let alpha = opacity.clamp(0.0, 1.0);
+                let tr = match anim {
+                    Some(a) => a.eval(*x, *y, *scale, *rotate, *opacity, t),
+                    None => crate::spec::EvaluatedTransform {
+                        x: *x,
+                        y: *y,
+                        scale: *scale,
+                        rotate: *rotate,
+                        opacity: *opacity,
+                    },
+                };
+                let alpha = (parent_opacity * tr.opacity).clamp(0.0, 1.0);
                 if alpha <= 0.0 || *width <= 0.0 || *height <= 0.0 {
                     return;
                 }
@@ -302,15 +467,15 @@ impl Renderer2D {
                 };
                 let pw = pix.width().max(1) as f64;
                 let ph = pix.height().max(1) as f64;
-                let sx = (*width as f64 * *scale as f64) / pw;
-                let sy = (*height as f64 * *scale as f64) / ph;
-                let xform = if *flip_x {
-                    Affine::translate((*x as f64 + *width as f64 * *scale as f64, *y as f64))
-                        * Affine::rotate((*rotate as f64).to_radians())
+                let sx = (*width as f64 * tr.scale as f64) / pw;
+                let sy = (*height as f64 * tr.scale as f64) / ph;
+                let local_xform = if *flip_x {
+                    Affine::translate((tr.x as f64 + *width as f64 * tr.scale as f64, tr.y as f64))
+                        * Affine::rotate((tr.rotate as f64).to_radians())
                         * Affine::scale_non_uniform(-sx, sy)
                 } else {
-                    Affine::translate((*x as f64, *y as f64))
-                        * Affine::rotate((*rotate as f64).to_radians())
+                    Affine::translate((tr.x as f64, tr.y as f64))
+                        * Affine::rotate((tr.rotate as f64).to_radians())
                         * Affine::scale_non_uniform(sx, sy)
                 };
                 let img = Image {
@@ -322,7 +487,7 @@ impl Renderer2D {
                         alpha,
                     },
                 };
-                self.ctx.set_transform(xform);
+                self.ctx.set_transform(parent_xform * local_xform);
                 self.ctx.set_paint_transform(Affine::IDENTITY);
                 self.ctx.set_paint(img);
                 self.ctx.fill_rect(&Rect::new(0.0, 0.0, pw, ph));
@@ -355,6 +520,39 @@ fn is_active(from: Option<f32>, to: Option<f32>, t: f32) -> bool {
         }
     }
     true
+}
+
+fn split_tokens(line: &str, by_char: bool) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    if by_char {
+        for ch in line.chars() {
+            out.push((ch.to_string(), ch.is_whitespace()));
+        }
+        return out;
+    }
+    let mut buf = String::new();
+    let mut in_ws = None;
+    for ch in line.chars() {
+        let ws = ch.is_whitespace();
+        match in_ws {
+            None => {
+                in_ws = Some(ws);
+                buf.push(ch);
+            }
+            Some(prev) if prev == ws => buf.push(ch),
+            Some(prev) => {
+                out.push((std::mem::take(&mut buf), prev));
+                in_ws = Some(ws);
+                buf.push(ch);
+            }
+        }
+    }
+    if let Some(prev) = in_ws {
+        if !buf.is_empty() {
+            out.push((buf, prev));
+        }
+    }
+    out
 }
 
 fn build_mask_path(shape: &str, x: f32, y: f32, width: f32, height: f32, radius: f32) -> BezPath {
@@ -390,7 +588,11 @@ fn build_shape_path(
     height: f32,
     radius: f32,
     points: &[[f32; 2]],
+    svg_d: Option<&str>,
 ) -> BezPath {
+    if let Some(d) = svg_d.map(str::trim).filter(|s| !s.is_empty()) {
+        return BezPath::from_svg(d).unwrap_or_default();
+    }
     match shape {
         "circle" => {
             let r = if radius > 0.0 {
