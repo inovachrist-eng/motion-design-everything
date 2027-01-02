@@ -9,7 +9,7 @@ The Rust collector (`crates/ms-metrics`) must use **< 1.5% CPU** and **< 25 MB R
   - CPU overall and per process, threads, disk I/O, disk space, network throughput/errors, active connections.
   - GPU / VRAM / Temperature: `nvml-wrapper` (NVIDIA, optional dynamic loading) + PDH `GPU Engine` / DXGI as a graceful fallback.
 - **Application**: startup time, API latency per endpoint, duration of MCP calls, SQLite time, DB size, job queue, render duration, effective FPS, cache hit/miss, success rate, size of the MP4s.
-- **AI (honest)**: MCP calls, bytes returned, retries, corrections, duration; input/output tokens and cost **only when provided by the model's API**.
+- **AI (honest)**: MCP calls, bytes returned, retries, corrections, duration; input/output tokens and cost **only when provided by the model's API**. To reduce wasted retries and repeated read payloads, `harnais.rs` deduplicates identical validation errors (`(xN)`), caps fault reports at 2,400 characters, and breaks stuck auto-retry loops on matching normalized fault signatures (`derniere_faute`), while `service.rs` (`dedupe_repeated_reads`) elides older duplicate results (> 300 chars) of identical read-only tool calls before hard context truncation.
 
 ## 3. Retention, Rotation & Correlation
 - Each measurement is correlated with `(workspace_id, project_id, video_id, version_id, render_id, job_id, session_id)`.
