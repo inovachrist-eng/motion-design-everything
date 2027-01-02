@@ -519,13 +519,14 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ms-app-aide-{}", std::process::id()));
         let rt = tokio::runtime::Runtime::new().unwrap();
         let exe = std::env::current_exe().unwrap();
-        let places = ms_films::Places::find(&exe, Some(d.join("data")), Some(d.join("films")));
+        let mut places = ms_films::Places::find(&exe, Some(d.join("data")), Some(d.join("films")));
+        places.engine = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let m = rt.block_on(Moteur::seul(places)).unwrap();
         let mains = Mains::new(d.clone(), vec![], vec![]).avec(m);
         assert!(mains
             .aide("(ici)\n\najoute des sous-titres")
             .unwrap()
-            .contains("sous-titres"));
+            .contains("subtitles"));
         assert_eq!(mains.aide("bonjour"), None);
         let _ = std::fs::remove_dir_all(d);
     }
