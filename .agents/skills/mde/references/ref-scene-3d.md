@@ -77,6 +77,7 @@ Custom overrides in `{ name, ... }`: `gloss`, `relief`, `glow`, `reflection`, an
 | --- | --- |
 | `lights` (`lumieres`) | At most **4** lights; light 0 casts shadows. When `location` is set and not `studio`, effective strength is `strength * (0.25 + 0.75 * night)`. |
 | `spin` (`toupie`) | Scalar `f32` (Y deg/s) or `[rx, ry, rz]` (3-axis deg/s: `tour += trois(&toupie) * t`). |
+| `mask_behind` / `shutter_angle` | Optional `f32`: `mask_behind` depth-matte threshold (2D visible when `depth <= mask_behind`); `shutter_angle` (`0..=360` deg, `0` disabled) maps to `motion_blur_shutter_factor` in `[0, 1]`. |
 | `size` (`taille`) | Scalar or `[x, y, z]` in metres, `> 0` and `<= 5000`. |
 | Distinct materials | At most **127** per scene. |
 | `repeat` (`repete`) | At most **2000** for `circle`; **20000** for linear/area layouts. |

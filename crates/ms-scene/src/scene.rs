@@ -38,6 +38,7 @@ dite!(Scene {
     fond: UnOu<String, Vec<String>>, nuees: Vec<Nuee>, flou_mouvement: f32, reflets: f32, grain: f32, vignette: f32,
     secousses: Vec<Secousse>, vitesse: f32, temps: Vec<[f32; 2]>,
     calques_2d: Vec<ms_2d::Layer2D>, audio_fft: String,
+    mask_behind: f32, shutter_angle: f32,
 });
 dite!(Secousse {
     a: f32,
@@ -50,11 +51,21 @@ impl Scene {
         self.reflets
             .unwrap_or((self.sol.as_deref() == Some("studio")) as u32 as f32)
     }
+
+    /// Effective motion-blur factor in `[0, 1]`, preferring `shutter_angle` (0..=360 deg)
+    /// on the scene or camera view over legacy `flou_mouvement`.
+    pub fn motion_blur_factor(&self) -> f32 {
+        self.shutter_angle
+            .or_else(|| self.vue.as_ref().and_then(|v| v.shutter_angle))
+            .map(motion_blur_shutter_factor)
+            .unwrap_or_else(|| self.flou_mouvement.unwrap_or(0.).clamp(0., 1.))
+    }
 }
 dite!(PointDeVue {
     position: Trois,
     regard: Trois,
-    focale: f32
+    focale: f32,
+    shutter_angle: f32
 });
 dite!(CleCamera {
     a: f32,
@@ -353,7 +364,9 @@ impl Prete {
             vitesse,
             temps,
             audio_fft,
-            calques_2d
+            calques_2d,
+            mask_behind,
+            shutter_angle
         );
         if dite.lieu.is_some() {
             scene.brume = base.brume;
@@ -743,6 +756,70 @@ pub fn is_sphere_in_frustum(planes: &[Vec4; 6], center: Vec3, radius: f32) -> bo
         return true;
     }
     planes.iter().all(|p| p.dot(center.extend(1.0)) >= -radius)
+}
+
+/// Converts a camera shutter angle in degrees (`0.0..=360.0`) to a normalized motion-blur
+/// factor in `0.0..=1.0`. Returns `0.0` when `shutter_angle_deg <= 0.0` or non-finite.
+pub fn motion_blur_shutter_factor(shutter_angle_deg: f32) -> f32 {
+    if !shutter_angle_deg.is_finite() || shutter_angle_deg <= 0.0 {
+        return 0.0;
+    }
+    (shutter_angle_deg / 360.0).clamp(0.0, 1.0)
+}
+
+/// Returns `true` if a 2D element at `depth` is visible in front of the optional 3D depth-matte
+/// threshold `mask_behind`. Returns `true` when `mask_behind` is `None` or non-finite, or when
+/// `depth` is non-finite.
+pub fn depth_matte_visible(depth: f32, mask_behind: Option<f32>) -> bool {
+    let Some(threshold) = mask_behind else {
+        return true;
+    };
+    if !threshold.is_finite() || !depth.is_finite() {
+        return true;
+    }
+    depth <= threshold
+}
+
+/// Key identifying a mesh + material pair for deterministic draw-batch instancing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct DrawKey {
+    pub mesh_id: u32,
+    pub material_id: u32,
+}
+
+/// A group of draw instances sharing the same `DrawKey`, in first-occurrence order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrawBatch {
+    pub key: DrawKey,
+    pub instance_indices: Vec<usize>,
+}
+
+impl DrawBatch {
+    /// Number of instances grouped into this batch.
+    pub fn instance_count(&self) -> usize {
+        self.instance_indices.len()
+    }
+}
+
+/// Groups identical mesh+material draws deterministically, preserving the draw order
+/// of first occurrence and the relative order of instances within each batch.
+pub fn group_draw_batches(items: &[DrawKey]) -> Vec<DrawBatch> {
+    let mut index_by_key: std::collections::HashMap<DrawKey, usize> =
+        std::collections::HashMap::new();
+    let mut batches: Vec<DrawBatch> = Vec::new();
+    for (idx, &key) in items.iter().enumerate() {
+        if let Some(&batch_idx) = index_by_key.get(&key) {
+            batches[batch_idx].instance_indices.push(idx);
+        } else {
+            let batch_idx = batches.len();
+            index_by_key.insert(key, batch_idx);
+            batches.push(DrawBatch {
+                key,
+                instance_indices: vec![idx],
+            });
+        }
+    }
+    batches
 }
 
 pub fn parse_bezier(nom: &str) -> Option<[f32; 4]> {
@@ -1394,5 +1471,104 @@ mod tests {
         )
         .unwrap();
         assert_eq!(custom.objets[0].ior, Some(1.75));
+    }
+
+    #[test]
+    fn group_draw_batches_preserves_order_and_reduces_draws() {
+        assert!(group_draw_batches(&[]).is_empty());
+
+        let k1 = DrawKey {
+            mesh_id: 1,
+            material_id: 10,
+        };
+        let k2 = DrawKey {
+            mesh_id: 2,
+            material_id: 10,
+        };
+        let k3 = DrawKey {
+            mesh_id: 1,
+            material_id: 20,
+        };
+        let items = [k2, k1, k2, k3, k1, k2];
+        let batches = group_draw_batches(&items);
+
+        // 6 draws reduced to 3 batches, preserving first-occurrence order: k2, k1, k3
+        assert_eq!(batches.len(), 3);
+        assert_eq!(batches[0].key, k2);
+        assert_eq!(batches[0].instance_indices, vec![0, 2, 5]);
+        assert_eq!(batches[0].instance_count(), 3);
+        assert_eq!(batches[1].key, k1);
+        assert_eq!(batches[1].instance_indices, vec![1, 4]);
+        assert_eq!(batches[1].instance_count(), 2);
+        assert_eq!(batches[2].key, k3);
+        assert_eq!(batches[2].instance_indices, vec![3]);
+        assert_eq!(batches[2].instance_count(), 1);
+        let total: usize = batches.iter().map(DrawBatch::instance_count).sum();
+        assert_eq!(total, items.len());
+    }
+
+    #[test]
+    fn depth_matte_visible_respects_threshold_and_non_finite() {
+        assert!(depth_matte_visible(100.0, None));
+        assert!(depth_matte_visible(5.0, Some(10.0)));
+        assert!(depth_matte_visible(10.0, Some(10.0)));
+        assert!(!depth_matte_visible(10.01, Some(10.0)));
+        assert!(depth_matte_visible(100.0, Some(f32::NAN)));
+        assert!(depth_matte_visible(100.0, Some(f32::INFINITY)));
+        assert!(depth_matte_visible(100.0, Some(f32::NEG_INFINITY)));
+        assert!(depth_matte_visible(f32::NAN, Some(5.0)));
+        assert!(depth_matte_visible(f32::INFINITY, Some(5.0)));
+    }
+
+    #[test]
+    fn motion_blur_shutter_factor_clamps_and_handles_edge_cases() {
+        assert_eq!(motion_blur_shutter_factor(0.0), 0.0);
+        assert_eq!(motion_blur_shutter_factor(-45.0), 0.0);
+        assert!((motion_blur_shutter_factor(90.0) - 0.25).abs() < 1e-6);
+        assert!((motion_blur_shutter_factor(180.0) - 0.5).abs() < 1e-6);
+        assert!((motion_blur_shutter_factor(360.0) - 1.0).abs() < 1e-6);
+        assert_eq!(motion_blur_shutter_factor(720.0), 1.0);
+        assert_eq!(motion_blur_shutter_factor(f32::NAN), 0.0);
+        assert_eq!(motion_blur_shutter_factor(f32::INFINITY), 0.0);
+        assert_eq!(motion_blur_shutter_factor(f32::NEG_INFINITY), 0.0);
+    }
+
+    #[test]
+    fn mask_behind_and_shutter_angle_are_backwards_compatible() {
+        let legacy = Prete::lire(r#"{"sol":"aucun","objets":[]}"#, 2.).unwrap();
+        assert_eq!(legacy.scene.mask_behind, None);
+        assert_eq!(legacy.scene.shutter_angle, None);
+        assert_eq!(legacy.scene.motion_blur_factor(), 0.0);
+        let serialized = serde_json::to_string(&legacy.scene).unwrap();
+        assert!(!serialized.contains("mask_behind"));
+        assert!(!serialized.contains("shutter_angle"));
+
+        let legacy_blur =
+            Prete::lire(r#"{"sol":"aucun","flou_mouvement":0.4,"objets":[]}"#, 2.).unwrap();
+        assert!((legacy_blur.scene.motion_blur_factor() - 0.4).abs() < 1e-6);
+
+        let with_scene_params = Prete::lire(
+            r#"{"sol":"aucun","mask_behind":4.5,"shutter_angle":180.0,"objets":[]}"#,
+            2.,
+        )
+        .unwrap();
+        assert_eq!(with_scene_params.scene.mask_behind, Some(4.5));
+        assert_eq!(with_scene_params.scene.shutter_angle, Some(180.0));
+        assert!((with_scene_params.scene.motion_blur_factor() - 0.5).abs() < 1e-6);
+
+        let with_cam_shutter = Prete::lire(
+            r#"{"sol":"aucun","vue":{"position":[0,1,5],"shutter_angle":90.0},"objets":[]}"#,
+            2.,
+        )
+        .unwrap();
+        assert_eq!(
+            with_cam_shutter
+                .scene
+                .vue
+                .as_ref()
+                .and_then(|v| v.shutter_angle),
+            Some(90.0)
+        );
+        assert!((with_cam_shutter.scene.motion_blur_factor() - 0.25).abs() < 1e-6);
     }
 }
