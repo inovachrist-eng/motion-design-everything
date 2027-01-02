@@ -19,7 +19,7 @@ layer depth-planes {
     { z 800, contenu { use image, props { src $assets.rue } } }
     {
       z 260
-      contenu { use voice-words, place centre, props { phrase "1997", taille 320 } }
+      contenu { use voice-words, place centre, props { phrase "1997", size 320 } }
     }
     { z 0, flou 5, contenu { use image, props { src $assets.premierPlan } } }
   ]
