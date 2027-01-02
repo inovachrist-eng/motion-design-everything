@@ -3,6 +3,7 @@
 pub mod profiling;
 pub mod session;
 pub mod sessions;
+pub mod vram;
 
 pub use profiling::{
     diff_folded, estimate_tokens, filter_folded, filter_folded_scoped, filter_log_lines,
@@ -16,6 +17,7 @@ pub use sessions::{
     read_session_folded_scoped, read_session_log, read_session_meta, recover_crashed_sessions,
     resolve_session_dir, validate_session_id, ActiveSession, AiPack, SessionMeta,
 };
+pub use vram::{parse_nvidia_smi_used_mb, probe_used_vram_mb};
 
 use ms_core::{
     new_id, now_utc_iso, LiveMetricsSnapshot, MetricHistoryPoint, OptimizationRecommendation,
