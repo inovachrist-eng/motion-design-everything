@@ -3,6 +3,7 @@ export * from './contracts.ts';
 export * from './layout-registry.ts';
 export * from './tokens.ts';
 export * from './tokens-resolver.ts';
+export * from './aqui-styles.ts';
 export * from './style-packs.ts';
 export * from './autopilot.ts';
 export * from './templates.ts';

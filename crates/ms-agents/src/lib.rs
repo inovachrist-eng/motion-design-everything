@@ -17,6 +17,7 @@ mod porte;
 mod pose;
 mod programme;
 mod service;
+pub mod verify;
 pub use acp::par_navigateur;
 pub use jauge::Memoire;
 pub use mcp::{Greffe, Outil, Serveur};

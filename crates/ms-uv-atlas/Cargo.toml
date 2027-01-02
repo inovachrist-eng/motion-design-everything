@@ -1,0 +1,13 @@
+[package]
+name = "ms-uv-atlas"
+version.workspace = true
+edition.workspace = true
+description = "Automatic UV atlas generation: crease-aware seams, low-stretch flattening, and compact packing"
+
+[features]
+default = ["uv-atlas"]
+uv-atlas = []
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

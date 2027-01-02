@@ -1,0 +1,11 @@
+[package]
+name = "ms-scene-proof"
+version.workspace = true
+edition.workspace = true
+description = "Deterministic pre-render scene proof and budget validator"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }

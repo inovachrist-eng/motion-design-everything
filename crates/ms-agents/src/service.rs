@@ -576,6 +576,24 @@ impl Fil<'_> {
                 self.pese(messages, &rep);
             }
             if rep.appels.is_empty() || self.stop.load(Ordering::Relaxed) {
+                if par.is_none() {
+                    if let Some(verified) =
+                        crate::verify::inspect_assistant_edit_plan(&rep.texte, None)
+                    {
+                        if !verified.ok {
+                            self.dit.dis(Evenement::Note(format!(
+                                "Vérification du plan d'édition IA : {} erreur(s), {} avertissement(s).",
+                                verified.errors.len(),
+                                verified.warnings.len()
+                            )));
+                        } else if !verified.warnings.is_empty() {
+                            self.dit.dis(Evenement::Note(format!(
+                                "Plan d'édition IA vérifié avec {} avertissement(s).",
+                                verified.warnings.len()
+                            )));
+                        }
+                    }
+                }
                 rep.appels.clear();
                 messages.push(rep.message());
                 return Ok(rep.texte);

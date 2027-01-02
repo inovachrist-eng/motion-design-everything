@@ -2,7 +2,7 @@
 
 # MDSL Compiler Reference
 
-Auto-generated from `crates/ms-mde-lang` and `schemas/mdsl-words.txt`. See [film-mdsl.md](film-mdsl.md) for usage examples and [settings.md](settings.md) for runtime behavior.
+Generated from `ms-mde-lang` & `mdsl-words.txt`. See [film-mdsl.md](film-mdsl.md), [settings.md](settings.md).
 
 ## Keywords by Scope
 
@@ -17,7 +17,7 @@ Auto-generated from `crates/ms-mde-lang` and `schemas/mdsl-words.txt`. See [film
 
 ## Direction Settings
 
-`audioTrack`, `autoDirector`, `bpm`, `captions`, `defaultTransition`, `fadeOutSec`, `filmGrain`, `fonts`, `format`, `fps`, `genre`, `hideFooter`, `loudness`, `mood`, `motion`, `motionBlur`, `music`, `palette`, `safeZone`, `sfx`, `soundbeds`, `soundtrack`, `strictMotionRules`, `strictSync`, `syncMode`, `theme`, `voice`, `voiceRate`, `voiceSource`
+`audioTrack`, `autoDirector`, `bpm`, `captions`, `defaultTransition`, `fadeOutSec`, `filmGrain`, `fonts`, `format`, `fps`, `genre`, `hideFooter`, `loudness`, `mood`, `motion`, `motionBlur`, `music`, `palette`, `safeZone`, `sfx`, `soundbeds`, `soundtrack`, `strictMotionRules`, `strictSync`, `stylePreset`, `syncMode`, `theme`, `voice`, `voiceRate`, `voiceSource`
 
 ## Parameter Types
 
@@ -27,49 +27,57 @@ Choices use `a|b|c`. `number`, `time`, `length`, and `angle` accept `min..max` r
 
 ## Blocks (`mdsl→engine`, `{block}`, `[list]`, `=enum`)
 
-- **`[background]`**: `color→couleur`, `toColor→vers`, `angle`
-- **`[direction]`**: `genre` =genre
-- **`[focus]`**: `point→sur`, `blur→flou`
-- **`[group]`**: `x`, `y`, `scale`, `rotate`, `opacity`, `from`, `to`, `staggerSec→stagger_sec`, `anim`, `children`
-- **`[image]`**: `src`, `focus→centre`, `zoom`, `anim`
-- **`[keyframe]`**: `at→a`, `position`, `rotate→tourne`, `size→taille`, `ease→elan` =ease
-- **`[layer]`**: `place` =place, `margin→marge`, `style`, `from→de`, `to→a`
-- **`[light]`**: `position`, `color→couleur`, `strength→force`, `flicker→vacille`, `follow→suit`
-- **`[mask]`**: `shape`, `x`, `y`, `width`, `height`, `radius`, `from`, `to`, `children`
-- **`[material]`**: `name→nom` =material, `color→couleur`, `gloss→brillance`, `reflection→reflet`, `relief`, `glow→lueur`, `fineness→finesse`, `roughness→rugosite`, `ior`
-- **`[object]`**: `name→nom`, `shape→forme` =shape, `file→fichier`, `position`, `size→taille`, `rotate→tourne`, `material→matiere` {material}|=material, `color→couleur`, `glow→lueur`, `ior`, `image`, `repeat→repete` {repeat}, `keyframes→cles` [keyframe], `spin→toupie`, `float→flotte`, `walk→marche`, `appear→apparait`, `from→de`, `to→a`, `grounded→pose`, `follow→suit`, `profile→profil`, `contour`, `squareness→carre`, `rounding→arrondi`, `anchor→ancre` =anchor, `pivot`, `plane→plan` =plane, `holes→trous`
-- **`[repeat]`**: `count→nombre`, `step→pas`, `area→zone`, `circle→rond`, `position`, `size→taille`, `rotate→tourne`, `gap→vide`, `corridor→couloir`, `seed→graine`
-- **`[scene3d]`**: `location→lieu` =location, `time→moment` =time, `view→vue` {view}, `camera` =camera, `framing→cadre` =framing, `strength→force`, `route→trajet` [waypoint], `ground→sol` =ground, `water→eau`, `objects→objets` [object], `lights→lumieres` [light], `sun→soleil` {sun}, `sky→ciel` {sky}, `haze→brume`, `clouds→nuages`, `atmosphere` =atmosphere, `shine→eclat`, `focus→nettete` {focus}, `people→personnes`, `color→couleur`, `image`, `background→fond`, `swarms→nuees` [swarm], `shakes→secousses` [shake], `speed→vitesse`, `timeMap→temps`, `motionBlur→flou_mouvement`, `reflections→reflets`, `grain`, `vignette`, `maskBehind→mask_behind`, `shutterAngle→shutter_angle`
-- **`[shake]`**: `at→a`, `strength→force`, `duration→duree`
-- **`[shape]`**: `shape`, `x`, `y`, `width`, `height`, `radius`, `cornerRadius→corner_radius`, `d`, `fill`, `stroke`, `strokeWidth→stroke_width`, `opacity`, `from`, `to`, `rotate`, `scale`, `points`, `anim`
-- **`[sky]`**: `top→haut`, `horizon`, `ambient→ambiance`
-- **`[sun]`**: `side→cote`, `height→hauteur`, `color→couleur`, `strength→force`
-- **`[swarm]`**: `kind→genre` =kind, `shape→forme` =swarmShape, `code`, `image`, `count→nombre`, `segments→fil`, `params`, `data→donnees`, `size→taille`, `color→couleur`, `shine→eclat`, `opacity→opaque`, `gloss→brillance`, `position`, `rotate→tourne`, `spin→toupie`, `scale→grandeur`, `disorder→desordre`, `drift→souffle`, `pulse→coule`, `trail→trace`, `seed→graine`, `from→de`, `to→a`, `keyframes→cles` [swarmKeyframe], `follow→suit`, `even→egal`, `pattern→motif` =pattern, `hole→trou`, `corner→coin`, `spread→ecart`, `sweep→balai`
-- **`[swarmKeyframe]`**: `at→a`, `spread→ecart`, `sweep→balai`, `shape→forme` =swarmShape, `shine→eclat`, `size→taille`, `disorder→desordre`, `drift→souffle`, `trail→trace`, `scale→grandeur`, `position`, `rotate→tourne`, `ease→elan` =ease
-- **`[text]`**: `content`, `x`, `y`, `size`, `color`, `weight`, `font`, `align`, `opacity`, `from`, `to`, `scale`, `rotate`, `maxWidth→max_width`, `split`, `staggerSec→stagger_sec`, `anim`
-- **`[video]`**: `src`, `start→debut`, `focus→centre`, `zoom`
-- **`[view]`**: `position`, `lookAt→regard`, `focal→focale`, `shutterAngle→shutter_angle`
-- **`[waypoint]`**: `at→a`, `position`, `lookAt→regard`, `focal→focale`
+- [background]: color→couleur, toColor→vers, angle
+- [direction]: genre =genre, stylePreset =stylePreset
+- [focus]: point→sur, blur→flou
+- [group]: x, y, scale, rotate, opacity, from, to, staggerSec→stagger_sec, anim, children
+- [hdrPost]: ev100, toneMapper→tone_mapper, bloomIntensity→bloom_intensity, bloomScatter→bloom_scatter
+- [image]: src, focus→centre, zoom, anim
+- [keyframe]: at→a, position, rotate→tourne, size→taille, ease→elan =ease
+- [layer]: place =place, margin→marge, style, from→de, to→a
+- [light]: position, color→couleur, strength→force, flicker→vacille, follow→suit
+- [mask]: shape, x, y, width, height, radius, from, to, children
+- [material]: name→nom =material, color→couleur, gloss→brillance, reflection→reflet, relief, glow→lueur, fineness→finesse, roughness→rugosite, ior
+- [materialBsdf]: preset, albedo, roughness, metallic, ior, clearcoat, wetness
+- [object]: name→nom, shape→forme =shape, file→fichier, position, size→taille, rotate→tourne, material→matiere {material}|=material, color→couleur, glow→lueur, ior, image, repeat→repete {repeat}, keyframes→cles [keyframe], spin→toupie, float→flotte, walk→marche, appear→apparait, from→de, to→a, grounded→pose, follow→suit, profile→profil, contour, squareness→carre, rounding→arrondi, anchor→ancre =anchor, pivot, plane→plan =plane, holes→trous, autoUv→auto_uv
+- [physics]: cloth, strand, fluid, substeps, seed
+- [procedural]: kind, seed, resolution, scale, amplitude
+- [proof]: seed, maxTriangles→max_triangles, maxSamples→max_samples, maxFrames→max_frames, samples
+- [repeat]: count→nombre, step→pas, area→zone, circle→rond, position, size→taille, rotate→tourne, gap→vide, corridor→couloir, seed→graine
+- [scene-layout]: format, mode, background, zoom, cursor
+- [scene3d]: location→lieu =location, time→moment =time, view→vue {view}, camera =camera, framing→cadre =framing, strength→force, route→trajet [waypoint], ground→sol =ground, water→eau, objects→objets [object], lights→lumieres [light], sun→soleil {sun}, sky→ciel {sky}, haze→brume, clouds→nuages, atmosphere =atmosphere, shine→eclat, focus→nettete {focus}, people→personnes, color→couleur, image, background→fond, swarms→nuees [swarm], shakes→secousses [shake], speed→vitesse, timeMap→temps, motionBlur→flou_mouvement, reflections→reflets, grain, vignette, maskBehind→mask_behind, shutterAngle→shutter_angle, proof {proof}, procedural {procedural}, physics {physics}, materialBsdf→material_bsdf {materialBsdf}, hdrPost→hdr_post {hdrPost}
+- [shake]: at→a, strength→force, duration→duree
+- [shape]: shape, x, y, width, height, radius, cornerRadius→corner_radius, d, fill, stroke, strokeWidth→stroke_width, opacity, from, to, rotate, scale, points, anim
+- [sky]: top→haut, horizon, ambient→ambiance
+- [sun]: side→cote, height→hauteur, color→couleur, strength→force
+- [swarm]: kind→genre =kind, shape→forme =swarmShape, code, image, count→nombre, segments→fil, params, data→donnees, size→taille, color→couleur, shine→eclat, opacity→opaque, gloss→brillance, position, rotate→tourne, spin→toupie, scale→grandeur, disorder→desordre, drift→souffle, pulse→coule, trail→trace, seed→graine, from→de, to→a, keyframes→cles [swarmKeyframe], follow→suit, even→egal, pattern→motif =pattern, hole→trou, corner→coin, spread→ecart, sweep→balai
+- [swarmKeyframe]: at→a, spread→ecart, sweep→balai, shape→forme =swarmShape, shine→eclat, size→taille, disorder→desordre, drift→souffle, trail→trace, scale→grandeur, position, rotate→tourne, ease→elan =ease
+- [text]: content, x, y, size, color, weight, font, align, opacity, from, to, scale, rotate, maxWidth→max_width, split, staggerSec→stagger_sec, anim
+- [text-overlay]: kind, text, subtitle, accent, color, bg, icon, start, end, steps, value, suffix, words, position
+- [video]: src, start→debut, focus→centre, zoom
+- [view]: position, lookAt→regard, focal→focale, shutterAngle→shutter_angle
+- [waypoint]: at→a, position, lookAt→regard, focal→focale
 
 ## Value Enums (`mdsl` / `engine`)
 
-- **`anchor`**: `bottom/bas`, `center/centre`
-- **`asset`**: `image`, `video`, `audio`, `model/modele`
-- **`atmosphere`**: `snow/neige`, `dust/poussiere`, `embers/braises`, `rain/pluie`
-- **`camera`**: `forward/avance`, `back/recule`, `turn/tourne`, `rise/monte`, `track/longe`, `orbit/orbite`, `still/fixe`
-- **`ease`**: `smooth/doux`, `linear/droit`, `bounce/rebond`, `launch/lance`, `spring/ressort`
-- **`framing`**: `wide/large`, `medium/moyen`, `close/proche`
-- **`genre`**: `tutorial`, `product`, `ad`, `social`, `documentary`, `story`, `music-video`, `data`, `lesson`, `trailer`, `event`, `ambient`
-- **`ground`**: `studio`, `polished/poli`, `sand/sable`, `dunes`, `hills/collines`, `mountains/montagnes`, `grass/herbe`, `snow/neige`, `paving/dalles`, `street/rue`, `earth/terre`, `none/aucun`
-- **`kind`**: `points`, `lines/traits`, `veil/voile`, `plate/plaque`
-- **`location`**: `desert`, `temple`, `pyramids/pyramides`, `statue`, `city/ville`, `mountains/montagnes`, `sea/mer`, `studio`, `village`, `forest/foret`, `empty/vide`
-- **`material`**: `plaster/platre`, `matte/mat`, `plastic/plastique`, `black/noir`, `sand/sable`, `snow/neige`, `sandstone/gres`, `limestone/calcaire`, `granite/granit`, `marble/marbre`, `gold/or`, `copper/cuivre`, `metal`, `rock/roche`, `grey-stone/pierre-grise`, `earth/terre`, `water/eau`, `facade`, `mountain/montagne`, `image`, `screen/ecran`, `linen/lin`, `night/nuit`, `turquoise`, `red/rouge`, `wood/bois`, `bark/ecorce`, `leaf/feuille`, `grass/herbe`, `meadow/prairie`, `street/rue`, `polished/poli`, `flame/flamme`, `lamp/lampe`, `tile/tuile`, `paving/dalles`, `skin/peau`, `graphite`, `chrome`, `brushed/brosse`, `lacquer/laque`, `glass/verre`
-- **`pattern`**: `grid/grille`, `circles/cercles`, `rays/rayons`, `points`, `plain/uni`
-- **`place`**: `center/centre`, `top/haut`, `bottom/bas`, `left/gauche`, `right/droite`, `top-left/haut-gauche`, `top-right/haut-droite`, `bottom-left/bas-gauche`, `bottom-right/bas-droite`
-- **`plane`**: `xz`, `xy`
-- **`shape`**: `box/boite`, `sphere`, `cylinder/cylindre`, `cone`, `torus/tore`, `plinth/socle`, `photo`, `screen/ecran`, `pyramid/pyramide`, `smooth-pyramid/pyramide-lisse`, `obelisk/obelisque`, `column/colonne`, `portico/portique`, `wall/mur`, `stairs/escalier`, `statue`, `person/personne`, `woman/femme`, `palm/palmier`, `tree/arbre`, `fir/sapin`, `grass/herbe`, `rock/rocher`, `cliff/falaise`, `boat/bateau`, `house/maison`, `mud-house/maison-terre`, `building/batiment`, `tower/tour`, `streetlight/lampadaire`, `vase`, `fire/feu`, `profile/profil`, `polygon/polygone`
-- **`swarmShape`**: `sphere`, `ring/anneau`, `helix/helice`, `plane/plan`, `wave/vague`, `galaxy/galaxie`, `tunnel`, `cloud/nuage`, `cube`, `jellyfish/meduse`, `flow/flux`, `circuit`, `ribbon/ruban`, `image`, `code`
-- **`time`**: `dawn/aube`, `day/jour`, `evening/soir`, `night/nuit`
-- **`use`**: `image`, `video`, `background/fond`, `scene-3d`, `scene-hdr`, `text`, `shape`, `mask`, `group`
+- anchor: bottom/bas, center/centre
+- asset: image, video, audio, model/modele
+- atmosphere: snow/neige, dust/poussiere, embers/braises, rain/pluie
+- camera: forward/avance, back/recule, turn/tourne, rise/monte, track/longe, orbit/orbite, still/fixe
+- ease: smooth/doux, linear/droit, bounce/rebond, launch/lance, spring/ressort
+- framing: wide/large, medium/moyen, close/proche
+- genre: tutorial, product, ad, social, documentary, story, music-video, data, lesson, trailer, event, ambient
+- ground: studio, polished/poli, sand/sable, dunes, hills/collines, mountains/montagnes, grass/herbe, snow/neige, paving/dalles, street/rue, earth/terre, none/aucun
+- kind: points, lines/traits, veil/voile, plate/plaque
+- location: desert, temple, pyramids/pyramides, statue, city/ville, mountains/montagnes, sea/mer, studio, village, forest/foret, empty/vide
+- material: plaster/platre, matte/mat, plastic/plastique, black/noir, sand/sable, snow/neige, sandstone/gres, limestone/calcaire, granite/granit, marble/marbre, gold/or, copper/cuivre, metal, rock/roche, grey-stone/pierre-grise, earth/terre, water/eau, facade, mountain/montagne, image, screen/ecran, linen/lin, night/nuit, turquoise, red/rouge, wood/bois, bark/ecorce, leaf/feuille, grass/herbe, meadow/prairie, street/rue, polished/poli, flame/flamme, lamp/lampe, tile/tuile, paving/dalles, skin/peau, graphite, chrome, brushed/brosse, lacquer/laque, glass/verre
+- pattern: grid/grille, circles/cercles, rays/rayons, points, plain/uni
+- place: center/centre, top/haut, bottom/bas, left/gauche, right/droite, top-left/haut-gauche, top-right/haut-droite, bottom-left/bas-gauche, bottom-right/bas-droite
+- plane: xz, xy
+- shape: box/boite, sphere, cylinder/cylindre, cone, torus/tore, plinth/socle, photo, screen/ecran, pyramid/pyramide, smooth-pyramid/pyramide-lisse, obelisk/obelisque, column/colonne, portico/portique, wall/mur, stairs/escalier, statue, person/personne, woman/femme, palm/palmier, tree/arbre, fir/sapin, grass/herbe, rock/rocher, cliff/falaise, boat/bateau, house/maison, mud-house/maison-terre, building/batiment, tower/tour, streetlight/lampadaire, vase, fire/feu, profile/profil, polygon/polygone
+- stylePreset: mots_cles, editorial, podcast, annonce, cinetique, karaoke
+- swarmShape: sphere, ring/anneau, helix/helice, plane/plan, wave/vague, galaxy/galaxie, tunnel, cloud/nuage, cube, jellyfish/meduse, flow/flux, circuit, ribbon/ruban, image, code
+- time: dawn/aube, day/jour, evening/soir, night/nuit
+- use: image, video, background/fond, scene-3d, scene-hdr, text, shape, mask, group, text-overlay, scene-layout
 
 > Note: `ease` also accepts `bezier(x1,y1,x2,y2)` (four finite floats), passed through by `ms-mde-lang` and validated by `ms-scene`.

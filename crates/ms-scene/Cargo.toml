@@ -8,6 +8,12 @@ description = "Dessine une scène 3D décrite en JSON et la donne directement à
 name = "moteur-3d"
 path = "src/main.rs"
 
+[features]
+default = ["uv-atlas", "procedural-world", "physics"]
+uv-atlas = ["dep:ms-uv-atlas"]
+procedural-world = ["dep:ms-procedural-world"]
+physics = ["dep:ms-physics"]
+
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -18,6 +24,10 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 gltf = { version = "1.4", default-features = false, features = ["import", "utils", "names"] }
 pollster = "0.4"
 ms-2d = { path = "../ms-2d" }
+ms-uv-atlas = { path = "../ms-uv-atlas", optional = true }
+ms-scene-proof = { path = "../ms-scene-proof" }
+ms-procedural-world = { path = "../ms-procedural-world", optional = true }
+ms-physics = { path = "../ms-physics", optional = true }
 
 [dev-dependencies]
 ms-mde-lang = { path = "../ms-mde-lang" }

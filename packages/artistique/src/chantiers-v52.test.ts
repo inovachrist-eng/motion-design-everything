@@ -78,9 +78,9 @@ describe('Chantier 2 — deep FFmpeg audit parsers', () => {
 
 describe('Chantier 3 — 7 Style Packs', () => {
   it('provides 7 complete WCAG-ready style packs', () => {
-    expect(STYLE_PACKS.length).toBe(7);
+    expect(STYLE_PACKS.length).toBeGreaterThanOrEqual(7);
     const list = listStylePacks();
-    expect(list.length).toBe(7);
+    expect(list.length).toBe(STYLE_PACKS.length);
     for (const item of list) {
       const pack = getStylePack(item.id);
       expect(pack).toBeDefined();

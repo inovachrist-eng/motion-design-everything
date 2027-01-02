@@ -8,7 +8,7 @@ import { compileProject, type CompileResult } from '../../../mde-core/src/compil
 import type { IrProject, IrSequence } from '../../../mde-core/src/ir.ts';
 import { estimateProbe, type Face, type MeasureProbe } from '../../../mde-core/src/layout.ts';
 import type { CompileInput } from '../../../mde-core/src/structure.ts';
-import { frameToTick, nearestFrame, ticksPerFrame } from '../../../mde-core/src/ticks.ts';
+import { frameToTick, nearestFrame, secToTick, tickToSec, ticksPerFrame } from '../../../mde-core/src/ticks.ts';
 import type { Plans } from '../../../mde-core/src/node/load-project.ts';
 import type * as StageApi from '../stage.ts';
 import type { StageAsset } from '../stage.ts';
@@ -189,4 +189,75 @@ export async function openStage(options: { files?: Record<string, string>; /** P
     await browser.close();
     throw e;
   }
+}
+
+export interface PreviewFrameOptions {
+  /** Image format returned in the buffer (defaults to `'png'`). */
+  format?: 'png' | 'jpeg';
+  /** JPEG quality (1-100) when `format` is `'jpeg'`. */
+  quality?: number;
+  /** Previously loaded sequence, to skip redundant `stage.load` calls. */
+  loadedSequence?: IrSequence | null;
+  /** Force reloading the sequence even if `loadedSequence` matches. */
+  forceReload?: boolean;
+  /** Optional banner message shown on the captured frame. */
+  banner?: string;
+}
+
+export interface PreviewFrameResult {
+  buffer: Buffer;
+  format: 'png' | 'jpeg';
+  frame: number;
+  timeSec: number;
+  sequenceKey: string;
+  sequence: IrSequence;
+  loaded: boolean;
+}
+
+/**
+ * Finds the sequence covering `timeSec`, loads it into `stage` when needed,
+ * seeks to the exact frame, and captures a PNG/JPEG `Buffer`.
+ */
+export async function previewFrameAt(
+  stage: Stage,
+  ir: IrProject,
+  timeSec: number,
+  opts: PreviewFrameOptions = {},
+): Promise<PreviewFrameResult> {
+  if (!ir.sequences.length) {
+    throw new Error('Film has no sequences to preview');
+  }
+  const safeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
+  const maxTick = Math.max(0, ir.totalTicks);
+  const clampedTick = Math.min(secToTick(safeSec), maxTick);
+  const sequence =
+    ir.sequences.find((s) => clampedTick >= s.start && clampedTick < s.end) ??
+    (clampedTick >= maxTick ? ir.sequences.at(-1)! : ir.sequences[0]!);
+
+  const loaded = Boolean(opts.forceReload || opts.loadedSequence !== sequence);
+  if (loaded) {
+    if (opts.banner) await stage.banner(opts.banner);
+    await stage.load(ir, sequence);
+  }
+
+  const maxFrame = Math.max(0, nearestFrame(maxTick, ir.fps) - 1);
+  const frame = Math.min(Math.max(0, nearestFrame(clampedTick, ir.fps)), maxFrame);
+  await stage.seek(frame);
+
+  const format = opts.format ?? 'png';
+  let buffer: Buffer;
+  if (format === 'jpeg') {
+    buffer = await stage.page.screenshot({ type: 'jpeg', quality: opts.quality ?? 90 });
+  } else {
+    buffer = await stage.frame(frame);
+  }
+  return {
+    buffer,
+    format,
+    frame,
+    timeSec: tickToSec(frameToTick(frame, ir.fps)),
+    sequenceKey: sequence.key,
+    sequence,
+    loaded,
+  };
 }

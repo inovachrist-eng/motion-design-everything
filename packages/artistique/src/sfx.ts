@@ -13,7 +13,57 @@ export type SfxKind =
   | 'type-key'
   | 'impact-sub'
   | 'metal-thud'
-  | 'servo-lock';
+  | 'servo-lock'
+  | 'pop'
+  | 'tic'
+  | 'boum'
+  | 'souffle'
+  | 'basse'
+  | 'impact'
+  | 'ding'
+  | 'declic';
+
+export const AQUI_SFX_ADVANCE_SEC: Record<string, number> = {
+  pop: 0,
+  tic: 0,
+  ding: 0,
+  declic: 0,
+  souffle: 0.24,
+  boum: 0.045,
+  basse: 0.01,
+  impact: 0.02,
+};
+
+export const AQUI_SFX_FAMILIES: Record<string, string[]> = {
+  pop: ['k-pop-medium-in', 'k-pop-large-bubble', 'k-pop-large-in', 'k-pop-medium-bubble', 'k-pop-large-out', 'k-pop-medium-out'],
+  tic: ['k-click-tap-firm', 'k-data-tick', 'k-click-hover-firm', 'k-click-tap-medium', 'k-click-snap-soft'],
+  ding: ['k-tone-ding-mid', 'k-tone-ding-high', 'k-notification-success-bubble', 'k-tone-ding-low'],
+  declic: ['k-mechanical-shutter-light', 'k-click-mouse-firm', 'k-foley-card-slide', 'k-click-button-firm'],
+  souffle: ['k-whoosh-fast-medium', 'k-swish-medium', 'k-whoosh-medium-medium', 'k-swish-hard', 'k-whoosh-fast-hard'],
+  boum: ['k-boom-hit-strong', 'k-impact-heavy-firm', 'k-boom-hit-medium', 'k-impact-deep-firm'],
+  basse: ['k-bass-808-short', 'k-bass-sub-drop-short', 'k-bass-808-medium', 'k-boom-drop-medium'],
+  impact: ['k-cinematic-slam-big', 'k-cinematic-drum-big', 'k-cinematic-metal-big', 'k-cinematic-thunder-big'],
+};
+
+export function pickSfxVariant(name: string, index: number): string {
+  const family = AQUI_SFX_FAMILIES[name];
+  if (!family || !family.length) return name;
+  return family[Math.abs(index) % family.length]!;
+}
+
+export function applySfxPitch(samples: Float32Array, pitch = 1): Float32Array {
+  const tone = Number.isFinite(pitch) && pitch > 0 ? pitch : 1;
+  if (Math.abs(tone - 1) < 1e-6 || samples.length < 2) return samples;
+  const len = Math.floor((samples.length - 1) / tone);
+  const out = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    const pos = i * tone;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    out[i] = samples[idx]! + ((samples[idx + 1] ?? 0) - samples[idx]!) * frac;
+  }
+  return out;
+}
 
 export interface SfxEvent {
   timeSec: number;
@@ -50,6 +100,91 @@ function writeMonoWav(filePath: string, samples: Float32Array, sampleRate = 4800
 }
 
 function synthSfx(kind: SfxKind, sr = 48000): Float32Array {
+  const lcg = (g: number) => () => {
+    g = (Math.imul(g, 1664525) + 1013904223) >>> 0;
+    return g / 2147483648 - 1;
+  };
+  const arrive = (t: number, d: number) => (t < d ? Math.sin((Math.PI / 2) * (t / d)) ** 2 : 1);
+  const drop = (t: number, a: number, tau: number) => (t < a ? 1 : Math.exp(-(t - a) / tau));
+  const sine = () => {
+    let p = 0;
+    return (f: number) => Math.sin((p += (2 * Math.PI * f) / sr));
+  };
+  const band = (g: number) => {
+    const r = lcg(g);
+    let b = 0;
+    let l = 0;
+    return (f: number, q = 0.7) => {
+      const k = 2 * Math.sin((Math.PI * Math.min(f, sr / 6.5)) / sr);
+      const h = r() - l - q * b;
+      b += k * h;
+      l += k * b;
+      return b;
+    };
+  };
+  const buildAqui = (durSec: number, peak: number, fn: (t: number) => number): Float32Array => {
+    const n = Math.round(durSec * sr);
+    const x = new Float32Array(n);
+    for (let i = 0; i < n; i++) x[i] = fn(i / sr);
+    const fin = Math.min(n, Math.round(0.02 * sr));
+    for (let i = 0; i < fin; i++) x[n - 1 - i] *= i / fin;
+    let m = 1e-9;
+    for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(x[i]!));
+    for (let i = 0; i < n; i++) x[i] *= peak / m;
+    return x;
+  };
+  if (kind === 'pop') {
+    const s = sine();
+    const n = band(3);
+    return buildAqui(0.11, 0.5, (t) => s(520 + 1500 * Math.exp(-t / 0.011)) * arrive(t, 0.001) * Math.exp(-t / 0.02) + n(3200, 0.8) * 0.35 * Math.exp(-t / 0.004));
+  }
+  if (kind === 'tic') {
+    const n = band(5);
+    const a = sine();
+    const b = sine();
+    const c = (t: number) => (t < 0 ? 0 : Math.min(1, t / 0.0004) * Math.exp(-t / 0.0035));
+    return buildAqui(0.13, 0.4, (t) => (n(5600, 0.6) * 1.4 + a(4700) + 0.4 * b(1900)) * (c(t) + 0.8 * c(t - 0.068)));
+  }
+  if (kind === 'boum') {
+    const s = sine();
+    const c = sine();
+    const g = band(7);
+    const a = band(9);
+    return buildAqui(0.6, 0.85, (t) => {
+      const e = arrive(t, 0.04);
+      return Math.tanh(1.6 * s(48 + 80 * Math.exp(-t / 0.03)) * e * drop(t, 0.045, 0.09) + 0.7 * c(96 + 40 * Math.exp(-t / 0.02)) * e * drop(t, 0.045, 0.06) + g(420) * 0.6 * e * drop(t, 0.045, 0.03)) + a(7000, 1.1) * 0.32 * e * (0.7 * drop(t, 0.045, 0.05) + 0.3 * drop(t, 0.045, 0.16));
+    });
+  }
+  if (kind === 'souffle') {
+    const n = band(11);
+    return buildAqui(0.55, 0.42, (t) => {
+      const k = t / 0.55;
+      const f = 500 + 4200 * Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 2;
+      return n(f, 0.5) * Math.sin(Math.PI * k) ** 2.4;
+    });
+  }
+  if (kind === 'basse') {
+    const s = sine();
+    return buildAqui(0.55, 0.75, (t) => Math.tanh(2.4 * s(46 + 38 * Math.exp(-t / 0.05))) * arrive(t, 0.004) * Math.exp(-t / 0.15));
+  }
+  if (kind === 'impact') {
+    const s = sine();
+    const g = band(13);
+    const a = band(17);
+    return buildAqui(1.9, 0.9, (t) => Math.tanh(2 * s(38 + 60 * Math.exp(-t / 0.06))) * arrive(t, 0.01) * Math.exp(-t / 0.42) + g(180) * 0.5 * Math.exp(-t / 0.2) + a(600 + 3400 * Math.exp(-t / 0.35), 0.6) * 0.5 * arrive(t, 0.05) * Math.exp(-t / 0.3));
+  }
+  if (kind === 'ding') {
+    const a = sine();
+    const b = sine();
+    const c = sine();
+    return buildAqui(0.9, 0.34, (t) => (a(1568) + 0.55 * b(2349) + 0.2 * c(4698)) * arrive(t, 0.002) * Math.exp(-t / 0.2));
+  }
+  if (kind === 'declic') {
+    const n = band(19);
+    const c = (t: number) => (t < 0 ? 0 : Math.exp(-t / 0.008));
+    return buildAqui(0.17, 0.42, (t) => n(3000, 1) * (c(t) + 0.75 * c(t - 0.075)) + n(900, 1) * 0.6 * c(t - 0.075));
+  }
+
   const dur =
     kind === 'impact-sub' ? 0.65
       : kind === 'metal-thud' ? 0.32
@@ -117,6 +252,7 @@ export function ensureSfxLibrary(cacheDir = path.resolve(process.env.MDE_CACHE_D
   const kinds: SfxKind[] = [
     'whoosh-pan', 'pop-card', 'tick-packet', 'strike-red', 'stamp-thud', 'chime-ok', 'type-key',
     'impact-sub', 'metal-thud', 'servo-lock',
+    'pop', 'tic', 'boum', 'souffle', 'basse', 'impact', 'ding', 'declic',
   ];
   const map = {} as Record<SfxKind, string>;
   for (const k of kinds) {

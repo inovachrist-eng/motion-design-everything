@@ -70,3 +70,7 @@ Tried on 31 December 2026 on Linux: the published 0.7.5 updated to the published
 
 - Binary patches inside a changed file (bsdiff, zstd dictionaries): a changed program is downloaded whole. The big files (Node, FFmpeg, the browser) rarely change.
 - Rust programs are rebuilt at each release, so `MotionStudio`, `moteur-3d` and `mde-lang` are downloaded each time even when their code did not change.
+
+## Resilient checks & staged integrity (0.7.8)
+
+- `crates/ms-maj/src/resilient.rs`: adds `UpdateCheckOutcome` (`UpToDate`, `Available`, `FullInstallerRequired`, `OfflineFallback`), `check_update_resilient` (respecting `MDE_SANS_MISE_A_JOUR`, concurrent call deduplication, and `socle` compatibility extracted from release notes), error classification (`UpdateErrorKind`), and `verify_staged_integrity` (exposed via `offre::verifie_prete`) checking `signe.json` / `installation.txt`, file sizes, and SHA-256 digests in `.nouveau` before restart swap.

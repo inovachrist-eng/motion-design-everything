@@ -4,8 +4,9 @@
 //!   -> `logs/YYYY-MM-DD_HH-MM-SS__CRASHED/` on next startup if lock is missing or PID is dead.
 
 use crate::profiling::{
-    diff_folded, estimate_tokens, filter_folded_scoped, filter_log_lines, redact_secrets,
-    render_flamegraph_svg, FoldedDiffReport, FoldedMode, FoldedScope,
+    analyze_hotspots, analyze_log_diagnostics, diff_folded, estimate_tokens, filter_folded_scoped,
+    filter_log_lines, redact_secrets, render_flamegraph_svg, FoldedDiffReport, FoldedMode,
+    FoldedScope, HotspotReport, LogDiagnostics,
 };
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
@@ -665,8 +666,30 @@ pub fn diff_sessions(
     Ok(diff_folded(&base_raw, &target_raw, limit))
 }
 
+/// Reads `flamegraph.folded` and computes per-function hotspots and subsystem costs for a scope.
+pub fn read_session_hotspots(
+    logs_dir: &Path,
+    session_id: &str,
+    scope: FoldedScope,
+) -> Result<HotspotReport, String> {
+    let dir = resolve_session_dir(logs_dir, session_id)?;
+    let raw = fs::read_to_string(dir.join(FLAMEGRAPH_FOLDED)).unwrap_or_default();
+    Ok(analyze_hotspots(&raw, scope))
+}
+
+/// Reads `log.txt` and extracts grouped redacted signatures, slowest ops, and resource hints.
+pub fn read_session_diagnostics(
+    logs_dir: &Path,
+    session_id: &str,
+) -> Result<LogDiagnostics, String> {
+    let dir = resolve_session_dir(logs_dir, session_id)?;
+    let raw = fs::read_to_string(dir.join(LOG_TXT)).unwrap_or_default();
+    Ok(analyze_log_diagnostics(&raw))
+}
+
 /// Builds a ready-to-paste, secret-redacted Markdown AI Pack combining `session.json`,
-/// filtered `log.txt`, filtered `flamegraph.folded`, and an optional diff section.
+/// hotspot analysis, subsystem breakdown, log diagnostics, filtered `log.txt`,
+/// filtered `flamegraph.folded`, and an optional diff section.
 pub fn build_ai_pack_scoped(
     logs_dir: &Path,
     session_id: &str,
@@ -675,11 +698,16 @@ pub fn build_ai_pack_scoped(
     errors_only: bool,
     compare_with: Option<&str>,
 ) -> Result<AiPack, String> {
+    let dir = resolve_session_dir(logs_dir, session_id)?;
     let meta = read_session_meta(logs_dir, session_id)?;
-    let raw_log = read_session_log(logs_dir, session_id, errors_only, DEFAULT_MAX_LOG_BYTES)?;
+    let full_log = fs::read_to_string(dir.join(LOG_TXT)).unwrap_or_default();
+    let full_folded = fs::read_to_string(dir.join(FLAMEGRAPH_FOLDED)).unwrap_or_default();
+    let raw_log = filter_log_lines(&full_log, errors_only, 5, DEFAULT_MAX_LOG_BYTES);
     let safe_log = redact_secrets(&raw_log);
-    let (folded_txt, total_us, count) =
-        read_session_folded_scoped(logs_dir, session_id, mode, scope)?;
+    let (filtered_entries, total_us, folded_txt) = filter_folded_scoped(&full_folded, mode, scope);
+    let count = filtered_entries.len();
+    let hotspots = analyze_hotspots(&full_folded, scope);
+    let diagnostics = analyze_log_diagnostics(&full_log);
 
     let mut md = format!(
         "# MDE Session Pack — `{}`\n\n\
@@ -728,6 +756,82 @@ pub fn build_ai_pack_scoped(
         md.push_str(&format!("- **GPU VRAM peak:** {vram:.0} MB\n"));
     }
     md.push('\n');
+
+    if !hotspots.top_by_self.is_empty() {
+        md.push_str("## Top Resource-Hungry Functions (Self & Inclusive)\n\n");
+        md.push_str(
+            "| Function | Subsystem | Severity | Self ms (%) | Inclusive ms (%) | Stacks |\n",
+        );
+        md.push_str("| --- | --- | --- | ---: | ---: | ---: |\n");
+        for h in hotspots.top_by_self.iter().take(12) {
+            md.push_str(&format!(
+                "| `{}` | `{}` | {} | {:.2} ({:.1}%) | {:.2} ({:.1}%) | {} |\n",
+                h.name,
+                h.category,
+                h.severity,
+                h.self_us as f64 / 1000.0,
+                h.self_pct,
+                h.inclusive_us as f64 / 1000.0,
+                h.inclusive_pct,
+                h.stack_count
+            ));
+        }
+        md.push('\n');
+    }
+
+    if !hotspots.subsystems.is_empty() {
+        md.push_str("## Subsystem Resource Breakdown\n\n");
+        md.push_str("| Subsystem | Self ms | Share | Functions |\n");
+        md.push_str("| --- | ---: | ---: | ---: |\n");
+        for sub in &hotspots.subsystems {
+            md.push_str(&format!(
+                "| `{}` | {:.2} | {:.1}% | {} |\n",
+                sub.category,
+                sub.self_us as f64 / 1000.0,
+                sub.self_pct,
+                sub.function_count
+            ));
+        }
+        md.push('\n');
+    }
+
+    if diagnostics.total_lines > 0 {
+        md.push_str("## Log Diagnostics\n\n");
+        md.push_str(&format!(
+            "- **Lines:** {} | **INFO:** {} | **WARN:** {} | **ERROR:** {} | **PANIC:** {} | **Slow ops (>=50 ms):** {}\n",
+            diagnostics.total_lines,
+            diagnostics.info_count,
+            diagnostics.warn_count,
+            diagnostics.error_count,
+            diagnostics.panic_count,
+            diagnostics.slow_op_count
+        ));
+        if !diagnostics.top_signatures.is_empty() {
+            md.push_str("\n### Top Errors & Warnings\n\n");
+            for sig in diagnostics.top_signatures.iter().take(10) {
+                md.push_str(&format!(
+                    "- **{}** (x{}): `{}`\n",
+                    sig.level, sig.count, sig.message
+                ));
+            }
+        }
+        if !diagnostics.slowest_ops.is_empty() {
+            md.push_str("\n### Slowest Operations\n\n");
+            for op in diagnostics.slowest_ops.iter().take(10) {
+                md.push_str(&format!(
+                    "- **{:.1} ms** (L{}): `{}`\n",
+                    op.duration_ms, op.line_number, op.summary
+                ));
+            }
+        }
+        if !diagnostics.resource_highlights.is_empty() {
+            md.push_str("\n### Resource Highlights\n\n");
+            for line in diagnostics.resource_highlights.iter().take(8) {
+                md.push_str(&format!("- `{line}`\n"));
+            }
+        }
+        md.push('\n');
+    }
 
     md.push_str(&format!(
         "## Logs ({})\n\n```text\n{}\n```\n\n",
@@ -891,10 +995,25 @@ mod tests {
         let pack = build_ai_pack(&root, &id, FoldedMode::Top401Pct, true, None).unwrap();
         assert!(pack.markdown.contains("[REDACTED]"));
         assert!(!pack.markdown.contains("secret123"));
+        assert!(pack
+            .markdown
+            .contains("## Top Resource-Hungry Functions (Self & Inclusive)"));
+        assert!(pack.markdown.contains("## Subsystem Resource Breakdown"));
+        assert!(pack.markdown.contains("## Log Diagnostics"));
         assert!(pack.estimated_tokens > 0);
+
+        let hs = read_session_hotspots(&root, &id, FoldedScope::All).unwrap();
+        assert_eq!(hs.total_us, 100_000);
+        assert_eq!(hs.top_by_self[0].name, "render_3d");
+
+        let diag = read_session_diagnostics(&root, &id).unwrap();
+        assert_eq!(diag.warn_count, 1);
+        assert_eq!(diag.info_count, 1);
+        assert!(!diag.top_signatures[0].message.contains("secret123"));
 
         let svg = get_or_generate_svg(&root, &id).unwrap();
         assert!(svg.starts_with("<svg"));
+        assert!(svg.contains("#1 Hotspot: render_3d"));
         assert!(closed_dir.join(FLAMEGRAPH_SVG).is_file());
 
         let _ = fs::remove_dir_all(&root);

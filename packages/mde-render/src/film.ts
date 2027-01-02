@@ -7,7 +7,7 @@ import { loadProject, readPlans, sha256File, type Plans } from '../../mde-core/s
 import { transcriptSchema } from '../../mde-core/src/schema.ts';
 import type { CompileInput } from '../../mde-core/src/structure.ts';
 import { nearestFrame, tickToSec } from '../../mde-core/src/ticks.ts';
-import { openStage, type Stage } from '../../mde-stage/src/node/render.ts';
+import { openStage, previewFrameAt, type PreviewFrameResult, type Stage } from '../../mde-stage/src/node/render.ts';
 import { mixSfx, sfxEvents, subtitlesOf } from './audio.ts';
 import { SegmentCache } from './cache.ts';
 import { ENCODER_VERSION, openEncoder, wrapH264 } from './encoder.ts';
@@ -62,6 +62,105 @@ export interface RenderOptions {
 }
 export interface FilmStats { frames: number; seconds: number; segments: number; rendered: number; reused: number; sounds: number; clipped: number; chip: string | null; spent: Record<string, number>; elapsedSec: number; secPerFrame: number | null }
 export interface FilmResult { ok: boolean; diagnostics: Diagnostic[]; ir: IrProject | null; stats?: FilmStats }
+
+export interface LivePreviewOptions {
+  /** Single timestamp in seconds to preview. */
+  timeSec?: number;
+  /** Multiple timestamps in seconds to preview in order. */
+  timestampsSec?: number[];
+  /** Render profile controlling scale and blocking rules (defaults to `'preview'`). */
+  profile?: RenderProfile;
+  /** Image format returned for each captured frame (defaults to `'jpeg'`). */
+  format?: 'png' | 'jpeg';
+  /** JPEG quality (1-100) when `format` is `'jpeg'`. */
+  quality?: number;
+  /** Cache directory for decoded video clips. */
+  cacheDir?: string;
+  /** Optional reusable stage; when passed, it is not closed automatically. */
+  stage?: Stage;
+  /** Optional precompiled IR to avoid recompiling when scrubbing. */
+  ir?: IrProject;
+  /** Optional last loaded sequence for skipping redundant reloads. */
+  loadedSequence?: IrSequence | null;
+}
+
+export interface LivePreviewResult {
+  ok: boolean;
+  diagnostics: Diagnostic[];
+  ir: IrProject | null;
+  frames: PreviewFrameResult[];
+  loadedSequence: IrSequence | null;
+  reusedStage: boolean;
+  spentMs: number;
+}
+
+/**
+ * Compiles (unless `opts.ir` is provided) and captures preview frames at one or more
+ * timestamps without running a full MP4 encode. Reuses the stage/sequence cache when given.
+ */
+export async function syncLivePreview(film: FilmInput, opts: LivePreviewOptions = {}): Promise<LivePreviewResult> {
+  const t0 = performance.now();
+  const profileName = opts.profile ?? 'preview';
+  const profile = PROFILES[profileName];
+  const format = opts.format ?? 'jpeg';
+  const ownedStage = !opts.stage;
+  const stage = opts.stage ?? await openStage({
+    files: film.files,
+    plans: film.plans ?? {},
+    credits: film.credits,
+    scale: profile.scale,
+    capture: format,
+    cacheDir: opts.cacheDir ?? path.join(process.env.MDE_CACHE_DIR ?? '.media-cache', 'mde8/clips'),
+  });
+  try {
+    let ir: IrProject | null = opts.ir ?? null;
+    let diagnostics: Diagnostic[] = [];
+    let ok = true;
+    if (!ir) {
+      const compiled = await stage.compile(film.input);
+      ir = compiled.ir;
+      diagnostics = compiled.diagnostics;
+      ok = compiled.ok;
+    }
+    if (!ir || (!ok && profile.blocking)) {
+      return {
+        ok: false,
+        diagnostics,
+        ir,
+        frames: [],
+        loadedSequence: opts.loadedSequence ?? null,
+        reusedStage: !ownedStage,
+        spentMs: Math.round((performance.now() - t0) * 100) / 100,
+      };
+    }
+    const errors = diagnostics.filter((d) => d.severity === 'error').length;
+    const banner = errors ? `BROUILLON : ${errors} erreur${errors > 1 ? 's' : ''} à corriger` : undefined;
+    const requested = opts.timestampsSec?.length ? opts.timestampsSec : [opts.timeSec ?? 0];
+    let loadedSequence: IrSequence | null = opts.loadedSequence ?? null;
+    const frames: PreviewFrameResult[] = [];
+    for (const timeSec of requested) {
+      const frame = await previewFrameAt(stage, ir, timeSec, {
+        format,
+        quality: opts.quality,
+        loadedSequence,
+        banner,
+      });
+      loadedSequence = frame.sequence;
+      frames.push(frame);
+    }
+    return {
+      ok: true,
+      diagnostics,
+      ir,
+      frames,
+      loadedSequence,
+      reusedStage: !ownedStage,
+      spentMs: Math.round((performance.now() - t0) * 100) / 100,
+    };
+  } finally {
+    if (ownedStage) await stage.close();
+  }
+}
 
 export async function renderFilm(film: FilmInput, o: RenderOptions): Promise<FilmResult> {
   const t0 = performance.now();

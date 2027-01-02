@@ -5,6 +5,8 @@ use std::process;
 
 use ms_audio::analyze::{analyze_fft_file, analyze_file};
 use ms_audio::master::{master_file, MasterOptions};
+use ms_audio::sfx_bank::{render_sfx_pitched, write_sfx_wav};
+use ms_audio::silence::{analyze_silences_file, SilenceOptions};
 use serde_json::json;
 
 fn print_usage() {
@@ -12,7 +14,9 @@ fn print_usage() {
         "Usage:
   ms-audio analyze <input>
   ms-audio fft <input> [--fps 30] [--bands 64] [--out <file.json>]
-  ms-audio master <input> <output.wav> [--lufs -16] [--tp -1.5] [--fade-out 0.4]"
+  ms-audio master <input> <output.wav> [--lufs -16] [--tp -1.5] [--fade-out 0.4]
+  ms-audio silences <input> [--finesse 0] [--margin 0.08] [--join 0.22] [--min-speech 0.06]
+  ms-audio sfx <name> <output.wav> [--pitch 1.0]"
     );
 }
 
@@ -133,6 +137,72 @@ fn run() -> Result<(), String> {
             let out =
                 serde_json::to_string(&result).map_err(|e| format!("json serialize error: {e}"))?;
             println!("{out}");
+            Ok(())
+        }
+        "silences" => {
+            let input = args.get(1).ok_or_else(|| {
+                "usage: ms-audio silences <input> [--finesse 0] [--margin 0.08] [--join 0.22] [--min-speech 0.06]"
+                    .to_string()
+            })?;
+            let mut opts = SilenceOptions::default();
+
+            let mut i = 2usize;
+            while i < args.len() {
+                match args[i].as_str() {
+                    flag @ ("--finesse" | "--threshold-db") => {
+                        let flag = flag.to_owned();
+                        opts.finesse_db = parse_f64_flag(&args, &mut i, &flag)? as f32
+                    }
+                    "--margin" => opts.margin_sec = parse_f64_flag(&args, &mut i, "--margin")?,
+                    flag @ ("--join" | "--min-silence") => {
+                        let flag = flag.to_owned();
+                        opts.join_sec = parse_f64_flag(&args, &mut i, &flag)?
+                    }
+                    "--min-speech" => {
+                        opts.min_speech_sec = parse_f64_flag(&args, &mut i, "--min-speech")?
+                    }
+                    other => return Err(format!("unknown flag: {other}")),
+                }
+                i += 1;
+            }
+
+            let report = analyze_silences_file(&PathBuf::from(input), &opts)?;
+            let out =
+                serde_json::to_string(&report).map_err(|e| format!("json serialize error: {e}"))?;
+            println!("{out}");
+            Ok(())
+        }
+        "sfx" => {
+            let name = args.get(1).ok_or_else(|| {
+                "usage: ms-audio sfx <name> <output.wav> [--pitch 1.0]".to_string()
+            })?;
+            let output = args.get(2).ok_or_else(|| {
+                "usage: ms-audio sfx <name> <output.wav> [--pitch 1.0]".to_string()
+            })?;
+            let mut pitch = 1.0f64;
+
+            let mut i = 3usize;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--pitch" => pitch = parse_f64_flag(&args, &mut i, "--pitch")?,
+                    other => return Err(format!("unknown flag: {other}")),
+                }
+                i += 1;
+            }
+
+            let rendered = render_sfx_pitched(name, pitch as f32)
+                .ok_or_else(|| format!("unknown sfx name: {name}"))?;
+            let out_path = PathBuf::from(output);
+            write_sfx_wav(&out_path, &rendered.samples)?;
+            let summary = json!({
+                "ok": true,
+                "name": name,
+                "out": out_path.to_string_lossy(),
+                "samples": rendered.samples.len(),
+                "advance_sec": rendered.advance_sec,
+                "pitch": pitch,
+            });
+            println!("{summary}");
             Ok(())
         }
         "-h" | "--help" | "help" => {

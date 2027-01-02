@@ -8,6 +8,7 @@ description = "Film folders, their pictures, and the single queue that renders t
 dirs.workspace = true
 hex.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+ms-audio = { path = "../ms-audio" }
 ms-core = { path = "../ms-core" }
 ms-db = { path = "../ms-db" }
 ms-mde-lang = { path = "../ms-mde-lang" }

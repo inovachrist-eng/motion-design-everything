@@ -7,13 +7,15 @@ import { z } from 'zod';
 
 /** Read from top to bottom: the first that fits names the tool. */
 const FAMILIES: [string, RegExp][] = [
-  ['Film', /^(workspace|project_\w+|studio_presets)$/],
+  ['Film', /^(workspace|project_\w+|studio_presets|studio_state)$/],
   ['Atelier', /^atelier_/],
   ['Method', /^(get_skill|list_skills|more_tools)$/],
   ['Long narrated film', /^film_/],
   ['Media', /^(web_search|read_webpage|capture_webpage|search_stock_media|download_media|search_icons|extract_video_audio|study_video|study_picture)$/],
-  ['Sound', /^(list_voices|generate_voiceover|analyze_rhythm|check_sound|check_film_sound|preview_audio|remux_audio|sound_find|sound_keep|sound_make)$/],
-  ['Check', /^(audit_mp4_output|get_system_metrics|compare_performance|generate_optimization_report)$/],
+  ['Scene 3D', /^(uv_atlas|mde_verify_scene_proof|mde_list_procedural_primitives|mde_validate_physics_budget)$/],
+  ['Diagnostics', /^session_hotspots$/],
+  ['Sound', /^(list_voices|generate_voiceover|analyze_rhythm|check_sound|check_film_sound|detect_silences|preview_audio|remux_audio|sound_find|sound_keep|sound_make|sound_synth)$/],
+  ['Check', /^(audit_mp4_output|verify_ai_edit|get_system_metrics|compare_performance|generate_optimization_report)$/],
   ['Old database, not needed for a film', /^(list_workspaces|create_workspace|list_projects|create_project|scan_external_project|create_video|create_scene|render_video|get_render_status|cancel_render|list_renders|search_components)$/],
 ];
 const OLDER = 'Direct work on a .mdsl file, from the source code';
@@ -21,7 +23,7 @@ const OLDER = 'Direct work on a .mdsl file, from the source code';
 export const familyOf = (tool: string): string => FAMILIES.find(([, is]) => is.test(tool))?.[0] ?? OLDER;
 
 /** What a film needs. The rest waits behind `more_tools` when the person chose the light mode. */
-const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|export|prepare_video|geo)|studio_presets|atelier_(search|use|save|feedback)|get_skill|check_sound|check_film_sound|preview_audio|remux_audio|audit_mp4_output|search_icons|sound_find|sound_keep|analyze_rhythm|study_video|study_picture|search_stock_media|download_media|more_tools)$/;
+export const FOR_A_FILM = /^(project_(list|get|open|create|write|read|preview|render|render_status|remarks|share|export|prepare_video|geo)|studio_presets|atelier_(search|use|save|feedback)|get_skill|check_sound|check_film_sound|preview_audio|remux_audio|audit_mp4_output|search_icons|sound_find|sound_keep|analyze_rhythm|study_video|study_picture|search_stock_media|download_media|more_tools)$/;
 export const isLight = (): boolean => process.env.MDE_OUTILS === 'film';
 
 type Kept = { enable(): void; disable(): void };

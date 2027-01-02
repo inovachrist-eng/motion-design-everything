@@ -14,6 +14,7 @@ pub mod place;
 pub mod plan;
 pub mod prepare;
 pub mod reglage;
+pub mod resilient;
 pub mod version;
 
 /// Where the releases are published.

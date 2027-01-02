@@ -1,8 +1,13 @@
 //! `ms-2d` — pure-Rust 2D vector, mask, and typography renderer (zero Chromium).
 pub mod fonts;
+pub mod overlays;
 pub mod render;
 pub mod spec;
 
+pub use overlays::{
+    compile_overlay, compile_overlays, overlay_icon_path, KaraokeWord, OverlayStep,
+    TextOverlayKind, OVERLAY_ICONS,
+};
 pub use render::{render_frame, Renderer2D};
 pub use spec::{
     ease_value, parse_hex_color, AnimTrack, EvaluatedTransform, Layer2D, LayerAnim, Scene2D,

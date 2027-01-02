@@ -1,3 +1,4 @@
+import { AQUI_OVERLAY_TYPES, getAquiStylePreset } from './aqui-styles.ts';
 import { importsReadByPages } from './scene-page.ts';
 import { filmLengthSec } from './son.ts';
 import { checkUses, placeUses, usesOf } from './scene-use.ts';
@@ -489,6 +490,32 @@ export function validateMdeStrict(rawSpec: MdeProjectSpec, opts: { baseDir?: str
             ? '{"flowDiagram": {"sources": [{"id": "s1", "label": "Input"}], "target": {"id": "t1", "label": "Output"}}}'
             : `{"${missing}": []}`,
       });
+    }
+
+    // 7b. Optional aqui-studio stylePreset / textOverlays validation (100% opt-in)
+    const rawAny = scene as unknown as Record<string, unknown>;
+    if (typeof rawAny.stylePreset === 'string' && rawAny.stylePreset && !getAquiStylePreset(rawAny.stylePreset)) {
+      issues.push({
+        severity: 'warn',
+        code: 'UNKNOWN_STYLE_PRESET',
+        sceneId: scene.id,
+        message: `Unknown stylePreset "${rawAny.stylePreset}" in scene "${scene.id}".`,
+        suggestion: 'Use one of: mots_cles, editorial, podcast, annonce, cinetique, karaoke.',
+      });
+    }
+    if (Array.isArray(rawAny.textOverlays)) {
+      for (const ov of rawAny.textOverlays) {
+        const t = ov && typeof ov === 'object' ? (ov as Record<string, unknown>).type : undefined;
+        if (typeof t !== 'string' || !AQUI_OVERLAY_TYPES.has(t)) {
+          issues.push({
+            severity: 'error',
+            code: 'INVALID_TEXT_OVERLAY_TYPE',
+            sceneId: scene.id,
+            message: `Invalid textOverlays entry type "${String(t)}" in scene "${scene.id}".`,
+            suggestion: 'Use one of: keyword_card, title_card, editorial_block, karaoke_line, step_list, counter, watermark, cut_flash.',
+          });
+        }
+      }
     }
   }
 

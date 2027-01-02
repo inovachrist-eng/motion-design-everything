@@ -149,6 +149,7 @@ pub struct Accueil {
     envoi: Sender<Recu>,
     pub faute: Option<String>,
     cherche: String,
+    pub capture: crate::capture_ui::CaptureUi,
 }
 
 /// Some of them, far apart: the start of a film alone does not tell it.
@@ -328,6 +329,12 @@ impl Accueil {
         let (envoi, recu) = channel();
         let (m, e, c) = (moteur.clone(), envoi.clone(), ctx.clone());
         std::thread::spawn(move || travaille(m, demandes, e, c));
+        let places = moteur.places();
+        let capture = crate::capture_ui::CaptureUi::new(
+            places.data.clone(),
+            places.workspace.clone(),
+            places.tool("ffmpeg"),
+        );
         let a = Self {
             demande,
             recu,
@@ -340,6 +347,7 @@ impl Accueil {
             envoi,
             faute: None,
             cherche: String::new(),
+            capture,
         };
         a.relis();
         a
@@ -444,12 +452,19 @@ impl Accueil {
                     };
                     ui.label(miroite(&mots, 14.0, ctx.input(|i| i.time), t));
                     ctx.request_repaint_after(std::time::Duration::from_millis(40));
-                } else if matches!(&self.fiches, Some(Ok(f)) if !f.is_empty())
-                    && bouton(ui, l("Monter une vidéo de moi", "Edit a video of me"), false, t)
-                    .on_hover_text(l("Choisis-la, ou dépose-la dans la fenêtre", "Choose it, or drop it in the window"))
-                    .clicked()
-                {
-                    voulue = rfd::FileDialog::new().add_filter(l("Vidéos", "Videos"), &VIDEOS).pick_file();
+                } else if matches!(&self.fiches, Some(Ok(f)) if !f.is_empty()) {
+                    if bouton(ui, l("Capturer écran / caméra", "Capture screen / camera"), false, t)
+                        .clicked()
+                    {
+                        self.capture.open_panel();
+                    }
+                    ui.add_space(8.0);
+                    if bouton(ui, l("Monter une vidéo de moi", "Edit a video of me"), false, t)
+                        .on_hover_text(l("Choisis-la, ou dépose-la dans la fenêtre", "Choose it, or drop it in the window"))
+                        .clicked()
+                    {
+                        voulue = rfd::FileDialog::new().add_filter(l("Vidéos", "Videos"), &VIDEOS).pick_file();
+                    }
                 }
                 if matches!(&self.fiches, Some(Ok(f)) if f.len() > 3) {
                     ui.add_space(12.0);
@@ -488,7 +503,7 @@ impl Accueil {
                         ui.add_space(26.0);
                         ui.label(titre(l("Ou pars de…", "Or start from…"), 16.0, t.encre));
                         ui.add_space(10.0);
-                        let un = ((large - 2.0 * 16.0) / 3.0).max(180.0);
+                        let un = ((large - 3.0 * 16.0) / 4.0).max(160.0);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 16.0;
                             if depart(ui, un, style::icone::ECRIRE, l("Une idée", "An idea"), l("Écris-la dans la barre en bas.", "Write it in the bar below."), t) {
@@ -497,10 +512,14 @@ impl Accueil {
                             if depart(ui, un, style::icone::VIDEO, l("Une vidéo de moi", "A video of me"), l("Les silences partent, le motion design vient autour.", "Silences go, motion design comes around."), t) {
                                 voulue = rfd::FileDialog::new().add_filter(l("Vidéos", "Videos"), &VIDEOS).pick_file();
                             }
+                            if depart(ui, un, style::icone::PRISE, l("Capturer écran / caméra", "Capture screen / camera"), l("Enregistre ta prise et importe tes clips.", "Record your take and import your clips."), t) {
+                                self.capture.open_panel();
+                            }
                             if depart(ui, un, style::icone::INSPIRATION, l("Une vidéo que j’aime", "A video I like"), l("L’IA en tire un style pour tes films.", "The AI draws a style for your films."), t) {
                                 guide = Some(Suite::Inspiration);
                             }
                         });
+                        crate::capture_ui::render_accueil_status(ui, &self.capture, t);
                     });
                     return;
                 }
@@ -515,6 +534,8 @@ impl Accueil {
                 }
                 Some(Ok(f)) => f,
             };
+            crate::capture_ui::render_accueil_status(ui, &self.capture, t);
+            ui.add_space(6.0);
             let mots = self.cherche.trim().to_lowercase();
             let montres: Vec<(usize, &Fiche)> = fiches
                 .iter()
@@ -565,6 +586,9 @@ impl Accueil {
             }
             ui.add_space(bas);
         });
+        if let Some(clip) = self.capture.show(&ctx, t) {
+            voulue = Some(clip);
+        }
         if let Some(v) = voulue {
             self.monte(v, &ctx);
         }

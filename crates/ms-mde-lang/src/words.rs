@@ -37,6 +37,7 @@ pub const DIRECTION: &[&str] = &[
     "soundtrack",
     "strictMotionRules",
     "strictSync",
+    "stylePreset",
     "syncMode",
     "theme",
     "voice",
@@ -155,6 +156,15 @@ pub fn to_engine(root: &mut Value) -> Done {
     if let Some(Value::Obj(direction)) = root.get_mut("direction") {
         if let Some((_, g)) = direction.iter_mut().find(|(k, _)| k == "genre") {
             word(g, "genre", "direction.genre", "genre", &mut done);
+        }
+        if let Some((_, sp)) = direction.iter_mut().find(|(k, _)| k == "stylePreset") {
+            word(
+                sp,
+                "stylePreset",
+                "direction.stylePreset",
+                "stylePreset",
+                &mut done,
+            );
         }
         // A setting the engines do not read would be lost in silence (`images 30` instead of `fps 30`).
         for (k, _) in direction.iter() {

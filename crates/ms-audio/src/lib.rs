@@ -1,6 +1,8 @@
 pub mod analyze;
 pub mod decode;
 pub mod master;
+pub mod sfx_bank;
+pub mod silence;
 
 pub use analyze::{
     analyze_fft_file, analyze_fft_pcm, analyze_file, analyze_pcm, AudioAnalysis, FftFrame,
@@ -8,6 +10,18 @@ pub use analyze::{
 };
 pub use decode::{decode_file, AudioPcm};
 pub use master::{master_file, master_pcm, write_wav, MasterOptions, MasterResult};
+pub use sfx_bank::{
+    auto_name_recipe, is_pitch_flexible, pick_variant, recipe_fingerprint, recipe_similarity,
+    render_recipe, render_sfx, render_sfx_pitched, sanitize_recipe, sfx_info, variant_count,
+    write_sfx_wav, NamedSound, RecipeLine, RenderedSfx, SfxInfo, SoundRecipe, BUILTIN_SFX,
+    NAMED_SOUNDS, SR,
+};
+pub use silence::{
+    analyze_silences_file, analyze_silences_pcm, compute_energy_db, compute_kept_intervals,
+    detect_active_voice, equalize_voice_level, extract_speech_segments, is_in_intervals,
+    kept_duration, merge_intervals, montage_to_take_time, silence_gaps, subtract_intervals,
+    take_to_montage_time, SilenceOptions, SilenceReport, STEP_SEC,
+};
 
 #[cfg(test)]
 mod tests {

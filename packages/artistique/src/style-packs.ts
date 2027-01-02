@@ -1,3 +1,4 @@
+import { AQUI_STYLE_PACKS } from './aqui-styles.ts';
 import type { ArtistiqueTheme, TransitionType } from './types.ts';
 
 export interface StylePackSpec {
@@ -250,6 +251,7 @@ export const STYLE_PACKS: StylePackSpec[] = [
     },
     safeZone: { top: 64, right: 96, bottom: 64, left: 96 },
   },
+  ...AQUI_STYLE_PACKS,
 ];
 
 export function listStylePacks(): Array<{

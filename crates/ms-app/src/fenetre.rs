@@ -1544,12 +1544,50 @@ impl eframe::App for Fenetre {
                 self.bas(&ctx, place, &t);
             }
             Page::Atelier => {
-                let suite = self.atelier.page(ui, !self.espaces.is_empty(), &t);
-                if let Some(atelier::Suite::Utilise(mots)) = suite {
-                    if let Some(e) = self.espaces.get_mut(self.ici) {
-                        e.barre.saisie = mots;
+                let active_details = self.espace().map(|e| {
+                    let mut card = crate::projet_pages::ProjectDetailsCard::new(
+                        e.film.clone(),
+                        e.ecran.film.titre.clone(),
+                        e.ecran.film.fichier.to_string_lossy().into_owned(),
+                    );
+                    card.shot_count = e.ecran.film.plans.len();
+                    card.duration_sec = e.ecran.film.duree();
+                    let etat = self.suivi.etat();
+                    if let Some(r) = etat.rendu(&e.film) {
+                        card.render_status = crate::projet_pages::ProjectRenderStatus::Running {
+                            progress_pct: r.progress,
+                        };
+                    } else if let Some(r) = etat.faite(&e.film) {
+                        card.render_status = crate::projet_pages::ProjectRenderStatus::Done {
+                            output_name: r.output_name.clone(),
+                        };
                     }
-                    self.va(Page::Creation);
+                    card
+                });
+                self.atelier.set_project_details(active_details);
+                let suite = self.atelier.page(ui, !self.espaces.is_empty(), &t);
+                match suite {
+                    Some(atelier::Suite::Utilise(mots)) => {
+                        if let Some(e) = self.espaces.get_mut(self.ici) {
+                            e.barre.saisie = mots;
+                        }
+                        self.va(Page::Creation);
+                    }
+                    Some(atelier::Suite::OuvreProjet(path)) => {
+                        let p = PathBuf::from(path);
+                        let title = p
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("Film")
+                            .to_owned();
+                        self.ouvre(&ctx, &p, &title, vec![]);
+                    }
+                    Some(atelier::Suite::EtudieProjet(path)) => {
+                        self.inspiration
+                            .importe(Source::Fichier(PathBuf::from(path)), &ctx);
+                        self.va(Page::Inspiration);
+                    }
+                    None => {}
                 }
             }
             Page::Voix => {

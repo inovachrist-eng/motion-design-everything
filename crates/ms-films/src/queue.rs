@@ -370,6 +370,17 @@ impl RenderQueue {
         Ok(rows.iter().map(to_render).collect())
     }
 
+    /// Persists a montage cut plan in the film folder before rendering.
+    pub async fn apply_montage_cuts(
+        &self,
+        film_id: &str,
+        timeline: &crate::montage::MontageTimeline,
+    ) -> Result<PathBuf, CoreError> {
+        let entry = self.library.entry(film_id).await?;
+        crate::montage::save_montage_cuts(&entry.dir, timeline)
+            .map_err(|e| CoreError::Internal(format!("montage cuts: {e}")))
+    }
+
     async fn get(&self, id: &str) -> Result<Render, CoreError> {
         sqlx::query("SELECT * FROM film_renders WHERE id = ?")
             .bind(id)

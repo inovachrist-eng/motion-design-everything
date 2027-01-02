@@ -19,6 +19,10 @@ members = [
     "crates/ms-style",
     "crates/ms-audio",
     "crates/ms-2d",
+    "crates/ms-uv-atlas",
+    "crates/ms-scene-proof",
+    "crates/ms-procedural-world",
+    "crates/ms-physics",
 ]
 
 [workspace.package]

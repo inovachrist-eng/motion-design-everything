@@ -13,6 +13,7 @@
 # A layer, in any scene.
 [direction]
 genre genre =genre
+stylePreset stylePreset =stylePreset
 
 [values genre]
 tutorial tutorial
@@ -27,6 +28,14 @@ lesson lesson
 trailer trailer
 event event
 ambient ambient
+
+[values stylePreset]
+mots_cles mots_cles
+editorial editorial
+podcast podcast
+annonce annonce
+cinetique cinetique
+karaoke karaoke
 
 [layer]
 place place =place
@@ -57,6 +66,31 @@ text text
 shape shape
 mask mask
 group group
+text-overlay text-overlay
+scene-layout scene-layout
+
+[text-overlay]
+kind kind
+text text
+subtitle subtitle
+accent accent
+color color
+bg bg
+icon icon
+start start
+end end
+steps steps
+value value
+suffix suffix
+words words
+position position
+
+[scene-layout]
+format format
+mode mode
+background background
+zoom zoom
+cursor cursor
 
 [group]
 x x
@@ -177,6 +211,47 @@ grain grain
 vignette vignette
 maskBehind mask_behind
 shutterAngle shutter_angle
+proof proof {proof}
+procedural procedural {procedural}
+physics physics {physics}
+materialBsdf material_bsdf {materialBsdf}
+hdrPost hdr_post {hdrPost}
+
+[proof]
+seed seed
+maxTriangles max_triangles
+maxSamples max_samples
+maxFrames max_frames
+samples samples
+
+[procedural]
+kind kind
+seed seed
+resolution resolution
+scale scale
+amplitude amplitude
+
+[physics]
+cloth cloth
+strand strand
+fluid fluid
+substeps substeps
+seed seed
+
+[materialBsdf]
+preset preset
+albedo albedo
+roughness roughness
+metallic metallic
+ior ior
+clearcoat clearcoat
+wetness wetness
+
+[hdrPost]
+ev100 ev100
+toneMapper tone_mapper
+bloomIntensity bloom_intensity
+bloomScatter bloom_scatter
 
 [view]
 position position
@@ -247,6 +322,7 @@ anchor ancre =anchor
 pivot pivot
 plane plan =plane
 holes trous
+autoUv auto_uv
 
 [repeat]
 count nombre

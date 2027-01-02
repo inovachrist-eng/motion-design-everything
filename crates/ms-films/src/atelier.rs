@@ -21,6 +21,8 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const JOURNAL: &str = "journal.jsonl";
+const STUDIO_STATE: &str = "studio-state.json";
+const STUDIO_STATE_TMP: &str = "studio-state.json.tmp";
 const VERSIONS: &str = "versions";
 const MAX_FILES: usize = 60;
 const MAX_BYTES: u64 = 64 << 20;
@@ -94,6 +96,49 @@ const SURE: f64 = 0.8;
 const SAID: &str = "mots : ";
 /// A long demand is not worse than a short one: beyond this many words, more words cost nothing.
 const ENOUGH_WORDS: usize = 5;
+
+fn default_active_tab() -> String {
+    "objets".into()
+}
+fn default_preview_mode() -> String {
+    "auto".into()
+}
+
+/// Persisted UI state of the Studio view (stored atomically in `studio-state.json`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StudioViewState {
+    #[serde(default = "default_active_tab")]
+    pub active_tab: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_item_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_project_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_style_id: Option<String>,
+    #[serde(default = "default_preview_mode")]
+    pub preview_mode: String,
+    #[serde(default)]
+    pub show_details: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_study_path: Option<String>,
+    #[serde(default)]
+    pub updated_at_ms: u64,
+}
+
+impl Default for StudioViewState {
+    fn default() -> Self {
+        Self {
+            active_tab: default_active_tab(),
+            selected_item_id: None,
+            selected_project_id: None,
+            active_style_id: None,
+            preview_mode: default_preview_mode(),
+            show_details: false,
+            last_study_path: None,
+            updated_at_ms: 0,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Line {
@@ -547,6 +592,47 @@ impl Atelier {
 
     fn invalidate(&self) {
         *self.cache.write().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    /// Path of the persisted Studio view state file at the atelier root.
+    pub fn studio_state_path(&self) -> PathBuf {
+        self.root.join(STUDIO_STATE)
+    }
+
+    /// Loads the persisted Studio view state from `studio-state.json`.
+    /// Returns defaults if the file is missing or unreadable.
+    pub fn load_studio_state(&self) -> StudioViewState {
+        let path = self.studio_state_path();
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<StudioViewState>(&raw).ok())
+            .unwrap_or_default()
+    }
+
+    /// Saves the Studio view state atomically (`studio-state.json.tmp` → `studio-state.json`).
+    pub fn save_studio_state(&self, state: &StudioViewState) -> Result<(), CoreError> {
+        let _turn = self.writing.lock().unwrap();
+        std::fs::create_dir_all(&self.root).map_err(io("create atelier folder"))?;
+        let mut to_write = state.clone();
+        if to_write.updated_at_ms == 0 {
+            to_write.updated_at_ms = now_ms();
+        }
+        let json = serde_json::to_string_pretty(&to_write)
+            .map_err(|e| CoreError::Internal(format!("atelier, serialize studio state: {e}")))?;
+        let tmp = self.root.join(STUDIO_STATE_TMP);
+        let dst = self.root.join(STUDIO_STATE);
+        {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&tmp).map_err(io("create studio state tmp"))?;
+            f.write_all(json.as_bytes())
+                .map_err(io("write studio state tmp"))?;
+            f.sync_all().map_err(io("sync studio state tmp"))?;
+        }
+        if let Err(e) = std::fs::rename(&tmp, &dst) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(io("rename studio state")(e));
+        }
+        Ok(())
     }
 
     /// Reads the projects again when they changed: this is how the memory fills.
@@ -2126,5 +2212,47 @@ mod tests {
             words_of("Un showreel de 15 secondes, une minute"),
             BTreeSet::from(["showreel".to_owned()])
         );
+    }
+
+    #[test]
+    fn studio_view_state_roundtrip_and_atomic_write() {
+        let (root, a, _) = make();
+        let initial = a.load_studio_state();
+        assert_eq!(initial, StudioViewState::default());
+        assert_eq!(initial.active_tab, "objets");
+        assert_eq!(initial.preview_mode, "auto");
+        assert!(!initial.show_details);
+
+        let saved = StudioViewState {
+            active_tab: "reseau".into(),
+            selected_item_id: Some("warm-night".into()),
+            selected_project_id: Some("film-alpha".into()),
+            active_style_id: Some("morning-paper".into()),
+            preview_mode: "hd".into(),
+            show_details: true,
+            last_study_path: Some("refs/demo.mp4".into()),
+            updated_at_ms: 1_700_000_000_000,
+        };
+        a.save_studio_state(&saved).unwrap();
+        assert!(a.root.join(STUDIO_STATE).is_file());
+        assert!(!a.root.join(STUDIO_STATE_TMP).exists());
+        assert_eq!(a.load_studio_state(), saved);
+
+        // Overwrite atomically with updated values and auto timestamp when 0.
+        let updated = StudioViewState {
+            active_tab: "mises".into(),
+            preview_mode: "proxy".into(),
+            show_details: false,
+            updated_at_ms: 0,
+            ..saved
+        };
+        a.save_studio_state(&updated).unwrap();
+        let reloaded = a.load_studio_state();
+        assert_eq!(reloaded.active_tab, "mises");
+        assert_eq!(reloaded.preview_mode, "proxy");
+        assert!(!reloaded.show_details);
+        assert!(reloaded.updated_at_ms > 0);
+        assert!(!a.root.join(STUDIO_STATE_TMP).exists());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

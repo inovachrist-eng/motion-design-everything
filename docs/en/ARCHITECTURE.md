@@ -68,3 +68,11 @@ At startup, an interrupted render takes back its place in the queue. The number 
 
 - **Session profiling API**: `GET /api/sessions/{id}/folded` and `GET /api/sessions/{id}/ai-pack` accept `?scope=app|system|all` to separate application stacks from UI/windowing stacks (`docs/OBSERVABILITY.md`).
 - **Startup update rollback hook (`crates/ms-runtime`)**: before opening the window, `main.rs` calls `ms_maj::place::marque_tentative_ou_restaure` on the packaged install directory so a failed first boot after an update rolls back automatically to `.ancien` on the next launch (see [`docs/en/architecture/updates.md`](architecture/updates.md)).
+- **0.7.8 audio, capture, montage, overlay & verification modules**:
+  - `crates/ms-audio/src/silence.rs` (`ms-audio silences`) and `crates/ms-audio/src/sfx_bank.rs` (`ms-audio sfx`).
+  - `crates/ms-films/src/capture.rs` (capture sessions, clip import via `library::bring`, `CreatorProfile`) and `crates/ms-films/src/montage.rs` (`MontageTimeline`, `RenderQueue::apply_montage_cuts`), plus `StudioViewState` persistence in `crates/ms-films/src/atelier.rs`.
+  - `crates/ms-2d/src/overlays.rs` (native text overlay compilation) and `crates/ms-style/src/presets.rs` (6 video style presets).
+  - `crates/ms-scene/src/overlay_bridge.rs` (vertical/horizontal layout geometry and `CursorFollower`).
+  - `crates/ms-uv-atlas` (native Rust automatic UV atlas crate: crease-aware seams, low-stretch flattening, compact packing, and `ms-uv-atlas` CLI), wired into `ms-scene` behind the optional `uv-atlas` feature and exposed via `POST /api/uv-atlas` (`crates/ms-api`).
+  - `crates/ms-scene-proof`, `crates/ms-procedural-world`, and `crates/ms-physics` (deterministic pre-render proof/digest validator, procedural fields/SDF/heightmap/sea/shore catalog & evaluator, and cloth/strand/fluid budget estimator & solvers), exposed via `POST /api/scene-proof`, `GET /api/procedural/primitives`, and `POST /api/physics/budget` (`crates/ms-api`), alongside native `ms-scene` modules (`machine`, `bvh`, `mesh_gen`, `sampling`, `bsdf`, `hdr_post`, `motion_flow`).
+  - `crates/ms-agents/src/verify.rs` (balanced JSON extraction, AI edit plan guardrails, offline self-check, local skill discovery, optional `AuthProvider` / `ShareService` traits).

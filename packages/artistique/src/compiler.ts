@@ -1,3 +1,4 @@
+import { renderAquiOverlayRuntimeHtml, type TextOverlaySpec } from './aqui-styles.ts';
 import { pathToFileURL } from 'node:url';
 import {
   buildArchetypeRuntimeJs,
@@ -344,6 +345,31 @@ function renderCodeLines(lines: string[]): string {
  * - Syntax highlighting + line numbers, readable bar chart labels, intentional browser-tour waypoints.
  * - Voice-beat-synced card reveals and synchronized captions driven by TTS timing metadata.
  */
+function collectAquiOverlays(scene: ArtistiqueSceneSpec): TextOverlaySpec[] {
+  const direct = Array.isArray(scene.textOverlays) ? (scene.textOverlays as unknown as TextOverlaySpec[]) : [];
+  const fromLayers: TextOverlaySpec[] = [];
+  for (const layer of scene.layers ?? []) {
+    if (layer?.use !== 'text-overlay') continue;
+    const p = (layer.props ?? {}) as Record<string, unknown>;
+    const timing = layer as { de?: unknown; a?: unknown; from?: unknown; to?: unknown };
+    const type = String(p.kind ?? p.type ?? 'keyword_card') as TextOverlaySpec['type'];
+    const rawStart = timing.de ?? timing.from ?? p.start;
+    const rawEnd = timing.a ?? timing.to ?? p.end;
+    const startSec = typeof rawStart === 'number' ? rawStart : 0;
+    const endSec = typeof rawEnd === 'number' ? rawEnd : startSec + 2;
+    fromLayers.push({
+      type,
+      startSec,
+      endSec,
+      ...(typeof p.text === 'string' ? { text: p.text } : {}),
+      ...(typeof p.subtitle === 'string' ? { subtitle: p.subtitle } : {}),
+      ...(typeof p.icon === 'string' ? { icon: p.icon } : {}),
+      ...(Array.isArray(p.words) ? { words: p.words as TextOverlaySpec['words'] } : {}),
+    } as TextOverlaySpec);
+  }
+  return [...direct, ...fromLayers];
+}
+
 export function compileSceneHtml(
   scene: ArtistiqueSceneSpec,
   opts: {
@@ -368,6 +394,7 @@ export function compileSceneHtml(
     shikiMap?: Record<string, string>;
     audioRms?: number[];
     fps?: number;
+    stylePreset?: string;
   },
 ): string {
   const { width, height } = getDimensions(opts.format);
@@ -789,6 +816,11 @@ export function compileSceneHtml(
   <div class="art-stage relative flex flex-col justify-center w-full h-full ${opts.format === '16:9' ? 'px-24 pb-24 pt-12' : 'px-14 pb-28 pt-16'}">
     ${bgRendered.html}
     ${bodyContent}
+    ${renderAquiOverlayRuntimeHtml(
+      collectAquiOverlays(scene),
+      scene.cutFlash,
+      scene.stylePreset ?? opts.stylePreset,
+    ).html}
 
     ${
       showCaptions && sentenceCues.length > 0
@@ -956,6 +988,11 @@ export function compileSceneHtml(
     ${physicsRuntimeJs}
     ${motionBlurRuntimeJs}
     ${regRuntime}
+    ${renderAquiOverlayRuntimeHtml(
+      collectAquiOverlays(scene),
+      scene.cutFlash,
+      scene.stylePreset ?? opts.stylePreset,
+    ).js}
 
     if (document.querySelectorAll('.art-voxel').length > 0) {
       tl.from('.art-voxel', { y: -90, opacity: 0, duration: 0.45, stagger: 0.12, ease: 'power3.out' }, 0.15);
@@ -1016,6 +1053,7 @@ export function compileSceneHtml(
       if (typeof updateRiveActors === "function") updateRiveActors(t);
       if (typeof updateCharacterStage === "function") updateCharacterStage(t);
       if (typeof updateVideoOverlay === "function") updateVideoOverlay(t);
+      if (typeof updateAquiOverlays === "function") updateAquiOverlays(t);
       if (typeof updateDonutBreakdown === "function") updateDonutBreakdown(t);
       if (typeof updateMetaphorDiagram === "function") updateMetaphorDiagram(t);
       ${hasSpatial3D ? 'if (typeof updateSpatial3D === "function") updateSpatial3D(t);' : ''}

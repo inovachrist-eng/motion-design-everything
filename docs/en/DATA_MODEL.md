@@ -59,3 +59,9 @@
 The person's remarks are in the film's folder (`retours.json`), not in the database: they travel with it.
 
 The films themselves are not in the database: the project folder is the only truth.
+
+## Media library (migration 0007)
+
+| Table | Role |
+| --- | --- |
+| `media_assets` | Imported and captured media metadata per project (`id`, `project_id`, `kind`, `filename`, `rel_path`, `sha256`, `size_bytes`, `duration_sec`, `width`, `height`, `has_video`, `has_audio`, `source_kind`, `created_at`), indexed on `(project_id, sha256)` (`crates/ms-db/src/media.rs`) |

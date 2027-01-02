@@ -1,0 +1,10 @@
+[package]
+name = "ms-physics"
+version.workspace = true
+edition.workspace = true
+description = "Deterministic cloth, strand, and grid fluid secondary physics with budget estimation"
+
+[dependencies]
+glam = { version = "0.30", features = ["bytemuck"] }
+serde = { workspace = true }
+serde_json = { workspace = true }

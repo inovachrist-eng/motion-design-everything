@@ -2,7 +2,7 @@
 
 `film.mdsl` is the only source of a film, compiled by Motion Studio. Keywords, settings, and values are English (`scene`, `layer`, `object`, `let`, `for`, `ground`, `material`, `lacquer`; see [settings.md](settings.md)). **JSON is refused** (quoted keys/colons error with line). `film.json` is generated internally: never write or read it.
 
-Generated references: keywords/enums in [ref-mdsl.md](ref-mdsl.md); WGSL shader signatures in [ref-wgsl.md](ref-wgsl.md).
+Generated references: keywords/enums in [ref-mdsl.md](ref-mdsl.md); WGSL shader signatures in [ref-wgsl.md](ref-wgsl.md). `0.7.8`: `direction.stylePreset` (`mots_cles`, `editorial`, `podcast`, `annonce`, `cinetique`, `karaoke`), `layer text-overlay`, `layer scene-layout`, and procedural SFX cues (`pop`, `tic`, `boum`, `souffle`, `basse`, `impact`, `ding`, `declic`) are supported.
 
 ## Start here
 

@@ -85,14 +85,7 @@ pub fn modele(chemin: &Path) -> Result<Vec<Morceau>, String> {
                 .read_tex_coords(0)
                 .map(|u| u.into_f32().collect())
                 .unwrap_or_default();
-            let mut maille = Maille {
-                i,
-                ..Default::default()
-            };
-            for (k, p) in points.iter().enumerate() {
-                let u = uv.get(k).copied().unwrap_or_default();
-                maille.sommet(*p, normales[k], vec2(u[0], 1. - u[1]), 0);
-            }
+            let maille = build_primitive_maille(&points, &normales, &i, &uv);
             let mat = p.material();
             let pbr = mat.pbr_metallic_roughness();
             let c = pbr.base_color_factor();
@@ -164,6 +157,72 @@ pub fn modele(chemin: &Path) -> Result<Vec<Morceau>, String> {
         .flat_map(|m| &mut m.maille.s)
         .for_each(|s| s.p = ((Vec3::from(s.p) - pied) * k).into());
     Ok(out)
+}
+
+fn build_primitive_maille(
+    points: &[Vec3],
+    normales: &[Vec3],
+    indices: &[u32],
+    uv: &[[f32; 2]],
+) -> Maille {
+    #[cfg(feature = "uv-atlas")]
+    if uv.is_empty() && !points.is_empty() && indices.len() >= 3 {
+        let input = ms_uv_atlas::UvMeshInput {
+            positions: points
+                .iter()
+                .map(|p| [p.x as f64, p.y as f64, p.z as f64])
+                .collect(),
+            indices: indices.to_vec(),
+            normals: Some(
+                normales
+                    .iter()
+                    .map(|n| [n.x as f64, n.y as f64, n.z as f64])
+                    .collect(),
+            ),
+            forced_seams: Vec::new(),
+            face_groups: Vec::new(),
+        };
+        if let Ok(atlas) =
+            ms_uv_atlas::generate_uv_atlas(&input, &ms_uv_atlas::UvAtlasConfig::default())
+        {
+            if atlas.face_uvs.len() == indices.len() / 3 {
+                let mut maille = Maille::default();
+                let mut remap: std::collections::HashMap<(u32, u32), u32> =
+                    std::collections::HashMap::with_capacity(atlas.uvs.len());
+                for (fi, uv_tri) in atlas.face_uvs.iter().enumerate() {
+                    let base = fi * 3;
+                    for c in 0..3 {
+                        let pi = indices[base + c];
+                        let ui = uv_tri[c];
+                        let out_idx = *remap.entry((pi, ui)).or_insert_with(|| {
+                            let next = maille.s.len() as u32;
+                            let uv_coord =
+                                atlas.uvs.get(ui as usize).copied().unwrap_or([0.0, 0.0]);
+                            maille.sommet(
+                                points[pi as usize],
+                                normales[pi as usize],
+                                vec2(uv_coord[0] as f32, 1. - uv_coord[1] as f32),
+                                0,
+                            );
+                            next
+                        });
+                        maille.i.push(out_idx);
+                    }
+                }
+                return maille;
+            }
+        }
+    }
+
+    let mut maille = Maille {
+        i: indices.to_vec(),
+        ..Default::default()
+    };
+    for (k, p) in points.iter().enumerate() {
+        let u = uv.get(k).copied().unwrap_or_default();
+        maille.sommet(*p, normales[k], vec2(u[0], 1. - u[1]), 0);
+    }
+    maille
 }
 
 fn rgba(d: &gltf::image::Data) -> Option<Image> {

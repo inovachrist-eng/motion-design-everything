@@ -2,8 +2,15 @@
 
 pub mod essai;
 pub mod mouvement;
+pub mod presets;
 pub mod style;
 pub mod verre;
+
+pub use presets::{
+    builtin_video_styles, find_video_style, sanitize_video_style, CutTransition, FontChoice,
+    HighlightStyle, MomentKind, StyleColors, StyleImageGrade, StyleSounds, TextMode, TextPosition,
+    VideoStylePreset, DEFAULT_VIDEO_STYLE_ID,
+};
 
 /// How every window asks for the graphics card.
 pub fn reglages(vues: eframe::egui::ViewportBuilder) -> eframe::NativeOptions {

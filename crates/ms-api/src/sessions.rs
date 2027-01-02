@@ -8,10 +8,11 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use ms_metrics::{
     build_ai_pack_scoped, diff_sessions, get_or_generate_svg, list_sessions,
-    read_session_folded_scoped, read_session_log, read_session_meta, resolve_session_dir,
-    FoldedMode, FoldedScope,
+    read_session_diagnostics, read_session_folded_scoped, read_session_hotspots, read_session_log,
+    read_session_meta, resolve_session_dir, FoldedMode, FoldedScope, HotspotReport, LogDiagnostics,
+    SessionMeta,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 pub fn routes() -> Router<AppState> {
@@ -21,6 +22,8 @@ pub fn routes() -> Router<AppState> {
         .route("/sessions/{id}", get(api_get_session))
         .route("/sessions/{id}/log", get(api_get_log))
         .route("/sessions/{id}/folded", get(api_get_folded))
+        .route("/sessions/{id}/hotspots", get(api_get_hotspots))
+        .route("/sessions/{id}/diagnostics", get(api_get_diagnostics))
         .route("/sessions/{id}/flamegraph.svg", get(api_get_svg))
         .route("/sessions/{id}/ai-pack", get(api_get_ai_pack))
         .route("/sessions/{id}/open-folder", post(api_open_folder))
@@ -103,6 +106,52 @@ async fn api_get_folded(
             "folded": text,
         }))
         .into_response(),
+        Err(e) => bad(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct ScopeQuery {
+    #[serde(default)]
+    scope: Option<String>,
+}
+
+#[derive(Serialize)]
+struct HotspotsResponse {
+    meta: SessionMeta,
+    #[serde(flatten)]
+    report: HotspotReport,
+}
+
+#[derive(Serialize)]
+struct DiagnosticsResponse {
+    meta: SessionMeta,
+    diagnostics: LogDiagnostics,
+}
+
+async fn api_get_hotspots(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<ScopeQuery>,
+) -> Response {
+    let scope = FoldedScope::from_query(q.scope.as_deref());
+    let meta = match read_session_meta(&s.logs_dir, &id) {
+        Ok(m) => m,
+        Err(e) => return bad(e),
+    };
+    match read_session_hotspots(&s.logs_dir, &id, scope) {
+        Ok(report) => Json(HotspotsResponse { meta, report }).into_response(),
+        Err(e) => bad(e),
+    }
+}
+
+async fn api_get_diagnostics(State(s): State<AppState>, Path(id): Path<String>) -> Response {
+    let meta = match read_session_meta(&s.logs_dir, &id) {
+        Ok(m) => m,
+        Err(e) => return bad(e),
+    };
+    match read_session_diagnostics(&s.logs_dir, &id) {
+        Ok(diagnostics) => Json(DiagnosticsResponse { meta, diagnostics }).into_response(),
         Err(e) => bad(e),
     }
 }

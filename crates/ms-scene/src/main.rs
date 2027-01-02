@@ -24,8 +24,86 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+#[cfg(feature = "uv-atlas")]
+fn run_uv_atlas_cmd(args: &[String]) -> Result<(), String> {
+    let mut input_path: Option<String> = None;
+    let mut config = ms_uv_atlas::UvAtlasConfig::default();
+    let mut k = 0;
+    while k < args.len() {
+        match args[k].as_str() {
+            "--input" | "-i" if k + 1 < args.len() => {
+                input_path = Some(args[k + 1].clone());
+                k += 2;
+            }
+            "--preset" if k + 1 < args.len() => {
+                config.preset = ms_uv_atlas::UvPreset::from_name(&args[k + 1])?;
+                k += 2;
+            }
+            "--margin" if k + 1 < args.len() => {
+                config.margin_px = args[k + 1]
+                    .parse::<u32>()
+                    .map_err(|e| format!("--margin invalide : {e}"))?;
+                k += 2;
+            }
+            "--resolution" if k + 1 < args.len() => {
+                config.resolution = args[k + 1]
+                    .parse::<u32>()
+                    .map_err(|e| format!("--resolution invalide : {e}"))?;
+                k += 2;
+            }
+            "--front" if k + 1 < args.len() => {
+                config.front_axis = Some(args[k + 1].clone());
+                k += 2;
+            }
+            "--no-weld" => {
+                config.weld_positions = false;
+                k += 1;
+            }
+            "--compact" => {
+                config.compact_output = true;
+                k += 1;
+            }
+            "--help" | "-h" => {
+                println!(
+                    "moteur-3d uv-atlas [--input <file>] [--preset balanced|fewer-islands|low-stretch|compact] [--margin <px>] [--resolution <px>] [--front <axis>] [--no-weld] [--compact]"
+                );
+                return Ok(());
+            }
+            other => return Err(format!("option uv-atlas inconnue ou incomplète : {other}")),
+        }
+    }
+    let payload = match input_path {
+        Some(path) => std::fs::read_to_string(&path).map_err(|e| format!("{path} : {e}"))?,
+        None => {
+            let mut s = String::new();
+            std::io::stdin()
+                .read_to_string(&mut s)
+                .map_err(|e| e.to_string())?;
+            s
+        }
+    };
+    let mesh: ms_uv_atlas::UvMeshInput =
+        serde_json::from_str(&payload).map_err(|e| format!("maillage JSON illisible : {e}"))?;
+    let output = ms_uv_atlas::generate_uv_atlas(&mesh, &config)?;
+    let encoded = if config.compact_output {
+        serde_json::to_string(&output)
+    } else {
+        serde_json::to_string_pretty(&output)
+    }
+    .map_err(|e| e.to_string())?;
+    println!("{encoded}");
+    Ok(())
+}
+
 fn lance() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(feature = "uv-atlas")]
+    if matches!(
+        args.first().map(String::as_str),
+        Some("uv-atlas") | Some("--uv-atlas")
+    ) {
+        return run_uv_atlas_cmd(&args[1..]);
+    }
     const SEULS: &[&str] = &["--liste", "--carte", "--sert", "--verifie"];
     const AVEC: &[&str] = &[
         "--scene", "--vers", "--t", "--duree", "--taille", "--lieu", "--fps", "--calque",
@@ -72,7 +150,25 @@ fn lance() -> Result<(), String> {
         std::io::stdin()
             .read_to_string(&mut s)
             .map_err(|e| e.to_string())?;
-        return Prete::lire(&s, 5.).map(|_| ());
+        let taille = lu("--taille").unwrap_or("1920x1080".into());
+        let (l, h) = taille
+            .split_once('x')
+            .and_then(|(l, h)| Some((l.parse::<u32>().ok()?, h.parse::<u32>().ok()?)))
+            .ok_or("--taille s'écrit 1920x1080")?;
+        let duree = nombre("--duree", 5.)?;
+        let fps = nombre("--fps", 30.)?;
+        let frames = (duree * fps).round().max(1.) as u32;
+        let prete = Prete::lire(&s, duree)?;
+        let report = prete.scene.verify_proof(l, h, frames);
+        if !report.ok {
+            let details: Vec<String> = report
+                .violations
+                .iter()
+                .map(|v| format!("{}: {}", v.code, v.message))
+                .collect();
+            return Err(format!("preuve de scène invalide : {}", details.join("; ")));
+        }
+        return Ok(());
     }
     if a("--liste") {
         let formes: serde_json::Map<String, Value> = formes::FORMES

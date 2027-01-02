@@ -118,6 +118,12 @@ Three doors, a single chat:
 | **On this PC** | Nothing | LM Studio, Ollama | Same shape as OpenAI, local address |
 
 - A model that cannot call tools cannot make a film: it is shown as such, not hidden.
+
+## 0.7.8 additions
+
+- **Capture & clip import (`crates/ms-app/src/capture_ui.rs`, `accueil.rs`)**: screen/camera capture panel wired to `ms_films::capture::CaptureSession`, FFmpeg device discovery, interrupted-take recovery, clip import, and `CreatorProfile`.
+- **Timeline silence zones (`crates/ms-app/src/frise.rs`, `ecran.rs`)**: renders detected silence spans on the Voice track with a `Silences` toggle wired to `ms_films::montage`.
+- **Project details & live preview sync (`crates/ms-app/src/projet_pages.rs`, `atelier.rs`, `fenetre.rs`)**: `ProjectDetailsCard`, `LivePreviewSync` (`Proxy` / `Auto` / `Hd`), and automatic `StudioViewState` persistence in `studio-state.json`.
 - A key is typed in the application and goes into the Windows vault. Never in a file, a journal or a film.
 - The application never asks for, reads or keeps a password or a subscription token. Anthropic [forbids](https://code.claude.com/docs/en/legal-and-compliance) third-party software from offering the claude.ai connection, or from sending requests through a subscription, without an agreement. Reread on 29 December 2026: the direct door for Claude, written and working up to the sign-in, was therefore removed before 0.5.0. Claude works here with a key. With a subscription, the person keeps their own Claude Code, connected from the Settings through the MCP server. If Anthropic agrees one day, the code is in the history: `git show caa662e:crates/ms-agents/src/claude.rs`.
 - Antigravity: `agy acp` starts it in the application, and `agy mcp add` gives it Motion Studio's tools from outside.

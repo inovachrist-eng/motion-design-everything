@@ -2970,6 +2970,10 @@ dependencies = [
  "ms-films",
  "ms-mde-lang",
  "ms-metrics",
+ "ms-physics",
+ "ms-procedural-world",
+ "ms-scene-proof",
+ "ms-uv-atlas",
  "ms-worker-host",
  "serde",
  "serde_json",
@@ -3064,6 +3068,7 @@ dependencies = [
  "dirs",
  "hex",
  "image",
+ "ms-audio",
  "ms-core",
  "ms-db",
  "ms-mde-lang",
@@ -3117,6 +3122,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ms-physics"
+version = "0.7.7"
+dependencies = [
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ms-procedural-world"
+version = "0.7.7"
+dependencies = [
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ms-runtime"
 version = "0.7.7"
 dependencies = [
@@ -3147,10 +3170,24 @@ dependencies = [
  "image",
  "ms-2d",
  "ms-mde-lang",
+ "ms-physics",
+ "ms-procedural-world",
+ "ms-scene-proof",
+ "ms-uv-atlas",
  "pollster 0.4.0",
  "serde",
  "serde_json",
  "wgpu",
+]
+
+[[package]]
+name = "ms-scene-proof"
+version = "0.7.7"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -3161,6 +3198,14 @@ dependencies = [
  "image",
  "ms-core",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "ms-uv-atlas"
+version = "0.7.7"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -56,7 +56,7 @@ fn generate_mdsl_ref() -> String {
     let w = words::words();
     let mut out = String::from(HEADER);
     out.push_str("# MDSL Compiler Reference\n\n");
-    out.push_str("Auto-generated from `crates/ms-mde-lang` and `schemas/mdsl-words.txt`. See [film-mdsl.md](film-mdsl.md) for usage examples and [settings.md](settings.md) for runtime behavior.\n\n");
+    out.push_str("Generated from `ms-mde-lang` & `mdsl-words.txt`. See [film-mdsl.md](film-mdsl.md), [settings.md](settings.md).\n\n");
 
     out.push_str("## Keywords by Scope\n\n");
     out.push_str("| Scope | Keywords |\n| --- | --- |\n");
@@ -115,13 +115,13 @@ fn generate_mdsl_ref() -> String {
                     Holds::BlockOrWord(b, v) => format!(" {{{b}}}|={v}"),
                 };
                 if s.english == s.engine {
-                    format!("`{}`{holds}", s.english)
+                    format!("{}{holds}", s.english)
                 } else {
-                    format!("`{}→{}`{holds}", s.english, s.engine)
+                    format!("{}→{}{holds}", s.english, s.engine)
                 }
             })
             .collect();
-        writeln!(out, "- **`[{block}]`**: {}", items.join(", ")).unwrap();
+        writeln!(out, "- [{block}]: {}", items.join(", ")).unwrap();
     }
     out.push('\n');
 
@@ -134,14 +134,14 @@ fn generate_mdsl_ref() -> String {
             .iter()
             .map(|(en, eng)| {
                 if en == eng {
-                    format!("`{en}`")
+                    en.clone()
                 } else {
-                    format!("`{en}/{eng}`")
+                    format!("{en}/{eng}")
                 }
             })
             .collect::<Vec<_>>()
             .join(", ");
-        writeln!(out, "- **`{name}`**: {vals}").unwrap();
+        writeln!(out, "- {name}: {vals}").unwrap();
     }
     out.push_str("\n> Note: `ease` also accepts `bezier(x1,y1,x2,y2)` (four finite floats), passed through by `ms-mde-lang` and validated by `ms-scene`.\n");
 
@@ -263,6 +263,9 @@ fn generate_scene3d_ref() -> String {
     .unwrap();
     out.push_str("| `spin` (`toupie`) | Scalar `f32` (Y deg/s) or `[rx, ry, rz]` (3-axis deg/s: `tour += trois(&toupie) * t`). |\n");
     out.push_str("| `mask_behind` / `shutter_angle` | Optional `f32`: `mask_behind` depth-matte threshold (2D visible when `depth <= mask_behind`); `shutter_angle` (`0..=360` deg, `0` disabled) maps to `motion_blur_shutter_factor` in `[0, 1]`. |\n");
+    out.push_str("| `overlay_bridge` | Bridges `ms-2d` text overlays and scene layout presets onto 3D scene frames (`crates/ms-scene/src/overlay_bridge.rs`). |\n");
+    out.push_str("| `auto_uv` | Optional `bool` on `object` enabling automatic UV atlas generation via the optional `uv-atlas` feature (`crates/ms-uv-atlas`). |\n");
+    out.push_str("| `proof` / `procedural` / `physics` / `material_bsdf` / `hdr_post` | Optional `[scene3d]` blocks wired to `ms-scene-proof`, `ms-scene` native modules (`bsdf`, `hdr_post`), and optional Cargo features `procedural-world` & `physics`. |\n");
     writeln!(
         out,
         "| `size` (`taille`) | Scalar or `[x, y, z]` in metres, `> 0` and `<= {}`. |",

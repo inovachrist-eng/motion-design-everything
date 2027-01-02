@@ -94,6 +94,13 @@ pub fn build_router(state: AppState) -> Router {
         .route("/tts/voices", get(list_tts_voices))
         .route("/tts/synthesize", post(synthesize_tts_handler))
         .route("/audio/{filename}", get(serve_audio_file))
+        .route("/uv-atlas", post(generate_uv_atlas_handler))
+        .route("/scene-proof", post(verify_scene_proof_handler))
+        .route(
+            "/procedural/primitives",
+            get(list_procedural_primitives_handler),
+        )
+        .route("/physics/budget", post(estimate_physics_budget_handler))
         .merge(films::routes())
         .merge(brands::routes())
         .merge(atelier::routes())
@@ -811,6 +818,153 @@ async fn serve_audio_file(
         .join(&filename);
     let bytes = std::fs::read(&full).map_err(|_| CoreError::NotFound(filename))?;
     Ok(([(header::CONTENT_TYPE, "audio/mpeg")], bytes))
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct UvAtlasRequest {
+    positions: Vec<[f64; 3]>,
+    indices: Vec<u32>,
+    normals: Option<Vec<[f64; 3]>>,
+    forced_seams: Vec<[u32; 2]>,
+    face_groups: Vec<u32>,
+    preset: Option<String>,
+    margin_px: Option<u32>,
+    resolution: Option<u32>,
+    front_axis: Option<String>,
+    weld_positions: Option<bool>,
+    compact: Option<bool>,
+}
+
+async fn generate_uv_atlas_handler(Json(req): Json<UvAtlasRequest>) -> Response {
+    let mut config = ms_uv_atlas::UvAtlasConfig::default();
+    if let Some(preset_name) = req.preset.as_deref() {
+        match ms_uv_atlas::UvPreset::from_name(preset_name) {
+            Ok(preset) => config.preset = preset,
+            Err(err) => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": err })),
+                )
+                    .into_response();
+            }
+        }
+    }
+    if let Some(margin_px) = req.margin_px {
+        config.margin_px = margin_px;
+    }
+    if let Some(resolution) = req.resolution {
+        config.resolution = resolution;
+    }
+    if req.front_axis.is_some() {
+        config.front_axis = req.front_axis;
+    }
+    if let Some(weld_positions) = req.weld_positions {
+        config.weld_positions = weld_positions;
+    }
+    let compact = req.compact.unwrap_or(false);
+    config.compact_output = compact;
+
+    let mesh = ms_uv_atlas::UvMeshInput {
+        positions: req.positions,
+        indices: req.indices,
+        normals: req.normals,
+        forced_seams: req.forced_seams,
+        face_groups: req.face_groups,
+    };
+
+    match ms_uv_atlas::generate_uv_atlas(&mesh, &config) {
+        Ok(output) => {
+            if compact {
+                (
+                    StatusCode::OK,
+                    Json(serde_json::json!({
+                        "uv_count": output.uvs.len(),
+                        "face_count": output.face_uvs.len(),
+                        "atlas_stats": output.atlas_stats,
+                    })),
+                )
+                    .into_response()
+            } else {
+                (StatusCode::OK, Json(output)).into_response()
+            }
+        }
+        Err(err) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": err })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct WrappedSceneProofRequest {
+    spec: ms_scene_proof::SceneProofSpec,
+    #[serde(default)]
+    budget: Option<ms_scene_proof::ProofBudget>,
+}
+
+#[derive(Debug, Deserialize)]
+struct FlatSceneProofRequest {
+    #[serde(flatten)]
+    spec: ms_scene_proof::SceneProofSpec,
+    #[serde(default)]
+    max_frames: Option<u32>,
+    #[serde(default)]
+    max_triangles: Option<u64>,
+    #[serde(default)]
+    max_samples: Option<u32>,
+    #[serde(default)]
+    max_work: Option<u64>,
+}
+
+async fn verify_scene_proof_handler(Json(value): Json<serde_json::Value>) -> Response {
+    let parsed = if value.get("spec").is_some() {
+        serde_json::from_value::<WrappedSceneProofRequest>(value)
+            .map(|w| (w.spec, w.budget.unwrap_or_default()))
+            .map_err(|err| format!("invalid wrapped scene-proof request: {err}"))
+    } else {
+        serde_json::from_value::<FlatSceneProofRequest>(value)
+            .map(|flat| {
+                let mut budget = ms_scene_proof::ProofBudget::default();
+                if let Some(v) = flat.max_frames {
+                    budget.max_frames = v;
+                }
+                if let Some(v) = flat.max_triangles {
+                    budget.max_triangles = v;
+                }
+                if let Some(v) = flat.max_samples {
+                    budget.max_samples = v;
+                }
+                if let Some(v) = flat.max_work {
+                    budget.max_work = v;
+                }
+                (flat.spec, budget)
+            })
+            .map_err(|err| format!("invalid flat scene-proof request: {err}"))
+    };
+
+    match parsed {
+        Ok((spec, budget)) => {
+            let report = ms_scene_proof::verify_scene_proof(&spec, &budget);
+            (StatusCode::OK, Json(report)).into_response()
+        }
+        Err(err) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": err })),
+        )
+            .into_response(),
+    }
+}
+
+async fn list_procedural_primitives_handler() -> impl IntoResponse {
+    Json(ms_procedural_world::list_procedural_primitives())
+}
+
+async fn estimate_physics_budget_handler(
+    Json(spec): Json<ms_physics::PhysicsBudgetSpec>,
+) -> impl IntoResponse {
+    Json(ms_physics::estimate_physics_budget(&spec))
 }
 
 #[cfg(test)]

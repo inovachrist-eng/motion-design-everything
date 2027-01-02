@@ -3,6 +3,7 @@
 use crate::mises::Mises;
 use crate::moteur::Moteur;
 use crate::mouvement::{eveil, glisse};
+use crate::projet_pages::{LivePreviewSync, ProjectDetailsAction, ProjectDetailsCard};
 use crate::reseau::Reseau;
 use crate::son::{forme, Son};
 use crate::style::{
@@ -165,6 +166,10 @@ enum Recu {
 pub enum Suite {
     /// To say to the AI, for the film on screen.
     Utilise(String),
+    /// Opens a project from the details card.
+    OuvreProjet(String),
+    /// Sends a project to Inspiration/Study from the details card.
+    EtudieProjet(String),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -196,6 +201,11 @@ pub struct PageAtelier {
     /// The film pointed at in the network: what it holds stays lit.
     film: Option<String>,
     page_du_haut: bool,
+    studio_state: StudioViewState,
+    preview_sync: LivePreviewSync,
+    project_details: Option<ProjectDetailsCard>,
+    show_details: bool,
+    active_style_id: Option<String>,
 }
 
 fn lis(m: &Moteur, ffmpeg: &std::path::Path, c: &AtelierCard) -> Lu {
@@ -275,14 +285,25 @@ impl PageAtelier {
         let (envoi, recu) = channel();
         let (m, c) = (moteur.clone(), ctx.clone());
         std::thread::spawn(move || travaille(m, demandes, envoi, c));
+        let ffmpeg = moteur.places().tool("ffmpeg");
+        let studio_state = moteur.atelier.load_studio_state();
+        let vue = match studio_state.active_tab.as_str() {
+            "reseau" => Vue::Reseau,
+            "mises" => Vue::Mises,
+            _ => Vue::Objets,
+        };
+        let preview_sync = LivePreviewSync::from_studio_state(ffmpeg.clone(), &studio_state);
+        let choisi = studio_state.selected_item_id.clone();
+        let show_details = studio_state.show_details;
+        let active_style_id = studio_state.active_style_id.clone();
         Self {
-            vue: Vue::Objets,
+            vue,
             reseau: Reseau::default(),
             mises: Mises::new(&moteur.places().engine),
             bonds: Vec::new(),
             demande,
             recu,
-            ffmpeg: moteur.places().tool("ffmpeg"),
+            ffmpeg,
             moteur,
             cartes: None,
             films: HashMap::new(),
@@ -291,12 +312,38 @@ impl PageAtelier {
             petites: HashMap::new(),
             genre: None,
             cherche: String::new(),
-            choisi: None,
+            choisi,
             detail: None,
             son: None,
             film: None,
             page_du_haut: false,
+            studio_state,
+            preview_sync,
+            project_details: None,
+            show_details,
+            active_style_id,
         }
+    }
+    fn persist_state(&mut self) {
+        self.studio_state.active_tab = match self.vue {
+            Vue::Objets => "objets",
+            Vue::Reseau => "reseau",
+            Vue::Mises => "mises",
+        }
+        .into();
+        self.studio_state.selected_item_id = self.choisi.clone();
+        self.studio_state.active_style_id = self.active_style_id.clone();
+        self.studio_state.preview_mode = self.preview_sync.mode_key().into();
+        self.studio_state.show_details = self.show_details;
+        if let Some(card) = &self.project_details {
+            self.studio_state.selected_project_id = Some(card.id.clone());
+        }
+        self.studio_state.updated_at_ms = 0;
+        let _ = self.moteur.atelier.save_studio_state(&self.studio_state);
+    }
+    pub fn set_project_details(&mut self, card: Option<ProjectDetailsCard>) {
+        self.studio_state.selected_project_id = card.as_ref().map(|c| c.id.clone());
+        self.project_details = card;
     }
     pub fn entre(&mut self) {
         let _ = self.demande.send(Demande::Vue(self.cherche.clone()));
@@ -308,6 +355,7 @@ impl PageAtelier {
             "mises" => Vue::Mises,
             _ => Vue::Objets,
         };
+        self.persist_state();
     }
     /// Shows one item, whatever was looked for before.
     pub fn ouvre(&mut self, id: String) {
@@ -361,6 +409,8 @@ impl PageAtelier {
     fn choisis(&mut self, id: &str) {
         self.detail = None;
         self.choisi = Some(id.to_owned());
+        self.show_details = true;
+        self.persist_state();
         let _ = self.demande.send(Demande::Detail(id.to_owned()));
     }
     fn ecoute(&mut self, c: &AtelierCard, ctx: &Context) {
@@ -586,6 +636,8 @@ impl PageAtelier {
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.choisi = None;
             self.mises.choisi = None;
+            self.show_details = false;
+            self.persist_state();
         }
         if la > 0.005 {
             egui::Panel::right("piece")
@@ -653,6 +705,7 @@ impl PageAtelier {
                     if puce(ui, quoi, nom, self.vue == v, t).clicked() && self.vue != v {
                         self.vue = v;
                         self.page_du_haut = true;
+                        self.persist_state();
                     }
                 }
             });
@@ -856,6 +909,23 @@ impl PageAtelier {
             };
             let (r, _) = ui.allocate_exact_size(vec2(large, haut), Sense::hover());
             self.montre(ui, r, &c, true, t);
+            ui.add_space(espace::U8);
+            if self.preview_sync.show_controls(ui, t) {
+                self.persist_state();
+            }
+            if let Some(card) = &self.project_details {
+                ui.add_space(espace::U8);
+                match card.show(ui, t) {
+                    Some(ProjectDetailsAction::Open { path, .. }) => {
+                        suite = Some(Suite::OuvreProjet(path));
+                    }
+                    Some(ProjectDetailsAction::Study { path, .. }) => {
+                        suite = Some(Suite::EtudieProjet(path));
+                    }
+                    Some(ProjectDetailsAction::OpenFolder { path }) => ouvre_dossier(&path),
+                    None => {}
+                }
+            }
             ui.add_space(14.0);
             let (nom, dit) = nomme(&c);
             ui.label(titre(nom, 22.0, t.encre));

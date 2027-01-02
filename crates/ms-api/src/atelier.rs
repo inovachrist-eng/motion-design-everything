@@ -10,7 +10,7 @@ use ms_core::CoreError;
 use ms_films::{
     ArchiveAtelier, Atelier, AtelierAdvice, AtelierCard, AtelierFeedback, AtelierFound,
     AtelierItem, AtelierKind, AtelierSaved, AtelierTaken, AtelierView, CreatedFilm, SaveAtelier,
-    TakeAtelier,
+    StudioViewState, TakeAtelier,
 };
 use serde::Deserialize;
 
@@ -28,6 +28,7 @@ pub fn routes() -> Router<AppState> {
         .route("/atelier/items/{id}/take", post(take))
         .route("/atelier/items/{id}/feedback", post(feedback))
         .route("/atelier/items/{id}/archive", post(archive))
+        .route("/studio/state", get(studio_state_get).put(studio_state_put))
 }
 
 /// The files are read again at each call: out of the way of the other requests.
@@ -131,4 +132,19 @@ async fn open_all(State(s): State<AppState>) -> Answer<CreatedFilm> {
 
 async fn open(State(s): State<AppState>, Path(id): Path<String>) -> Answer<CreatedFilm> {
     show(&s.atelier, Some(&id))
+}
+
+async fn studio_state_get(State(s): State<AppState>) -> Answer<StudioViewState> {
+    aside(&s, |a| Ok(a.load_studio_state())).await
+}
+
+async fn studio_state_put(
+    State(s): State<AppState>,
+    Json(state): Json<StudioViewState>,
+) -> Answer<StudioViewState> {
+    aside(&s, move |a| {
+        a.save_studio_state(&state)?;
+        Ok(state)
+    })
+    .await
 }

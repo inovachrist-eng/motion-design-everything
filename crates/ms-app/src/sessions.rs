@@ -6,8 +6,9 @@ use crate::style::{l, Teintes};
 use eframe::egui::{self, Color32, CornerRadius, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
 use ms_metrics::{
     build_ai_pack_scoped, diff_sessions, get_or_generate_svg, list_sessions,
-    parse_and_aggregate_folded, read_session_folded_scoped, read_session_log, resolve_session_dir,
-    AiPack, FoldedEntry, FoldedMode, FoldedScope, SessionMeta,
+    parse_and_aggregate_folded, read_session_diagnostics, read_session_folded_scoped,
+    read_session_hotspots, read_session_log, resolve_session_dir, AiPack, FoldedEntry, FoldedMode,
+    FoldedScope, HotspotReport, LogDiagnostics, SessionMeta,
 };
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -19,6 +20,8 @@ pub struct PageSessions {
     status_filter: StatusFilter,
     search: String,
     flame_search: String,
+    log_search: String,
+    hotspot_sort: HotspotSort,
     budget: FoldedMode,
     scope: FoldedScope,
     errors_only: bool,
@@ -27,8 +30,17 @@ pub struct PageSessions {
     error_msg: Option<String>,
     cached_pack: Option<(String, AiPack)>,
     cached_folded: Option<(String, Vec<FoldedEntry>, u64)>,
+    cached_hotspots: Option<(String, HotspotReport)>,
+    cached_diagnostics: Option<(String, LogDiagnostics)>,
+    cached_log: Option<(String, String)>,
     loaded: bool,
     last_live_refresh: Option<Instant>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HotspotSort {
+    SelfTime,
+    InclusiveTime,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -49,6 +61,8 @@ impl Default for PageSessions {
             status_filter: StatusFilter::All,
             search: String::new(),
             flame_search: String::new(),
+            log_search: String::new(),
+            hotspot_sort: HotspotSort::SelfTime,
             budget: FoldedMode::Top401Pct,
             scope: FoldedScope::App,
             errors_only: true,
@@ -57,6 +71,9 @@ impl Default for PageSessions {
             error_msg: None,
             cached_pack: None,
             cached_folded: None,
+            cached_hotspots: None,
+            cached_diagnostics: None,
+            cached_log: None,
             loaded: false,
             last_live_refresh: None,
         }
@@ -64,6 +81,14 @@ impl Default for PageSessions {
 }
 
 impl PageSessions {
+    fn invalidate_caches(&mut self) {
+        self.cached_pack = None;
+        self.cached_folded = None;
+        self.cached_hotspots = None;
+        self.cached_diagnostics = None;
+        self.cached_log = None;
+    }
+
     pub fn refresh(&mut self, logs_dir: &Path) {
         self.sessions = list_sessions(logs_dir);
         if self
@@ -73,8 +98,7 @@ impl PageSessions {
         {
             self.selected_id = self.sessions.first().map(|s| s.session_id.clone());
         }
-        self.cached_pack = None;
-        self.cached_folded = None;
+        self.invalidate_caches();
         self.loaded = true;
         self.last_live_refresh = Some(Instant::now());
     }
@@ -259,8 +283,7 @@ impl PageSessions {
                             .interact(egui::Sense::click());
                         if resp.clicked() {
                             self.selected_id = Some(s.session_id.clone());
-                            self.cached_pack = None;
-                            self.cached_folded = None;
+                            self.invalidate_caches();
                         }
                         ui.add_space(6.0);
                     }
@@ -279,41 +302,94 @@ impl PageSessions {
                         return;
                     };
 
-                    // Live summary metric cards (4 base cards + optional frame percentiles / VRAM peak)
+                    // Populate cached hotspot & diagnostic reports for the active session/scope.
+                    let hs_key = format!("{sel_id}|{}", self.scope.as_str());
+                    if self
+                        .cached_hotspots
+                        .as_ref()
+                        .is_none_or(|(k, _)| k != &hs_key)
+                    {
+                        if let Ok(report) = read_session_hotspots(&logs_dir, &sel_id, self.scope) {
+                            self.cached_hotspots = Some((hs_key, report));
+                        }
+                    }
+                    if self
+                        .cached_diagnostics
+                        .as_ref()
+                        .is_none_or(|(k, _)| k != &sel_id)
+                    {
+                        if let Ok(diag) = read_session_diagnostics(&logs_dir, &sel_id) {
+                            self.cached_diagnostics = Some((sel_id.clone(), diag));
+                        }
+                    }
+                    let log_key = format!("{sel_id}|{}", self.errors_only);
+                    if self
+                        .cached_log
+                        .as_ref()
+                        .is_none_or(|(k, _)| k != &log_key)
+                    {
+                        if let Ok(txt) =
+                            read_session_log(&logs_dir, &sel_id, self.errors_only, 512 * 1024)
+                        {
+                            self.cached_log = Some((log_key, txt));
+                        }
+                    }
+
+                    // Resource & Bottleneck KPI Strip
                     if let Some(meta) = self.sessions.iter().find(|s| s.session_id == sel_id) {
+                        let hs_opt = self.cached_hotspots.as_ref().map(|(_, r)| r);
+                        let diag_opt = self.cached_diagnostics.as_ref().map(|(_, d)| d);
                         ui.horizontal_wrapped(|ui| {
                             let gpu = meta.gpu_backend.as_deref().unwrap_or("N/A");
+                            let profiled_ms = hs_opt.map_or(0.0, |r| r.total_us as f64 / 1000.0);
                             let mut cards = vec![
                                 (
-                                    l("Durée", "Duration"),
-                                    format!("{:.1} s", meta.duration_ms as f64 / 1000.0),
-                                ),
-                                (
-                                    l("RAM pic / GPU", "Peak RAM / GPU"),
-                                    format!("{} Mo · {gpu}", meta.ram_peak_mb),
-                                ),
-                                (
-                                    l("Warnings / Erreurs", "Warnings / Errors"),
-                                    format!("{} / {}", meta.warn_count, meta.error_count),
-                                ),
-                                (
-                                    l("Redraws / Exports", "Redraws / Exports"),
+                                    l("Profilé / Durée", "Profiled / Duration"),
                                     format!(
-                                        "{} / {} (SQL:{})",
-                                        meta.redraw_count,
-                                        meta.video_exports_count,
-                                        meta.slow_sql_count
+                                        "{profiled_ms:.1} ms · {:.1} s",
+                                        meta.duration_ms as f64 / 1000.0
+                                    ),
+                                ),
+                                (
+                                    l("CPU / RAM pic / GPU", "CPU / Peak RAM / GPU"),
+                                    format!(
+                                        "{}T · {} Mo · {gpu}",
+                                        meta.cpu_threads, meta.ram_peak_mb
                                     ),
                                 ),
                             ];
+                            if let Some(value) = format_vram_peak(meta) {
+                                cards.push((l("VRAM pic", "Peak VRAM"), value));
+                            }
+                            if let Some(diag) = diag_opt {
+                                cards.push((
+                                    l("Warn / Err / Slow", "Warn / Err / Slow"),
+                                    format!(
+                                        "W:{} · E:{} · S:{}",
+                                        diag.warn_count, diag.error_count, diag.slow_op_count
+                                    ),
+                                ));
+                            } else {
+                                cards.push((
+                                    l("Warnings / Erreurs", "Warnings / Errors"),
+                                    format!("{} / {}", meta.warn_count, meta.error_count),
+                                ));
+                            }
+                            if let Some(top) = hs_opt.and_then(|r| r.top_by_self.first()) {
+                                cards.push((
+                                    l("#1 Point chaud", "#1 Hotspot"),
+                                    format!(
+                                        "{} ({:.1}%)",
+                                        short_fn_name(&top.name),
+                                        top.self_pct
+                                    ),
+                                ));
+                            }
                             if let Some(value) = format_frame_percentiles(meta) {
                                 cards.push((
                                     l("Temps d'image (P50/95/99)", "Frame time (P50/95/99)"),
                                     value,
                                 ));
-                            }
-                            if let Some(value) = format_vram_peak(meta) {
-                                cards.push((l("VRAM pic", "Peak VRAM"), value));
                             }
                             for (title, val) in cards {
                                 Frame::new()
@@ -327,6 +403,41 @@ impl PageSessions {
                                     });
                             }
                         });
+                        if let Some(diag) = diag_opt {
+                            if diag.panic_count > 0 || diag.error_count > 0 {
+                                ui.add_space(4.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    if diag.panic_count > 0 {
+                                        kpi_badge(
+                                            ui,
+                                            &format!("PANIC ×{}", diag.panic_count),
+                                            Color32::from_rgb(220, 38, 38),
+                                        );
+                                    }
+                                    if diag.error_count > 0 {
+                                        kpi_badge(
+                                            ui,
+                                            &format!("ERROR ×{}", diag.error_count),
+                                            Color32::from_rgb(239, 68, 68),
+                                        );
+                                    }
+                                    if diag.warn_count > 0 {
+                                        kpi_badge(
+                                            ui,
+                                            &format!("WARN ×{}", diag.warn_count),
+                                            Color32::from_rgb(202, 138, 4),
+                                        );
+                                    }
+                                    if diag.slow_op_count > 0 {
+                                        kpi_badge(
+                                            ui,
+                                            &format!("SLOW >=50ms ×{}", diag.slow_op_count),
+                                            Color32::from_rgb(234, 88, 12),
+                                        );
+                                    }
+                                });
+                            }
+                        }
                         if meta.status == "RUNNING" && meta.folded_bytes == 0 {
                             ui.add_space(4.0);
                             ui.label(
@@ -353,6 +464,7 @@ impl PageSessions {
                                 self.scope = sc;
                                 self.cached_pack = None;
                                 self.cached_folded = None;
+                                self.cached_hotspots = None;
                             }
                         }
                         ui.add_space(10.0);
@@ -381,6 +493,7 @@ impl PageSessions {
                             .changed()
                         {
                             self.cached_pack = None;
+                            self.cached_log = None;
                         }
                         let cmp_label = self
                             .compare_id
@@ -587,6 +700,457 @@ impl PageSessions {
                         }
                     }
 
+                    // Hotspots Table ("Fonctions gourmandes — Self & Total")
+                    ui.separator();
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(l(
+                                "Fonctions gourmandes — Self & Total",
+                                "Resource-Hungry Functions — Self & Inclusive",
+                            ))
+                            .strong()
+                            .color(t.encre),
+                        );
+                        ui.add_space(8.0);
+                        if ui
+                            .selectable_label(
+                                self.hotspot_sort == HotspotSort::SelfTime,
+                                l("Trier par Self", "Sort by Self"),
+                            )
+                            .clicked()
+                        {
+                            self.hotspot_sort = HotspotSort::SelfTime;
+                        }
+                        if ui
+                            .selectable_label(
+                                self.hotspot_sort == HotspotSort::InclusiveTime,
+                                l("Trier par Total", "Sort by Inclusive"),
+                            )
+                            .clicked()
+                        {
+                            self.hotspot_sort = HotspotSort::InclusiveTime;
+                        }
+                    });
+                    ui.add_space(4.0);
+                    if let Some((_, report)) = &self.cached_hotspots {
+                        let rows = match self.hotspot_sort {
+                            HotspotSort::SelfTime => &report.top_by_self,
+                            HotspotSort::InclusiveTime => &report.top_by_inclusive,
+                        };
+                        if rows.is_empty() {
+                            ui.label(
+                                RichText::new(l(
+                                    "Aucun point chaud détecté pour cette vue.",
+                                    "No hotspots detected for this scope.",
+                                ))
+                                .small()
+                                .color(t.doux),
+                            );
+                        } else {
+                            let needle = self.flame_search.trim().to_ascii_lowercase();
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} {} · {} {} · {:.1} ms",
+                                    report.unique_functions,
+                                    l("fonctions uniques", "unique functions"),
+                                    report.bottleneck_count,
+                                    l("goulots (critique/élevé)", "bottlenecks (critical/high)"),
+                                    report.total_us as f64 / 1000.0
+                                ))
+                                .small()
+                                .color(t.doux),
+                            );
+                            ui.add_space(3.0);
+                            egui::Grid::new("hotspots_table")
+                                .striped(true)
+                                .spacing([10.0, 4.0])
+                                .min_col_width(56.0)
+                                .show(ui, |ui| {
+                                    for header in [
+                                        l("Fonction", "Function"),
+                                        l("Crate / Catégorie", "Crate / Category"),
+                                        "Self ms (%)",
+                                        "Total ms (%)",
+                                        "Stacks",
+                                        l("Profondeur", "Depth"),
+                                    ] {
+                                        ui.label(RichText::new(header).small().strong().color(t.doux));
+                                    }
+                                    ui.end_row();
+
+                                    for h in rows.iter().take(20) {
+                                        let sev_col = severity_color(&h.severity);
+                                        let cat_col = subsystem_color(&h.category);
+                                        let hit = !needle.is_empty()
+                                            && (h.name.to_ascii_lowercase().contains(&needle)
+                                                || h.category.to_ascii_lowercase().contains(&needle));
+                                        let name_color = if hit {
+                                            Color32::from_rgb(96, 165, 250)
+                                        } else {
+                                            t.encre
+                                        };
+                                        let name_resp = ui
+                                            .horizontal(|ui| {
+                                                let (dot, _) = ui.allocate_exact_size(
+                                                    egui::vec2(8.0, 8.0),
+                                                    egui::Sense::hover(),
+                                                );
+                                                ui.painter().circle_filled(dot.center(), 3.5, sev_col);
+                                                ui.label(
+                                                    RichText::new(short_fn_name(&h.name))
+                                                        .monospace()
+                                                        .small()
+                                                        .color(name_color),
+                                                )
+                                            })
+                                            .response;
+                                        name_resp.on_hover_ui(|ui| {
+                                            ui.label(
+                                                RichText::new(&h.name).monospace().strong(),
+                                            );
+                                            ui.label(format!(
+                                                "{}: {} ({})",
+                                                l("Catégorie", "Category"),
+                                                h.category,
+                                                h.severity
+                                            ));
+                                            ui.label(format!(
+                                                "Self: {:.2} ms ({:.1}%) · Total: {:.2} ms ({:.1}%)",
+                                                h.self_us as f64 / 1000.0,
+                                                h.self_pct,
+                                                h.inclusive_us as f64 / 1000.0,
+                                                h.inclusive_pct
+                                            ));
+                                            ui.label(format!(
+                                                "Stacks: {} · {}: {}",
+                                                h.stack_count,
+                                                l("Profondeur max", "Max depth"),
+                                                h.max_depth
+                                            ));
+                                            if !h.top_callers.is_empty() {
+                                                ui.add_space(3.0);
+                                                ui.label(
+                                                    RichText::new(l(
+                                                        "Top callers:",
+                                                        "Top callers:",
+                                                    ))
+                                                    .small()
+                                                    .strong(),
+                                                );
+                                                for caller in &h.top_callers {
+                                                    ui.label(
+                                                        RichText::new(format!("• {caller}"))
+                                                            .monospace()
+                                                            .small(),
+                                                    );
+                                                }
+                                            }
+                                        });
+
+                                        kpi_badge(ui, &h.category, cat_col);
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{:.2} ({:.1}%)",
+                                                h.self_us as f64 / 1000.0,
+                                                h.self_pct
+                                            ))
+                                            .monospace()
+                                            .small()
+                                            .color(sev_col),
+                                        );
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{:.2} ({:.1}%)",
+                                                h.inclusive_us as f64 / 1000.0,
+                                                h.inclusive_pct
+                                            ))
+                                            .monospace()
+                                            .small()
+                                            .color(t.encre),
+                                        );
+                                        ui.label(
+                                            RichText::new(h.stack_count.to_string())
+                                                .monospace()
+                                                .small()
+                                                .color(t.doux),
+                                        );
+                                        ui.label(
+                                            RichText::new(h.max_depth.to_string())
+                                                .monospace()
+                                                .small()
+                                                .color(t.doux),
+                                        );
+                                        ui.end_row();
+                                    }
+                                });
+                        }
+
+                        // Subsystem Breakdown ("Répartition par moteur / crate")
+                        if !report.subsystems.is_empty() {
+                            ui.add_space(10.0);
+                            ui.label(
+                                RichText::new(l(
+                                    "Répartition par moteur / crate",
+                                    "Subsystem Breakdown (engine / crate)",
+                                ))
+                                .strong()
+                                .color(t.encre),
+                            );
+                            ui.add_space(4.0);
+                            let max_sub = report
+                                .subsystems
+                                .first()
+                                .map(|s| s.self_us)
+                                .unwrap_or(1)
+                                .max(1);
+                            let bar_w = (ui.available_width() - 16.0).max(120.0);
+                            for sub in &report.subsystems {
+                                let ratio = sub.self_us as f32 / max_sub as f32;
+                                let col = subsystem_color(&sub.category);
+                                let (rect, resp) = ui.allocate_exact_size(
+                                    egui::vec2(bar_w, 18.0),
+                                    egui::Sense::hover(),
+                                );
+                                ui.painter().rect_filled(rect, 3.0, t.creux);
+                                let filled = egui::Rect::from_min_size(
+                                    rect.min,
+                                    egui::vec2((rect.width() * ratio).max(4.0), rect.height()),
+                                );
+                                ui.painter().rect_filled(filled, 3.0, col);
+                                ui.painter().text(
+                                    rect.left_center() + egui::vec2(6.0, 0.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    format!(
+                                        "{}  {:.2} ms ({:.1}%) · {} fn",
+                                        sub.category,
+                                        sub.self_us as f64 / 1000.0,
+                                        sub.self_pct,
+                                        sub.function_count
+                                    ),
+                                    egui::FontId::monospace(11.0),
+                                    Color32::WHITE,
+                                );
+                                resp.on_hover_text(format!(
+                                    "{}: {:.2} ms self ({:.1}%), {} {}",
+                                    sub.category,
+                                    sub.self_us as f64 / 1000.0,
+                                    sub.self_pct,
+                                    sub.function_count,
+                                    l("fonctions", "functions")
+                                ));
+                                ui.add_space(2.0);
+                            }
+                        }
+                    }
+
+                    // Log Diagnostics Section
+                    ui.add_space(10.0);
+                    ui.separator();
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(l("Diagnostic des logs", "Log Diagnostics"))
+                            .strong()
+                            .color(t.encre),
+                    );
+                    ui.add_space(4.0);
+                    if let Some((_, diag)) = &self.cached_diagnostics {
+                        ui.label(
+                            RichText::new(format!(
+                                "{} {} · INFO {} · WARN {} · ERROR {} · PANIC {} · {} {}",
+                                diag.total_lines,
+                                l("lignes", "lines"),
+                                diag.info_count,
+                                diag.warn_count,
+                                diag.error_count,
+                                diag.panic_count,
+                                diag.slow_op_count,
+                                l("op. lentes (>=50 ms)", "slow ops (>=50 ms)")
+                            ))
+                            .small()
+                            .color(t.doux),
+                        );
+                        ui.add_space(4.0);
+
+                        if !diag.top_signatures.is_empty() {
+                            ui.label(
+                                RichText::new(l(
+                                    "Erreurs / avertissements regroupés",
+                                    "Grouped errors / warnings",
+                                ))
+                                .small()
+                                .strong()
+                                .color(t.encre),
+                            );
+                            for sig in diag.top_signatures.iter().take(12) {
+                                let lvl_col = match sig.level.as_str() {
+                                    "PANIC" => Color32::from_rgb(220, 38, 38),
+                                    "ERROR" => Color32::from_rgb(239, 68, 68),
+                                    _ => Color32::from_rgb(202, 138, 4),
+                                };
+                                Frame::new()
+                                    .fill(t.surface)
+                                    .corner_radius(CornerRadius::same(4))
+                                    .stroke(Stroke::new(1.0, t.filet))
+                                    .inner_margin(Margin::symmetric(8, 4))
+                                    .show(ui, |ui| {
+                                        ui.horizontal_wrapped(|ui| {
+                                            kpi_badge(
+                                                ui,
+                                                &format!("{} ×{}", sig.level, sig.count),
+                                                lvl_col,
+                                            );
+                                            ui.label(
+                                                RichText::new(&sig.message)
+                                                    .monospace()
+                                                    .small()
+                                                    .color(t.encre),
+                                            );
+                                        });
+                                        if let (Some(first), Some(last)) =
+                                            (&sig.first_seen, &sig.last_seen)
+                                        {
+                                            ui.label(
+                                                RichText::new(if first == last {
+                                                    first.clone()
+                                                } else {
+                                                    format!("{first} → {last}")
+                                                })
+                                                .small()
+                                                .color(t.doux),
+                                            );
+                                        }
+                                    });
+                                ui.add_space(2.0);
+                            }
+                        }
+
+                        if !diag.slowest_ops.is_empty() {
+                            ui.add_space(6.0);
+                            ui.label(
+                                RichText::new(l(
+                                    "Opérations les plus lentes (log.txt)",
+                                    "Slowest operations (log.txt)",
+                                ))
+                                .small()
+                                .strong()
+                                .color(t.encre),
+                            );
+                            egui::Grid::new("slow_ops_table")
+                                .striped(true)
+                                .spacing([8.0, 3.0])
+                                .show(ui, |ui| {
+                                    ui.label(RichText::new(l("Durée", "Duration")).small().strong().color(t.doux));
+                                    ui.label(RichText::new(l("Ligne", "Line")).small().strong().color(t.doux));
+                                    ui.label(RichText::new(l("Résumé", "Summary")).small().strong().color(t.doux));
+                                    ui.end_row();
+                                    for op in diag.slowest_ops.iter().take(12) {
+                                        let col = if op.duration_ms >= 500.0 {
+                                            Color32::from_rgb(248, 113, 113)
+                                        } else if op.duration_ms >= 50.0 {
+                                            Color32::from_rgb(251, 146, 60)
+                                        } else {
+                                            t.encre
+                                        };
+                                        ui.label(
+                                            RichText::new(format!("{:.1} ms", op.duration_ms))
+                                                .monospace()
+                                                .small()
+                                                .color(col),
+                                        );
+                                        ui.label(
+                                            RichText::new(format!("L{}", op.line_number))
+                                                .monospace()
+                                                .small()
+                                                .color(t.doux),
+                                        );
+                                        ui.label(
+                                            RichText::new(&op.summary)
+                                                .monospace()
+                                                .small()
+                                                .color(t.encre),
+                                        );
+                                        ui.end_row();
+                                    }
+                                });
+                        }
+
+                        if !diag.resource_highlights.is_empty() {
+                            ui.add_space(6.0);
+                            ui.collapsing(
+                                l("Indicateurs ressources extraits", "Extracted resource highlights"),
+                                |ui| {
+                                    for line in &diag.resource_highlights {
+                                        ui.label(
+                                            RichText::new(line)
+                                                .monospace()
+                                                .small()
+                                                .color(t.doux),
+                                        );
+                                    }
+                                },
+                            );
+                        }
+                    }
+
+                    // Searchable raw log viewer
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(l("Journal brut", "Raw log viewer"))
+                                .small()
+                                .strong()
+                                .color(t.encre),
+                        );
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.log_search)
+                                .hint_text(l("Rechercher dans log.txt…", "Search log.txt…"))
+                                .desired_width(220.0),
+                        );
+                    });
+                    if let Some((_, raw_log)) = &self.cached_log {
+                        let q = self.log_search.trim().to_ascii_lowercase();
+                        let mut view_text: String = if q.is_empty() {
+                            raw_log.clone()
+                        } else {
+                            raw_log
+                                .lines()
+                                .filter(|line| line.to_ascii_lowercase().contains(&q))
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        };
+                        if view_text.len() > 24_000 {
+                            let mut end = 24_000;
+                            while end > 0 && !view_text.is_char_boundary(end) {
+                                end -= 1;
+                            }
+                            view_text.truncate(end);
+                            view_text.push_str("\n… [aperçu tronqué à 24 Ko / preview truncated]");
+                        }
+                        if view_text.is_empty() {
+                            ui.label(
+                                RichText::new(l(
+                                    "Aucune ligne correspondante.",
+                                    "No matching log lines.",
+                                ))
+                                .small()
+                                .color(t.doux),
+                            );
+                        } else {
+                            ScrollArea::vertical()
+                                .id_salt("raw_log_scroll")
+                                .max_height(180.0)
+                                .show(ui, |ui| {
+                                    ui.add(
+                                        egui::TextEdit::multiline(&mut view_text)
+                                            .font(egui::TextStyle::Monospace)
+                                            .desired_rows(8)
+                                            .desired_width(f32::INFINITY),
+                                    );
+                                });
+                        }
+                    }
+
                     // Collapsible AI Pack preview
                     ui.add_space(10.0);
                     if ui
@@ -634,6 +1198,48 @@ impl PageSessions {
                     }
                 });
         });
+    }
+}
+
+fn kpi_badge(ui: &mut Ui, text: &str, bg: Color32) {
+    Frame::new()
+        .fill(bg)
+        .corner_radius(CornerRadius::same(4))
+        .inner_margin(Margin::symmetric(5, 1))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).small().strong().color(Color32::WHITE));
+        });
+}
+
+fn short_fn_name(name: &str) -> &str {
+    name.rsplit(';').next().unwrap_or(name)
+}
+
+fn severity_color(severity: &str) -> Color32 {
+    match severity {
+        "critical" => Color32::from_rgb(248, 113, 113),
+        "high" => Color32::from_rgb(251, 146, 60),
+        "moderate" => Color32::from_rgb(250, 204, 21),
+        _ => Color32::from_rgb(74, 222, 128),
+    }
+}
+
+fn subsystem_color(category: &str) -> Color32 {
+    match category {
+        "ms_scene" => Color32::from_rgb(220, 95, 65),
+        "ms_films" => Color32::from_rgb(217, 130, 43),
+        "ms_2d" => Color32::from_rgb(190, 155, 35),
+        "ms_audio" => Color32::from_rgb(45, 155, 120),
+        "ms_physics" => Color32::from_rgb(138, 92, 205),
+        "ms_procedural_world" => Color32::from_rgb(90, 165, 65),
+        "ms_uv_atlas" => Color32::from_rgb(35, 150, 175),
+        "ms_mde_lang" => Color32::from_rgb(195, 85, 145),
+        "ms_app" => Color32::from_rgb(59, 130, 205),
+        "ms_api" => Color32::from_rgb(79, 105, 205),
+        "ms_db" => Color32::from_rgb(95, 120, 165),
+        "wgpu_gpu" => Color32::from_rgb(215, 65, 85),
+        "ui_egui" => Color32::from_rgb(105, 115, 130),
+        _ => Color32::from_rgb(140, 115, 85),
     }
 }
 

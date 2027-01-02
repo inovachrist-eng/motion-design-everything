@@ -38,6 +38,10 @@ pub(crate) struct Ecran {
     pub couche_choisie: Option<usize>,
     /// Atomic Montage editing state (track mute/solo/lock, gain, keyframes, undo/redo).
     pub edition: crate::edition::EditionState,
+    /// Detected silence spans `[start_sec, end_sec]` on the voice track.
+    pub silences: Vec<[f32; 2]>,
+    /// Whether silence regions are actively marked for cutting.
+    pub couper_silences: bool,
     /// Color grading & look parameters for Montage.
     pub grade: crate::panneaux::ColorGrade,
     /// Four-bus audio mixer state (`Voice`, `Music`, `SFX`, `Master`).
@@ -171,6 +175,8 @@ impl Ecran {
             vise_ici: false,
             couche_choisie: None,
             edition: crate::edition::EditionState::default(),
+            silences: Vec::new(),
+            couper_silences: false,
             grade: crate::panneaux::ColorGrade::default(),
             mixer: crate::panneaux::AudioMixer::default(),
             courbe: crate::panneaux::CurveEditorState::default(),

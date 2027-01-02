@@ -1,6 +1,10 @@
 //! The look of Motion Studio: its colours, letters and icons.
 
 use crate::mouvement::eveil;
+pub use crate::presets::{
+    builtin_video_styles, find_video_style, sanitize_video_style, CutTransition, MomentKind,
+    StyleColors, StyleImageGrade, StyleSounds, TextMode, VideoStylePreset,
+};
 use eframe::egui::{
     self,
     epaint::text::{LayoutJob, TextFormat, VariationCoords},

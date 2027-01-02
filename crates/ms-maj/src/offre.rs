@@ -222,6 +222,12 @@ pub fn prete(dossier: &Path) -> Option<String> {
     })
 }
 
+/// Verifies every staged file in `.nouveau` against the signed manifest (SHA-256 + marker)
+/// before any folder swap on restart.
+pub fn verifie_prete(dossier: &Path, manifeste: &Manifeste) -> Result<(), String> {
+    crate::resilient::verify_staged_integrity(&dossier.join(place::NEUF), manifeste)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

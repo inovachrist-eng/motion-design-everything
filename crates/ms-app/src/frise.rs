@@ -60,6 +60,92 @@ fn pas(zoom: f32) -> f32 {
         .unwrap_or(120.0)
 }
 
+/// Silence spans overlapping `[start_sec, end_sec]`, clamped to that window.
+pub(crate) fn visible_silence_spans(
+    silences: &[[f32; 2]],
+    start_sec: f32,
+    end_sec: f32,
+) -> Vec<[f32; 2]> {
+    silences
+        .iter()
+        .copied()
+        .filter_map(|[a, b]| {
+            let s = a.max(start_sec);
+            let e = b.min(end_sec);
+            (e > s).then_some([s, e])
+        })
+        .collect()
+}
+
+/// Total duration (in seconds) covered by silence spans.
+pub(crate) fn total_silence_duration(silences: &[[f32; 2]]) -> f32 {
+    silences.iter().map(|&[a, b]| (b - a).max(0.0)).sum()
+}
+
+/// Returns `true` when `t` lies within any silence span `[a, b)`.
+pub(crate) fn is_in_silence(t: f32, silences: &[[f32; 2]]) -> bool {
+    silences.iter().any(|&[a, b]| t >= a && t < b)
+}
+
+/// Detect silence spans directly from the voice envelope `onde` (sampled at `rate_hz`).
+pub(crate) fn detect_silences_from_onde(
+    onde: &[f32],
+    rate_hz: f32,
+    threshold: f32,
+    min_sec: f32,
+) -> Vec<[f32; 2]> {
+    if onde.is_empty() || rate_hz <= 0.0 {
+        return Vec::new();
+    }
+    let min_samples = (min_sec.max(0.05) * rate_hz).ceil() as usize;
+    let mut out = Vec::new();
+    let mut start: Option<usize> = None;
+    for (i, &amp) in onde.iter().enumerate() {
+        if amp <= threshold {
+            if start.is_none() {
+                start = Some(i);
+            }
+        } else if let Some(s) = start.take() {
+            if i - s >= min_samples {
+                out.push([s as f32 / rate_hz, i as f32 / rate_hz]);
+            }
+        }
+    }
+    if let Some(s) = start {
+        if onde.len() - s >= min_samples {
+            out.push([s as f32 / rate_hz, onde.len() as f32 / rate_hz]);
+        }
+    }
+    out
+}
+
+/// Build a `ms_films::montage::MontageTimeline` from detected silence spans and the toggle state.
+pub(crate) fn montage_timeline_from_silences(
+    duration_sec: f32,
+    silences: &[[f32; 2]],
+    cut_enabled: bool,
+) -> ms_films::montage::MontageTimeline {
+    let cuts = silences
+        .iter()
+        .map(|&[a, b]| ms_films::montage::MontageCut {
+            start_sec: a as f64,
+            end_sec: b as f64,
+            reason: "silence".to_string(),
+            active: cut_enabled,
+        })
+        .collect();
+    let plan = ms_films::montage::MontagePlan {
+        duration_sec: duration_sec.max(0.0) as f64,
+        cuts,
+        restored: Vec::new(),
+        speech: Vec::new(),
+        silences_enabled: false,
+        margin_sec: 0.08,
+        join_sec: 0.09,
+    };
+    ms_films::montage::build_montage_timeline(&plan)
+}
+
 impl Ecran {
     pub(crate) fn frise(&mut self, ui: &mut Ui, t: &Teintes) {
         let place = ui.available_rect_before_wrap();
@@ -155,6 +241,69 @@ impl Ecran {
                     pos2(place.left() + 12.0, place.top() + y + 18.0),
                     chiffres(gain_label, 10.5, if audible { t.doux } else { t.mal }),
                 );
+                let cut_rect = Rect::from_min_size(
+                    pos2(place.left() + 62.0, place.top() + y + 9.0),
+                    vec2(66.0, 18.0),
+                );
+                let cut_label = if self.couper_silences && !self.silences.is_empty() {
+                    format!("-{:.1}s", total_silence_duration(&self.silences))
+                } else {
+                    l("Silences", "Silences").to_owned()
+                };
+                let cut_tip = if self.couper_silences {
+                    l(
+                        "Couper silences actif : cliquer pour désactiver",
+                        "Cut silences active: click to disable",
+                    )
+                } else {
+                    l(
+                        "Détecter et couper les silences de la voix",
+                        "Detect and cut voice silences",
+                    )
+                };
+                let rep = ui
+                    .interact(cut_rect, base_id.with("cut-silences"), Sense::click())
+                    .on_hover_text(cut_tip);
+                let fill = if self.couper_silences {
+                    t.avert.gamma_multiply(0.28)
+                } else if rep.hovered() {
+                    t.filet
+                } else {
+                    t.creux
+                };
+                let stroke = if self.couper_silences {
+                    t.avert
+                } else {
+                    t.filet
+                };
+                let ink = if self.couper_silences {
+                    t.avert
+                } else {
+                    t.doux
+                };
+                ui.painter()
+                    .rect(cut_rect, 4.0, fill, (1.0, stroke), egui::StrokeKind::Inside);
+                let g = ui.painter().layout_job(texte(cut_label, 10.0, 650.0, ink));
+                ui.painter()
+                    .galley(cut_rect.center() - g.size() / 2.0, g, ink);
+                if rep.clicked() {
+                    self.couper_silences = !self.couper_silences;
+                    if self.couper_silences
+                        && self.silences.is_empty()
+                        && !self.film.onde.is_empty()
+                    {
+                        self.silences =
+                            detect_silences_from_onde(&self.film.onde, ONDE as f32, 0.04, 0.25);
+                    }
+                    let timeline = montage_timeline_from_silences(
+                        self.film.duree(),
+                        &self.silences,
+                        self.couper_silences,
+                    );
+                    if let Some(dir) = self.film.fichier.parent() {
+                        let _ = ms_films::montage::save_montage_cuts(dir, &timeline);
+                    }
+                }
             }
         }
         let droite = Rect::from_min_max(pos2(place.left() + NOMS, place.top()), place.max);
@@ -593,10 +742,30 @@ impl Ecran {
         let milieu = r.top() + haut[2] + VOIX / 2.0;
         if milieu < vu.bottom() && !self.film.onde.is_empty() {
             let voice_audible = self.edition.is_track_audible(TrackId::Voice);
+            let win_start = ((vu.left().max(r.left()) - r.left()) / zoom).max(0.0);
+            let win_end = ((vu.right() - r.left()) / zoom).max(win_start);
+            // Draw detected silence regions behind the voice waveform.
+            for [s, e] in visible_silence_spans(&self.silences, win_start, win_end) {
+                let rect = Rect::from_min_max(
+                    pos2(x(s), milieu - VOIX / 2.0 + 2.0),
+                    pos2(x(e), milieu + VOIX / 2.0 - 2.0),
+                );
+                if rect.width() < 1.0 {
+                    continue;
+                }
+                let (fill, stroke) = if self.couper_silences {
+                    (t.mal.gamma_multiply(0.18), t.mal.gamma_multiply(0.45))
+                } else {
+                    (t.doux.gamma_multiply(0.09), t.doux.gamma_multiply(0.22))
+                };
+                ui.painter()
+                    .rect(rect, 3.0, fill, (1.0, stroke), egui::StrokeKind::Inside);
+            }
             // One stroke every three points, as tall as the loudest moment it covers.
             let mut a = vu.left().max(r.left());
             while a < vu.right() {
-                let de = ((a - r.left()) / zoom * ONDE as f32) as usize;
+                let sec = (a - r.left()) / zoom;
+                let de = (sec * ONDE as f32) as usize;
                 let fin = (((a + 3.0 - r.left()) / zoom * ONDE as f32) as usize).max(de + 1);
                 let Some(son) = self
                     .film
@@ -608,7 +777,8 @@ impl Ecran {
                 };
                 let h = (son.iter().copied().fold(0.0, f32::max).sqrt() * VOIX / 2.0).max(0.75);
                 let passe = a - r.left() <= self.temps * zoom;
-                let stroke_color = if !voice_audible {
+                let in_cut_silence = self.couper_silences && is_in_silence(sec, &self.silences);
+                let stroke_color = if !voice_audible || in_cut_silence {
                     t.doux.gamma_multiply(0.22)
                 } else if passe {
                     t.encre
@@ -748,5 +918,30 @@ mod tests {
         for zoom in [1.5, 4.0, 9.0, 40.0, 120.0] {
             assert!(super::pas(zoom) * zoom >= 64.0);
         }
+    }
+
+    #[test]
+    fn silence_helpers_detect_filter_and_build_timeline() {
+        // 10 Hz envelope: 1.0s loud, 0.5s silent, 1.0s loud
+        let mut onde = vec![0.5f32; 10];
+        onde.extend(std::iter::repeat_n(0.01f32, 5));
+        onde.extend(std::iter::repeat_n(0.5f32, 10));
+
+        let silences = super::detect_silences_from_onde(&onde, 10.0, 0.04, 0.25);
+        assert_eq!(silences, vec![[1.0, 1.5]]);
+        assert!((super::total_silence_duration(&silences) - 0.5).abs() < 1e-5);
+        assert!(super::is_in_silence(1.2, &silences));
+        assert!(!super::is_in_silence(0.5, &silences));
+
+        let visible = super::visible_silence_spans(&silences, 1.1, 1.4);
+        assert_eq!(visible, vec![[1.1, 1.4]]);
+
+        let tl_cut = super::montage_timeline_from_silences(2.5, &silences, true);
+        assert!(tl_cut.montage_duration_sec < 2.1);
+        assert!(!tl_cut.is_kept(1.2));
+
+        let tl_keep = super::montage_timeline_from_silences(2.5, &silences, false);
+        assert!((tl_keep.montage_duration_sec - 2.5).abs() < 1e-3);
+        assert!(tl_keep.is_kept(1.2));
     }
 }

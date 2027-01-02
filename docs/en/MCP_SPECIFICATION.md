@@ -96,6 +96,17 @@ A project is a folder. These tools go through the local API: the window and the 
 | `study_picture` | Take a still picture apart without drawing it again: subject cut out, silhouette, outline, inner lines, mesh, skeleton with angles, dominant colours with their share and place, enlarged details, empty places for a panel. Writes `medias/<name>/` with `etude.json`, and returns a ruled sheet to correct the cut |
 | `study_video` | Measure a video the person likes: rhythm of the shots, colours, place of the text. Writes `donnees/style.json`. The look, never the content. What it teaches is kept with `atelier_save`, kind `skill` |
 | `analyze_rhythm` | Tempo, beats and strong hits of a piece of music in the project |
+| `verify_ai_edit` | Validate and sanitize an AI edit plan (cuts, shots, animations, SFX, `<= 70%` cut ratio, overlap trimming, silence snapping, known icon/effect checks, secret redaction) |
+| `detect_silences` | Run the native Rust `ms-audio silences` binary on a project media file and return speech segments, silence intervals, and duration gain |
+| `project_media` | List or import clips into a project `medias/` folder (indexed in SQLite via `GET/POST /api/films/{id}/media`, with direct folder fallback) |
+| `project_apply_cuts` | Apply and persist montage cuts or detected silence ranges to `montage_cuts.json` (via `POST /api/films/{id}/cuts`, with direct folder fallback) |
+| `sound_synth` | Generate one of the 8 procedural 48 kHz SFX (`pop`, `tic`, `boum`, `souffle`, `basse`, `impact`, `ding`, `declic`) into `<project>/sons/<name>.wav` via `ms-audio sfx` |
+| `uv_atlas` | Generate a UV atlas for a triangle mesh via the native `ms-uv-atlas` binary (stdin/stdout JSON); returns compact metrics (`chartCount`, `fillRate`, `maxStretch`, `flippedTriangles`, `seamLength`, `runtimeMs`, `uvCount`, `faceCount`, `warnings`) and optionally writes full UV JSON to `outputPath`. Local HTTP counterpart: `POST /api/uv-atlas` (`compact: true` for stats only) |
+| `mde_verify_scene_proof` | Verify deterministic scene proof budgets and canonical SHA-256 digest via `ms-scene-proof` (optionally compiling `mdsl` / `mdslPath` via `mde-lang` first). Family: `Scene 3D` (unlocked via `more_tools` in light mode). Local HTTP counterpart: `POST /api/scene-proof` |
+| `mde_list_procedural_primitives` | List procedural fields, SDF primitives, heightmap tools, sea/shore solvers, and BSDF presets via `ms-procedural-world --list`. Family: `Scene 3D`. Local HTTP counterpart: `GET /api/procedural/primitives` |
+| `mde_validate_physics_budget` | Estimate deterministic memory and CPU budgets for cloth, strand, and grid fluid simulations via `ms-physics --budget`. Family: `Scene 3D`. Local HTTP counterpart: `POST /api/physics/budget` |
+| `session_hotspots` | Fetch resource-hungry functions, subsystem breakdown, CPU/RAM/VRAM peaks, and log diagnostics for a session (latest session by default) via `GET /api/sessions`, `GET /api/sessions/{id}/hotspots?scope={scope}`, and `GET /api/sessions/{id}/diagnostics`. Family: `Diagnostics` (unlocked via `more_tools` in light mode) |
+| `studio_state` | Read or persist the Studio view state (`GET/PUT /api/studio/state`) |
 
 In the downloaded software, the server is one file: `scripts/regroupe-serveur.mjs` puts its 360 files in `apps/mcp-server/src/serveur.mjs`, and `index.ts` keeps its place because the AI programs already connected start it. Playwright, the logos and esbuild are read when they serve. In the repository, nothing changes.
 

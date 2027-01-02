@@ -444,6 +444,14 @@ export interface ArtistiqueSceneSpec {
   props?: Record<string, unknown>;
   /** Several components, the first one at the back. */
   layers?: SceneUse[];
+  /** Optional video style preset ID (`mots_cles`, `editorial`, `podcast`, `annonce`, `cinetique`, `karaoke`). */
+  stylePreset?: string;
+  /** Optional native/HTML text overlays rendered over the scene. */
+  textOverlays?: Array<Record<string, unknown>>;
+  /** Optional cut flash transition overlay. */
+  cutFlash?: { accentColor?: string; startSec?: number; durationSec?: number };
+  /** Optional scene layout geometry hint (`vertical` / `horizontal`, `bulle` / `cote` / `visage` / `ecran` / `entier`). */
+  sceneLayout?: { format?: string; mode?: string };
 }
 
 export interface MdeSequenceSpec {
@@ -487,6 +495,8 @@ export interface MdeDirection {
   format?: ArtistiqueFormat;
   theme?: ArtistiqueTheme;
   mood?: ArtistiqueMood;
+  /** Optional global video style preset inherited by scenes without their own `stylePreset`. */
+  stylePreset?: string;
   fps?: number;
   /** Beats per minute: components receive `temps`, the beat of the film. */
   bpm?: number;

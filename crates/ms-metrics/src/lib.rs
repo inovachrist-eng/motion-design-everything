@@ -6,16 +6,19 @@ pub mod sessions;
 pub mod vram;
 
 pub use profiling::{
-    diff_folded, estimate_tokens, filter_folded, filter_folded_scoped, filter_log_lines,
-    parse_and_aggregate_folded, redact_secrets, render_flamegraph_svg, FoldedDiffEntry,
-    FoldedDiffReport, FoldedEntry, FoldedMode, FoldedScope,
+    analyze_hotspots, analyze_log_diagnostics, classify_subsystem, diff_folded, estimate_tokens,
+    filter_folded, filter_folded_scoped, filter_log_lines, parse_and_aggregate_folded,
+    redact_secrets, render_flamegraph_svg, FoldedDiffEntry, FoldedDiffReport, FoldedEntry,
+    FoldedMode, FoldedScope, FunctionHotspot, HotspotReport, LogDiagnostics, LogSignature,
+    SlowOpEntry, SubsystemCost,
 };
 pub use session::Session;
 pub use sessions::{
     build_ai_pack, build_ai_pack_scoped, compute_frame_percentiles, diff_sessions,
-    format_folder_stamp, get_or_generate_svg, list_sessions, read_session_folded,
-    read_session_folded_scoped, read_session_log, read_session_meta, recover_crashed_sessions,
-    resolve_session_dir, validate_session_id, ActiveSession, AiPack, SessionMeta,
+    format_folder_stamp, get_or_generate_svg, list_sessions, read_session_diagnostics,
+    read_session_folded, read_session_folded_scoped, read_session_hotspots, read_session_log,
+    read_session_meta, recover_crashed_sessions, resolve_session_dir, validate_session_id,
+    ActiveSession, AiPack, SessionMeta,
 };
 pub use vram::{parse_nvidia_smi_used_mb, probe_used_vram_mb};
 

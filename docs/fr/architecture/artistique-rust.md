@@ -54,6 +54,8 @@ Les règles portées : `DUPLICATE_SCENE_ID`, `DUPLICATE_SCENE_TITLE`, `EMPTY_VOI
 - `crates/ms-mde-lang/tests/artistique.rs` compare, film par film, (code, scène, gravité). Il vérifie aussi que chaque code de `PORTED` est déclenché par au moins un film, et qu'il a son explication.
 - `packages/artistique/src/rust-parity.test.ts` échoue si `attendus.json` n'est plus ce que `validate.ts` trouve aujourd'hui : une règle changée en TypeScript se voit donc dans la CI.
 
+Note 0.7.8 : `packages/artistique/src/validate.ts`, `validator-v7.ts` et `compiler.ts` acceptent désormais de manière opt-in `stylePreset` et `textOverlays` (définis dans `aqui-styles.ts`), sans modifier le comportement des films existants.
+
 Au 29 décembre : 11 films comparés (4 de test, 7 du dépôt), 37 problèmes, aucune différence (mesuré).
 
 ## Ce qui reste, dans l'ordre

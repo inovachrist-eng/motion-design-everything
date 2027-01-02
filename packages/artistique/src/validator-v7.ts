@@ -11,6 +11,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { AQUI_OVERLAY_TYPES, getAquiStylePreset } from './aqui-styles.ts';
 import { checkBackendCapability, type BackendCapabilityName } from './backends.ts';
 import {
   getComponentManifest,
@@ -1296,6 +1297,53 @@ export function validateMdeProjectMultilevel(
           affectedDependencies: [],
         }),
       );
+    }
+  }
+
+  // Optional aqui-studio stylePreset / textOverlays validation (100% opt-in)
+  for (const f of flat) {
+    const sc = f.scene as unknown as Record<string, unknown>;
+    const scKey = String(f.scene.key || f.scene.id || `scene_${f.flatIndex}`);
+    if (typeof sc.stylePreset === 'string' && sc.stylePreset && !getAquiStylePreset(sc.stylePreset)) {
+      diagnostics.push(
+        createDiagnostic({
+          code: 'MDE_SYNTAX_UNKNOWN_STYLE_PRESET',
+          severity: 'warn',
+          layer: 'syntax',
+          checkKind: 'heuristic_quality',
+          file,
+          jsonPath: `${f.jsonPath}.stylePreset`,
+          elementKey: scKey,
+          message: `Unknown stylePreset "${sc.stylePreset}" in scene "${scKey}".`,
+          actual: sc.stylePreset,
+          expected: ['mots_cles', 'editorial', 'podcast', 'annonce', 'cinetique', 'karaoke'],
+          suggestedFix: 'Choose a valid built-in style preset ID.',
+          affectedDependencies: [scKey],
+        }),
+      );
+    }
+    if (Array.isArray(sc.textOverlays)) {
+      sc.textOverlays.forEach((ov, oi) => {
+        const t = ov && typeof ov === 'object' ? (ov as Record<string, unknown>).type : undefined;
+        if (typeof t !== 'string' || !AQUI_OVERLAY_TYPES.has(t)) {
+          diagnostics.push(
+            createDiagnostic({
+              code: 'MDE_SYNTAX_INVALID_TEXT_OVERLAY',
+              severity: 'error',
+              layer: 'syntax',
+              checkKind: 'deterministic_blocking',
+              file,
+              jsonPath: `${f.jsonPath}.textOverlays[${oi}].type`,
+              elementKey: scKey,
+              message: `Invalid textOverlay type "${String(t)}" in scene "${scKey}".`,
+              actual: String(t),
+              expected: [...AQUI_OVERLAY_TYPES],
+              suggestedFix: 'Use a supported TextOverlaySpec type.',
+              affectedDependencies: [scKey],
+            }),
+          );
+        }
+      });
     }
   }
 

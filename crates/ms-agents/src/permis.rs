@@ -850,6 +850,13 @@ pub fn outil(nom: &str) -> Avis {
             )
             .into(),
         ),
+        "project_media" => Note(
+            l(
+                "Liste ou importe un clip dans le dossier medias/ du film",
+                "Lists or imports a clip into the film's medias/ folder",
+            )
+            .into(),
+        ),
         "workspace" => Note(
             l(
                 "Regarde ou change le dossier des films",

@@ -48,6 +48,9 @@ pub fn routes() -> Router<AppState> {
         .route("/exports/{id}", get(export))
         .route("/exports/{id}/cancel", post(stop_export))
         .route("/renders/{id}/picture", get(live_picture))
+        .route("/films/{id}/media", get(list_media).post(import_media))
+        .route("/films/{id}/cuts", post(apply_cuts))
+        .route("/projects/{id}/details", get(project_details))
 }
 
 async fn system(State(s): State<AppState>) -> Json<SystemState> {
@@ -323,4 +326,150 @@ async fn cache(State(s): State<AppState>) -> Json<CacheState> {
 
 async fn clear_cache(State(s): State<AppState>) -> Answer<CacheState> {
     Ok(Json(s.queue.clear_cache().await?))
+}
+
+#[derive(Deserialize)]
+struct ImportMediaAsk {
+    source_path: String,
+    #[serde(default)]
+    source_kind: Option<String>,
+}
+
+fn media_asset_json(a: &ms_db::MediaAsset) -> serde_json::Value {
+    serde_json::json!({
+        "id": a.id,
+        "project_id": a.project_id,
+        "kind": a.kind,
+        "filename": a.filename,
+        "rel_path": a.rel_path,
+        "sha256": a.sha256,
+        "size_bytes": a.size_bytes,
+        "duration_sec": a.duration_sec,
+        "width": a.width,
+        "height": a.height,
+        "has_video": a.has_video,
+        "has_audio": a.has_audio,
+        "source_kind": a.source_kind,
+        "created_at": a.created_at,
+    })
+}
+
+async fn list_media(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Answer<serde_json::Value> {
+    let entry = s.queue.library().entry(&id).await?;
+    let files = ms_films::capture::scan_project_media(&entry.dir);
+    let indexed: Vec<serde_json::Value> =
+        s.db.list_media_assets(&entry.film.id)
+            .await?
+            .iter()
+            .map(media_asset_json)
+            .collect();
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "id": entry.film.id,
+        "files": files,
+        "indexed": indexed,
+    })))
+}
+
+async fn import_media(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(ask): Json<ImportMediaAsk>,
+) -> Answer<serde_json::Value> {
+    let entry = s.queue.library().entry(&id).await?;
+    let src = PathBuf::from(&ask.source_path);
+    let item = ms_films::capture::import_clip_into_project(&entry.dir, &src)?;
+    let source_kind = ask.source_kind.unwrap_or_else(|| "import".into());
+    let rec =
+        s.db.upsert_media_asset(ms_db::UpsertMediaAsset {
+            id: None,
+            project_id: entry.film.id.clone(),
+            kind: item.kind.clone(),
+            filename: item.filename.clone(),
+            rel_path: item.rel_path.clone(),
+            sha256: item.sha256.clone(),
+            size_bytes: item.size_bytes as i64,
+            duration_sec: None,
+            width: None,
+            height: None,
+            has_video: item.has_video,
+            has_audio: item.has_audio,
+            source_kind,
+        })
+        .await?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "item": item,
+        "asset": media_asset_json(&rec),
+    })))
+}
+
+#[derive(Deserialize)]
+struct ApplyCutsAsk {
+    duration_sec: f64,
+    #[serde(default)]
+    cuts: Vec<ms_films::montage::MontageCut>,
+    #[serde(default)]
+    silences: Vec<[f64; 2]>,
+    #[serde(default)]
+    margin_sec: Option<f64>,
+}
+
+async fn apply_cuts(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(ask): Json<ApplyCutsAsk>,
+) -> Answer<serde_json::Value> {
+    let entry = s.queue.library().entry(&id).await?;
+    let mut cuts = ask.cuts;
+    for [start_sec, end_sec] in ask.silences {
+        if end_sec > start_sec {
+            cuts.push(ms_films::montage::MontageCut {
+                start_sec,
+                end_sec,
+                reason: "silence".into(),
+                active: true,
+            });
+        }
+    }
+    let plan = ms_films::montage::MontagePlan {
+        duration_sec: ask.duration_sec,
+        cuts,
+        silences_enabled: true,
+        margin_sec: ask.margin_sec.unwrap_or(0.08),
+        ..Default::default()
+    };
+    let timeline = ms_films::montage::build_montage_timeline(&plan);
+    let saved = s
+        .queue
+        .apply_montage_cuts(&entry.film.id, &timeline)
+        .await?;
+    let removed = (timeline.source_duration_sec - timeline.montage_duration_sec).max(0.0);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "id": entry.film.id,
+        "saved_path": saved.to_string_lossy(),
+        "kept_duration": timeline.montage_duration_sec,
+        "removed_duration": removed,
+        "kept_intervals": timeline.kept,
+    })))
+}
+
+async fn project_details(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Answer<serde_json::Value> {
+    let entry = s.queue.library().entry(&id).await?;
+    Ok(Json(serde_json::json!({
+        "id": entry.film.id,
+        "title": entry.film.title,
+        "path": entry.dir.to_string_lossy(),
+        "durationSec": entry.film.duration_sec.unwrap_or(0.0),
+        "shotCount": entry.film.scene_count,
+        "activeStyleId": serde_json::Value::Null,
+        "renderStatus": { "status": "idle" },
+    })))
 }

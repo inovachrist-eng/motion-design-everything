@@ -39,6 +39,47 @@ dite!(Scene {
     secousses: Vec<Secousse>, vitesse: f32, temps: Vec<[f32; 2]>,
     calques_2d: Vec<ms_2d::Layer2D>, audio_fft: String,
     mask_behind: f32, shutter_angle: f32,
+    proof: ProofDite,
+    procedural: ProceduralDite,
+    physics: PhysicsDite,
+    material_bsdf: BsdfDite,
+    hdr_post: HdrPostDite,
+});
+dite!(ProofDite {
+    seed: u64,
+    max_triangles: u64,
+    max_samples: u32,
+    max_frames: u32,
+    samples: u32,
+});
+dite!(ProceduralDite {
+    kind: String,
+    seed: u64,
+    resolution: u32,
+    scale: f32,
+    amplitude: f32,
+});
+dite!(PhysicsDite {
+    cloth: bool,
+    strand: bool,
+    fluid: bool,
+    substeps: u32,
+    seed: u64,
+});
+dite!(BsdfDite {
+    preset: String,
+    albedo: Trois,
+    roughness: f32,
+    metallic: f32,
+    ior: f32,
+    clearcoat: f32,
+    wetness: f32,
+});
+dite!(HdrPostDite {
+    ev100: f32,
+    tone_mapper: String,
+    bloom_intensity: f32,
+    bloom_scatter: f32,
 });
 dite!(Secousse {
     a: f32,
@@ -59,6 +100,108 @@ impl Scene {
             .or_else(|| self.vue.as_ref().and_then(|v| v.shutter_angle))
             .map(motion_blur_shutter_factor)
             .unwrap_or_else(|| self.flou_mouvement.unwrap_or(0.).clamp(0., 1.))
+    }
+
+    /// Deterministically verifies scene proof budgets and computes a canonical SHA-256 digest.
+    pub fn verify_proof(
+        &self,
+        width: u32,
+        height: u32,
+        frames: u32,
+    ) -> ms_scene_proof::SceneProofReport {
+        let default_budget = ms_scene_proof::ProofBudget::default();
+        let proof_cfg = self.proof.as_ref();
+        let budget = ms_scene_proof::ProofBudget {
+            max_frames: proof_cfg
+                .and_then(|p| p.max_frames)
+                .filter(|&v| v > 0)
+                .unwrap_or(default_budget.max_frames),
+            max_triangles: proof_cfg
+                .and_then(|p| p.max_triangles)
+                .filter(|&v| v > 0)
+                .unwrap_or(default_budget.max_triangles),
+            max_samples: proof_cfg
+                .and_then(|p| p.max_samples)
+                .filter(|&v| v > 0)
+                .unwrap_or(default_budget.max_samples),
+            max_work: default_budget.max_work,
+        };
+        let samples_per_pixel = proof_cfg
+            .and_then(|p| p.samples)
+            .filter(|&v| v > 0)
+            .unwrap_or(16);
+        let spec = ms_scene_proof::SceneProofSpec {
+            scene_id: self.lieu.clone().unwrap_or_else(|| "scene".to_string()),
+            width,
+            height,
+            frames,
+            samples_per_pixel,
+            triangle_count: self
+                .objets
+                .as_ref()
+                .map(|objs| objs.len() as u64)
+                .unwrap_or(0),
+            seed: proof_cfg.and_then(|p| p.seed).unwrap_or(0),
+            shutter_active: self.motion_blur_factor() > 0.0,
+            payload_json: serde_json::to_value(self).ok(),
+        };
+        ms_scene_proof::verify_scene_proof(&spec, &budget)
+    }
+
+    #[cfg(feature = "physics")]
+    pub fn estimate_physics_budget(
+        &self,
+        frames: u32,
+        fps: f32,
+    ) -> ms_physics::PhysicsBudgetReport {
+        let cfg = self.physics.as_ref();
+        let substeps = cfg.and_then(|p| p.substeps).filter(|&v| v > 0).unwrap_or(4);
+        let seed = cfg.and_then(|p| p.seed).unwrap_or(0);
+        let cloth = cfg
+            .and_then(|p| p.cloth)
+            .unwrap_or(false)
+            .then_some(ms_physics::ClothConfig {
+                cols: 24,
+                rows: 24,
+                width: 1.0,
+                height: 1.0,
+                preset: ms_physics::FabricPreset::Cotton,
+                substeps,
+                seed,
+                pin_top_row: true,
+            });
+        let strand =
+            cfg.and_then(|p| p.strand)
+                .unwrap_or(false)
+                .then_some(ms_physics::StrandConfig {
+                    strand_count: 16,
+                    segments_per_strand: 12,
+                    length: 0.4,
+                    preset: ms_physics::FiberPreset::Hair,
+                    substeps,
+                    seed,
+                    pin_roots: true,
+                });
+        let fluid = cfg
+            .and_then(|p| p.fluid)
+            .unwrap_or(false)
+            .then_some(ms_physics::FluidConfig {
+                cells: [32, 32, 32],
+                cell_size: 0.05,
+                origin: [-0.8, 0.0, -0.8],
+                sides: [ms_physics::FluidSide::Wall; 6],
+                substeps,
+                seed,
+            });
+        ms_physics::estimate_physics_budget(&ms_physics::PhysicsBudgetSpec {
+            cloth,
+            strand,
+            fluid,
+            frames,
+            fps,
+            max_memory_mb: 512.0,
+            max_cpu_ms: 10_000.0,
+        })
     }
 }
 dite!(PointDeVue {
@@ -108,7 +251,7 @@ dite!(Objet {
     matiere: UnOu<MatiereDite, Vec<MatiereDite>>, couleur: UnOu<String, Vec<String>>, lueur: f32, ior: f32, image: String,
     repete: Repete, cles: Vec<Cle>, toupie: Nombre, flotte: f32, marche: [f32; 2], apparait: f32, de: f32, a: f32, pose: bool, role: String,
     nom: String, suit: String, profil: Vec<[f32; 2]>, contour: Vec<[f32; 2]>, carre: f32, arrondi: f32,
-    ancre: String, pivot: Trois, plan: String, trous: Vec<Vec<[f32; 2]>>,
+    ancre: String, pivot: Trois, plan: String, trous: Vec<Vec<[f32; 2]>>, auto_uv: bool,
 });
 
 // Des points, des traits ou un voile : voir `nuee.rs`.
@@ -366,7 +509,12 @@ impl Prete {
             audio_fft,
             calques_2d,
             mask_behind,
-            shutter_angle
+            shutter_angle,
+            proof,
+            procedural,
+            physics,
+            material_bsdf,
+            hdr_post
         );
         if dite.lieu.is_some() {
             scene.brume = base.brume;

@@ -18,6 +18,12 @@ import { registerLayout, type LayoutRenderContext } from './layout-registry.ts';
 import { buildResolvedTokens, type ResolvedColorTokens } from './tokens-resolver.ts';
 import { escHtml, formatFrenchTypography } from './typography.ts';
 import type { ArtistiqueSceneSpec } from './types.ts';
+import {
+  ensureGeometryUvAtlasLocal,
+  type ThreeBufferGeometryLike,
+  type UvAtlasStats,
+  type UvPreset,
+} from '../../mde-web/src/uv-atlas/index.ts';
 
 export type Vec3 = [number, number, number];
 export type Mat4 = number[]; // Column-major 16-element matrix (matches WebGL)
@@ -57,12 +63,24 @@ export interface SpatialMeshSpec {
     | 'circuit-loop-3d'
     | 'pyramid-3d'
     | 'diverging-bridge-3d'
-    | 'chronicle-corridor-3d';
+    | 'chronicle-corridor-3d'
+    | 'custom-mesh-3d';
   position: Vec3;
   enterSec: number;
   exitSec?: number;
   colorHex?: string;
   emissiveHex?: string;
+  textureSrc?: string;
+  videoSrc?: string;
+  autoUv?: boolean;
+  uvPreset?: UvPreset;
+  customMesh?: {
+    positions: number[];
+    indices?: number[];
+    normals?: number[];
+    uvs?: number[];
+  };
+  uvAtlasStats?: UvAtlasStats;
   // monolith-tower
   width?: number;
   depth?: number;
@@ -384,6 +402,137 @@ export function evaluateCameraSpline3D(
   };
 }
 
+function computeFlatNormals(positions: number[], indices: number[]): number[] {
+  const normals = new Array<number>(positions.length).fill(0);
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const a = (indices[i] ?? 0) * 3;
+    const b = (indices[i + 1] ?? 0) * 3;
+    const c = (indices[i + 2] ?? 0) * 3;
+    const ux = (positions[b] ?? 0) - (positions[a] ?? 0);
+    const uy = (positions[b + 1] ?? 0) - (positions[a + 1] ?? 0);
+    const uz = (positions[b + 2] ?? 0) - (positions[a + 2] ?? 0);
+    const vx = (positions[c] ?? 0) - (positions[a] ?? 0);
+    const vy = (positions[c + 1] ?? 0) - (positions[a + 1] ?? 0);
+    const vz = (positions[c + 2] ?? 0) - (positions[a + 2] ?? 0);
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    for (const base of [a, b, c]) {
+      normals[base] = (normals[base] ?? 0) + nx;
+      normals[base + 1] = (normals[base + 1] ?? 0) + ny;
+      normals[base + 2] = (normals[base + 2] ?? 0) + nz;
+    }
+  }
+  for (let i = 0; i + 2 < normals.length; i += 3) {
+    const x = normals[i] ?? 0;
+    const y = normals[i + 1] ?? 0;
+    const z = normals[i + 2] ?? 0;
+    const l = Math.hypot(x, y, z) || 1;
+    normals[i] = x / l;
+    normals[i + 1] = y / l;
+    normals[i + 2] = z / l;
+  }
+  return normals;
+}
+
+/**
+ * Ensures a `SpatialMeshSpec` with `customMesh` has valid, non-degenerate UVs
+ * (and normals) before WebGL serialization. When `autoUv` is enabled (or not
+ * explicitly disabled) and UVs are missing/degenerate, runs the local UV-atlas
+ * pipeline, splits seam vertices cleanly, and attaches `uvAtlasStats`.
+ */
+export function ensureSpatialMeshUvs(mesh: SpatialMeshSpec): SpatialMeshSpec {
+  const cm = mesh.customMesh;
+  if (!cm || !Array.isArray(cm.positions) || cm.positions.length < 9) {
+    return mesh;
+  }
+
+  const posCount = Math.floor(cm.positions.length / 3);
+  const rawIndices =
+    Array.isArray(cm.indices) && cm.indices.length >= 3
+      ? cm.indices.slice()
+      : Array.from({ length: posCount }, (_, i) => i);
+  const rawNormals =
+    Array.isArray(cm.normals) && cm.normals.length >= posCount * 3
+      ? cm.normals.slice()
+      : computeFlatNormals(cm.positions, rawIndices);
+
+  const geom: ThreeBufferGeometryLike = {
+    attributes: {
+      position: {
+        array: cm.positions,
+        itemSize: 3,
+        count: posCount,
+      },
+      normal: {
+        array: rawNormals,
+        itemSize: 3,
+        count: posCount,
+      },
+      ...(Array.isArray(cm.uvs) && cm.uvs.length >= posCount * 2
+        ? {
+            uv: {
+              array: cm.uvs,
+              itemSize: 2,
+              count: Math.floor(cm.uvs.length / 2),
+            },
+          }
+        : {}),
+    },
+    index: {
+      array: rawIndices,
+      itemSize: 1,
+      count: rawIndices.length,
+    },
+  };
+
+  if (mesh.autoUv === false) {
+    return {
+      ...mesh,
+      customMesh: {
+        ...cm,
+        positions: cm.positions.slice(),
+        indices: rawIndices,
+        normals: rawNormals,
+      },
+    };
+  }
+
+  const result = ensureGeometryUvAtlasLocal(geom, {
+    preset: mesh.uvPreset ?? 'balanced',
+    channel: 'uv',
+  });
+
+  if (!result.generated) {
+    return {
+      ...mesh,
+      customMesh: {
+        ...cm,
+        positions: cm.positions.slice(),
+        indices: rawIndices,
+        normals: rawNormals,
+        uvs: cm.uvs ? cm.uvs.slice() : undefined,
+      },
+    };
+  }
+
+  const outPos = Array.from(result.geometry.attributes.position!.array);
+  const outNorm = Array.from(result.geometry.attributes.normal!.array);
+  const outUv = Array.from(result.geometry.attributes.uv!.array);
+  const outIdx = result.geometry.index ? Array.from(result.geometry.index.array) : rawIndices;
+
+  return {
+    ...mesh,
+    customMesh: {
+      positions: outPos,
+      indices: outIdx,
+      normals: outNorm,
+      uvs: outUv,
+    },
+    uvAtlasStats: result.stats ?? undefined,
+  };
+}
+
 function toMediaUrl(p?: string): string {
   if (!p) return '';
   if (p.startsWith('http://') || p.startsWith('https://') || p.startsWith('file://') || p.startsWith('data:')) {
@@ -462,7 +611,18 @@ export function renderSpatialWorldHtml(scene: ArtistiqueSceneSpec, ctx: LayoutRe
     })
     .join('\n');
 
-  const safeWorldJson = JSON.stringify(world).replace(/</g, '\\u003c').replace(/'/g, '&#39;');
+  const preparedMeshes = Array.isArray(world.meshes)
+    ? world.meshes.map((m) => {
+        const next = ensureSpatialMeshUvs(m);
+        return {
+          ...next,
+          ...(next.textureSrc ? { textureSrc: toMediaUrl(next.textureSrc) } : {}),
+          ...(next.videoSrc ? { videoSrc: toMediaUrl(next.videoSrc) } : {}),
+        };
+      })
+    : [];
+  const preparedWorld = { ...world, meshes: preparedMeshes };
+  const safeWorldJson = JSON.stringify(preparedWorld).replace(/</g, '\\u003c').replace(/'/g, '&#39;');
   return `<div class="sw-root fixed inset-0 w-full h-full overflow-hidden" style="position:fixed;inset:0;width:1920px;height:1080px;background:#0C1018;">
     <canvas id="sw-webgl" width="1920" height="1080" style="position:absolute;inset:0;width:1920px;height:1080px;display:block;"></canvas>
     <svg id="sw-leaders" viewBox="0 0 1920 1080" width="1920" height="1080" style="position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none;overflow:visible;"></svg>
@@ -610,18 +770,104 @@ function _swEvalCamRaw(wps, t) {
   };
 }
 function _swBuildBoxData() {
-  // 36 vertices: x,y,z,nx,ny,nz
+  // 36 vertices: x,y,z,nx,ny,nz,u,v (stride 32 bytes)
+  const uvs = [[0,0],[1,0],[1,1], [0,0],[1,1],[0,1]];
   const faces = [
     { n:[0,0,1],  v:[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5], [-.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]] },
     { n:[0,0,-1], v:[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5], [.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]] },
     { n:[1,0,0],  v:[[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5], [.5,-.5,.5],[.5,.5,-.5],[.5,.5,.5]] },
-    { n:[-1,0,0], v:[[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5], [-.5,-.5,-.5],[-.5,.5,.5],[-.5,.5,-.5]] },
+    { n:[-1,0,0], v:[[ -.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5], [-.5,-.5,-.5],[-.5,.5,.5],[-.5,.5,-.5]] },
     { n:[0,1,0],  v:[[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5], [-.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]] },
     { n:[0,-1,0], v:[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5], [-.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]] }
   ];
   const arr = [];
-  for (const f of faces) for (const p of f.v) arr.push(p[0],p[1],p[2],f.n[0],f.n[1],f.n[2]);
+  for (const f of faces) {
+    for (let i = 0; i < 6; i++) {
+      const p = f.v[i], uv = uvs[i];
+      arr.push(p[0],p[1],p[2],f.n[0],f.n[1],f.n[2],uv[0],uv[1]);
+    }
+  }
   return new Float32Array(arr);
+}
+function _swBindTexEntry(gl, url, isVideo) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255,255,255,255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const entry = { tex, ready: false, isVideo: !!isVideo, el: null };
+  if (isVideo) {
+    const vid = document.createElement('video');
+    vid.crossOrigin = 'anonymous';
+    vid.muted = true;
+    vid.loop = true;
+    vid.playsInline = true;
+    vid.src = url;
+    vid.addEventListener('loadeddata', () => { entry.ready = true; });
+    entry.el = vid;
+  } else {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      entry.ready = true;
+    };
+    img.src = url;
+    entry.el = img;
+  }
+  return entry;
+}
+function _swGetTex(st, m) {
+  const url = m.videoSrc || m.textureSrc;
+  if (!url) return null;
+  if (!st.texCache) st.texCache = new Map();
+  let entry = st.texCache.get(url);
+  if (!entry) {
+    entry = _swBindTexEntry(st.gl, url, !!m.videoSrc);
+    st.texCache.set(url, entry);
+  }
+  if (entry.isVideo && entry.ready && entry.el && entry.el.readyState >= 2) {
+    st.gl.bindTexture(st.gl.TEXTURE_2D, entry.tex);
+    st.gl.texImage2D(st.gl.TEXTURE_2D, 0, st.gl.RGBA, st.gl.RGBA, st.gl.UNSIGNED_BYTE, entry.el);
+  }
+  return entry.ready ? entry.tex : null;
+}
+function _swGetCustomMeshBuf(st, m) {
+  const cm = m.customMesh;
+  if (!cm || !Array.isArray(cm.positions) || cm.positions.length < 9) return null;
+  if (!st.customMeshCache) st.customMeshCache = new Map();
+  const key = m.key || '';
+  const cached = st.customMeshCache.get(key);
+  if (cached) return cached;
+  const gl = st.gl;
+  const vCount = Math.floor(cm.positions.length / 3);
+  const norms = Array.isArray(cm.normals) && cm.normals.length >= vCount * 3 ? cm.normals : [];
+  const uvs = Array.isArray(cm.uvs) && cm.uvs.length >= vCount * 2 ? cm.uvs : [];
+  const interleaved = new Float32Array(vCount * 8);
+  for (let i = 0; i < vCount; i++) {
+    interleaved[i * 8 + 0] = cm.positions[i * 3 + 0] || 0;
+    interleaved[i * 8 + 1] = cm.positions[i * 3 + 1] || 0;
+    interleaved[i * 8 + 2] = cm.positions[i * 3 + 2] || 0;
+    interleaved[i * 8 + 3] = norms[i * 3 + 0] || 0;
+    interleaved[i * 8 + 4] = norms[i * 3 + 1] || 1;
+    interleaved[i * 8 + 5] = norms[i * 3 + 2] || 0;
+    interleaved[i * 8 + 6] = uvs[i * 2 + 0] || 0;
+    interleaved[i * 8 + 7] = uvs[i * 2 + 1] || 0;
+  }
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, interleaved, gl.STATIC_DRAW);
+  const indices = Array.isArray(cm.indices) && cm.indices.length >= 3 ? cm.indices : Array.from({ length: vCount }, (_, i) => i);
+  const ibo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  const useU32 = vCount > 65535 && !!gl.getExtension('OES_element_index_uint');
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, useU32 ? new Uint32Array(indices) : new Uint16Array(indices), gl.STATIC_DRAW);
+  const entry = { vbo, ibo, count: indices.length, type: useU32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+  st.customMeshCache.set(key, entry);
+  return entry;
 }
 function _swInit() {
   if (_swState) return _swState;
@@ -684,10 +930,10 @@ function _swInit() {
   const fX0 = boundMinX - 4000, fX1 = boundMaxX + 4000, fZ0 = boundMaxZ + 3000, fZ1 = boundMinZ - 4000;
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([fX0,0,fZ0, fX1,0,fZ0, fX1,0,fZ1, fX0,0,fZ0, fX1,0,fZ1, fX0,0,fZ1]), gl.STATIC_DRAW);
 
-  // 3. Lit 3D mesh shader (directional + hemisphere + Fresnel rim + emissive + exponential fog)
+  // 3. Lit 3D mesh shader (directional + hemisphere + Fresnel rim + emissive + optional UV texture + exponential fog)
   const meshProg = mkProg(
-    'attribute vec3 a_pos, a_norm; uniform mat4 u_pv, u_model; varying vec3 v_n, v_w; void main(){ vec4 wp = u_model * vec4(a_pos, 1.0); v_w = wp.xyz; v_n = normalize(mat3(u_model) * a_norm); gl_Position = u_pv * wp; }',
-    'precision mediump float; varying vec3 v_n, v_w; uniform vec3 u_col, u_emissive, u_fogCol, u_eye; uniform float u_fogDens, u_alpha, u_glow; void main(){ vec3 N = normalize(v_n); vec3 V = normalize(u_eye - v_w); vec3 L1 = normalize(vec3(0.45, 0.82, 0.38)); vec3 L2 = normalize(vec3(-0.6, 0.35, -0.7)); float diff1 = max(dot(N, L1), 0.0); float diff2 = max(dot(N, L2), 0.0) * 0.42; float hemi = 0.24 + 0.22 * N.y; float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8); vec3 H = normalize(L1 + V); float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.38; vec3 col = u_col * (hemi + diff1 * 0.78 + diff2) + vec3(1.0, 0.96, 0.90) * spec + u_emissive * (u_glow + rim * 0.95); float d = length(v_w - u_eye); float fog = 1.0 - exp(-d * u_fogDens); col = mix(col, u_fogCol, clamp(fog, 0.0, 0.95)); float outA = u_alpha >= 0.98 ? 1.0 : u_alpha * (1.0 - fog * 0.45); gl_FragColor = vec4(col, outA); }'
+    'attribute vec3 a_pos, a_norm; attribute vec2 a_uv; uniform mat4 u_pv, u_model; varying vec3 v_n, v_w; varying vec2 v_uv; void main(){ vec4 wp = u_model * vec4(a_pos, 1.0); v_w = wp.xyz; v_n = normalize(mat3(u_model) * a_norm); v_uv = a_uv; gl_Position = u_pv * wp; }',
+    'precision mediump float; varying vec3 v_n, v_w; varying vec2 v_uv; uniform vec3 u_col, u_emissive, u_fogCol, u_eye; uniform float u_fogDens, u_alpha, u_glow, u_useTex; uniform sampler2D u_tex; void main(){ vec3 N = normalize(v_n); vec3 V = normalize(u_eye - v_w); vec3 L1 = normalize(vec3(0.45, 0.82, 0.38)); vec3 L2 = normalize(vec3(-0.6, 0.35, -0.7)); float diff1 = max(dot(N, L1), 0.0); float diff2 = max(dot(N, L2), 0.0) * 0.42; float hemi = 0.24 + 0.22 * N.y; float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8); vec3 H = normalize(L1 + V); float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.38; vec3 baseCol = mix(u_col, texture2D(u_tex, v_uv).rgb, clamp(u_useTex, 0.0, 1.0)); vec3 col = baseCol * (hemi + diff1 * 0.78 + diff2) + vec3(1.0, 0.96, 0.90) * spec + u_emissive * (u_glow + rim * 0.95); float d = length(v_w - u_eye); float fog = 1.0 - exp(-d * u_fogDens); col = mix(col, u_fogCol, clamp(fog, 0.0, 0.95)); float outA = u_alpha >= 0.98 ? 1.0 : u_alpha * (1.0 - fog * 0.45); gl_FragColor = vec4(col, outA); }'
   );
   const boxBuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, boxBuf);
@@ -745,6 +991,7 @@ function _swDrawBox(st, pv, fogCol, fogDens, eye, model, col, emissive, alpha, g
   gl.uniform3fv(gl.getUniformLocation(st.meshProg, 'u_emissive'), emissive);
   gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_alpha'), alpha);
   gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_glow'), glow);
+  gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_useTex'), 0.0);
   gl.drawArrays(gl.TRIANGLES, 0, 36);
 }
 
@@ -831,10 +1078,14 @@ function updateSpatialWorld(t) {
   gl.bindBuffer(gl.ARRAY_BUFFER, st.boxBuf);
   const mrPos = gl.getAttribLocation(st.meshProg, 'a_pos');
   const mrNorm = gl.getAttribLocation(st.meshProg, 'a_norm');
+  const mrUv = gl.getAttribLocation(st.meshProg, 'a_uv');
   gl.enableVertexAttribArray(mrPos);
-  gl.vertexAttribPointer(mrPos, 3, gl.FLOAT, false, 24, 0);
+  gl.vertexAttribPointer(mrPos, 3, gl.FLOAT, false, 32, 0);
   gl.enableVertexAttribArray(mrNorm);
-  gl.vertexAttribPointer(mrNorm, 3, gl.FLOAT, false, 24, 12);
+  gl.vertexAttribPointer(mrNorm, 3, gl.FLOAT, false, 32, 12);
+  if (mrUv >= 0) { gl.enableVertexAttribArray(mrUv); gl.vertexAttribPointer(mrUv, 2, gl.FLOAT, false, 32, 24); }
+  gl.uniform1i(gl.getUniformLocation(st.meshProg, 'u_tex'), 0);
+  gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_useTex'), 0.0);
   gl.uniformMatrix4fv(gl.getUniformLocation(st.meshProg, 'u_pv'), false, pv);
   gl.uniform3fv(gl.getUniformLocation(st.meshProg, 'u_fogCol'), fogCol);
   gl.uniform3fv(gl.getUniformLocation(st.meshProg, 'u_eye'), eye);
@@ -907,10 +1158,14 @@ function updateSpatialWorld(t) {
   gl.bindBuffer(gl.ARRAY_BUFFER, st.boxBuf);
   const mPos = gl.getAttribLocation(st.meshProg, 'a_pos');
   const mNorm = gl.getAttribLocation(st.meshProg, 'a_norm');
+  const mUv = gl.getAttribLocation(st.meshProg, 'a_uv');
   gl.enableVertexAttribArray(mPos);
-  gl.vertexAttribPointer(mPos, 3, gl.FLOAT, false, 24, 0);
+  gl.vertexAttribPointer(mPos, 3, gl.FLOAT, false, 32, 0);
   gl.enableVertexAttribArray(mNorm);
-  gl.vertexAttribPointer(mNorm, 3, gl.FLOAT, false, 24, 12);
+  gl.vertexAttribPointer(mNorm, 3, gl.FLOAT, false, 32, 12);
+  if (mUv >= 0) { gl.enableVertexAttribArray(mUv); gl.vertexAttribPointer(mUv, 2, gl.FLOAT, false, 32, 24); }
+  gl.uniform1i(gl.getUniformLocation(st.meshProg, 'u_tex'), 0);
+  gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_useTex'), 0.0);
   gl.uniformMatrix4fv(gl.getUniformLocation(st.meshProg, 'u_pv'), false, pv);
   gl.uniform3fv(gl.getUniformLocation(st.meshProg, 'u_fogCol'), fogCol);
   gl.uniform3fv(gl.getUniformLocation(st.meshProg, 'u_eye'), eye);
@@ -1143,6 +1398,35 @@ function updateSpatialWorld(t) {
         _swDrawBox(st, pv, fogCol, fogDens, eye, _swModelTRS(sx, pos[1] + stH * 0.5, sz, 66, Math.max(10, stH), 140, 0, 0), col, emi, 1.0, 0.14 + activePulse * 0.52 + rms * 0.18);
         // Luminous top blade
         _swDrawBox(st, pv, fogCol, fogDens, eye, _swModelTRS(sx, pos[1] + stH + 12, sz, 78, 18, 152, 0, 0), emi, emi, 1, 0.45 + activePulse * 0.45);
+      }
+    } else if (m.type === 'custom-mesh-3d') {
+      const buf = _swGetCustomMeshBuf(st, m);
+      if (buf) {
+        const s = _swEase(Math.min(1, localT / 0.85), m.easing || 'quintSnap');
+        const tex = _swGetTex(st, m);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf.vbo);
+        gl.vertexAttribPointer(mPos, 3, gl.FLOAT, false, 32, 0);
+        gl.vertexAttribPointer(mNorm, 3, gl.FLOAT, false, 32, 12);
+        if (mUv >= 0) gl.vertexAttribPointer(mUv, 2, gl.FLOAT, false, 32, 24);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.ibo);
+        gl.uniformMatrix4fv(gl.getUniformLocation(st.meshProg, 'u_model'), false, _swModelTRS(pos[0], pos[1], pos[2], s, s, s, 0, 0));
+        gl.uniform3fv(gl.getUniformLocation(st.meshProg, 'u_col'), col);
+        gl.uniform3fv(gl.getUniformLocation(st.meshProg, 'u_emissive'), emi);
+        gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_alpha'), 1.0);
+        gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_glow'), tex ? 0.08 : (0.18 + rms * 0.2));
+        if (tex) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_useTex'), 1.0);
+        } else {
+          gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_useTex'), 0.0);
+        }
+        gl.drawElements(gl.TRIANGLES, buf.count, buf.type, 0);
+        gl.uniform1f(gl.getUniformLocation(st.meshProg, 'u_useTex'), 0.0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, st.boxBuf);
+        gl.vertexAttribPointer(mPos, 3, gl.FLOAT, false, 32, 0);
+        gl.vertexAttribPointer(mNorm, 3, gl.FLOAT, false, 32, 12);
+        if (mUv >= 0) gl.vertexAttribPointer(mUv, 2, gl.FLOAT, false, 32, 24);
       }
     }
   }
